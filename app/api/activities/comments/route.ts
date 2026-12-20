@@ -3,7 +3,9 @@ import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { normalizePositionCode } from "@/lib/business-roles";
+import { activityScope } from "@/lib/activities-context";
+import { visibleActivity } from "@/lib/activities-reader";
+import { activitiesNotificationTarget } from "@/lib/notification-targets";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -108,20 +110,15 @@ export async function POST(req: Request) {
       mentions: { include: { mentionedUser: { select: { id: true, name: true } } } },
     },
   });
-  await notifyEntityParticipants(user.id, parsed.data.entityType, parsed.data.entityId, "Nouveau commentaire DTSC", parsed.data.content);
-  if (mentionedUserIds.length) {
-    for (const mentionedUserId of mentionedUserIds.filter((id) => id !== user.id)) {
-      await prisma.notification.create({
-        data: {
-          userId: mentionedUserId,
-          title: "Mention dans un commentaire DTSC",
-          body: parsed.data.content.slice(0, 220),
-          type: `MENTION_${parsed.data.entityType}`,
-          targetUrl: "/activities",
-        },
-      });
-    }
-  }
+  const recipients = [...new Set(allowedUserIds)].filter(id=>id && id!==user.id);
+  const targetUrl = parsed.data.entityType.startsWith("WORK_") ? "/activities?view=work"
+    : parsed.data.entityType==="PAYROLL" ? "/activities?view=hr"
+    : activitiesNotificationTarget(parsed.data.entityType,parsed.data.entityId,comment.id);
+  if(recipients.length) await prisma.notification.createMany({data:recipients.map(userId=>({
+    userId, targetUrl, title:"Activités DTSC",
+    body:mentionedUserIds.includes(userId)?"Vous avez été mentionné.":"Un commentaire a été ajouté.",
+    type:(mentionedUserIds.includes(userId)?"MENTION_":"ACTIVITY_")+parsed.data.entityType,
+  }))});
   await writeApiLog({ request: req, statusCode: 201, userId: user.id, startedAt, metadata: { entityType: parsed.data.entityType, entityId: parsed.data.entityId } });
   return NextResponse.json({ ok: true, comment }, { status: 201 });
 }
@@ -181,143 +178,16 @@ export async function DELETE(req: Request) {
 }
 
 async function canAccessEntity(user: { id: string; role: UserRole }, entityType: string, entityId: string) {
-  if (entityType.startsWith("LEGAL_") && user.role === UserRole.ADMIN) {
-    return true;
-  }
-  if (entityType === "COLLAB_REQUEST" && user.role === UserRole.ADMIN) {
-    return true;
-  }
-  if (!entityType.startsWith("LEGAL_") && entityType !== "COLLAB_REQUEST" && (user.role === UserRole.ADMIN || user.role === UserRole.MANAGER || user.role === UserRole.SUPPORT)) {
-    return true;
-  }
-  const employee = await prisma.hrcfoEmployee.findFirst({
-    where: { userId: user.id, status: { not: "EXITED" } },
-    include: { position: true },
-  });
-  if (!employee) {
-    return false;
-  }
-  const positionCode = normalizePositionCode(employee.position?.code || employee.positionCode || employee.jobTitle);
-  if (entityType === "COLLAB_REQUEST") {
-    return Boolean(await prisma.collaboratorRequest.findFirst({ where: { id: entityId, OR: [{ requesterEmployeeId: employee.id }, { targetEmployeeId: employee.id }] }, select: { id: true } }));
-  }
+  const employee=await activityScope(user);
+  if(!employee) return false;
+  if(entityType==="PAYROLL") return Boolean(await prisma.hrcfoPayroll.findFirst({where:{id:entityId,employeeId:employee.id},select:{id:true}}));
   if (entityType === "WORK_ENTRY") {
     return Boolean(await prisma.dtscWorkEntry.findFirst({ where: { id: entityId, OR: [{ employeeId: employee.id }, { submission: { reviewerEmployeeId: employee.id } }] }, select: { id: true } }));
   }
   if (entityType === "WORK_SUBMISSION") {
     return Boolean(await prisma.dtscWorkSubmission.findFirst({ where: { id: entityId, OR: [{ employeeId: employee.id }, { reviewerEmployeeId: employee.id }] }, select: { id: true } }));
   }
-  if (positionCode === "CEO") {
-    return true;
-  }
-  if ((positionCode === "LA" || positionCode === "LEGAL_ADVISOR") && entityType.startsWith("LEGAL_")) {
-    return true;
-  }
-  if (positionCode === "SCO" && entityType.startsWith("SCO_")) {
-    return true;
-  }
-  if (positionCode === "MPO" && (entityType.startsWith("MPO_") || entityType.startsWith("CTO_") || entityType.startsWith("SCO_"))) {
-    return true;
-  }
-  if (positionCode === "CTO" && (entityType.startsWith("CTO_") || entityType.startsWith("MPO_") || entityType.startsWith("SCO_"))) {
-    return true;
-  }
-  if (positionCode === "COO" && entityType !== "PAYROLL" && entityType !== "CEO_OBJECTIVE" && entityType !== "CEO_SUPERVISION" && entityType !== "COLLAB_REQUEST") {
-    return true;
-  }
-  if (entityType === "TASK") {
-    return Boolean(await prisma.cooTask.findFirst({ where: { id: entityId, OR: [{ assigneeEmployeeId: employee.id }, { responsibleEmployeeId: employee.id }] }, select: { id: true } }));
-  }
-  if (entityType === "OPERATION") {
-    return Boolean(await prisma.cooOperation.findFirst({ where: { id: entityId, OR: [{ leadEmployeeId: employee.id }, { collaborators: { contains: employee.id } }, { collaborators: { contains: employee.fullName, mode: "insensitive" } }] }, select: { id: true } }));
-  }
-  if (entityType === "DEPARTMENT_REQUEST") {
-    return Boolean(await prisma.cooDepartmentRequest.findFirst({ where: { id: entityId, OR: [{ requesterEmployeeId: employee.id }, { targetResponsibleEmployeeId: employee.id }] }, select: { id: true } }));
-  }
-  if (entityType === "BLOCKER") {
-    return Boolean(await prisma.cooBlocker.findFirst({ where: { id: entityId, responsibleEmployeeId: employee.id }, select: { id: true } }));
-  }
-  if (entityType === "MEETING") {
-    return Boolean(await prisma.cooMeeting.findFirst({ where: { id: entityId, OR: [{ reportOwnerEmployeeId: employee.id }, { participants: { contains: employee.id } }, { participants: { contains: employee.fullName, mode: "insensitive" } }] }, select: { id: true } }));
-  }
-  if (entityType === "REPORT") {
-    return Boolean(await prisma.cooOperationalReport.findFirst({ where: { id: entityId, OR: [{ employeeId: employee.id }, { recipientEmployeeId: employee.id }] }, select: { id: true } }));
-  }
-  if (entityType === "PAYROLL") {
-    return Boolean(await prisma.hrcfoPayroll.findFirst({ where: { id: entityId, employeeId: employee.id }, select: { id: true } }));
-  }
-  if (entityType === "CEO_OBJECTIVE") {
-    return Boolean(await prisma.ceoObjective.findFirst({ where: { id: entityId, responsibleEmployeeId: employee.id }, select: { id: true } }));
-  }
-  if (entityType === "CEO_SUPERVISION") {
-    return Boolean(await prisma.ceoSupervisionLog.findFirst({ where: { id: entityId, OR: [{ employeeId: employee.id }, { followUpResponsibleId: employee.id }] }, select: { id: true } }));
-  }
-  if (entityType === "SCO_PURCHASE_REQUEST") {
-    return Boolean(await prisma.scoPurchaseRequest.findFirst({ where: { id: entityId, OR: [{ requesterName: employee.fullName }, { selectedVendorName: { contains: employee.fullName, mode: "insensitive" } }] }, select: { id: true } }));
-  }
-  if (entityType === "SCO_ASSET") {
-    return Boolean(await prisma.scoAsset.findFirst({ where: { id: entityId, assignedTo: employee.fullName }, select: { id: true } }));
-  }
-  if (entityType === "SCO_LOGISTICS") {
-    return Boolean(await prisma.scoLogisticsEvent.findFirst({ where: { id: entityId, OR: [{ ownerName: employee.fullName }, { requesterName: employee.fullName }, { participants: { contains: employee.fullName, mode: "insensitive" } }] }, select: { id: true } }));
-  }
-  if (entityType === "SCO_VENDOR" || entityType === "SCO_MATERIAL" || entityType === "SCO_INVENTORY") {
-    return positionCode === "SCO";
-  }
-  if (entityType === "MPO_PROJECT") {
-    return Boolean(await prisma.mpoProject.findFirst({ where: { id: entityId, OR: [{ responsibleMpoId: employee.id }, { ctoEmployeeId: employee.id }, { cooEmployeeId: employee.id }, { hrCfoEmployeeId: employee.id }, { scoEmployeeId: employee.id }, { ceoEmployeeId: employee.id }, { collaborators: { contains: employee.id } }, { collaborators: { contains: employee.fullName, mode: "insensitive" } }] }, select: { id: true } }));
-  }
-  if (entityType === "MPO_RECORD") {
-    return Boolean(await prisma.mpoProjectRecord.findFirst({ where: { id: entityId, OR: [{ responsibleEmployeeId: employee.id }, { targetEmployeeId: employee.id }, { project: { OR: [{ responsibleMpoId: employee.id }, { ctoEmployeeId: employee.id }, { cooEmployeeId: employee.id }, { hrCfoEmployeeId: employee.id }, { scoEmployeeId: employee.id }, { ceoEmployeeId: employee.id }] } }] }, select: { id: true } }));
-  }
-  if (entityType === "CTO_PROJECT") {
-    return Boolean(await prisma.ctoTechnicalProject.findFirst({ where: { id: entityId, OR: [{ responsibleCtoId: employee.id }, { technicalCollaborators: { contains: employee.id } }, { technicalCollaborators: { contains: employee.fullName, mode: "insensitive" } }, { mpoProject: { OR: [{ responsibleMpoId: employee.id }, { ctoEmployeeId: employee.id }, { scoEmployeeId: employee.id }, { ceoEmployeeId: employee.id }] } }] }, select: { id: true } }));
-  }
-  if (entityType === "CTO_RECORD") {
-    return Boolean(await prisma.ctoTechnicalRecord.findFirst({ where: { id: entityId, OR: [{ responsibleEmployeeId: employee.id }, { assigneeEmployeeId: employee.id }, { technicalProject: { OR: [{ responsibleCtoId: employee.id }, { technicalCollaborators: { contains: employee.id } }, { technicalCollaborators: { contains: employee.fullName, mode: "insensitive" } }] } }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_CASE") {
-    return Boolean(await prisma.legalCase.findFirst({ where: { id: entityId, OR: [{ requesterEmployeeId: employee.id }, { responsibleLegalId: employee.id }, { createdById: user.id }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_CONTRACT") {
-    return Boolean(await prisma.legalContract.findFirst({ where: { id: entityId, OR: [{ internalResponsibleId: employee.id }, { createdById: user.id }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_TEMPLATE") {
-    return Boolean(await prisma.legalTemplate.findFirst({ where: { id: entityId, authorId: employee.id }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_RISK") {
-    return Boolean(await prisma.legalRisk.findFirst({ where: { id: entityId, OR: [{ responsibleEmployeeId: employee.id }, { createdById: user.id }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_DISPUTE") {
-    return Boolean(await prisma.legalDispute.findFirst({ where: { id: entityId, OR: [{ followUpResponsibleId: employee.id }, { createdById: user.id }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_REQUEST") {
-    return Boolean(await prisma.legalRequest.findFirst({ where: { id: entityId, OR: [{ requesterEmployeeId: employee.id }, { createdById: user.id }] }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_REPORT") {
-    return Boolean(await prisma.legalReport.findFirst({ where: { id: entityId, responsibleLegalId: employee.id }, select: { id: true } }));
-  }
-  if (entityType === "LEGAL_DOCUMENT") {
-    const document = await prisma.legalDocument.findUnique({ where: { id: entityId }, select: { confidentialityLevel: true, createdById: true } });
-    return document?.createdById === user.id && document.confidentialityLevel === "INTERNAL_PUBLIC";
-  }
-  return Boolean(await prisma.cooWorkflowShare.findFirst({ where: { workflowId: entityId, employeeId: employee.id }, select: { id: true } }));
-}
-
-async function notifyEntityParticipants(senderId: string, entityType: string, entityId: string, title: string, content: string) {
-  const userIds = await relatedUserIds(entityType, entityId);
-  const recipients = [...new Set(userIds.filter((id) => id && id !== senderId))];
-  for (const userId of recipients) {
-    await prisma.notification.create({
-      data: {
-        userId,
-        title,
-        body: content.slice(0, 220),
-        type: `ACTIVITY_${entityType}`,
-        targetUrl: "/activities",
-      },
-    });
-  }
+  return visibleActivity(employee,entityType,entityId);
 }
 
 async function relatedUserIds(entityType: string, entityId: string) {

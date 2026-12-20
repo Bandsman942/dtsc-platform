@@ -1,3 +1,8 @@
+## 2026-12-20 — v1.42.0 candidate — Activités DTSC 2.0 (#1314)
+
+- Ma journée, liste et Kanban paginés, agenda, pilotage PDF et Excel, prestations et documents RH séparés.
+- Planification par prérequis, estimation de durée, checklist et décision indépendante. Migration additive.
+
 ## 2026-12-20 — v1.41.0 candidate — Espace professionnel (#1312)
 
 - Entreprise et Relations partagent une fiche, les accès autorisés et les décisions. Recherche, favoris locaux, profil guidé et suivi de l’indexation. [Recette](COMPANY_2.md).

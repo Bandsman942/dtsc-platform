@@ -6212,6 +6212,11 @@ model CooOperation {
 }
 
 model CooTask {
+  estimatedMinutes      Int?
+  prerequisiteId        String?
+  prerequisite          CooTask?      @relation("TaskPrerequisite", fields: [prerequisiteId], references: [id], onDelete: Restrict)
+  dependents            CooTask[]     @relation("TaskPrerequisite")
+  @@index([prerequisiteId])
   id                    String        @id @default(cuid())
   title                 String
   description           String?

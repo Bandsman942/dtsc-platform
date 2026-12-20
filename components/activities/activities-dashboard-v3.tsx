@@ -1,411 +1,362 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightCircle, CalendarDays, CheckCircle2, Columns3, FileInput, List, PlayCircle, Send, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, ChevronDown, CircleAlert, Clock3, Columns3, List, ListChecks, PlayCircle, Plus, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { ActivityDetailV2 } from "@/components/activities/activity-detail-v2";
 import { WorkPrestationsPanelV2 } from "@/components/activities/work-prestations-panel-v2";
 import { BlockerDialog, ReportDialog, RequestDialog, WorkflowDialog } from "@/components/activities/activity-forms";
-import { ActivityBusinessItem } from "@/components/activities/activity-list-item";
-import type { ActivityItem, ActivitySection, CollaboratorOption } from "@/components/activities/activity-types";
-import { Button } from "@/components/ui/button";
+import type { CollaboratorOption } from "@/components/activities/activity-types";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { BusinessList } from "@/components/workspace/business-list";
+import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
-import { StatusBadge } from "@/components/workspace/status-badge";
-import { getQuickActivityStatusTransitions } from "@/lib/activity-status-workflow";
+import { ModuleMetrics } from "@/components/workspace/module-metrics";
+import { ModuleContent, ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { activityUrl, activityViews, allowedTaskSteps, groupingKeys, liveStates, PAGE_SIZE, readActivityFilters, taskLanes, weekOf, type ActivityFilters, type ActivitySnapshot, type ActivityView, type WorkspaceItem } from "@/lib/activities-workspace";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { translateActivities, type ActivitiesKey } from "@/lib/i18n";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { ITERATION04_USER_GUIDES } from "@/lib/user-guides/iteration04-guides";
 import { userLocale } from "@/lib/user-format";
-import { cn } from "@/lib/utils";
+import { ActivityReport } from "./activity-report";
+import "./activities-workspace.css";
 
-type ActivityEntry = { section: ActivitySection; item: ActivityItem };
-type ViewMode = "list" | "kanban";
-type GroupingKey = "status" | "priority" | "entityType" | "progress";
-type GroupingOption = { key: GroupingKey; label: string };
-
-export function ActivitiesDashboardV3({
-  currentUserId,
-  currentUserRole,
-  locale,
-  sections,
-  collaborators,
-  operations,
-  metrics,
-  initialFocus,
-}: {
-  currentUserId: string;
-  currentUserRole: string;
-  locale?: string | null;
-  sections: ActivitySection[];
-  collaborators: CollaboratorOption[];
-  operations: CollaboratorOption[];
-  metrics: { openTasks: number; completed: number; blocked: number };
-  initialFocus?: {entityType:"TASK"|"COLLAB_REQUEST";id:string};
-}) {
-  const router = useRouter();
-  const t = useCallback((key: ActivitiesKey) => translateActivities(locale, key), [locale]);
-  const [dateStart, setDateStart] = useState("");
-  const [dateEnd, setDateEnd] = useState("");
-  const [defaultViewMode, setDefaultViewMode] = useState<ViewMode>("kanban");
-  const [sectionViews, setSectionViews] = useState<Record<string, ViewMode>>({});
-  const [sectionGroupings, setSectionGroupings] = useState<Record<string, GroupingKey>>({});
-  const [activeItem, setActiveItem] = useState<ActivityEntry | null>(() => {
-    if(!initialFocus)return null;
-    for(const section of sections){
-      const item=section.items.find(item=>item.entityType===initialFocus.entityType&&item.id===initialFocus.id);
-      if(item)return {section,item};
-    }
-    return null;
-  });
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [requestContext, setRequestContext] = useState<ActivityItem | null>(null);
-  const [workflowOpen, setWorkflowOpen] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [blockerOpen, setBlockerOpen] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
-  useToastMessage(statusMessage);
-
-  const businessSections = useMemo(() => sections.filter((section) => section.id !== "collaborator-forms"), [sections]);
-  const totalCount = useMemo(() => businessSections.reduce((sum, section) => sum + section.items.length, 0), [businessSections]);
-  const dateFilteredEntries = useMemo(
-    () => businessSections.flatMap((section) => section.items
-      .filter((item) => matchesFilters(item, "", dateStart, dateEnd, locale))
-      .map((item) => ({ section, item }))),
-    [businessSections, dateEnd, dateStart, locale],
-  );
-  const getSearchText = useCallback((entry: ActivityEntry) => [
-    entry.section.title,
-    entry.item.title,
-    entry.item.status,
-    entry.item.detail,
-    entry.item.body,
-    entry.item.entityType,
-    entry.item.priority,
-  ].filter(Boolean).join(" "), []);
-  const smartList = useSmartList<ActivityEntry>({ items: dateFilteredEntries, pageSize: 48, getSearchText });
-  const visibleEntries = smartList.paginatedItems;
-  const visibleSections = useMemo(() => businessSections.map((section) => ({
-    ...section,
-    items: visibleEntries.filter((entry) => entry.section.id === section.id).map((entry) => entry.item),
-  })).filter((section) => section.items.length > 0), [businessSections, visibleEntries]);
-
-  async function updateTask(item: ActivityItem, status: "IN_PROGRESS" | "COMPLETED") {
-    const response = await fetch(`/api/activities/tasks/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    setStatusMessage(response.ok ? t("taskUpdated") : body?.message || t("updateError"));
-    if (response.ok) router.refresh();
-  }
-
-  async function updateActivityStatus(item: ActivityItem, status: string) {
-    const response = await fetch(`/api/activities/status-transitions/${item.entityType}/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const body = (await response.json().catch(() => null)) as { message?: string; unchanged?: boolean } | null;
-    setStatusMessage(response.ok ? (body?.unchanged ? t("operationAlreadyStatus") : t("operationUpdated")) : body?.message || t("updateError"));
-    if (response.ok) router.refresh();
-  }
-
-  function openRequest(item?: ActivityItem) {
-    setRequestContext(item || null);
-    setRequestOpen(true);
-  }
-
-  function resetFilters() {
-    smartList.setQuery("");
-    smartList.setPage(1);
-    setDateStart("");
-    setDateEnd("");
-  }
-
-  function handleDone(message: string) {
-    setStatusMessage(message);
-    router.refresh();
-  }
-
-  function applyDefaultView(mode: ViewMode) {
-    setDefaultViewMode(mode);
-    setSectionViews(Object.fromEntries(businessSections.map((section) => [section.id, mode])));
-  }
-
-  const itemCountLabel = `${totalCount} ${totalCount > 1 ? t("itemPlural") : t("itemSingular")}`;
-  const activeFilterLabel = smartList.query || dateStart || dateEnd
-    ? `${smartList.query ? `${t("searchFilter")} : “${smartList.query}”` : ""}${smartList.query && (dateStart || dateEnd) ? " · " : ""}${dateStart || dateEnd ? `${t("periodFilter")} : ${dateStart || "…"} → ${dateEnd || "…"}` : ""}`
-    : t("noActiveFilter");
-
-  return (
-    <ModuleWorkspace>
-      <ModuleHeader
-        eyebrow={t("eyebrow")}
-        title={t("title")}
-        count={itemCountLabel}
-        description={t("description")}
-        secondaryActions={(
-          <div className="flex flex-wrap gap-2">
-            <ContextualUserGuide guide={ITERATION04_USER_GUIDES.DTSC_ACTIVITIES} compact />
-            <Button type="button" variant="outline" onClick={() => setWorkflowOpen(true)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><FileInput className="h-4 w-4" /> {t("businessForms")}</Button>
-          </div>
-        )}
-        primaryAction={<Button type="button" onClick={() => openRequest()} className="rounded-xl bg-dtsc-blue text-white"><Send className="h-4 w-4" /> {t("createRequest")}</Button>}
-      />
-
-      <ModuleMetrics label={t("operationsTracking")}>
-        <ModuleMetric label={t("openTasks")} value={metrics.openTasks} />
-        <ModuleMetric label={t("completedValidated")} value={metrics.completed} />
-        <ModuleMetric label={t("blockedPoints")} value={metrics.blocked} />
-        <ModuleMetric label={t("filteredItems")} value={smartList.filteredCount} hint={`/ ${totalCount}`} />
-      </ModuleMetrics>
-
-      <ModuleToolbar
-        ariaLabel={t("toolbarAria")}
-        controls={(
-          <>
-            <label className="grid min-w-[9rem] gap-1 text-[0.68rem] font-black uppercase tracking-[0.08em] text-dtsc-muted">{t("start")}<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); smartList.setPage(1); }} className="h-11 rounded-xl bg-dtsc-surface" /></label>
-            <label className="grid min-w-[9rem] gap-1 text-[0.68rem] font-black uppercase tracking-[0.08em] text-dtsc-muted">{t("end")}<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); smartList.setPage(1); }} className="h-11 rounded-xl bg-dtsc-surface" /></label>
-            <div className="flex rounded-xl border border-dtsc-border bg-dtsc-surface p-1" aria-label={`${t("transverseKanbanLabel")} · ${t("defaultViewAria")}`}>
-              <button type="button" onClick={() => applyDefaultView("list")} className={cn("inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black", defaultViewMode === "list" ? "bg-cyan-400 text-[#001736]" : "text-dtsc-muted")}><List className="h-4 w-4" /> {t("allList")}</button>
-              <button type="button" onClick={() => applyDefaultView("kanban")} className={cn("inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black", defaultViewMode === "kanban" ? "bg-cyan-400 text-[#001736]" : "text-dtsc-muted")}><Columns3 className="h-4 w-4" /> {t("allKanban")}</button>
-            </div>
-            {smartList.query || dateStart || dateEnd ? <Button type="button" variant="outline" onClick={resetFilters} className="h-11 rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><CalendarDays className="h-4 w-4" /> {t("reset")}</Button> : null}
-          </>
-        )}
-        activeFilters={<span>{activeFilterLabel}</span>}
-        summary={`${smartList.filteredCount}/${totalCount}`}
-      />
-
-      <ModuleContent>
-        <ListControls
-          query={smartList.query}
-          onQueryChange={smartList.setQuery}
-          page={smartList.page}
-          pageCount={smartList.pageCount}
-          totalCount={totalCount}
-          filteredCount={smartList.filteredCount}
-          placeholder={t("searchPlaceholder")}
-          onPageChange={smartList.setPage}
-        />
-        <WorkPrestationsPanelV2 locale={locale} />
-        {visibleSections.length ? visibleSections.map((section) => {
-          const groupingOptions = groupingOptionsForSection(section, locale);
-          const grouping = sectionGroupings[section.id] || groupingOptions[0]?.key || "status";
-          const viewMode = sectionViews[section.id] || defaultViewMode;
-          return (
-            <ModuleSection
-              key={section.id}
-              title={section.title}
-              description={section.description}
-              count={`${section.items.length}`}
-              action={sectionAction(section.id, () => openRequest(), () => setReportOpen(true), () => setBlockerOpen(true), locale)}
-            >
-              <ActivitySectionBoard
-                section={section}
-                locale={locale}
-                viewMode={viewMode}
-                grouping={grouping}
-                groupingOptions={groupingOptions}
-                onViewModeChange={(mode) => setSectionViews((current) => ({ ...current, [section.id]: mode }))}
-                onGroupingChange={(key) => setSectionGroupings((current) => ({ ...current, [section.id]: key }))}
-                onOpen={(item) => setActiveItem({ section, item })}
-                onCreateRelatedRequest={openRequest}
-                onTaskStatus={(item, status) => void updateTask(item, status)}
-                onStatusTransition={(item, status) => void updateActivityStatus(item, status)}
-              />
-            </ModuleSection>
-          );
-        }) : <EmptyState compact title={t("emptyTitle")} description={t("emptyDescription")} />}
-      </ModuleContent>
-
-      <Dialog open={Boolean(activeItem)} title={activeItem?.item.title || t("detail")} description={activeItem ? `${activeItem.section.title} · ${formatBoardLabel(activeItem.item.status, locale)}` : ""} onClose={() => setActiveItem(null)} className="h-[94dvh] max-w-5xl">
-        {activeItem ? <div className="min-h-0 overflow-y-auto pr-1"><ActivityDetailV2 item={activeItem.item} collaborators={collaborators} currentUserId={currentUserId} currentUserRole={currentUserRole} onChanged={() => router.refresh()} /></div> : null}
-      </Dialog>
-
-      <RequestDialog open={requestOpen} onClose={() => { setRequestOpen(false); setRequestContext(null); }} collaborators={collaborators} relatedItem={requestContext} onDone={handleDone} />
-      <WorkflowDialog open={workflowOpen} onClose={() => setWorkflowOpen(false)} collaborators={collaborators} operations={operations} onDone={handleDone} />
-      <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} collaborators={collaborators} operations={operations} onDone={handleDone} />
-      <BlockerDialog open={blockerOpen} onClose={() => setBlockerOpen(false)} operations={operations} onDone={handleDone} />
-    </ModuleWorkspace>
-  );
+type Slip={id:string;periodStart:string;periodEnd:string;status:string;grossAmount:string;netAmount:string;bonusAmount:string;deductionAmount:string;approvedWorkMinutes:number|null;bonusReason:string|null;deductionReason:string|null;workCoverage:string|null;href:string|null};
+type Props={
+  currentUserId:string;currentUserRole:string;locale?:string|null;timezone:string;position:string;canTeam:boolean;
+  filters:ActivityFilters;snapshot:ActivitySnapshot;item:WorkspaceItem|null;unavailable:boolean;
+  history:{from:string|null;to:string;at:string;actor:string|null;reason:string|null}[];historyPage:number;
+  collaborators:CollaboratorOption[];operations:CollaboratorOption[];payslips:Slip[];
+};
+type DeskKey=Extract<ActivitiesKey,`desk.${string}`> extends `desk.${infer K}`?K:never;
+type Form="request"|"workflows"|"report"|"blocker"|"more"|null;
+type Change={row:WorkspaceItem;status:string};
+function normalizeSearch(value:string) {return value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim()}
+function matchesFilters(label:string,query:string){return normalizeSearch(label).includes(normalizeSearch(query))}
+function columnForStatus(lane:string) {const index=taskLanes.findIndex(status=>status===lane);return index<0?99:index}
+function buildColumns(data:ActivitySnapshot,f:ActivityFilters,locale?:string|null) {
+  const lanes=new Set(Object.keys(data.lanes));
+  if(f.view==="tasks" && f.group==="status" && !f.status) taskLanes.forEach(status=>lanes.add(status));
+  return [...lanes].sort((a,b)=>columnForStatus(a)-columnForStatus(b)||a.localeCompare(b,userLocale({locale})));
 }
 
-function ActivitySectionBoard({
-  section,
-  locale,
-  viewMode,
-  grouping,
-  groupingOptions,
-  onViewModeChange,
-  onGroupingChange,
-  onOpen,
-  onCreateRelatedRequest,
-  onTaskStatus,
-  onStatusTransition,
-}: {
-  section: ActivitySection;
-  locale?: string | null;
-  viewMode: ViewMode;
-  grouping: GroupingKey;
-  groupingOptions: GroupingOption[];
-  onViewModeChange: (mode: ViewMode) => void;
-  onGroupingChange: (key: GroupingKey) => void;
-  onOpen: (item: ActivityItem) => void;
-  onCreateRelatedRequest: (item?: ActivityItem) => void;
-  onTaskStatus: (item: ActivityItem, status: "IN_PROGRESS" | "COMPLETED") => void;
-  onStatusTransition: (item: ActivityItem, status: string) => void;
-}) {
-  const t = (key: ActivitiesKey) => translateActivities(locale, key);
-  const columns = useMemo(() => buildColumns(section.items, grouping, locale), [grouping, locale, section.items]);
-  return (
-    <div className="min-w-0 space-y-4">
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <button type="button" onClick={() => onViewModeChange("list")} className={cn("inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-black", viewMode === "list" ? "border-cyan-400 bg-cyan-400/15 text-cyan-800 dark:text-cyan-200" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted")}><List className="h-4 w-4" /> {t("compactList")}</button>
-          <button type="button" onClick={() => onViewModeChange("kanban")} className={cn("inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 text-xs font-black", viewMode === "kanban" ? "border-cyan-400 bg-cyan-400/15 text-cyan-800 dark:text-cyan-200" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted")}><Columns3 className="h-4 w-4" /> {t("kanban")}</button>
-        </div>
-        {viewMode === "kanban" ? (
-          <label className="grid min-w-[12rem] gap-1 text-[0.68rem] font-black uppercase tracking-[0.08em] text-dtsc-muted">
-            <span className="inline-flex items-center gap-1"><SlidersHorizontal className="h-3.5 w-3.5" /> {t("kanbanColumns")}</span>
-            <select value={grouping} onChange={(event) => onGroupingChange(event.target.value as GroupingKey)} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold normal-case tracking-normal text-dtsc-ink">
-              {groupingOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-            </select>
-          </label>
-        ) : <p className="text-xs font-bold text-dtsc-muted">{t("compactSummary")}</p>}
-      </div>
-
-      {viewMode === "list" ? (
-        <BusinessList ariaLabel={section.title}>
-          {section.items.map((item) => <ActivityBusinessItem key={`${item.entityType}-${item.id}`} item={item} onOpen={() => onOpen(item)} onCreateRelatedRequest={() => onCreateRelatedRequest(item)} onTaskStatus={(status) => onTaskStatus(item, status)} onStatusTransition={(status) => onStatusTransition(item, status)} />)}
-        </BusinessList>
-      ) : (
-        <div className="flex min-w-0 gap-4 overflow-x-auto pb-3" aria-label={t("kanbanBy").replace("{section}", section.title).replace("{grouping}", groupingLabel(locale, grouping))}>
-          {columns.map((column) => (
-            <section key={column.id} className="w-[min(86vw,22rem)] shrink-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-              <div className="flex items-center justify-between gap-3"><h3 className="break-words font-black text-dtsc-ink">{column.label}</h3><span className="rounded-full bg-cyan-400/15 px-2.5 py-1 text-xs font-black text-cyan-700 dark:text-cyan-200">{column.items.length}</span></div>
-              <div className="mt-3 max-h-[70dvh] space-y-3 overflow-y-auto pr-1">
-                {column.items.map((item) => <KanbanCard key={`${item.entityType}-${item.id}`} item={item} locale={locale} onOpen={() => onOpen(item)} onTaskStatus={(status) => onTaskStatus(item, status)} onStatusTransition={(status) => onStatusTransition(item, status)} />)}
-                {!column.items.length ? <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-center text-xs text-dtsc-muted">{t("noItem")}</p> : null}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function KanbanCard({ item, locale, onOpen, onTaskStatus, onStatusTransition }: { item: ActivityItem; locale?: string | null; onOpen: () => void; onTaskStatus: (status: "IN_PROGRESS" | "COMPLETED") => void; onStatusTransition: (status: string) => void }) {
-  const t = (key: ActivitiesKey) => translateActivities(locale, key);
-  const isTask = item.entityType === "TASK";
-  const quickTransitions = isTask ? [] : getQuickActivityStatusTransitions(item.entityType, item.status);
-  return (
-    <article className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3">
-      <button type="button" onClick={onOpen} className="block w-full text-left">
-        <div className="flex flex-wrap gap-2"><StatusBadge>{formatBoardLabel(item.status, locale)}</StatusBadge>{item.priority ? <StatusBadge>{formatBoardLabel(item.priority, locale)}</StatusBadge> : null}{typeof item.progress === "number" ? <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700 dark:text-cyan-200">{item.progress}%</span> : null}</div>
-        <h4 className="mt-3 break-words font-black text-dtsc-ink">{item.title}</h4>
-        <p className="mt-2 line-clamp-3 text-xs leading-5 text-dtsc-muted">{item.detail || item.body}</p>
-      </button>
-      {isTask && !["COMPLETED", "VALIDATED", "CANCELED"].includes(normalizeStatus(item.status)) ? (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-          {normalizeStatus(item.status) !== "IN_PROGRESS" ? <Button type="button" size="sm" variant="outline" onClick={() => onTaskStatus("IN_PROGRESS")} className="h-9 rounded-xl"><PlayCircle className="h-4 w-4" /> {t("startTask")}</Button> : null}
-          <Button type="button" size="sm" onClick={() => onTaskStatus("COMPLETED")} className="h-9 rounded-xl bg-dtsc-blue text-white"><CheckCircle2 className="h-4 w-4" /> {t("finishTask")}</Button>
-        </div>
-      ) : null}
-      {!isTask && quickTransitions.length ? (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-          {quickTransitions.map((status) => (
-            <Button key={status} type="button" size="sm" variant="outline" onClick={() => onStatusTransition(status)} className="h-9 rounded-xl border-dtsc-border text-dtsc-blue">
-              <ArrowRightCircle className="h-4 w-4" /> {formatBoardLabel(status, locale)}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function groupingLabel(locale: string | null | undefined, key: GroupingKey) {
-  return translateActivities(locale, `grouping.${key}` as ActivitiesKey);
-}
-
-function groupingOptionsForSection(section: ActivitySection, locale?: string | null): GroupingOption[] {
-  const options: GroupingKey[] = ["status"];
-  if (section.items.some((item) => Boolean(item.priority))) options.push("priority");
-  if (new Set(section.items.map((item) => item.entityType)).size > 1) options.push("entityType");
-  if (section.items.some((item) => typeof item.progress === "number")) options.push("progress");
-  return options.map((key) => ({ key, label: groupingLabel(locale, key) }));
-}
-
-function buildColumns(items: ActivityItem[], grouping: GroupingKey, locale?: string | null) {
-  const groups = new Map<string, ActivityItem[]>();
-  for (const item of items) {
-    const key = groupValue(item, grouping);
-    groups.set(key, [...(groups.get(key) || []), item]);
-  }
-  return [...groups.entries()]
-    .sort(([left], [right]) => columnOrder(grouping, left) - columnOrder(grouping, right) || left.localeCompare(right, userLocale({ locale })))
-    .map(([id, groupedItems]) => ({ id, label: formatBoardLabel(id, locale), items: groupedItems }));
-}
-
-function groupValue(item: ActivityItem, grouping: GroupingKey) {
-  if (grouping === "priority") return item.priority || "NON_PRIORISE";
-  if (grouping === "entityType") return item.entityType;
-  if (grouping === "progress") {
-    const progress = typeof item.progress === "number" ? item.progress : 0;
-    if (progress >= 100) return "TERMINE_100";
-    if (progress >= 75) return "AVANCE_75_99";
-    if (progress >= 25) return "EN_COURS_25_74";
-    return "DEMARRAGE_0_24";
-  }
-  return columnForStatus(item.status);
-}
-
-function columnForStatus(status: string) {
-  return normalizeStatus(status) || "SANS_STATUT";
-}
-
-function columnOrder(grouping: GroupingKey, value: string) {
-  if (grouping === "progress") return ["DEMARRAGE_0_24", "EN_COURS_25_74", "AVANCE_75_99", "TERMINE_100"].indexOf(value);
-  if (grouping === "priority") return ["CRITICAL", "URGENT", "HIGH", "MEDIUM", "NORMAL", "LOW", "NON_PRIORISE"].indexOf(normalizeStatus(value));
-  if (grouping === "status") {
-    const status = normalizeStatus(value);
-    const stages = [
-      ["DRAFT", "NEW", "TODO", "OPEN", "PLANNED", "REQUESTED", "PENDING", "SUBMITTED"],
-      ["ASSIGNED", "IN_PROGRESS", "PROCESSING", "ACTIVE", "ANSWERED", "TREATED"],
-      ["BLOCKED", "CHANGES_REQUESTED", "ESCALATED", "ON_HOLD", "REJECTED", "PAST_DUE"],
-      ["COMPLETED", "VALIDATED", "APPROVED", "RESOLVED", "CLOSED", "DONE", "PAID"],
-      ["CANCELLED", "CANCELED", "EXPIRED"],
-    ];
-    const index = stages.findIndex((stage) => stage.includes(status));
-    return index === -1 ? 10 : index;
-  }
-  return 0;
-}
-
-function formatBoardLabel(value: string, locale?: string | null) {
-  const special: Record<string, ActivitiesKey> = {
-    TERMINE_100: "progress.complete",
-    AVANCE_75_99: "progress.advanced",
-    EN_COURS_25_74: "progress.inProgress",
-    DEMARRAGE_0_24: "progress.starting",
-    NON_PRIORISE: "notPrioritized",
+export function ActivitiesDashboardV3(props:Props) {
+  const {currentUserId,currentUserRole,locale,position,canTeam,filters:f,snapshot:data,item,collaborators,operations,payslips,history,historyPage}=props;
+  const router=useRouter();
+  const [pending,start]=useTransition();
+  const t=useCallback((key:ActivitiesKey)=>translateActivities(locale,key),[locale]);
+  const d=(key:DeskKey)=>t(`desk.${key}` as ActivitiesKey);
+  const date=(day:string)=>new Date(day).toLocaleDateString(userLocale({locale}),{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+  const time=(minutes:number)=>Math.floor(minutes/60)+" h "+String(minutes%60).padStart(2,"0");
+  const label=(code:string)=>formatEnumLabelForLocale(code,locale);
+  const state=(code:string)=>code==="REJECTED" && (f.view==="tasks" || f.view==="day") ? d("flag") : label(code);
+  const laneTitle=(key:string)=>{
+    if(key==="NONE") return d("other");
+    if(f.group==="entityType") return d(key as DeskKey);
+    if(f.group==="progress") return t(({STARTING:"progress.starting",STARTED:"progress.inProgress",ADVANCED:"progress.advanced",COMPLETE:"progress.complete"} as Record<string,ActivitiesKey>)[key]??"grouping.progress");
+    return state(key);
   };
-  return special[value] ? translateActivities(locale, special[value]) : formatEnumLabelForLocale(value, locale);
+  const [form,setForm]=useState<Form>(null);
+  const [related,setRelated]=useState<WorkspaceItem|null>(null);
+  const [draft,setDraft]=useState(f.q);
+  const [showFilters,setFilters]=useState(false);
+  const [saved,setSaved]=useState<ActivityFilters|null>(null);
+  const [change,setChange]=useState<Change|null>(null);
+  const [reason,setReason]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [message,setMessage]=useState("");
+  const [tab,setTab]=useState<"execute"|"discussion"|"history">("execute");
+  const lock=useRef(false);
+  const search=useRef<HTMLDivElement>(null);
+  const drag=useRef<WorkspaceItem|null>(null);
+  const storageKey=`dtsc:activities:${currentUserId}:filter`;
+  const board=f.mode==="kanban";
+  const day=f.view==="day";
+  const week=weekOf(data.today);
+  const directory=useSmartList({items:[...activityViews],pageSize:activityViews.length,getSearchText:(v:ActivityView)=>d(v)});
+  const tasks=day || f.view==="tasks";
+  const active=!!((showFilters&&f.q)||f.start||f.end||f.priority||f.owner||f.status||f.lane);
+  const pageSize=day?6:PAGE_SIZE;
+  const filteredPages=Math.max(1,Math.ceil(data.filtered/pageSize));
+  const canBoard=!day && f.view!=="reports";
+  const loading=busy||pending;
+  useToastMessage(message);
+  const navigate=useCallback((url:string,replace=false)=>{
+    start(()=>{if(replace) router.replace(url,{scroll:false}); else router.push(url,{scroll:false})});
+  },[router]);
+  const go=(change:Partial<ActivityFilters>)=>navigate(activityUrl(f,change));
+  function pick(view:ActivityView) {
+    setForm(null); setFilters(false); setDraft(""); directory.setQuery("");
+    navigate(activityUrl(readActivityFilters({view,scope:f.scope})));
+  }
+  useEffect(()=>{
+    try {
+      const raw=localStorage.getItem(storageKey);
+      setSaved(raw?readActivityFilters(Object.fromEntries(new URLSearchParams(raw))):null);
+    } catch {setSaved(null)}
+  },[storageKey]);
+  useEffect(()=>{setDraft(f.q)},[f.q,f.view]);
+  useEffect(()=>{
+    if(item || pending || draft.trim()===f.q) return;
+    const timer=setTimeout(()=>navigate(activityUrl(f,{q:draft.trim().slice(0,120)}),true),350);
+    return ()=>clearTimeout(timer);
+  },[draft,f,item,navigate,pending]);
+  useEffect(()=>{
+    const focus=(event:KeyboardEvent)=>{
+      if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!item&&!form&&!change
+        && !(event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable]"))){
+        const input=search.current?.querySelector("input");if(input){event.preventDefault();input.focus()}
+      }
+    };
+    window.addEventListener("keydown",focus);return ()=>window.removeEventListener("keydown",focus);
+  },[item,form,change]);
+  const refresh=useCallback(()=>start(()=>router.refresh()),[router]);
+  function save(remove=false) {
+    try{
+      if(remove){localStorage.removeItem(storageKey);setSaved(null)}
+      else {localStorage.setItem(storageKey,activityUrl(f).split("?")[1]);setSaved(f);setMessage(d("saved"))}
+    }catch{setMessage(t("updateError"))}
+  }
+  function open(row:WorkspaceItem) {
+    setTab("execute");setError("");
+    navigate(activityUrl(f,{page:data.page})+"&entityType="+encodeURIComponent(row.entityType)+"&itemId="+encodeURIComponent(row.id));
+  }
+  function close(){setError("");setTab("execute");navigate(activityUrl(f,{page:data.page}),true)}
+  function ask(row:WorkspaceItem|null){setRelated(row);setForm("request")}
+  function done(msg:string){setMessage(msg);refresh()}
+  function confirm(row:WorkspaceItem,status:string){
+    setReason("");setError("");setChange({row,status});
+  }
+  async function mutate(row:WorkspaceItem,body:Record<string,unknown>){
+    if(lock.current) return;
+    lock.current=true;setBusy(true);setError("");
+    try{
+      const response=await fetch(`/api/activities/tasks/${encodeURIComponent(row.id)}`,{
+        method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,revision:row.revision}),
+      });
+      const value=await response.json().catch(()=>null);
+      if(!response.ok || !value?.ok) {
+        const errors:Record<string,DeskKey>={CONCURRENT_UPDATE:"conflict",CHECKLIST_INCOMPLETE:"incomplete",DEPENDENCY_PENDING:"locked",INVALID_DEPENDENCY:"invalid",REASON_REQUIRED:"reason"};
+        setError(d(errors[value?.error]??(response.status===403?"denied":"network")));return;
+      }
+      setMessage(body.status?t("taskUpdated"):d("planningSaved"));setChange(null);refresh();
+    }catch{setError(d("network"))}finally{lock.current=false;setBusy(false)}
+  }
+  const steps=(row:WorkspaceItem)=>row.entityType==="TASK"?allowedTaskSteps(row.status,row.canExecute,row.canReview):[];
+  const blockedStep=(row:WorkspaceItem,status:string)=>Boolean((row.waiting && !["BLOCKED","REJECTED"].includes(status)) ||
+    (["VALIDATED","COMPLETED","PENDING_VALIDATION"].includes(status) && (!row.results || row.done!==row.results)));
+  const actionName=(status:string)=>({VALIDATED:d("approve"),REJECTED:d("correct"),PENDING_VALIDATION:d("submit"),COMPLETED:t("finishTask"),BLOCKED:t("reportBlocker"),IN_PROGRESS:t("startTask")} as Record<string,string>)[status]||state(status);
+  const metric=(status:string,title:string,icon:ReactNode)=>(
+    <button data-metric={status} type="button" aria-pressed={f.status===status} onClick={()=>go({view:"tasks",status:f.status===status?"":status,lane:"",mode:"list"})}>
+      <span>{title}</span>{icon}<strong>{data.counts[status]??0}</strong>
+    </button>);
+  function record(row:WorkspaceItem) {
+    const options=steps(row);
+    const allowDrag=board && f.view==="tasks" && f.group==="status" && !!options.length;
+    return <article data-activity-record role={board?undefined:"listitem"} key={row.entityType+row.id}
+      className="aw-record" data-phase={row.status} draggable={allowDrag}
+      onDragStart={event=>{if(!allowDrag)return;drag.current=row;event.dataTransfer.setData("text/plain",row.id)}}
+      onDragEnd={()=>{drag.current=null}}>
+      <button className="aw-main" onClick={()=>open(row)}>
+        <span className="aw-name"><small>{d(row.entityType as DeskKey)}{row.detail?" · "+row.detail:""}</small>
+          <strong>{row.title}</strong>{row.owner && <small>{row.owner}</small>}</span>
+        <span className="aw-signals">
+          <span className="aw-badge">{state(row.status)}</span>
+          {row.priority && <span data-priority={row.priority}>{label(row.priority)}</span>}
+          {row.scheduled && <span data-late={row.entityType==="TASK" && liveStates.includes(row.status) && row.scheduled<data.today}><CalendarDays size={14}/>{row.entityType==="TASK" && liveStates.includes(row.status) && row.scheduled<data.today && d("overdue")+" · "}{row.scheduled===data.today?d("today"):date(row.scheduled)}</span>}
+          {row.frequency && <span>{label(row.frequency)}</span>}
+        </span>
+        {row.progress!=null && <span className="aw-progress"><progress max={100} value={row.progress} aria-label={d("progress")}/>
+          {row.results>0 && <small>{row.done}/{row.results}</small>}{row.progress}%</span>}
+        {(row.reason||row.waiting) && <span className="aw-danger"><CircleAlert size={15}/>{row.waiting?d("locked"):row.reason}</span>}
+      </button>
+      <ContextActions label={d("open")+" · "+row.title} orientation="horizontal" actions={[
+        {id:"open",label:t("detail"),onSelect:()=>open(row)},
+        ...options.map(status=>({id:status,label:actionName(status),disabled:blockedStep(row,status)||loading,onSelect:()=>confirm(row,status)})),
+        {id:"ask",label:d("ask"),onSelect:()=>ask(row)},
+      ]}/>
+    </article>;
+  }
+  const singlePage=!board && filteredPages===1;
+  const bar=<div className={day && singlePage?"aw-search aw-quick-search":"aw-search"} data-single-page={singlePage||undefined} ref={search}>
+    {board?<label className="aw-input"><Search size={17}/><input aria-label={d("search")} type="search" value={draft} maxLength={120} placeholder={d("search")} onChange={e=>setDraft(e.target.value)}/></label>:
+    <ListControls query={draft} onQueryChange={value=>setDraft(value.slice(0,120))} page={data.page} pageCount={filteredPages}
+      totalCount={data.total} filteredCount={data.filtered} placeholder={d("search")} onPageChange={page=>go({page})}/>}
+  </div>;
+  const list=<BusinessList ariaLabel={d(f.view)} className="aw-list">{data.rows.map(record)}</BusinessList>;
+  const navigation:ActivityView[]=["day","tasks","requests","reviews","work"];
+  const requiresReason=change && ["BLOCKED","REJECTED"].includes(change.status);
+  return <ModuleWorkspace density="compact" className="aw">
+    <ModuleHeader compact title={t("title")} eyebrow={position && ["CEO","COO","HR_CFO","SCO","LA","CTO","MPO"].includes(position)?position:undefined}
+      primaryAction={<button type="button" className="aw-primary" data-new-request title={t("newRequest")} aria-label={t("newRequest")} onClick={()=>ask(null)}><Plus size={18}/><span>{t("newRequest")}</span></button>}
+      secondaryActions={<div className="aw-line"><ContextualUserGuide guide={ITERATION04_USER_GUIDES.DTSC_ACTIVITIES} compact/>
+        <button className="aw-button" onClick={()=>setForm("workflows")}>{t("businessForms")}</button>
+        <button className="aw-button" onClick={()=>setForm("report")}>{t("newReport")}</button>
+        <button className="aw-button" onClick={()=>setForm("blocker")}>{t("reportBlocker")}</button>
+      </div>}/>
+    <div className="aw-shell">
+      <nav aria-label={t("title")} className="aw-nav">
+        {activityViews.map(key=><button key={key} data-view={key} data-main={navigation.includes(key)} aria-current={key===f.view?"page":undefined} onClick={()=>pick(key)}>{d(key)}</button>)}
+        <button className="aw-more" title={d("more")} aria-label={d("more")} onClick={()=>setForm("more")}><span>{d("more")}</span><ChevronDown size={14}/></button>
+      </nav>
+      <ModuleContent density="compact" className="aw-content">
+        <div className="aw-line aw-between"><h2>{f.view==="tasks" && f.scope==="team"?d("taskGroup"):d(f.view)}</h2>
+          {canTeam && !["hr","work","reviews"].includes(f.view) && <select className="aw-select" aria-label={d("team")} value={f.scope} onChange={e=>go({scope:e.target.value})}>
+            <option value="mine">{d("mine")}</option><option value="team">{d("team")}</option></select>}
+          {f.view==="calendar" && <a className="aw-button" href="/calendar">{d("agenda")}<ArrowRight size={15}/></a>}
+        </div>
+        {pending && <div className="aw-loading" role="status">{d("pending")}</div>}
+        {f.view==="work" ? <WorkPrestationsPanelV2 locale={locale}/> : f.view==="hr"?<>
+          {payslips.slice(0,10).map(slip=><details key={slip.id} className="aw-panel"><summary>{date(slip.periodStart)} – {date(slip.periodEnd)} · {label(slip.status)}</summary>
+            <p>{d("net")} · {slip.netAmount} USD</p><p>{d("gross")} · {slip.grossAmount} USD</p>
+            <p>{d("bonus")} · {slip.bonusAmount} USD {slip.bonusReason}</p><p>{d("deductions")} · {slip.deductionAmount} USD {slip.deductionReason}</p>
+            {slip.approvedWorkMinutes!=null && <p>{d("approved")} · {time(slip.approvedWorkMinutes)}</p>}
+            {slip.workCoverage && <p>{label(slip.workCoverage)}</p>}
+            {slip.href && <a className="aw-button" href={slip.href}>{d("payslip")}</a>}</details>)}
+          {!payslips.length && <p>{d("noData")}</p>}
+          <div className="aw-line">{f.page>1 && <button className="aw-button" onClick={()=>go({page:f.page-1})}>{d("previous")}</button>}
+          {payslips.length>10 && <button className="aw-button" onClick={()=>go({page:f.page+1})}>{d("next")}</button>}</div></>:<>
+          {tasks && <ModuleMetrics paired label={d("tasks")} className="aw-metrics">
+            {metric("TODO",d("todo"),<ListChecks size={18}/>)}{metric("IN_PROGRESS",d("doing"),<PlayCircle size={18}/>)}
+            {metric("BLOCKED",d("blocked"),<CircleAlert size={18}/>)}{metric("PENDING_VALIDATION",d("review"),<ShieldCheck size={18}/>)}
+          </ModuleMetrics>}
+          <ModuleToolbar density="compact" ariaLabel={t("toolbarAria")} className="aw-toolbar" search={bar}
+            controls={<div className="aw-line">
+              <button className="aw-button" aria-expanded={showFilters} onClick={()=>setFilters(!showFilters)}><SlidersHorizontal size={16}/>{d("filters")}</button>
+              {canBoard && <><button data-mode="list" aria-pressed={!board} className="aw-button" onClick={()=>go({mode:"list"})}><List size={16}/>{d("list")}</button>
+                <button data-mode="kanban" aria-pressed={board} className="aw-button" onClick={()=>go({mode:"kanban",lane:""})}><Columns3 size={16}/>{t("kanban")}</button></>}
+              {board && <select aria-label={d("arrange")} className="aw-select" value={f.group} onChange={e=>go({group:e.target.value as ActivityFilters["group"],lane:""})}>
+                {groupingKeys.map(g=><option key={g} value={g}>{d(g)}</option>)}</select>}
+            </div>}
+            activeFilters={(showFilters||active||saved) && <div className="aw-stack">
+              {showFilters && <form className="aw-line" key={activityUrl(f)} onSubmit={event=>{
+                event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget)) as Record<string,string>;
+                if(values.start && values.end && values.start>values.end){setMessage(d("wrong"));return}
+                go({...values,lane:"",q:draft});setFilters(false);
+              }}>
+                <label>{t("start")}<input type="date" name="start" defaultValue={f.start}/></label>
+                <label>{t("end")}<input type="date" name="end" defaultValue={f.end}/></label>
+                <label>{d("owner")}<input name="owner" maxLength={100} defaultValue={f.owner}/></label>
+                <label>{d("priority")}<select name="priority" defaultValue={f.priority}><option value="">{d("any")}</option>
+                  {["CRITICAL","URGENT","HIGH","NORMAL","MEDIUM","LOW"].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
+                <label>{d("status")}<select name="status" defaultValue={f.status}><option value="">{d("any")}</option>
+                  {[...new Set([...Object.keys(data.counts),...tasks?taskLanes:[],...f.status?[f.status]:[]])].map(v=><option value={v} key={v}>{state(v)}</option>)}</select></label>
+                <button className="aw-primary">{d("apply")}</button><span>{d("dates")}</span>
+              </form>}
+              <div className="aw-line">
+                {showFilters && <><button className="aw-button" onClick={()=>go({start:data.today,end:data.today})}>{d("today")}</button>
+                <button className="aw-button" onClick={()=>go(week)}>{d("week")}</button>
+                <button className="aw-button" onClick={()=>save()}>{d("save")}</button></>}
+                {saved && <button className="aw-button" onClick={()=>navigate(activityUrl(saved))}>{d("restore")}</button>}
+                {saved && showFilters && <button className="aw-button" onClick={()=>save(true)}>{d("remove")}</button>}
+                {active && <><span>{[f.start&&date(f.start),f.end&&date(f.end),f.status&&state(f.status),f.owner,f.priority&&label(f.priority),f.lane&&laneTitle(f.lane)].filter(Boolean).join(" · ")}</span>
+                  <button className="aw-button" onClick={()=>{setDraft("");go({start:"",end:"",q:"",owner:"",status:"",priority:"",lane:""})}}>{d("reset")}</button></>}
+              </div>
+            </div>}/>
+          {f.invalid && <p className="aw-danger" role="alert">{d("wrong")}</p>}
+          {f.view==="reports" && <ActivityReport data={data} filters={f} locale={locale}/>}
+          {day && <div className="aw-line aw-between"><h3>{d("actions")}</h3><button className="aw-button" onClick={()=>go({view:"tasks"})}>{d("show")}<ArrowRight size={14}/></button></div>}
+          {board && <p className="aw-caption">{data.filtered} / {data.total} · {d("boardHint")}</p>}
+          {board && data.filtered>0 ? <div className="aw-board" data-horizontal-rail tabIndex={0} role="region" aria-label={t("transverseKanbanLabel")}>
+            {buildColumns(data,f,locale).map(lane=><section key={lane} data-lane={lane}
+              onDragOver={event=>{if(drag.current && steps(drag.current).includes(lane))event.preventDefault()}}
+              onDrop={event=>{event.preventDefault();const row=drag.current;drag.current=null;if(row && steps(row).includes(lane)){
+                if(blockedStep(row,lane))setMessage(d(row.waiting?"locked":"incomplete"));else confirm(row,lane)
+              }}}>
+              <button className="aw-lane-title" disabled={!data.lanes[lane]} onClick={()=>go({mode:"list",lane})}>{laneTitle(lane)}<strong>{data.lanes[lane]??0}</strong></button>
+              {data.rows.filter(row=>row.lane===lane).map(record)}
+            </section>)}
+          </div> : data.filtered ? list : <EmptyState compact title={t("emptyTitle")} description={active?t("emptyDescription"):d("noData")}/>}
+          {day && <div className="aw-foot"><button onClick={()=>pick("work")}><Clock3 size={19}/><span>{d("worklog")}<strong>{time(data.minutes)}</strong>
+            {data.approved!=null && <small>{d("approved")} · {time(data.approved)}</small>}</span></button>
+            <button onClick={()=>pick("calendar")}><CalendarDays size={19}/><span>{d("calendar")}<strong>{date(data.today)}</strong></span></button>
+            <button onClick={()=>pick("reviews")}><CheckCircle2 size={19}/><span>{d("reviews")}</span><ArrowRight size={15}/></button></div>}
+        </>}
+      </ModuleContent>
+    </div>
+    {props.unavailable && <Dialog open title={t("detail")} onClose={close}><p>{d("missing")}</p></Dialog>}
+    {item && <Dialog open title={item.title} onClose={close} description={d(item.entityType as DeskKey)+" · "+state(item.status)} className="h-[94dvh] max-w-4xl">
+      <div className="aw aw-detail">
+        {item.entityType==="TASK" && <>
+          <div className="aw-line">{(["execute","discussion","history"] as const).map(key=><button className="aw-button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{d(key)}</button>)}</div>
+          {tab==="history" && <div>{!history.length && <p>{d("emptyHistory")}</p>}
+            {history.slice(0,10).map((event,i)=><div className="aw-event" key={event.at+i}><small>{new Date(event.at).toLocaleString(userLocale({locale}),{timeZone:props.timezone})} · {event.actor}</small>
+              <p>{event.from && state(event.from)} → {state(event.to)}</p><p>{event.reason}</p></div>)}
+            {[historyPage>1?-1:0,history.length>10?1:0].filter(Boolean).map(delta=><button key={delta} className="aw-button" onClick={()=>navigate(activityUrl(f,{page:data.page})+"&task="+encodeURIComponent(item.id)+"&history="+(historyPage+delta),true)}>{d(delta>0?"next":"previous")}</button>)}</div>}
+          {tab==="execute" && <>
+            <div className="aw-line"><strong>{item.owner}</strong><span>{item.detail}</span>{item.scheduled && <span>{date(item.scheduled)}</span>}</div>
+            <p className="whitespace-pre-wrap">{item.body}</p>
+            {item.reason && <p className="aw-danger">{item.reason}</p>}
+            {item.minutes && <p>{d("planned")} · {item.minutes}</p>}
+            {item.prerequisite && <p>{d("dependency")} · {item.prerequisite}</p>}
+            {item.waiting && <p className="aw-danger">{d("locked")}</p>}
+            {item.canPlan && liveStates.includes(item.status) && <Planning key={item.id+item.revision} row={item} disabled={loading} d={d} onPlan={body=>mutate(item,body)}/>}
+            {item.source && <button type="button" className="aw-button" onClick={()=>navigate(activityUrl(f,{page:data.page})+"&entityType=MEETING&itemId="+encodeURIComponent(item.source!))}>{d("related")}</button>}
+          </>}
+        </>}
+        {item.entityType==="RECURRING" ? <p className="whitespace-pre-wrap">{item.body}</p>:
+          <ActivityDetailV2 key={item.id} item={item} collaborators={collaborators} currentUserId={currentUserId}
+            currentUserRole={currentUserRole} onChanged={refresh} mode={item.entityType==="TASK"?tab:undefined}
+            transitionUrl={`/api/activities/status-transitions/${item.entityType}/${encodeURIComponent(item.id)}`}/>}
+        {item.entityType==="TASK" && tab==="execute" && <>
+          <p className="aw-caption">{d("reviewer")}</p>
+          {item.canExecute && liveStates.includes(item.status) && (!item.results || item.done<item.results) && <p className="aw-caption">{d("incomplete")}</p>}
+          <div className="aw-line">{steps(item).map(status=><button data-task-step={status} key={status} disabled={loading || blockedStep(item,status)} className={status==="PENDING_VALIDATION"||status==="VALIDATED"?"aw-primary":"aw-button"} onClick={()=>confirm(item,status)}>{actionName(status)}</button>)}</div>
+        </>}
+        {error && !change && <p className="aw-danger" role="alert">{error}</p>}
+        <div className="aw-line"><button className="aw-button" onClick={()=>ask(item)}>{d("ask")}</button><button className="aw-button" onClick={refresh}>{d("retry")}</button></div>
+      </div>
+    </Dialog>}
+    {change && <Dialog open title={actionName(change.status)} onClose={()=>{if(!busy){setChange(null);setError("")}}}>
+      <form className="aw aw-stack" onSubmit={event=>{event.preventDefault();void mutate(change.row,{status:change.status,...requiresReason?{blockerReason:reason}:{}})}}>
+        <strong>{change.row.title}</strong>
+        {requiresReason && <label>{d("reason")}<textarea value={reason} maxLength={1000} required onChange={e=>setReason(e.target.value)}/></label>}
+        {error && <p className="aw-danger" role="alert">{error}</p>}
+        <button data-confirm-step className="aw-primary" disabled={loading||!!(requiresReason&&!reason.trim())}>{busy?d("pending"):d("confirm")}</button>
+      </form>
+    </Dialog>}
+    {form==="more" && <Dialog open title={d("more")} onClose={()=>setForm(null)}>
+      <div className="aw aw-stack"><input type="search" aria-label={t("searchFilter")} value={directory.query} onChange={e=>directory.setQuery(e.target.value)}/>
+        {directory.paginatedItems.filter(key=>matchesFilters(d(key),directory.query)).map(key=><button className="aw-button" key={key} onClick={()=>pick(key)}>{d(key)}</button>)}</div>
+    </Dialog>}
+    <RequestDialog open={form==="request"} onClose={()=>{setForm(null);setRelated(null)}} collaborators={collaborators} relatedItem={related} onDone={done}/>
+    <WorkflowDialog open={form==="workflows"} onClose={()=>setForm(null)} collaborators={collaborators} operations={operations} onDone={done}/>
+    <ReportDialog open={form==="report"} onClose={()=>setForm(null)} collaborators={collaborators} operations={operations} onDone={done}/>
+    <BlockerDialog open={form==="blocker"} onClose={()=>setForm(null)} operations={operations} onDone={done}/>
+  </ModuleWorkspace>;
 }
 
-function normalizeSearch(value: string, locale?: string | null) { return value.toLocaleLowerCase(userLocale({ locale })).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
-function matchesFilters(item: ActivityItem, query: string, dateStart: string, dateEnd: string, locale?: string | null) { const normalized = normalizeSearch(query, locale); if (normalized && !normalizeSearch([item.title, item.status, item.detail, item.body, item.entityType, item.priority].filter(Boolean).join(" "), locale).includes(normalized)) return false; const date = item.date.slice(0, 10); return (!dateStart || date >= dateStart) && (!dateEnd || date <= dateEnd); }
-function normalizeStatus(value: string) { return value.trim().toUpperCase().replaceAll(" ", "_").replaceAll("É", "E"); }
-function sectionAction(sectionId: string, openRequest: () => void, openReport: () => void, openBlocker: () => void, locale?: string | null) { if (sectionId === "reports") return <Button type="button" variant="outline" onClick={openReport} className="rounded-xl">{translateActivities(locale, "newReport")}</Button>; if (sectionId === "blockers") return <Button type="button" variant="outline" onClick={openBlocker} className="rounded-xl">{translateActivities(locale, "reportBlocker")}</Button>; if (sectionId === "collab-requests") return <Button type="button" variant="outline" onClick={openRequest} className="rounded-xl">{translateActivities(locale, "newRequest")}</Button>; return undefined; }
+function Planning({row,disabled,d,onPlan}:{row:WorkspaceItem;disabled:boolean;d:(key:DeskKey)=>string;onPlan:(body:Record<string,unknown>)=>void}){
+  const [q,setQ]=useState("");
+  const [options,setOptions]=useState<{id:string;title:string}[]>([]);
+  const [selected,select]=useState(row.prerequisiteId??"");
+  const [failed,fail]=useState(false);
+  useEffect(()=>{
+    if(!q.trim()){setOptions([]);fail(false);return;}
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      try{
+        const res=await fetch("/api/activities/tasks/"+encodeURIComponent(row.id)+"?q="+encodeURIComponent(q.trim()),{signal:controller.signal,cache:"no-store"});
+        if(!res.ok)throw Error();
+        const body=await res.json();
+        if(!controller.signal.aborted){setOptions(body.options);fail(false)}
+      }catch{if(!controller.signal.aborted) fail(true)}
+    },350);
+    return ()=>{controller.abort();clearTimeout(timer)};
+  },[q,row.id]);
+  return <details className="aw-panel"><summary>{d("plan")}</summary>
+    <form className="aw-stack" onSubmit={event=>{event.preventDefault();const minutes=new FormData(event.currentTarget).get("minutes");onPlan({estimatedMinutes:minutes?Number(minutes):null,prerequisiteId:selected||null})}}>
+      <label>{d("planned")}<input type="number" min="1" max="525600" name="minutes" defaultValue={row.minutes??""}/></label>
+      <label>{d("findTask")}<input type="search" maxLength={100} value={q} onChange={e=>setQ(e.target.value)}/></label>
+      {failed && <p role="alert">{d("network")}</p>}
+      <label>{d("dependency")}<select value={selected} onChange={e=>select(e.target.value)}><option value="">{d("none")}</option>
+        {row.prerequisiteId && <option value={row.prerequisiteId}>{row.prerequisite}</option>}
+        {options.filter(o=>o.id!==row.id && o.id!==row.prerequisiteId).map(o=><option key={o.id} value={o.id}>{o.title}</option>)}</select></label>
+      <button type="submit" disabled={disabled} className="aw-primary">{d("apply")}</button>
+    </form></details>;
+}

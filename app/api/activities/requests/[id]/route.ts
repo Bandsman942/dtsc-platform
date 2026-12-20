@@ -1,3 +1,6 @@
+import { activeInternalMember } from "@/lib/activities-context";
+import { activitiesNotificationTarget } from "@/lib/notification-targets";
+import { isSameOriginRequest } from "@/lib/request-security";
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { z } from "zod";
@@ -16,10 +19,12 @@ const requestUpdateSchema = z.object({
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
+  if (!isSameOriginRequest(req)) return NextResponse.json({error:"Forbidden"},{status:403});
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized", message: "Connexion requise." }, { status: 401 });
   }
+  if(!await activeInternalMember(user.id)) return NextResponse.json({error:"Forbidden"},{status:403});
   const limited = await rateLimit(getRateLimitKey(req, `activities-request-update:${user.id}`), 60, 60 * 60 * 1000);
   if (!limited.ok) {
     await writeApiLog({ request: req, statusCode: 429, userId: user.id, startedAt });
@@ -93,8 +98,8 @@ async function notifyRequestUpdate(
   await notifyUsers({
     userIds: recipients,
     title: "Demande collaborateur mise à jour",
-    body: `${request.title} est maintenant ${request.status}.`,
+    body: "Une demande a été mise à jour.",
     type: "COLLAB_REQUEST",
-    targetUrl: "/activities?"+new URLSearchParams({request:request.id}),
+    targetUrl: activitiesNotificationTarget("COLLAB_REQUEST",request.id),
   });
 }

@@ -88,9 +88,9 @@ export const ITERATION04_USER_GUIDES = {
     title: "Guide Activités DTSC",
     summary: "Consulter, exécuter et commenter les tâches, opérations, demandes, réunions, rapports et prestations qui concernent le collaborateur connecté.",
     audience: "Collaborateurs internes DTSC",
-    updatedAt: "2026-08-06",
+    updatedAt: "2026-12-20",
     capabilities: [
-      "Bascule Liste/Kanban indépendante pour chaque bloc à cycle évolutif",
+      "Ma journée, Mes tâches, agenda, demandes, validations, prestations et pilotage",
       "Prestations hebdomadaires regroupées par mode de travail et historique par statut",
       "Colonnes Kanban filtrables par statut, priorité, entité ou progression",
       "Changement de statut idempotent réservé aux personnes impliquées ou autorisées",
@@ -105,7 +105,7 @@ export const ITERATION04_USER_GUIDES = {
     steps: [
       {
         title: "Trouver une activité",
-        description: "Utilisez la recherche, la période et le mode Liste/Kanban propre à chaque bloc.",
+        description: "Dans Mes tâches, filtrez puis passez de la liste au Kanban. Ouvrez le compteur pour parcourir toute la colonne.",
         actions: [
           "Filtrer par texte, statut, responsable ou période",
           "Ouvrir une carte pour afficher son détail complet",

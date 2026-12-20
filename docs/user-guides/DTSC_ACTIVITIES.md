@@ -20,14 +20,15 @@ Le module n’accorde aucun accès implicite à une console sensible. Chaque lec
 
 ## Utiliser la vue Liste ou Kanban
 
-Le bouton de vue permet de choisir :
+Commencez par **Ma journée**. Les tâches bloquées remontent en premier. **Mes tâches** présente aussi les résultats terminés et validés. Ouvrez **Autres espaces** sur mobile pour consulter l’agenda, les procédures, les rapports et vos documents RH.
 
-- **Liste** : objets regroupés par section métier ;
-- **Kanban** : objets à statut évolutif regroupés en À faire, En cours, Bloqué / correction et Terminé.
+Dans la liste, utilisez la recherche (raccourci /), choisissez une période ou un responsable et appliquez les filtres. Vous pouvez enregistrer une vue sur votre appareil et l’oublier. Dans le tableau, ouvrez le compteur d’une colonne pour afficher la suite. Regroupez par statut, type, priorité ou progression. Le menu de la tâche propose les mêmes changements que le déplacement dans le tableau par statut.
 
-La recherche et les filtres de dates s’appliquent réellement aux objets visibles.
+Le COO habilité peut renseigner une estimation en minutes et un prérequis. Les résultats doivent tous être cochés avant soumission. Le validateur indépendant peut demander une correction motivée. En cas de modification simultanée, actualisez avant de reprendre. Dans Pilotage, les exports PDF et Excel reprennent les totaux de toutes les pages par statut.
 
-Une carte Kanban affiche le statut, la priorité, le titre, le résumé, la section source et la progression disponible. Cliquez sur la carte pour ouvrir les détails.
+## English · daily workflow
+
+Open My day to see blocked work first. Use My tasks to review all outcomes. Search with /, apply dates, choose a scope and save one view on this device. Choose a column count to browse all matching tasks. Use the menu or drag a card and confirm. A prerequisite needs validation before work starts. Submit completed checklist results to an independent authorized COO. Refresh a stale record before trying again. Performance exports summarize all filtered pages. Work entries and personal payslips remain separate.
 
 ## Faire évoluer le statut
 
