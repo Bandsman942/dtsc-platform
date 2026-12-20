@@ -38,6 +38,7 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
   const worker=await browser.newContext();
   const manager=await browser.newContext();
   const outside=await browser.newContext();
+  const individual=await browser.newContext();
   const prefix="qa1314-"+crypto.randomUUID();
   const organizationId="dtsc-internal";
   const taskId=prefix+"-task-0";
@@ -66,7 +67,9 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
     }))});
     await login(worker,email(0),process.env.E2E_ADMIN_PASSWORD,organizationId);
     await login(manager,email(1),process.env.E2E_ADMIN_PASSWORD,organizationId);
-    await login(outside,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD,org);
+    // Only the seeded client owner is a member of the ERP organization.
+    await login(outside,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD,org);
+    await login(individual,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD,"");
     const page=await worker.newPage();
     const url=base+"/activities?view=tasks&q="+prefix;
     await page.goto(url);
@@ -90,8 +93,10 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
     await expect(workspace.locator("[data-activity-record]")).toHaveCount(5);
     await page.goto(base+"/activities?task="+prefix+"-task-125");
     await expect(page.locator("body")).not.toContainText(prefix+" mission 125");
-    const blocked=await outside.request.patch(endpoint,{headers,data:{status:"IN_PROGRESS",revision:new Date().toISOString()}});
-    expect([401,403]).toContain(blocked.status());
+    for (const external of [outside,individual]) {
+      const blocked=await external.request.patch(endpoint,{headers,data:{status:"IN_PROGRESS",revision:new Date().toISOString()}});
+      expect([401,403]).toContain(blocked.status());
+    }
     const read=()=>db.cooTask.findUniqueOrThrow({where:{id:taskId}});
     const planning=endpoint+"?q="+encodeURIComponent(prefix);
     expect((await worker.request.get(planning)).status()).toBe(403);
@@ -151,7 +156,7 @@ test("QA1314 · scoped day, board beyond 120, checklist, review, deep links and 
     const denied=await worker.request.get(checklist+"?objectType=TASK&objectId="+taskId);
     expect([401,403]).toContain(denied.status());
   } finally {
-    await Promise.all([worker.close(),manager.close(),outside.close()]);
+    await Promise.all([worker.close(),manager.close(),outside.close(),individual.close()]);
     await db.operationalChecklistItem.deleteMany({where:{objectId:taskId}});
     await db.operationalStatusTransition.deleteMany({where:{objectId:taskId}});
     await db.cooTask.deleteMany({where:{id:{startsWith:prefix}}});
