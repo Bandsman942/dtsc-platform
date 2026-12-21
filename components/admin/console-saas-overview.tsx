@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
+import { ArrowUpRight, ChevronRight, AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
 import type { ConsoleActionItem, ConsoleHealthSignal, ConsoleMetric } from "@/lib/console/console-overview";
 
 export type ConsoleEvent = {
@@ -13,6 +13,8 @@ export type ConsoleEvent = {
 type ConsoleSaasOverviewProps = {
   locale: "fr" | "en";
   security: boolean;
+  pendingPayroll: number;
+  pendingWork: number;
   position: "ceo" | "coo" | null;
   metrics: ConsoleMetric[];
   actionQueue: ConsoleActionItem[];
@@ -33,7 +35,7 @@ const icons = {
   platform: Gauge,
 } as const;
 
-export function ConsoleSaasOverview({ locale, position, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
+export function ConsoleSaasOverview({ locale, position, pendingPayroll, pendingWork, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
   const en = locale === "en";
   const summary = "flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold text-dtsc-ink";
   return (
@@ -42,13 +44,19 @@ export function ConsoleSaasOverview({ locale, position, security, metrics, actio
         <h2 className="text-xl font-bold tracking-tight text-dtsc-ink">{en ? "Needs attention" : "À traiter"}</h2>
         <Link href="/activities" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-dtsc-blue">{en ? "My day" : "Ma journée"}<Clock3 size={16} aria-hidden /></Link>
       </div>
-      {position && <div className="grid grid-cols-2 gap-2 py-3 text-center text-sm font-semibold sm:flex">
-        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0057b8] px-3 text-white" href={`/admin/${position}?panel=payroll-approvals`}>{en ? "Review payroll" : "Examiner les paies"}</Link>
-        <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-dtsc-ink" href={`/admin/${position}?panel=work-approvals`}>{en ? "Review work" : "Examiner les prestations"}</Link>
+      {position && <div className="grid grid-cols-2 gap-2 py-3 text-sm font-semibold sm:gap-4">
+        <Link className="grid min-h-11 gap-1 rounded-xl bg-[#0057b8] px-3 py-3 text-white focus-visible:outline-offset-2 sm:px-4" href={`/admin/${position}?panel=payroll-approvals`}>
+          <span className="flex items-center justify-between text-2xl font-bold tabular-nums">{pendingPayroll}<ArrowUpRight size={18} aria-hidden /></span>
+          {en ? "Payroll to review" : "Paies à examiner"}
+        </Link>
+        <Link className="grid min-h-11 gap-1 rounded-xl border border-teal-600/30 bg-teal-500/10 px-3 py-3 text-teal-900 focus-visible:outline-offset-2 dark:text-teal-200 sm:px-4" href={`/admin/${position}?panel=work-approvals`}>
+          <span className="flex items-center justify-between text-2xl font-bold tabular-nums">{pendingWork}<ArrowUpRight size={18} aria-hidden /></span>
+          {en ? "Work to review" : "Prestations à examiner"}
+        </Link>
       </div>}
       <ActionQueue actions={actionQueue} en={en} />
-      <details>
-        <summary className={summary}>{en ? "Performance and sources" : "Indicateurs et sources"}</summary>
+      <details className="group">
+        <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Performance and sources" : "Indicateurs et sources"}</summary>
       <div className="max-w-full overflow-x-auto overscroll-x-contain pb-2" aria-label="Indicateurs principaux de la Console">
         <div className="flex min-w-max snap-x snap-mandatory gap-4 lg:grid lg:min-w-0 lg:grid-cols-4 xl:grid-cols-5">
           {metrics.map((metric) => {
@@ -80,8 +88,8 @@ export function ConsoleSaasOverview({ locale, position, security, metrics, actio
       </div>
 
       </details>
-      {security && <details>
-        <summary className={summary}>{en ? "Platform signals and recent events" : "Signaux de la plateforme et événements récents"}</summary>
+      {security && <details className="group">
+        <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Platform signals and recent events" : "Signaux de la plateforme et événements récents"}</summary>
         <PlatformHealth signals={healthSignals} />
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         <ConsoleEventPanel title="Incidents récents" description="Incidents persistés et signaux techniques réels." events={incidents} href="/admin/security-audit?source=API" />

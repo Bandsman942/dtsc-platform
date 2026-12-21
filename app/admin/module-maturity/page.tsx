@@ -31,7 +31,7 @@ export default async function CommercialReadinessPage({ searchParams }: { search
     <AppShell user={user}>
       <div className="w-full min-w-0 max-w-full space-y-4">
         {pending ? <Link className="inline-flex min-h-11 items-center font-bold text-dtsc-blue underline" href="/admin/module-maturity">{user.locale === "en" ? "Pending evidence · Show all modules" : "Preuves en attente · Voir tous les modules"}</Link> : null}
-        <ErpCommercialReadinessDashboard cards={pending ? cards.filter((card) => card.pendingEvidenceCount) : cards} locale={user.locale} canManage={canManage} canPromoteCommercial={canPromoteCommercial} canDegrade={canDegrade} />
+        <ErpCommercialReadinessDashboard guideCode="COMMERCIAL_MATURITY_KANBAN" cards={pending ? cards.filter((card) => card.pendingEvidenceCount) : cards} locale={user.locale} canManage={canManage} canPromoteCommercial={canPromoteCommercial} canDegrade={canDegrade} />
       </div>
     </AppShell>
   );

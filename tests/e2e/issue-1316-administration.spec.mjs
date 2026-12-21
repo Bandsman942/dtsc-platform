@@ -39,7 +39,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       submittedAt: new Date(Date.UTC(2024, 0, i + 1)), status: i ? "SUBMITTED" : "APPROVED", createdById: prefix,
     }));
     await db.dtscWorkSubmission.createMany({ data: periods });
-    await db.hrcfoPayroll.createMany({ data: periods.map(period => ({ ...period, workflowVersion: 1, requiredApproverCode: "CEO", grossAmount: 30, netAmount: 30 })) });
+    await db.hrcfoPayroll.createMany({ data: periods.map(period => ({ ...period, status: period.status === "SUBMITTED" ? "PENDING_APPROVAL" : period.status, workflowVersion: 1, requiredApproverCode: "CEO", grossAmount: 30, netAmount: 30 })) });
     await db.hrcfoExpense.createMany({ data: ["USD","CDF"].map((currency,i) => ({
       id: prefix + currency, title: "QA", category: "QA", requesterName: "QA", status: "VALIDATED",
       transactionDate: new Date("2024-03-01T10:00:00Z"), currency, amount: i ? 23456.78 : 1234.56,
@@ -64,12 +64,21 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       if ([390,1440].includes(width)) {
-        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
         await page.screenshot({ path: testInfo.outputPath("console-"+width+".png") });
       }
     }
     const payroll = page.locator('[data-console-decisions] a[href*="payroll-approvals"]');
     await expect(payroll).toBeVisible();
+    for (const link of [payroll, page.locator('[data-console-decisions] a[href*="work-approvals"]')]) {
+      expect(Number(await link.locator("span").first().innerText())).toBeGreaterThanOrEqual(13);
+    }
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    await expect(payroll).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("console-dark.png") });
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
     await expect(payroll).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await payroll.focus();
     await expect(payroll).toBeFocused();
@@ -102,7 +111,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await expect(page.getByText("23456.78 CDF · 1234.56 USD", { exact:true }).first()).toBeVisible();
     for (const [route, key] of [["work-submissions","submissions"], ["payroll-approvals","payrolls"]]) {
       const endpoint = base+"/api/admin/ceo/"+route+"?search="+prefix;
-      const response = await ctx.request.get(endpoint + "&status=SUBMITTED&page=2");
+      const pending = route === "payroll-approvals" ? "PENDING_APPROVAL" : "SUBMITTED";
+      const response = await ctx.request.get(endpoint + "&status=" + pending + "&page=2");
       expect(response.status(), route).toBe(200);
       const result = await response.json();
       expect(result.pagination.total).toBe(13);

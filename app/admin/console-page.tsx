@@ -1,5 +1,6 @@
 import { exportHref } from "@/lib/console/console-export";
 import { resolveConsoleFocus } from "@/lib/console/console-depth-registry";
+import { decisionPage } from "@/lib/console/decision-page";
 import { getEmployeePositionCode } from "@/lib/work-prestations";
 import { getVisits } from "@/lib/console/console-overview";
 import type { ReactNode } from "react";
@@ -164,9 +165,14 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
   if (activeSection === "overview" && !stringParams.group) {
     const overview = await getConsoleOverviewMetrics({ selectedDate: period.selectedDate, selectedPeriod: period.days, visitStart: period.start, visitEnd: period.end });
     const employee = await prisma.hrcfoEmployee.findFirst({ where: { userId: user.id, status: { not: "EXITED" } },
-      select: { position: { select: { code: true } }, positionCode: true, jobTitle: true } });
+      select: { id: true, position: { select: { code: true } }, positionCode: true, jobTitle: true } });
     const post = employee && getEmployeePositionCode(employee).toLowerCase();
     const position = (post === "ceo" || post === "coo") && allowedMap.get(post) ? post : null;
+    const role = position === "ceo" ? "CEO" : "COO";
+    const [payroll, work] = employee && position ? await Promise.all([
+      decisionPage("payroll", employee.id, role, new URLSearchParams({ status: "PENDING_APPROVAL" })),
+      decisionPage("work", employee.id, role, new URLSearchParams({ status: "SUBMITTED" })),
+    ]) : [];
     const selectable = (href: string) => allowedMap.get((href.split("?")[0].split("/")[2] || "overview") as ConsoleSectionId);
     const summary = overview.consoleSaasOverview;
     const decisions = await Promise.all(summary.actionQueue.map(async action =>
@@ -174,6 +180,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
       (await getConsoleAccessDecision({ user, capability: action.capability as ConsoleCapability, adminRoleAccess })).allowed ? action : null));
     content = <div className="min-w-0">
       <ConsoleSaasOverview {...summary} locale={locale} security={Boolean(allowedMap.get("security-audit"))} position={position}
+        pendingPayroll={payroll?.pagination.total ?? 0} pendingWork={work?.pagination.total ?? 0}
         metrics={summary.metrics.filter(metric => selectable(metric.href))}
         actionQueue={decisions.filter((a): a is NonNullable<typeof a> => Boolean(a)).sort((a,b) => Number(b.priority === "CRITICAL") - Number(a.priority === "CRITICAL"))} />
       <details open={Boolean(focus || stringParams.period || stringParams.date)}><summary className="min-h-11 cursor-pointer border-t border-dtsc-border py-3 text-sm font-bold text-dtsc-ink">{t("console.detailSections.platformIndicators")}</summary>
