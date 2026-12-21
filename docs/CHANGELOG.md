@@ -1,3 +1,10 @@
+## 2026-12-21 — v1.43.0 candidate — Administration DTSC 2.0 (#1316)
+
+- Décisions par poste, droits des 17 blocs et transitions d’entreprise motivées.
+- Abonnements filtrés, historique paginé, exports par source et synthèse de direction par devise.
+- Registres internes, prestations, paie, factures et accès aux pièces depuis les notifications.
+- [Guide et recette Administration DTSC](ADMINISTRATION_DTSC_2.md). Aucune migration.
+
 ## 2026-12-20 — v1.42.0 candidate — Activités DTSC 2.0 (#1314)
 
 - Ma journée, liste et Kanban paginés, agenda, pilotage PDF et Excel, prestations et documents RH séparés.

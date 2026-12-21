@@ -53,8 +53,8 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
       ctaLabel: String(form.get("ctaLabel") || "").trim(),
       ctaUrl: String(form.get("ctaUrl") || "").trim(),
       priority: String(form.get("priority") || "0"),
-      startsAt: String(form.get("startsAt") || ""),
-      endsAt: String(form.get("endsAt") || ""),
+      startsAt: form.get("startsAt") ? new Date(String(form.get("startsAt"))).toISOString() : "",
+      endsAt: form.get("endsAt") ? new Date(String(form.get("endsAt"))).toISOString() : "",
     };
     if (!payload.surfaces.length) {
       setFeedback("Sélectionnez au moins une surface d'affichage.");

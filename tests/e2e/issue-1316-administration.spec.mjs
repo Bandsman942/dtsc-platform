@@ -1,0 +1,166 @@
+import { expect, test } from "@playwright/test";
+import { Prisma, PrismaClient } from "@prisma/client";
+
+test("Administration 2.0 · internal workflows, filtered totals and navigation", async ({ browser }, testInfo) => {
+  const base = process.env.E2E_BASE_URL;
+  const url = new URL(process.env.DATABASE_URL);
+  if (process.env.CI !== "true" || base !== "http://127.0.0.1:3000" ||
+      !["127.0.0.1","localhost"].includes(url.hostname) || url.pathname !== "/dtsc_browser_acceptance" ||
+      !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test")) throw new Error("Requires the isolated browser fixture");
+  test.setTimeout(420000);
+  const db = new PrismaClient();
+  const prefix = "qa1316-" + Date.now();
+  const email = prefix + "@example.test";
+  const org = "dtsc-internal";
+  const ctx = await browser.newContext();
+  const headers = { origin: base, referer: base + "/admin" };
+  const admin = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL } });
+  const planId = prefix + "-plan";
+  const employeeId = prefix + "-coo";
+  try {
+    await db.organization.upsert({ where:{id:org}, update:{}, create:{ id:org, name:"DTSC",slug:org,organizationType:"DTSC_INTERNAL",status:"ACTIVE" } });
+    await db.user.create({ data:{ id:prefix,email,name:"QA Console",passwordHash:admin.passwordHash,role:"ADMIN",status:"ACTIVE",locale:"fr" } });
+    await db.organizationMember.create({ data:{ organizationId:org,userId:prefix,role:"MEMBER",status:"ACTIVE",joinedAt:new Date() } });
+    await db.hrcfoEmployee.create({data:{id:prefix,userId:prefix,fullName:"QA Console",department:"QA",jobTitle:"CEO",positionCode:"CEO"}});
+    await db.billingPlan.create({data:{id:planId,name:"QA Console",slug:planId,description:"QA",priceUsd:10,dailyMessageLimit:10,dailyTokenLimit:100}});
+    const rows = Array.from({length:21},(_,i)=>({id:prefix+i,name:prefix+" client "+i,organizationType:"CLIENT",status:"ACTIVE"}));
+    await db.organization.createMany({data:rows});
+    await db.organizationSubscription.createMany({data:rows.map(row=>({organizationId:row.id,planId,status:"ACTIVE"}))});
+    await db.organizationSubscription.createMany({ data: Array.from({ length: 21 }, (_, i) => ({
+      organizationId: rows[0].id, planId, status: "EXPIRED", updatedAt: new Date(Date.UTC(2020, 0, i + 1)),
+    })) });
+    await db.invoice.createMany({ data: Array.from({ length: 103 }, (_, i) => ({
+      id: prefix + "-inv-" + i, number: prefix + "-inv-" + i, userId: prefix, planName: "Test",
+      category: "HR_CFO_TRANSACTION", amount: 12.75, issuedAt: new Date(Date.UTC(2023, 0, i + 1)),
+    })) });
+    await db.hrcfoEmployee.create({ data: { id: employeeId, fullName: prefix, department: "QA", jobTitle: "COO", positionCode: "COO" } });
+    const periods = Array.from({ length: 14 }, (_, i) => ({ employeeId,
+      periodStart: new Date(Date.UTC(2024, 0, i + 1)), periodEnd: new Date(Date.UTC(2024, 0, i + 1)),
+      submittedAt: new Date(Date.UTC(2024, 0, i + 1)), status: i ? "SUBMITTED" : "APPROVED", createdById: prefix,
+    }));
+    await db.dtscWorkSubmission.createMany({ data: periods });
+    await db.hrcfoPayroll.createMany({ data: periods.map(period => ({ ...period, workflowVersion: 1, requiredApproverCode: "CEO", grossAmount: 30, netAmount: 30 })) });
+    await db.hrcfoExpense.createMany({ data: ["USD","CDF"].map((currency,i) => ({
+      id: prefix + currency, title: "QA", category: "QA", requesterName: "QA", status: "VALIDATED",
+      transactionDate: new Date("2024-03-01T10:00:00Z"), currency, amount: i ? 23456.78 : 1234.56,
+      transactionCategory: "IN", transactionType: "SUBSCRIPTION", sourceType: "PAYMENT", sourceId: prefix + currency,
+    })) });
+    const signed = await ctx.request.post(base + "/api/auth/sign-in",{headers,timeout:100000,
+      data:{email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/admin"}});
+    expect(signed.ok(), "sign-in HTTP " + signed.status()).toBeTruthy();
+    const session = await signed.json();
+    expect(session.ok).toBe(true);
+    expect(Boolean(session.mfaRequired || session.mfaEnrollmentRequired)).toBe(false);
+    const page = await ctx.newPage();
+    page.setDefaultNavigationTimeout(120000);
+    const visit = async (path) => {
+      const response = await page.goto(base+path,{waitUntil:"domcontentloaded"});
+      expect(response?.ok(),path+" · HTTP "+response?.status()).toBeTruthy();
+      await expect(page.locator("[data-console-breadcrumb]")).toBeVisible();
+    };
+    await visit("/admin");
+    await expect(page.locator("[data-console-decisions]")).toBeVisible();
+    for (const width of [320,360,375,390,414,768,1024,1440]) {
+      await page.setViewportSize({width,height:900});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      if ([390,1440].includes(width)) {
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({ path: testInfo.outputPath("console-"+width+".png") });
+      }
+    }
+    const payroll = page.locator('[data-console-decisions] a[href*="payroll-approvals"]');
+    await expect(payroll).toBeVisible();
+    await expect(payroll).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await payroll.focus();
+    await expect(payroll).toBeFocused();
+    await page.locator('[data-console-domain-card="governance"]').click();
+    await page.locator('[data-console-section-card="overview"]').click();
+    await expect(page.locator("[data-console-decisions]")).toBeVisible();
+    for (const n of [1,2]) {
+      await visit("/admin/subscriptions?search="+prefix+"&pageSize=20&page="+n);
+      await expect(page.locator("#billing-subscriptions")).toContainText("210.00 USD");
+      await expect(page.locator('input[name="pageSize"]')).toHaveCount(0);
+    }
+    const history = await ctx.request.get(base + "/api/admin/subscriptions/history?organizationId=" + rows[0].id + "&page=2");
+    expect(history.ok()).toBeTruthy();
+    const older = await history.json();
+    expect(older.pagination.total).toBe(22);
+    expect(older.items).toHaveLength(2);
+    expect(older.items[0].priceUsd).toBeNull();
+    await visit("/admin/organizations?search="+prefix+"&pageSize=20");
+    const exportResult = await ctx.request.get(base+"/api/admin/exports/organizations?search="+prefix);
+    expect(exportResult.ok()).toBeTruthy();
+    expect((await exportResult.text()).trim().split("\n")).toHaveLength(22);
+    const target = base+"/api/admin/client-organizations/"+rows[0].id;
+    const transition = { action:"set_status",status:"SUSPENDED",expectedStatus:"ACTIVE" };
+    expect((await ctx.request.patch(target,{headers,data:transition})).status()).toBe(400);
+    expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Recette locale"}})).status()).toBe(200);
+    expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Double envoi"}})).status()).toBe(409);
+    await visit("/admin/visits?period=200");
+    await visit("/admin/ceo?panel=executive&ceoStart=2024-03-01&ceoEnd=2024-03-01");
+    await page.getByRole("listitem").filter({ hasText:"Vue financière synthétique" }).first().click();
+    await expect(page.getByText("23456.78 CDF · 1234.56 USD", { exact:true }).first()).toBeVisible();
+    for (const [route, key] of [["work-submissions","submissions"], ["payroll-approvals","payrolls"]]) {
+      const endpoint = base+"/api/admin/ceo/"+route+"?search="+prefix;
+      const response = await ctx.request.get(endpoint + "&status=SUBMITTED&page=2");
+      expect(response.status(), route).toBe(200);
+      const result = await response.json();
+      expect(result.pagination.total).toBe(13);
+      expect(result.counts.APPROVED).toBe(1);
+      expect(result[key]).toHaveLength(1);
+      const approved = await ctx.request.get(endpoint+"&status=APPROVED");
+      expect((await approved.json())[key][0].status).toBe("APPROVED");
+      expect((await ctx.request.get(endpoint.replace("/ceo/", "/coo/"))).status()).toBe(403);
+    }
+    await visit("/admin/hr-cfo?panel=invoices");
+    await page.locator("[data-dtsc-hrcfo-invoices] input[type=search]").fill(prefix+"-inv-0");
+    await expect(page.getByText(prefix+"-inv-0", {exact:true}).first()).toBeVisible();
+    await visit("/admin/users?focus=users-newsletter");
+    const newsletters = await ctx.request.get(base + "/api/admin/newsletter-subscribers");
+    expect((await newsletters.json()).pagination.pageSize).toBe(8);
+    const candidates = await ctx.request.get(base+"/api/admin/client-organizations/candidates?search="+email);
+    expect((await candidates.json()).users[0].id).toBe(prefix);
+    await visit("/admin/platform-settings?focus=platform-flags");
+    await visit("/admin/legal");
+    await visit("/admin/security-audit?source=API&result=ERROR");
+    await visit("/admin/content?published=archived");
+    await visit("/admin/access");
+    for (const role of ["MANAGER", "SUPPORT"]) {
+      await expect(page.locator('input[name="' + role + '"][type="checkbox"]')).toHaveCount(17);
+    }
+    const snapshot = await db.appSetting.findUniqueOrThrow({ where: { id: "global" } });
+    const accessBlocks = await page.locator('input[name="MANAGER"]').evaluateAll(inputs => inputs.map(input => input.value));
+    try {
+      const updated = await ctx.request.patch(base + "/api/admin/access", { headers, data: { MANAGER: accessBlocks, SUPPORT: [] } });
+      expect(updated.ok()).toBeTruthy();
+      const stored = await db.appSetting.findUniqueOrThrow({ where: { id: "global" } });
+      expect(stored.adminRoleAccess.MANAGER).toEqual(accessBlocks);
+    } finally {
+      await db.appSetting.update({ where: { id: "global" }, data: { adminRoleAccess: snapshot.adminRoleAccess ?? Prisma.DbNull } });
+    }
+    const refs = await ctx.request.get(base + "/api/admin/operation-references?field=linkedEntityId&search=" + prefix);
+    expect(refs.ok()).toBeTruthy();
+    expect((await refs.json()).options).toEqual([]);
+    await page.goto(base + "/admin/module-maturity?validation=pending");
+    await expect(page.locator("a[href='/admin/module-maturity']").filter({hasText:"Preuves en attente"})).toBeVisible();
+    const profile=await ctx.request.get(base+"/api/admin/exports/audit?source=API&result=ERROR");
+    expect(profile.ok()).toBeTruthy();
+    expect(await profile.text()).toContain('"Source"');
+    await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
+    await visit("/admin");
+    await expect(page.locator("[data-console-decisions]")).toContainText("Needs attention");
+  } finally {
+    await ctx.close();
+    await db.organizationSubscription.deleteMany({where:{planId}});
+    await db.organization.deleteMany({where:{id:{startsWith:prefix}}});
+    await db.billingPlan.deleteMany({where:{id:planId}});
+    await db.hrcfoExpense.deleteMany({where:{id:{startsWith:prefix}}});
+    await db.invoice.deleteMany({where:{userId:prefix}});
+    await db.dtscWorkSubmission.deleteMany({where:{employeeId}});
+    await db.hrcfoPayroll.deleteMany({where:{employeeId}});
+    await db.hrcfoEmployee.deleteMany({where:{id:{in:[prefix,employeeId]}}});
+    await db.organizationMember.deleteMany({where:{userId:prefix}});
+    await db.user.deleteMany({where:{id:prefix}});
+    await db.$disconnect();
+  }
+});

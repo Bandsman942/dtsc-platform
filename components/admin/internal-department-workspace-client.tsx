@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Layers3, SlidersHorizontal } from "lucide-react";
 import { InternalFullScreenSurface } from "@/components/admin/internal-full-screen-surface";
 import { ListControls } from "@/components/ui/list-controls";
@@ -32,7 +32,24 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
   const getSearchText = useCallback((item: Section) => `${item.title} ${item.id} ${groupOf(item.id)}`, []);
   const list = useSmartList({ items: visible, pageSize: 8, getSearchText });
   const availableGroups = groups.filter((item) => sections.some((section) => groupOf(section.id) === item.value));
-  const close = useCallback(() => setActiveSection(null), []);
+  useEffect(() => {
+    function readPanel() {
+      const current = new URLSearchParams(window.location.search).get("panel");
+      setActiveSection(sections.find(item => item.id === current)?.id ?? null);
+    }
+    readPanel();
+    window.addEventListener("popstate", readPanel);
+    return () => window.removeEventListener("popstate", readPanel);
+  }, [sections]);
+  const changePanel = useCallback((id: string | null) => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("panel", id);
+    else { url.searchParams.delete("panel"); url.searchParams.delete("decision"); }
+    window.history.replaceState(null, "", url);
+    setActiveSection(id);
+  }, []);
+  const close = useCallback(() => changePanel(null), [changePanel]);
+  if (sections.length === 1) return <div data-console-internal-workspace>{sections[0].content}</div>;
 
   return (
     <div data-console-internal-workspace className="min-w-0 max-w-full space-y-3">
@@ -48,7 +65,7 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
       {list.paginatedItems.length ? (
         <div className="divide-y divide-dtsc-border border-y border-dtsc-border">
           {list.paginatedItems.map((item) => (
-            <button key={item.id} type="button" onClick={() => setActiveSection(item.id)} aria-label={`${t("openFullScreen")}: ${item.title}`} className="group flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+            <button key={item.id} type="button" onClick={() => changePanel(item.id)} aria-label={`${t("openFullScreen")}: ${item.title}`} className="group flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-600"><Layers3 className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{item.title}</span><span className="block text-[0.7rem] text-dtsc-muted">{t(groups.find((entry) => entry.value === groupOf(item.id))?.translationKey || "operations")}</span></span>
               <span className="shrink-0 text-xs font-bold text-dtsc-blue">{t("openSection")}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" />

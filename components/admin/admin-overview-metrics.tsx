@@ -105,7 +105,7 @@ export function AdminOverviewMetrics({
             <Link
               key={days}
               href={`/admin?section=overview&period=${days}`}
-              className={`rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-dtsc-blue text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
+              className={`rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-[#0057b8] text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
             >
               {days} jours
             </Link>

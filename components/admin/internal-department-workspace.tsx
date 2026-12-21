@@ -18,7 +18,7 @@ export function InternalDepartmentWorkspace({
       navigationLabel={translate(locale, "console.internalSections.navigation")}
       sections={sections.map((item) => ({
         id: item.id,
-        title: translate(locale, `console.internalSections.${item.titleKey}`),
+        title: item.id === "treasury" ? (locale === "en" ? "Treasury" : "Trésorerie") : translate(locale, `console.internalSections.${item.titleKey}`),
         content: item.content,
       }))}
     />

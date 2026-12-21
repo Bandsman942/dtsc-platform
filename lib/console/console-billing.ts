@@ -1,6 +1,6 @@
 import { consolePaymentWhere } from "./console-filters";
 import { currentSubscriptions } from "./current-subscriptions";
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { PaymentStatus } from "@prisma/client";
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { getPlanUsageLimits } from "@/lib/billing/plan-limits";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
@@ -53,7 +53,7 @@ export async function getConsoleBillingDataset(input: {
         subscriptions: {
           orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
           include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
-          take: 20,
+          take: 1,
         },
       },
       take: paging.take,
@@ -72,15 +72,6 @@ export async function getConsoleBillingDataset(input: {
     prisma.invoice.count(),
   ]);
 
-  const ids = organizations.flatMap(org => org.subscriptions.map(sub => sub.id));
-  const history = ids.length ? await prisma.$queryRaw<{ id: string; price: Prisma.Decimal; name: string }[]>(Prisma.sql`
-    SELECT s.id, v."priceUsd" price, v.name FROM "OrganizationSubscription" s
-    JOIN LATERAL (SELECT "priceUsd", name FROM "BillingPlanVersion"
-      WHERE "planId"=s."planId" AND "effectiveAt" <= coalesce(s."startedAt",s."createdAt")
-        AND ("retiredAt" IS NULL OR "retiredAt" > coalesce(s."startedAt",s."createdAt"))
-      ORDER BY "effectiveAt" DESC, version DESC LIMIT 1) v ON true
-    WHERE s.id IN (${Prisma.join(ids)})`) : [];
-  const versionAtStart = new Map(history.map(row => [row.id, row]));
   const publishedById = new Map(publishedCatalog.offers.map((offer) => [offer.id, offer]));
   const activePlanIds = new Set(plans.filter((plan) => plan.isActive).map((plan) => plan.id));
   const billingPlans = plans.map((plan) => {
@@ -144,23 +135,6 @@ export async function getConsoleBillingDataset(input: {
         updatedAt: subscription.updatedAt.toISOString(),
         limits: limits || getPlanUsageLimits("STARTER"),
       } : null,
-      history: organization.subscriptions.map((item) => {
-        const historyPublishedOffer = publishedById.get(item.planId as typeof publishedCatalog.offers[number]["id"]);
-        const historyPlanCode = historyPublishedOffer?.capabilityCode || resolveSaasPlanCode(item.plan);
-        return {
-          id: item.id,
-          planName: versionAtStart.get(item.id)?.name || item.plan.name,
-          planCode: historyPlanCode,
-          capabilityLabel: getSaasPlanLabel(historyPlanCode, "fr"),
-          priceUsd: versionAtStart.has(item.id) ? Number(versionAtStart.get(item.id)?.price) : null,
-          status: item.status,
-          startedAt: item.startedAt?.toISOString() || null,
-          trialEndsAt: item.trialEndsAt?.toISOString() || null,
-          expiresAt: item.expiresAt?.toISOString() || null,
-          createdAt: item.createdAt.toISOString(),
-          updatedAt: item.updatedAt.toISOString(),
-        };
-      }),
       latestBillingRecord: latestBillingRecord ? { id: latestBillingRecord.id, amount: Number(latestBillingRecord.amount), currency: latestBillingRecord.currency, status: latestBillingRecord.status, reference: latestBillingRecord.reference, createdAt: latestBillingRecord.createdAt.toISOString() } : null,
     };
   });

@@ -24,6 +24,7 @@ type Publication = {
   content: string;
   coverLabel: string | null;
   seoJson?: unknown;
+  archivedAt?: string | null;
   published: boolean;
   createdAt: string;
   updatedAt: string;
@@ -37,6 +38,7 @@ type PublicationVersionSummary = {
   version: number;
   title: string;
   category: string;
+  archivedAt?: string | null;
   published: boolean;
   createdAt: string;
 };
@@ -239,7 +241,7 @@ export function PublicPublicationsManager({
           <p className="mt-3 text-sm leading-6 text-dtsc-muted">
             Réservez ici les articles, guides, annonces publiques, projets ou cas pratiques qui alimenteront la page Ressources. Les publications non publiées restent en brouillon.
           </p>
-          <Button type="button" disabled={!canCreateDrafts} onClick={() => { setCreateDirty(false); setShowCreate(true); }} className="mt-6 w-full rounded-xl bg-dtsc-blue px-5 py-3 text-white">
+          <Button type="button" disabled={!canCreateDrafts} onClick={() => { setCreateDirty(false); setShowCreate(true); }} className="mt-6 w-full rounded-xl bg-[#0057b8] px-5 py-3 text-white">
             <Edit3 className="h-4 w-4" />
             Rédiger une publication
           </Button>
@@ -269,11 +271,11 @@ export function PublicPublicationsManager({
             <article key={publication.id} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{formatEnumLabel(publication.category)} · {publication.published ? "Publié" : "Brouillon"}</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{formatEnumLabel(publication.category)} · {publication.archivedAt ? "Archivé" : publication.published ? "Publié" : "Brouillon"}</p>
                   <h3 className="mt-1 font-black text-dtsc-ink">{publication.title}</h3>
                   <p className="mt-1 text-xs text-dtsc-muted">/{publication.slug}</p>
                   <p className="mt-2 text-xs font-semibold leading-5 text-dtsc-muted">
-                    {publication.published ? "Publié" : "Mis en brouillon"} par {publication.author?.name || "DTSC"} · {formatPublicationDate(publication.updatedAt || publication.createdAt)}
+                    {publication.archivedAt ? "Archivé" : publication.published ? "Publié" : "Mis en brouillon"} par {publication.author?.name || "DTSC"} · {formatPublicationDate(publication.updatedAt || publication.createdAt)}
                   </p>
                 </div>
                 <div className="flex gap-2">

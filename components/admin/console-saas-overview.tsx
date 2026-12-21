@@ -171,5 +171,4 @@ function severityClassName(value: string) {
   return "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200";
 }
 
-function priorityClassName(value: ConsoleActionItem["priority"]) { return severityClassName(value); }
 function healthClassName(value: ConsoleHealthSignal["status"]) { return severityClassName(value); }

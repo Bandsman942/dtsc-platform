@@ -181,13 +181,13 @@ export function PayrollApprovalPanel({ approverRole, locale, embedded = false }:
       {selected?.status === "PENDING_APPROVAL" ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
         <Button type="button" variant="outline" onClick={() => setDecision("CHANGES_REQUESTED")} className="rounded-xl border-amber-500/40 text-amber-700"><RotateCcw className="h-4 w-4" />{t("requestChanges")}</Button>
         <Button type="button" variant="outline" onClick={() => setDecision("REJECTED")} className="rounded-xl border-red-500/40 text-red-700"><XCircle className="h-4 w-4" />{t("reject")}</Button>
-        <Button type="button" onClick={() => setDecision("APPROVED")} className="rounded-xl bg-dtsc-blue text-white"><CheckCircle2 className="h-4 w-4" />{t("approve")}</Button>
+        <Button type="button" onClick={() => setDecision("APPROVED")} className="rounded-xl bg-[#0057b8] text-white"><CheckCircle2 className="h-4 w-4" />{t("approve")}</Button>
       </div> : null}
     </InternalFullScreenSurface>
 
     <Dialog open={Boolean(decision)} title={decision === "APPROVED" ? t("approveTitle") : decision === "CHANGES_REQUESTED" ? t("changesTitle") : t("rejectTitle")} description={decision === "APPROVED" ? t("approveDescription") : t("reviewReasonDescription")} onClose={() => { if (saving) return; setDecision(null); setComment(""); setSecurityPassword(""); setSecurityCode(""); }} footer={<>
       <Button type="button" variant="outline" onClick={() => { setDecision(null); setComment(""); setSecurityPassword(""); setSecurityCode(""); }} disabled={saving} className="rounded-xl">{t("close")}</Button>
-      <Button type="button" onClick={() => void review()} disabled={saving || !securityPassword || ((decision === "CHANGES_REQUESTED" || decision === "REJECTED") && !comment.trim())} className="rounded-xl bg-dtsc-blue text-white">{decision === "APPROVED" ? t("approve") : decision === "CHANGES_REQUESTED" ? t("requestChanges") : t("reject")}</Button>
+      <Button type="button" onClick={() => void review()} disabled={saving || !securityPassword || ((decision === "CHANGES_REQUESTED" || decision === "REJECTED") && !comment.trim())} className="rounded-xl bg-[#0057b8] text-white">{decision === "APPROVED" ? t("approve") : decision === "CHANGES_REQUESTED" ? t("requestChanges") : t("reject")}</Button>
     </>}>
       {decision === "APPROVED" ? <div className="flex gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-800 dark:text-emerald-200"><CheckCircle2 className="h-5 w-5 shrink-0" />{t("approveFinancialConfirmation")}</div> : <label className="grid gap-2 text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted"><span>{t("comment")}</span><textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1800} rows={6} className="min-h-32 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm normal-case tracking-normal text-dtsc-ink" /></label>}
       {decision ? (

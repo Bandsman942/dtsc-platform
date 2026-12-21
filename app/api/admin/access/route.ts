@@ -1,3 +1,4 @@
+import { isDtscInternalSession } from "@/lib/organizations";
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { getSession } from "@/lib/auth";
@@ -8,7 +9,7 @@ import { adminAccessSchema } from "@/lib/validators";
 
 export async function PATCH(req: Request) {
   const session = await getSession();
-  if (!session || session.role !== UserRole.ADMIN) {
+  if (!session || !isDtscInternalSession(session) || session.role !== UserRole.ADMIN) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

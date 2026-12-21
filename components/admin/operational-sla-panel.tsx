@@ -254,7 +254,7 @@ export function OperationalSlaPanel() {
                 ))}
               </div>
             </FormField>
-            <Button type="submit" disabled={saving} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {copy.policy.create}</Button>
+            <Button type="submit" disabled={saving} className="rounded-xl bg-[#0057b8] text-white"><Plus className="h-4 w-4" /> {copy.policy.create}</Button>
           </form>
 
           <form onSubmit={bindInstance} className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
@@ -280,7 +280,7 @@ export function OperationalSlaPanel() {
               </select>
             </FormField>
             {selectedTarget && !matchingPolicies.length ? <p role="status" className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">{copy.binding.noMatch(labelFor(selectedTarget.status), selectedTarget.priority ? labelFor(selectedTarget.priority) : null)}</p> : null}
-            <Button type="submit" disabled={saving || !bindingObjectId || !bindingPolicyId} className="rounded-xl bg-dtsc-blue text-white"><AlarmClockCheck className="h-4 w-4" /> {copy.binding.start}</Button>
+            <Button type="submit" disabled={saving || !bindingObjectId || !bindingPolicyId} className="rounded-xl bg-[#0057b8] text-white"><AlarmClockCheck className="h-4 w-4" /> {copy.binding.start}</Button>
             <p className="text-xs leading-5 text-dtsc-muted">{copy.binding.reference(copy.objectTypes[bindingObjectType])}</p>
           </form>
         </div>

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { ConsoleUserPicker } from "./console-user-picker";
 import { ReferenceCombobox } from "@/components/ui/reference-combobox";
 import { notifyToast, type ToastTone } from "@/lib/client-toast";
 import { translateClientOrganizations, type ClientOrganizationsLocale } from "@/lib/console/client-organizations-i18n";
@@ -41,7 +42,7 @@ type ClientOrganization = {
   }>;
 };
 
-type AdminUserOption = { id: string; name: string; email: string; role: string };
+type AdminUserOption = { id: string; name: string; email: string };
 type PlanOption = { id: string; name: string; slug: string };
 type BusinessSectorOption = {
   id: string;
@@ -85,12 +86,10 @@ const ADMIN_ROLES = new Set(["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE", "OWNER"]);
 
 export function ClientOrganizationsPanel({
   canManage, canBill, organizations,
-  users,
   plans,
   sectors,
 }: {
   canManage: boolean; canBill: boolean; organizations: ClientOrganization[];
-  users: AdminUserOption[];
   plans: PlanOption[];
   sectors: BusinessSectorOption[];
 }) {
@@ -113,7 +112,7 @@ export function ClientOrganizationsPanel({
   const [transition, setTransition] = useState<{ organization: ClientOrganization; status: string } | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const activeUsers = useMemo(() => users.filter((user) => user.role !== "CLIENT" || user.email), [users]);
+  const [selectedAdmin, setSelectedAdmin] = useState<AdminUserOption>();
   const selectedSector = useMemo(() => sectors.find((sector) => sector.id === selectedSectorId) || null, [sectors, selectedSectorId]);
   const filteredSectors = useMemo(() => {
     const query = sectorQuery.trim().toLowerCase();
@@ -184,7 +183,7 @@ export function ClientOrganizationsPanel({
     const formElement = event.currentTarget;
     const payload = Object.fromEntries(new FormData(formElement).entries()) as Record<string, string>;
     const companyName = String(payload.name || "").trim();
-    const selectedAdmin = activeUsers.find((user) => user.id === createAdminUserId);
+
     if (createAdminUserId) {
       const normalizedReason = createAdminReason.trim();
       if (normalizedReason.length < 3) {
@@ -436,16 +435,11 @@ export function ClientOrganizationsPanel({
 
         <section className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 md:col-span-2 xl:col-span-3">
           <FormField label={t("createAdminLabel")} hint={t("createAdminHint")}>
-            <ReferenceCombobox
-              key={createOpen ? "create-admin-open" : "create-admin-closed"}
-              name="adminUserId"
-              options={activeUsers.map((user) => ({ id: user.id, label: `${user.name} · ${user.email}` }))}
-              allowCustom={false}
-              onValueChange={(value) => {
-                setCreateAdminUserId(value);
-                setCreateAdminReason("");
-              }}
-            />
+            {createOpen && <ConsoleUserPicker name="adminUserId" onChange={user => {
+              setSelectedAdmin(user);
+              setCreateAdminUserId(user?.id || "");
+              setCreateAdminReason("");
+            }} />}
           </FormField>
           {createAdminUserId ? (
             <>
@@ -575,7 +569,6 @@ export function ClientOrganizationsPanel({
       </Dialog>
       <OrganizationEditDialog
         organization={editingOrganization}
-        users={activeUsers}
         sectors={sectors}
         locale={locale}
         onClose={() => setEditingOrganization(null)}
@@ -633,7 +626,6 @@ function formatDateInput(value: string | null | undefined) {
 
 function OrganizationEditDialog({
   organization,
-  users,
   sectors,
   locale,
   onClose,
@@ -641,7 +633,6 @@ function OrganizationEditDialog({
   onInviteAdmin,
 }: {
   organization: ClientOrganization | null;
-  users: AdminUserOption[];
   sectors: BusinessSectorOption[];
   locale: ClientOrganizationsLocale;
   onClose: () => void;
@@ -667,10 +658,6 @@ function OrganizationEditDialog({
   const activeAdmins = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "ACTIVE");
   const pendingAdmins = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "INVITED");
   const unavailableAdminIds = new Set([...activeAdmins, ...pendingAdmins].map((member) => member.user.id));
-  const eligibleAdminOptions = users
-    .filter((user) => !unavailableAdminIds.has(user.id))
-    .map((user) => ({ id: user.id, label: `${user.name} · ${user.email}` }));
-
   async function handleAdminInvitation() {
     if (!selectedAdminUserId || adminReason.trim().length < 3) {
       return;
@@ -712,19 +699,11 @@ function OrganizationEditDialog({
             ) : null}
           </div>
           <FormField label={t("changeAdminLabel")} hint={t("changeAdminHint")}>
-            <ReferenceCombobox
-              key={organization.id}
-              name="userId"
-              options={eligibleAdminOptions}
-              allowCustom={false}
-              disabled={eligibleAdminOptions.length === 0 || isInvitingAdmin}
-              onValueChange={(value) => {
-                setSelectedAdminUserId(value);
-                setAdminReason("");
-              }}
-            />
+            <ConsoleUserPicker key={organization.id} name="userId" exclude={unavailableAdminIds} disabled={isInvitingAdmin} onChange={user => {
+              setSelectedAdminUserId(user?.id || "");
+              setAdminReason("");
+            }} />
           </FormField>
-          {eligibleAdminOptions.length === 0 ? <p className="break-words text-sm font-semibold text-dtsc-muted">{t("noEligibleAdmin")}</p> : null}
           {selectedAdminUserId ? (
             <>
               <FormField label={t("reasonLabel")} hint={t("reasonHint")} required>

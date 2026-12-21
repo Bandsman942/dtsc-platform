@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
+import { useConsoleResults } from "./use-console-results";
+import { ConsoleUserPicker } from "./console-user-picker";
 import { formatEnumLabel } from "@/lib/labels";
 
 type Subscriber = {
@@ -35,39 +36,19 @@ type Subscriber = {
   createdAt: string;
 };
 
-type UserOption = { id: string; name: string; email: string };
-
 const statuses = ["new_ai_lead", "NEW", "TO_QUALIFY", "ACTIVE_PROSPECT", "CONTACTED", "INTERESTED", "CONVERTED", "UNSUBSCRIBED", "ARCHIVED"];
 
 export function NewsletterSubscribersManager({ canManage }: { canManage: boolean }) {
-  const [subscribers, setSubscribers] = useState<Subscriber[]>([]);
-  const [users, setUsers] = useState<UserOption[]>([]);
   const [selected, setSelected] = useState<Subscriber | null>(null);
   const [message, setMessage] = useState("");
   const [confirmSave, setConfirmSave] = useState(false);
   const formRef = useRef<HTMLFormElement | null>(null);
   useToastMessage(message);
-  const list = useSmartList({
-    items: subscribers,
-    pageSize: 8,
-    getSearchText: (subscriber) => `${subscriber.name} ${subscriber.email} ${subscriber.companyName || ""} ${subscriber.status} ${subscriber.interest || ""} ${subscriber.requestedService || ""} ${subscriber.needDescription || ""}`,
-  });
-
-  useEffect(() => {
-    fetch("/api/admin/newsletter-subscribers")
-      .then((response) => response.json())
-      .then((body: { subscribers?: Subscriber[]; users?: UserOption[] }) => {
-        setSubscribers(body.subscribers || []);
-        setUsers(body.users || []);
-      })
-      .catch(() => setMessage("Impossible de charger les inscrits newsletter."));
-  }, []);
-
-  const metrics = useMemo(() => ({
-    total: subscribers.length,
-    newOnes: subscribers.filter((subscriber) => subscriber.status === "NEW" || subscriber.status === "ACTIVE" || subscriber.status === "new_ai_lead").length,
-    converted: subscribers.filter((subscriber) => subscriber.convertedToUser || subscriber.status === "CONVERTED").length,
-  }), [subscribers]);
+  const list = useConsoleResults<{
+    subscribers: Subscriber[]; metrics: { total: number; newOnes: number; converted: number };
+  }>("/api/admin/newsletter-subscribers", "");
+  const metrics = list.result?.metrics ?? { total: 0, newOnes: 0, converted: 0 };
+  const [saving, setSaving] = useState(false);
 
   async function saveSubscriber(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,16 +57,19 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
     }
     const formData = new FormData(event.currentTarget);
     const payload = Object.fromEntries(formData.entries());
+    if (saving) return;
+    setSaving(true);
     const response = await fetch("/api/admin/newsletter-subscribers", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, id: selected.id }),
-    });
+    }).catch(() => null).finally(() => setSaving(false));
+    if (!response) { setMessage("Connexion interrompue. Réessayez."); return; }
     const body = (await response.json().catch(() => null)) as { subscriber?: Subscriber; message?: string } | null;
     setMessage(response.ok ? "Inscrit newsletter mis à jour." : body?.message || "Mise à jour impossible.");
     const savedSubscriber = body?.subscriber;
     if (response.ok && savedSubscriber) {
-      setSubscribers((items) => items.map((item) => item.id === savedSubscriber.id ? savedSubscriber : item));
+      list.retry();
       setSelected(savedSubscriber);
       setConfirmSave(false);
     }
@@ -112,7 +96,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
           onQueryChange={list.setQuery}
           page={list.page}
           pageCount={list.pageCount}
-          totalCount={list.totalCount}
+          totalCount={metrics.total}
           filteredCount={list.filteredCount}
           placeholder="Rechercher nom, email, entreprise, statut..."
           onPageChange={list.setPage}
@@ -132,7 +116,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             </tr>
           </thead>
           <tbody className="divide-y divide-dtsc-border text-dtsc-muted">
-            {list.paginatedItems.map((subscriber) => (
+            {(list.state === "ready" ? list.result?.subscribers ?? [] : []).map((subscriber) => (
               <tr key={subscriber.id}>
                 <td className="py-3">
                   <button type="button" onClick={() => setSelected(subscriber)} className="text-left font-bold text-dtsc-ink hover:text-cyan-600">
@@ -149,7 +133,9 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             ))}
           </tbody>
         </table>
-        {!list.filteredCount && <p className="py-6 text-sm text-dtsc-muted">Aucun inscrit newsletter.</p>}
+        {list.state === "loading" && <p role="status">Chargement des inscriptions…</p>}
+        {list.state === "error" && <div role="alert">Liste des inscriptions indisponible. <button type="button" className="min-h-11 text-dtsc-blue" onClick={list.retry}>Réessayer</button></div>}
+        {list.state === "ready" && !list.filteredCount && <p className="py-6 text-sm text-dtsc-muted">Aucun inscrit newsletter.</p>}
       </div>
 
       {selected && (
@@ -184,10 +170,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
               <select name="status" defaultValue={selected.status === "ACTIVE" ? "NEW" : selected.status} disabled={!canManage} className="rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink">
                 {statuses.map((status) => <option key={status} value={status}>{formatEnumLabel(status)}</option>)}
               </select>
-              <select name="convertedUserId" defaultValue={selected.convertedUserId || ""} disabled={!canManage} className="rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink">
-                <option value="">Lier à un utilisateur existant</option>
-                {users.map((user) => <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
-              </select>
+              <ConsoleUserPicker key={selected.id} name="convertedUserId" initialId={selected.convertedUserId || ""} disabled={!canManage} />
             </div>
             <textarea name="internalNotes" defaultValue={selected.internalNotes || ""} disabled={!canManage} placeholder="Notes internes de qualification..." className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
             <div className="flex flex-wrap gap-2">

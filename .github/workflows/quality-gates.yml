@@ -766,6 +766,8 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Activities 2.0 authenticated internal tasks and review acceptance
         run: pnpm exec playwright test tests/e2e/issue-1314-activities.spec.mjs --browser=chromium --workers=1
+      - name: Administration 2.0 authenticated decisions and billing acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1316-administration.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before isolated Chatbot context acceptance
         run: |
           test "$CI" = "true"

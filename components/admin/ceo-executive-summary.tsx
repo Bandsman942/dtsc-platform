@@ -37,12 +37,12 @@ export function CeoExecutiveSummary({ groups, dateStart, dateEnd, embedded = fal
 
   return <ModuleWorkspace>
     {!embedded ? <ModuleHeader eyebrow={t("executiveDashboard")} title={t("ceoOverview")} count={`${groups.length} ${t("executiveDomains")}`} description={t("executiveDescription")} /> : null}
-    <form action="/admin" className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border pb-3">
-      <input type="hidden" name="section" value="ceo" />
+    <form action="/admin/ceo" className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border pb-3">
+      <input type="hidden" name="panel" value="executive" />
       <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.start}<Input type="date" name="ceoStart" defaultValue={dateStart || ""} className="h-10 rounded-lg" /></label>
       <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.end}<Input type="date" name="ceoEnd" defaultValue={dateEnd || ""} className="h-10 rounded-lg" /></label>
-      <button type="submit" className="inline-flex min-h-10 items-center rounded-lg bg-dtsc-blue px-4 text-xs font-black text-white">{ui.apply}</button>
-      {hasFilters ? <Link href="/admin?section=ceo" className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue">{ui.clear}</Link> : null}
+      <button type="submit" className="inline-flex min-h-10 items-center rounded-lg bg-[#0057b8] px-4 text-xs font-black text-white">{ui.apply}</button>
+      {hasFilters ? <Link href="/admin/ceo?panel=executive" className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue">{ui.clear}</Link> : null}
     </form>
     <nav aria-label={ui.domains} className="flex min-w-0 gap-1.5 overflow-x-auto py-1"><button type="button" aria-pressed={groupFilter === "ALL"} onClick={() => setGroupFilter("ALL")} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${groupFilter === "ALL" ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{ui.all} · {groups.length}</button>{groups.map((group) => <button key={group.title} type="button" aria-pressed={groupFilter === group.title} onClick={() => setGroupFilter(group.title)} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${groupFilter === group.title ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{systemCopy(group.title)} · {group.metrics.length}</button>)}</nav>
     <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder={ui.search} />

@@ -23,6 +23,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { useConsoleResults } from "./use-console-results";
 import { formatEnumLabel } from "@/lib/labels";
 
 type PlanLimits = {
@@ -57,7 +58,6 @@ type OrganizationBillingItem = {
   enabledModules: number;
   totalModules: number;
   subscription: (SubscriptionHistoryItem & { planId: string; limits: PlanLimits }) | null;
-  history: SubscriptionHistoryItem[];
   latestBillingRecord: {
     id: string;
     amount: number;
@@ -266,7 +266,7 @@ export function AdminBillingSubscriptions({
                         { key: "trial", label: "Démarrer un essai", icon: Sparkles, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "start_trial" }) },
                         { key: "past-due", label: "Signaler un retard", icon: AlertTriangle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "mark_past_due" }) },
                         { key: "suspend", label: "Suspendre", icon: PauseCircle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "suspend" }) },
-                        { key: "history", label: "Voir l'historique", icon: History, disabled: !organization.history.length, onSelect: () => setHistoryTarget(organization) },
+                        { key: "history", label: "Voir l'historique", icon: History, disabled: !organization.subscription, onSelect: () => setHistoryTarget(organization) },
                         { key: "expire", label: "Clôturer comme expiré", icon: Clock3, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "expire" }) },
                         { key: "cancel", label: "Annuler l'abonnement", icon: XCircle, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "cancel" }) },
                       ]}
@@ -298,7 +298,7 @@ export function AdminBillingSubscriptions({
 
       <SubscriptionFormDialog target={formTarget} plans={plans} busy={busy} onClose={() => setFormTarget(null)} onSubmit={submitSubscriptionForm} />
       <LifecycleDialog target={lifecycleTarget} busy={busy} onClose={() => setLifecycleTarget(null)} onSubmit={confirmLifecycleAction} />
-      <HistoryDialog organization={historyTarget} onClose={() => setHistoryTarget(null)} />
+      {historyTarget && <HistoryDialog key={historyTarget.organizationId} organization={historyTarget} onClose={() => setHistoryTarget(null)} />}
       <AdminAuditTables mode="payments" payments={payments} logs={[]} />
     </div>
   );
@@ -383,15 +383,16 @@ function LifecycleDialog({
   );
 }
 
-function HistoryDialog({ organization, onClose }: { organization: OrganizationBillingItem | null; onClose: () => void }) {
+function HistoryDialog({ organization, onClose }: { organization: OrganizationBillingItem; onClose: () => void }) {
+  const history = useConsoleResults<{ items: SubscriptionHistoryItem[] }>("/api/admin/subscriptions/history", new URLSearchParams({ organizationId: organization.organizationId }).toString());
   return (
     <Dialog open={Boolean(organization)} title="Historique des abonnements" description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
       {organization ? (
         <div className="space-y-3">
-          <p className="rounded-lg border border-dtsc-border bg-dtsc-page p-3 text-sm font-semibold text-dtsc-muted">
-            Chaque ligne correspond à un abonnement historique. Le nom affiché est l’offre commerciale réellement liée à la période ; le niveau de capacité est présenté séparément.
-          </p>
-          {organization.history.map((item) => (
+          <p className="text-sm text-dtsc-muted">Le tarif correspond à la version disponible au début de la période. Sans version, seul le nom du forfait actuel peut être indiqué.</p>
+          {history.state === "error" && <button type="button" onClick={history.retry}>Historique indisponible · Réessayer</button>}
+          {history.state === "loading" && <p role="status">Chargement…</p>}
+          {history.state === "ready" && history.result?.items.map((item) => (
             <article key={item.id} className="rounded-lg border border-dtsc-border bg-dtsc-page p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -408,7 +409,12 @@ function HistoryDialog({ organization, onClose }: { organization: OrganizationBi
               </div>
             </article>
           ))}
-          {!organization.history.length ? <p className="text-sm font-semibold text-dtsc-muted">Aucun historique disponible.</p> : null}
+          {history.state === "ready" && !history.filteredCount && <p>Aucun historique disponible.</p>}
+          {history.pageCount > 1 && <nav aria-label="Historique" className="flex items-center justify-between gap-2 text-sm">
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page <= 1} onClick={() => history.setPage(history.page - 1)}>Précédent</button>
+            <span>{history.page} / {history.pageCount}</span>
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page >= history.pageCount} onClick={() => history.setPage(history.page + 1)}>Suivant</button>
+          </nav>}
         </div>
       ) : null}
     </Dialog>

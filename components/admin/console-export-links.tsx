@@ -8,7 +8,7 @@ export function ConsoleExportLinks({ links, locale = "fr" }: { links: ExportLink
   return (
     <div className="flex max-w-full gap-2 overflow-x-auto pb-1" aria-label={locale === "en" ? "Authorized exports" : "Exports autorisés"}>
       {links.map((link) => (
-        <a download key={link.href} href={link.href} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-black text-dtsc-ink hover:border-cyan-300" prefetch={false}>
+        <a download key={link.href} href={link.href} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-black text-dtsc-ink hover:border-cyan-300">
           <Download className="h-4 w-4" />
           {link.label}
         </a>
