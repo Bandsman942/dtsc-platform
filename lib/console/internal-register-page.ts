@@ -33,7 +33,7 @@ const registers = {
     accounts: { source: prisma.financialAccount, search: ["name", "accountType", "currency", "description"], amountFields: ["openingBalance", "currentBalance"] },
     positions: { source: prisma.dtscPosition, search: ["title", "code", "departmentName", "description"] },
     employees: { source: prisma.hrcfoEmployee, search: ["fullName", "email", "department", "jobTitle", "notes"] },
-    budgets: { source: prisma.hrcfoBudget, include: { account: { select: { currency: true } } }, search: ["name", "ownerDepartment", "notes"], amountFields: ["amount", "spentAmount"] },
+    budgets: { source: prisma.hrcfoBudget, search: ["name", "ownerDepartment", "notes"], amountFields: ["amount", "spentAmount"], include: { account: { select: { currency: true } } } },
     transactions: { source: prisma.hrcfoExpense, search: ["title", "requesterName", "category", "project", "sourceId", "paymentMethod", "notes"], amountFields: ["amount"], include: { account: true, department: true, budget: true, invoice: true } },
     payrolls: { source: prisma.hrcfoPayroll, search: ["notes", "paymentReference"], amountFields: ["grossAmount", "netAmount"], include: { employee: true, account: true, budget: true } },
   },
