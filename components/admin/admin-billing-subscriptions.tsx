@@ -392,7 +392,7 @@ function HistoryDialog({ organization, onClose }: { organization: OrganizationBi
   const statuses: Record<string, string> = {
     ACTIVE: "Active", EXPIRED: "Expired", PENDING_PAYMENT: "Awaiting payment", PAST_DUE: "Overdue", CANCELED: "Cancelled",
   };
-  const history = useConsoleResults<{ items: SubscriptionHistoryItem[] }>("/api/admin/subscriptions/history", new URLSearchParams({ organizationId: organization.organizationId }).toString());
+  const history = useConsoleResults<{ items: SubscriptionHistoryItem[] }>("/api/admin/internal-registers/console/subscription-history", new URLSearchParams({ organizationId: organization.organizationId }).toString());
   return (
     <Dialog open={Boolean(organization)} title={en ? "Subscription history" : "Historique des abonnements"} description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
       {organization ? (

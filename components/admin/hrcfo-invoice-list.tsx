@@ -33,7 +33,7 @@ export function HrcfoInvoiceList({ canRead }: { canRead: boolean }) {
   const [end, setEnd] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const list = useConsoleResults<{ invoices: HrcfoInvoiceItem[]; total: number; counts: Record<string, number> }>(
-    "/api/admin/hr-cfo/invoices", new URLSearchParams({ status, start, end }).toString(), canRead,
+    "/api/admin/internal-registers/console/invoices", new URLSearchParams({ status, start, end }).toString(), canRead,
   );
   const invoices = list.result?.invoices ?? [];
   const selected = invoices.find(item => item.id === selectedId);

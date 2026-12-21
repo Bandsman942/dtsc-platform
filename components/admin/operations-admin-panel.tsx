@@ -664,7 +664,7 @@ function OperationReference({ field, disabled, defaultValue, className }: {
     const timer = window.setTimeout(async () => {
       try {
         const params = new URLSearchParams({ field: field.name, search });
-        const response = await fetch("/api/admin/operation-references?" + params, { signal: controller.signal });
+        const response = await fetch("/api/admin/internal-registers/console/operation-references?" + params, { signal: controller.signal });
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (!controller.signal.aborted) { setMatches(data.options); setState("ready"); }

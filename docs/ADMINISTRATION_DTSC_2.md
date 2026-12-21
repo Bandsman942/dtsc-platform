@@ -25,6 +25,10 @@ Les numéros définissent le périmètre de revue. Une couverture de code ne con
 | Sept postes | 31–42 | Tester CEO, COO, HR & CFO, SCO, MPO, CTO et juridique. Vérifier référence interservice, dossier exact, facture ancienne et conservation du brouillon. |
 | Recette | 01–56 | Croiser tests automatiques, revue visuelle, autorisations réelles et décision du propriétaire. |
 
+## Compatibilité des routes
+
+Les exports sans version conservent leurs quatre gestionnaires d’origine. Les liens de la console ajoutent `version=2` pour demander le CSV correspondant aux filtres de la page. Les recherches de candidats, de factures, de références et de contrats réutilisent `/api/admin/internal-registers/console/[datasetId]`. Chaque lecture vérifie la session interne et les droits propres aux données. Tout identifiant de registre inconnu renvoie une erreur 404.
+
 ## Contrôles reproductibles
 
 Utiliser les données jetables du job navigateur de Quality Gates. Le scénario refuse les bases distantes. Ne jamais utiliser une session de production.
@@ -34,7 +38,8 @@ pnpm type-check
 pnpm lint
 pnpm qa:responsive-ui
 pnpm qa:standard-experience
-pnpm qa:regression
+node scripts/run-regression-qa-ci.mjs
+pnpm qa:routing-scalability
 pnpm build
 pnpm exec playwright test tests/e2e/issue-1316-administration.spec.mjs --browser=chromium --workers=1
 ```

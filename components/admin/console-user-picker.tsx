@@ -18,7 +18,7 @@ export function ConsoleUserPicker({ name, initialId = "", onChange, exclude, dis
   if (name === "convertedUserId") params.set("purpose", "newsletter");
   if (organizationId) params.set("organizationId", organizationId);
   const list = useConsoleResults<{ users: Candidate[] }>(
-    "/api/admin/client-organizations/candidates", params.toString(), !disabled,
+    "/api/admin/internal-registers/console/admin-candidates", params.toString(), !disabled,
   );
   const options = (list.result?.users ?? []).filter(user => !exclude?.has(user.id));
   if (selected && !exclude?.has(selected.id) && !options.some(item => item.id === selected.id)) options.unshift(selected);

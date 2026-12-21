@@ -31,7 +31,7 @@ export function parseExportPeriod(url: URL, defaultDays = 30) {
 }
 
 export function exportHref(kind: "organizations" | "users" | "audit" | "payments", values: Record<string, string | undefined>) {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ version: "2" });
   for (const key of ["search","status","sectorId","planId","role","organizationId","userId","source","result","provider","requestId","statusCode","from","until","modules"]) {
     if (values[key]) params.set(key, values[key]);
   }

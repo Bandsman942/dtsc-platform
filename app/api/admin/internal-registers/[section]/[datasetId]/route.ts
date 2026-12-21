@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getSession } from "@/lib/auth";
+import { isDtscInternalSession } from "@/lib/organizations";
 import { requireAdminBlockAccess } from "@/lib/admin-api";
 import { CONSOLE_SECTION_ADMIN_BLOCK } from "@/lib/console/console-routes";
 import {
@@ -8,6 +10,14 @@ import {
   isInternalRegisterSection,
 } from "@/lib/console/internal-register-page";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+
+// Register queries share one entry point. Each dataset enforces its own read capability.
+const consoleRegisters = {
+  "admin-candidates": () => import("@/lib/console/registers/admin-candidates"),
+  "invoices": () => import("@/lib/console/registers/invoices"),
+  "operation-references": () => import("@/lib/console/registers/operation-references"),
+  "subscription-history": () => import("@/lib/console/registers/subscription-history"),
+} as const;
 
 type Params = { params: Promise<{ section: string; datasetId: string }> };
 
@@ -27,6 +37,16 @@ function isValidCalendarDate(value: string) {
 
 export async function GET(request: Request, { params }: Params) {
   const { section, datasetId } = await params;
+  if (section === "console" && Object.prototype.hasOwnProperty.call(consoleRegisters, datasetId)) {
+    const session = await getSession();
+    if (!session || !isDtscInternalSession(session)) {
+      return NextResponse.json({ error: "NOT_DTSC_INTERNAL" }, { status: session ? 403 : 401 });
+    }
+    const limit = await rateLimit(getRateLimitKey(request, `internal-register:${session.userId}`), 120, 60_000);
+    if (!limit.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+    const handler = await consoleRegisters[datasetId as keyof typeof consoleRegisters]();
+    return handler.GET(request);
+  }
   if (!isInternalRegisterSection(section) || !isAllowedInternalRegister(section, datasetId)) {
     return NextResponse.json({ error: "REGISTER_NOT_FOUND", message: "Registre introuvable." }, { status: 404 });
   }

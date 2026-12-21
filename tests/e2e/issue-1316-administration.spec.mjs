@@ -91,14 +91,16 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await expect(page.locator("#billing-subscriptions")).toContainText("210.00 USD");
       await expect(page.locator('input[name="pageSize"]')).toHaveCount(0);
     }
-    const history = await ctx.request.get(base + "/api/admin/subscriptions/history?organizationId=" + rows[0].id + "&page=2");
+    const missing = await ctx.request.get(base + "/api/admin/internal-registers/console/unknown");
+    expect(missing.status()).toBe(404);
+    const history = await ctx.request.get(base + "/api/admin/internal-registers/console/subscription-history?organizationId=" + rows[0].id + "&page=2");
     expect(history.ok()).toBeTruthy();
     const older = await history.json();
     expect(older.pagination.total).toBe(22);
     expect(older.items).toHaveLength(2);
     expect(older.items[0].priceUsd).toBeNull();
     await visit("/admin/organizations?search="+prefix+"&pageSize=20");
-    const exportResult = await ctx.request.get(base+"/api/admin/exports/organizations?search="+prefix);
+    const exportResult = await ctx.request.get(base+"/api/admin/exports/organizations?version=2&search="+prefix);
     expect(exportResult.ok()).toBeTruthy();
     expect((await exportResult.text()).trim().split("\n")).toHaveLength(22);
     const target = base+"/api/admin/client-organizations/"+rows[0].id;
@@ -129,12 +131,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await visit("/admin/users?focus=users-newsletter");
     const newsletters = await ctx.request.get(base + "/api/admin/newsletter-subscribers");
     expect((await newsletters.json()).pagination.pageSize).toBe(8);
-    const candidates = await ctx.request.get(base+"/api/admin/client-organizations/candidates?search="+email);
+    const candidates = await ctx.request.get(base+"/api/admin/internal-registers/console/admin-candidates?search="+email);
     expect((await candidates.json()).users[0].id).toBe(prefix);
     await db.organizationMember.create({ data: {
       organizationId: rows[1].id, userId: prefix, role: "ADMIN_ENTREPRISE", status: "INVITED",
     } });
-    const filtered = await ctx.request.get(base + "/api/admin/client-organizations/candidates?" +
+    const filtered = await ctx.request.get(base + "/api/admin/internal-registers/console/admin-candidates?" +
       new URLSearchParams({ organizationId: rows[1].id, search: email }));
     expect(filtered.ok()).toBeTruthy();
     expect((await filtered.json()).pagination.total).toBe(0);
@@ -160,12 +162,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
         await db.appSetting.deleteMany({ where: { id: "global" } });
       }
     }
-    const refs = await ctx.request.get(base + "/api/admin/operation-references?field=linkedEntityId&search=" + prefix);
+    const refs = await ctx.request.get(base + "/api/admin/internal-registers/console/operation-references?field=linkedEntityId&search=" + prefix);
     expect(refs.ok()).toBeTruthy();
     expect((await refs.json()).options).toEqual([]);
     await page.goto(base + "/admin/module-maturity?validation=pending");
     await expect(page.locator("a[href='/admin/module-maturity']").filter({hasText:"Preuves en attente"})).toBeVisible();
-    const profile=await ctx.request.get(base+"/api/admin/exports/audit?source=API&result=ERROR");
+    const profile=await ctx.request.get(base+"/api/admin/exports/audit?version=2&source=API&result=ERROR");
     expect(profile.ok()).toBeTruthy();
     expect(await profile.text()).toContain('"Source"');
     await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
