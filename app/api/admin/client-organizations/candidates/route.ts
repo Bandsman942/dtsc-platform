@@ -11,7 +11,19 @@ export async function GET(req: Request) {
   if (access.response) return access.response;
   if (newsletter && access.session.role !== "ADMIN") return new Response(null, { status: 403 });
   const { page, take } = parseConsolePagination({ page: params.get("page"), pageSize: 12 });
-  const where = consoleUserWhere({ status: newsletter ? undefined : "ACTIVE", search: params.get("search") });
+  const organizationId = newsletter ? null : params.get("organizationId");
+  const where = {
+    ...consoleUserWhere({ status: newsletter ? undefined : "ACTIVE", search: params.get("search") }),
+    ...(organizationId ? {
+      organizationMemberships: { none: {
+        organizationId, removedAt: null, role: { in: ["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE", "OWNER"] },
+        status: { in: ["ACTIVE", "INVITED"] },
+      } },
+      organizationAdminGrants: { none: {
+        organizationId, revokedAt: null, status: { in: ["ACTIVE", "PENDING"] },
+      } },
+    } : {}),
+  };
   const pagination = buildConsolePagination(await prisma.user.count({ where }), page, take);
   const users = await prisma.user.findMany({
     where, select: { id: true, name: true, email: true }, orderBy: [{ name: "asc" }, { id: "asc" }],

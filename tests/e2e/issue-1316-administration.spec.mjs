@@ -131,6 +131,13 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect((await newsletters.json()).pagination.pageSize).toBe(8);
     const candidates = await ctx.request.get(base+"/api/admin/client-organizations/candidates?search="+email);
     expect((await candidates.json()).users[0].id).toBe(prefix);
+    await db.organizationMember.create({ data: {
+      organizationId: rows[1].id, userId: prefix, role: "ADMIN_ENTREPRISE", status: "INVITED",
+    } });
+    const filtered = await ctx.request.get(base + "/api/admin/client-organizations/candidates?" +
+      new URLSearchParams({ organizationId: rows[1].id, search: email }));
+    expect(filtered.ok()).toBeTruthy();
+    expect((await filtered.json()).pagination.total).toBe(0);
     await visit("/admin/platform-settings?focus=platform-flags");
     await visit("/admin/legal");
     await visit("/admin/security-audit?source=API&result=ERROR");
@@ -167,6 +174,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
   } finally {
     await ctx.close();
     await db.organizationSubscription.deleteMany({where:{planId}});
+    await db.organizationMember.deleteMany({where:{userId:prefix,organizationId:{startsWith:prefix}}});
     await db.organization.deleteMany({where:{id:{startsWith:prefix}}});
     await db.billingPlan.deleteMany({where:{id:planId}});
     await db.hrcfoExpense.deleteMany({where:{id:{startsWith:prefix}}});

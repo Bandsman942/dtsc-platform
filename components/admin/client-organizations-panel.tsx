@@ -699,10 +699,16 @@ function OrganizationEditDialog({
             ) : null}
           </div>
           <FormField label={t("changeAdminLabel")} hint={t("changeAdminHint")}>
-            <ConsoleUserPicker key={organization.id} name="userId" exclude={unavailableAdminIds} disabled={isInvitingAdmin} onChange={user => {
-              setSelectedAdminUserId(user?.id || "");
-              setAdminReason("");
-            }} />
+            <ConsoleUserPicker key={organization.id} organizationId={organization.id} name="userId"
+              exclude={unavailableAdminIds} disabled={isInvitingAdmin} onChange={user => {
+                setSelectedAdminUserId(user?.id || "");
+                setAdminReason("");
+              }}>
+              {(eligibleAdminOptions, choose) => (
+                <ReferenceCombobox name="userId" options={eligibleAdminOptions} allowCustom={false}
+                  disabled={isInvitingAdmin} onValueChange={choose} />
+              )}
+            </ConsoleUserPicker>
           </FormField>
           {selectedAdminUserId ? (
             <>
