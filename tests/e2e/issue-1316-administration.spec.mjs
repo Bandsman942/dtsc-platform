@@ -128,7 +128,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     for (const role of ["MANAGER", "SUPPORT"]) {
       await expect(page.locator('input[name="' + role + '"][type="checkbox"]')).toHaveCount(17);
     }
-    const snapshot = await db.appSetting.findUniqueOrThrow({ where: { id: "global" } });
+    const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
     const accessBlocks = await page.locator('input[name="MANAGER"]').evaluateAll(inputs => inputs.map(input => input.value));
     try {
       const updated = await ctx.request.patch(base + "/api/admin/access", { headers, data: { MANAGER: accessBlocks, SUPPORT: [] } });
@@ -136,7 +136,11 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       const stored = await db.appSetting.findUniqueOrThrow({ where: { id: "global" } });
       expect(stored.adminRoleAccess.MANAGER).toEqual(accessBlocks);
     } finally {
-      await db.appSetting.update({ where: { id: "global" }, data: { adminRoleAccess: snapshot.adminRoleAccess ?? Prisma.DbNull } });
+      if (snapshot) {
+        await db.appSetting.update({ where: { id: "global" }, data: { adminRoleAccess: snapshot.adminRoleAccess ?? Prisma.JsonNull } });
+      } else {
+        await db.appSetting.deleteMany({ where: { id: "global" } });
+      }
     }
     const refs = await ctx.request.get(base + "/api/admin/operation-references?field=linkedEntityId&search=" + prefix);
     expect(refs.ok()).toBeTruthy();
