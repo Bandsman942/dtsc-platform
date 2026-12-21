@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -384,36 +385,43 @@ function LifecycleDialog({
 }
 
 function HistoryDialog({ organization, onClose }: { organization: OrganizationBillingItem; onClose: () => void }) {
+  const en = useAppLocale() === "en";
+  const date = (iso: string | null) => iso ? new Intl.DateTimeFormat(en ? "en-GB" : "fr-CD", {
+    dateStyle: "medium", timeZone: "Africa/Kinshasa",
+  }).format(new Date(iso)) : "—";
+  const statuses: Record<string, string> = {
+    ACTIVE: "Active", EXPIRED: "Expired", PENDING_PAYMENT: "Awaiting payment", PAST_DUE: "Overdue", CANCELED: "Cancelled",
+  };
   const history = useConsoleResults<{ items: SubscriptionHistoryItem[] }>("/api/admin/subscriptions/history", new URLSearchParams({ organizationId: organization.organizationId }).toString());
   return (
-    <Dialog open={Boolean(organization)} title="Historique des abonnements" description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
+    <Dialog open={Boolean(organization)} title={en ? "Subscription history" : "Historique des abonnements"} description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
       {organization ? (
         <div className="space-y-3">
-          <p className="text-sm text-dtsc-muted">Le tarif correspond à la version disponible au début de la période. Sans version, seul le nom du forfait actuel peut être indiqué.</p>
-          {history.state === "error" && <button type="button" onClick={history.retry}>Historique indisponible · Réessayer</button>}
-          {history.state === "loading" && <p role="status">Chargement…</p>}
+          <p className="text-sm text-dtsc-muted">{en ? "Prices use the plan version in effect at the start of each term. When it is missing, only the current plan name is available." : "Le tarif correspond à la version disponible au début de la période. Sans version, seul le nom du forfait actuel peut être indiqué."}</p>
+          {history.state === "error" && <button type="button" onClick={history.retry}>{en ? "History unavailable · Retry" : "Historique indisponible · Réessayer"}</button>}
+          {history.state === "loading" && <p role="status">{en ? "Loading…" : "Chargement…"}</p>}
           {history.state === "ready" && history.result?.items.map((item) => (
             <article key={item.id} className="rounded-lg border border-dtsc-border bg-dtsc-page p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-black text-dtsc-ink">{item.planName}</p>
-                  <p className="mt-1 text-xs font-bold text-dtsc-muted">Niveau de capacité : {item.capabilityLabel || item.planCode} ({item.planCode}) · {item.priceUsd === null ? "Tarif historique indisponible" : item.priceUsd.toFixed(2) + " USD"}</p>
+                  <p className="mt-1 text-xs font-bold text-dtsc-muted">{en ? "Capacity tier" : "Niveau de capacité"} · {item.capabilityLabel || item.planCode} ({item.planCode}) · {item.priceUsd === null ? (en ? "Historical price unavailable" : "Tarif historique indisponible") : item.priceUsd.toFixed(2) + " USD"}</p>
                 </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(item.status)}`}>{formatEnumLabel(item.status)}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(item.status)}`}>{en ? statuses[item.status] || item.status : formatEnumLabel(item.status)}</span>
               </div>
               <div className="mt-3 grid gap-2 text-xs font-semibold text-dtsc-muted sm:grid-cols-2 xl:grid-cols-4">
-                <span>Début : {formatDate(item.startedAt)}</span>
-                <span>Fin d’essai : {formatDate(item.trialEndsAt)}</span>
-                <span>Expiration : {formatDate(item.expiresAt)}</span>
-                <span>Mis à jour : {formatDate(item.updatedAt)}</span>
+                <span>{en ? "Start" : "Début"} · {date(item.startedAt)}</span>
+                <span>{en ? "End of trial" : "Fin d’essai"} · {date(item.trialEndsAt)}</span>
+                <span>{en ? "Expiry" : "Expiration"} · {date(item.expiresAt)}</span>
+                <span>{en ? "Updated" : "Mis à jour"} · {date(item.updatedAt)}</span>
               </div>
             </article>
           ))}
-          {history.state === "ready" && !history.filteredCount && <p>Aucun historique disponible.</p>}
-          {history.pageCount > 1 && <nav aria-label="Historique" className="flex items-center justify-between gap-2 text-sm">
-            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page <= 1} onClick={() => history.setPage(history.page - 1)}>Précédent</button>
+          {history.state === "ready" && !history.filteredCount && <p>{en ? "No subscription history." : "Aucun historique disponible."}</p>}
+          {history.pageCount > 1 && <nav aria-label={en ? "History" : "Historique"} className="flex items-center justify-between gap-2 text-sm">
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page <= 1} onClick={() => history.setPage(history.page - 1)}>{en ? "Previous" : "Précédent"}</button>
             <span>{history.page} / {history.pageCount}</span>
-            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page >= history.pageCount} onClick={() => history.setPage(history.page + 1)}>Suivant</button>
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page >= history.pageCount} onClick={() => history.setPage(history.page + 1)}>{en ? "Next" : "Suivant"}</button>
           </nav>}
         </div>
       ) : null}

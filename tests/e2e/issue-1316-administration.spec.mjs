@@ -64,6 +64,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await page.setViewportSize({width,height:900});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
       if ([390,1440].includes(width)) {
+        if (width === 390) await expect(page.locator("[data-mobile-top-nav]")).toHaveCSS("opacity", "1", { timeout: 20000 });
         await page.evaluate(async () => { await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
         await page.screenshot({ path: testInfo.outputPath("console-"+width+".png") });
       }
