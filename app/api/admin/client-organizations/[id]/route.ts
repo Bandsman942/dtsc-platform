@@ -136,11 +136,16 @@ export async function PATCH(req: Request, { params }: Params) {
     });
     await writeAuditLog({ userId: session.userId, action: "CLIENT_ORGANIZATION_SECTOR_TEMPLATE_APPLIED", entity: "Organization", entityId: id, request: req, metadata: result });
   } else if (data.action === "update_subscription") {
+    const billing = await requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE);
+    if (billing.response) return billing.response;
     const latestSubscription = await prisma.organizationSubscription.findFirst({
       where: { organizationId: id },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       select: { id: true, planId: true },
     });
+    if (data.expectedSubscriptionId !== undefined && data.expectedSubscriptionId !== (latestSubscription?.id || "")) {
+      return NextResponse.json({ message: "Abonnement modifié. Actualisez la fiche." }, { status: 409 });
+    }
     const planId = data.planId || latestSubscription?.planId;
     if (!planId) {
       await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
@@ -213,7 +218,7 @@ export async function PATCH(req: Request, { params }: Params) {
           address: data.address ?? organization.address,
           timezone: data.timezone || organization.timezone,
           notes: data.notes ?? organization.notes,
-          status: data.status || organization.status,
+
         };
     const sectorChanged = data.action !== "set_status" && Boolean(sector && sector.code !== organization.sectorCode);
 
@@ -229,7 +234,11 @@ export async function PATCH(req: Request, { params }: Params) {
         }, tx);
       });
     } else {
-      await prisma.organization.update({ where: { id }, data: organizationUpdateData });
+      const change = await prisma.organization.updateMany({
+        where: { id, deletedAt: null, ...(data.action === "set_status" ? { status: data.expectedStatus || organization.status } : {}) },
+        data: organizationUpdateData,
+      });
+      if (!change.count) return NextResponse.json({ message: "Fiche modifiée. Actualisez avant de réessayer." }, { status: 409 });
     }
 
     if (data.action === "set_status" && data.status && data.status !== organization.status) {

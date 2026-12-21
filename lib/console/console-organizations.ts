@@ -37,15 +37,15 @@ export async function getConsoleClientOrganizationsDataset(input: {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         members: {
-          where: { status: "ACTIVE", removedAt: null },
+          where: { status: { in: ["ACTIVE", "INVITED"] }, removedAt: null },
           include: { user: { select: { id: true, name: true, email: true, status: true } } },
           take: 20,
         },
         adminGrants: { where: { status: "ACTIVE", revokedAt: null }, select: { userId: true, grantedAt: true }, take: 10 },
         subscriptions: {
           include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } } },
-          orderBy: { createdAt: "desc" },
-          take: 5,
+          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+          take: 1,
         },
         businessSector: { select: { id: true, code: true, labelFr: true, labelEn: true, icon: true, color: true } },
         enterpriseModules: { select: { moduleCode: true, isEnabled: true } },

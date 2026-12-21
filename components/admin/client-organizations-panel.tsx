@@ -10,11 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { ListControls } from "@/components/ui/list-controls";
 import { ReferenceCombobox } from "@/components/ui/reference-combobox";
 import { notifyToast, type ToastTone } from "@/lib/client-toast";
 import { translateClientOrganizations, type ClientOrganizationsLocale } from "@/lib/console/client-organizations-i18n";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 type ClientOrganization = {
   id: string;
@@ -86,12 +84,12 @@ type OrganizationUpdateResult = { ok: boolean; message: string };
 const ADMIN_ROLES = new Set(["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE", "OWNER"]);
 
 export function ClientOrganizationsPanel({
-  organizations,
+  canManage, canBill, organizations,
   users,
   plans,
   sectors,
 }: {
-  organizations: ClientOrganization[];
+  canManage: boolean; canBill: boolean; organizations: ClientOrganization[];
   users: AdminUserOption[];
   plans: PlanOption[];
   sectors: BusinessSectorOption[];
@@ -112,11 +110,9 @@ export function ClientOrganizationsPanel({
   const [subscriptionOrganization, setSubscriptionOrganization] = useState<ClientOrganization | null>(null);
   const [retailOrganization, setRetailOrganization] = useState<ClientOrganization | null>(null);
   const [organizationToDelete, setOrganizationToDelete] = useState<ClientOrganization | null>(null);
-  const list = useSmartList({
-    items: organizations,
-    pageSize: 8,
-    getSearchText: (organization) => `${organization.name} ${organization.slug || ""} ${organization.industry || ""} ${organization.country || ""} ${organization.status}`,
-  });
+  const [transition, setTransition] = useState<{ organization: ClientOrganization; status: string } | null>(null);
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
   const activeUsers = useMemo(() => users.filter((user) => user.role !== "CLIENT" || user.email), [users]);
   const selectedSector = useMemo(() => sectors.find((sector) => sector.id === selectedSectorId) || null, [sectors, selectedSectorId]);
   const filteredSectors = useMemo(() => {
@@ -251,7 +247,8 @@ export function ClientOrganizationsPanel({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }).catch(() => null);
+    if (!response) return { ok: false, message: "Connexion interrompue. Réessayez." };
     const body = (await response.json().catch(() => null)) as OrganizationUpdateBody | null;
     return response.ok
       ? { ok: true, message: t("actionSaved") }
@@ -293,6 +290,7 @@ export function ClientOrganizationsPanel({
     }
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
     delete payload.userId;
+    delete payload.status;
 
     const organizationResult = await requestOrganizationUpdate(editingOrganization.id, { ...payload, action: "update" });
     if (!organizationResult.ok) {
@@ -300,21 +298,6 @@ export function ClientOrganizationsPanel({
       return;
     }
 
-    if (payload.planId || editingOrganization.subscriptions[0]) {
-      const subscriptionResult = await requestOrganizationUpdate(editingOrganization.id, {
-        action: "update_subscription",
-        planId: payload.planId || "",
-        subscriptionStatus: payload.subscriptionStatus || "ACTIVE",
-        startedAt: payload.startedAt || "",
-        expiresAt: payload.expiresAt || "",
-        trialEndsAt: payload.trialEndsAt || "",
-      });
-      if (!subscriptionResult.ok) {
-        feedback(`${t("companyUpdatedSubscriptionFailed")} ${subscriptionResult.message}`, "warning");
-        router.refresh();
-        return;
-      }
-    }
 
     feedback(t("companyUpdated"), "success");
     setEditingOrganization(null);
@@ -327,7 +310,7 @@ export function ClientOrganizationsPanel({
       return;
     }
     const payload = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
-    const saved = await updateOrganization(subscriptionOrganization.id, { ...payload, action: "update_subscription" });
+    const saved = await updateOrganization(subscriptionOrganization.id, { ...payload, action: "update_subscription", expectedSubscriptionId: subscriptionOrganization.subscriptions[0]?.id || "" });
     if (saved) {
       setSubscriptionOrganization(null);
     }
@@ -339,7 +322,7 @@ export function ClientOrganizationsPanel({
     }
     const deleted = await updateOrganization(organizationToDelete.id, {
       action: "soft_delete",
-      reason: `Suppression logique depuis Administration DTSC: ${organizationToDelete.name}`,
+      reason: reason.trim(),
     });
     if (deleted) {
       setOrganizationToDelete(null);
@@ -352,6 +335,7 @@ export function ClientOrganizationsPanel({
         DTSC gère l&apos;abonnement et l&apos;activation de l&apos;espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.
       </div>
 
+      {canManage && <>
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -532,19 +516,10 @@ export function ClientOrganizationsPanel({
       </form>
       </Dialog>
 
-      <ListControls
-        query={list.query}
-        onQueryChange={list.setQuery}
-        page={list.page}
-        pageCount={list.pageCount}
-        totalCount={list.totalCount}
-        filteredCount={list.filteredCount}
-        placeholder="Rechercher une entreprise cliente..."
-        onPageChange={list.setPage}
-      />
 
+      </>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        {list.paginatedItems.map((organization) => {
+        {organizations.map((organization) => {
           const adminMembers = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "ACTIVE");
           const pendingAdminMembers = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "INVITED");
           return (
@@ -563,29 +538,44 @@ export function ClientOrganizationsPanel({
                   ) : null}
                   <p className="break-words text-xs font-bold text-dtsc-muted">Abonnement: {organization.subscriptions[0]?.plan.name || "Aucun plan actif"}</p>
                 </div>
-                <ActionMenu
+                {canManage && <ActionMenu
                   label="Actions entreprise"
                   items={[
-                    { key: "activate", label: "Activer", icon: ShieldCheck, onSelect: () => updateOrganization(organization.id, { action: "set_status", status: "ACTIVE" }) },
+                    { key: "activate", label: "Activer", icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "ACTIVE" }); } },
                     { key: "edit", label: "Modifier l'entreprise", icon: Edit3, onSelect: () => setEditingOrganization(organization) },
-                    { key: "subscription", label: "Gérer l'abonnement", icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) },
+                    ...(canBill ? [{ key: "subscription", label: "Gérer l'abonnement", icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) }] : []),
                     ...(organization.sectorCode === "COMMERCE_RETAIL" ? [{ key: "retail-packs", label: locale === "en" ? "Retail extensions" : "Modules spécialisés RETAIL", icon: Layers3, onSelect: () => setRetailOrganization(organization) }] : []),
-                    { key: "suspend", label: "Suspendre", icon: ShieldCheck, onSelect: () => updateOrganization(organization.id, { action: "set_status", status: "SUSPENDED" }) },
+                    { key: "suspend", label: "Suspendre", icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "SUSPENDED" }); } },
                     ...(organization.sectorId ? [{ key: "apply-template", label: "Appliquer le modèle sectoriel", icon: Layers3, onSelect: () => updateOrganization(organization.id, { action: "apply_sector_template", sectorId: organization.sectorId || "" }) }] : []),
-                    { key: "archive", label: "Archiver", icon: ShieldCheck, destructive: true, onSelect: () => updateOrganization(organization.id, { action: "set_status", status: "ARCHIVED" }) },
-                    { key: "delete", label: "Supprimer", icon: Trash2, destructive: true, onSelect: () => setOrganizationToDelete(organization) },
+                    { key: "archive", label: "Archiver", icon: ShieldCheck, destructive: true, onSelect: () => { setReason(""); setTransition({ organization, status: "ARCHIVED" }); } },
+                    { key: "delete", label: "Supprimer", icon: Trash2, destructive: true, onSelect: () => { setReason(""); setOrganizationToDelete(organization); } },
                   ]}
-                />
+                />}
               </div>
             </article>
           );
         })}
-        {!list.filteredCount && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">Aucune entreprise cliente trouvée.</p>}
+        {!organizations.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">Aucune entreprise cliente trouvée.</p>}
       </div>
+      <Dialog open={Boolean(transition)} title={transition?.organization.name || ""} onClose={() => setTransition(null)}>
+        <form className="space-y-4" onSubmit={async event => {
+          event.preventDefault();
+          if (!transition || saving || reason.trim().length < 3) return;
+          setSaving(true);
+          try {
+            if (await updateOrganization(transition.organization.id, { action: "set_status", status: transition.status, expectedStatus: transition.organization.status, reason: reason.trim() })) setTransition(null);
+          } finally { setSaving(false); }
+        }}>
+          <p>{transition?.organization.status} → {transition?.status}</p>
+          <label className="grid gap-2">{locale === "en" ? "Reason" : "Motif de la décision"}
+            <textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} className="rounded-lg border border-dtsc-border bg-dtsc-page p-3" />
+          </label>
+          <Button disabled={saving || reason.trim().length < 3}>{locale === "en" ? "Confirm" : "Confirmer"}</Button>
+        </form>
+      </Dialog>
       <OrganizationEditDialog
         organization={editingOrganization}
         users={activeUsers}
-        plans={plans}
         sectors={sectors}
         locale={locale}
         onClose={() => setEditingOrganization(null)}
@@ -615,12 +605,13 @@ export function ClientOrganizationsPanel({
             <Button type="button" variant="outline" onClick={() => setOrganizationToDelete(null)} className="rounded-xl">
               Annuler
             </Button>
-            <Button type="button" onClick={() => void confirmDeleteOrganization()} className="rounded-xl bg-red-600 text-white hover:bg-red-700">
+            <Button type="button" disabled={saving || reason.trim().length < 3} onClick={() => { setSaving(true); void confirmDeleteOrganization().finally(() => setSaving(false)); }} className="rounded-xl bg-red-600 text-white hover:bg-red-700">
               Supprimer
             </Button>
           </>
         }
       >
+        <textarea aria-label="Motif" placeholder="Motif obligatoire" value={reason} onChange={e => setReason(e.target.value)} maxLength={500} className="mb-3 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-3" />
         <p className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold leading-6 text-red-800 dark:bg-red-950/30 dark:text-red-200">
           Cette action archive l&apos;entreprise, la retire des listes actives et annule ses abonnements actifs. Les données internes ne sont pas supprimées brutalement afin de préserver l&apos;audit et la traçabilité.
         </p>
@@ -643,7 +634,6 @@ function formatDateInput(value: string | null | undefined) {
 function OrganizationEditDialog({
   organization,
   users,
-  plans,
   sectors,
   locale,
   onClose,
@@ -652,14 +642,12 @@ function OrganizationEditDialog({
 }: {
   organization: ClientOrganization | null;
   users: AdminUserOption[];
-  plans: PlanOption[];
   sectors: BusinessSectorOption[];
   locale: ClientOrganizationsLocale;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onInviteAdmin: (organizationId: string, userId: string, reason: string) => Promise<boolean>;
 }) {
-  const subscription = organization?.subscriptions[0];
   const [selectedAdminUserId, setSelectedAdminUserId] = useState("");
   const [adminReason, setAdminReason] = useState("");
   const [isInvitingAdmin, setIsInvitingAdmin] = useState(false);
@@ -715,14 +703,6 @@ function OrganizationEditDialog({
         <FormField label="Téléphone" hint="Numéro administratif de l'entreprise."><Input name="phone" defaultValue={organization.phone || ""} placeholder="Téléphone" /></FormField>
         <FormField label="Adresse" hint="Adresse administrative ou physique."><Input name="address" defaultValue={organization.address || ""} placeholder="Adresse" /></FormField>
         <FormField label="Fuseau horaire" hint="Fuseau utilisé pour dates, réunions et notifications."><Input name="timezone" defaultValue={organization.timezone || "Africa/Kinshasa"} placeholder="Fuseau horaire" /></FormField>
-        <FormField label="Statut" hint="État opérationnel de l'espace client.">
-          <select name="status" defaultValue={organization.status} className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-            <option value="DRAFT">Brouillon</option>
-            <option value="ACTIVE">Actif</option>
-            <option value="SUSPENDED">Suspendu</option>
-            <option value="ARCHIVED">Archivé</option>
-          </select>
-        </FormField>
 
         <section className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 md:col-span-2">
           <div className="min-w-0">
@@ -775,16 +755,6 @@ function OrganizationEditDialog({
           ) : null}
         </section>
 
-        <section className="min-w-0 max-w-full rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 md:col-span-2">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Abonnement</p>
-          <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-4">
-            <FormField label="Plan" hint="Plan actif ou à rattacher."><select name="planId" defaultValue={subscription?.plan.id || ""} className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink"><option value="">Aucun plan</option>{plans.map((plan) => (<option key={plan.id} value={plan.id}>{plan.name}</option>))}</select></FormField>
-            <FormField label="Statut abonnement" hint="État de facturation contrôlé par DTSC."><select name="subscriptionStatus" defaultValue={subscription?.status || "ACTIVE"} className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink"><option value="ACTIVE">Actif</option><option value="PENDING_PAYMENT">Paiement en attente</option><option value="PAST_DUE">En retard</option><option value="TRIAL">Essai</option><option value="SUSPENDED">Suspendu</option><option value="EXPIRED">Expiré</option><option value="CANCELED">Annulé</option></select></FormField>
-            <FormField label="Début" hint="Date de démarrage de l'abonnement."><Input name="startedAt" type="date" defaultValue={formatDateInput(subscription?.startedAt)} /></FormField>
-            <FormField label="Expiration" hint="Date de fin ou renouvellement."><Input name="expiresAt" type="date" defaultValue={formatDateInput(subscription?.expiresAt)} /></FormField>
-            <FormField label="Fin d'essai" hint="Date de fin de période d'essai si applicable."><Input name="trialEndsAt" type="date" defaultValue={formatDateInput(subscription?.trialEndsAt)} /></FormField>
-          </div>
-        </section>
         <FormField label="Notes internes DTSC" hint="Notes administratives non visibles par l'entreprise cliente." className="md:col-span-2">
           <textarea name="notes" defaultValue={organization.notes || ""} placeholder="Notes internes DTSC" className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
         </FormField>
