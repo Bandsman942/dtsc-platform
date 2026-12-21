@@ -74,11 +74,6 @@ export function AdminDataTables({
   showActivity?: boolean;
   canManageUsers?: boolean;
 }) {
-  const userList = useSmartList({
-    items: users,
-    pageSize: 10,
-    getSearchText: (user) => `${user.name} ${user.email} ${user.role} ${user.status} ${user.companyName || ""}`,
-  });
   const conversationList = useSmartList({
     items: conversations,
     pageSize: 8,
@@ -142,18 +137,6 @@ export function AdminDataTables({
               ))}
             </div>
           </div>
-          <div className="mt-4">
-            <ListControls
-              query={userList.query}
-              onQueryChange={userList.setQuery}
-              page={userList.page}
-              pageCount={userList.pageCount}
-              totalCount={userList.totalCount}
-              filteredCount={userList.filteredCount}
-              placeholder="Rechercher par nom, email, rôle ou statut..."
-              onPageChange={userList.setPage}
-            />
-          </div>
           <p className="mt-3 text-xs font-semibold text-dtsc-muted">Faites défiler horizontalement et tirez le bord droit d&apos;un en-tête pour ajuster une colonne.</p>
           <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-dtsc-border">
             <table className="text-left text-sm" style={{ minWidth: userTableWidth, width: userTableWidth, tableLayout: "fixed" }}>
@@ -199,7 +182,7 @@ export function AdminDataTables({
                 </tr>
               </thead>
               <tbody className="divide-y divide-dtsc-border text-dtsc-muted">
-                {userList.paginatedItems.map((managedUser) => (
+                {users.map((managedUser) => (
                   <tr key={managedUser.id}>
                     <td className="truncate px-3 py-3 font-bold text-dtsc-ink" title={managedUser.name}>{managedUser.name}</td>
                     <td className="truncate px-3 py-3" title={managedUser.email}>{managedUser.email}</td>
@@ -222,7 +205,7 @@ export function AdminDataTables({
                 ))}
               </tbody>
             </table>
-            {!userList.filteredCount && <p className="py-6 text-sm text-dtsc-muted">Aucun utilisateur ne correspond à votre recherche.</p>}
+            {!users.length && <p className="py-6 text-sm text-dtsc-muted">Aucun utilisateur ne correspond à votre recherche.</p>}
           </div>
         </section>
       )}

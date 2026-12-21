@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock3, Eye, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -90,47 +90,62 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
   const [saving, setSaving] = useState(false);
   useToastMessage(notice);
 
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const sequence = useRef(0);
   const load = useCallback(async () => {
+    const request = ++sequence.current;
+    const filters = new URLSearchParams({ search: query, status, start: dateStart, end: dateEnd, page: String(page) });
+
     setLoading(true);
     try {
-      const response = await fetch(endpoint, { cache: "no-store" });
-      const body = (await response.json().catch(() => null)) as { submissions?: Submission[] } | null;
+      const response = await fetch(endpoint + "?" + filters, { cache: "no-store" });
+      const body = (await response.json().catch(() => null)) as { counts: Record<string, number>; pagination: typeof pagination; submissions?: Submission[] } | null;
+      if (request !== sequence.current) return;
       if (!response.ok) {
         setNotice({ tone: "error", description: workReviewErrorForStatus(response.status, t, "reviewLoadError") });
       } else if (!Array.isArray(body?.submissions)) {
         setNotice({ tone: "error", description: t("reviewUnexpectedResponse") });
       } else {
-        setSubmissions(body.submissions);
+        setCounts(body.counts); setPagination(body.pagination); setSubmissions(body.submissions);
       }
     } catch {
       setNotice({ tone: "error", description: t("reviewNetworkError") });
     } finally {
-      setLoading(false);
+      if (request === sequence.current) setLoading(false);
     }
-  }, [endpoint, t]);
+  }, [endpoint, t, query, status, dateStart, dateEnd, page]);
 
-  useEffect(() => { void load(); }, [load]);
-
-  const filtered = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase(locale === "en" ? "en" : "fr");
-    return submissions.filter((submission) => {
-      if (status !== "ALL" && submission.status !== status) return false;
-      if (dateStart && submission.periodStart < dateStart) return false;
-      if (dateEnd && submission.periodEnd > dateEnd) return false;
-      if (!normalizedQuery) return true;
-      const haystack = [submission.employee.fullName, submission.employee.jobTitle, submission.employee.department, submission.periodStart, submission.periodEnd, submission.status].join(" ").toLocaleLowerCase(locale === "en" ? "en" : "fr");
-      return haystack.includes(normalizedQuery);
-    });
-  }, [dateEnd, dateStart, locale, query, status, submissions]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / 12));
-  const currentPage = Math.min(page, pageCount);
-  const paginated = filtered.slice((currentPage - 1) * 12, currentPage * 12);
+  useEffect(() => {
+    const invalidate = () => { sequence.current += 1; };
+    const timer = setTimeout(() => void load(), 180);
+    return () => { clearTimeout(timer); invalidate(); };
+  }, [load]);
+  const pageCount = pagination.totalPages;
+  const currentPage = pagination.page;
+  const paginated = submissions;
+  const all = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const decisionId = params.get("decision");
+    if (!decisionId || params.get("panel") !== "work-approvals") return;
+    const controller = new AbortController();
+    void fetch(endpoint + "/" + encodeURIComponent(decisionId), { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const body = await response.json();
+        const item = body.submission;
+        if (item?.id !== decisionId) throw new Error();
+        if (!controller.signal.aborted) setSelected(item);
+      }).catch(() => { if (!controller.signal.aborted) setNotice({ tone: "error", description: t("reviewLoadError") }); });
+    return () => controller.abort();
+  }, [endpoint,t]);
   const closeSelected = useCallback(() => { if (saving) return; setSelected(null); setDecision(null); setComment(""); }, [saving]);
 
-  const pendingCount = submissions.filter((item) => item.status === "SUBMITTED").length;
-  const changesCount = submissions.filter((item) => item.status === "CHANGES_REQUESTED").length;
-  const approvedCount = submissions.filter((item) => item.status === "APPROVED").length;
-  const rejectedCount = submissions.filter((item) => item.status === "REJECTED").length;
+  const pendingCount = (counts["SUBMITTED"] || 0);
+  const changesCount = (counts["CHANGES_REQUESTED"] || 0);
+  const approvedCount = (counts["APPROVED"] || 0);
+  const rejectedCount = (counts["REJECTED"] || 0);
 
   const openSubmission = useCallback(async (submission: Submission) => {
     setSelected(submission);
@@ -191,16 +206,16 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
       <ModuleHeader
         eyebrow={reviewerRole === "COO" ? "COO" : "CEO"}
         title={t("reviewTitle")}
-        count={`${filtered.length}/${submissions.length}`}
+        count={`${pagination.total}/${all}`}
         description={reviewerRole === "COO" ? t("reviewDescriptionCoo") : t("reviewDescriptionCeo")}
       />
       ) : null}
       <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("queueSubmitted"), pendingCount], [t("queueChanges"), changesCount], [t("queueApproved"), approvedCount], [t("queueRejected"), rejectedCount]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}</div>
       <div className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border py-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Période du<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Au<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" size="sm" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>Effacer</Button> : null}</div>
-      <nav aria-label={t("reviewFilters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? submissions.length : submissions.filter((item) => item.status === value).length}</button>)}</nav>
-      <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={submissions.length} filteredCount={filtered.length} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
+      <nav aria-label={t("reviewFilters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? all : (counts[value] || 0)}</button>)}</nav>
+      <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={all} filteredCount={pagination.total} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
       <section className="min-w-0 space-y-2" aria-label={t("reviewQueue")}>
-          {loading ? <p className="py-6 text-sm text-dtsc-muted">{t("loading")}</p> : filtered.length ? (
+          {loading ? <p className="py-6 text-sm text-dtsc-muted">{t("loading")}</p> : pagination.total ? (
             <BusinessList ariaLabel={t("reviewQueue")}>
               {paginated.map((submission) => (
                 <BusinessListItem

@@ -99,7 +99,7 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
     .map((position) => option(position.id, `${stringOf(position.title)} · ${stringOf(position.code)}`));
   const budgetOptions = data.budgets
     .filter((budget) => ["OPEN", "MONITORING"].includes(stringOf(budget.status)) && budgetRemaining(budget) > 0)
-    .map((budget) => option(budget.id, `${stringOf(budget.name)} · solde ${budgetRemaining(budget).toFixed(2)} USD`));
+    .map((budget) => option(budget.id, `${stringOf(budget.name)} · solde ${budgetRemaining(budget).toFixed(2)} ${stringOf(data.accounts.find(account => account.id === budget.accountId)?.currency) || "—"}`));
   const employeeOptions = data.employees
     .filter((employee) => stringOf(employee.status) !== "EXITED")
     .map((employee) => option(employee.id, `${stringOf(employee.fullName)} · ${stringOf(employee.email)}`, `${(numberOf(employee.monthlyCompensation) || 0).toFixed(2)} USD`));
@@ -251,10 +251,10 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
           subtitle: stringOf(item.ownerDepartment),
           status: stringOf(item.status),
           amount,
-          currency: stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—",
+          currency: stringOf(item.accountCurrency) || stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—",
           notes: stringOrNull(item.notes),
           createdAt: stringOf(item.createdAt),
-          meta: [`Consommé: ${spent.toFixed(2)} ${stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—"}`, `Solde: ${remaining.toFixed(2)} ${stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—"}`, `Utilisation: ${percent}%`, `Risque: ${formatEnumLabel(stringOf(item.riskLevel))}`],
+          meta: [`Consommé: ${spent.toFixed(2)} ${stringOf(item.accountCurrency) || stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—"}`, `Solde: ${remaining.toFixed(2)} ${stringOf(item.accountCurrency) || stringOf(data.accounts.find((account) => stringOf(account.id) === stringOf(item.accountId))?.currency) || "—"}`, `Utilisation: ${percent}%`, `Risque: ${formatEnumLabel(stringOf(item.riskLevel))}`],
           values: fieldValues(item, ["name", "departmentId", "accountId", "periodStart", "periodEnd", "amount", "status", "riskLevel", "notes"]),
         };
       }),

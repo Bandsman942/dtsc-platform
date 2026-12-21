@@ -40,7 +40,7 @@ export function SiteVisitsChart({
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-4">
         {["7", "30", "90", "200"].map((days) => (
-          <Link key={days} href={`/admin?section=visits&period=${days}`} className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink hover:border-cyan-300">
+          <Link key={days} href={`/admin/visits?period=${days}`} className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink hover:border-cyan-300">
             {days} jours
           </Link>
         ))}
@@ -54,7 +54,7 @@ export function SiteVisitsChart({
                 <div className="flex h-36 items-end rounded-xl bg-dtsc-surface p-1">
                   <div
                     className="w-full rounded-lg bg-cyan-400"
-                    style={{ height: `${Math.max(6, Math.round((point.count / maxCount) * 132))}px` }}
+                    style={{ height: `${point.count ? Math.max(3, Math.round((point.count / maxCount) * 132)) : 0}px` }}
                     title={`${point.count} visite(s) le ${point.label}`}
                   />
                 </div>

@@ -1,3 +1,4 @@
+import { decisionTotals, financialOverview } from "./console-decision-totals";
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatEnumLabel } from "@/lib/labels";
@@ -9,6 +10,7 @@ export async function getConsoleInternalModulesDataset({
   ceoEndDate,
   ceoStartDate,
   section,
+  references = [],
   pageSize = 60,
   selectedCeoEnd,
   selectedCeoStart,
@@ -16,18 +18,26 @@ export async function getConsoleInternalModulesDataset({
   ceoEndDate?: Date;
   ceoStartDate?: Date;
   section: Extract<ConsoleSectionId, "hr-cfo" | "sco" | "coo" | "ceo" | "mpo" | "cto" | "legal">;
+  references?: ConsoleSectionId[];
   pageSize?: number;
   selectedCeoEnd?: string;
   selectedCeoStart?: string;
 }) {
   const boundedTake = Math.min(Math.max(pageSize, 10), 100);
   const needsPeople = true;
-  const loadHrcfo = section === "hr-cfo" || section === "ceo";
-  const loadSco = section === "sco" || section === "ceo";
-  const loadCoo = section === "coo" || section === "ceo";
-  const loadMpo = section === "mpo" || section === "cto" || section === "legal" || section === "ceo";
-  const loadCto = section === "cto" || section === "legal" || section === "ceo";
-  const loadLegal = section === "legal" || section === "ceo";
+  const loadHrcfo = section === "hr-cfo";
+  const loadSco = section === "sco";
+  const loadCoo = section === "coo";
+  const loadMpo = section === "mpo" || section === "cto";
+  const loadCto = section === "cto";
+  const loadLegal = section === "legal";
+  const [referenceBudgets, referenceMpo, referenceCto, referenceTasks, referencePurchases] = await Promise.all([
+    section === "sco" && references.includes("hr-cfo") ? prisma.hrcfoBudget.findMany({ where: { status: { not: "CLOSED" } }, select: { id: true, name: true, ownerDepartment: true, status: true }, orderBy: { name: "asc" }, take: 50 }) : [],
+    (section === "sco" || section === "legal") && references.includes("mpo") ? prisma.mpoProject.findMany({ select: { id: true, title: true, status: true }, orderBy: { updatedAt: "desc" }, take: 50 }) : [],
+    (section === "sco" || section === "legal") && references.includes("cto") ? prisma.ctoTechnicalProject.findMany({ select: { id: true, title: true, status: true }, orderBy: { updatedAt: "desc" }, take: 50 }) : [],
+    section === "sco" && references.includes("coo") ? prisma.cooTask.findMany({ select: { id: true, title: true, status: true }, orderBy: { updatedAt: "desc" }, take: 50 }) : [],
+    section === "legal" && references.includes("sco") ? prisma.scoPurchaseRequest.findMany({ select: { id: true, title: true }, orderBy: { updatedAt: "desc" }, take: 50 }) : [],
+  ]);
   const [
     hrcfoEmployees,
     hrcfoBudgets,
@@ -149,10 +159,10 @@ export async function getConsoleInternalModulesDataset({
     assets: scoAssets,
     logistics: scoLogistics,
     departments: hrcfoDepartments,
-    budgets: hrcfoBudgets,
-    mpoProjects,
-    ctoProjects,
-    cooTasks,
+    budgets: referenceBudgets,
+    mpoProjects: referenceMpo,
+    ctoProjects: referenceCto,
+    cooTasks: referenceTasks,
   }));
   const cooDatasets = buildCooDatasets(toJsonSafe({
     operations: cooOperations,
@@ -201,182 +211,111 @@ export async function getConsoleInternalModulesDataset({
     reports: legalReports,
     departments: hrcfoDepartments,
     employees: hrcfoEmployees,
-    mpoProjects,
-    ctoProjects,
-    scoPurchaseRequests,
+    mpoProjects: referenceMpo,
+    ctoProjects: referenceCto,
+    scoPurchaseRequests: referencePurchases,
   }));
 
-  const countBy = <T,>(items: T[], getLabel: (item: T) => string | null | undefined) => {
-    const counts = new Map<string, number>();
-    for (const item of items) {
-      const rawLabel = getLabel(item);
-      const label = rawLabel ? formatEnumLabel(rawLabel) : "Non renseigné";
-      counts.set(label, (counts.get(label) || 0) + 1);
-    }
-    return [...counts.entries()]
-      .map(([label, value]) => ({ label, value }))
-      .sort((first, second) => second.value - first.value || first.label.localeCompare(second.label, "fr"));
-  };
-  const now = new Date();
-  const legalSoonLimit = new Date(now);
-  legalSoonLimit.setDate(legalSoonLimit.getDate() + 30);
-  const isDueSoon = (value: Date | string | null | undefined) => {
-    if (!value) {
-      return false;
-    }
-    const dateValue = value instanceof Date ? value : new Date(value);
-    const time = dateValue.getTime();
-    return !Number.isNaN(time) && time >= now.getTime() && time <= legalSoonLimit.getTime();
-  };
-  const isLegalOpen = (status: string) => !/ARCHIVED|CANCELED|CANCELLED|SIGNED|REJECTED|RESOLVED|CLOSED|EXPIRED/i.test(status);
-  const legalMonthDeadlines = [
-    ...legalCases.filter((item) => isDueSoon(item.dueDate)).map(() => ({ label: "Dossiers" })),
-    ...legalContracts.filter((item) => isDueSoon(item.endDate)).map(() => ({ label: "Contrats" })),
-    ...legalDocuments.filter((item) => isDueSoon(item.expirationDate)).map(() => ({ label: "Documents" })),
-    ...legalRequests.filter((item) => isDueSoon(item.desiredDueDate)).map(() => ({ label: "Demandes" })),
+  const [totals, finance] = await Promise.all([
+    section === "legal" || section === "ceo" ? decisionTotals(section === "ceo", ceoStartDate, ceoEndDate) : null,
+    section === "ceo" ? financialOverview(ceoStartDate, ceoEndDate) : null,
+  ]);
+  const legalMetrics = !totals ? [] : [
+    { label: "Dossiers ouverts", value: totals.cases, detail: "Dossiers juridiques encore actifs." },
+    { label: "Contrats à relire", value: totals.contracts, detail: "Contrats en relecture LA ou à corriger." },
+    { label: "Risques critiques", value: totals.risks, detail: "Risques juridiques à escalader." },
+    { label: "Arbitrage CEO", value: totals.escalated + totals.escalatedcontracts + totals.escalatedrisks, detail: "Dossiers sensibles nécessitant une décision." },
+    { label: "Documents bientôt expirés", value: totals.duedocs, detail: "Échéances documentaires à anticiper." },
+    { label: "Demandes en retard", value: totals.overdue, detail: "Demandes internes dépassant l'échéance." },
+    { label: "Litiges ouverts", value: totals.disputes, detail: "Réclamations et litiges en suivi." },
+    { label: "Documents archivés", value: totals.archived, detail: "Archives juridiques sécurisées." },
   ];
-  const legalMetrics = [
-    { label: "Dossiers ouverts", value: legalCases.filter((item) => isLegalOpen(item.status)).length, detail: "Dossiers juridiques encore actifs." },
-    { label: "Contrats à relire", value: legalContracts.filter((item) => item.status === "LEGAL_REVIEW" || item.status === "TO_CORRECT").length, detail: "Contrats en relecture LA ou à corriger." },
-    { label: "Risques critiques", value: legalRisks.filter((item) => item.riskLevel === "CRITICAL" && isLegalOpen(item.status)).length, detail: "Risques juridiques à escalader." },
-    { label: "Arbitrage CEO", value: legalCases.filter((item) => item.ceoValidationRequired || item.status === "WAITING_CEO").length + legalContracts.filter((item) => item.ceoValidationRequired).length + legalRisks.filter((item) => item.ceoEscalation).length, detail: "Dossiers sensibles nécessitant une décision." },
-    { label: "Documents bientôt expirés", value: legalDocuments.filter((item) => isDueSoon(item.expirationDate)).length, detail: "Échéances documentaires à anticiper." },
-    { label: "Demandes en retard", value: legalRequests.filter((item) => item.desiredDueDate && new Date(item.desiredDueDate).getTime() < now.getTime() && isLegalOpen(item.status)).length, detail: "Demandes internes dépassant l'échéance." },
-    { label: "Litiges ouverts", value: legalDisputes.filter((item) => isLegalOpen(item.status)).length, detail: "Réclamations et litiges en suivi." },
-    { label: "Documents archivés", value: legalDocuments.filter((item) => item.status === "ARCHIVED").length, detail: "Archives juridiques sécurisées." },
-  ];
-  const legalCharts = [
-    { title: "Dossiers juridiques par statut", items: countBy(legalCases, (item) => item.status) },
-    { title: "Dossiers par département demandeur", items: countBy(legalCases, (item) => item.requesterDepartmentName) },
-    { title: "Risques juridiques par niveau", items: countBy(legalRisks, (item) => item.riskLevel) },
-    { title: "Contrats par type", items: countBy(legalContracts, (item) => item.contractType) },
-    { title: "Échéances juridiques du mois", items: countBy(legalMonthDeadlines, (item) => item.label) },
-    { title: "Demandes juridiques par priorité", items: countBy(legalRequests, (item) => item.priority) },
-  ];
-  const isInCeoPeriod = (value: Date | string | null | undefined) => {
-    if (!ceoStartDate && !ceoEndDate) {
-      return true;
-    }
-    if (!value) {
-      return true;
-    }
-    const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
-    if (Number.isNaN(time)) {
-      return true;
-    }
-    if (ceoStartDate && time < ceoStartDate.getTime()) {
-      return false;
-    }
-    if (ceoEndDate && time > ceoEndDate.getTime()) {
-      return false;
-    }
-    return true;
-  };
-  const ceoTransactions = hrcfoTransactions.filter((transaction) => isInCeoPeriod(transaction.transactionDate || transaction.createdAt));
-  const ceoEmployees = hrcfoEmployees.filter((employee) => isInCeoPeriod(employee.createdAt));
-  const ceoTasks = cooTasks.filter((task) => isInCeoPeriod(task.plannedDate || task.createdAt));
-  const ceoOperations = cooOperations.filter((operation) => isInCeoPeriod(operation.createdAt));
-  const ceoMeetings = cooMeetings.filter((meeting) => isInCeoPeriod(meeting.meetingDate || meeting.createdAt));
-  const ceoVendors = scoVendors.filter((vendor) => isInCeoPeriod(vendor.createdAt));
-  const ceoPurchaseRequests = scoPurchaseRequests.filter((request) => isInCeoPeriod(request.neededBy || request.createdAt));
-  const ceoInventory = scoInventory.filter((item) => isInCeoPeriod(item.updatedAt || item.createdAt));
-  const ceoAssets = scoAssets.filter((asset) => isInCeoPeriod(asset.createdAt));
-  const ceoMpoProjects = mpoProjects.filter((project) => isInCeoPeriod(project.dueDate || project.updatedAt));
-  const ceoMpoRecords = mpoRecords.filter((record) => isInCeoPeriod(record.dueDate || record.updatedAt));
-  const ceoCtoProjects = ctoProjects.filter((project) => isInCeoPeriod(project.dueDate || project.updatedAt));
-  const ceoCtoRecords = ctoRecords.filter((record) => isInCeoPeriod(record.dueDate || record.updatedAt));
-  const ceoLegalCases = legalCases.filter((item) => isInCeoPeriod(item.dueDate || item.updatedAt));
-  const ceoLegalContracts = legalContracts.filter((item) => isInCeoPeriod(item.endDate || item.updatedAt));
-  const ceoLegalRisks = legalRisks.filter((item) => isInCeoPeriod(item.dueDate || item.updatedAt));
-  const ceoLegalDisputes = legalDisputes.filter((item) => isInCeoPeriod(item.dueDate || item.updatedAt));
-  const ceoLegalRequests = legalRequests.filter((item) => isInCeoPeriod(item.desiredDueDate || item.updatedAt));
-  const ceoLegalDocuments = legalDocuments.filter((item) => isInCeoPeriod(item.expirationDate || item.updatedAt));
-  const financiallyImpacting = ceoTransactions.filter((transaction) => transaction.status === "VALIDATED" || transaction.status === "PAID");
-  const revenue = financiallyImpacting
-    .filter((transaction) => transaction.transactionCategory === "IN" && transaction.title.trim().toLocaleLowerCase("fr-FR") !== "capital de départ")
-    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
-  const totalIn = financiallyImpacting
-    .filter((transaction) => transaction.transactionCategory === "IN")
-    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
-  const totalOut = financiallyImpacting
-    .filter((transaction) => transaction.transactionCategory === "OUT")
-    .reduce((sum, transaction) => sum + Number(transaction.amount || 0), 0);
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const ceoExecutiveGroups = [
+  const chart = (title: string, rows: Array<[string | null, number]>) => ({ title,
+    items: rows.map(([label, value]) => ({ label: label ? formatEnumLabel(label) : "Non renseigné", value })).sort((a,b) => b.value - a.value) });
+  const legalCharts = section !== "legal" || !totals ? [] : await Promise.all([
+    prisma.legalCase.groupBy({ by: ["status"], _count: { _all: true } }).then(rows => chart("Dossiers juridiques par statut",rows.map(r => [r.status,r._count._all]))),
+    prisma.legalCase.groupBy({ by: ["requesterDepartmentName"], _count: { _all: true } }).then(rows => chart("Dossiers par département demandeur",rows.map(r => [r.requesterDepartmentName,r._count._all]))),
+    prisma.legalRisk.groupBy({ by: ["riskLevel"], _count: { _all: true } }).then(rows => chart("Risques juridiques par niveau",rows.map(r => [r.riskLevel,r._count._all]))),
+    prisma.legalContract.groupBy({ by: ["contractType"], _count: { _all: true } }).then(rows => chart("Contrats par type",rows.map(r => [r.contractType,r._count._all]))),
+    prisma.legalRequest.groupBy({ by: ["priority"], _count: { _all: true } }).then(rows => chart("Demandes juridiques par priorité",rows.map(r => [r.priority,r._count._all]))),
+    chart("Échéances juridiques à 30 jours",[["Dossiers",totals.duecases],["Contrats",totals.duecontracts],["Documents",totals.duedocs],["Demandes",totals.duerequests]]),
+  ]);
+  const ceoExecutiveGroups = !finance || !totals ? [] : [
     {
       title: "Vue financière synthétique",
       description: "Chiffres issus des transactions validées ou payées, hors brouillons.",
       metrics: [
-        { label: "Chiffre d'affaires", value: `${revenue.toFixed(2)} USD`, detail: "Entrées réelles hors capital de départ." },
-        { label: "Entrées", value: `${totalIn.toFixed(2)} USD`, detail: "Transactions d'entrée impactantes." },
-        { label: "Sorties", value: `${totalOut.toFixed(2)} USD`, detail: "Transactions de sortie impactantes." },
-        { label: "Solde comptes", value: `${hrcfoAccounts.reduce((sum, account) => sum + Number(account.currentBalance || 0), 0).toFixed(2)} USD`, detail: "Solde courant des comptes, non limité par période." },
+        { label: "Encaissements d’abonnements", value: finance.receipts, detail: "Paiements identifiés par leur origine. Les autres entrées restent en trésorerie." },
+        { label: "Entrées", value: finance.incoming, detail: "Transactions d'entrée impactantes." },
+        { label: "Sorties", value: finance.outgoing, detail: "Transactions de sortie impactantes." },
+        { label: "Solde comptes", value: finance.balances, detail: "Solde courant des comptes rapprochés par devise, hors filtre de période." },
+        { label: "Comptes à vérifier", value: finance.unresolved, detail: "Devise manquante ou rapprochement requis." },
       ],
     },
     {
       title: "Vue RH synthétique",
       description: "Lecture capital humain, paie et postes officiels DTSC.",
       metrics: [
-        { label: "Collaborateurs", value: ceoEmployees.length, detail: "Dossiers RH enregistrés sur la période." },
-        { label: "Actifs", value: ceoEmployees.filter((employee) => employee.status === "ACTIVE").length, detail: "Collaborateurs actifs sur la période." },
-        { label: "Masse salariale", value: `${ceoEmployees.reduce((sum, employee) => sum + Number(employee.monthlyCompensation || 0), 0).toFixed(2)} USD`, detail: "Rémunération mensuelle théorique des dossiers filtrés." },
-        { label: "Postes actifs", value: hrcfoPositions.filter((position) => position.status === "ACTIVE").length, detail: "Référentiel officiel des postes." },
+        { label: "Collaborateurs", value: totals.employees, detail: "Dossiers RH enregistrés sur la période." },
+        { label: "Actifs", value: totals.active, detail: "Collaborateurs actifs sur la période." },
+        { label: "Masse salariale", value: totals.salaries ? totals.salaries + " USD" : "—", detail: "Rémunération mensuelle théorique des dossiers filtrés." },
+        { label: "Postes actifs", value: totals.positions, detail: "Référentiel officiel des postes." },
       ],
     },
     {
       title: "Vue opérationnelle COO",
       description: "Charge opérationnelle, retards, blocages et décisions terrain.",
       metrics: [
-        { label: selectedCeoStart || selectedCeoEnd ? "Tâches filtrées" : "Tâches du jour", value: selectedCeoStart || selectedCeoEnd ? ceoTasks.length : ceoTasks.filter((task) => task.plannedDate?.toISOString().slice(0, 10) === todayKey).length, detail: "Tâches COO selon la période CEO." },
-        { label: "Tâches bloquées", value: ceoTasks.filter((task) => task.status === "BLOCKED").length, detail: "À débloquer ou escalader." },
-        { label: "Opérations critiques", value: ceoOperations.filter((operation) => operation.priority === "CRITICAL" || operation.status === "BLOCKED").length, detail: "Suivi exécutif recommandé." },
-        { label: "Réunions prévues", value: ceoMeetings.filter((meeting) => meeting.status === "PLANNED").length, detail: "Réunions COO planifiées." },
+        { label: selectedCeoStart || selectedCeoEnd ? "Tâches filtrées" : "Tâches du jour", value: selectedCeoStart || selectedCeoEnd ? totals.tasks : totals.today, detail: "Tâches COO selon la période CEO." },
+        { label: "Tâches bloquées", value: totals.blocked, detail: "À débloquer ou escalader." },
+        { label: "Opérations critiques", value: totals.operations, detail: "Suivi exécutif recommandé." },
+        { label: "Réunions prévues", value: totals.meetings, detail: "Réunions COO planifiées." },
       ],
     },
     {
       title: "Vue commerciale et SCO",
       description: "Suivi fournisseurs, achats, stocks, actifs et logistique.",
       metrics: [
-        { label: "Fournisseurs", value: ceoVendors.length, detail: "Référentiel fournisseurs filtré." },
-        { label: "Achats ouverts", value: ceoPurchaseRequests.filter((request) => request.status !== "RECEIVED" && request.status !== "CANCELED" && request.status !== "REJECTED").length, detail: "Demandes d'achat à suivre." },
-        { label: "Stocks faibles", value: ceoInventory.filter((item) => item.status === "LOW_STOCK" || item.status === "OUT_OF_STOCK").length, detail: "Risque opérationnel SCO." },
-        { label: "Actifs suivis", value: ceoAssets.length, detail: "Biens matériels affectés ou disponibles." },
+        { label: "Fournisseurs", value: totals.vendors, detail: "Référentiel fournisseurs filtré." },
+        { label: "Achats ouverts", value: totals.purchases, detail: "Demandes d'achat à suivre." },
+        { label: "Stocks faibles", value: totals.stock, detail: "Risque opérationnel SCO." },
+        { label: "Actifs suivis", value: totals.assets, detail: "Biens matériels affectés ou disponibles." },
       ],
     },
     {
       title: "Vue consolidée MPO",
       description: "Portefeuille projets, cadrage, livrables, risques et arbitrages CEO.",
       metrics: [
-        { label: "Projets MPO", value: ceoMpoProjects.length, detail: "Projets filtrés sur la période CEO." },
-        { label: "En cadrage", value: ceoMpoProjects.filter((project) => project.status === "SCOPING").length, detail: "Besoins et cahiers de charges en préparation." },
-        { label: "Attente CTO / budget / SCO", value: ceoMpoProjects.filter((project) => ["WAITING_CTO", "WAITING_BUDGET", "WAITING_SCO_RESOURCES"].includes(String(project.status))).length, detail: "Dépendances nécessitant suivi." },
-        { label: "Bloqués ou en retard", value: ceoMpoProjects.filter((project) => project.status === "BLOCKED" || (project.dueDate && project.dueDate < now && !["DELIVERED", "CLOSED", "CANCELED"].includes(String(project.status)))).length, detail: "Arbitrage ou relance possible." },
-        { label: "Livrables validés", value: ceoMpoRecords.filter((record) => record.recordType === "DELIVERABLE" && record.status === "VALIDATED").length, detail: "Livrables MPO validés." },
-        { label: "Risques critiques", value: ceoMpoProjects.filter((project) => project.riskLevel === "CRITICAL" || project.priority === "CRITICAL").length, detail: "Projets stratégiques ou critiques." },
+        { label: "Projets MPO", value: totals.projects, detail: "Projets filtrés sur la période CEO." },
+        { label: "En cadrage", value: totals.scoping, detail: "Besoins et cahiers de charges en préparation." },
+        { label: "Attente CTO / budget / SCO", value: totals.dependencies, detail: "Dépendances nécessitant suivi." },
+        { label: "Bloqués ou en retard", value: totals.delayed, detail: "Arbitrage ou relance possible." },
+        { label: "Livrables validés", value: totals.delivered, detail: "Livrables MPO validés." },
+        { label: "Risques critiques", value: totals.critical, detail: "Projets stratégiques ou critiques." },
       ],
     },
     {
       title: "Vue consolidée CTO",
       description: "Delivery technique, incidents, sécurité, production, documentation et besoins techniques.",
       metrics: [
-        { label: "Projets techniques", value: ceoCtoProjects.length, detail: "Projets CTO filtrés." },
-        { label: "Analyse / développement / test", value: ceoCtoProjects.filter((project) => ["TECH_ANALYSIS", "DEVELOPMENT", "TESTING", "REVIEW"].includes(String(project.status))).length, detail: "Pipeline technique actif." },
-        { label: "Production", value: ceoCtoProjects.filter((project) => project.status === "PRODUCTION").length, detail: "Solutions en production." },
-        { label: "Bloqués techniques", value: ceoCtoProjects.filter((project) => project.status === "BLOCKED").length + ceoCtoRecords.filter((record) => record.status === "BLOCKED").length, detail: "Blocages à arbitrer." },
-        { label: "Bugs / incidents critiques", value: ceoCtoRecords.filter((record) => record.recordType === "BUG_INCIDENT" && record.priority === "CRITICAL").length, detail: "Incidents techniques critiques." },
-        { label: "Documentation", value: ceoCtoRecords.filter((record) => record.recordType === "TECH_DOCUMENTATION").length, detail: "Documents techniques disponibles." },
+        { label: "Projets techniques", value: totals.technical, detail: "Projets CTO filtrés." },
+        { label: "Analyse / développement / test", value: totals.pipeline, detail: "Pipeline technique actif." },
+        { label: "Production", value: totals.production, detail: "Solutions en production." },
+        { label: "Bloqués techniques", value: totals.blockedprojects + totals.blockedrecords, detail: "Blocages à arbitrer." },
+        { label: "Bugs / incidents critiques", value: totals.incidents, detail: "Incidents techniques critiques." },
+        { label: "Documentation", value: totals.documentation, detail: "Documents techniques disponibles." },
       ],
     },
     {
       title: "Vue consolidée LA",
       description: "Dossiers, contrats, risques, litiges, demandes internes et confidentialité juridique.",
       metrics: [
-        { label: "Dossiers ouverts", value: ceoLegalCases.filter((item) => isLegalOpen(item.status)).length, detail: "Dossiers LA actifs." },
-        { label: "Contrats en relecture", value: ceoLegalContracts.filter((item) => item.status === "LEGAL_REVIEW" || item.status === "TO_CORRECT").length, detail: "Contrats à suivre." },
-        { label: "Risques élevés / critiques", value: ceoLegalRisks.filter((item) => item.riskLevel === "HIGH" || item.riskLevel === "CRITICAL").length, detail: "Exposition juridique importante." },
-        { label: "Litiges ouverts", value: ceoLegalDisputes.filter((item) => isLegalOpen(item.status)).length, detail: "Litiges et réclamations actifs." },
-        { label: "Demandes en retard", value: ceoLegalRequests.filter((item) => item.desiredDueDate && item.desiredDueDate < now && isLegalOpen(item.status)).length, detail: "Demandes juridiques dépassées." },
-        { label: "Documents sensibles", value: ceoLegalDocuments.filter((item) => item.confidentialityLevel === "CEO_ONLY" || item.confidentialityLevel === "LA_CEO_ONLY" || item.confidentialityLevel === "VERY_CONFIDENTIAL").length, detail: "Documents LA à confidentialité renforcée." },
+        { label: "Dossiers ouverts", value: totals.cases, detail: "Dossiers LA actifs." },
+        { label: "Contrats en relecture", value: totals.contracts, detail: "Contrats à suivre." },
+        { label: "Risques élevés / critiques", value: totals.elevated, detail: "Exposition juridique importante." },
+        { label: "Litiges ouverts", value: totals.disputes, detail: "Litiges et réclamations actifs." },
+        { label: "Demandes en retard", value: totals.overdue, detail: "Demandes juridiques dépassées." },
+        { label: "Documents sensibles", value: totals.sensitive, detail: "Documents LA à confidentialité renforcée." },
       ],
     },
   ];

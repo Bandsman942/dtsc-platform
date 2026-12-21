@@ -33,7 +33,7 @@ const registers = {
     accounts: { source: prisma.financialAccount, search: ["name", "accountType", "currency", "description"], amountFields: ["openingBalance", "currentBalance"] },
     positions: { source: prisma.dtscPosition, search: ["title", "code", "departmentName", "description"] },
     employees: { source: prisma.hrcfoEmployee, search: ["fullName", "email", "department", "jobTitle", "notes"] },
-    budgets: { source: prisma.hrcfoBudget, search: ["name", "ownerDepartment", "notes"], amountFields: ["amount", "spentAmount"] },
+    budgets: { source: prisma.hrcfoBudget, include: { account: { select: { currency: true } } }, search: ["name", "ownerDepartment", "notes"], amountFields: ["amount", "spentAmount"] },
     transactions: { source: prisma.hrcfoExpense, search: ["title", "requesterName", "category", "project", "sourceId", "paymentMethod", "notes"], amountFields: ["amount"], include: { account: true, department: true, budget: true, invoice: true } },
     payrolls: { source: prisma.hrcfoPayroll, search: ["notes", "paymentReference"], amountFields: ["grossAmount", "netAmount"], include: { employee: true, account: true, budget: true } },
   },
@@ -88,6 +88,7 @@ const blankData = {
 
 function materializeRecords(section: InternalRegisterSection, datasetId: string, input: Record<string, unknown>[]): OperationRecord[] {
   const rows = input.map((row) => {
+    if (section === "hr-cfo" && datasetId === "budgets") return { ...row, accountCurrency: (row.account as { currency?: string } | undefined)?.currency };
     if (section === "hr-cfo" && datasetId === "transactions") return { ...row, accountName: (row.account as { name?: string } | undefined)?.name, departmentName: (row.department as { name?: string } | undefined)?.name, budgetName: (row.budget as { name?: string } | undefined)?.name, invoiceId: (row.invoice as { id?: string } | undefined)?.id };
     if (section === "hr-cfo" && datasetId === "payrolls") return { ...row, employeeName: (row.employee as { fullName?: string } | undefined)?.fullName, accountName: (row.account as { name?: string } | undefined)?.name, budgetName: (row.budget as { name?: string } | undefined)?.name };
     if (section === "coo" && datasetId === "workflows") return { ...row, shareCount: (row._count as { shares?: number } | undefined)?.shares };

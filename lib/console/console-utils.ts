@@ -27,7 +27,7 @@ export function classifyAuditSeverity(action: string, riskLevel?: string | null)
 }
 
 export function buildMetricPoints({ rows, selectedDate, selectedPeriod }: { rows: RawMetricRow[]; selectedDate?: string; selectedPeriod: number }): VisitPoint[] {
-  const chartLength = selectedDate ? 1 : Math.min(selectedPeriod, 60);
+  const chartLength = selectedDate ? 1 : Math.min(selectedPeriod, 365);
   const countsByDate = new Map(
     rows.map((row) => {
       const key = row.date instanceof Date ? row.date.toISOString().slice(0, 10) : String(row.date).slice(0, 10);
@@ -36,9 +36,9 @@ export function buildMetricPoints({ rows, selectedDate, selectedPeriod }: { rows
   );
 
   return [...Array(chartLength).keys()].map((index) => {
-    const day = selectedDate ? new Date(`${selectedDate}T00:00:00`) : new Date();
+    const day = selectedDate ? new Date(`${selectedDate}T00:00:00Z`) : new Date(Date.now() + 3600000);
     if (!selectedDate) {
-      day.setDate(day.getDate() - (chartLength - 1 - index));
+      day.setUTCDate(day.getUTCDate() - (chartLength - 1 - index));
     }
     const dateKey = day.toISOString().slice(0, 10);
     const count = countsByDate.get(dateKey) || 0;

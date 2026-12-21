@@ -1,3 +1,5 @@
+import { internalApprovalTarget } from "@/lib/notification-targets";
+import { decisionPage } from "@/lib/console/decision-page";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { normalizePositionCode } from "@/lib/business-roles";
@@ -365,21 +367,23 @@ export async function submitWorkSubmission(actor: WorkActor, submissionId: strin
     title: previousStatus === "CHANGES_REQUESTED" ? "Prestations resoumises" : "Prestations à valider",
     body: `${actor.fullName} a soumis ses prestations du ${dateKeyFromUtcDate(submission.periodStart)} au ${dateKeyFromUtcDate(submission.periodEnd)}.`,
     type: "WORK_SUBMISSION",
-    targetUrl: getReviewerTargetUrl(actor),
+    targetUrl: internalApprovalTarget(requiredReviewerCode(actor), "work-approvals", updated.id),
     organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
   });
   return serializeSubmission(updated);
 }
 
-export async function getReviewerQueue(actor: WorkActor, expectedReviewerCode: "COO" | "CEO") {
+export async function getReviewerQueue(actor: WorkActor, expectedReviewerCode: "COO" | "CEO", query = new URLSearchParams(), requestedId?: string) {
   const actorPosition = getEmployeePositionCode(actor);
   if (actorPosition !== expectedReviewerCode) throw new WorkPrestationError("FORBIDDEN", "Votre poste actuel ne permet pas d’examiner cette file de prestations.", 403);
 
+  const { ids, counts, pagination } = requestedId
+    ? { ids: [requestedId], counts: {}, pagination: null }
+    : await decisionPage("work", actor.id, expectedReviewerCode, query);
   const submissions = await prisma.dtscWorkSubmission.findMany({
-    where: { status: { in: ["SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"] } },
+    where: { id: { in: ids }, status: { in: ["SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"] } },
     include: { entries: { where: { deletedAt: null }, orderBy: [{ workDate: "asc" }, { startTime: "asc" }] }, reviews: { orderBy: { createdAt: "asc" } } },
     orderBy: [{ submittedAt: "desc" }, { periodStart: "desc" }],
-    take: 200,
   });
   const employeeIds = [...new Set(submissions.map((item) => item.employeeId))];
   const employees = await prisma.hrcfoEmployee.findMany({
@@ -387,7 +391,7 @@ export async function getReviewerQueue(actor: WorkActor, expectedReviewerCode: "
     include: { position: true },
   });
   const employeesById = new Map(employees.map((item) => [item.id, item]));
-  return submissions
+  const visible = submissions
     .filter((submission) => {
       const employee = employeesById.get(submission.employeeId);
       return Boolean(employee && submission.employeeId !== actor.id && requiredReviewerCode(employee) === actorPosition);
@@ -404,6 +408,7 @@ export async function getReviewerQueue(actor: WorkActor, expectedReviewerCode: "
         },
       });
     });
+  return { counts, pagination, submissions: visible };
 }
 
 export async function reviewWorkSubmission({
@@ -611,10 +616,6 @@ async function resolveEligibleReviewers(submitter: WorkActor) {
 
 function requiredReviewerCode(employee: { position?: { code: string } | null; positionCode?: string | null; jobTitle?: string | null }) {
   return getEmployeePositionCode(employee) === "COO" ? "CEO" : "COO";
-}
-
-function getReviewerTargetUrl(submitter: WorkActor) {
-  return getEmployeePositionCode(submitter) === "COO" ? "/admin?section=ceo" : "/admin?section=coo";
 }
 
 async function refreshSubmissionTotal(tx: Prisma.TransactionClient, submissionId: string) {

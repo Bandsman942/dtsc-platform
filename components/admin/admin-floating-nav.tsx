@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
+import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
 import { ModuleHeader } from "@/components/workspace/module-workspace";
 import {
   ProductSectionNavigation,
@@ -105,15 +106,16 @@ export function AdminFloatingNav({
       <div data-admin-modern-module-header className="min-w-0 max-w-full">
         {compactInternal ? <header data-dtsc-internal-compact-header className="flex min-w-0 items-center justify-between gap-3 border-b border-dtsc-border py-2">
           <div className="min-w-0 border-l-[3px] border-cyan-500 pl-3"><p className="text-[0.65rem] font-black uppercase tracking-widest text-dtsc-muted">{translate(locale, "console.eyebrow")}</p><h1 className="truncate text-lg font-black text-dtsc-ink">{activeLabel}</h1><p className="hidden truncate text-xs text-dtsc-muted sm:block">{activeDescription}</p></div>
+          <ContextualBackButton />
           <ContextualUserGuide guide={guide} compact />
-        </header> : <ModuleHeader
+        </header> : <ModuleHeader compact
           eyebrow={translate(locale, "console.eyebrow")}
           title={activeLabel}
           description={activeDescription}
           secondaryActions={<ContextualUserGuide guide={guide} compact />}
         />}
       </div>
-      <nav
+      {relatedSections.length > 1 && <nav
         data-admin-workspace-tabs
         aria-label={translate(locale, "console.workspace.tabs")}
         className={`flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin] ${compactInternal ? "gap-1.5" : ""}`}
@@ -123,12 +125,12 @@ export function AdminFloatingNav({
             key={section.id}
             href={section.href}
             aria-current={activeSection === section.id ? "page" : undefined}
-            className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${compactInternal ? "min-h-10 px-3 py-1.5 text-xs" : "min-h-11 px-4 py-2 text-sm"} ${activeSection === section.id ? "border-cyan-400 bg-dtsc-blue text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400 hover:bg-dtsc-soft"}`}
+            className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${compactInternal ? "min-h-10 px-3 py-1.5 text-xs" : "min-h-11 px-4 py-2 text-sm"} ${activeSection === section.id ? "border-[#0057b8] bg-[#0057b8] text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400 hover:bg-dtsc-soft"}`}
           >
             {section.label}
           </Link>
         ))}
-      </nav>
+      </nav>}
       <ProductSectionNavigation
         productLabel={translate(locale, "console.title")}
         title={translate(locale, "console.workspace.allSections")}

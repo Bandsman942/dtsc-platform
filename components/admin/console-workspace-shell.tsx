@@ -38,30 +38,25 @@ export function ConsoleWorkspaceShell({
   const canViewAccess = sections.some((section) => section.id === "access");
   const resolvedFocus = resolveConsoleFocus(activeSection as ConsoleSectionId, focus);
   const domainSelected = activeSection === "overview" && Boolean(selectedGroup);
-  const focusRule = resolvedFocus
-    ? `[data-console-focused-workspace] [data-console-subsection]:not(#${resolvedFocus}) { display: none !important; }`
-    : "";
-  const compactInternal = ["hr-cfo", "sco", "coo", "ceo", "mpo", "cto"].includes(activeSection);
   const footerLinkClass =
     "inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-2 py-2 text-xs font-bold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60";
 
   return (
-    <ModuleWorkspace className={compactInternal ? "min-w-0 max-w-full space-y-3" : "min-w-0 max-w-full space-y-5"}>
+    <ModuleWorkspace density="compact" className="min-w-0 max-w-full space-y-2">
       <ConsoleWorkspaceBreadcrumb
         section={activeSection} sections={sections} locale={locale}
         group={selectedGroup} focus={resolvedFocus} params={searchParams}
       />
       <AdminFloatingNav activeSection={activeSection} locale={locale} sections={sections} />
-      <ModuleContent className={compactInternal ? "min-w-0 max-w-full space-y-3" : "min-w-0 max-w-full space-y-5"}>
-        {activeSection === "overview" ? (
-          <ConsoleSectionDirectory sections={sections} locale={locale} selectedGroup={selectedGroup} />
-        ) : null}
+      <ModuleContent className="min-w-0 max-w-full space-y-2">
         {!domainSelected ? (
           <div data-console-focused-workspace={resolvedFocus || undefined}
-            className="min-h-[calc(100dvh-18rem)] min-w-0 max-w-full">
-            {focusRule ? <style>{focusRule}</style> : null}
+            className={activeSection === "overview" ? "min-w-0" : "min-h-[calc(100dvh-18rem)] min-w-0 max-w-full"}>
             {children}
           </div>
+        ) : null}
+        {activeSection === "overview" ? (
+          <ConsoleSectionDirectory sections={sections} locale={locale} selectedGroup={selectedGroup} />
         ) : null}
       </ModuleContent>
       <footer

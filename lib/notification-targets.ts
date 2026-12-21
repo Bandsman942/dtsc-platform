@@ -58,3 +58,7 @@ export function normalizeNotificationTarget(targetUrl?: string | null, fallback 
   } catch { return fallback; }
   return target;
 }
+
+export function internalApprovalTarget(role: "CEO" | "COO", panel: "work-approvals" | "payroll-approvals", id: string) {
+  return withQuery(`/admin/${role.toLowerCase()}`, { panel, decision: id });
+}
