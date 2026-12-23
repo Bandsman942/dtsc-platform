@@ -7,7 +7,7 @@ export async function getWorkSubmissionReviewDetail(
   submissionId: string,
   expectedReviewerCode: "COO" | "CEO",
 ) {
-  const queue = await getReviewerQueue(actor, expectedReviewerCode);
+  const { submissions: queue } = await getReviewerQueue(actor, expectedReviewerCode, new URLSearchParams(), submissionId);
   const submission = queue.find((item) => item.id === submissionId);
   if (!submission) {
     throw new WorkPrestationError(

@@ -44,6 +44,7 @@ export type CommercialMaturityCard = {
   criteriaSatisfied: string[];
   criteriaMissing: string[];
   progress: number;
+  pendingEvidenceCount?: number;
   evidenceCount: number;
   guidePresent: boolean;
   qaContract: string | null;
@@ -149,6 +150,7 @@ export async function listCommercialMaturityCards(): Promise<CommercialMaturityC
       criteriaSatisfied: satisfied,
       criteriaMissing: missing,
       progress: calculateProgress(satisfied, missing),
+      pendingEvidenceCount: evidenceRows.filter((row) => !row.ownerValidated).length,
       evidenceCount: evidenceRows.length + (definition.commercialEvidencePath ? 1 : 0),
       guidePresent: Boolean(definition.userGuidePath),
       qaContract: definition.qaContract,
@@ -207,6 +209,7 @@ export async function listCommercialMaturityCards(): Promise<CommercialMaturityC
       criteriaSatisfied: satisfied,
       criteriaMissing: missing,
       progress: calculateProgress(satisfied, missing),
+      pendingEvidenceCount: evidenceRows.filter((row) => !row.ownerValidated).length,
       evidenceCount: evidenceRows.length + assessment.evidence.length,
       guidePresent: satisfied.some((criterion) => /guide/i.test(criterion)) || evidenceRows.some((item) => item.evidenceType === "USER_GUIDE"),
       qaContract: assessment.qaContract,

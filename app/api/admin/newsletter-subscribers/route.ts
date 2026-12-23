@@ -1,35 +1,48 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { getCurrentUser } from "@/lib/auth";
+import { type Prisma, UserRole } from "@prisma/client";
+import { requireConsoleCapability } from "@/lib/admin-api";
+import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
+import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { newsletterSubscriberAdminSchema } from "@/lib/validators";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  if (access.response) return access.response;
+  const user = { id: access.session.userId, role: access.session.role };
   if (user.role !== UserRole.ADMIN) {
     await writeApiLog({ request: req, statusCode: 403, userId: user.id, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const [subscribers, users] = await Promise.all([
-    prisma.newsletterSubscriber.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
-    prisma.user.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, email: true }, take: 500 }),
+  const params = new URL(req.url).searchParams;
+  const search = normalizeConsoleSearch(params.get("search"));
+  const { page, take } = parseConsolePagination({ page: params.get("page"), pageSize: 8 });
+  const term = { contains: search, mode: "insensitive" as const };
+  const where: Prisma.NewsletterSubscriberWhereInput = search ? { OR: [
+    { name: term }, { email: term }, { companyName: term }, { status: term }, { interest: term },
+    { requestedService: term }, { needDescription: term },
+  ] } : {};
+  const [total, newOnes, converted] = await Promise.all([
+    prisma.newsletterSubscriber.count({ where }),
+    prisma.newsletterSubscriber.count({ where: { ...where, status: { in: ["NEW","ACTIVE","new_ai_lead"] } } }),
+    prisma.newsletterSubscriber.count({ where: { AND: [where, { OR: [{ convertedToUser: true },{ status: "CONVERTED" }] }] } as Prisma.NewsletterSubscriberWhereInput }),
   ]);
+  const pagination = buildConsolePagination(total, page, take);
+  const subscribers = await prisma.newsletterSubscriber.findMany({
+    where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, skip: (pagination.page - 1) * take,
+  });
   await writeApiLog({ request: req, statusCode: 200, userId: user.id, startedAt });
-  return NextResponse.json({ subscribers, users });
+  return NextResponse.json({ subscribers, metrics: { total, newOnes, converted }, pagination });
 }
 
 export async function PATCH(req: Request) {
   const startedAt = Date.now();
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  if (access.response) return access.response;
+  const user = { id: access.session.userId, role: access.session.role };
   if (user.role !== UserRole.ADMIN) {
     await writeApiLog({ request: req, statusCode: 403, userId: user.id, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

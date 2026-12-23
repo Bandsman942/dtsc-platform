@@ -115,7 +115,8 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     setBusy(true);
     const formData = new FormData(event.currentTarget);
     const payload = Object.fromEntries(formData.entries());
-    const response = await fetch("/api/admin/manual-subscription-payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, scope, requestId: createRequestIdRef.current }) });
+    const response = await fetch("/api/admin/manual-subscription-payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, scope, requestId: createRequestIdRef.current }) }).catch(() => null);
+    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
     const body = await response.json().catch(() => null) as { message?: string } | null;
     setBusy(false);
     setMessage(response.ok ? "Paiement manuel soumis au validateur désigné." : body?.message || "Impossible de soumettre le paiement manuel.");
@@ -136,7 +137,8 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
       setMessage(securityError instanceof Error ? securityError.message : "Vérification de sécurité refusée.");
       return;
     }
-    const response = await fetch(`/api/admin/manual-subscription-payments/${decision.request.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: decision.action, validationComment, settlementAccountId, fundsVerified }) });
+    const response = await fetch(`/api/admin/manual-subscription-payments/${decision.request.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: decision.action, validationComment, settlementAccountId, fundsVerified }) }).catch(() => null);
+    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
     const body = await response.json().catch(() => null) as { message?: string; result?: { mail?: { sent: boolean } } } | null;
     setBusy(false);
     setMessage(response.ok ? (decision.action === "APPROVE" ? (body?.result?.mail?.sent ? "Paiement approuvé et comptabilisé. Facture envoyée." : "Paiement approuvé et comptabilisé. Facture créée ; envoi e-mail à vérifier.") : "Paiement manuel rejeté.") : body?.message || "Décision impossible.");

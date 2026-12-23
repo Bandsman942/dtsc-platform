@@ -1,6 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ErpCommercialReadinessDashboard } from "@/components/admin/erp-commercial-readiness-dashboard";
-import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { AppShell } from "@/components/layout/app-shell";
 import { canAccessAdministration } from "@/lib/admin-access";
 import { getSession, requireUser } from "@/lib/auth";
@@ -11,9 +11,9 @@ import { getDashboardUrl } from "@/lib/domains";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { getAppSettings } from "@/lib/settings";
 import { parseAdminRoleAccess } from "@/lib/admin-access";
-import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 
-export default async function CommercialReadinessPage() {
+export default async function CommercialReadinessPage({ searchParams }: { searchParams: Promise<{ validation?: string }> }) {
+  const pending = (await searchParams).validation === "pending";
   const user = await requireUser();
   const session = await getSession();
   if (!isDtscInternalSession(session) || !canAccessAdministration(user.role)) redirect(getDashboardUrl());
@@ -30,11 +30,8 @@ export default async function CommercialReadinessPage() {
   return (
     <AppShell user={user}>
       <div className="w-full min-w-0 max-w-full space-y-4">
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0"><p className="text-sm font-black uppercase tracking-[0.14em] text-cyan-600">Console DTSC</p><h1 className="mt-1 break-words text-3xl font-black text-dtsc-ink">Maturité commerciale des modules</h1></div>
-          <ContextualUserGuide guide={getIteration05UserGuide("COMMERCIAL_MATURITY_KANBAN", user.locale)} />
-        </div>
-        <ErpCommercialReadinessDashboard cards={cards} locale={user.locale} canManage={canManage} canPromoteCommercial={canPromoteCommercial} canDegrade={canDegrade} />
+        {pending ? <Link className="inline-flex min-h-11 items-center font-bold text-dtsc-blue underline" href="/admin/module-maturity">{user.locale === "en" ? "Pending evidence · Show all modules" : "Preuves en attente · Voir tous les modules"}</Link> : null}
+        <ErpCommercialReadinessDashboard guideCode="COMMERCIAL_MATURITY_KANBAN" cards={pending ? cards.filter((card) => card.pendingEvidenceCount) : cards} locale={user.locale} canManage={canManage} canPromoteCommercial={canPromoteCommercial} canDegrade={canDegrade} />
       </div>
     </AppShell>
   );

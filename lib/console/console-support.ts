@@ -12,6 +12,7 @@ export type SupportFilters = {
   page?: string | number;
   pageSize?: string | number;
   search?: string;
+  open?: boolean;
   status?: TicketStatus;
   priority?: TicketPriority;
   organizationId?: string;
@@ -72,6 +73,7 @@ export function supportWhere(input: SupportFilters, scope: Scope, now: Date) {
     ],
   };
   const parts: Where[] = [scope.visibility];
+  if (input.open) parts.push(active);
   if (input.status) parts.push({ status: input.status });
   if (input.priority) parts.push({ priority: input.priority });
   if (input.category) parts.push({ category: input.category });

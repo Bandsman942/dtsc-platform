@@ -3,9 +3,9 @@ import type { ConsolePagination } from "@/lib/console/console-pagination";
 
 /** URL-first server pagination with stable filters and deep subsection routes. */
 export function ConsoleServerPagination({
-  pagination, pathname, searchParams, focus, locale = "fr",
+  pagination, pathname, searchParams, focus, pageKey = "page", locale = "fr",
 }: {
-  pagination: ConsolePagination; pathname: string;
+  pagination: ConsolePagination; pageKey?: string; pathname: string;
   searchParams: Record<string, string | undefined>;
   focus?: string | null; locale?: "fr" | "en";
 }) {
@@ -14,7 +14,7 @@ export function ConsoleServerPagination({
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(searchParams)) if (value) params.set(key, value);
     if (focus) params.set("focus", focus);
-    params.set("page", String(page));
+    params.set(pageKey, String(page));
     params.set("pageSize", String(pagination.pageSize));
     return `${pathname}?${params.toString()}`;
   };

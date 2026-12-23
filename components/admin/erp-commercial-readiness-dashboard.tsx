@@ -14,7 +14,7 @@ import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { COMMERCIAL_MATURITY_LEVELS, canTransitionCommercialMaturity, type CommercialMaturity, type CommercialMaturityCard } from "@/lib/commercial-maturity-governance";
 import { translate } from "@/lib/i18n";
-import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
+import { getIteration05UserGuide, type Iteration05GuideCode } from "@/lib/user-guides/iteration05-guides";
 
 const maturityKeys: Record<CommercialMaturity, { label: string; description: string }> = {
   BACKEND_READY: { label: "admin.commercialMaturity.backendReady", description: "admin.commercialMaturity.backendReadyDescription" },
@@ -85,12 +85,14 @@ function evidenceLabel(locale: string | null | undefined, value: string) {
 
 export function ErpCommercialReadinessDashboard({
   cards,
+  guideCode = "COMMERCIAL_MATURITY_KANBAN",
   locale = "fr",
   canManage = false,
   canPromoteCommercial = false,
   canDegrade = false,
 }: {
   cards: CommercialMaturityCard[];
+  guideCode?: Iteration05GuideCode;
   locale?: string | null;
   canManage?: boolean;
   canPromoteCommercial?: boolean;
@@ -230,7 +232,7 @@ export function ErpCommercialReadinessDashboard({
         count={`${cards.length} ${t("admin.commercialMaturity.modulesAssessed")}`}
         secondaryActions={(
           <div className="flex flex-wrap items-center gap-2">
-            <ContextualUserGuide guide={getIteration05UserGuide("COMMERCIAL_MATURITY_KANBAN", locale)} compact />
+            <ContextualUserGuide guide={getIteration05UserGuide(guideCode, locale)} compact />
             <Link href="/admin" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-2 text-sm font-black text-dtsc-ink">
               {t("admin.commercialMaturity.backToConsole")}
             </Link>

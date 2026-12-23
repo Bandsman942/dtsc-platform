@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminBlockAccess } from "@/lib/admin-api";
 import { writeApiLog } from "@/lib/audit";
 import { isDtscInternalSession } from "@/lib/organizations";
-import { getPayrollActor, getPayrollApprovalQueue, isPayrollWorkflowError } from "@/lib/payroll-workflow";
+import { getPayrollActor, getPayrollApprovalDetail, getPayrollApprovalQueue, isPayrollWorkflowError } from "@/lib/payroll-workflow";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -13,9 +13,12 @@ export async function GET(req: Request) {
   const actor = await getPayrollActor(session.userId);
   if (!actor) return NextResponse.json({ error: "Employee required" }, { status: 403 });
   try {
-    const payrolls = await getPayrollApprovalQueue(actor, "CEO");
+    const query = new URL(req.url).searchParams;
+    const decision = query.get("decision");
+    const result = decision ? { payrolls: [await getPayrollApprovalDetail(actor, decision, "CEO")] }
+      : await getPayrollApprovalQueue(actor, "CEO", query);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-    return NextResponse.json({ payrolls });
+    return NextResponse.json(result);
   } catch (error) {
     const status = isPayrollWorkflowError(error) ? error.status : 500;
     await writeApiLog({ request: req, statusCode: status, userId: session.userId, startedAt });

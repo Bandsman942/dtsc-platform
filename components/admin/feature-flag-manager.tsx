@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
+
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +28,8 @@ export function FeatureFlagManager({ flags, canManage, locale = "fr" }: { flags:
     setBusy(true); setMessage("");
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries());
-    const response = await fetch("/api/admin/feature-flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...values, rolloutPercentage: Number(values.rolloutPercentage || 0), organizationIds: [], userIds: [] }) });
+    const response = await fetch("/api/admin/feature-flags", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...values, rolloutPercentage: Number(values.rolloutPercentage || 0), organizationIds: [], userIds: [] }) }).catch(() => null);
+    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
     const body = await response.json().catch(() => null);
     setBusy(false);
     setMessage(response.ok ? (locale === "en" ? "Feature flag created." : "Feature flag créée.") : body?.reasonCode || body?.error || "Erreur");
@@ -34,10 +37,15 @@ export function FeatureFlagManager({ flags, canManage, locale = "fr" }: { flags:
   }
 
   async function changeStatus(flag: Flag, status: string) {
-    const reason = window.prompt(locale === "en" ? "Reason for this sensitive change" : "Motif de ce changement sensible");
-    if (!reason || reason.trim().length < 3) return;
+    const confirmation = await confirmSensitiveAction({ title: flag.code + " · " + status,
+      description: locale === "en" ? "Confirm this change" : "Confirmez cette modification",
+      confirmLabel: locale === "en" ? "Confirm" : "Confirmer",
+      reason: { label: locale === "en" ? "Reason" : "Motif", minLength: 3 } });
+    const reason = confirmation.reason;
+    if (!confirmation.confirmed || !reason) return;
     setBusy(true); setMessage("");
-    const response = await fetch(`/api/admin/feature-flags/${flag.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, rolloutPercentage: status === "ENABLED" ? Math.max(flag.rolloutPercentage, 100) : flag.rolloutPercentage, reason }) });
+    const response = await fetch(`/api/admin/feature-flags/${flag.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, rolloutPercentage: status === "ENABLED" ? Math.max(flag.rolloutPercentage, 100) : flag.rolloutPercentage, reason }) }).catch(() => null);
+    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
     const body = await response.json().catch(() => null);
     setBusy(false);
     setMessage(response.ok ? (locale === "en" ? "Feature flag updated." : "Feature flag mise à jour.") : body?.reasonCode || body?.error || "Erreur");

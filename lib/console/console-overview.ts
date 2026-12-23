@@ -1,3 +1,4 @@
+import { currentSubscriptions } from "./current-subscriptions";
 import { DocumentStatus, PaymentStatus, TicketPriority, TicketStatus, UserStatus } from "@prisma/client";
 import { getConsoleSectionHref } from "@/lib/console/console-routes";
 import { classifyAuditSeverity, buildMetricPoints, type RawMetricRow } from "@/lib/console/console-utils";
@@ -40,6 +41,13 @@ export type ConsoleHealthSignal = {
   checkedAt: string;
 };
 
+export async function getVisits(input: { selectedDate?: string; start: Date; end: Date; days: number }) {
+  const rows = await prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt"+interval '1 hour') AS date, COUNT(*)::int AS count
+    FROM "SiteVisit" WHERE "createdAt" BETWEEN ${input.start} AND ${input.end} GROUP BY 1`;
+  return { visitPoints: buildMetricPoints({ rows, selectedDate: input.selectedDate, selectedPeriod: input.days }),
+    visitTotal: rows.reduce((sum, row) => sum + Number(row.count), 0) };
+}
+
 export async function getConsoleOverviewMetrics(input: {
   selectedDate?: string;
   selectedPeriod: number;
@@ -51,7 +59,7 @@ export async function getConsoleOverviewMetrics(input: {
   const now = new Date();
   const freshness = now.toISOString();
   const periodLabel = selectedDate ? selectedDate : `${selectedPeriod}d`;
-  const expiryLimit = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const interval = { from: visitStart.toISOString(), until: visitEnd.toISOString() };
 
   const [
     visitRows, messageRows, tokenRows,
@@ -59,13 +67,13 @@ export async function getConsoleOverviewMetrics(input: {
     totalTokenAggregate, periodTokenAggregate, periodAiCostAggregate, visitTotal, ticketsInPeriod, resolvedTicketsInPeriod,
     contactsInPeriod, subscribersInPeriod, paidPaymentsInPeriod, failedPayments, apiErrorsInPeriod, webhookFailures,
     readyDocuments, publishedPublicationsCount, draftPublicationsCount, roleBreakdown, ticketBreakdown, paymentBreakdown, topModels,
-    activeClientOrganizations, clientOrganizations, activeSubscriptions, trialSubscriptions, expiringSubscriptions, pastDueSubscriptions,
+    activeClientOrganizations, clientOrganizations, subscriptions, incidentCount,
     openTickets, criticalTickets, enabledModules, persistedIncidents, recentApiIncidents, recentWebhookIncidents, sensitiveAudits, securityEvents,
     averageResolutionRows, maturityEvidencePending,
   ] = await Promise.all([
-    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt") AS date, COUNT(*)::int AS count FROM "SiteVisit" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt") ORDER BY DATE("createdAt") ASC`,
-    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt") AS date, COUNT(*)::int AS count FROM "Message" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt") ORDER BY DATE("createdAt") ASC`,
-    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt") AS date, COALESCE(SUM("totalTokens"), 0)::int AS count FROM "UsageLog" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt") ORDER BY DATE("createdAt") ASC`,
+    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COUNT(*)::int AS count FROM "SiteVisit" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
+    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COUNT(*)::int AS count FROM "Message" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
+    prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COALESCE(SUM("totalTokens"), 0)::int AS count FROM "UsageLog" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
     prisma.user.count(),
     prisma.user.count({ where: { status: UserStatus.ACTIVE } }),
     prisma.user.count({ where: periodWhere }),
@@ -94,10 +102,8 @@ export async function getConsoleOverviewMetrics(input: {
     prisma.$queryRaw<RawModelRow[]>`SELECT "model", COUNT(*)::int AS count, COALESCE(SUM("totalTokens"), 0)::int AS tokens FROM "UsageLog" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY "model" ORDER BY tokens DESC LIMIT 5`,
     prisma.organization.count({ where: { organizationType: "CLIENT", status: "ACTIVE", deletedAt: null } }),
     prisma.organization.count({ where: { organizationType: "CLIENT", deletedAt: null } }),
-    prisma.organizationSubscription.count({ where: { status: "ACTIVE", OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], organization: { organizationType: "CLIENT", deletedAt: null } } }),
-    prisma.organizationSubscription.count({ where: { status: "TRIAL", organization: { organizationType: "CLIENT", deletedAt: null } } }),
-    prisma.organizationSubscription.count({ where: { status: "ACTIVE", expiresAt: { gte: now, lte: expiryLimit }, organization: { organizationType: "CLIENT", deletedAt: null } } }),
-    prisma.organizationSubscription.count({ where: { status: { in: ["PAST_DUE", "PENDING_PAYMENT", "SUSPENDED"] }, organization: { organizationType: "CLIENT", deletedAt: null } } }),
+    currentSubscriptions({ page: 1, pageSize: 1, date: now }),
+    prisma.platformIncident.count({ where: { status: { notIn: ["RESOLVED","CLOSED"] } } }),
     prisma.supportTicket.count({ where: { status: { in: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS] } } }),
     prisma.supportTicket.count({ where: { priority: TicketPriority.URGENT, status: { in: [TicketStatus.OPEN, TicketStatus.IN_PROGRESS] } } }),
     prisma.enterpriseModule.count({ where: { isEnabled: true, organization: { organizationType: "CLIENT", deletedAt: null } } }),
@@ -110,6 +116,7 @@ export async function getConsoleOverviewMetrics(input: {
     prisma.commercialMaturityEvidence.count({ where: { ownerValidated: false } }),
   ]);
 
+  const { active: activeSubscriptions, trial: trialSubscriptions, expiring: expiringSubscriptions, attention: pastDueSubscriptions } = subscriptions;
   const resolutionHours = averageResolutionRows
     .map((ticket) => ticket.resolvedAt ? (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / 3_600_000 : null)
     .filter((value): value is number => value !== null && value >= 0);
@@ -121,32 +128,32 @@ export async function getConsoleOverviewMetrics(input: {
   const usdRevenue = revenuesByCurrency.find((row) => row.currency === "USD")?.amount || 0;
   const paidPaymentCount = revenuesByCurrency.reduce((sum, row) => sum + row.count, 0);
 
-  const metric = (data: Omit<ConsoleMetric, "period" | "freshness">): ConsoleMetric => ({ ...data, period: periodLabel, freshness });
+  const metric = (data: Omit<ConsoleMetric, "period" | "freshness">): ConsoleMetric => ({ ...data, period: ["API_ERRORS","VALIDATED_REVENUE","AI_USAGE"].includes(data.code) ? periodLabel : "À ce jour", freshness });
   const metrics: ConsoleMetric[] = [
     metric({ code: "ACTIVE_CLIENT_ORGANIZATIONS", label: "Entreprises clientes actives", value: activeClientOrganizations, helper: `${clientOrganizations} entreprise(s) cliente(s) enregistrée(s).`, icon: "organizations", source: "Organization", definition: "Organisation CLIENT, ACTIVE et non supprimée.", unit: "organisations", href: getConsoleSectionHref("organizations", { status: "ACTIVE" }) }),
     metric({ code: "ACTIVE_SUBSCRIPTIONS", label: "Abonnements actifs", value: activeSubscriptions, helper: `${trialSubscriptions} essai(s) actif(s).`, icon: "subscriptions", source: "OrganizationSubscription", definition: "Abonnement organisationnel ACTIVE non expiré.", unit: "abonnements", href: getConsoleSectionHref("subscriptions", { status: "ACTIVE" }) }),
-    metric({ code: "EXPIRING_SUBSCRIPTIONS", label: "Expirent bientôt", value: expiringSubscriptions, helper: "Échéance dans les 30 prochains jours.", icon: "expiring", source: "OrganizationSubscription.expiresAt", definition: "Abonnement ACTIVE dont l’échéance est comprise entre maintenant et J+30.", unit: "abonnements", href: getConsoleSectionHref("subscriptions", { expiring: "30" }) }),
-    metric({ code: "OPEN_TICKETS", label: "Tickets ouverts", value: openTickets, helper: averageResolutionHours === null ? "Temps moyen indisponible." : `${averageResolutionHours} h de résolution moyenne.`, icon: "tickets", source: "SupportTicket", definition: "Ticket OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { status: "OPEN" }) }),
-    metric({ code: "URGENT_TICKETS", label: "Tickets urgents", value: criticalTickets, helper: "Priorité URGENT encore ouverte.", icon: "critical", source: "SupportTicket.priority", definition: "Ticket URGENT, OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { priority: "URGENT" }) }),
+    metric({ code: "EXPIRING_SUBSCRIPTIONS", label: "Expirent bientôt", value: expiringSubscriptions, helper: "Échéance dans les 30 prochains jours.", icon: "expiring", source: "OrganizationSubscription.expiresAt", definition: "Abonnement ACTIVE dont l’échéance est comprise entre maintenant et J+30.", unit: "abonnements", href: getConsoleSectionHref("subscriptions", { status: "EXPIRING" }) }),
+    metric({ code: "OPEN_TICKETS", label: "Tickets ouverts", value: openTickets, helper: averageResolutionHours === null ? "Temps moyen indisponible." : `${averageResolutionHours} h de résolution moyenne.`, icon: "tickets", source: "SupportTicket", definition: "Ticket OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { open: "1" }) }),
+    metric({ code: "URGENT_TICKETS", label: "Tickets urgents", value: criticalTickets, helper: "Priorité URGENT encore ouverte.", icon: "critical", source: "SupportTicket.priority", definition: "Ticket URGENT, OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }) }),
     metric({ code: "ACTIVE_USERS", label: "Utilisateurs actifs", value: activeUserCount, helper: `${usersInPeriod} nouvelle(s) inscription(s) sur la période.`, icon: "users", source: "User.status", definition: "Compte utilisateur au statut ACTIVE.", unit: "utilisateurs", href: getConsoleSectionHref("users", { status: "ACTIVE" }) }),
     metric({ code: "ENABLED_MODULES", label: "Modules activés", value: enabledModules, helper: "Modules entreprise actifs chez les clients.", icon: "modules", source: "EnterpriseModule.isEnabled", definition: "Module entreprise activé pour une organisation CLIENT non supprimée.", unit: "modules", href: getConsoleSectionHref("organizations", { modules: "enabled" }) }),
-    metric({ code: "API_ERRORS", label: "Erreurs API", value: apiErrorsInPeriod, helper: `${webhookFailures} webhook(s) en échec sur la période.`, icon: "platform", source: "ApiLog + WebhookEvent", definition: "Réponse HTTP ≥ 400 et webhook au statut d’échec.", unit: "événements", href: getConsoleSectionHref("security-audit", { source: "API", result: "ERROR" }) }),
-    metric({ code: "VALIDATED_REVENUE", label: "Encaissements confirmés", value: revenuesByCurrency.length ? revenuesByCurrency.map((row) => `${row.amount.toFixed(2)} ${row.currency}`).join(" · ") : "0.00 USD", helper: `${paidPaymentCount} règlement(s) PAID, par devise.`, icon: "subscriptions", source: "Payment.paidAt", definition: "Paiements PAID par date de règlement effectif et devise, sans conversion implicite.", unit: "par devise", href: getConsoleSectionHref("subscriptions", { paymentStatus: "PAID" }) }),
-    metric({ code: "AI_USAGE", label: "Consommation IA", value: periodTokens, helper: `${aiCost.toFixed(4)} USD de coût estimé.`, icon: "platform", source: "UsageLog", definition: "Somme des tokens et du coût estimé sur la période.", unit: "tokens", href: getConsoleSectionHref("overview", { period: selectedPeriod }) }),
+    metric({ code: "API_ERRORS", label: "Erreurs API", value: apiErrorsInPeriod, helper: `${webhookFailures} webhook(s) en échec sur la période.`, icon: "platform", source: "ApiLog + WebhookEvent", definition: "Réponse HTTP ≥ 400 et webhook au statut d’échec.", unit: "événements", href: getConsoleSectionHref("security-audit", { source: "API", result: "ERROR", ...interval }) }),
+    metric({ code: "VALIDATED_REVENUE", label: "Encaissements confirmés", value: revenuesByCurrency.length ? revenuesByCurrency.map((row) => `${row.amount.toFixed(2)} ${row.currency}`).join(" · ") : "0.00 USD", helper: `${paidPaymentCount} règlement(s) PAID, par devise.`, icon: "subscriptions", source: "Payment.paidAt", definition: "Paiements PAID par date de règlement effectif et devise, sans conversion implicite.", unit: "par devise", href: getConsoleSectionHref("subscriptions", { paymentStatus: "PAID", ...interval }) }),
+    metric({ code: "AI_USAGE", label: "Quota IA consommé", value: periodTokens, helper: `${aiCost.toFixed(4)} USD de coût estimé.`, icon: "platform", source: "UsageLog", definition: "Somme des tokens et du coût estimé sur la période.", unit: "tokens", href: getConsoleSectionHref("overview", { period: selectedPeriod }) }),
   ];
 
   const actionQueue = ([
-    { id: "past-due", source: "OrganizationSubscription", priority: "HIGH", title: "Abonnements à traiter", detail: "Retards, paiements en attente ou suspensions.", count: pastDueSubscriptions, href: getConsoleSectionHref("subscriptions", { status: "PAST_DUE" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
-    { id: "failed-payments", source: "Payment", priority: "HIGH", title: "Paiements échoués", detail: "Paiements FAILED sur la période sélectionnée.", count: failedPayments, href: getConsoleSectionHref("subscriptions", { paymentStatus: "FAILED" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
-    { id: "urgent-tickets", source: "SupportTicket", priority: "CRITICAL", title: "Tickets urgents", detail: "Tickets urgents encore ouverts.", count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
-    { id: "webhooks", source: "WebhookEvent", priority: "HIGH", title: "Webhooks en échec", detail: "Événements nécessitant diagnostic ou retry contrôlé.", count: webhookFailures, href: getConsoleSectionHref("security-audit", { source: "WEBHOOK", result: "FAILED" }), capability: "CONSOLE_WEBHOOK_RETRY", dueAt: null },
-    { id: "incidents", source: "PlatformIncident", priority: "CRITICAL", title: "Incidents ouverts", detail: "Incidents plateforme persistés non résolus.", count: persistedIncidents.length, href: getConsoleSectionHref("overview", { view: "health" }), capability: "CONSOLE_SECURITY_MANAGE", dueAt: null },
+    { id: "past-due", source: "OrganizationSubscription", priority: "HIGH", title: "Abonnements à traiter", detail: "Retards, paiements en attente ou suspensions.", count: pastDueSubscriptions, href: getConsoleSectionHref("subscriptions", { status: "ATTENTION" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
+    { id: "failed-payments", source: "Payment", priority: "HIGH", title: "Paiements échoués", detail: "Paiements FAILED sur la période sélectionnée.", count: failedPayments, href: getConsoleSectionHref("subscriptions", { paymentStatus: "FAILED", ...interval }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
+    { id: "urgent-tickets", source: "SupportTicket", priority: "CRITICAL", title: "Tickets urgents", detail: "Tickets urgents encore ouverts.", count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
+    { id: "webhooks", source: "WebhookEvent", priority: "HIGH", title: "Webhooks en échec", detail: "Événements nécessitant diagnostic ou retry contrôlé.", count: webhookFailures, href: getConsoleSectionHref("security-audit", { source: "WEBHOOK", result: "FAILED", ...interval }), capability: "CONSOLE_WEBHOOK_RETRY", dueAt: null },
+    { id: "incidents", source: "PlatformIncident", priority: "CRITICAL", title: "Incidents ouverts", detail: "Incidents plateforme persistés non résolus.", count: incidentCount, href: getConsoleSectionHref("security-audit", { incidents: "open", focus: "security-incidents" }), capability: "CONSOLE_SECURITY_MANAGE", dueAt: null },
     { id: "maturity", source: "CommercialMaturityEvidence", priority: "MEDIUM", title: "Preuves de maturité en attente", detail: "Preuves non validées ou E2E non exécutés.", count: maturityEvidencePending, href: getConsoleSectionHref("module-maturity", { validation: "pending" }), capability: "CONSOLE_MODULE_MATURITY_MANAGE", dueAt: null },
   ] satisfies ConsoleActionItem[]).filter((item) => item.count > 0);
 
   const healthSignals: ConsoleHealthSignal[] = [
-    { code: "APPLICATION", label: "Application", status: apiErrorsInPeriod > 50 ? "DEGRADED" : "OPERATIONAL", source: "ApiLog", detail: `${apiErrorsInPeriod} erreur(s) HTTP sur la période.`, checkedAt: freshness },
-    { code: "DATABASE", label: "Base de données", status: "OPERATIONAL", source: "Requêtes Console réussies", detail: "Les agrégations canoniques de la Console ont répondu.", checkedAt: freshness },
+    { code: "APPLICATION", label: "Erreurs HTTP observées", status: apiErrorsInPeriod > 0 ? "DEGRADED" : "UNKNOWN", source: "ApiLog", detail: `${apiErrorsInPeriod} erreur(s) HTTP sur la période.`, checkedAt: freshness },
+    { code: "DATABASE", label: "Lecture des indicateurs", status: "OPERATIONAL", source: "Requêtes Console réussies", detail: "Les agrégations canoniques de la Console ont répondu.", checkedAt: freshness },
     { code: "WEBHOOKS", label: "Webhooks", status: webhookFailures > 0 ? "DEGRADED" : "OPERATIONAL", source: "WebhookEvent", detail: `${webhookFailures} événement(s) en échec.`, checkedAt: freshness },
     { code: "PAYMENTS", label: "Paiements", status: failedPayments > 0 ? "DEGRADED" : "OPERATIONAL", source: "Payment", detail: `${failedPayments} paiement(s) FAILED sur la période.`, checkedAt: freshness },
     { code: "AI", label: "Fournisseurs IA", status: apiErrorsInPeriod > 0 && periodTokens === 0 ? "UNKNOWN" : "OPERATIONAL", source: "UsageLog + ApiLog", detail: `${periodTokens} token(s) consommé(s).`, checkedAt: freshness },

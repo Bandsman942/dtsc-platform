@@ -1,3 +1,5 @@
+import { internalApprovalTarget } from "@/lib/notification-targets";
+import { decisionPage } from "@/lib/console/decision-page";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { normalizePositionCode } from "@/lib/business-roles";
@@ -400,21 +402,21 @@ export async function submitPayrollForApproval(actor: PayrollActor, payrollId: s
     title: "Paie DTSC à approuver",
     body: `Une préparation de paie pour la période ${dateKey(existing.periodStart)} au ${dateKey(existing.periodEnd)} attend votre approbation.`,
     type: "PAYROLL",
-    targetUrl: expectedApprover === "CEO" ? "/admin?section=ceo" : "/admin?section=coo",
+    targetUrl: internalApprovalTarget(expectedApprover, "payroll-approvals", updated.id),
     organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
   });
   return serializePayroll(updated);
 }
 
-export async function getPayrollApprovalQueue(actor: PayrollActor, expectedApproverCode: PayrollApproverCode) {
+export async function getPayrollApprovalQueue(actor: PayrollActor, expectedApproverCode: PayrollApproverCode, query = new URLSearchParams()) {
   assertOfficialPosition(actor, expectedApproverCode, "Votre poste actuel ne permet pas cette approbation financière.");
+  const { ids, counts, pagination } = await decisionPage("payroll", actor.id, expectedApproverCode, query);
   const payrolls = await prisma.hrcfoPayroll.findMany({
-    where: { workflowVersion: 1, requiredApproverCode: expectedApproverCode },
+    where: { id: { in: ids }, employeeId: { not: actor.id }, workflowVersion: 1, requiredApproverCode: expectedApproverCode },
     include: payrollDetailInclude,
     orderBy: [{ submittedAt: "desc" }, { updatedAt: "desc" }],
-    take: 250,
   });
-  return payrolls.filter((payroll) => payroll.employeeId !== actor.id).map((payroll) => serializePayroll(payroll));
+  return { counts, pagination, payrolls: payrolls.filter((payroll) => payroll.employeeId !== actor.id).map((payroll) => serializePayroll(payroll)) };
 }
 
 export async function getPayrollApprovalDetail(actor: PayrollActor, payrollId: string, expectedApproverCode: PayrollApproverCode) {

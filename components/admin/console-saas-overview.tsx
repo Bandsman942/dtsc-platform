@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
+import { ArrowUpRight, ChevronRight, AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
 import type { ConsoleActionItem, ConsoleHealthSignal, ConsoleMetric } from "@/lib/console/console-overview";
 
 export type ConsoleEvent = {
@@ -11,6 +11,11 @@ export type ConsoleEvent = {
 };
 
 type ConsoleSaasOverviewProps = {
+  locale: "fr" | "en";
+  security: boolean;
+  pendingPayroll: number;
+  pendingWork: number;
+  position: "ceo" | "coo" | null;
   metrics: ConsoleMetric[];
   actionQueue: ConsoleActionItem[];
   healthSignals: ConsoleHealthSignal[];
@@ -30,9 +35,28 @@ const icons = {
   platform: Gauge,
 } as const;
 
-export function ConsoleSaasOverview({ metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
+export function ConsoleSaasOverview({ locale, position, pendingPayroll, pendingWork, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
+  const en = locale === "en";
+  const summary = "flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold text-dtsc-ink";
   return (
-    <section className="min-w-0 max-w-full space-y-5">
+    <section data-console-decisions className="min-w-0 max-w-full divide-y divide-dtsc-border">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+        <h2 className="text-xl font-bold tracking-tight text-dtsc-ink">{en ? "Needs attention" : "À traiter"}</h2>
+        <Link href="/activities" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-dtsc-blue">{en ? "My day" : "Ma journée"}<Clock3 size={16} aria-hidden /></Link>
+      </div>
+      {position && <div className="grid grid-cols-2 gap-2 py-3 text-sm font-semibold sm:gap-4">
+        <Link className="grid min-h-11 gap-1 rounded-xl bg-[#0057b8] px-3 py-3 text-white focus-visible:outline-offset-2 sm:px-4" href={`/admin/${position}?panel=payroll-approvals`}>
+          <span className="flex items-center justify-between text-2xl font-bold tabular-nums">{pendingPayroll}<ArrowUpRight size={18} aria-hidden /></span>
+          {en ? "Payroll to review" : "Paies à examiner"}
+        </Link>
+        <Link className="grid min-h-11 gap-1 rounded-xl border border-teal-600/30 bg-teal-500/10 px-3 py-3 text-teal-900 focus-visible:outline-offset-2 dark:text-teal-200 sm:px-4" href={`/admin/${position}?panel=work-approvals`}>
+          <span className="flex items-center justify-between text-2xl font-bold tabular-nums">{pendingWork}<ArrowUpRight size={18} aria-hidden /></span>
+          {en ? "Work to review" : "Prestations à examiner"}
+        </Link>
+      </div>}
+      <ActionQueue actions={actionQueue} en={en} />
+      <details className="group">
+        <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Performance and sources" : "Indicateurs et sources"}</summary>
       <div className="max-w-full overflow-x-auto overscroll-x-contain pb-2" aria-label="Indicateurs principaux de la Console">
         <div className="flex min-w-max snap-x snap-mandatory gap-4 lg:grid lg:min-w-0 lg:grid-cols-4 xl:grid-cols-5">
           {metrics.map((metric) => {
@@ -63,48 +87,34 @@ export function ConsoleSaasOverview({ metrics, actionQueue, healthSignals, incid
         </div>
       </div>
 
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <ActionQueue actions={actionQueue} />
+      </details>
+      {security && <details className="group">
+        <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Platform signals and recent events" : "Signaux de la plateforme et événements récents"}</summary>
         <PlatformHealth signals={healthSignals} />
-      </div>
-
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
         <ConsoleEventPanel title="Incidents récents" description="Incidents persistés et signaux techniques réels." events={incidents} href="/admin/security-audit?source=API" />
         <ConsoleEventPanel title="Activités audit sensibles" description="Actions critiques ou à forte portée opérationnelle." events={sensitiveAudits} href="/admin/security-audit?source=AUDIT" />
         <ConsoleEventPanel title="Événements de sécurité" description="Accès refusés, authentification et alertes." events={securityEvents} href="/admin/security-audit?source=AUDIT&result=SECURITY" />
       </div>
+      </details>}
     </section>
   );
 }
 
-function ActionQueue({ actions }: { actions: ConsoleActionItem[] }) {
-  return (
-    <article className="dtsc-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">Centre d’actions</p>
-          <h2 className="mt-1 break-words text-lg font-black text-dtsc-ink">Décisions administratives attendues</h2>
-        </div>
-        <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" />
-      </div>
-      <div className="mt-4 space-y-2">
-        {actions.map((action) => (
-          <Link key={action.id} href={action.href} className="flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 transition hover:border-cyan-300">
-            <span className="min-w-0">
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-black ${priorityClassName(action.priority)}`}>{action.priority}</span>
-                <span className="break-words text-sm font-black text-dtsc-ink">{action.title}</span>
-              </span>
-              <span className="mt-1 block break-words text-xs leading-5 text-dtsc-muted">{action.detail}</span>
-              <span className="mt-1 block break-all text-[0.68rem] font-semibold text-dtsc-muted">{action.source} · {action.capability}</span>
-            </span>
-            <span className="shrink-0 rounded-xl bg-[#001736] px-3 py-2 text-sm font-black text-white">{action.count}</span>
-          </Link>
-        ))}
-        {!actions.length ? <p className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-5 text-sm text-dtsc-muted">Aucune action critique calculée à partir des sources disponibles.</p> : null}
-      </div>
-    </article>
-  );
+function ActionQueue({ actions, en }: { actions: ConsoleActionItem[]; en: boolean }) {
+  const labels: Record<string, string> = { "past-due": "Subscriptions to review", "failed-payments": "Failed payments",
+    "urgent-tickets": "Urgent support requests", webhooks: "Failed webhooks", incidents: "Open incidents", maturity: "Pending evidence" };
+  return <ul className="divide-y divide-dtsc-border">
+    {actions.map(action => <li key={action.id}>
+      <Link href={action.href} className="flex min-h-14 items-center gap-3 py-3 text-sm hover:bg-dtsc-soft">
+        <span className={`min-w-10 rounded-xl px-2 py-2 text-center font-bold tabular-nums ${action.priority === "CRITICAL" ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/10 text-amber-800 dark:text-amber-200"}`}>{action.count}</span>
+        <span className="min-w-0 flex-1"><strong className="block text-dtsc-ink">{en ? labels[action.id] || action.title : action.title}</strong>
+          {!en && <span className="text-xs text-dtsc-muted">{action.detail}</span>}</span>
+        <span className="font-semibold text-dtsc-blue">{en ? "Open" : "Ouvrir"}</span>
+      </Link>
+    </li>)}
+    {!actions.length && <li className="py-4 text-sm text-dtsc-muted">{en ? "No platform alerts for your role." : "Aucune alerte de plateforme à traiter pour votre profil."}</li>}
+  </ul>;
 }
 
 function PlatformHealth({ signals }: { signals: ConsoleHealthSignal[] }) {
@@ -169,5 +179,4 @@ function severityClassName(value: string) {
   return "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200";
 }
 
-function priorityClassName(value: ConsoleActionItem["priority"]) { return severityClassName(value); }
 function healthClassName(value: ConsoleHealthSignal["status"]) { return severityClassName(value); }

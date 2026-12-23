@@ -147,15 +147,9 @@ export function OperationsAdminPanel({
 
   const totals = useMemo(() => {
     const records = Object.values(visibleItemsByDataset).flat();
-    const hrcfoRevenue = (visibleItemsByDataset.transactions || []).reduce((sum, item) => {
-      const category = item.values?.transactionCategory;
-      const itemTitle = (item.values?.title || item.title || "").trim().toLocaleLowerCase("fr-FR");
-      const impactsRevenue = category === "IN" && (item.status === "VALIDATED" || item.status === "PAID") && itemTitle !== "capital de départ";
-      return impactsRevenue ? sum + (item.amount || 0) : sum;
-    }, 0);
     const transactions = visibleItemsByDataset.transactions || [];
     const financialTransactions = transactions.filter((item) => item.status === "VALIDATED" || item.status === "PAID");
-    const revenueRecords = financialTransactions.filter((item) => item.values?.transactionCategory === "IN" && (item.values?.title || item.title || "").trim().toLocaleLowerCase("fr-FR") !== "capital de départ");
+    const revenueRecords = financialTransactions.filter(item => item.values?.transactionCategory === "IN" && item.values?.transactionType === "SUBSCRIPTION");
     const inflowRecords = financialTransactions.filter((item) => item.values?.transactionCategory === "IN");
     const outflowRecords = financialTransactions.filter((item) => item.values?.transactionCategory === "OUT");
     const capitalRecords = inflowRecords.filter((item) => (item.values?.title || item.title || "").trim().toLocaleLowerCase("fr-FR") === "capital de départ");
@@ -201,7 +195,7 @@ export function OperationsAdminPanel({
       : 0;
     const datasetCounts = datasets.map((dataset) => ({ label: dataset.label, count: (visibleItemsByDataset[dataset.id] || []).length }));
     const maxCount = Math.max(1, ...datasetCounts.map((item) => item.count));
-    return { records: records.length, activeRecords, attentionItems, blockedTasks, hrcfoRevenue, operationalExecution, datasetCounts, maxCount, totalIn, totalOut, startingCapital, accountsBalance, budgetTotal, budgetSpent, netPayrollPaid, financialTransactionCount: financialTransactions.length, revenueBreakdown, inflowBreakdown, outflowBreakdown, balanceBreakdown, capitalBreakdown, budgetBreakdown, spentBreakdown, remainingBreakdown, payrollBreakdown };
+    return { records: records.length, activeRecords, attentionItems, blockedTasks, operationalExecution, datasetCounts, maxCount, totalIn, totalOut, startingCapital, accountsBalance, budgetTotal, budgetSpent, netPayrollPaid, financialTransactionCount: financialTransactions.length, revenueBreakdown, inflowBreakdown, outflowBreakdown, balanceBreakdown, capitalBreakdown, budgetBreakdown, spentBreakdown, remainingBreakdown, payrollBreakdown };
   }, [datasets, visibleItemsByDataset]);
   const isHrcfoPanel = datasets.some((dataset) => dataset.id === "transactions" && dataset.endpoint.includes("/hr-cfo/"));
   const isCooPanel = datasets.some((dataset) => dataset.endpoint.includes("/admin/coo/"));
@@ -216,13 +210,14 @@ export function OperationsAdminPanel({
       payload = await buildPayloadWithUploads(form, t("fileUploadError"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("uploadError"));
-      return;
+      return false;
     }
     const response = await fetch(dataset.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }).catch(() => null);
+    if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { record?: Record<string, unknown>; message?: string } | null;
     setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
     const savedRecord = body?.record;
@@ -234,6 +229,7 @@ export function OperationsAdminPanel({
       form.reset();
     }
     if (response.ok) setRegisterRevision((current) => ({ ...current, [dataset.id]: (current[dataset.id] || 0) + 1 }));
+    return response.ok;
   }
 
   async function updateRecord(dataset: OperationDataset, record: OperationRecord, form: HTMLFormElement) {
@@ -242,13 +238,14 @@ export function OperationsAdminPanel({
       payload = await buildPayloadWithUploads(form, t("fileUploadError"));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("uploadError"));
-      return;
+      return false;
     }
     const response = await fetch(`${dataset.endpoint}/${record.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }).catch(() => null);
+    if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { record?: Record<string, unknown>; message?: string } | null;
     setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
     const savedRecord = body?.record;
@@ -260,6 +257,7 @@ export function OperationsAdminPanel({
       }));
     }
     if (response.ok) setRegisterRevision((current) => ({ ...current, [dataset.id]: (current[dataset.id] || 0) + 1 }));
+    return response.ok;
   }
 
   async function removeRecord(dataset: OperationDataset, record: OperationRecord) {
@@ -315,8 +313,8 @@ function isInDateRange(value: string, start: string, end: string) {
   if (!start && !end) return true;
   const time = Date.parse(value);
   if (Number.isNaN(time)) return true;
-  if (start && time < new Date(`${start}T00:00:00`).getTime()) return false;
-  if (end && time > new Date(`${end}T23:59:59.999`).getTime()) return false;
+  if (start && time < new Date(`${start}T00:00:00+01:00`).getTime()) return false;
+  if (end && time > new Date(`${end}T23:59:59.999+01:00`).getTime()) return false;
   return true;
 }
 
@@ -352,8 +350,8 @@ function DatasetSection({
 }: {
   dataset: OperationDataset;
   canEdit: boolean;
-  onCreate: (dataset: OperationDataset, form: HTMLFormElement) => Promise<void>;
-  onUpdate: (dataset: OperationDataset, record: OperationRecord, form: HTMLFormElement) => Promise<void>;
+  onCreate: (dataset: OperationDataset, form: HTMLFormElement) => Promise<boolean>;
+  onUpdate: (dataset: OperationDataset, record: OperationRecord, form: HTMLFormElement) => Promise<boolean>;
   onRemove: (dataset: OperationDataset, record: OperationRecord) => Promise<void>;
   dateStart: string;
   dateEnd: string;
@@ -417,7 +415,7 @@ function DatasetSection({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onCreate(dataset, event.currentTarget);
+    if (!await onCreate(dataset, event.currentTarget)) return;
     setCreateOpen(false);
   }
 
@@ -425,7 +423,7 @@ function DatasetSection({
     <section id={`operations-${dataset.id}`} data-dtsc-register-fullscreen className="min-w-0 space-y-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-dtsc-border pb-2">
         <p className="text-xs font-bold text-dtsc-muted" aria-live="polite">{isLoading ? locale === "en" ? "Loading results…" : "Chargement des résultats…" : `${filteredCount} ${t("result")} · ${allCount} ${t("inPeriod")}`}</p>
-        {canEdit ? <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="rounded-lg bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
+        {canEdit ? <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="rounded-lg bg-[#0057b8] text-white"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-2" aria-label={`${t("from")} ${dataset.label}`}>
         <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("from")}<Input type="date" value={dateStart} onChange={(event) => updateDateStart(event.target.value)} className="h-10 min-w-0 rounded-lg bg-dtsc-surface" /></label>
@@ -477,7 +475,7 @@ function RecordRow({
   dataset: OperationDataset;
   record: OperationRecord;
   canEdit: boolean;
-  onUpdate: (dataset: OperationDataset, record: OperationRecord, form: HTMLFormElement) => Promise<void>;
+  onUpdate: (dataset: OperationDataset, record: OperationRecord, form: HTMLFormElement) => Promise<boolean>;
   onRemove: (dataset: OperationDataset, record: OperationRecord) => Promise<void>;
 }) {
   const { locale, t } = useAdminCopy();
@@ -490,7 +488,7 @@ function RecordRow({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await onUpdate(dataset, record, event.currentTarget);
+    if (!await onUpdate(dataset, record, event.currentTarget)) return;
     setEditOpen(false);
   }
 
@@ -547,7 +545,7 @@ function RecordRow({
           {attachmentHref ? <FileAttachmentPreview href={attachmentHref} label={record.hrefLabel || t("associatedDocument")} compact /> : null}
           {checklistType ? <OperationalChecklistPanel objectType={checklistType} objectId={record.id} title={t("tasksProgress")} /> : null}
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-            {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-dtsc-blue text-white"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
+            {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-[#0057b8] text-white"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
             {attachmentHref ? <a href={attachmentHref} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue"><Download className="h-4 w-4" /> {t("download")}</a> : null}
             {canEdit ? <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)} className="rounded-lg border-red-400/50 text-red-600"><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : null}
           </div>
@@ -598,6 +596,7 @@ function OperationForm({
   submitLabel: string;
   submitIcon: "plus" | "save";
 }) {
+  const [submitting, setSubmitting] = useState(false);
   const initialPreviews = useMemo(() => {
     const values: Record<string, string> = {};
     for (const field of fields) {
@@ -616,7 +615,12 @@ function OperationForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid min-w-0 gap-3 md:grid-cols-2">
+    <form onSubmit={async event => {
+      event.preventDefault();
+      if (submitting) return;
+      setSubmitting(true);
+      try { await onSubmit(event); } finally { setSubmitting(false); }
+    }} className="grid min-w-0 gap-3 md:grid-cols-2">
       {fields.map((field) => {
         if (medicalProjectFieldNames.has(field.name) && !medicalProjectEnabled) return null;
         return (
@@ -633,12 +637,69 @@ function OperationForm({
         );
       })}
       <div className="md:col-span-2">
-        <Button disabled={disabled} className="rounded-xl bg-dtsc-blue text-white">
+        <Button disabled={disabled || submitting} className="rounded-xl bg-[#0057b8] text-white">
           {submitIcon === "plus" ? <Plus className="h-4 w-4" /> : <Save className="h-4 w-4" />}
           {submitLabel}
         </Button>
       </div>
     </form>
+  );
+}
+
+const searchableReferences = new Set(["relatedProjectId", "relatedTechnicalProjectId", "relatedTaskId", "relatedBudgetId", "linkedEntityId"]);
+
+function OperationReference({ field, disabled, defaultValue, className }: {
+  field: OperationField; disabled: boolean; defaultValue: string; className: string;
+}) {
+  const { locale, t } = useAdminCopy();
+  const en = locale === "en";
+  const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState(defaultValue);
+  const [matches, setMatches] = useState<{ value: string; label: string }[]>([]);
+  const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const search = query.trim();
+  useEffect(() => {
+    if (search.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ field: field.name, search });
+        const response = await fetch("/api/admin/internal-registers/console/operation-references?" + params, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) { setMatches(data.options); setState("ready"); }
+      } catch {
+        if (!controller.signal.aborted) setState("error");
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [field.name, search]);
+  const options = search.length < 2 ? field.options || [] : matches;
+  return (
+    <div className="grid min-w-0 gap-1">
+      <label className="grid gap-1 text-xs font-bold">{field.label}
+        <Input type="search" disabled={disabled} value={query} placeholder={en ? "Search by title or ID" : "Chercher par titre ou identifiant"}
+          onChange={event => {
+            const next = event.target.value;
+            if (search !== next.trim()) {
+              setMatches([]);
+              setState(next.trim().length < 2 ? "idle" : "loading");
+            }
+            setQuery(next);
+          }} />
+      </label>
+      <select aria-label={field.label} name={field.name} value={selection} onChange={event => setSelection(event.target.value)}
+        disabled={disabled} required={field.required} className={className}>
+        <option value="">{t("notProvided")}</option>
+        {selection && !options.some(option => option.value === selection) && <option value={selection}>{en ? "Keep current selection" : "Conserver la sélection actuelle"}</option>}
+        {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <span className="text-xs text-dtsc-muted" role="status">
+        {state === "error" ? (en ? "Search unavailable" : "Recherche indisponible")
+          : state === "loading" ? (en ? "Searching…" : "Recherche…")
+          : state === "ready" ? (en ? `Suggestions: ${matches.length}` : `Suggestions · ${matches.length}`) : field.helperText}
+      </span>
+    </div>
   );
 }
 
@@ -749,12 +810,17 @@ function FieldInput({
     );
   }
 
+  if (field.type === "select" && searchableReferences.has(field.name)) {
+    return <OperationReference field={field} defaultValue={defaultValue} disabled={disabled || !!field.readOnly} className={className} />;
+  }
+
   if (field.type === "select") {
     return (
       <label className="grid min-w-0 gap-1">
         {label}
         <select name={field.name} required={field.required} disabled={disabled || field.readOnly} defaultValue={defaultValue} className={className} onChange={(event) => onSelectPreview(field.name, event.currentTarget.selectedOptions[0]?.dataset.email || "")}>
           {!field.required && <option value="">{t("notProvided")}</option>}
+          {defaultValue && !field.options?.some(option => option.value === defaultValue) && <option value={defaultValue}>Conserver la sélection actuelle</option>}
           {field.options?.map((option) => <option key={option.value} value={option.value} data-email={option.email || ""}>{option.label}</option>)}
         </select>
         {field.helperText && <span className="text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}
@@ -762,7 +828,7 @@ function FieldInput({
     );
   }
 
-  return <label className="grid min-w-0 gap-1">{label}<Input name={field.name} type={field.type} required={field.required} disabled={disabled || field.readOnly} defaultValue={defaultValue} placeholder={field.placeholder} />{field.helperText && <span className="text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}</label>;
+  return <label className="grid min-w-0 gap-1">{label}<Input name={field.name} type={field.type} step={field.type === "number" ? "any" : undefined} required={field.required} disabled={disabled || field.readOnly} defaultValue={defaultValue} placeholder={field.placeholder} />{field.helperText && <span className="text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}</label>;
 }
 
 function FileAttachmentPreview({ href, label, compact = false }: { href: string; label: string; compact?: boolean }) {
@@ -777,7 +843,7 @@ function FileAttachmentPreview({ href, label, compact = false }: { href: string;
         <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{label}</span></span>
         <div className="flex flex-wrap gap-2">
           {(canPreviewImage || canPreviewPdf) && <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)} className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue"><Eye className="h-4 w-4" />{t("preview")}</Button>}
-          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-blue px-3 py-2 text-xs font-black text-white"><Download className="h-4 w-4" />{t("download")}</a>
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#0057b8] px-3 py-2 text-xs font-black text-white"><Download className="h-4 w-4" />{t("download")}</a>
         </div>
       </div>
       <Dialog open={previewOpen} title={`Aperçu: ${label}`} onClose={() => setPreviewOpen(false)} className="max-w-5xl">

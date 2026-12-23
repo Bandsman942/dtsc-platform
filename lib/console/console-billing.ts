@@ -1,4 +1,6 @@
-import { PaymentStatus, Prisma } from "@prisma/client";
+import { consolePaymentWhere } from "./console-filters";
+import { currentSubscriptions } from "./current-subscriptions";
+import { PaymentStatus } from "@prisma/client";
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { getPlanUsageLimits } from "@/lib/billing/plan-limits";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
@@ -20,32 +22,27 @@ export async function getConsoleBillingDataset(input: {
   status?: string | null;
   planId?: string | null;
   paymentStatus?: PaymentStatus;
+  from?: string; until?: string;
 } = {}) {
   const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const paymentPaging = parseConsolePagination({ page: input.paymentPage, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const search = normalizeConsoleSearch(input.search);
-  const organizationWhere: Prisma.OrganizationWhereInput = {
-    organizationType: "CLIENT",
-    deletedAt: null,
-    ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { slug: { contains: search, mode: "insensitive" } }, { email: { contains: search, mode: "insensitive" } }] } : {}),
-    ...(input.status || input.planId
-      ? { subscriptions: { some: { ...(input.status ? { status: input.status } : {}), ...(input.planId ? { planId: input.planId } : {}) } } }
-      : {}),
-  };
-  const paymentWhere: Prisma.PaymentWhereInput = {
-    ...(input.paymentStatus ? { status: input.paymentStatus } : {}),
-    ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { providerReference: { contains: search, mode: "insensitive" } }, { user: { OR: [{ email: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } }] } : {}),
-  };
-
-  const [payments, paymentTotal, organizations, organizationTotal, plans, revenueAggregate, failedPayments, invoiceCount, publishedCatalog] = await Promise.all([
+  const publishedCatalog = await getPublishedBillingCatalog({ includeInactive: true });
+  const totals = await currentSubscriptions({ ...paging, search, status: input.status, planId: input.planId,
+    prices: Object.fromEntries(publishedCatalog.offers.map(offer => [offer.id, Number(offer.priceUsd)])) });
+  const organizationWhere = { id: { in: totals.ids } };
+  const organizationTotal = totals.total;
+  const paymentWhere = consolePaymentWhere(input);
+  const paymentTotal = await prisma.payment.count({ where: paymentWhere });
+  const paymentPagination = buildConsolePagination(paymentTotal, paymentPaging.page, paymentPaging.pageSize);
+  const [payments, organizations, plans, revenueAggregate, failedPayments, invoiceCount] = await Promise.all([
     prisma.payment.findMany({
       where: paymentWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: { user: { select: { id: true, name: true, email: true } }, subscription: { include: { plan: true } }, invoice: { select: { id: true, number: true, status: true } } },
-      skip: paymentPaging.skip,
+      skip: (paymentPagination.page - 1) * paymentPagination.pageSize,
       take: paymentPaging.take,
     }),
-    prisma.payment.count({ where: paymentWhere }),
     prisma.organization.findMany({
       where: organizationWhere,
       orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -54,15 +51,13 @@ export async function getConsoleBillingDataset(input: {
         enterpriseModules: { select: { id: true, isEnabled: true } },
         billingRecords: { orderBy: { createdAt: "desc" }, take: 3 },
         subscriptions: {
-          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
           include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
-          take: 20,
+          take: 1,
         },
       },
-      skip: paging.skip,
       take: paging.take,
     }),
-    prisma.organization.count({ where: organizationWhere }),
     prisma.billingPlan.findMany({
       orderBy: [{ sortOrder: "asc" }, { priceUsd: "asc" }],
       select: {
@@ -75,7 +70,6 @@ export async function getConsoleBillingDataset(input: {
     prisma.payment.aggregate({ where: { status: { in: [PaymentStatus.ACCEPTED, PaymentStatus.PAID] } }, _sum: { amount: true }, _count: { _all: true } }),
     prisma.payment.count({ where: { status: PaymentStatus.FAILED } }),
     prisma.invoice.count(),
-    getPublishedBillingCatalog({ includeInactive: true }),
   ]);
 
   const publishedById = new Map(publishedCatalog.offers.map((offer) => [offer.id, offer]));
@@ -141,23 +135,6 @@ export async function getConsoleBillingDataset(input: {
         updatedAt: subscription.updatedAt.toISOString(),
         limits: limits || getPlanUsageLimits("STARTER"),
       } : null,
-      history: organization.subscriptions.map((item) => {
-        const historyPublishedOffer = publishedById.get(item.planId as typeof publishedCatalog.offers[number]["id"]);
-        const historyPlanCode = historyPublishedOffer?.capabilityCode || resolveSaasPlanCode(item.plan);
-        return {
-          id: item.id,
-          planName: item.plan.name,
-          planCode: historyPlanCode,
-          capabilityLabel: getSaasPlanLabel(historyPlanCode, "fr"),
-          priceUsd: historyPublishedOffer?.priceUsd ?? Number(item.plan.priceUsd),
-          status: item.status,
-          startedAt: item.startedAt?.toISOString() || null,
-          trialEndsAt: item.trialEndsAt?.toISOString() || null,
-          expiresAt: item.expiresAt?.toISOString() || null,
-          createdAt: item.createdAt.toISOString(),
-          updatedAt: item.updatedAt.toISOString(),
-        };
-      }),
       latestBillingRecord: latestBillingRecord ? { id: latestBillingRecord.id, amount: Number(latestBillingRecord.amount), currency: latestBillingRecord.currency, status: latestBillingRecord.status, reference: latestBillingRecord.reference, createdAt: latestBillingRecord.createdAt.toISOString() } : null,
     };
   });
@@ -192,11 +169,8 @@ export async function getConsoleBillingDataset(input: {
     organizationSubscriptionItems,
     billingSummary: {
       organizations: organizationTotal,
-      active: organizationSubscriptionItems.filter((item) => item.subscription?.status === "ACTIVE").length,
-      trial: organizationSubscriptionItems.filter((item) => item.subscription?.status === "TRIAL").length,
-      attention: organizationSubscriptionItems.filter((item) => ["PAST_DUE", "PENDING_PAYMENT", "SUSPENDED"].includes(item.subscription?.status || "")).length,
-      withoutSubscription: organizationSubscriptionItems.filter((item) => !item.subscription).length,
-      monthlyRecurringRevenueUsd: organizationSubscriptionItems.reduce((total, item) => item.subscription?.status === "ACTIVE" ? total + item.subscription.priceUsd : total, 0),
+      active: totals.active, trial: totals.trial, attention: totals.attention, withoutSubscription: totals.missing,
+      monthlyRecurringRevenueUsd: Number(totals.mrr),
       validatedRevenue: Number(revenueAggregate._sum.amount || 0),
       validatedPaymentCount: revenueAggregate._count._all,
       failedPayments,
@@ -204,7 +178,7 @@ export async function getConsoleBillingDataset(input: {
     },
     paymentAuditItems,
     organizationPagination: buildConsolePagination(organizationTotal, paging.page, paging.pageSize),
-    paymentPagination: buildConsolePagination(paymentTotal, paymentPaging.page, paymentPaging.pageSize),
+    paymentPagination,
     filters: { search, status: input.status || null, planId: input.planId || null, paymentStatus: input.paymentStatus || null },
     freshness: new Date().toISOString(),
   };

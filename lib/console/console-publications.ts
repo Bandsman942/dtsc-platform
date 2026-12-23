@@ -6,12 +6,14 @@ export async function getConsolePublicationsDataset(input: {
   page?: string | number | null;
   pageSize?: string | number | null;
   search?: string | null;
+  archived?: boolean;
   published?: boolean | null;
   category?: string | null;
 } = {}) {
   const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const search = normalizeConsoleSearch(input.search);
   const where: Prisma.PublicPublicationWhereInput = {
+    archivedAt: input.archived ? { not: null } : null,
     ...(typeof input.published === "boolean" ? { published: input.published } : {}),
     ...(input.category ? { category: input.category } : {}),
     ...(search
@@ -19,18 +21,19 @@ export async function getConsolePublicationsDataset(input: {
       : {}),
   };
 
-  const [publicPublications, total, categories, publishedCount, draftCount] = await Promise.all([
+  const total = await prisma.publicPublication.count({ where });
+  const pagination = buildConsolePagination(total,paging.page,paging.pageSize);
+  const [publicPublications, categories, publishedCount, draftCount] = await Promise.all([
     prisma.publicPublication.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       include: { author: { select: { name: true, email: true } }, _count: { select: { versions: true, comments: true, reactions: true } } },
-      skip: paging.skip,
+      skip: (pagination.page-1)*paging.take,
       take: paging.take,
     }),
-    prisma.publicPublication.count({ where }),
     prisma.publicPublication.findMany({ distinct: ["category"], select: { category: true }, orderBy: { category: "asc" } }),
-    prisma.publicPublication.count({ where: { published: true } }),
-    prisma.publicPublication.count({ where: { published: false } }),
+    prisma.publicPublication.count({ where: { published: true, archivedAt: null } }),
+    prisma.publicPublication.count({ where: { published: false, archivedAt: null } }),
   ]);
 
   return {

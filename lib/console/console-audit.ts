@@ -1,3 +1,4 @@
+import { consoleInterval } from "./console-filters";
 import { Prisma } from "@prisma/client";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { redactConsoleText, redactConsoleValue } from "@/lib/console/console-redaction";
@@ -5,25 +6,28 @@ import { classifyAuditSeverity } from "@/lib/console/console-utils";
 import { prisma } from "@/lib/prisma";
 
 export async function getConsoleAuditDataset(input: {
+  exportRows?: boolean;
   page?: string | number | null;
   pageSize?: string | number | null;
   search?: string | null;
   source?: "AUDIT" | "API" | "WEBHOOK" | null;
   result?: string | null;
+  from?: string; until?: string;
   organizationId?: string | null;
   userId?: string | null;
   statusCode?: number | null;
   provider?: string | null;
   requestId?: string | null;
 } = {}) {
-  const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 30, maxPageSize: 100 });
+  const paging = parseConsolePagination({ page: input.page, pageSize: input.exportRows ? 5001 : input.pageSize, defaultPageSize: 30, maxPageSize: input.exportRows ? 5001 : 100 });
   const search = normalizeConsoleSearch(input.search);
   const source = input.source || "AUDIT";
 
   if (source === "API") {
     const where: Prisma.ApiLogWhereInput = {
+      createdAt: consoleInterval(input.from, input.until),
       ...(input.userId ? { userId: input.userId } : {}),
-      ...(input.statusCode ? { statusCode: input.statusCode } : {}),
+      ...(input.statusCode ? { statusCode: input.statusCode } : input.result === "ERROR" ? { statusCode: { gte: 400 } } : {}),
       ...(input.requestId ? { metadata: { path: ["requestId"], equals: input.requestId } } : {}),
       ...(search ? { OR: [{ path: { contains: search, mode: "insensitive" } }, { method: { contains: search, mode: "insensitive" } }] } : {}),
     };
@@ -40,8 +44,9 @@ export async function getConsoleAuditDataset(input: {
 
   if (source === "WEBHOOK") {
     const where: Prisma.WebhookEventWhereInput = {
+      createdAt: consoleInterval(input.from, input.until),
       ...(input.provider ? { provider: input.provider } : {}),
-      ...(input.result ? { status: input.result } : {}),
+      ...(input.result ? { status: input.result === "FAILED" ? { in: ["FAILED","ERROR","RETRY_REQUIRED"] } : input.result } : {}),
       ...(input.requestId ? { requestId: input.requestId } : {}),
       ...(search ? { OR: [{ provider: { contains: search, mode: "insensitive" } }, { eventType: { contains: search, mode: "insensitive" } }, { status: { contains: search, mode: "insensitive" } }, { lastError: { contains: search, mode: "insensitive" } }] } : {}),
     };
@@ -57,6 +62,7 @@ export async function getConsoleAuditDataset(input: {
   }
 
   const where: Prisma.AuditLogWhereInput = {
+      createdAt: consoleInterval(input.from, input.until),
     ...(input.userId ? { userId: input.userId } : {}),
     ...(input.organizationId ? { organizationId: input.organizationId } : {}),
     ...(input.result ? { result: input.result } : {}),
@@ -82,7 +88,7 @@ function extractRequestId(metadata: unknown) {
 }
 
 function baseResult(input: {
-  auditLogs?: unknown[]; apiLogs?: unknown[]; webhookEvents?: unknown[]; logAuditItems: unknown[]; total: number;
+  auditLogs?: unknown[]; apiLogs?: unknown[]; webhookEvents?: unknown[]; logAuditItems: Array<{ source: string; title: string; detail: string; status: string; createdAt: string; requestId?: string | null }>; total: number;
   paging: { page: number; pageSize: number }; source: string; search: string;
 }) {
   return {

@@ -68,7 +68,7 @@ export function ConsoleSavedFilterViews({ locale = "fr", userId }: { locale?: "f
           <input maxLength={60} value={name} onChange={event => setName(event.target.value)} onKeyDown={event => { if(event.key === "Enter") {event.preventDefault(); save();} }}
             className="mt-1 h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:ring-2" placeholder={en ? "Example: Active clients" : "Ex. : clients actifs"}/>
         </label>
-        <button type="button" onClick={save} disabled={!name.trim()} className="self-end rounded-xl bg-dtsc-blue px-3 py-3 text-xs font-bold text-white disabled:opacity-50">
+        <button type="button" onClick={save} disabled={!name.trim()} className="self-end rounded-xl bg-[#0057b8] px-3 py-3 text-xs font-bold text-white disabled:opacity-50">
           {en ? "Save" : "Enregistrer"}
         </button>
         <button type="button" onClick={() => setEditing(false)} aria-label={en ? "Cancel" : "Annuler"} className="self-end rounded-xl p-3 text-dtsc-muted hover:bg-dtsc-soft"><X size={16}/></button>

@@ -12,7 +12,7 @@ export function ConsoleFilterBar({
   return (
     <div data-console-smart-filter-bar className="min-w-0 max-w-full space-y-2">
       <form action={action} role="search" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 md:grid-cols-[minmax(0,1.5fr)_repeat(2,minmax(0,1fr))_auto]">
-        {Object.entries(hidden || {}).map(([key, value]) => value ? <input key={key} type="hidden" name={key} value={value} /> : null)}
+        {Object.entries(hidden || {}).map(([key, value]) => value && key !== "pageSize" ? <input key={key} type="hidden" name={key} value={value} /> : null)}
         <label className="grid min-w-0 gap-1 text-xs font-black uppercase tracking-[0.1em] text-dtsc-muted">
           {en ? "Search" : "Recherche"}
           <input type="search" name="search" defaultValue={search || ""} maxLength={120} enterKeyHint="search"

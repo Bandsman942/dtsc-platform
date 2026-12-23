@@ -1,3 +1,4 @@
+import { adminBlocks } from "@/lib/admin-access";
 import { z } from "zod";
 import { PROFILE_SHARED_FIELDS } from "@/lib/profile/visibility-fields";
 import { isValidProfileHandle } from "@/lib/profile/handle";
@@ -130,6 +131,8 @@ export const enterpriseOrganizationCreateSchema = z.object({
 });
 
 export const enterpriseOrganizationUpdateSchema = z.object({
+  expectedStatus: z.string().optional(),
+  expectedSubscriptionId: z.string().optional(),
   action: z.enum(["update", "set_status", "grant_admin", "revoke_admin", "apply_sector_template", "update_subscription", "soft_delete"]),
   name: z.string().trim().min(2).max(160).optional(),
   slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional().or(z.literal("")),
@@ -152,6 +155,9 @@ export const enterpriseOrganizationUpdateSchema = z.object({
   reason: z.string().max(500).optional().or(z.literal("")),
   notes: z.string().max(1000).optional().or(z.literal("")),
 }).superRefine((value, ctx) => {
+  if ((value.action === "set_status" && (!value.status || (value.reason?.trim().length || 0) < 3)) || (value.action === "update" && value.status)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["status"], message: "Utilisez la commande de statut avec un motif." });
+  }
   if (["set_status", "grant_admin", "revoke_admin", "soft_delete"].includes(value.action) && !value.reason?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reason"], message: "Un motif est obligatoire pour cette action sensible." });
   }
@@ -1084,7 +1090,7 @@ export const massMailSchema = z.object({
   contentHtml: z.string().max(60_000).optional().or(z.literal("")),
 });
 
-const adminBlockSchema = z.enum(["overview", "settings", "promotions", "publications", "users", "hrCfo", "sco", "coo", "ceo", "mpo", "cto", "la", "visits", "activity", "audits"]);
+const adminBlockSchema = z.enum(adminBlocks.map(block => block.id) as [typeof adminBlocks[number]["id"], ...typeof adminBlocks[number]["id"][]]);
 
 export const adminAccessSchema = z.object({
   MANAGER: z.array(adminBlockSchema).default([]),

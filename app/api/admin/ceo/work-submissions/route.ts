@@ -22,9 +22,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Employee required" }, { status: 403 });
   }
   try {
-    const submissions = await getReviewerQueue(actor, "CEO");
+    const result = await getReviewerQueue(actor, "CEO", new URL(req.url).searchParams);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-    return NextResponse.json({ submissions });
+    return NextResponse.json(result);
   } catch (error) {
     const status = isWorkPrestationError(error) ? error.status : 500;
     await writeApiLog({ request: req, statusCode: status, userId: session.userId, startedAt, metadata: { action: "ceo_work_submission_queue_failed", code: isWorkPrestationError(error) ? error.code : "UNKNOWN" } });

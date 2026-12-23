@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
@@ -22,9 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
+import { useConsoleResults } from "./use-console-results";
 import { formatEnumLabel } from "@/lib/labels";
 
 type PlanLimits = {
@@ -41,7 +41,7 @@ type SubscriptionHistoryItem = {
   planName: string;
   planCode: string;
   capabilityLabel?: string;
-  priceUsd: number;
+  priceUsd: number | null;
   status: string;
   startedAt: string | null;
   trialEndsAt: string | null;
@@ -59,7 +59,6 @@ type OrganizationBillingItem = {
   enabledModules: number;
   totalModules: number;
   subscription: (SubscriptionHistoryItem & { planId: string; limits: PlanLimits }) | null;
-  history: SubscriptionHistoryItem[];
   latestBillingRecord: {
     id: string;
     amount: number;
@@ -126,12 +125,12 @@ function statusClassName(status: string) {
 }
 
 export function AdminBillingSubscriptions({
-  subscriptions,
+  subscriptions, canManage,
   plans,
   summary,
   payments,
 }: {
-  subscriptions: OrganizationBillingItem[];
+  subscriptions: OrganizationBillingItem[]; canManage: boolean;
   plans: PlanOption[];
   summary: BillingSummary;
   payments: PaymentAuditItem[];
@@ -153,11 +152,6 @@ export function AdminBillingSubscriptions({
     { label: "MRR estimé", value: `${summary.monthlyRecurringRevenueUsd.toFixed(2)} USD`, icon: RefreshCw },
   ];
 
-  const subscriptionList = useSmartList({
-    items: subscriptions,
-    pageSize: 8,
-    getSearchText: (organization) => `${organization.organizationName} ${organization.organizationSlug} ${organization.subscription?.planName || ""} ${organization.subscription?.capabilityLabel || ""} ${organization.subscription?.planCode || ""} ${organization.subscription?.status || "sans abonnement"} ${organization.organizationStatus}`,
-  });
 
   async function sendSubscriptionRequest(url: string, method: "POST" | "PATCH", payload: Record<string, string>) {
     setBusy(true);
@@ -242,21 +236,9 @@ export function AdminBillingSubscriptions({
           })}
         </div>
 
-        <div className="mt-5">
-          <ListControls
-            query={subscriptionList.query}
-            onQueryChange={subscriptionList.setQuery}
-            page={subscriptionList.page}
-            pageCount={subscriptionList.pageCount}
-            totalCount={subscriptionList.totalCount}
-            filteredCount={subscriptionList.filteredCount}
-            placeholder="Rechercher entreprise, offre, niveau, statut..."
-            onPageChange={subscriptionList.setPage}
-          />
-        </div>
 
         <div className="mt-4 grid gap-3">
-          {subscriptionList.paginatedItems.map((organization) => {
+          {subscriptions.map((organization) => {
             const subscription = organization.subscription;
             return (
               <article key={organization.organizationId} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-4">
@@ -266,7 +248,7 @@ export function AdminBillingSubscriptions({
                     <h3 className="mt-1 break-words font-black text-dtsc-ink">{organization.organizationName}</h3>
                     {subscription ? (
                       <div className="mt-2 space-y-1 text-sm font-semibold text-dtsc-muted">
-                        <p><span className="font-black text-dtsc-ink">Offre commerciale :</span> {subscription.planName} · {subscription.priceUsd.toFixed(2)} USD</p>
+                        <p><span className="font-black text-dtsc-ink">Offre commerciale :</span> {subscription.planName} · {subscription.priceUsd?.toFixed(2) ?? "—"} USD</p>
                         <p><span className="font-black text-dtsc-ink">Niveau de capacité :</span> {subscription.capabilityLabel || subscription.planCode} <span className="text-xs">({subscription.planCode})</span></p>
                       </div>
                     ) : <p className="mt-1 text-sm font-semibold text-dtsc-muted">Aucun abonnement d’organisation configuré</p>}
@@ -278,16 +260,16 @@ export function AdminBillingSubscriptions({
                     <ActionMenu
                       label={`Actions abonnement ${organization.organizationName}`}
                       items={[
-                        { key: "create", label: "Créer un abonnement", icon: Plus, disabled: Boolean(subscription), onSelect: () => setFormTarget({ organization, mode: "create" }) },
-                        { key: "edit", label: "Modifier l'abonnement", icon: Edit3, disabled: !subscription, onSelect: () => setFormTarget({ organization, mode: "edit" }) },
-                        { key: "renew", label: "Renouveler avec historique", icon: RefreshCw, disabled: !subscription, onSelect: () => setFormTarget({ organization, mode: "renew" }) },
-                        { key: "activate", label: "Activer", icon: CheckCircle2, disabled: !subscription || subscription.status === "ACTIVE", onSelect: () => setLifecycleTarget({ organization, action: "activate" }) },
-                        { key: "trial", label: "Démarrer un essai", icon: Sparkles, disabled: !subscription, onSelect: () => setLifecycleTarget({ organization, action: "start_trial" }) },
-                        { key: "past-due", label: "Signaler un retard", icon: AlertTriangle, disabled: !subscription, onSelect: () => setLifecycleTarget({ organization, action: "mark_past_due" }) },
-                        { key: "suspend", label: "Suspendre", icon: PauseCircle, disabled: !subscription, onSelect: () => setLifecycleTarget({ organization, action: "suspend" }) },
-                        { key: "history", label: "Voir l'historique", icon: History, disabled: !organization.history.length, onSelect: () => setHistoryTarget(organization) },
-                        { key: "expire", label: "Clôturer comme expiré", icon: Clock3, destructive: true, disabled: !subscription, onSelect: () => setLifecycleTarget({ organization, action: "expire" }) },
-                        { key: "cancel", label: "Annuler l'abonnement", icon: XCircle, destructive: true, disabled: !subscription, onSelect: () => setLifecycleTarget({ organization, action: "cancel" }) },
+                        { key: "create", label: "Créer un abonnement", icon: Plus, disabled: !canManage || Boolean(subscription), onSelect: () => setFormTarget({ organization, mode: "create" }) },
+                        { key: "edit", label: "Modifier l'abonnement", icon: Edit3, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "edit" }) },
+                        { key: "renew", label: "Renouveler avec historique", icon: RefreshCw, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "renew" }) },
+                        { key: "activate", label: "Activer", icon: CheckCircle2, disabled: !canManage || !subscription || subscription.status === "ACTIVE", onSelect: () => setLifecycleTarget({ organization, action: "activate" }) },
+                        { key: "trial", label: "Démarrer un essai", icon: Sparkles, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "start_trial" }) },
+                        { key: "past-due", label: "Signaler un retard", icon: AlertTriangle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "mark_past_due" }) },
+                        { key: "suspend", label: "Suspendre", icon: PauseCircle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "suspend" }) },
+                        { key: "history", label: "Voir l'historique", icon: History, disabled: !organization.subscription, onSelect: () => setHistoryTarget(organization) },
+                        { key: "expire", label: "Clôturer comme expiré", icon: Clock3, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "expire" }) },
+                        { key: "cancel", label: "Annuler l'abonnement", icon: XCircle, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "cancel" }) },
                       ]}
                     />
                   </div>
@@ -311,14 +293,14 @@ export function AdminBillingSubscriptions({
               </article>
             );
           })}
-          {!subscriptionList.filteredCount && <p className="rounded-lg border border-dtsc-border bg-dtsc-page p-4 text-sm font-semibold text-dtsc-muted">Aucune entreprise cliente à afficher.</p>}
+          {!subscriptions.length && <p className="rounded-lg border border-dtsc-border bg-dtsc-page p-4 text-sm font-semibold text-dtsc-muted">Aucune entreprise cliente à afficher.</p>}
         </div>
       </section>
 
       <SubscriptionFormDialog target={formTarget} plans={plans} busy={busy} onClose={() => setFormTarget(null)} onSubmit={submitSubscriptionForm} />
       <LifecycleDialog target={lifecycleTarget} busy={busy} onClose={() => setLifecycleTarget(null)} onSubmit={confirmLifecycleAction} />
-      <HistoryDialog organization={historyTarget} onClose={() => setHistoryTarget(null)} />
-      <AdminAuditTables payments={payments} logs={[]} />
+      {historyTarget && <HistoryDialog key={historyTarget.organizationId} organization={historyTarget} onClose={() => setHistoryTarget(null)} />}
+      <AdminAuditTables mode="payments" payments={payments} logs={[]} />
     </div>
   );
 }
@@ -402,32 +384,45 @@ function LifecycleDialog({
   );
 }
 
-function HistoryDialog({ organization, onClose }: { organization: OrganizationBillingItem | null; onClose: () => void }) {
+function HistoryDialog({ organization, onClose }: { organization: OrganizationBillingItem; onClose: () => void }) {
+  const en = useAppLocale() === "en";
+  const date = (iso: string | null) => iso ? new Intl.DateTimeFormat(en ? "en-GB" : "fr-CD", {
+    dateStyle: "medium", timeZone: "Africa/Kinshasa",
+  }).format(new Date(iso)) : "—";
+  const statuses: Record<string, string> = {
+    ACTIVE: "Active", EXPIRED: "Expired", PENDING_PAYMENT: "Awaiting payment", PAST_DUE: "Overdue", CANCELED: "Cancelled",
+  };
+  const history = useConsoleResults<{ items: SubscriptionHistoryItem[] }>("/api/admin/internal-registers/console/subscription-history", new URLSearchParams({ organizationId: organization.organizationId }).toString());
   return (
-    <Dialog open={Boolean(organization)} title="Historique des abonnements" description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
+    <Dialog open={Boolean(organization)} title={en ? "Subscription history" : "Historique des abonnements"} description={organization?.organizationName} onClose={onClose} className="max-w-4xl">
       {organization ? (
         <div className="space-y-3">
-          <p className="rounded-lg border border-dtsc-border bg-dtsc-page p-3 text-sm font-semibold text-dtsc-muted">
-            Chaque ligne correspond à un abonnement historique. Le nom affiché est l’offre commerciale réellement liée à la période ; le niveau de capacité est présenté séparément.
-          </p>
-          {organization.history.map((item) => (
+          <p className="text-sm text-dtsc-muted">{en ? "Prices use the plan version in effect at the start of each term. When it is missing, only the current plan name is available." : "Le tarif correspond à la version disponible au début de la période. Sans version, seul le nom du forfait actuel peut être indiqué."}</p>
+          {history.state === "error" && <button type="button" onClick={history.retry}>{en ? "History unavailable · Retry" : "Historique indisponible · Réessayer"}</button>}
+          {history.state === "loading" && <p role="status">{en ? "Loading…" : "Chargement…"}</p>}
+          {history.state === "ready" && history.result?.items.map((item) => (
             <article key={item.id} className="rounded-lg border border-dtsc-border bg-dtsc-page p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-black text-dtsc-ink">{item.planName}</p>
-                  <p className="mt-1 text-xs font-bold text-dtsc-muted">Niveau de capacité : {item.capabilityLabel || item.planCode} ({item.planCode}) · {item.priceUsd.toFixed(2)} USD</p>
+                  <p className="mt-1 text-xs font-bold text-dtsc-muted">{en ? "Capacity tier" : "Niveau de capacité"} · {item.capabilityLabel || item.planCode} ({item.planCode}) · {item.priceUsd === null ? (en ? "Historical price unavailable" : "Tarif historique indisponible") : item.priceUsd.toFixed(2) + " USD"}</p>
                 </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(item.status)}`}>{formatEnumLabel(item.status)}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(item.status)}`}>{en ? statuses[item.status] || item.status : formatEnumLabel(item.status)}</span>
               </div>
               <div className="mt-3 grid gap-2 text-xs font-semibold text-dtsc-muted sm:grid-cols-2 xl:grid-cols-4">
-                <span>Début : {formatDate(item.startedAt)}</span>
-                <span>Fin d’essai : {formatDate(item.trialEndsAt)}</span>
-                <span>Expiration : {formatDate(item.expiresAt)}</span>
-                <span>Mis à jour : {formatDate(item.updatedAt)}</span>
+                <span>{en ? "Start" : "Début"} · {date(item.startedAt)}</span>
+                <span>{en ? "End of trial" : "Fin d’essai"} · {date(item.trialEndsAt)}</span>
+                <span>{en ? "Expiry" : "Expiration"} · {date(item.expiresAt)}</span>
+                <span>{en ? "Updated" : "Mis à jour"} · {date(item.updatedAt)}</span>
               </div>
             </article>
           ))}
-          {!organization.history.length ? <p className="text-sm font-semibold text-dtsc-muted">Aucun historique disponible.</p> : null}
+          {history.state === "ready" && !history.filteredCount && <p>{en ? "No subscription history." : "Aucun historique disponible."}</p>}
+          {history.pageCount > 1 && <nav aria-label={en ? "History" : "Historique"} className="flex items-center justify-between gap-2 text-sm">
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page <= 1} onClick={() => history.setPage(history.page - 1)}>{en ? "Previous" : "Précédent"}</button>
+            <span>{history.page} / {history.pageCount}</span>
+            <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page >= history.pageCount} onClick={() => history.setPage(history.page + 1)}>{en ? "Next" : "Suivant"}</button>
+          </nav>}
         </div>
       ) : null}
     </Dialog>
