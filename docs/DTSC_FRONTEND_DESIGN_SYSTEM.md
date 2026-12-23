@@ -22,33 +22,54 @@ En cas d'écart, ce document prévaut pour le visuel. Les notes de version, les 
 
 ## Tokens sémantiques
 
-Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d'écran. Une classe écrite à la main dans la feuille de styles n'en produit aucune, sans erreur visible.
+Chaque valeur est écrite une seule fois, dans `app/design-system.css`. `@theme inline` de `app/globals.css` en fait une classe `dtsc-*`, avec ses formes de survol, de focus, de transparence et de largeur d'écran. Les noms des composants de base (`primary`, `muted`, `border`…) renvoient à ces rôles : ils n'ont pas de valeur propre.
 
 Valeurs livrées, contrôlées par `scripts/qa-design-drift-1328.mjs` :
 
 | Classe | Clair | Sombre | Usage |
 | --- | --- | --- | --- |
-| `dtsc-page` | `#f6f8fb` | `#06111f` | Fond de page |
-| `dtsc-surface` | `#ffffff` | `#0b1728` | Surface de contenu |
-| `dtsc-soft` | `#e8f3ff` | `#0f2741` | Fond discret, survol |
-| `dtsc-border` | `#dbe4ef` | `#203450` | Traits et séparateurs |
-| `dtsc-ink` | `#071427` | `#edf6ff` | Titres et valeurs |
-| `dtsc-muted` | `#60708a` | `#9fb1c8` | Descriptions et métadonnées |
-| `dtsc-blue` | `#0057b8` | `#4da3ff` | Liens, repères, icônes de marque |
-| `dtsc-action` | `#002b5b` | `#4da3ff` | Fond de l'action principale |
-| `dtsc-action-hover` | `#001736` | `#77b9ff` | Survol de l'action principale |
-| `dtsc-action-text` | `#ffffff` | `#06111f` | Texte de l'action principale |
+| `dtsc-page` | `#f9f9f7` | `#0d0f12` | Fond de page |
+| `dtsc-surface` | `#ffffff` | `#171a1e` | Surface de contenu |
+| `dtsc-soft` | `#efefec` | `#20242a` | Fond discret, survol |
+| `dtsc-selected` | `#e3e3e0` | `#2c3138` | Onglet actif, ligne choisie |
+| `dtsc-border` | `#e6e6e2` | `#262b31` | Traits et séparateurs |
+| `dtsc-ink` | `#0e1116` | `#f2f3f5` | Titres et valeurs |
+| `dtsc-muted` | `#5c6169` | `#a4aab3` | Descriptions et métadonnées |
+| `dtsc-blue` | `#0057b8` | `#6fb1ff` | Liens et icônes de marque |
+| `dtsc-accent` | `#0057b8` | `#6fb1ff` | Barres de progression, repères, initiales d’une entreprise |
+| `dtsc-accent-text` | `#ffffff` | `#0e1116` | Texte posé sur l’accent |
+| `dtsc-action` | `#001736` | `#f2f3f5` | Fond de l’action principale |
+| `dtsc-action-hover` | `#002b5b` | `#d9dce1` | Survol de l’action principale |
+| `dtsc-action-text` | `#ffffff` | `#0e1116` | Texte de l’action principale |
+| `dtsc-focus` | `#2a7ae4` | `#2a7ae4` | Anneau de focus clavier |
+| `dtsc-success` | `#176b3a` | `#5ccb8a` | Terminé, payé |
+| `dtsc-success-soft` | `#e7f3ec` | `#14291d` | Fond d’un succès |
+| `dtsc-warning` | `#8a5300` | `#f0b454` | À valider, échéance proche |
+| `dtsc-warning-soft` | `#fbf0dc` | `#2e2311` | Fond d’une attention |
+| `dtsc-danger` | `#b3261e` | `#ff9389` | Rupture, retard, refus |
+| `dtsc-danger-soft` | `#fcebea` | `#351b19` | Fond d’un danger |
+| `dtsc-info` | `#0057b8` | `#6fb1ff` | En cours, information |
+| `dtsc-info-soft` | `#e6effa` | `#16263a` | Fond d’une information |
+| `dtsc-navy` | `#001736` | `#071427` | Bleu marine de marque, fond fixe |
+| `dtsc-on-accent` | `#001736` | `#001736` | Texte sur un accent vif |
 
-- Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text` ensemble. Contraste d'au moins 3 avec la surface et 4,5 avec le texte.
-- `bg-dtsc-blue` sert aux barres et aux repères, jamais de fond à un texte blanc.
-- Un texte posé sur un accent cyan, émeraude ou ambre vif utilise `text-dtsc-on-accent`.
+- Une action principale utilise `Button`, ou `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text` ensemble. Elle est bleu marine en clair. En sombre, le bleu marine disparaît sur le fond : elle prend la teinte du texte.
+- `dtsc-accent` marque un repère. Dans le contexte d'une organisation, il prend la couleur de l'entreprise, et `dtsc-accent-text` devient blanc ou noir selon le contraste. Il ne colore jamais un bouton ni un état.
+- `bg-dtsc-blue` sert aux repères de marque, jamais de fond à un texte blanc.
+- Un texte posé sur un cyan, un émeraude ou un ambre vif utilise `text-dtsc-on-accent`.
 - Ne pas écrire de couleur hexadécimale dans une classe.
+
+`scripts/qa-design-foundation-1336.mjs` calcule les contrastes à chaque PR, dans les deux thèmes : 4,5 au moins pour chaque texte sur `page`, `surface`, `soft`, `selected` et son fond d'état, 3 au moins pour l'action et le focus.
 
 ### États
 
-Les rôles succès, attention, danger et information existent dans `app/design-system.css`, mais pas encore comme classes (voir #1329). D'ici là, un état passe par `StatusBadge` et ses tons. Un texte d'état isolé suit `text-<teinte>-700 dark:text-<teinte>-300`, avec émeraude pour le succès, ambre pour l'attention, rouge pour le danger et cyan pour l'information. Pas de rose ni de violet pour un état.
+Un état passe par `StatusBadge` et ses tons. Un texte d'état isolé utilise `text-dtsc-success`, `text-dtsc-warning`, `text-dtsc-danger` ou `text-dtsc-info`, sans variante sombre. Son fond est la classe `-soft` du même rôle. L'état est toujours nommé : la couleur ne suffit pas.
 
-Sur un fond clair fixe ou un fond ambre teinté, le texte prend la teinte 800. Sur un fond sombre fixe, il prend la teinte 200 ou 300 sans variante. Les teintes 400 à 600 restent réservées aux icônes et aux traits.
+Les anciennes paires `text-<teinte>-700 dark:text-<teinte>-300` restent lisibles et sont remplacées module par module. Sur un fond sombre fixe, un texte coloré prend la teinte 200 ou 300 sans variante. Les teintes 400 à 600 restent réservées aux icônes et aux traits.
+
+### Focus
+
+Un seul anneau : `focus-visible:ring-2 focus-visible:ring-dtsc-focus`, ou `focus-visible:outline-2 focus-visible:outline-dtsc-focus`. Sa couleur est la même dans les deux thèmes et reste visible sur le blanc, sur le bleu marine et sur les panneaux sombres. Aucune autre couleur n'est acceptée après une variante de focus.
 
 ## Hiérarchie des modules RH
 
@@ -69,17 +90,34 @@ La police est Geist. Dans les espaces connectés, la hiérarchie vient des primi
 
 Les classes `dtsc-display`, `dtsc-h1`, `dtsc-h2`, `dtsc-h3`, `dtsc-body-lg`, `dtsc-body`, `dtsc-body-sm`, `dtsc-label` et `dtsc-caption` servent aux pages éditoriales et publiques.
 
+Sept styles sont disponibles pour les espaces connectés. Chacun fixe la taille, l'interligne et la graisse :
+
+| Classe | Taille | Interligne | Graisse | Usage |
+| --- | --- | --- | --- | --- |
+| `text-display` | 28 px | 34 px | 600 | Montant ou chiffre majeur |
+| `text-title` | 20 px | 26 px | 600 | Titre d'écran |
+| `text-heading` | 17 px | 24 px | 600 | Titre de groupe |
+| `text-lead` | 16 px | 25 px | 400 | Champ, introduction |
+| `text-body` | 15 px | 23 px | 400 | Texte courant, titre de ligne |
+| `text-meta` | 13 px | 18 px | 400 | Métadonnée |
+| `text-caption` | 12 px | 16 px | 400 | Légende, plancher |
+
+Un nouvel écran les utilise. Les primitives du tableau précédent les adoptent dans le lot 2 de #1329.
+
 Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, pas de capitales ni d'interlettrage écrits à la main.
 
 ## Rayons et ombres
 
 | Usage | Classe | Valeur livrée |
 | --- | --- | --- |
-| Champ, bouton | `rounded-xl` | 13,6 px |
-| Carte, groupe, menu | `rounded-2xl` | 16 px |
+| Champ, bouton | `rounded-control` ou `rounded-xl` | 12 px |
+| Carte, groupe, menu | `rounded-group` ou `rounded-2xl` | 16 px |
+| Dialogue, feuille | `rounded-sheet` ou `rounded-3xl` | 24 px |
 | Pastille, avatar | `rounded-full` | Capsule |
+| Menu, message, élément flottant | `shadow-floating` | Ombre courte |
+| Dialogue, feuille | `shadow-sheet` | Ombre large |
 
-Pas de rayon ni d'ombre entre crochets dans un nouveau composant. Une ombre signale un élément flottant : `shadow-sm` pour une surface, `shadow-lg` pour un menu ou un dialogue. Elle ne remplace pas une hiérarchie de contenu. Les variables `--dtsc-*-radius`, `--dtsc-shadow-*` et `--dtsc-motion-*` existent, mais ne produisent pas encore de classes (voir #1329).
+Pas de rayon ni d'ombre entre crochets dans un nouveau composant. Une ombre signale un élément flottant. Elle ne remplace pas une hiérarchie de contenu.
 
 ## Couches CSS
 
@@ -95,7 +133,7 @@ Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une clas
 
 ## Mouvement
 
-Durées `fast` 140 ms, `normal` 220 ms, `slow` 360 ms. `prefers-reduced-motion` désactive les animations et transitions non essentielles. Aucun contenu ne dépend d'une animation pour devenir visible.
+`duration-control` dure 140 ms, `duration-sheet` 220 ms. Aucune animation ne dépasse 360 ms hors du site public. `prefers-reduced-motion` désactive les animations et transitions non essentielles. Aucun contenu ne dépend d'une animation pour devenir visible.
 
 ## Accessibilité
 
@@ -107,11 +145,11 @@ Décisions du propriétaire du 23 décembre 2026, suivies par [#1329](https://gi
 
 | Décision | Règle actuelle, valable jusqu'à la livraison |
 | --- | --- |
-| Action principale bleu marine DTSC, une seule variante | Trois tokens d'action, bleu clair en mode sombre |
+| Une seule variante d'action principale | Rôle unique livré. Des boutons marine restent écrits à la main (lot 2) |
 | Retour dans l'en-tête, accessible sur iPhone | Retour flottant, D2-09 |
-| Un seul accent DTSC, personnalisable par chaque entreprise cliente | Un accent par produit |
+| Accent choisi par chaque entreprise cliente | Accent DTSC unique livré. La couleur de l'entreprise s'applique aux repères, sans validation serveur ni adaptation au mode sombre |
 
-L'accent d'une entreprise ne remplacera jamais l'action principale ni les couleurs d'état.
+L'accent d'une entreprise ne remplace jamais l'action principale ni les couleurs d'état.
 
 ## Contrôle automatique de dérive
 
@@ -122,6 +160,14 @@ L'accent d'une entreprise ne remplacera jamais l'action principale ni les couleu
 - une hausse des écarts existants : couleurs Tailwind brutes, couleurs hexadécimales, rayons et ombres entre crochets, textes sous 12 px, graisse 900, sélecteurs natifs hors composants partagés ;
 - une couleur hexadécimale recopiée dans un autre document de référence, ou un document de référence sans renvoi vers celui-ci ;
 - une hausse du nombre de classes visuelles recopiées dans les tests.
+
+`scripts/qa-design-foundation-1336.mjs` refuse :
+
+- une valeur DTSC ou une classe `dtsc-*` déclarée dans deux feuilles ;
+- un nom de composant de base qui ne renvoie pas à un rôle ;
+- un contraste insuffisant ;
+- une couleur de focus autre que `dtsc-focus` ;
+- un accent sous un texte blanc.
 
 Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais. Après une réduction, `node scripts/qa-design-drift-1328.mjs --lower` les abaisse.
 

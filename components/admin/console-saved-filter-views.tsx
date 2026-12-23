@@ -54,11 +54,11 @@ export function ConsoleSavedFilterViews({ locale = "fr", userId }: { locale?: "f
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button type="button" onClick={() => setEditing(v => !v)}
           aria-expanded={editing}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <BookmarkPlus size={16} aria-hidden="true"/>{en ? "Save this filter view" : "Enregistrer cette vue"}
         </button>
         <button type="button" onClick={() => router.push(pathname)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <RotateCcw size={15} aria-hidden="true"/>{en ? "Reset filters" : "Réinitialiser"}
         </button>
       </div>

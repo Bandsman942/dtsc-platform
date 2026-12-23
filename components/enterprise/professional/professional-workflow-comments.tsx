@@ -135,7 +135,7 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
       </div>
 
       <form key={editing?.id || "new"} onSubmit={submit} className="sticky bottom-0 mt-3 grid gap-2 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm">
-        {editing ? <div className="flex items-center justify-between rounded-xl bg-dtsc-soft px-3 py-2 text-xs font-black text-dtsc-ink"><span>{t("workflow.editing")}</span><button type="button" onClick={() => setEditing(null)} aria-label={t("workflow.cancelEditing")} className="rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue"><X className="h-4 w-4" /></button></div> : null}
+        {editing ? <div className="flex items-center justify-between rounded-xl bg-dtsc-soft px-3 py-2 text-xs font-black text-dtsc-ink"><span>{t("workflow.editing")}</span><button type="button" onClick={() => setEditing(null)} aria-label={t("workflow.cancelEditing")} className="rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><X className="h-4 w-4" /></button></div> : null}
         <label htmlFor={composerId} className="sr-only">{t("workflow.placeholder")}</label>
         <textarea
           id={composerId}
@@ -146,7 +146,7 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
           placeholder={t("workflow.placeholder")}
           required
           disabled={busy}
-          className="min-h-24 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-base text-dtsc-ink outline-none placeholder:text-dtsc-muted focus-visible:border-dtsc-blue focus-visible:ring-2 focus-visible:ring-dtsc-blue/20 disabled:opacity-60"
+          className="min-h-24 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-base text-dtsc-ink outline-none placeholder:text-dtsc-muted focus-visible:border-dtsc-focus focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60"
         />
         <div className="flex justify-end"><Button type="submit" disabled={busy}><Send className="h-4 w-4" />{busy ? t("workflow.saving") : editing ? t("workflow.saveEdit") : t("workflow.publish")}</Button></div>
       </form>
@@ -161,7 +161,7 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
     <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface shadow-sm" aria-labelledby={titleId}>
       <button
         type="button"
-        className="flex w-full min-w-0 items-start gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40"
+        className="flex w-full min-w-0 items-start gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
  */
 export const DESIGN = Object.freeze({
   accentRail: "border-l-[3px] border-cyan-500",
-  focusRing: "focus-visible:ring-2 focus-visible:ring-cyan-400/60",
+  focusRing: "focus-visible:ring-2 focus-visible:ring-dtsc-focus",
   headerSurface: "bg-dtsc-surface px-3.5 py-3",
   headerTitle: "sm:text-[1.45rem]",
   workspaceRhythm: "space-y-6 sm:space-y-7",
@@ -63,13 +63,24 @@ export function cssRules(css) {
   return rules;
 }
 
-/** The delivered value of a DTSC colour, read from the sheets. */
+/** The delivered value of a DTSC role. `.dark` only repeats what changes, and a role can point to another one. */
 export function designColor(name, theme = "light") {
-  const selector = theme === "dark" ? ".dark" : ":root";
-  const value = (sheet) => cssRules(readFileSync(new URL(`../../app/${sheet}`, import.meta.url), "utf8"))
-    .filter((rule) => rule.selector === selector && !rule.parents.length)
+  const rules = cssRules(readFileSync(new URL("../../app/design-system.css", import.meta.url), "utf8")).filter((rule) => !rule.parents.length);
+  const declared = (selector) => rules.filter((rule) => rule.selector === selector)
     .map((rule) => rule.body.match(new RegExp(`--dtsc-${name}:\\s*([^;]+);`))?.[1].trim()).filter(Boolean).at(-1);
-  return value("design-system.css") ?? value("globals.css");
+  const value = (theme === "dark" && declared(".dark")) || declared(":root");
+  const target = value?.match(/^var\(--dtsc-([a-z-]+)\)$/)?.[1];
+  return target ? designColor(target, theme) : value;
+}
+
+/** WCAG contrast between two `#rrggbb` colours. */
+export function contrast(first, second) {
+  const [high, low] = [first, second].map((hex) => {
+    const [red, green, blue] = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)
+      .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05;
+  }).sort((one, two) => two - one);
+  return high / low;
 }
 
 /** The same colour as a browser reports it: `rgb(0, 43, 91)`. */

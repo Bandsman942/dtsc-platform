@@ -141,7 +141,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
           <ul className="mt-1">
             {PUBLIC_DOCUMENTATION.filter((item) => item.group === category).map((item) => (
               <li key={item.slug}>
-                <Link href={link({ lang, guide: item.slug })} aria-current={item.slug === article.slug ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-sm leading-5 transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-blue ${item.slug === article.slug ? "bg-dtsc-soft font-semibold text-dtsc-blue" : "text-dtsc-ink"}`}>
+                <Link href={link({ lang, guide: item.slug })} aria-current={item.slug === article.slug ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-sm leading-5 transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-focus ${item.slug === article.slug ? "bg-dtsc-soft font-semibold text-dtsc-blue" : "text-dtsc-ink"}`}>
                   {item[lang].title}
                 </Link>
               </li>
@@ -156,7 +156,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
     <main className="min-h-screen w-full min-w-0 max-w-full bg-dtsc-page text-dtsc-ink" lang={lang}>
       <header className="border-b border-dtsc-border bg-dtsc-surface">
         <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href={link({ lang })} className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-blue" aria-label={t.home}>
+          <Link href={link({ lang })} className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus" aria-label={t.home}>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0 break-words text-base tracking-tight sm:text-lg">{t.label}</span>
           </Link>
@@ -185,7 +185,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
           <div className="grid min-w-0 gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-10">
             <nav aria-label={t.guides} className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">{guideList}</nav>
             <details key={article.slug} className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface lg:hidden">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-dtsc-blue [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden">
                 {t.guides}<ChevronDown className="h-5 w-5 text-dtsc-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
               </summary>
               <nav aria-label={t.guides} className="border-t border-dtsc-border p-3">{guideList}</nav>
@@ -237,7 +237,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
               <input type="hidden" name="lang" value={lang} />
               {audience !== "all" ? <input type="hidden" name="audience" value={audience} /> : null}
               <label htmlFor="documentation-search" className="sr-only">{t.searchLabel}</label>
-              <input id="documentation-search" type="search" name="q" defaultValue={q} maxLength={80} placeholder={t.searchPlaceholder} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm focus-visible:outline-2 focus-visible:outline-dtsc-blue" />
+              <input id="documentation-search" type="search" name="q" defaultValue={q} maxLength={80} placeholder={t.searchPlaceholder} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <button type="submit" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text"><Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t.search}</span></button>
             </form>
 
@@ -257,7 +257,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
                     <h3 className="text-lg font-bold">{t.groups[category]}</h3>
                     <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
                       {entries.map((entry) => (
-                        <Link key={entry.slug} href={link({ lang, guide: entry.slug })} className="group block min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm transition hover:border-cyan-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+                        <Link key={entry.slug} href={link({ lang, guide: entry.slug })} className="group block min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm transition hover:border-cyan-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                           <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-blue">{entry.audience === "users" ? <BookOpen className="h-5 w-5" aria-hidden="true" /> : <Code2 className="h-5 w-5" aria-hidden="true" />}</span>
                           <h4 className="mt-3 break-words text-lg font-semibold group-hover:text-dtsc-blue">{entry[lang].title}</h4>
                           <p className="mt-2 text-sm leading-6 text-dtsc-muted">{entry[lang].summary}</p>

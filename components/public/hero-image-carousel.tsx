@@ -72,7 +72,7 @@ export function HeroImageCarousel({
           <button
             type="button"
             onClick={showPrevious}
-            className="absolute left-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-cyan-200"
+            className="absolute left-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-dtsc-focus"
             aria-label="Afficher l'image précédente"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -80,7 +80,7 @@ export function HeroImageCarousel({
           <button
             type="button"
             onClick={showNext}
-            className="absolute right-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-cyan-200"
+            className="absolute right-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-dtsc-focus"
             aria-label="Afficher l'image suivante"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />

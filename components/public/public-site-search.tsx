@@ -50,7 +50,7 @@ export function PublicSiteSearch({ locale, embedded = false, onNavigate }: { loc
     <div ref={containerRef} className="relative z-[110] w-full min-w-0">
       <div className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dtsc-blue" />
-        <Input autoFocus={embedded} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => query.trim().length >= 2 && setOpen(true)} placeholder={copy.placeholder} aria-label={copy.open} autoComplete="off" className="h-12 w-full rounded-xl border-dtsc-border bg-dtsc-surface pl-12 pr-12 text-base font-semibold sm:text-sm text-dtsc-ink shadow-sm focus:border-cyan-400 focus:ring-4 focus:ring-cyan-300/20" aria-controls="public-search-results" />
+        <Input autoFocus={embedded} value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => query.trim().length >= 2 && setOpen(true)} placeholder={copy.placeholder} aria-label={copy.open} autoComplete="off" className="h-12 w-full rounded-xl border-dtsc-border bg-dtsc-surface pl-12 pr-12 text-base font-semibold sm:text-sm text-dtsc-ink shadow-sm focus:border-dtsc-focus focus:ring-4 focus:ring-dtsc-focus" aria-controls="public-search-results" />
         {query ? <button type="button" onClick={() => { setQuery(""); setResults([]); setOpen(false); }} className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-blue" aria-label={copy.clear}><X className="h-4 w-4" /></button> : null}
       </div>
       {(open || loading) && query.trim().length >= 2 ? (

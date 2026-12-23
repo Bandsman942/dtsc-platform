@@ -16,7 +16,7 @@ export function AssistantThreadBackButton({
   return (
     <Button type="button" variant="ghost" size="icon" title={label}
       aria-label={label} onClick={onBack}
-      className="min-h-11 min-w-11 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 lg:hidden">
+      className="min-h-11 min-w-11 shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus lg:hidden">
       <ArrowLeft className="h-5 w-5" aria-hidden="true" />
     </Button>
   );

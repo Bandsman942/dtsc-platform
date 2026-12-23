@@ -249,7 +249,7 @@ export function AssistantArtifactWorkbook({ content, locale, readOnly, onChange 
                               aria-pressed={r === rowIndex && c === columnIndex}
                               title={calculated !== null ? `${source} · ${calculated}` : source || undefined}
                               aria-describedby={calculated !== null ? descriptionId + "-" + r + "-" + c : undefined}
-                              className="h-11 w-full min-w-24 truncate px-2 text-left hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue active:bg-dtsc-soft aria-pressed:bg-dtsc-soft"
+                              className="h-11 w-full min-w-24 truncate px-2 text-left hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus active:bg-dtsc-soft aria-pressed:bg-dtsc-soft"
                               onClick={() => { setSelection({ row: r, column: c }); setError(false); }}
                             >{display}</button>
                           )}

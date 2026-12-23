@@ -29,8 +29,8 @@
 .aw form.aw-line label {flex:1 1 9rem}
 .aw .aw-input {display:flex;flex-wrap:nowrap;align-items:center}
 .aw .aw-input input {width:100%;border:0;background:none}
-.aw .aw-primary {background:#0057b8;color:white;border-color:transparent}
-.aw .aw-button[aria-pressed=true],.aw .aw-nav [aria-current=page] {background:var(--dtsc-info-subtle);color:var(--info);font-weight:650}
+.aw .aw-primary {background:var(--dtsc-action);color:var(--dtsc-action-text);border-color:transparent}
+.aw .aw-button[aria-pressed=true],.aw .aw-nav [aria-current=page] {background:var(--dtsc-info-soft);color:var(--info);font-weight:650}
 .aw-nav {display:flex;flex-wrap:wrap;gap:.15rem;border-bottom:var(--edge);padding-bottom:.4rem}
 .aw-nav button {min-height:44px;padding:.45rem .55rem;border-radius:.6rem;font-size:.81rem;font-weight:550;text-align:start}
 .aw-nav button[data-main=false] {display:none}
@@ -52,12 +52,12 @@
 .aw-name strong {font-size:.91rem;line-height:1.35;font-weight:650}
 .aw-record small,.aw-caption,.aw-foot small,.aw-detail small,.aw-kpi dt {font-size:.77rem;color:var(--muted)}
 .aw-signals>span,.aw-badge {display:inline-flex;gap:.3rem;align-items:center;font-size:.76rem;color:var(--muted)}
-.aw-signals .aw-badge {background:var(--dtsc-info-subtle);color:var(--info);padding:.15rem .43rem;border-radius:.4rem;font-weight:600}
-.aw [data-phase=BLOCKED] .aw-badge,.aw [data-phase=REJECTED] .aw-badge {background:var(--dtsc-danger-subtle);color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
-.aw [data-phase=VALIDATED] .aw-badge {background:var(--dtsc-success-subtle);color:color-mix(in srgb,var(--dtsc-success) 78%,var(--ink))}
-.aw [data-phase=PENDING_VALIDATION] .aw-badge,.aw [data-priority=HIGH] {background:var(--dtsc-warning-subtle);color:color-mix(in srgb,var(--dtsc-warning) 78%,var(--ink))}
+.aw-signals .aw-badge {background:var(--dtsc-info-soft);color:var(--info);padding:.15rem .43rem;border-radius:.4rem;font-weight:600}
+.aw [data-phase=BLOCKED] .aw-badge,.aw [data-phase=REJECTED] .aw-badge {background:var(--dtsc-danger-soft);color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
+.aw [data-phase=VALIDATED] .aw-badge {background:var(--dtsc-success-soft);color:color-mix(in srgb,var(--dtsc-success) 78%,var(--ink))}
+.aw [data-phase=PENDING_VALIDATION] .aw-badge,.aw [data-priority=HIGH] {background:var(--dtsc-warning-soft);color:color-mix(in srgb,var(--dtsc-warning) 78%,var(--ink))}
 .aw [data-priority=CRITICAL],.aw-danger {color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink));font-weight:600}
-.aw-record[data-phase=BLOCKED] {border-left:3px solid var(--dtsc-danger);background:color-mix(in srgb,var(--dtsc-danger-subtle) 60%,var(--dtsc-surface))}
+.aw-record[data-phase=BLOCKED] {border-left:3px solid var(--dtsc-danger);background:color-mix(in srgb,var(--dtsc-danger-soft) 60%,var(--dtsc-surface))}
 .aw-progress,.aw-chart {display:flex;align-items:center;gap:.55rem;font-size:.78rem;font-variant-numeric:tabular-nums}
 .aw progress {height:.55rem;width:100%;min-width:0;max-width:10rem;accent-color:var(--info)}
 .aw .aw-progress {white-space:nowrap;overflow-wrap:normal}
@@ -85,8 +85,8 @@
 .aw-chart progress {max-width:none}
 .aw-panel summary {font-weight:600;padding:.5rem 0}
 @media (hover:hover) {
-  .aw :is(.aw-nav button,.aw-button,.aw-metrics button,.aw-record,.aw-foot button):hover {background:var(--dtsc-info-subtle)}
-  .aw .aw-primary:hover {background:#004a9e}
+  .aw :is(.aw-nav button,.aw-button,.aw-metrics button,.aw-record,.aw-foot button):hover {background:var(--dtsc-info-soft)}
+  .aw .aw-primary:hover {background:var(--dtsc-action-hover)}
 }
 @media (prefers-reduced-motion:no-preference) {
   .aw button {transition:background-color var(--dtsc-motion-fast),box-shadow var(--dtsc-motion-fast)}
@@ -113,7 +113,7 @@
 }
 
 .aw [data-new-request],.aw [data-workspace-primary-action] .aw-primary {
-  color:white;background:#0057b8;
+  color:var(--dtsc-action-text);background:var(--dtsc-action);
 }
 .aw .aw-signals [data-late=true] {color:color-mix(in srgb,var(--dtsc-danger) 88%,var(--ink))}
 .aw progress {appearance:none;border:0;border-radius:1rem;overflow:hidden;background:var(--dtsc-border)}

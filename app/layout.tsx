@@ -53,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f8fb" }, { media: "(prefers-color-scheme: dark)", color: "#06111f" }] };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f9f9f7" }, { media: "(prefers-color-scheme: dark)", color: "#0d0f12" }] };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()]);

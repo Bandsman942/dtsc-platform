@@ -26,8 +26,8 @@ export function label(code: string | null, locale: SupportLocale) {
   return (labels[code || "GENERAL"] ?? labels.GENERAL)[locale === "en" ? 1 : 0];
 }
 export const control =
-  "w-full min-w-0 min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-normal text-dtsc-ink focus-visible:outline-2 focus-visible:outline-cyan-500";
-export const mainAction = "min-h-11 rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] px-4 font-semibold text-white hover:opacity-90";
+  "w-full min-w-0 min-h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-normal text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus";
+export const mainAction = "min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 font-semibold text-dtsc-action-text";
 export function errorCopy(status: number, en: boolean, code?: string) {
   if (code === "RESOLUTION_REQUIRED")
     return en ? "Enter a resolution first." : "Indiquez la résolution avant de terminer.";

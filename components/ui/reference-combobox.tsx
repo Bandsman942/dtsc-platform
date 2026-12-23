@@ -66,7 +66,7 @@ export function ReferenceCombobox({
           }
         }}
         className={cn(
-          "h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60 md:text-sm",
+          "h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm",
           className,
         )}
       >

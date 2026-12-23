@@ -220,7 +220,7 @@ export function FinanceCollaboration({ organizationId, moduleCode, record, local
       </div>
 
       <details className="group min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface shadow-sm">
-        <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dtsc-blue/10 text-dtsc-blue">
             <FolderOpen className="h-5 w-5" />
           </span>
@@ -235,11 +235,11 @@ export function FinanceCollaboration({ organizationId, moduleCode, record, local
             {t("financialDocumentsPrivacy")}
           </div>
           <div data-responsive-actions>
-            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border px-4 py-2 text-center text-sm font-black text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40" href={documentsHref}>
+            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border px-4 py-2 text-center text-sm font-black text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={documentsHref}>
               <FolderOpen className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("viewLinkedDocuments")}</span>
             </Link>
-            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-center text-sm font-black text-dtsc-action-text transition-opacity hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40" href={uploadHref}>
+            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-center text-sm font-black text-dtsc-action-text transition-opacity hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={uploadHref}>
               <FilePlus2 className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("addLinkedDocument")}</span>
             </Link>

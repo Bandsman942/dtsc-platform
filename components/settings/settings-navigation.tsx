@@ -20,7 +20,7 @@ export function SettingsNavigation({section, explicit, locale}:{section:Settings
       <Input type="search" aria-label={copy.search} placeholder={copy.search} maxLength={120} className="min-h-11 pl-9" value={query} onChange={e=>setQuery(e.target.value)}/>
     </div>
     <div className="divide-y divide-dtsc-border lg:divide-y-0">
-      {entries.map(id=>{const Icon=icons[id];return <Link key={id} prefetch={false} href={"/settings?section="+id} aria-current={section===id?"page":undefined} className={"flex min-h-14 min-w-0 items-center gap-3 rounded-md px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 "+(section===id?"bg-dtsc-soft font-semibold text-dtsc-blue":"text-dtsc-ink hover:bg-dtsc-soft")}>
+      {entries.map(id=>{const Icon=icons[id];return <Link key={id} prefetch={false} href={"/settings?section="+id} aria-current={section===id?"page":undefined} className={"flex min-h-14 min-w-0 items-center gap-3 rounded-md px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus "+(section===id?"bg-dtsc-soft font-semibold text-dtsc-blue":"text-dtsc-ink hover:bg-dtsc-soft")}>
         <Icon aria-hidden="true" className={"size-5 shrink-0 "+accents[id]}/>
         <span className="min-w-0 flex-1"><span className="block break-words text-sm">{copy[id]}</span><span className="block break-words text-xs font-normal text-dtsc-muted lg:hidden">{copy[`${id}Hint`]}</span></span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-dtsc-muted lg:hidden"/>

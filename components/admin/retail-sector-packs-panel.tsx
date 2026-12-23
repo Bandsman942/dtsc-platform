@@ -220,7 +220,7 @@ export function RetailSectorPacksPanel({
           </p> : null}
           <label className="block text-sm font-semibold text-dtsc-ink">
             {en ? "Reason (8–500 characters)" : "Motif (8 à 500 caractères)"}
-            <textarea className="mt-1 min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm focus-visible:ring-2 focus-visible:ring-cyan-400"
+            <textarea className="mt-1 min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm focus-visible:ring-2 focus-visible:ring-dtsc-focus"
               value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} disabled={saving}/>
           </label>
           <label className="block text-sm font-semibold text-dtsc-ink">{en ? "Current password" : "Mot de passe actuel"}

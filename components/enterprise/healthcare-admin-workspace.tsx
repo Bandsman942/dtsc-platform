@@ -626,7 +626,7 @@ export function HealthcareAdminWorkspace({
             return <button key={submodule.code} type="button"
               onClick={()=>setActiveModuleCode(submodule.code)}
               aria-label={healthLabel(submodule.code)}
-              className="group flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:-translate-y-0.5 hover:border-cyan-400/70 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 active:translate-y-0">
+              className="group flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:-translate-y-0.5 hover:border-cyan-400/70 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus active:translate-y-0">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 group-hover:bg-cyan-500/20"><Icon className="size-5" aria-hidden/></span>
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-black text-dtsc-ink">{healthLabel(submodule.code)}</span>
                 <span className="mt-0.5 block break-words text-xs leading-5 text-dtsc-muted">{healthDescription(submodule.code)}</span>
@@ -650,7 +650,7 @@ export function HealthcareAdminWorkspace({
           <label className="flex min-w-0 flex-col gap-1 text-[0.65rem] font-bold text-dtsc-muted sm:w-64">
             <span>{inEnglish?"Switch module":"Changer de module"}</span>
             <select value={activeModuleCode} onChange={event=>setActiveModuleCode(event.target.value as HealthcareModuleCode)}
-              className="min-h-10 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500">
+              className="min-h-10 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
               {enabledSubmodules.map(item=><option key={item.code} value={item.code}>{healthLabel(item.code)}</option>)}
             </select>
           </label>

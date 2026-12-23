@@ -63,7 +63,7 @@ export function ConsoleSectionDirectory({
           ? selected.sections.map((section) => {
               const Icon = SECTION_ICONS[section.id as ConsoleSectionId] || ExternalLink;
               return <Link key={section.id} href={section.href} data-console-section-card={section.id}
-                className="group flex min-h-32 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                className="group flex min-h-32 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                 <div className="flex min-w-0 items-start justify-between gap-2">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Icon size={19} aria-hidden="true"/></span>
                   <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-dtsc-muted transition group-hover:translate-x-1"/>
@@ -78,7 +78,7 @@ export function ConsoleSectionDirectory({
               const Icon = GROUP_ICONS[group.id] || Clock3;
               return <Link key={group.id} href={getConsoleSectionHref("overview", { group: group.id })}
                 data-console-domain-card={group.id}
-                className="group flex min-h-36 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                className="group flex min-h-36 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                 <div className="flex items-start justify-between gap-2">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Icon size={20} aria-hidden="true"/></span>
                   <StatusBadge>{group.sections.length} {locale === "en" ? "sections" : "sections"}</StatusBadge>

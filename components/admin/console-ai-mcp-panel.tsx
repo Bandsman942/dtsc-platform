@@ -97,7 +97,7 @@ export function ConsoleAiMcpPanel({
                 : `${server.readEvidence.successfulCalls7d} · ${t("Dernier succès", "Last success")} ${server.readEvidence.latestSuccessAt ? new Date(server.readEvidence.latestSuccessAt).toLocaleString(en ? "en-US" : "fr-FR") : t("date inconnue", "unknown date")}`}
             </p>
             <p className="mt-1 text-[0.7rem] text-dtsc-muted">{t("Cette preuve historique ne certifie ni le compte courant, ni la disponibilité actuelle du fournisseur. La recette E2E reste obligatoire.", "Historical evidence does not certify the current account or current provider availability. Real E2E acceptance is still required.")}</p>
-            {canManage && server.suspended !== null && server.revision !== null ? <button type="button" onClick={() => { setSelected(server.code); setReason(""); setConfirmed(false); setFeedback(""); }} className="mt-4 min-h-11 rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-cyan-500">{server.suspended ? t("Préparer la réactivation", "Prepare resume") : t("Préparer une suspension", "Prepare suspension")}</button> : null}
+            {canManage && server.suspended !== null && server.revision !== null ? <button type="button" onClick={() => { setSelected(server.code); setReason(""); setConfirmed(false); setFeedback(""); }} className="mt-4 min-h-11 rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">{server.suspended ? t("Préparer la réactivation", "Prepare resume") : t("Préparer une suspension", "Prepare suspension")}</button> : null}
           </article>
         ))}
       </div>

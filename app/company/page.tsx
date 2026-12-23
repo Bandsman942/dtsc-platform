@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { readDirectory, roleNames } from "@/lib/account/company-directory";
 import { type Prisma } from "@prisma/client";
 
-const action = "inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-cyan-500";
+const action = "inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-dtsc-focus";
 const field = "min-h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink";
 const views = ["all", "members", "invitations", "action", "active", "relations", "sent", "history", "favorites", "profile", "documents"] as const;
 type Params = Record<string, string | string[] | undefined>;

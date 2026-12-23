@@ -79,7 +79,7 @@ export function RetailPosSectionDirectory({ locale, canManage, capabilities, sim
                 key={item.id}
                 data-retail-pos-card={item.id}
                 href={item.href ?? `${POS_URL}?section=${item.id}`}
-                className="group flex min-h-28 min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-left shadow-[0_6px_24px_rgba(0,23,54,0.045)] transition duration-150 hover:-translate-y-0.5 hover:border-cyan-500/60 hover:bg-dtsc-soft/55 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:translate-y-0"
+                className="group flex min-h-28 min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-left shadow-[0_6px_24px_rgba(0,23,54,0.045)] transition duration-150 hover:-translate-y-0.5 hover:border-cyan-500/60 hover:bg-dtsc-soft/55 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-0"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-cyan-500/10 text-dtsc-blue dark:text-cyan-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export function RetailPosSectionDetail({
   return (
     <div data-retail-pos-detail={section.id} className="min-w-0 max-w-full space-y-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
       <header className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface px-3 py-3 shadow-sm sm:px-5">
-        <Link href={POS_URL} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400" aria-label={t("posNavBack")}>
+        <Link href={POS_URL} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" aria-label={t("posNavBack")}>
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-dtsc-blue dark:text-cyan-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>

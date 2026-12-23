@@ -108,7 +108,7 @@ export default async function HomePage() {
               <Link href={dashboardUrl} className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue">
                 Ouvrir DTSC Platform
               </Link>
-              <Link href={installUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-50 px-4 py-2 font-semibold text-[#003366] transition hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-dtsc-blue dark:bg-cyan-300 dark:text-[#001736] dark:hover:bg-cyan-200">
+              <Link href={installUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-50 px-4 py-2 font-semibold text-[#003366] transition hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-dtsc-focus dark:bg-cyan-300 dark:text-[#001736] dark:hover:bg-cyan-200">
                 <Download className="h-4 w-4" aria-hidden="true" />
                 {lang === "en" ? "Install DTSC app" : "Installer l'application DTSC"}
               </Link>

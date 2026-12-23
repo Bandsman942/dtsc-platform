@@ -42,7 +42,7 @@ export function Favorite({ id, cookie, initial, name }: { id: string; cookie: st
     router.refresh();
   }
   return <button type="button" aria-label={`${en ? "Favorite" : "Favori"} · ${name}`} aria-pressed={active} onClick={toggle}
-    className="inline-grid size-11 shrink-0 place-items-center rounded-full hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-cyan-500">
+    className="inline-grid size-11 shrink-0 place-items-center rounded-full hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-dtsc-focus">
     <Star className={active ? "size-5 fill-amber-400 text-amber-700 dark:text-amber-300" : "size-5 text-dtsc-muted"} />
   </button>;
 }

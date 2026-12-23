@@ -273,7 +273,7 @@ export function EnterpriseFinanceWorkspace({ organizationId, organizationName, d
       ) : null}
 
       {notice ? <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm">{notice}</div> : null}
-      {error ? <div className="flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div> : null}
+      {error ? <div className="flex items-start gap-3 rounded-2xl border border-dtsc-danger/30 bg-destructive/5 p-4 text-sm"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div> : null}
 
       {definition.code !== "FINANCE_OVERVIEW" ? (
         <section className="rounded-3xl border bg-card/70 p-4 sm:p-6">

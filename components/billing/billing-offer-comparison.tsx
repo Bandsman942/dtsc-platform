@@ -37,7 +37,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
       <div role="group" aria-label={t("compare")} className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border border-dtsc-border bg-dtsc-surface p-1">
         {(["PERSONAL", "ORGANIZATION"] as const).map(item => (
           <button key={item} type="button" aria-pressed={audience === item} onClick={() => { setAudience(item); setLeftId(""); setRightId(""); }}
-            className={`min-h-11 min-w-0 break-words rounded-lg border px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 focus-visible:ring-offset-dtsc-surface ${audience === item ? "border-blue-800 bg-blue-800 text-white dark:border-sky-300 dark:bg-sky-300 dark:text-slate-950" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:underline underline-offset-4"}`}>{item === "PERSONAL" ? t("personal") : t("organizationPlans")}</button>
+            className={`min-h-11 min-w-0 break-words rounded-lg border px-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus focus-visible:ring-offset-2 focus-visible:ring-offset-dtsc-surface ${audience === item ? "border-blue-800 bg-blue-800 text-white dark:border-sky-300 dark:bg-sky-300 dark:text-slate-950" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:underline underline-offset-4"}`}>{item === "PERSONAL" ? t("personal") : t("organizationPlans")}</button>
         ))}
       </div>
       {!left ? <p role="status" className="text-sm text-dtsc-muted">{t("noOffers")}</p> : <>
@@ -47,7 +47,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
               <label className="grid min-w-0 gap-1 text-xs text-dtsc-muted">
                 {index === 0 ? t("firstOffer") : t("secondOffer")}
                 <select value={offer.id} onChange={event => index === 0 ? setLeftId(event.target.value) : setRightId(event.target.value)}
-                  className="min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-500">
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                   {available.filter(candidate => index === 0 || candidate.id !== left.id).map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
                 </select>
               </label>
@@ -69,7 +69,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
           ))}
         </dl>
         <p className="text-xs text-dtsc-muted">{t("comparisonNote")}</p>
-        {audience === "PERSONAL" || organizationCheckoutAvailable ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-cyan-500" href={audience === "PERSONAL" ? "#offres-renouvellement-personnel" : "#offres-renouvellement-entreprise"}>{t("viewOfferActions")}</a> : null}
+        {audience === "PERSONAL" || organizationCheckoutAvailable ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={audience === "PERSONAL" ? "#offres-renouvellement-personnel" : "#offres-renouvellement-entreprise"}>{t("viewOfferActions")}</a> : null}
       </>}
     </div>
   );

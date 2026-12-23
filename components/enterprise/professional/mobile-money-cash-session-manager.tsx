@@ -236,7 +236,7 @@ export function MobileMoneyCashSessionManager({
                   const selected = session.id === selectedSessionId;
                   const currency = session.financialAccount.currencyCode;
                   return (
-                    <button key={session.id} type="button" aria-pressed={selected} onClick={() => onSelectSession(session.id)} className={`min-h-24 w-[min(82vw,22rem)] shrink-0 snap-start rounded-2xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:scale-[0.99] ${selected ? "border-cyan-500 bg-cyan-500/10 shadow-sm" : "border-dtsc-border bg-dtsc-page hover:border-cyan-500/50"}`}>
+                    <button key={session.id} type="button" aria-pressed={selected} onClick={() => onSelectSession(session.id)} className={`min-h-24 w-[min(82vw,22rem)] shrink-0 snap-start rounded-2xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.99] ${selected ? "border-cyan-500 bg-cyan-500/10 shadow-sm" : "border-dtsc-border bg-dtsc-page hover:border-cyan-500/50"}`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2"><span className="text-xl font-black text-dtsc-ink">{currency}</span>{selected ? <StatusBadge tone="success">{copy.active}</StatusBadge> : null}</div>
@@ -260,7 +260,7 @@ export function MobileMoneyCashSessionManager({
 
           {cashAccounts.length ? availableAccounts.length ? (
             <details className="rounded-2xl border border-dtsc-border bg-dtsc-surface" open={!openSessions.length}>
-              <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"><span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" aria-hidden="true" />{copy.openAnother}</span></summary>
+              <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" aria-hidden="true" />{copy.openAnother}</span></summary>
               <form onSubmit={openTill} className="grid min-w-0 gap-4 border-t border-dtsc-border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_auto] sm:items-end">
                 <Field label={copy.till}><select name="financialAccountId" required disabled={Boolean(busyAction)} className="min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink"><option value="">—</option>{availableAccounts.map((account) => <option key={account.id} value={account.id}>{account.currencyCode} · {account.name}</option>)}</select></Field>
                 <Field label={copy.openingAmount}><Input name="openingAmount" type="number" min="0" step="0.01" required disabled={Boolean(busyAction)} /></Field>
@@ -341,7 +341,7 @@ function CashCloseCard({ organizationId, moduleCode, session, locale, busyAction
 
   return (
     <details className="rounded-2xl border border-dtsc-border bg-dtsc-surface">
-      <summary className="min-h-11 cursor-pointer list-none p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+      <summary className="min-h-11 cursor-pointer list-none p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0"><p className="break-words font-black text-dtsc-ink">{currency} · {session.financialAccount.name}</p><p className="mt-1 text-xs font-semibold text-dtsc-muted">{copy.expected}: {moneyValue(expected, currency, locale)} · {session._count.movements} {translateRetailWorkspace(locale, "cashSessionMovements")}</p></div>
           <span className="inline-flex items-center gap-2 text-sm font-black text-dtsc-ink"><LockKeyhole className="h-4 w-4" aria-hidden="true" />{copy.close}</span>

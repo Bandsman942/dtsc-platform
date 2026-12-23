@@ -24,7 +24,7 @@ const visuals: Record<DashboardDomain, { Icon: LucideIcon; color: string }> = {
   health: { Icon: Activity, color: "border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300" },
 };
 
-export const dashboardControl = "min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500";
+export const dashboardControl = "min-h-11 min-w-0 max-w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
 
 type Copy = ReturnType<typeof getDashboardCopy>;
 type Filters = { period: DashboardPeriod; start: string; end: string; site: string; department: string; warehouse: string; compare: boolean };
@@ -145,7 +145,7 @@ function WidgetCard({ widget, copy, locale, timezone, scope, query, refresh, wid
           <h3 className="break-words font-semibold text-dtsc-ink">{copy[widget.id]}</h3>
           {!definition.period ? <p className="text-xs text-dtsc-muted">{copy.currentSnapshot}</p> : null}
         </div>
-        <Link href={widget.href} aria-label={copy[widget.id]} className="grid size-11 shrink-0 place-items-center rounded-lg text-dtsc-blue hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-cyan-500">
+        <Link href={widget.href} aria-label={copy[widget.id]} className="grid size-11 shrink-0 place-items-center rounded-lg text-dtsc-blue hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>
@@ -279,7 +279,7 @@ export function AdaptiveDashboard({ scope, locale, timezone, widgets, modules, s
         {visibleApps.map((entry) => {
           const favorite = layout.favorites.includes(entry.code);
           return <div key={entry.code} className="flex min-w-0 items-center gap-1 rounded-xl border border-dtsc-border bg-dtsc-surface p-1 pl-2">
-            <Link href={entry.href} className="min-w-0 flex-1 break-words rounded-lg p-2 hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-cyan-500">
+            <Link href={entry.href} className="min-w-0 flex-1 break-words rounded-lg p-2 hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               <span className="block text-sm font-semibold text-dtsc-ink">{entry.label}</span>
               <span className="text-xs text-dtsc-muted">{entry.navigationGroupLabel}</span>
             </Link>

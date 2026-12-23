@@ -1305,7 +1305,7 @@ function RichAnnouncementContent({ content, onHashtagClick, preview }: { content
         <div className="min-w-0">
           <div data-announcement-excerpt className="min-w-0">
             {excerpt.text && <p className="line-clamp-4 break-words whitespace-normal text-sm leading-6">{excerpt.text}</p>}
-            <div className="flex justify-end"><Link data-announcement-read-more href={preview.detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">{preview.readLabel}</Link></div>
+            <div className="flex justify-end"><Link data-announcement-read-more href={preview.detailHref} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-dtsc-blue underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">{preview.readLabel}</Link></div>
           </div>
           {excerpt.media.length > 0 && (
             <div data-announcement-media-preview className="grid min-w-0 gap-1.5 overflow-hidden rounded-xl" aria-label={preview.locale === "en" ? "Publication media" : "Médias de la publication"}>
@@ -1315,7 +1315,7 @@ function RichAnnouncementContent({ content, onHashtagClick, preview }: { content
                   const tileClass = `relative min-w-0 overflow-hidden rounded-lg bg-dtsc-soft ${wide ? "col-span-full aspect-[4/3] max-h-[420px] sm:aspect-video" : "aspect-square max-h-[220px]"}`;
                   const label = item.alt || (preview.locale === "en" ? `Image ${index + 1} of the publication` : `Image ${index + 1} de la publication`);
                   return item.kind === "image" ? (
-                    <Link key={index} href={preview.detailHref} aria-label={label} className={tileClass + " block focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue"}>
+                    <Link key={index} href={preview.detailHref} aria-label={label} className={tileClass + " block focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus"}>
                       {/* Native image: preserve the authenticated media URL and existing image viewer. */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={item.src} alt={label} loading="lazy" decoding="async" className={"block h-full w-full " + (wide ? "object-contain" : "object-cover")} />
@@ -1327,7 +1327,7 @@ function RichAnnouncementContent({ content, onHashtagClick, preview }: { content
                   );
                 })}
               </div>
-              {excerpt.remainingMedia > 0 && <Link href={preview.detailHref} data-announcement-more-media className="inline-flex min-h-11 items-center justify-center rounded-lg bg-dtsc-soft px-3 text-sm font-bold text-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">+{excerpt.remainingMedia} {preview.locale === "en" ? "more media" : "autres médias"}</Link>}
+              {excerpt.remainingMedia > 0 && <Link href={preview.detailHref} data-announcement-more-media className="inline-flex min-h-11 items-center justify-center rounded-lg bg-dtsc-soft px-3 text-sm font-bold text-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">+{excerpt.remainingMedia} {preview.locale === "en" ? "more media" : "autres médias"}</Link>}
             </div>
           )}
         </div>

@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 export type StatusBadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const toneClasses: Record<StatusBadgeTone, string> = {
-  neutral: "border-dtsc-border bg-dtsc-soft text-dtsc-blue",
-  info: "border-cyan-400/25 bg-cyan-400/10 text-cyan-700 dark:text-cyan-300",
-  success: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  warning: "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-  danger: "border-red-500/25 bg-red-500/10 text-red-700 dark:text-red-300",
+  neutral: "border-dtsc-border bg-dtsc-soft text-dtsc-muted",
+  info: "border-dtsc-info/25 bg-dtsc-info-soft text-dtsc-info",
+  success: "border-dtsc-success/25 bg-dtsc-success-soft text-dtsc-success",
+  warning: "border-dtsc-warning/25 bg-dtsc-warning-soft text-dtsc-warning",
+  danger: "border-dtsc-danger/25 bg-dtsc-danger-soft text-dtsc-danger",
 };
 
 export function StatusBadge({ children, tone = "neutral", className }: { children: ReactNode; tone?: StatusBadgeTone; className?: string }) {

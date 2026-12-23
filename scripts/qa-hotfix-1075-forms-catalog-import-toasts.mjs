@@ -54,6 +54,6 @@ const stock = read("components/enterprise/professional/enterprise-inventory-oper
 assert.ok(stock.includes("notifyToast"));
 assert.ok(!stock.includes("useToastMessage(message)"));
 const toast = read("components/ui/toast-provider.tsx");
-for (const color of ["emerald", "red", "amber", "cyan"]) assert.ok(toast.includes(color));
+for (const role of ["success", "danger", "warning", "info"]) assert.ok(toast.includes(`bg-dtsc-${role}-soft`) && toast.includes(`text-dtsc-${role}`), `each message tone keeps its own colour: ${role}`);
 assert.ok(toast.includes("Math.abs(item.createdAt - existing.createdAt) < 120"));
 console.log("✓ Hotfix #1075: CSV/XLSX parsing, hostile files, enterprise access, onboarding, timezone and toast contract");

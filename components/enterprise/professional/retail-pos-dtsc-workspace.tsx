@@ -665,7 +665,7 @@ function PosOperate({
         <span className="min-w-0 break-words text-xs font-semibold text-dtsc-muted">
           {warehouses.find((warehouse) => warehouse.id === warehouseId)?.site.name || (locale === "fr" ? "Sélectionnez un point de vente" : "Select a store")}
         </span>
-        <Link href="/enterprise-modules/RETAIL_POS?section=my-stores" className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-black text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+        <Link href="/enterprise-modules/RETAIL_POS?section=my-stores" className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs font-black text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           {locale === "fr" ? "Mes boutiques" : "My stores"}
         </Link>
       </div>
@@ -725,7 +725,7 @@ function PosOperate({
                     type="button"
                     disabled={Boolean(busyAction) || !warehouseId || (item.trackInventory && !item.allowNegativeStock && (stock === null || stock <= 0))}
                     onClick={() => addItem(item)}
-                    className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:border-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"
+                    className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:border-cyan-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"
                   >
                     <p className="break-words font-black text-dtsc-ink">{item.name}</p>
                     <p className="mt-1 text-xs font-semibold text-dtsc-muted">{item.sku || item.code} · {moneyValue(item.indicativeSalePrice, item.currency || currency, locale)}</p>
@@ -771,7 +771,7 @@ function PosOperate({
                   </div>
                   {line.inventoryItemId && stockLots.some((lot) => lot.inventoryItemId === line.inventoryItemId) ? (
                     <GuidedField label={locale === "fr" ? "Lot de marchandises" : "Stock batch"} help={locale === "fr" ? "Choisissez le lot du dépôt réellement disponible. Les règles de péremption et FEFO seront revérifiées par le serveur." : "Choose an available batch in this warehouse. Expiry and FEFO rules are rechecked on the server."}>
-                      <select value={line.stockLotId || ""} disabled={stockLotsLoading} onChange={(event) => updateLine(line.catalogItemId, { stockLotId: event.target.value || null })} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400">
+                      <select value={line.stockLotId || ""} disabled={stockLotsLoading} onChange={(event) => updateLine(line.catalogItemId, { stockLotId: event.target.value || null })} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                         <option value="">{locale === "fr" ? "Sélectionner un lot" : "Select a batch"}</option>
                         {stockLots.filter((lot) => lot.inventoryItemId === line.inventoryItemId && Number(lot.quantityAvailable) > 0).map((lot) => <option key={lot.id} value={lot.id}>{lot.lotNumber} · {Number(lot.quantityAvailable)} {locale === "fr" ? "disponibles" : "available"}{lot.expiryDate ? ` · ${locale === "fr" ? "Péremption" : "Expiry"} ${new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", { dateStyle: "short" }).format(new Date(lot.expiryDate))}` : ""}</option>)}
                       </select>
@@ -1119,7 +1119,7 @@ function PosHistory({
             minLength={3}
             maxLength={1000}
             disabled={Boolean(target && busyAction === `reverse-${target.id}`)}
-            className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
           />
         </GuidedField>
       </Dialog>

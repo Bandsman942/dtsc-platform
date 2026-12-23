@@ -39,7 +39,7 @@ export function CollapsibleThread({
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => setOpen((current) => !current)}
-        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-left text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+        className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-left text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
       >
         <span className="flex min-w-0 items-center gap-2">
           <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />

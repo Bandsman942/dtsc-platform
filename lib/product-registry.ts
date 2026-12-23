@@ -19,7 +19,6 @@ export type DtscProductDefinition = {
   description: { fr: string; en: string };
   route: string;
   icon: "globe" | "shield" | "workspace" | "console" | "support" | "docs";
-  accent: string;
   requiresAuthentication: boolean;
   requiresDtscInternal: boolean;
   visible: boolean;
@@ -35,7 +34,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Découverte, confiance et conversion", en: "Discovery, trust and conversion" },
     route: "/",
     icon: "globe",
-    accent: "#0057b8",
     requiresAuthentication: false,
     requiresDtscInternal: false,
     visible: true,
@@ -49,7 +47,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Identité, sécurité et accès", en: "Identity, security and access" },
     route: "/auth/sign-in",
     icon: "shield",
-    accent: "#00a8e8",
     requiresAuthentication: false,
     requiresDtscInternal: false,
     visible: true,
@@ -63,7 +60,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Productivité et travail", en: "Productivity and work" },
     route: "/dashboard",
     icon: "workspace",
-    accent: "#0057b8",
     requiresAuthentication: true,
     requiresDtscInternal: false,
     visible: true,
@@ -77,7 +73,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Gouvernance et pilotage", en: "Governance and oversight" },
     route: "/admin",
     icon: "console",
-    accent: "#4154c8",
     requiresAuthentication: true,
     requiresDtscInternal: true,
     visible: true,
@@ -91,7 +86,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Assistance et résolution", en: "Assistance and resolution" },
     route: "/support",
     icon: "support",
-    accent: "#16875a",
     requiresAuthentication: false,
     requiresDtscInternal: false,
     visible: true,
@@ -105,7 +99,6 @@ export const DTSC_PRODUCT_REGISTRY: readonly DtscProductDefinition[] = [
     description: { fr: "Guides publics et intégrations futures", en: "Public guides and future integrations" },
     route: "/",
     icon: "docs",
-    accent: "#087e9d",
     requiresAuthentication: false,
     requiresDtscInternal: false,
     visible: true,

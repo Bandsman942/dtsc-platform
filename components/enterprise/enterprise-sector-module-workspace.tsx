@@ -61,13 +61,13 @@ function HealthSectorNavigation({moduleCode,enabledModuleCodes,locale,onOpen}:{
   return <nav data-health-sector-nav aria-label={en?"Healthcare navigation":"Navigation des modules Santé"}
     className="sticky top-0 z-20 min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/95 p-2 shadow-sm backdrop-blur-xl sm:p-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Link href="/enterprise-modules" className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink hover:bg-dtsc-page focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500">
+      <Link href="/enterprise-modules" className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink hover:bg-dtsc-page focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
         <span aria-hidden className="mr-1">←</span>{en?"All modules":"Tous les modules"}
       </Link>
       <p className="min-w-0 flex-1 break-words text-sm font-black text-dtsc-ink">{active?(en?active.en:active.fr):moduleCode}</p>
       <button type="button" aria-expanded={expanded} aria-controls={panelId}
         onClick={()=>setExpanded(v=>!v)}
-        className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-black text-white hover:bg-cyan-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500">
+        className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-black text-white hover:bg-cyan-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus">
         {expanded?(en?"Close navigation":"Fermer"):(en?"Change module":"Changer de module")}
         <span aria-hidden className="ml-2">{expanded?"×":"☰"}</span>
       </button>
@@ -77,7 +77,7 @@ function HealthSectorNavigation({moduleCode,enabledModuleCodes,locale,onOpen}:{
         {en?"Find a healthcare module":"Rechercher un module Santé"}
         <input type="search" value={search} onChange={event=>setSearch(event.target.value)}
           aria-label={en?"Find a healthcare module":"Rechercher un module Santé"}
-          className="mt-1 min-h-10 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500"
+          className="mt-1 min-h-10 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus"
           placeholder={en?"Patient, laboratory, billing…":"Patients, laboratoire, facturation…"} />
       </label>
       <div className="mt-2 grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -85,7 +85,7 @@ function HealthSectorNavigation({moduleCode,enabledModuleCodes,locale,onOpen}:{
           aria-current={module.code===moduleCode?"page":undefined}
           disabled={module.code===moduleCode}
           onClick={()=>onOpen(module.code)}
-          className="min-h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-left text-xs font-bold text-dtsc-ink transition hover:border-cyan-400 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-500 disabled:border-cyan-500 disabled:bg-cyan-500/10 disabled:text-cyan-700">
+          className="min-h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-left text-xs font-bold text-dtsc-ink transition hover:border-cyan-400 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus disabled:border-cyan-500 disabled:bg-cyan-500/10 disabled:text-cyan-700">
           <span className="block break-words">{en?module.en:module.fr}</span>
         </button>)}
       </div>

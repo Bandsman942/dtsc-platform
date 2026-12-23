@@ -54,7 +54,7 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
           {data.intelligenceProfiles.map(profile => (
             <li key={profile.code} className="min-w-0 rounded-xl border border-dtsc-border">
               <details className="min-w-0">
-                <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2 font-semibold text-dtsc-ink [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+                <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2 font-semibold text-dtsc-ink [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                   {en ? profile.labelEn : profile.labelFr} · {profile.registeredReadToolCodes.length}/{profile.registeredReadToolCodes.length+profile.unavailableToolCodes.length}
                 </summary>
                 <div className="min-w-0 space-y-2 px-3 pb-3 text-sm [overflow-wrap:anywhere]">

@@ -118,7 +118,7 @@ export function RetailPosCashSessionManager({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => onSelectSession(session.id)}
-                    className={`min-h-24 w-[min(82vw,22rem)] shrink-0 snap-start rounded-2xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:scale-[0.99] ${selected ? "border-cyan-500 bg-cyan-500/10 shadow-sm" : "border-dtsc-border bg-dtsc-page hover:border-cyan-500/50"}`}
+                    className={`min-h-24 w-[min(82vw,22rem)] shrink-0 snap-start rounded-2xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.99] ${selected ? "border-cyan-500 bg-cyan-500/10 shadow-sm" : "border-dtsc-border bg-dtsc-page hover:border-cyan-500/50"}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -145,7 +145,7 @@ export function RetailPosCashSessionManager({
 
         {cashAccounts.length ? availableAccounts.length ? (
           <details className="rounded-2xl border border-dtsc-border bg-dtsc-surface" open={!openSessions.length}>
-            <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+            <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               <span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" aria-hidden="true" />{copy.openAnother}</span>
             </summary>
             <form noValidate onSubmit={openTill} className="grid min-w-0 gap-4 border-t border-dtsc-border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.55fr)_auto] sm:items-end">

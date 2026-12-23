@@ -205,7 +205,7 @@ export function EnterpriseCommonDomainWorkspace({
         </div>
 
         {error ? (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-dtsc-danger/30 bg-destructive/5 p-4 text-sm">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>

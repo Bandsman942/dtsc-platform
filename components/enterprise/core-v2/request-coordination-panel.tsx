@@ -87,7 +87,7 @@ export function RequestCoordinationPanel({ organizationId, requestId, locale, on
         required
         aria-invalid={Boolean(commentError)}
         aria-describedby={commentError ? "request-coordination-comment-error" : undefined}
-        className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm text-dtsc-ink outline-none focus:border-dtsc-blue"
+        className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm text-dtsc-ink outline-none focus:border-dtsc-focus"
       />
       {commentError ? <span id="request-coordination-comment-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{commentError}</span> : null}
     </label> : null}

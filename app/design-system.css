@@ -1,30 +1,49 @@
 :root {
-  --dtsc-brand-primary: #001736;
-  --dtsc-brand-primary-hover: #002b5b;
-  --dtsc-brand-primary-active: #001229;
-  --dtsc-brand-secondary: #0057b8;
-  --dtsc-brand-secondary-hover: #004a9e;
-  --dtsc-brand-accent: #00c2ff;
-  --dtsc-brand-accent-subtle: #e8f7ff;
-  --dtsc-background: #f6f8fb;
+  /* One role, one value. docs/DTSC_FRONTEND_DESIGN_SYSTEM.md lists them, and the QA of #1336 checks their contrast. */
+  --dtsc-page: #f9f9f7;
   --dtsc-surface: #ffffff;
-  --dtsc-surface-elevated: #ffffff;
-  --dtsc-text-primary: #071427;
-  --dtsc-text-secondary: #60708a;
-  --dtsc-border: #dbe4ef;
-  --dtsc-focus: #00a8e8;
+  --dtsc-soft: #efefec;
+  --dtsc-selected: #e3e3e0;
+  --dtsc-border: #e6e6e2;
+  --dtsc-control-border: #c9cac5;
+  --dtsc-ink: #0e1116;
+  --dtsc-muted: #5c6169;
+  --dtsc-blue: #0057b8;
+  --dtsc-navy: #001736;
+  --dtsc-cyan: #00c2ff;
   /* Main action: readable text, and visible against the surface in both themes. */
-  --dtsc-action: #002b5b;
-  --dtsc-action-hover: #001736;
+  --dtsc-action: #001736;
+  --dtsc-action-hover: #002b5b;
   --dtsc-action-text: #ffffff;
-  --dtsc-success: #16875a;
-  --dtsc-success-subtle: #e8f7f0;
-  --dtsc-warning: #a85f00;
-  --dtsc-warning-subtle: #fff4dc;
-  --dtsc-danger: #c43c3c;
-  --dtsc-danger-subtle: #fff0f0;
-  --dtsc-info: #0057b8;
-  --dtsc-info-subtle: #e8f3ff;
+  /* Marks, progress and the initials of a company, which can bring its own colour. Never an action or a status. */
+  --dtsc-accent: var(--dtsc-blue);
+  --dtsc-accent-text: #ffffff;
+  --dtsc-on-accent: #001736;
+  /* The same ring in both themes: at least 3 against white, navy and the dark surfaces. */
+  --dtsc-focus: #2a7ae4;
+  --dtsc-success: #176b3a;
+  --dtsc-success-soft: #e7f3ec;
+  --dtsc-warning: #8a5300;
+  --dtsc-warning-soft: #fbf0dc;
+  --dtsc-danger: #b3261e;
+  --dtsc-danger-soft: #fcebea;
+  --dtsc-danger-fill: #b3261e;
+  --dtsc-info: var(--dtsc-blue);
+  --dtsc-info-soft: #e6effa;
+  --dtsc-surface-elevated: #ffffff;
+  /* Former names, kept as references. */
+  --dtsc-background: var(--dtsc-page);
+  --dtsc-surface-strong: var(--dtsc-surface-elevated);
+  --dtsc-text-primary: var(--dtsc-ink);
+  --dtsc-text-secondary: var(--dtsc-muted);
+  --dtsc-brand-primary: #001736;
+  --dtsc-brand-accent: var(--dtsc-cyan);
+  --dtsc-brand-accent-subtle: #e8f7ff;
+  --dtsc-control-radius: 0.75rem;
+  --dtsc-card-radius: 1rem;
+  --dtsc-shadow-focus: 0 0 0 3px color-mix(in srgb, var(--dtsc-focus) 28%, transparent);
+  --dtsc-shadow-floating: 0 8px 28px rgba(14, 17, 22, 0.14);
+  --dtsc-shadow-sheet: 0 24px 72px rgba(14, 17, 22, 0.24);
   --dtsc-violet: #7c3aed;
   --dtsc-pink: #db2777;
   --dtsc-coral: #f05a47;
@@ -33,8 +52,6 @@
   --dtsc-emerald: #059669;
   --dtsc-public-menu-bg: #06111f;
   --dtsc-public-glass: rgba(255, 255, 255, 0.76);
-  --dtsc-control-radius: 0.75rem;
-  --dtsc-card-radius: 1rem;
   --dtsc-panel-radius: 1.25rem;
   --dtsc-modal-radius: 1.5rem;
   --dtsc-hero-radius: 1.75rem;
@@ -42,42 +59,43 @@
   --dtsc-shadow-sm: 0 1px 2px rgba(0, 23, 54, 0.06);
   --dtsc-shadow-md: 0 12px 32px rgba(0, 43, 91, 0.1);
   --dtsc-shadow-lg: 0 24px 70px rgba(0, 23, 54, 0.16);
-  --dtsc-shadow-focus: 0 0 0 3px rgba(0, 194, 255, 0.24);
-  --dtsc-shadow-floating: 0 28px 90px rgba(0, 23, 54, 0.2);
   --dtsc-motion-fast: 140ms;
   --dtsc-motion-normal: 220ms;
   --dtsc-motion-slow: 360ms;
   --dtsc-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --dtsc-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
-  --dtsc-product-accent: var(--dtsc-brand-secondary);
 }
 
 .dark {
-  --dtsc-action: #4da3ff;
-  --dtsc-action-hover: #77b9ff;
-  --dtsc-action-text: #06111f;
+  --dtsc-page: #0d0f12;
+  --dtsc-surface: #171a1e;
+  --dtsc-soft: #20242a;
+  --dtsc-selected: #2c3138;
+  --dtsc-border: #262b31;
+  --dtsc-control-border: #454c56;
+  --dtsc-ink: #f2f3f5;
+  --dtsc-muted: #a4aab3;
+  --dtsc-blue: #6fb1ff;
+  --dtsc-navy: #071427;
+  --dtsc-cyan: #43d9ff;
+  /* Navy cannot be seen on a dark surface: the action takes the ink of the theme. */
+  --dtsc-action: #f2f3f5;
+  --dtsc-action-hover: #d9dce1;
+  --dtsc-action-text: #0e1116;
+  --dtsc-accent-text: #0e1116;
+  --dtsc-success: #5ccb8a;
+  --dtsc-success-soft: #14291d;
+  --dtsc-warning: #f0b454;
+  --dtsc-warning-soft: #2e2311;
+  --dtsc-danger: #ff9389;
+  --dtsc-danger-soft: #351b19;
+  --dtsc-danger-fill: #b3261e;
+  --dtsc-info-soft: #16263a;
+  --dtsc-surface-elevated: #20242a;
   --dtsc-brand-primary: #edf6ff;
-  --dtsc-brand-primary-hover: #ffffff;
-  --dtsc-brand-primary-active: #d7eaff;
-  --dtsc-brand-secondary: #4da3ff;
-  --dtsc-brand-secondary-hover: #77b9ff;
-  --dtsc-brand-accent: #43d9ff;
-  --dtsc-brand-accent-subtle: #0f2741;
-  --dtsc-background: #06111f;
-  --dtsc-surface: #0b1728;
-  --dtsc-surface-elevated: #101f33;
-  --dtsc-text-primary: #edf6ff;
-  --dtsc-text-secondary: #9fb1c8;
-  --dtsc-border: #203450;
-  --dtsc-focus: #43d9ff;
-  --dtsc-success: #55d49a;
-  --dtsc-success-subtle: #0d2c23;
-  --dtsc-warning: #ffc46b;
-  --dtsc-warning-subtle: #33230d;
-  --dtsc-danger: #ff8c8c;
-  --dtsc-danger-subtle: #351719;
-  --dtsc-info: #77b9ff;
-  --dtsc-info-subtle: #102844;
+  --dtsc-brand-accent-subtle: #16263a;
+  --dtsc-shadow-floating: 0 10px 32px rgba(0, 0, 0, 0.5);
+  --dtsc-shadow-sheet: 0 28px 80px rgba(0, 0, 0, 0.6);
   --dtsc-violet: #a78bfa;
   --dtsc-pink: #f472b6;
   --dtsc-coral: #fb7185;
@@ -89,15 +107,8 @@
   --dtsc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
   --dtsc-shadow-md: 0 14px 38px rgba(0, 0, 0, 0.26);
   --dtsc-shadow-lg: 0 28px 76px rgba(0, 0, 0, 0.34);
-  --dtsc-shadow-focus: 0 0 0 3px rgba(67, 217, 255, 0.22);
-  --dtsc-shadow-floating: 0 30px 96px rgba(0, 0, 0, 0.42);
 }
 
-html[data-dtsc-product="public"] { --dtsc-product-accent: #0057b8; }
-html[data-dtsc-product="account"] { --dtsc-product-accent: #00a8e8; }
-html[data-dtsc-product="app"] { --dtsc-product-accent: #0057b8; }
-html[data-dtsc-product="console"] { --dtsc-product-accent: #4154c8; }
-html[data-dtsc-product="support"] { --dtsc-product-accent: #16875a; }
 
 .dtsc-display {
   font-size: clamp(2.6rem, 7vw, 5.7rem);
@@ -146,10 +157,6 @@ html[data-dtsc-product="support"] { --dtsc-product-accent: #16875a; }
   background: var(--dtsc-surface);
   color: var(--dtsc-text-primary);
   box-shadow: var(--dtsc-shadow-sm);
-}
-
-.dtsc-product-accent {
-  color: var(--dtsc-product-accent);
 }
 
 @keyframes dtsc-gradient-flow {
@@ -300,11 +307,20 @@ html[data-dtsc-product="support"] { --dtsc-product-accent: #16875a; }
 
 .dtsc-text-shimmer {
   color: transparent;
+  color-scheme: only dark;
+  -webkit-text-fill-color: transparent;
   background-image: linear-gradient(105deg, #ffffff 5%, #a5f3fc 28%, #c4b5fd 52%, #f9a8d4 72%, #fde68a 92%);
   background-size: 220% auto;
   background-clip: text;
   -webkit-background-clip: text;
   animation: dtsc-gradient-flow 9s ease infinite;
+}
+
+.dtsc-public-band-light,
+.dtsc-public-band-soft,
+.dtsc-public-band-cyan {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .dtsc-public-band-light {

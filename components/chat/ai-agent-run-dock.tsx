@@ -445,7 +445,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
               <label className="text-xs font-semibold text-dtsc-ink" htmlFor="dtsc-agent-goal">{copy("goal")}</label>
-              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-cyan-500" />
+              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <div className="flex items-center gap-2">
                 <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-xl">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{copy("start")}
@@ -466,7 +466,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           </div>
           {variant==="enterprise"?<div className="min-w-0 space-y-2">
             <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-sm font-semibold text-dtsc-ink">{en?"Business specialist (read only)":"Assistant métier spécialisé (lecture seule)"}
-              <select data-agent-intelligence-profile value={profile} disabled={!canStart||isActive||Boolean(conversationId)} onChange={event=>setProfile(event.target.value as IntelligenceProfileCode|"")} className="min-h-11 min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:outline-2 focus-visible:outline-cyan-500">
+              <select data-agent-intelligence-profile value={profile} disabled={!canStart||isActive||Boolean(conversationId)} onChange={event=>setProfile(event.target.value as IntelligenceProfileCode|"")} className="min-h-11 min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                 <option value="">{conversationId&&!profile?(en?"Existing conversation scope":"Périmètre de la conversation existante"):(en?"General assistant":"Assistant général")}</option>
                 {profiles.map(item=><option key={item.code} value={item.code}>{en?item.labelEn:item.labelFr} ({item.toolCount})</option>)}
               </select>
@@ -476,8 +476,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           </div>:null}
           {!isActive && snapshot?.status !== "READY_TO_RESUME" ? (
              <div className="flex flex-wrap gap-2" data-responsive-actions aria-label={en ? "Suggested agent goals" : "Objectifs suggérés pour l’agent"}>
-               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-cyan-500">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
-               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-cyan-500">{en ? "Manage connections" : "Gérer les connexions"}</a>
+               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
+               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Manage connections" : "Gérer les connexions"}</a>
              </div>
            ) : null}
 

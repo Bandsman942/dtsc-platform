@@ -1,3 +1,11 @@
+## Socle du nouveau design · #1336
+
+- [ ] En clair puis en sombre, sur téléphone et ordinateur : Tableau de bord, Stock, Finance, RH, Messagerie, Calendrier, Administration. Fond neutre, textes lisibles, bouton principal visible, badges distincts.
+- [ ] Clavier : parcourir un formulaire et un menu avec Tab. Un anneau bleu suit toujours le focus, y compris sur l’accueil public et dans un appel.
+- [ ] Entreprise avec une couleur personnalisée : initiales lisibles, boutons d’administration en bleu marine.
+- [ ] Site public, connexion et Support : identité DTSC conservée, en français et en anglais.
+- [ ] Application installée : barre du navigateur et écran de démarrage accordés au thème.
+
 ## Menus d’actions · #1331
 
 - [ ] Administration entreprise, Modules : ouvrir deux menus « … » de suite, un seul reste ouvert. Échap et un clic dehors le ferment.

@@ -86,7 +86,7 @@ export function TimeZoneCombobox({ name, defaultValue = "Africa/Kinshasa", local
         onKeyDown={onKeyDown}
         disabled={disabled}
         placeholder={locale === "en" ? "Search IANA time zones…" : "Rechercher parmi les fuseaux IANA…"}
-        className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface py-2 pl-9 pr-9 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60"
+        className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface py-2 pl-9 pr-9 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60"
       />
       <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 h-4 w-4 text-dtsc-muted" />
     </div>

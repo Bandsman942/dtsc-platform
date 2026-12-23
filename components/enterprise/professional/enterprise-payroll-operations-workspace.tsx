@@ -295,7 +295,7 @@ export function EnterprisePayrollOperationsWorkspace({ organizationId, organizat
       primaryAction={runs.canManage ? <div data-responsive-actions><Button variant="outline" onClick={() => { setError(""); setPeriodOpen(true); }}><Plus className="h-4 w-4" />{t("payroll.newPeriod")}</Button><Button onClick={() => { setError(""); setPrepareOpen(true); }}><FileText className="h-4 w-4" />{t("payroll.prepareRun")}</Button></div> : undefined}
     />
     <div className="flex min-w-0 justify-end">
-      <Link href="/enterprise-modules/my-hr" className="inline-flex min-h-10 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-bold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+      <Link href="/enterprise-modules/my-hr" className="inline-flex min-h-10 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-bold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
         {locale === "en" ? "My HR space · private payslips" : "Mon espace RH · bulletins privés"}
       </Link>
     </div>

@@ -471,7 +471,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
               ["TO_DUE", t("notDue")], ["D1_30", "1–30"], ["D31_60", "31–60"], ["D61_90", "61–90"], ["D90_PLUS", t("over90Days")],
             ].map(([id, label]) => <button type="button" key={id} aria-pressed={ageBucket === id}
               onClick={() => { setAgeBucket(id); setPage(1); }}
-              className={`rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${ageBucket === id ? "border-sky-500 bg-sky-500/10" : "border-dtsc-border hover:border-sky-500/60"}`}>
+              className={`rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus ${ageBucket === id ? "border-sky-500 bg-sky-500/10" : "border-dtsc-border hover:border-sky-500/60"}`}>
               <span className="block text-xs font-black uppercase text-dtsc-muted">{label}</span>
               <span className="mt-2 block text-2xl font-black text-dtsc-ink">{id ? summary?.ageing?.[id as keyof NonNullable<typeof summary.ageing>] || 0 : summary?.openCount || 0}</span>
               <span className="mt-1 block text-xs text-dtsc-muted">{t("records")}</span>
@@ -618,7 +618,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
           {detail.retailOrigin.returnRequestId ? <p className="text-sm text-dtsc-ink">
             {t("retailCreditReturnStatus")}: <strong>{t(retailReturnStatusKey(detail.retailOrigin.returnStatus))}</strong>
           </p> : <p role="alert" className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t("retailCreditUnlinked")}</p>}
-          <a className="inline-flex min-h-11 items-center rounded-lg border border-cyan-500/40 px-3 text-sm font-bold text-dtsc-blue underline focus-visible:ring-2 focus-visible:ring-cyan-500"
+          <a className="inline-flex min-h-11 items-center rounded-lg border border-cyan-500/40 px-3 text-sm font-bold text-dtsc-blue underline focus-visible:ring-2 focus-visible:ring-dtsc-focus"
             href={`/enterprise-modules/RETAIL_POS?section=invoices&siteId=${encodeURIComponent(detail.retailOrigin.siteId)}&q=${encodeURIComponent(detail.retailOrigin.invoiceNumber)}&returnInvoiceId=${encodeURIComponent(detail.retailOrigin.invoiceId)}`}>
             {t("retailCreditOriginAction")}
           </a>

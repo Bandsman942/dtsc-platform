@@ -18,27 +18,27 @@ type ToastItem = Required<Pick<ToastPayload, "description" | "tone">> & {
 const toneConfig: Record<ToastTone, { icon: LucideIcon; className: string; iconClassName: string; titleClassName: string }> = {
   success: {
     icon: CheckCircle2,
-    className: "border-emerald-400 bg-emerald-50/95 dark:border-emerald-600 dark:bg-emerald-950/95",
-    iconClassName: "bg-emerald-200 text-emerald-800 dark:bg-emerald-800 dark:text-emerald-100",
-    titleClassName: "text-emerald-900 dark:text-emerald-100",
+    className: "border-dtsc-success/40 bg-dtsc-success-soft",
+    iconClassName: "bg-dtsc-surface text-dtsc-success",
+    titleClassName: "text-dtsc-success",
   },
   error: {
     icon: XCircle,
-    className: "border-red-400 bg-red-50/95 dark:border-red-600 dark:bg-red-950/95",
-    iconClassName: "bg-red-200 text-red-800 dark:bg-red-800 dark:text-red-100",
-    titleClassName: "text-red-900 dark:text-red-100",
+    className: "border-dtsc-danger/40 bg-dtsc-danger-soft",
+    iconClassName: "bg-dtsc-surface text-dtsc-danger",
+    titleClassName: "text-dtsc-danger",
   },
   warning: {
     icon: AlertTriangle,
-    className: "border-amber-400 bg-amber-50/95 dark:border-amber-600 dark:bg-amber-950/95",
-    iconClassName: "bg-amber-200 text-amber-800 dark:bg-amber-800 dark:text-amber-100",
-    titleClassName: "text-amber-900 dark:text-amber-100",
+    className: "border-dtsc-warning/40 bg-dtsc-warning-soft",
+    iconClassName: "bg-dtsc-surface text-dtsc-warning",
+    titleClassName: "text-dtsc-warning",
   },
   info: {
     icon: Info,
-    className: "border-cyan-400 bg-cyan-50/95 dark:border-cyan-600 dark:bg-cyan-950/95",
-    iconClassName: "bg-cyan-200 text-cyan-800 dark:bg-cyan-800 dark:text-cyan-100",
-    titleClassName: "text-cyan-900 dark:text-cyan-100",
+    className: "border-dtsc-info/40 bg-dtsc-info-soft",
+    iconClassName: "bg-dtsc-surface text-dtsc-info",
+    titleClassName: "text-dtsc-info",
   },
 };
 
@@ -134,7 +134,7 @@ export function ToastProvider() {
             key={toast.id}
             role={toast.tone === "error" ? "alert" : "status"}
             className={cn(
-              "w-full max-w-[min(100%,24rem)] animate-dtsc-toast-in rounded-2xl border px-4 py-3 shadow-[0_22px_70px_rgba(0,23,54,0.28)] backdrop-blur-2xl",
+              "w-full max-w-[min(100%,24rem)] animate-dtsc-toast-in rounded-2xl border px-4 py-3 shadow-floating",
               config.className,
             )}
           >
@@ -144,12 +144,12 @@ export function ToastProvider() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className={cn("break-words text-sm font-black", config.titleClassName)}>{toast.title || copy[toast.tone]}</p>
-                <p className="mt-1 break-words text-sm font-semibold leading-6 text-slate-800 dark:text-slate-100">{toast.description}</p>
+                <p className="mt-1 break-words text-sm font-semibold leading-6 text-dtsc-ink">{toast.description}</p>
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded-xl text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 active:bg-dtsc-soft"
+                className="pointer-events-auto grid size-8 shrink-0 place-items-center rounded-xl text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:bg-dtsc-soft"
                 aria-label={copy.close}
                 title={copy.close}
               >

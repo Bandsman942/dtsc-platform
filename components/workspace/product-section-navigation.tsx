@@ -145,7 +145,7 @@ export function ProductSectionNavigation({
     <div className={cn("dtsc-product-section-navigation min-w-0", className)}>
       {compactDesktop ? (
         <details className="hidden min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/60 lg:block">
-          <summary className="flex min-h-11 cursor-pointer list-item px-4 py-3 text-sm font-bold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60">
+          <summary className="flex min-h-11 cursor-pointer list-item px-4 py-3 text-sm font-bold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             {desktopDisclosureLabel || title}
           </summary>
           <div className="min-w-0 p-3 pt-0">{desktopNavigation}</div>
@@ -169,7 +169,7 @@ export function ProductSectionNavigation({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dtsc-border bg-dtsc-page text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-dtsc-border bg-dtsc-page text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
                 aria-label={mobileCloseButtonLabel || `Fermer les sections ${productLabel}`}
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -213,7 +213,7 @@ function ProductSectionLink({
       onClick={onSelect}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group flex min-w-0 items-center gap-3 rounded-2xl border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300",
+        "group flex min-w-0 items-center gap-3 rounded-2xl border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus",
         mobile ? "min-h-[5.25rem]" : "min-h-[6.5rem]",
         active
           ? "border-cyan-300 bg-[#002b5b] text-white shadow-[0_14px_34px_rgba(0,43,91,0.16)]"

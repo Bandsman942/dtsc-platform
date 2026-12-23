@@ -43,6 +43,7 @@ import { getVisibleNotificationWhereForSession } from "@/lib/notification-access
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getVisiblePromotionalBannersForUser } from "@/lib/promotional-banners";
+import { readableTextOn } from "@/lib/readable-text";
 
 function brandingColor(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -177,7 +178,7 @@ export async function AppShell({
     : null;
   const primaryColor = organizationContext ? brandingColor(activeOrganization?.brandingJson) : null;
   const enterpriseBrandStyle = primaryColor
-    ? ({ "--dtsc-product-accent": primaryColor } as CSSProperties)
+    ? ({ "--dtsc-accent": primaryColor, "--dtsc-accent-text": readableTextOn(primaryColor) } as CSSProperties)
     : undefined;
   const enterpriseContext =
     organizationContext && activeOrganizationId
@@ -227,7 +228,7 @@ export async function AppShell({
         <DesktopSidebarFrame userId={user.id} productKey={currentHostType} preferCollapsed={desktopWorkspaceMode === "conversation"} workspaceMode={desktopWorkspaceMode}>
         <aside id="dtsc-desktop-sidebar" aria-label={user.locale === "en" ? "DTSC main navigation" : "Navigation principale DTSC"} className="dtsc-desktop-sidebar fixed inset-y-0 left-0 hidden min-w-0 flex-col overflow-hidden border-r border-dtsc-border bg-dtsc-surface px-5 py-6 shadow-[0_18px_60px_rgba(0,23,54,0.08)] lg:flex">
           <div className="dtsc-sidebar-expanded-only"><DtscLogo href={getDashboardUrl()} /></div>
-          <Link href={getDashboardUrl()} aria-label={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} title={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} className="dtsc-sidebar-collapsed-only mb-3 min-h-11 items-center justify-center rounded-xl text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+          <Link href={getDashboardUrl()} aria-label={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} title={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} className="dtsc-sidebar-collapsed-only mb-3 min-h-11 items-center justify-center rounded-xl text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             <Image src="/dtsc-logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl object-cover" />
           </Link>
           <div className="dtsc-sidebar-expanded-only mt-3 inline-flex w-fit items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-200">
@@ -235,7 +236,7 @@ export async function AppShell({
           </div>
           {organizationContext && activeOrganization ? (
             <div className="dtsc-sidebar-expanded-only mt-3 flex items-center gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-              {activeOrganizationLogoUrl ? <Image src={activeOrganizationLogoUrl} alt="" width={40} height={40} unoptimized className="h-10 w-10 rounded-xl bg-white object-contain p-1" /> : <div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--dtsc-product-accent)] text-xs font-black text-white">{initials(activeOrganization.name)}</div>}
+              {activeOrganizationLogoUrl ? <Image src={activeOrganizationLogoUrl} alt="" width={40} height={40} unoptimized className="h-10 w-10 rounded-xl bg-white object-contain p-1" /> : <div className="grid h-10 w-10 place-items-center rounded-xl bg-dtsc-accent text-xs font-black text-dtsc-accent-text">{initials(activeOrganization.name)}</div>}
               <div className="min-w-0"><p className="truncate text-sm font-black text-dtsc-ink">{activeOrganization.name}</p><p className="mt-0.5 text-[11px] font-bold text-dtsc-muted">{user.locale === "en" ? "Company workspace" : "Espace entreprise"}</p></div>
             </div>
           ) : null}
@@ -245,7 +246,7 @@ export async function AppShell({
             href="/chat"
             title={copy.dashboard.newChat}
             aria-label={copy.dashboard.newChat}
-            className="dtsc-sidebar-new-chat mt-8 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#001736] px-4 py-3 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(0,43,91,0.12)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:translate-y-px"
+            className="dtsc-sidebar-new-chat mt-8 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#001736] px-4 py-3 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(0,43,91,0.12)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px"
           >
             <Sparkles className="h-4 w-4 text-cyan-300" />
             <span className="dtsc-sidebar-optional-text">{copy.dashboard.newChat}</span>

@@ -193,8 +193,8 @@ export const ProfessionalNoteRichEditor = forwardRef<ProfessionalNoteEditorHandl
       }
     }
 
-    const iconButtonClass = "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-dtsc-border bg-dtsc-page text-dtsc-ink transition hover:border-cyan-400 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300";
-    const selectClass = "h-10 shrink-0 rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-xs font-black text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300";
+    const iconButtonClass = "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-dtsc-border bg-dtsc-page text-dtsc-ink transition hover:border-cyan-400 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
+    const selectClass = "h-10 shrink-0 rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-xs font-black text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
 
     return (
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface", className)}>

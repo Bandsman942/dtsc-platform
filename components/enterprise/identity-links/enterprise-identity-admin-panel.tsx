@@ -217,7 +217,7 @@ export function EnterpriseIdentityAdminPanel({
         title={locale === "en" ? "Identities and consents" : "Identités et consentements"}
         description={tr("La base globale des utilisateurs DTSC n’est jamais exposée.", "The global DTSC user database is never exposed.")}
         count={`${pagination.total} ${tr("résultats", "results")}`}
-        primaryAction={<a href="#identity-invite" aria-label={tr("Inviter une personne", "Invite a person")} title={tr("Inviter une personne", "Invite a person")} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text focus-visible:ring-2 focus-visible:ring-cyan-400"><UserPlus className="h-5 w-5" aria-hidden="true"/></a>}
+        primaryAction={<a href="#identity-invite" aria-label={tr("Inviter une personne", "Invite a person")} title={tr("Inviter une personne", "Invite a person")} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text focus-visible:ring-2 focus-visible:ring-dtsc-focus"><UserPlus className="h-5 w-5" aria-hidden="true"/></a>}
       />
 
       {error ? (

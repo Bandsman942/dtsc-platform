@@ -191,7 +191,7 @@ export default async function PublicationPage({ params, searchParams }: Params) 
               <div className="mt-5 divide-y divide-dtsc-border">
                 {relatedPublications.map((item) => (
                   <Link key={item.id} href={"/ressources/" + item.slug}
-                    className="group block min-w-0 py-5 focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+                    className="group block min-w-0 py-5 focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                     <h3 className="break-words text-lg font-semibold text-dtsc-ink group-hover:text-dtsc-blue">{item.title}</h3>
                     <p className="mt-2 line-clamp-2 text-sm leading-6 text-dtsc-muted">{item.excerpt}</p>
                     <span className="mt-3 inline-block text-sm font-medium text-dtsc-blue">{articleCopy.read} →</span>

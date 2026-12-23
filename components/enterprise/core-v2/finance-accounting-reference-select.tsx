@@ -126,8 +126,8 @@ export function FinanceAccountingReferenceSelect({
 
   const options = useMemo(() => !selected || items.some((item) => item.id === selected.id) ? items : [selected, ...items], [items, selected]);
   const selectClass = compact
-    ? "h-9 w-full min-w-[10rem] max-w-full truncate rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-xs text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60"
-    : "h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60 md:text-sm";
+    ? "h-9 w-full min-w-[10rem] max-w-full truncate rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-xs text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60"
+    : "h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm";
 
   return <div className={compact ? "grid min-w-0 gap-1" : "grid min-w-0 gap-2"}>
     <Input

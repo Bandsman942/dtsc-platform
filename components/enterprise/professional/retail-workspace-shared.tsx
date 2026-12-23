@@ -557,7 +557,7 @@ export function RetailErpLinks({ moduleCode, locale }: { moduleCode: RetailOpera
       ];
   return (
     <details className="rounded-2xl border border-dtsc-border bg-dtsc-surface">
-      <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+      <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-black text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
         {retailText(locale, "continueInErp")}
       </summary>
       <div className="flex min-w-0 gap-2 overflow-x-auto border-t border-dtsc-border p-3 [touch-action:pan-x]">

@@ -44,7 +44,7 @@ export function ConsoleAiOverview({ data, locale, days }: { data: ConsoleAiDatas
               key={period}
               href={getConsoleSectionHref("ai-control-center", { period })}
               aria-current={days === period ? "page" : undefined}
-              className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${days === period ? "border-cyan-500 bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400"}`}
+              className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus ${days === period ? "border-cyan-500 bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400"}`}
             >{period === 1 ? "24 h" : `${period} j`}</Link>
           ))}
         </div>

@@ -25,7 +25,7 @@ export function ConsoleServerPagination({
   const navLink = (target: number, label: string, enabled: boolean, current = false) => (
     <Link key={label} href={href(target)} aria-disabled={!enabled} tabIndex={enabled ? 0 : -1}
       aria-current={current ? "page" : undefined}
-      className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-xl border px-2.5 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${current ? "border-cyan-500 bg-cyan-500/10 text-dtsc-blue" : enabled ? "border-dtsc-border text-dtsc-blue hover:border-cyan-400 hover:bg-dtsc-soft" : "pointer-events-none border-dtsc-border/50 text-dtsc-muted/50"}`}>
+      className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-xl border px-2.5 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${current ? "border-cyan-500 bg-cyan-500/10 text-dtsc-blue" : enabled ? "border-dtsc-border text-dtsc-blue hover:border-cyan-400 hover:bg-dtsc-soft" : "pointer-events-none border-dtsc-border/50 text-dtsc-muted/50"}`}>
       {label}
     </Link>
   );

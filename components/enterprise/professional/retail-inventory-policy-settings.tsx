@@ -76,7 +76,7 @@ export function RetailInventoryPolicySettings({ organizationId, locale }: { orga
         <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
           <label className="min-w-0 text-sm font-semibold text-dtsc-ink">
             {copy.expiryMode}
-            <select value={policy.expiryMode} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, expiryMode: event.target.value as Policy["expiryMode"] } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400">
+            <select value={policy.expiryMode} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, expiryMode: event.target.value as Policy["expiryMode"] } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               <option value="ALLOW">{copy.allow}</option>
               <option value="WARN">{copy.warn}</option>
               <option value="BLOCK">{copy.block}</option>
@@ -85,7 +85,7 @@ export function RetailInventoryPolicySettings({ organizationId, locale }: { orga
           </label>
           <label className="min-w-0 text-sm font-semibold text-dtsc-ink">
             {copy.warningDays}
-            <input type="number" min={1} max={365} step={1} value={policy.warningDays} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, warningDays: Number(event.target.value) } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400" />
+            <input type="number" min={1} max={365} step={1} value={policy.warningDays} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, warningDays: Number(event.target.value) } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
             <span className="mt-1 block text-xs font-normal leading-5 text-dtsc-muted">{copy.warningHelp}</span>
           </label>
           <label className="flex min-w-0 items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-3 sm:col-span-2">
@@ -94,7 +94,7 @@ export function RetailInventoryPolicySettings({ organizationId, locale }: { orga
           </label>
           <label className="min-w-0 text-sm font-semibold text-dtsc-ink sm:col-span-2">
             {copy.transferReception}
-            <select value={policy.transferReception} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, transferReception: event.target.value as Policy["transferReception"] } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400">
+            <select value={policy.transferReception} disabled={!state?.canManage || saving} onChange={(event) => setPolicy((current) => current ? { ...current, transferReception: event.target.value as Policy["transferReception"] } : current)} className="mt-1 block min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               <option value="IMMEDIATE">{copy.transferImmediate}</option>
               <option value="CONFIRMED">{copy.transferConfirmed}</option>
             </select>

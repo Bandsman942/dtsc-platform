@@ -63,7 +63,7 @@ export function AccountingCompactTable<T>({
                 } : undefined}
                 className={cn(
                   "border-b border-dtsc-border/70 last:border-0 odd:bg-transparent even:bg-dtsc-soft/20",
-                  clickable && "cursor-pointer outline-none transition hover:bg-cyan-500/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400",
+                  clickable && "cursor-pointer outline-none transition hover:bg-cyan-500/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus",
                 )}
               >
                 {columns.map((column) => (

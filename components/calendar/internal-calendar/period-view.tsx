@@ -193,7 +193,7 @@ export function CalendarPeriodView({ scope, revision, query, selectedId, locale,
                 </Button>
                 <div className="space-y-1.5">
                   {(grid ? events.slice(0, 3) : events).map(event => (
-                    <button type="button" key={event.id} aria-pressed={selectedId === event.id} onClick={() => onSelect(event)} className={cn("block min-h-11 w-full min-w-0 rounded-md border-l-2 border-dtsc-blue bg-dtsc-blue/5 px-2 py-1.5 text-left text-xs text-dtsc-ink transition-colors hover:bg-dtsc-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none", event.status === "Annulé" && "border-dtsc-border bg-dtsc-page", selectedId === event.id && "ring-2 ring-dtsc-blue")}>
+                    <button type="button" key={event.id} aria-pressed={selectedId === event.id} onClick={() => onSelect(event)} className={cn("block min-h-11 w-full min-w-0 rounded-md border-l-2 border-dtsc-blue bg-dtsc-blue/5 px-2 py-1.5 text-left text-xs text-dtsc-ink transition-colors hover:bg-dtsc-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus motion-reduce:transition-none", event.status === "Annulé" && "border-dtsc-border bg-dtsc-page", selectedId === event.id && "ring-2 ring-dtsc-blue")}>
                       <span className="block break-words font-semibold">{event.title}</span>
                       <span className="block break-words text-dtsc-muted">{formatCalendarTime(event.startDateTime, locale, zone)} · {eventTypeLabel(event.eventType, locale)} · {eventStatusLabel(event.status, locale)}</span>
                     </button>

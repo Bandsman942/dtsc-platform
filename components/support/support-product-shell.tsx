@@ -48,7 +48,7 @@ export function SupportProductShell({
             ) : (
               <Link
                 href={getSignInUrl("/support")}
-                className="rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] px-4 py-2 text-sm font-semibold text-white transition"
+                className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text transition"
               >
                 {locale === "en" ? "Sign in" : "Se connecter"}
               </Link>

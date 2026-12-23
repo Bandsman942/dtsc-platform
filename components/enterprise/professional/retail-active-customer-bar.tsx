@@ -320,7 +320,7 @@ export function RetailActiveCustomerBar({ organizationId, compact = false }: { o
               </div>
 
               <details className="group min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-bold text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-bold text-dtsc-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                   <span>{copy.benefits}</span>
                   <span className="text-xs font-medium text-muted-foreground group-open:hidden">{language === "en" ? "View" : "Voir"}</span>
                   <span className="hidden text-xs font-medium text-muted-foreground group-open:inline">{language === "en" ? "Hide" : "Masquer"}</span>
@@ -391,13 +391,13 @@ export function RetailActiveCustomerBar({ organizationId, compact = false }: { o
 
         <div className="w-full min-w-0 lg:max-w-md">
           <div data-responsive-actions className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} aria-label={copy.search} className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink outline-none placeholder:text-dtsc-muted focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" autoComplete="off" type="search" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} aria-label={copy.search} className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink outline-none placeholder:text-dtsc-muted focus:border-dtsc-focus focus:ring-2 focus:ring-dtsc-focus" autoComplete="off" type="search" />
             {capabilities.canCreateCustomers ? <Button type="button" onClick={() => setShowCreate((value) => !value)} variant="outline" className="w-full rounded-xl sm:w-auto"><Plus className="h-4 w-4 shrink-0" />{copy.create}</Button> : null}
           </div>
           {search.trim().length >= 2 ? (
             <div className="mt-2 max-h-64 min-w-0 overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-1 shadow-lg">
               {searching ? <p className="p-3 text-sm text-muted-foreground">…</p> : results.length ? results.map((customer) => (
-                <button key={customer.id} type="button" onClick={() => void select(customer)} className="block min-w-0 w-full rounded-lg px-3 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                <button key={customer.id} type="button" onClick={() => void select(customer)} className="block min-w-0 w-full rounded-lg px-3 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                   <span className="block break-words text-sm font-bold text-dtsc-ink">{customer.displayName || customer.legalName}</span>
                   <span className="block break-words text-xs text-dtsc-muted">{[customer.retailProfile?.customerNumber || customer.code, customer.primaryPhone, customer.primaryEmail].filter(Boolean).join(" · ")}</span>
                 </button>

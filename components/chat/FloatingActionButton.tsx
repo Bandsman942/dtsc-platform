@@ -40,7 +40,7 @@ export function FloatingActionButton({
       title={label}
       data-floating-action-level="module-primary"
       className={cn(
-        "inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#002b5b] text-white shadow-[0_18px_45px_rgba(0,43,91,0.28)] transition hover:-translate-y-0.5 hover:bg-[#001736] focus:outline-none focus:ring-2 focus:ring-cyan-300",
+        "inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#002b5b] text-white shadow-[0_18px_45px_rgba(0,43,91,0.28)] transition hover:-translate-y-0.5 hover:bg-[#001736] focus:outline-none focus:ring-2 focus:ring-dtsc-focus",
         embedded ? "static" : "hidden lg:absolute lg:bottom-5 lg:right-5 lg:inline-flex",
         className,
       )}

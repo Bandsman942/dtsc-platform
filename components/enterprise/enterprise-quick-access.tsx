@@ -117,7 +117,7 @@ export function EnterpriseQuickAccess({
         </div>
         <span className="text-xs text-dtsc-muted">{english ? "Authorized modules only" : "Modules autorisés uniquement"}</span>
       </div>
-      <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 focus-within:ring-2 focus-within:ring-cyan-400">
+      <label className="mt-3 flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 focus-within:ring-2 focus-within:ring-dtsc-focus">
         <Search className="h-4 w-4 shrink-0 text-dtsc-muted" aria-hidden="true" />
         <span className="sr-only">{english ? "Find an ERP module" : "Rechercher un module ERP"}</span>
         <input ref={searchInputRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={english ? "Find a module..." : "Rechercher un module..."} className="min-h-11 w-full min-w-0 bg-transparent text-base text-dtsc-ink outline-none placeholder:text-dtsc-muted sm:text-sm" />
@@ -128,11 +128,11 @@ export function EnterpriseQuickAccess({
           const isRecent = shortcuts.recent.includes(module.code);
           return (
             <div key={module.code} className="flex min-w-0 items-center rounded-xl border border-dtsc-border bg-dtsc-page/60 transition hover:border-cyan-400/40">
-              <Link href={module.href} onClick={() => visit(module.code)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-sm font-semibold text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+              <Link href={module.href} onClick={() => visit(module.code)} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-sm font-semibold text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                 {isRecent ? <Clock3 className="h-4 w-4 shrink-0 text-dtsc-muted" aria-hidden="true" /> : <Zap className="h-4 w-4 shrink-0 text-cyan-600" aria-hidden="true" />}
                 <span className="min-w-0 break-words">{module.label}</span>
               </Link>
-              <button type="button" onClick={() => toggleFavorite(module.code)} aria-pressed={isFavorite} aria-label={english ? `${isFavorite ? "Remove" : "Add"} ${module.label} ${isFavorite ? "from" : "to"} favorites` : `${isFavorite ? "Retirer" : "Ajouter"} ${module.label} ${isFavorite ? "des" : "aux"} favoris`} className="mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:bg-dtsc-soft">
+              <button type="button" onClick={() => toggleFavorite(module.code)} aria-pressed={isFavorite} aria-label={english ? `${isFavorite ? "Remove" : "Add"} ${module.label} ${isFavorite ? "from" : "to"} favorites` : `${isFavorite ? "Retirer" : "Ajouter"} ${module.label} ${isFavorite ? "des" : "aux"} favoris`} className="mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:bg-dtsc-soft">
                 <Star className={isFavorite ? "h-4 w-4 fill-amber-400 text-amber-500" : "h-4 w-4"} aria-hidden="true" />
               </button>
             </div>

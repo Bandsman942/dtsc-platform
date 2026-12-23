@@ -244,7 +244,7 @@ export function EnterpriseAdministrationAuditPanel(props: Props) {
             <h3 id="enterprise-audit-export-title" className="font-black text-dtsc-ink">{tx(locale, "Exporter l’historique", "Export history")}</h3>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-dtsc-muted">{tx(locale, "Les petits exports sont téléchargés immédiatement. Les exports volumineux sont générés de façon sécurisée en arrière-plan et restent privés pendant une durée limitée.", "Small exports download immediately. Large exports are generated securely as a durable job and remain private for a limited time.")}</p>
           </div>
-          <button type="button" onClick={() => void requestExport()} disabled={busy || approvalLoading || !approvalInfo || Boolean(job && ["QUEUED", "PROCESSING"].includes(job.status))} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--dtsc-product-accent)] px-4 text-sm font-black text-white disabled:cursor-wait disabled:opacity-60">
+          <button type="button" onClick={() => void requestExport()} disabled={busy || approvalLoading || !approvalInfo || Boolean(job && ["QUEUED", "PROCESSING"].includes(job.status))} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-sm font-black text-dtsc-action-text disabled:cursor-wait disabled:opacity-60">
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
             {tx(locale, "Préparer l’export", "Prepare export")}
           </button>
