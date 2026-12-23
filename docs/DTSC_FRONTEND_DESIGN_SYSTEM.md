@@ -20,7 +20,7 @@ Un sujet a un seul document. Les autres y renvoient sans recopier de valeur.
 
 En cas d'écart, ce document prévaut pour le visuel. Les notes de version, les hotfix et les recettes manuelles décrivent leur date : elles ne sont pas des règles.
 
-## Couleurs
+## Tokens sémantiques
 
 Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d'écran. Une classe écrite à la main dans la feuille de styles n'en produit aucune, sans erreur visible.
 
@@ -54,7 +54,7 @@ Sur un fond clair fixe ou un fond ambre teinté, le texte prend la teinte 800. S
 
 Les conteneurs et sous-sections utilisent d'abord les surfaces et traits DTSC neutres avec titres et icônes bleu de marque. Les variations cyan, violet, orange, rose et vert ne servent pas à classifier les panneaux. Elles sont limitées aux badges d'état et aux encadrés exceptionnels (alerte, confirmation, erreur, archivage), en restant compatibles avec le contraste sombre et clair. Une information ne dépend jamais de la couleur seule ; l'état est nommé.
 
-## Texte
+## Typographie
 
 La police est Geist. Dans les espaces connectés, la hiérarchie vient des primitives : ne pas la recopier dans un module.
 

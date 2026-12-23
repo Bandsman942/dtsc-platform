@@ -53,7 +53,7 @@ Règles de contraste :
 - une liste ne doit pas créer une nouvelle carte par élément ; la séparation se fait par ligne, rythme, contraste et whitespace ;
 - les détails peuvent utiliser une surface légèrement teintée lorsqu'elle représente un vrai niveau sémantique, mais pas une cascade de cartes imbriquées.
 
-Les tailles et graisses livrées par niveau sont dans la section [Texte](DTSC_FRONTEND_DESIGN_SYSTEM.md#texte) du design system. Un module ne les redéfinit pas et préserve les préférences d’accessibilité.
+Les tailles et graisses livrées par niveau sont dans la section [Typographie](DTSC_FRONTEND_DESIGN_SYSTEM.md#typographie) du design system. Un module ne les redéfinit pas et préserve les préférences d’accessibilité.
 
 ## Primitives partagées
 
