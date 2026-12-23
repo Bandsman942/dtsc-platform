@@ -56,11 +56,24 @@ test("Abonnement 2.0: financial scopes, filters, comparison and responsive accep
     }
     const query = new URLSearchParams({ historyScope:"organization", historyKind:"invoice", historySearch:marker, historyStatus:"PAID" });
     const page = await owner.newPage();
+    // #1326: showing the history requests no invoice, opening one requests it once.
+    const invoiceRequests = [];
+    owner.on("request", request => { if (/\/api\/invoices\/[^/]+\/pdf/.test(request.url())) invoiceRequests.push(request.url()); });
     await page.goto(base + "/billing?" + query);
     const history = page.locator("#billing-history");
     await expect(history).toBeVisible();
     await expect(history.getByText("Résultats filtrés : 13",{exact:true})).toBeVisible();
     await expect(history.getByRole("link",{name:"Suivant",exact:true})).toBeVisible();
+    const invoiceLinks = history.locator('a[href^="/api/invoices/"]');
+    await expect(invoiceLinks).toHaveCount(10);
+    await invoiceLinks.last().scrollIntoViewIfNeeded();
+    // Next.js prefetches while the browser is idle: leave it the time to do so.
+    await page.waitForTimeout(2000);
+    expect(invoiceRequests).toEqual([]);
+    const [invoicePage] = await Promise.all([owner.waitForEvent("page"), invoiceLinks.first().click()]);
+    await expect(invoicePage.getByRole("heading", { level: 1 })).toContainText(marker);
+    expect(invoiceRequests).toHaveLength(1);
+    await invoicePage.close();
     await expect(history).not.toContainText(personal.number);
     await expect(history).not.toContainText(foreignInvoice.number);
     expect((await owner.request.get(base+"/api/invoices/"+foreignInvoice.id+"/pdf")).status()).toBe(404);

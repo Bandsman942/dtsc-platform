@@ -1,3 +1,8 @@
+## 2026-12-23 — v1.44.3 candidate — Factures demandées au clic seulement (#1326)
+
+- Abonnement : l’affichage de l’historique ne lance plus jusqu’à 10 demandes de facture. La facture s’ouvre toujours dans un nouvel onglet.
+- Dépôt : retrait de `dump.rdb`, fichier d’une base de test locale. Un contrôle refuse ces fichiers et les liens Next.js préchargés vers `/api/`. Aucune migration.
+
 ## 2026-12-23 — v1.44.2 candidate — Contraste des textes colorés (#1324)
 
 - Intitulés, messages, montants et états en cyan, ambre, vert, rouge, rose et violet lisibles en clair et en sombre, dans toute l’application.

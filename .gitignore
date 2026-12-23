@@ -34,6 +34,10 @@ yarn.lock
 .eslintcache
 .stylelintcache
 
+# Local test databases
+*.rdb
+*.aof
+
 # Logs
 logs
 *.log

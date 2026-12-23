@@ -1,3 +1,7 @@
+## Factures de l’abonnement · #1326
+
+- [ ] Abonnement : afficher l’historique, ouvrir une facture dans un nouvel onglet, puis passer à la page suivante.
+
 ## Contraste des textes · #1324
 
 - [ ] Inscription et Services en sombre et en clair, Tarifs, Administration entreprise, un module ERP avec alertes, puis Calendrier : intitulés, montants et messages lisibles dans les deux thèmes.
