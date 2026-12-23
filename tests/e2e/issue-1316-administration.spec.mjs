@@ -59,6 +59,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect(Boolean(session.mfaRequired || session.mfaEnrollmentRequired)).toBe(false);
     const page = await ctx.newPage();
     page.setDefaultNavigationTimeout(120000);
+    page.setDefaultTimeout(20000);
     const visit = async (path) => {
       const response = await page.goto(base+path,{waitUntil:"domcontentloaded"});
       expect(response?.ok(),path+" · HTTP "+response?.status()).toBeTruthy();
@@ -233,7 +234,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await visit("/admin/hr-cfo");
     const panel = page.locator('[data-dtsc-fullscreen-level="1"]');
     const register = page.locator('[data-dtsc-fullscreen-level="2"]');
-    await page.getByRole("button", { name: "Ouvrir en plein écran: Opérations", exact: true }).click();
+    await page.getByRole("button", { name: "Ouvrir en plein écran: Opérations et dossiers", exact: true }).click();
     await expect(panel).toBeVisible();
     await panel.locator('[data-register-count="transactions"]').click();
     await expect(register).toBeVisible();

@@ -3,9 +3,11 @@ import { Prisma } from "@prisma/client";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { redactConsoleText, redactConsoleValue } from "@/lib/console/console-redaction";
 import { classifyAuditSeverity } from "@/lib/console/console-utils";
+import { consoleCopy } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 
 export async function getConsoleAuditDataset(input: {
+  locale?: string | null;
   exportRows?: boolean;
   page?: string | number | null;
   pageSize?: string | number | null;
@@ -19,6 +21,7 @@ export async function getConsoleAuditDataset(input: {
   provider?: string | null;
   requestId?: string | null;
 } = {}) {
+  const tr = consoleCopy(input.locale);
   const paging = parseConsolePagination({ page: input.page, pageSize: input.exportRows ? 5001 : input.pageSize, defaultPageSize: 30, maxPageSize: input.exportRows ? 5001 : 100 });
   const search = normalizeConsoleSearch(input.search);
   const source = input.source || "AUDIT";
@@ -36,7 +39,7 @@ export async function getConsoleAuditDataset(input: {
       prisma.apiLog.count({ where }),
     ]);
     const logAuditItems = apiLogs.map((event) => ({
-      id: event.id, source: "API" as const, title: `${event.method} · ${event.path}`, detail: event.userId ? `Utilisateur: ${event.userId}` : "Requête système ou publique",
+      id: event.id, source: "API" as const, title: `${event.method} · ${event.path}`, detail: event.userId ? tr("Utilisateur : {0}", [event.userId]) : tr("Requête système ou publique"),
       status: `HTTP ${event.statusCode}`, createdAt: event.createdAt.toISOString(), requestId: extractRequestId(event.metadata), metadata: redactConsoleValue(event.metadata),
     }));
     return baseResult({ apiLogs, logAuditItems, total, paging, source, search });
@@ -55,7 +58,7 @@ export async function getConsoleAuditDataset(input: {
       prisma.webhookEvent.count({ where }),
     ]);
     const logAuditItems = webhookEvents.map((event) => ({
-      id: event.id, source: "Webhook" as const, title: `${event.provider} · ${event.eventType}`, detail: redactConsoleText(event.lastError) || "Événement reçu et journalisé",
+      id: event.id, source: "Webhook" as const, title: `${event.provider} · ${event.eventType}`, detail: redactConsoleText(event.lastError) || tr("Événement reçu et journalisé"),
       status: event.status, createdAt: event.createdAt.toISOString(), requestId: event.requestId, metadata: redactConsoleValue({ payload: event.payload, attempts: event.attempts, processedAt: event.processedAt, appliedAt: event.appliedAt }),
     }));
     return baseResult({ webhookEvents, logAuditItems, total, paging, source, search });
@@ -74,7 +77,7 @@ export async function getConsoleAuditDataset(input: {
     prisma.auditLog.count({ where }),
   ]);
   const logAuditItems = auditLogs.map((event) => ({
-    id: event.id, source: "Audit" as const, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : "Action système ou utilisateur supprimé",
+    id: event.id, source: "Audit" as const, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système ou utilisateur supprimé"),
     status: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString(), requestId: event.requestId,
     metadata: redactConsoleValue({ before: event.beforeJson, after: event.afterJson, metadata: event.metadata, reasonCode: event.reasonCode, organizationId: event.organizationId }),
   }));

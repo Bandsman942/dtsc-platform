@@ -248,7 +248,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
     content = <SiteVisitsChart locale={locale} points={overview.visitPoints} selectedPeriod={period.days} selectedDate={period.selectedDate} totalVisits={overview.visitTotal} />;
   } else if (activeSection === "security-audit") {
     const source = ["AUDIT", "API", "WEBHOOK"].includes(stringParams.source || "") ? stringParams.source as "AUDIT" | "API" | "WEBHOOK" : "AUDIT";
-    const dataset = await getConsoleAuditDataset({ from: stringParams.from, until: stringParams.until, page, pageSize, search, source, result: stringParams.result, organizationId: stringParams.organizationId, userId: stringParams.userId, statusCode: stringParams.statusCode ? Number(stringParams.statusCode) : null, provider: stringParams.provider, requestId: stringParams.requestId });
+    const dataset = await getConsoleAuditDataset({ locale, from: stringParams.from, until: stringParams.until, page, pageSize, search, source, result: stringParams.result, organizationId: stringParams.organizationId, userId: stringParams.userId, statusCode: stringParams.statusCode ? Number(stringParams.statusCode) : null, provider: stringParams.provider, requestId: stringParams.requestId });
     const incidentWhere = stringParams.incidents === "open" ? { status: { notIn: ["RESOLVED","CLOSED"] } } : {};
     const incidentCount = show("security-incidents") ? await prisma.platformIncident.count({ where: incidentWhere }) : 0;
     const incidentPage = simplePagination(incidentCount, Math.max(1, Math.floor(Number(stringParams.incidentPage) || 1)), 25);
@@ -340,7 +340,7 @@ function renderInternalSection(
     <InternalDepartmentWorkspace locale={locale} sections={[
       { id: "payroll", titleKey: "payroll", content: <PayrollWorkflowPanel locale={locale} embedded /> },
       { id: "invoices", titleKey: "invoices", content: <HrcfoInvoiceList canRead={canReadHrcfoInvoices} /> },
-      { id: "treasury", titleKey: "treasury", content: <InternalFinanceControls /> },
+      { id: "treasury", titleKey: "operations", content: <InternalFinanceControls /> },
       { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow={copy("Gestion interne")} title={copy("Opérations HR & CFO")} description={copy("Dossiers RH, budgets, dépenses, comptes et contrôles depuis les moteurs canoniques.")} playbook={["Dossier RH", "Budget", "Dépense", "Validation", "Paiement", "Audit"].map(copy)} datasets={data.hrcfoDatasets.filter((item) => item.id !== "payrolls")} canEdit={canManage} embedded /> },
     ]} />
   );

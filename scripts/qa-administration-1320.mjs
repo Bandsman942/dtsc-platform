@@ -57,7 +57,7 @@ for (const file of components) {
   assert.deepEqual([...new Set(untranslated)].filter((text) => !allowed.includes(text)), [], `${file}: visible text without an English version`);
   keys.forEach((key) => used.add(key));
 }
-scanConsoleCopy("lib/console/console-overview.ts").keys.forEach((key) => used.add(key));
+for (const file of ["lib/console/console-overview.ts", "lib/console/console-audit.ts"]) scanConsoleCopy(file).keys.forEach((key) => used.add(key));
 
 // 2. Catalogues translated at render are covered too.
 const { adminBlocks } = load("lib/admin-access.ts");
