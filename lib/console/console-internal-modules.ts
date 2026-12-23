@@ -1,4 +1,6 @@
-import { decisionTotals, financialOverview } from "./console-decision-totals";
+import { decisionTotals, financialOverview, hrcfoRegisterFinance } from "./console-decision-totals";
+import { getInternalRegisterStatusCounts } from "./internal-register-page";
+import { summarizeRegister, taskExecution, type RegisterTotals } from "./register-totals";
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatEnumLabel } from "@/lib/labels";
@@ -216,10 +218,17 @@ export async function getConsoleInternalModulesDataset({
     scoPurchaseRequests: referencePurchases,
   }));
 
-  const [totals, finance] = await Promise.all([
+  const [totals, finance, statusCounts, registerFinance] = await Promise.all([
     section === "legal" || section === "ceo" ? decisionTotals(section === "ceo", ceoStartDate, ceoEndDate) : null,
     section === "ceo" ? financialOverview(ceoStartDate, ceoEndDate) : null,
+    getInternalRegisterStatusCounts(section),
+    section === "hr-cfo" ? hrcfoRegisterFinance() : null,
   ]);
+  const registerTotals: RegisterTotals = {
+    registers: Object.fromEntries(Object.entries(statusCounts).map(([id, rows]) => [id, summarizeRegister(rows)])),
+    taskExecution: section === "coo" ? taskExecution(statusCounts.tasks) : null,
+    finance: registerFinance,
+  };
   const legalMetrics = !totals ? [] : [
     { label: "Dossiers ouverts", value: totals.cases, detail: "Dossiers juridiques encore actifs." },
     { label: "Contrats à relire", value: totals.contracts, detail: "Contrats en relecture LA ou à corriger." },
@@ -321,6 +330,7 @@ export async function getConsoleInternalModulesDataset({
   ];
 
   return {
+    registerTotals,
     ceoDatasets,
     ceoExecutiveGroups,
     cooDatasets,

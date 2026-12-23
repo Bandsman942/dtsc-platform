@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowLeft, ArrowUpRight, Download, Eye, FileText, Plus, Save, Trash2, UploadCloud, X } from "lucide-react";
 import { InternalFullScreenSurface } from "@/components/admin/internal-full-screen-surface";
@@ -19,6 +20,7 @@ import type { OperationDataset, OperationField, OperationRecord } from "@/lib/ad
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { translateInternalAdmin, translateInternalAdminDataset, translateInternalAdminFieldCopy, translateInternalAdminStatus, type InternalAdminKey } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
+import { sumRegisters, type RegisterTotals } from "@/lib/console/register-totals";
 import type { OperationalObjectType } from "@/lib/operational-access";
 
 function useAdminCopy() {
@@ -45,14 +47,6 @@ function localizedOperationField(locale: string | null | undefined, field: Opera
 
 const maxOperationFileSize = 6_000_000;
 
-function currencyBreakdown(records: OperationRecord[], amount: (record: OperationRecord) => number = (record) => record.amount || 0) {
-  const totals = new Map<string, number>();
-  for (const item of records) {
-    const currency = item.currency || "NON_CERTIFIÉ";
-    totals.set(currency, (totals.get(currency) || 0) + amount(item));
-  }
-  return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, total]) => `${total.toFixed(2)} ${currency}`).join(" · ") || "0.00 —";
-}
 const medicalProjectFieldNames = new Set([
   "healthDigitalCategory",
   "healthObjective",
@@ -101,6 +95,7 @@ export function OperationsAdminPanel({
   title,
   description,
   playbook,
+  totals,
   datasets: rawDatasets,
   canEdit,
   embedded = false,
@@ -109,11 +104,14 @@ export function OperationsAdminPanel({
   title: string;
   description: string;
   playbook: string[];
+  /** Aggregated by the server over every row. Never computed from the loaded records. */
+  totals: RegisterTotals;
   datasets: OperationDataset[];
   canEdit: boolean;
   embedded?: boolean;
 }) {
   const { locale, t } = useAdminCopy();
+  const router = useRouter();
   const datasets = useMemo(() => rawDatasets.map((dataset) => {
     const routeSection = /^\/api\/admin\/(hr-cfo|sco|coo|ceo|mpo|cto|la)\//.exec(dataset.endpoint)?.[1];
     const section = routeSection === "la" ? "legal" : routeSection || "";
@@ -124,9 +122,6 @@ export function OperationsAdminPanel({
       statusOptions: dataset.statusOptions.map((option) => ({ ...option, label: translateInternalAdminStatus(locale, option.value) })),
     };
   }), [locale, rawDatasets]);
-  const [itemsByDataset, setItemsByDataset] = useState(() =>
-    Object.fromEntries(datasets.map((dataset) => [dataset.id, dataset.records]))
-  );
   const [message, setMessage] = useState("");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
@@ -136,73 +131,29 @@ export function OperationsAdminPanel({
   const datasetList = useSmartList({ items: datasets, pageSize: 8, getSearchText: getDatasetSearchText });
   useToastMessage(message);
 
-  const visibleItemsByDataset = useMemo(() => {
-    return Object.fromEntries(
-      Object.entries(itemsByDataset).map(([datasetId, records]) => [
-        datasetId,
-        records.filter((record) => isInDateRange(record.createdAt, dateStart, dateEnd)),
-      ])
-    );
-  }, [dateEnd, dateStart, itemsByDataset]);
-
-  const totals = useMemo(() => {
-    const records = Object.values(visibleItemsByDataset).flat();
-    const transactions = visibleItemsByDataset.transactions || [];
-    const financialTransactions = transactions.filter((item) => item.status === "VALIDATED" || item.status === "PAID");
-    const revenueRecords = financialTransactions.filter(item => item.values?.transactionCategory === "IN" && item.values?.transactionType === "SUBSCRIPTION");
-    const inflowRecords = financialTransactions.filter((item) => item.values?.transactionCategory === "IN");
-    const outflowRecords = financialTransactions.filter((item) => item.values?.transactionCategory === "OUT");
-    const capitalRecords = inflowRecords.filter((item) => (item.values?.title || item.title || "").trim().toLocaleLowerCase("fr-FR") === "capital de départ");
-    const totalIn = financialTransactions.filter((item) => item.values?.transactionCategory === "IN").reduce((sum, item) => sum + (item.amount || 0), 0);
-    const totalOut = financialTransactions.filter((item) => item.values?.transactionCategory === "OUT").reduce((sum, item) => sum + (item.amount || 0), 0);
-    const startingCapital = financialTransactions
-      .filter((item) => item.values?.transactionCategory === "IN" && (item.values?.title || item.title || "").trim().toLocaleLowerCase("fr-FR") === "capital de départ")
-      .reduce((sum, item) => sum + (item.amount || 0), 0);
-    const accountsBalance = (visibleItemsByDataset.accounts || []).reduce((sum, item) => sum + (item.amount || 0), 0);
-    const budgets = visibleItemsByDataset.budgets || [];
-    const budgetTotal = budgets.reduce((sum, item) => sum + (item.amount || 0), 0);
-    const budgetSpent = budgets.reduce((sum, item) => {
-      const spentMeta = item.meta.find((entry) => entry.startsWith("Consommé:"));
-      const value = Number((spentMeta || "").replace("Consommé:", "").replace("USD", "").trim());
-      return sum + (Number.isFinite(value) ? value : 0);
-    }, 0);
-    const payrolls = visibleItemsByDataset.payrolls || [];
-    const netPayrollPaid = payrolls.filter((item) => item.status === "VALIDATED" || item.status === "PAID").reduce((sum, item) => sum + (item.amount || 0), 0);
-    const budgetRecords = visibleItemsByDataset.budgets || [];
-    const balanceBreakdown = currencyBreakdown(visibleItemsByDataset.accounts || []);
-    const revenueBreakdown = currencyBreakdown(revenueRecords);
-    const inflowBreakdown = currencyBreakdown(inflowRecords);
-    const outflowBreakdown = currencyBreakdown(outflowRecords);
-    const capitalBreakdown = currencyBreakdown(capitalRecords);
-    const budgetBreakdown = currencyBreakdown(budgetRecords);
-    const spentBreakdown = currencyBreakdown(budgetRecords, (item) => {
-      const spentMeta = item.meta.find((entry) => entry.startsWith("Consommé:"));
-      const value = Number((spentMeta || "").split(" ")[1]);
-      return Number.isFinite(value) ? value : 0;
-    });
-    const remainingBreakdown = currencyBreakdown(budgetRecords, (item) => {
-      const spentMeta = item.meta.find((entry) => entry.startsWith("Consommé:"));
-      const value = Number((spentMeta || "").split(" ")[1]);
-      return Math.max(0, (item.amount || 0) - (Number.isFinite(value) ? value : 0));
-    });
-    const payrollBreakdown = currencyBreakdown(payrolls.filter((item) => item.status === "VALIDATED" || item.status === "PAID"));
-    const activeRecords = records.filter((item) => !isClosedStatus(item.status)).length;
-    const attentionItems = records.filter((item) => needsAttention(item)).length;
-    const taskRecords = visibleItemsByDataset.tasks || [];
-    const blockedTasks = taskRecords.filter((item) => item.status === "BLOCKED" || item.status === "LATE").length;
-    const operationalExecution = taskRecords.length
-      ? Math.round((taskRecords.filter((item) => item.status === "COMPLETED" || item.status === "VALIDATED").length / taskRecords.length) * 100)
-      : 0;
-    const datasetCounts = datasets.map((dataset) => ({ label: dataset.label, count: (visibleItemsByDataset[dataset.id] || []).length }));
-    const maxCount = Math.max(1, ...datasetCounts.map((item) => item.count));
-    return { records: records.length, activeRecords, attentionItems, blockedTasks, operationalExecution, datasetCounts, maxCount, totalIn, totalOut, startingCapital, accountsBalance, budgetTotal, budgetSpent, netPayrollPaid, financialTransactionCount: financialTransactions.length, revenueBreakdown, inflowBreakdown, outflowBreakdown, balanceBreakdown, capitalBreakdown, budgetBreakdown, spentBreakdown, remainingBreakdown, payrollBreakdown };
-  }, [datasets, visibleItemsByDataset]);
-  const isHrcfoPanel = datasets.some((dataset) => dataset.id === "transactions" && dataset.endpoint.includes("/hr-cfo/"));
-  const isCooPanel = datasets.some((dataset) => dataset.endpoint.includes("/admin/coo/"));
-  const isCeoPanel = datasets.some((dataset) => dataset.endpoint.includes("/admin/ceo/"));
+  const summary = useMemo(() => sumRegisters(totals.registers, datasets.map((dataset) => dataset.id)), [datasets, totals]);
+  const finance = totals.finance;
+  const indicators: Array<[string, string]> = [
+    [t("records"), String(summary.total)],
+    [t("active"), String(summary.active)],
+    [t("attention"), String(summary.attention)],
+    ...(totals.taskExecution === null ? [] : [[t("execution"), `${totals.taskExecution}%`] as [string, string]]),
+    ...(finance ? [[t("receipts"), finance.receipts] as [string, string]] : []),
+  ];
+  const financialDetails: Array<[string, string]> = finance ? [
+    [t("accounts"), finance.accounts], [t("inflows"), finance.inflows], [t("outflows"), finance.outflows],
+    [t("capital"), finance.capital], [t("budgets"), finance.budgets], [t("spent"), finance.spent],
+    [t("remaining"), finance.remaining], [t("payrollPaid"), finance.payrollPaid],
+    ...(finance.unresolvedAccounts ? [[t("unresolvedAccounts"), String(finance.unresolvedAccounts)] as [string, string]] : []),
+  ] : [];
   const hasDateFilter = Boolean(dateStart || dateEnd);
   const activeDataset = datasets.find((dataset) => dataset.id === activeDatasetId);
   const closeDataset = useCallback(() => setActiveDatasetId(null), []);
+
+  function refreshRegister(datasetId: string) {
+    setRegisterRevision((current) => ({ ...current, [datasetId]: (current[datasetId] || 0) + 1 }));
+    router.refresh();
+  }
 
   async function createRecord(dataset: OperationDataset, form: HTMLFormElement) {
     let payload: Record<string, FormDataEntryValue>;
@@ -218,17 +169,10 @@ export function OperationsAdminPanel({
       body: JSON.stringify(payload),
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
-    const body = (await response.json().catch(() => null)) as { record?: Record<string, unknown>; message?: string } | null;
+    const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
-    const savedRecord = body?.record;
-    if (response.ok && savedRecord) {
-      setItemsByDataset((current) => ({
-        ...current,
-        [dataset.id]: [recordFromRaw(dataset, savedRecord), ...(current[dataset.id] || [])],
-      }));
-      form.reset();
-    }
-    if (response.ok) setRegisterRevision((current) => ({ ...current, [dataset.id]: (current[dataset.id] || 0) + 1 }));
+    if (response.ok) form.reset();
+    if (response.ok) refreshRegister(dataset.id);
     return response.ok;
   }
 
@@ -246,31 +190,18 @@ export function OperationsAdminPanel({
       body: JSON.stringify(payload),
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
-    const body = (await response.json().catch(() => null)) as { record?: Record<string, unknown>; message?: string } | null;
+    const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
-    const savedRecord = body?.record;
-    if (response.ok && savedRecord) {
-      const saved = recordFromRaw(dataset, savedRecord);
-      setItemsByDataset((current) => ({
-        ...current,
-        [dataset.id]: (current[dataset.id] || []).map((item) => item.id === saved.id ? saved : item),
-      }));
-    }
-    if (response.ok) setRegisterRevision((current) => ({ ...current, [dataset.id]: (current[dataset.id] || 0) + 1 }));
+    if (response.ok) refreshRegister(dataset.id);
     return response.ok;
   }
 
   async function removeRecord(dataset: OperationDataset, record: OperationRecord) {
-    const response = await fetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" });
+    const response = await fetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" }).catch(() => null);
+    if (!response) { setMessage(t("deleteError")); return; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setMessage(response.ok ? t("deleted") : body?.message || t("deleteError"));
-    if (response.ok) {
-      setItemsByDataset((current) => ({
-        ...current,
-        [dataset.id]: (current[dataset.id] || []).filter((item) => item.id !== record.id),
-      }));
-      setRegisterRevision((current) => ({ ...current, [dataset.id]: (current[dataset.id] || 0) + 1 }));
-    }
+    if (response.ok) refreshRegister(dataset.id);
   }
 
   return (
@@ -279,25 +210,24 @@ export function OperationsAdminPanel({
       <ModuleHeader
         eyebrow={eyebrow}
         title={title}
-        count={`${totals.records} ${t("elements")}${locale === "en" ? " (preview)" : " (aperçu)"}`}
+        count={`${summary.total} ${t("elements")}`}
         description={description}
       />
       ) : null}
 
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-y border-dtsc-border py-3 text-xs">
-        <span className="text-dtsc-muted" title={locale === "en" ? "Preview only — see register for exact totals" : "Aperçu uniquement — consulter le registre pour les totaux exacts"}>{t("records")} {locale === "en" ? "(preview)" : "(aperçu)"} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{totals.records}</strong></span>
-        <span className="text-dtsc-muted" title={locale === "en" ? "Preview only — see register for exact totals" : "Aperçu uniquement — consulter le registre pour les totaux exacts"}>{t("active")} {locale === "en" ? "(preview)" : "(aperçu)"} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{totals.activeRecords}</strong></span>
-        <span className="text-dtsc-muted" title={locale === "en" ? "Preview only — see register for exact totals" : "Aperçu uniquement — consulter le registre pour les totaux exacts"}>{t("attention")} {locale === "en" ? "(preview)" : "(aperçu)"} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{totals.attentionItems}</strong></span>
-        {(isCooPanel || isCeoPanel) ? <span className="text-dtsc-muted" title={locale === "en" ? "Preview only — see register for exact totals" : "Aperçu uniquement — consulter le registre pour les totaux exacts"}>{t("execution")} {locale === "en" ? "(preview)" : "(aperçu)"} <strong className="ml-1 text-base font-black text-dtsc-ink">{totals.operationalExecution}%</strong></span> : null}
-        {isHrcfoPanel ? <span className="text-dtsc-muted" title={locale === "en" ? "Preview only — see register for exact totals" : "Aperçu uniquement — consulter le registre pour les totaux exacts"}>{locale === "en" ? "Receipts" : "Recettes"} {locale === "en" ? "(preview)" : "(aperçu)"} <strong className="ml-1 text-base font-black text-dtsc-ink">{totals.revenueBreakdown}</strong></span> : null}
+      <div data-register-totals className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-y border-dtsc-border py-3 text-xs">
+        {indicators.map(([label, value]) => (
+          <span key={label} className="min-w-0 break-words text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>
+        ))}
+        <span className="basis-full text-dtsc-muted">{t("totalsScope")}</span>
       </div>
-      {isHrcfoPanel ? <details className="border-b border-dtsc-border pb-2 text-xs"><summary className="min-h-10 cursor-pointer py-3 font-black text-dtsc-blue">{t("financialDetails")}</summary><dl className="grid min-w-0 gap-x-5 gap-y-2 pb-3 sm:grid-cols-2 lg:grid-cols-3">{[[t("accounts"), totals.balanceBreakdown], [t("inflows"), totals.inflowBreakdown], [t("outflows"), totals.outflowBreakdown], [t("capital"), totals.capitalBreakdown], [t("budgets"), totals.budgetBreakdown], [t("spent"), totals.spentBreakdown], [t("remaining"), totals.remainingBreakdown], [t("payrollPaid"), totals.payrollBreakdown]].map(([label, value]) => <div key={label} className="min-w-0 border-b border-dtsc-border/50 py-2"><dt className="text-dtsc-muted">{label}</dt><dd className="break-words font-black text-dtsc-ink">{value}</dd></div>)}</dl></details> : null}
+      {finance ? <details data-register-finance className="border-b border-dtsc-border pb-2 text-xs"><summary className="min-h-11 cursor-pointer py-3 font-black text-dtsc-blue">{t("financialDetails")}</summary><dl className="grid min-w-0 gap-x-5 gap-y-2 pb-3 sm:grid-cols-2 lg:grid-cols-3">{financialDetails.map(([label, value]) => <div key={label} className="min-w-0 border-b border-dtsc-border/50 py-2"><dt className="text-dtsc-muted">{label}</dt><dd className="break-words font-black tabular-nums text-dtsc-ink">{value}</dd></div>)}</dl></details> : null}
       <ol className="flex max-w-full gap-1 overflow-x-auto py-2 [scrollbar-width:none]" aria-label={`${t("recommendedFlow")} ${title}`}>
         {playbook.map((step, index) => <li key={step} className="shrink-0 border-r border-dtsc-border px-2 text-[0.7rem] font-bold text-dtsc-muted last:border-0"><span className="mr-1 text-cyan-600">{index + 1}.</span>{step}</li>)}
       </ol>
       <ListControls query={datasetList.query} onQueryChange={datasetList.setQuery} page={datasetList.page} pageCount={datasetList.pageCount} totalCount={datasetList.totalCount} filteredCount={datasetList.filteredCount} onPageChange={datasetList.setPage} placeholder={t("searchRegister")} />
       <div className="divide-y divide-dtsc-border border-y border-dtsc-border" aria-label={`${t("registers")} ${title}`}>
-        {datasetList.paginatedItems.map((dataset) => <button type="button" key={dataset.id} onClick={() => setActiveDatasetId(dataset.id)} className="flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{dataset.label}</span><span className="block truncate text-xs text-dtsc-muted">{dataset.description}</span></span><span title={locale === "en" ? "Preview count; open register for full totals" : "Nombre en aperçu ; ouvrir le registre pour les totaux complets"} className="shrink-0 text-xs font-black tabular-nums text-dtsc-muted">{(visibleItemsByDataset[dataset.id] || []).length}{(visibleItemsByDataset[dataset.id] || []).length >= 60 ? "+" : ""}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" /></button>)}
+        {datasetList.paginatedItems.map((dataset) => <button type="button" key={dataset.id} onClick={() => setActiveDatasetId(dataset.id)} className="flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{dataset.label}</span><span className="block truncate text-xs text-dtsc-muted">{dataset.description}</span></span><span data-register-count={dataset.id} className="shrink-0 text-xs font-black tabular-nums text-dtsc-muted">{totals.registers[dataset.id]?.total ?? "—"}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" /></button>)}
       </div>
       {!datasetList.paginatedItems.length ? <p className="py-4 text-sm text-dtsc-muted">{t("noRegister")}</p> : null}
       {datasets.map((dataset) => (
@@ -307,24 +237,6 @@ export function OperationsAdminPanel({
       ))}
     </ModuleWorkspace>
   );
-}
-
-function isInDateRange(value: string, start: string, end: string) {
-  if (!start && !end) return true;
-  const time = Date.parse(value);
-  if (Number.isNaN(time)) return true;
-  if (start && time < new Date(`${start}T00:00:00+01:00`).getTime()) return false;
-  if (end && time > new Date(`${end}T23:59:59.999+01:00`).getTime()) return false;
-  return true;
-}
-
-function isClosedStatus(status: string) {
-  return /ARCHIVED|CANCELED|CANCELLED|CLOSED|COMPLETED|RESOLVED|DELIVERED|RECEIVED|SIGNED|PAID|VALIDATED|APPROVED|TERMINATED|DONE/i.test(status);
-}
-
-function needsAttention(record: OperationRecord) {
-  const status = `${record.status} ${record.meta.join(" ")}`;
-  return /BLOCKED|LATE|OVERDUE|CRITICAL|URGENT|LOW_STOCK|OUT_OF_STOCK|MISSING|EXPIRED|REJECTED|TO_CORRECT|WAITING|PENDING|SUBMITTED|OPEN|ESCALATED|INSUFFICIENT/i.test(status);
 }
 
 function statusTone(status: string): StatusBadgeTone {
@@ -882,62 +794,4 @@ async function buildPayloadWithUploads(form: HTMLFormElement, uploadErrorMessage
     payload[targetName] = body.url;
   }
   return payload;
-}
-
-function recordFromRaw(dataset: OperationDataset, record: Record<string, unknown>): OperationRecord {
-  const title = pickString(record, ["title", "fullName", "employeeName", "name", "invoiceNumber", "tag"]) || dataset.label;
-  const subtitle = pickString(record, ["department", "jobTitle", "category", "counterparty", "requesterName", "location", "ownerDepartment"]);
-  const amount = pickNumber(record, ["amount", "netAmount", "monthlyCompensation", "estimatedAmount", "currentBalance"]);
-  const operationAttachmentCandidate = pickString(record, ["href", "associatedDocuments", "attachmentUrl", "documentUrl", "documentationUrl", "fileUrl"]);
-  const operationAttachmentHref = isAttachmentHref(operationAttachmentCandidate) ? operationAttachmentCandidate : "";
-  const meta = compactStrings([
-    pickString(record, ["project", "relatedProject", "selectedVendorName", "assignedTo", "ownerName"]),
-    pickString(record, ["priority", "urgency", "riskLevel", "condition", "complianceStatus", "budgetStatus"]),
-    pickString(record, ["accountName", "budgetName", "departmentName"]),
-  ]);
-  return {
-    id: String(record.id || ""),
-    title,
-    subtitle,
-    status: String(record.status || "ACTIVE"),
-    amount,
-    currency: typeof record.currency === "string" ? record.currency : "USD",
-    notes: typeof record.notes === "string" ? record.notes : null,
-    createdAt: String(record.createdAt || new Date().toISOString()),
-    meta,
-    href: operationAttachmentHref ? operationAttachmentHref : typeof record.invoiceId === "string" ? `/api/invoices/${record.invoiceId}/pdf` : dataset.id === "payrolls" && typeof record.id === "string" ? `/api/admin/payrolls/${record.id}/pdf` : null,
-    hrefLabel: typeof record.hrefLabel === "string" ? record.hrefLabel : operationAttachmentHref ? "Document associé" : typeof record.invoiceId === "string" ? "Télécharger la facture" : dataset.id === "payrolls" ? "Télécharger le bulletin de paie" : null,
-    values: Object.fromEntries(dataset.fields.map((field) => [field.name, stringifyValue(record[field.name])])),
-  };
-}
-
-function stringifyValue(value: unknown) {
-  if (value == null) return "";
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  const text = String(value);
-  return /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.slice(0, 10) : text;
-}
-
-function compactStrings(values: Array<string | null | undefined>) {
-  return values.filter((value): value is string => Boolean(value));
-}
-
-function pickString(record: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = record[key];
-    if (value != null && value !== "") return String(value);
-  }
-  return "";
-}
-
-function pickNumber(record: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = record[key];
-    if (value != null && value !== "") return Number(value);
-  }
-  return null;
-}
-
-function isAttachmentHref(value: string) {
-  return value.startsWith("/api/") || value.startsWith("http://") || value.startsWith("https://");
 }

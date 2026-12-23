@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { RegisterFinance } from "./register-totals";
 
 type MoneyRow = { currency: string | null; _sum: { amount?: Prisma.Decimal | null; currentBalance?: Prisma.Decimal | null } };
 
@@ -28,6 +29,36 @@ export async function financialOverview(start?: Date, end?: Date) {
     incoming: display(flows.filter(row => row.transactionCategory === "IN")),
     outgoing: display(flows.filter(row => row.transactionCategory === "OUT")),
     unresolved, receipts: display(receipts), balances: display(balances),
+  };
+}
+
+const byCurrency = (rows: Array<{ currency: string | null }>, amount: (index: number) => string) =>
+  rows.map((row, index) => `${amount(index)} ${row.currency || "?"}`).join(" · ") || "—";
+
+/** All-time HR & CFO amounts over every row. Currencies are never added together. */
+export async function hrcfoRegisterFinance(): Promise<RegisterFinance> {
+  const [flows, budgets, capital, payroll] = await Promise.all([
+    financialOverview(),
+    prisma.$queryRaw<Array<{ currency: string | null; amount: string; spent: string; remaining: string }>>(Prisma.sql`
+      SELECT nullif(a.currency, '') currency, round(sum(b.amount), 2)::text amount, round(sum(b."spentAmount"), 2)::text spent,
+        round(sum(greatest(b.amount - b."spentAmount", 0)), 2)::text remaining
+      FROM "HrcfoBudget" b LEFT JOIN "FinancialAccount" a ON a.id = b."accountId"
+      GROUP BY nullif(a.currency, '') ORDER BY 1`),
+    prisma.$queryRaw<Array<{ currency: string | null; amount: string }>>(Prisma.sql`
+      SELECT nullif(currency, '') currency, round(sum(amount), 2)::text amount FROM "HrcfoExpense"
+      WHERE status IN ('VALIDATED', 'PAID') AND "transactionCategory" = 'IN' AND lower(btrim(title)) = 'capital de départ'
+      GROUP BY nullif(currency, '') ORDER BY 1`),
+    // Internal payroll amounts are held in USD.
+    prisma.hrcfoPayroll.aggregate({ where: { status: { in: ["VALIDATED", "PAID"] } }, _sum: { netAmount: true } }),
+  ]);
+  return {
+    receipts: flows.receipts, accounts: flows.balances, inflows: flows.incoming, outflows: flows.outgoing,
+    unresolvedAccounts: flows.unresolved,
+    capital: byCurrency(capital, index => capital[index].amount),
+    budgets: byCurrency(budgets, index => budgets[index].amount),
+    spent: byCurrency(budgets, index => budgets[index].spent),
+    remaining: byCurrency(budgets, index => budgets[index].remaining),
+    payrollPaid: payroll._sum.netAmount ? `${payroll._sum.netAmount.toFixed(2)} USD` : "—",
   };
 }
 

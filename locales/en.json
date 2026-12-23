@@ -1143,6 +1143,24 @@
     "exportApprovalRequired": "Approval is required for this sensitive export."
   },
   "console": {
+    "reliability": {
+      "paymentPeriod": "Payment period",
+      "auditPeriod": "Log period",
+      "clearPeriod": "Remove period",
+      "invalidDate": "unrecognized date",
+      "networkSettings": "Connection interrupted. The settings were not confirmed. Check your network and try again.",
+      "networkAccess": "Connection interrupted. The administration rights were not confirmed. Check your network and try again.",
+      "saving": "Saving…",
+      "sending": "Sending…",
+      "confirmBroadcastTitle": "Send to every active user?",
+      "confirmBroadcastText": "A notification and an email will be prepared for each active account. Once started, the send cannot be recalled.",
+      "confirmNewsletterTitle": "Send to every subscriber?",
+      "confirmNewsletterText": "The email will go to every active newsletter subscriber. Once started, the send cannot be recalled.",
+      "confirmSend": "Send",
+      "cancel": "Cancel",
+      "newsletterNetwork": "Connection interrupted. The send may have started: check your mailbox before trying again. Your text is kept.",
+      "newsletterNotSent": "The send is not confirmed. Your text is kept. Check the mail configuration before trying again in ten minutes."
+    },
     "internalSections": {
       "navigation": "Navigate department activities",
       "payroll": "Operational payroll",

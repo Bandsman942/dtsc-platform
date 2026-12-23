@@ -1,3 +1,9 @@
+## 2026-12-23 — v1.43.1 candidate — Fiabilité de l’Administration DTSC (#1318)
+
+- Compteurs et montants des directions agrégés par le serveur sur toutes les lignes, par devise. Paie validée renseignée.
+- Newsletter protégée contre le double envoi, confirmation avant toute diffusion, texte conservé si l’envoi n’est pas confirmé.
+- Coupures réseau signalées, période active visible, heures de l’accueil au fuseau du compte. [Détails et recette](ADMINISTRATION_DTSC_2.md). Aucune migration.
+
 ## 2026-12-21 — v1.43.0 candidate — Administration DTSC 2.0 (#1316)
 
 - Décisions par poste, droits des 17 blocs et transitions d’entreprise motivées.

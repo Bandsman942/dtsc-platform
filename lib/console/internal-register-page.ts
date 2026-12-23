@@ -10,6 +10,7 @@ import {
   buildScoDatasets,
 } from "@/lib/admin-operations";
 import type { OperationRecord } from "@/lib/admin-operations-types";
+import type { StatusCount } from "@/lib/console/register-totals";
 
 export type InternalRegisterSection = "hr-cfo" | "sco" | "coo" | "ceo" | "mpo" | "cto" | "legal";
 
@@ -114,6 +115,15 @@ export function isInternalRegisterSection(value: string): value is InternalRegis
 
 export function isAllowedInternalRegister(section: InternalRegisterSection, datasetId: string) {
   return Object.prototype.hasOwnProperty.call(registers[section], datasetId);
+}
+
+/** Exact status counts for every register of a section, independent of any page or filter. */
+export async function getInternalRegisterStatusCounts(section: InternalRegisterSection): Promise<Record<string, StatusCount[]>> {
+  const entries = Object.entries(registers[section] as Record<string, RegisterSpec>);
+  return Object.fromEntries(await Promise.all(entries.map(async ([id, spec]) => {
+    const rows = await (spec.source as unknown as Reader).groupBy({ by: ["status"], _count: { _all: true } });
+    return [id, rows.map((row) => ({ status: row.status, count: row._count._all }))] as const;
+  })));
 }
 
 export async function getInternalRegisterPage({ section, datasetId, page, pageSize, search, status, from, to }: {

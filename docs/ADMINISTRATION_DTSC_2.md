@@ -56,6 +56,23 @@ Le test crée des identifiants propres à l’exécution. Il vérifie les dimens
 
 Le scénario Chromium isolé ne reproduit ni la charge de production ni toutes les combinaisons de rôles, langues, terminaux et erreurs réseau. La validation propriétaire reste distincte de la CI.
 
+## Fiabilité des totaux et des envois · #1318 · v1.43.1
+
+- **Totaux des directions.** Les compteurs et les montants viennent de requêtes d’agrégation sur toutes les lignes et toutes les périodes. Les filtres d’un registre ne les modifient pas. « Actifs » exclut les statuts terminés. « À traiter » retient les statuts qui demandent une action ; la priorité seule ne compte plus. Le taux d’exécution apparaît seulement lorsqu’il existe des tâches.
+- **HR & CFO.** Les encaissements d’abonnements, les entrées, les sorties et les soldes suivent la définition de la synthèse CEO. Un compte sans devise ou à rapprocher sort du solde et entre dans « Comptes à vérifier ». Le restant d’un budget dépassé vaut zéro. La paie validée ou payée, toujours vide auparavant, est maintenant renseignée. Aucune addition entre devises ; « ? » signale une devise manquante.
+- **Diffusions.** Les deux envois de masse demandent une confirmation. Un contenu de newsletter identique est refusé pendant dix minutes avec le statut 409 et le motif `NEWSLETTER_REPEAT_BLOCKED`, y compris après un envoi non confirmé. Sans Redis, ce blocage reste local à une instance du serveur.
+- **Erreurs.** Une coupure pendant l’enregistrement des paramètres ou des droits affiche un message et garde la saisie.
+- **Période.** Abonnements et Sécurité montrent l’intervalle reçu de l’accueil. Les heures de l’accueil suivent le fuseau du compte.
+
+### Recette propriétaire #1318
+
+1. Ouvrir HR & CFO, puis Opérations. Comparer trois compteurs avec le total affiché dans leur registre.
+2. Déplier les indicateurs financiers. Rapprocher au moins une devise et la paie validée avec vos chiffres.
+3. Depuis l’accueil, ouvrir Paiements échoués. Vérifier la période affichée, puis la retirer.
+4. Couper le réseau, enregistrer les droits d’accès, puis lire l’erreur. Rétablir le réseau et recommencer.
+5. Lancer une diffusion, puis choisir Annuler dans la confirmation. Vérifier que rien ne part et que le texte reste en place.
+6. Comparer l’heure d’un incident récent avec l’heure de Kinshasa.
+
 ## Livraison et retour arrière
 
 Aucune migration, réécriture d’historique, nouvelle dépendance ou variable de production. En cas de régression, annuler le changement applicatif via une PR de retour arrière. Les décisions métier déjà enregistrées restent conservées. Seule la fusion validée dans `main` peut déclencher la production.
