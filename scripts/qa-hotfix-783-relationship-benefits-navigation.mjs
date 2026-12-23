@@ -112,7 +112,7 @@ includesAll(
     "authorizedModuleRoutes",
     "const openHref = authorizedModuleRoutes[moduleCode] || null",
     "module.isEnabled && openHref",
-    "href={openHref}",
+    "href: openHref",
   ],
   "Administration module canonical open action",
 );

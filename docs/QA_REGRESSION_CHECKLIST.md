@@ -1,3 +1,11 @@
+## Menus d’actions · #1331
+
+- [ ] Administration entreprise, Modules : ouvrir deux menus « … » de suite, un seul reste ouvert. Échap et un clic dehors le ferment.
+- [ ] Administration entreprise : exporter une liste en Excel, le menu se ferme et le fichier arrive.
+- [ ] Sur téléphone, commandes du commerce : le menu d’une commande est entièrement visible.
+- [ ] Sites, Nouveau site : taper « eur » dans le fuseau puis changer de champ, l’ancien fuseau revient. Échap dans la liste garde la fenêtre ouverte.
+- [ ] Bouton d’actions rapides : flèches, Échap et clic dehors.
+
 ## Largeurs et dialogues · #1328
 
 - [ ] Ordinateur : ouvrir une confirmation, un formulaire court et un formulaire long dans Finance, RH et Administration. Largeur adaptée, contenu complet, boutons visibles.

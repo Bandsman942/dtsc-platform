@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Ellipsis, ExternalLink, LockKeyhole, Pencil, Plus, ShieldCheck, Upload, X } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Info as InfoIcon, LockKeyhole, Pencil, Plus, ShieldCheck, Upload, X } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { TimeZoneCombobox } from "@/components/ui/timezone-combobox";
 import { normalizeTaxCountryCode, taxCountryOptions } from "@/lib/enterprise/accounting/tax-jurisdictions";
@@ -209,12 +210,16 @@ export function EnterpriseAdministrationModulesPanel({ organizationId, organizat
           return (
           <article key={module.id} className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
             <div className="flex items-start justify-between gap-3"><div><p className="font-black text-dtsc-ink">{isEnglish(locale) ? module.labelEn : module.labelFr}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-dtsc-muted">{isEnglish(locale) ? module.descriptionEn || t(locale, "Module métier de l’entreprise.", "Company business module.") : module.descriptionFr || t(locale, "Module métier de l’entreprise.", "Company business module.")}</p></div><StatusBadge tone={module.isEnabled ? "success" : "neutral"}>{module.isEnabled ? t(locale, "Actif", "Active") : t(locale, "Inactif", "Inactive")}</StatusBadge></div>
-            <div className="mt-4 flex items-center justify-between gap-2"><span className="text-xs font-bold text-dtsc-muted">{module.requiredPlan ? `${t(locale, "Plan", "Plan")} ${module.requiredPlan}` : t(locale, "Selon abonnement", "Per subscription")}</span><details className="relative"><summary className="dtsc-overflow-trigger w-11" aria-label={t(locale, `Actions pour ${module.labelFr}`, `Actions for ${module.labelEn}`)}><Ellipsis className="h-5 w-5" /></summary><div className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">
-              {module.isEnabled && openHref ? <Link href={openHref} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-dtsc-ink hover:bg-dtsc-page"><ExternalLink className="h-4 w-4" />{t(locale, "Ouvrir le module", "Open module")}</Link> : null}
-              <button type="button" onClick={() => open(module, "ACCESS")} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-bold text-dtsc-ink hover:bg-dtsc-page"><ShieldCheck className="h-4 w-4" />{t(locale, "Voir les accès au module", "View module access")}</button>
-              <button type="button" onClick={() => open(module, "INFO")} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-bold text-dtsc-ink hover:bg-dtsc-page"><ChevronRight className="h-4 w-4" />{t(locale, "Infos générales du module", "Module information")}</button>
-              <button type="button" onClick={() => toggleModule(module)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-bold text-dtsc-ink hover:bg-dtsc-page"><LockKeyhole className="h-4 w-4" />{module.isEnabled ? t(locale, "Désactiver le module", "Disable module") : t(locale, "Activer le module", "Enable module")}</button>
-            </div></details></div>
+            <div className="mt-4 flex items-center justify-between gap-2"><span className="text-xs font-bold text-dtsc-muted">{module.requiredPlan ? `${t(locale, "Plan", "Plan")} ${module.requiredPlan}` : t(locale, "Selon abonnement", "Per subscription")}</span><ActionMenu
+              label={t(locale, `Actions pour ${module.labelFr}`, `Actions for ${module.labelEn}`)}
+              orientation="horizontal"
+              items={[
+                ...(module.isEnabled && openHref ? [{ key: "open", label: t(locale, "Ouvrir le module", "Open module"), icon: ExternalLink, href: openHref }] : []),
+                { key: "access", label: t(locale, "Voir les accès au module", "View module access"), icon: ShieldCheck, onSelect: () => open(module, "ACCESS") },
+                { key: "info", label: t(locale, "Infos générales du module", "Module information"), icon: InfoIcon, onSelect: () => open(module, "INFO") },
+                { key: "toggle", label: module.isEnabled ? t(locale, "Désactiver le module", "Disable module") : t(locale, "Activer le module", "Enable module"), icon: LockKeyhole, separatorBefore: true, onSelect: () => { void toggleModule(module); } },
+              ]}
+            /></div>
           </article>
           );
         })}

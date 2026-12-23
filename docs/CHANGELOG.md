@@ -1,3 +1,11 @@
+## 2026-12-23 — v1.44.6 candidate — Menus d’actions de l’espace connecté (#1331)
+
+- Administration d’entreprise, commerce et comptabilité : les menus « … » et « Exporter » se ferment avec Échap, au clic dehors et après un choix. Ils restent entièrement visibles sur téléphone.
+- Fuseau horaire : taper sans choisir ne vide plus le champ. Échap ferme la liste sans fermer la fenêtre ni perdre la saisie.
+- Actions rapides : clavier complet, fermeture par Échap et au clic dehors.
+- Tous les menus « … » de l’application : le clavier y entre toujours, même sur un appareil lent.
+- Promotions : code et dates affichés sur la carte. Péremptions : lien direct vers les stocks. [Règle des menus](DTSC_FRONTEND_DESIGN_SYSTEM.md). Aucune migration.
+
 ## 2026-12-23 — v1.44.5 candidate — Largeurs respectées et design system de référence (#1328)
 
 - Dialogues, filtres et formulaires reprennent la largeur prévue. Un dialogue sans largeur déclarée mesure 672 px sur ordinateur au lieu de tout l’écran. Boutons d’icône d’au moins 44 px de large.

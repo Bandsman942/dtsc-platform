@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { downloadProfessionalCsv, downloadProfessionalPdf, downloadProfessionalXlsx, type ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   customerFacingError,
   customerFacingPaymentMethod,
@@ -122,6 +122,9 @@ export function RetailPaymentFollowup({ organizationId, locale }: { organization
     reference: "Payment reference",
     date: "Created",
     noPayments: "No payment matches this filter.",
+    paymentActions: "Actions for payment",
+    openCollections: "Open collections",
+    openInvoice: "Open invoice",
     loading: "Loading payments…",
     refresh: "Refresh",
     open: "Open",
@@ -133,6 +136,9 @@ export function RetailPaymentFollowup({ organizationId, locale }: { organization
     reference: "Référence du paiement",
     date: "Créé le",
     noPayments: "Aucun paiement ne correspond à ce filtre.",
+    paymentActions: "Actions du paiement",
+    openCollections: "Ouvrir les encaissements",
+    openInvoice: "Consulter la facture",
     loading: "Chargement des paiements…",
     refresh: "Actualiser",
     open: "Ouvrir",
@@ -317,12 +323,16 @@ export function RetailPaymentFollowup({ organizationId, locale }: { organization
           <div className="flex flex-wrap items-start justify-between gap-2"><strong className="text-sm text-dtsc-ink">{money(payment.amount, payment.currencyCode)}</strong><span className="rounded-full bg-blue-500/10 px-2 py-1 text-xs font-bold text-blue-700 dark:text-blue-300">{canonicalStatusLabel(payment.status, locale)}</span></div>
           <p className="mt-1 break-all text-xs text-dtsc-muted">{payment.number} · {payment.site.name}</p>
           <p className="mt-1 text-xs text-dtsc-muted">{locale === "en" ? "Invoice" : "Facture"} : {payment.invoice.number} · {customerFacingPaymentMethod(payment.methodType, locale)}</p>
-          <details className="relative mt-2 inline-block text-xs"><summary aria-label={locale === "en" ? "Payment actions" : "Actions du paiement"} className="dtsc-overflow-trigger px-2.5 font-bold">⋯ <span className="sr-only">Actions</span></summary>
-            <div className="absolute left-0 z-20 mt-1 min-w-56 space-y-1 rounded-xl border border-dtsc-border bg-dtsc-surface p-2 shadow-lg">
-              <Link className="block rounded-lg px-2 py-2 hover:bg-dtsc-soft" href="/enterprise-modules/RETAIL_POS?section=collections">{locale === "en" ? "Open collections" : "Ouvrir les encaissements"}</Link>
-              <Link className="block rounded-lg px-2 py-2 hover:bg-dtsc-soft" href={`/enterprise-modules/RETAIL_POS?section=invoices&q=${encodeURIComponent(payment.invoice.number)}`}>{locale === "en" ? "Open invoice" : "Consulter la facture"}</Link>
-            </div>
-          </details>
+          <ActionMenu
+            className="mt-2"
+            align="left"
+            orientation="horizontal"
+            label={`${copy.paymentActions} ${payment.number}`}
+            items={[
+              { key: "collections", label: copy.openCollections, href: "/enterprise-modules/RETAIL_POS?section=collections" },
+              { key: "invoice", label: copy.openInvoice, href: `/enterprise-modules/RETAIL_POS?section=invoices&q=${encodeURIComponent(payment.invoice.number)}` },
+            ]}
+          />
         </article>)}</div>
         {canonicalPagination && canonicalPagination.pageCount > 1 ? <div className="mt-3 flex items-center justify-between gap-3 text-xs text-dtsc-muted"><span>{canonicalPagination.page} / {canonicalPagination.pageCount} · {canonicalPagination.total}</span><div className="flex gap-2"><button type="button" className="min-h-10 rounded-lg border border-dtsc-border px-3" disabled={canonicalPage <= 1 || canonicalLoading} onClick={() => setCanonicalPage((value) => value - 1)}>{locale === "en" ? "Previous" : "Précédente"}</button><button type="button" className="min-h-10 rounded-lg border border-dtsc-border px-3" disabled={canonicalPage >= canonicalPagination.pageCount || canonicalLoading} onClick={() => setCanonicalPage((value) => value + 1)}>{locale === "en" ? "Next" : "Suivante"}</button></div></div> : null}
       </div> : null}

@@ -205,3 +205,5 @@ Sur tous les modules standards, y compris Notifications, Relations, Abonnement e
 ### Déclencheurs d’actions secondaires « … » (DTSC #1304)
 
 Déclencheurs horizontaux et verticaux : style partagé `dtsc-overflow-trigger` sans contour permanent, cible tactile de 44 px au minimum et focus clavier visible. Une surface flottante peut conserver son fond lisible ; le panneau ouvert conserve son propre fond. Dans un en-tête compact, ouvrir le panneau hors du flux de la rangée et le borner à l’en-tête pour qu’aucun libellé ni contrôle ne soit rogné.
+
+Menu d’actions (#1331) : toujours `ActionMenu`. Il se ferme avec Échap, au clic dehors et après un choix, rend le focus et se recale dans l’écran. Un `<details>` sert à déplier un contenu dans la page, jamais à flotter au-dessus. Sans action permise, le bouton n’apparaît pas. Une seule destination s’écrit comme un lien, une simple information comme un texte.

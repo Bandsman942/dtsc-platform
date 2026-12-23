@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Box, CheckCircle2, MapPin, PackageCheck, RefreshCw, Search, ShoppingBag, Truck, UserRound, X } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { customerFacingError, customerFacingFulfillmentMode, customerFacingOmnichannelCancellationCopy, customerFacingOmnichannelReturnCopy, customerFacingStatusLabel } from "@/lib/customer-facing-language";
@@ -499,20 +500,15 @@ export function RetailOmnichannelPanel({ organizationId, locale }: Props) {
                 </div>
                 <div className="flex flex-wrap items-start gap-2 sm:flex-col sm:items-end">
                   <p className="text-xs font-semibold text-dtsc-muted">{new Date(row.context.createdAt).toLocaleString(locale === "en" ? "en-US" : "fr-FR")}</p>
-                  <details className="relative text-xs">
-                    <summary aria-label={locale === "en" ? "Order actions" : "Actions de la commande"} className="dtsc-overflow-trigger px-2.5 font-bold">⋯ {locale === "en" ? "Actions" : "Actions"}</summary>
-                    <div className="mt-1 sm:absolute sm:right-0 sm:z-20 sm:min-w-60 space-y-2 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 shadow-lg">
-                      <p className="text-xs font-semibold text-dtsc-muted">{locale === "en" ? "Reservations" : "Réservations de stock"} : {row.reservations.length}</p>
-                      {canCancel ? (
-                        <Button type="button" size="sm" variant="outline" disabled={cancellationBusy || Boolean(busy)} onClick={() => {
-                          setCancellingOrderId(order!.id);
-                          setCancellationReason("");
-                        }}><X className="h-4 w-4" />{cancelCopy.cancel}</Button>
-                      ) : null}
-                      {canReturn ? <Button type="button" size="sm" variant="outline" disabled={returnBusy || Boolean(busy)} onClick={() => void openReturns(order!)}><PackageCheck className="h-4 w-4" />{returnCopy.open}</Button> : null}
-                      {!canCancel && !canReturn ? <p className="text-dtsc-muted">{locale === "en" ? "No transition authorized at this stage." : "Aucune transition autorisée à cette étape."}</p> : null}
-                    </div>
-                  </details>
+                  <ActionMenu
+                    label={`${locale === "en" ? "Order actions" : "Actions de la commande"} ${order?.reference || ""}`.trim()}
+                    orientation="horizontal"
+                    disabled={cancellationBusy || returnBusy || Boolean(busy)}
+                    items={[
+                      ...(canReturn ? [{ key: "return", label: returnCopy.open, icon: PackageCheck, onSelect: () => { void openReturns(order!); } }] : []),
+                      ...(canCancel ? [{ key: "cancel", label: cancelCopy.cancel, icon: X, destructive: true, onSelect: () => { setCancellingOrderId(order!.id); setCancellationReason(""); } }] : []),
+                    ]}
+                  />
                 </div>
               </div>
               {order && cancellingOrderId === order.id && canCancel ? (
