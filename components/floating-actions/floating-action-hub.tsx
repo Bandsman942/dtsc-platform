@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MoreHorizontal, MoreVertical, X, type LucideIcon } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getCurrentHostType, type HostType } from "@/lib/domains";
+import { moveMenuFocus } from "@/lib/menu-keyboard";
 import { cn } from "@/lib/utils";
 
 export type FloatingActionDefinition = {
@@ -51,6 +52,9 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const [hostType, setHostType] = useState<HostType | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const scrollPositionsRef = useRef(new WeakMap<EventTarget, number>());
   const locale = useAppLocale() || "fr";
 
@@ -115,6 +119,32 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
     return () => document.removeEventListener("scroll", handleScroll, true);
   }, [hostType]);
 
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []);
+      items.find((item) => item.getClientRects().length > 0)?.focus({ preventScroll: true });
+    });
+    function onPointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      const active = document.activeElement;
+      if (event.key !== "Escape" || (active !== document.body && !rootRef.current?.contains(active))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setOpen(false);
+      launcherRef.current?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   const hubEnabled = isFloatingActionHostEnabled(hostType);
 
   return (
@@ -122,6 +152,7 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
       {children}
       {hubEnabled && sortedActions.length ? (
         <div
+          ref={rootRef}
           className={cn(
             "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-[950] flex max-h-[min(72dvh,38rem)] flex-col items-end gap-2 transition duration-200 sm:right-6",
             visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0",
@@ -131,7 +162,12 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
           data-product-host={hostType}
         >
           {open ? (
-            <div className="flex max-h-[calc(72dvh-4rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain pb-1 pr-1" role="menu" aria-label={locale === "en" ? "Quick actions" : "Actions rapides"}>
+            <div className="flex max-h-[calc(72dvh-4rem)] flex-col items-end gap-2 overflow-y-auto overscroll-contain pb-1 pr-1" ref={menuRef} onKeyDown={(event) => {
+              if (event.key !== "Tab") { moveMenuFocus(event, menuRef.current); return; }
+              event.preventDefault();
+              setOpen(false);
+              launcherRef.current?.focus({ preventScroll: true });
+            }} role="menu" aria-label={locale === "en" ? "Quick actions" : "Actions rapides"}>
               {sortedActions.map((action) => {
                 const Icon = action.icon;
                 return (
@@ -139,8 +175,10 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
                     key={action.id}
                     type="button"
                     role="menuitem"
+                    tabIndex={-1}
                     onClick={() => {
                       setOpen(false);
+                      launcherRef.current?.focus({ preventScroll: true });
                       action.onSelect();
                     }}
                     className={cn(
@@ -160,7 +198,9 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
           ) : null}
           <button
             type="button"
+            ref={launcherRef}
             onClick={() => setOpen((current) => !current)}
+            aria-haspopup="menu"
             aria-expanded={open}
             aria-label={open ? (locale === "en" ? "Close quick actions" : "Fermer les actions rapides") : (locale === "en" ? "Open quick actions" : "Ouvrir les actions rapides")}
             className="dtsc-overflow-trigger h-14 w-14 rounded-full bg-dtsc-surface/95 text-dtsc-blue transition hover:bg-dtsc-soft"

@@ -19,11 +19,10 @@ assert.match(dialog, /previouslyFocused\.focus/);
 assert.match(workspace, /role="dialog"/);
 assert.match(workspace, /containModalTab\(event, section\)/);
 assert.match(workspace, /data-workspace-section-back/);
+const menuKeyboard = read("lib/menu-keyboard.ts");
+for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) assert.ok(menuKeyboard.includes(`key === "${key}"`), key);
 for (const menu of [actions, productMenu]) {
-  assert.match(menu, /ArrowDown/);
-  assert.match(menu, /ArrowUp/);
-  assert.match(menu, /Home/);
-  assert.match(menu, /End/);
+  assert.match(menu, /moveMenuFocus\(event, menuRef\.current\)/);
   assert.match(menu, /triggerRef\.current\?\.focus/);
   assert.match(menu, /role="menuitem"/);
 }

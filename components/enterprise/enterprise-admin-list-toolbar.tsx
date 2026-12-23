@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { downloadProfessionalCsv, downloadProfessionalXlsx, type ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 import { downloadProfessionalPdfV2 } from "@/lib/reporting/professional-pdf-v2";
 
@@ -62,16 +63,16 @@ export function EnterpriseAdminPagination({ page, pageCount, onPageChange, local
 
 export function EnterpriseAdminExportMenu({ model, locale }: { model: ProfessionalReportExportModel; locale?: string | null }) {
   const english = locale === "en";
-  return <details className="relative shrink-0">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-500 [&::-webkit-details-marker]:hidden">
-      <Download className="h-4 w-4" />{english ? "Export" : "Exporter"}
-    </summary>
-    <div className="absolute right-0 z-40 mt-2 min-w-40 rounded-xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">
-      {([
-        { label: "Excel", run: () => downloadProfessionalXlsx(model) },
-        { label: "CSV", run: () => downloadProfessionalCsv(model) },
-        { label: "PDF", run: () => downloadProfessionalPdfV2(model) },
-      ] as const).map((item) => <button type="button" key={item.label} onClick={item.run} disabled={!model.rows.length} className="block min-h-10 w-full rounded-lg px-3 text-left text-sm font-bold text-dtsc-ink hover:bg-dtsc-page disabled:opacity-40">{item.label}</button>)}
-    </div>
-  </details>;
+  const label = english ? "Export" : "Exporter";
+  return <ActionMenu
+    className="shrink-0"
+    label={label}
+    trigger={<><Download className="h-4 w-4" aria-hidden="true" />{label}</>}
+    disabled={!model.rows.length}
+    items={[
+      { key: "excel", label: "Excel", onSelect: () => { void downloadProfessionalXlsx(model); } },
+      { key: "csv", label: "CSV", onSelect: () => { void downloadProfessionalCsv(model); } },
+      { key: "pdf", label: "PDF", onSelect: () => { void downloadProfessionalPdfV2(model); } },
+    ]}
+  />;
 }

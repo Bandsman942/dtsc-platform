@@ -476,6 +476,7 @@ export function EnterpriseMembersPanel({
   const [reloadIndex, setReloadIndex] = useState(0);
   const [memberError, setMemberError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const exportLabel = exporting ? (english ? "Exporting…" : "Export…") : (english ? "Export all" : "Tout exporter");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteError, setInviteError] = useState("");
   const [inviteFieldErrors, setInviteFieldErrors] = useState<Record<string, string>>({});
@@ -645,7 +646,13 @@ export function EnterpriseMembersPanel({
 
       <div className="mt-4">
         <EnterpriseAdminListToolbar search={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder={english ? "Name, email, position or role…" : "Nom, email, poste ou rôle…"} filters={filterOptions} filter={statusFilter} onFilterChange={(value) => { setStatusFilter(value); setPage(1); }} resultCount={total} locale={locale}>
-          <details className="relative shrink-0"><summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink [&::-webkit-details-marker]:hidden">{exporting ? (english ? "Exporting…" : "Export…") : (english ? "Export all" : "Tout exporter")}</summary><div className="absolute right-0 z-40 mt-2 w-36 rounded-xl border border-dtsc-border bg-dtsc-surface p-2 shadow-xl">{(["EXCEL", "CSV", "PDF"] as const).map((format) => <button key={format} type="button" disabled={exporting || loadingMembers} onClick={() => void exportDirectory(format)} className="block min-h-10 w-full rounded-lg px-3 text-left text-xs font-bold text-dtsc-ink hover:bg-dtsc-page disabled:opacity-40">{format === "EXCEL" ? "Excel" : format}</button>)}</div></details>
+          <ActionMenu
+            className="shrink-0"
+            label={exportLabel}
+            trigger={exportLabel}
+            disabled={exporting || loadingMembers}
+            items={(["EXCEL", "CSV", "PDF"] as const).map((format) => ({ key: format, label: format === "EXCEL" ? "Excel" : format, onSelect: () => { void exportDirectory(format); } }))}
+          />
         </EnterpriseAdminListToolbar>
       </div>
       {listError ? <p role="alert" className="mt-3 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-300">{listError}</p> : null}

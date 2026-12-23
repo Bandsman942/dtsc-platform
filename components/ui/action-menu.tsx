@@ -1,19 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { MoreHorizontal, MoreVertical } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementType, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ElementType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { moveMenuFocus } from "@/lib/menu-keyboard";
 import { cn } from "@/lib/utils";
 
 export type ActionMenuItem = {
   key: string;
   label: string;
   icon?: ElementType;
-  onSelect: () => void;
   destructive?: boolean;
   disabled?: boolean;
   separatorBefore?: boolean;
-};
+} & ({ onSelect: () => void; href?: undefined } | { /** A real link: it can be opened in a new tab. */ href: string; onSelect?: undefined });
 
 export function ActionMenu({
   label = "Actions",
@@ -21,12 +22,19 @@ export function ActionMenu({
   align = "right",
   className,
   orientation = "vertical",
+  trigger,
+  triggerClassName,
+  disabled = false,
 }: {
   label?: string;
   items: ActionMenuItem[];
   align?: "left" | "right";
   className?: string;
   orientation?: "vertical" | "horizontal";
+  /** Visible text of the button, in place of the "…" icon. */
+  trigger?: ReactNode;
+  triggerClassName?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -82,7 +90,7 @@ export function ActionMenu({
       if (!menu?.isConnected || menu.contains(document.activeElement)) return;
       const active = document.activeElement;
       if (active && active !== document.body && active !== trigger && !active.matches("[data-workspace-section-back]")) return;
-      const first = menu.querySelector<HTMLButtonElement>('button[role="menuitem"]');
+      const first = menu.querySelector<HTMLElement>('[role="menuitem"]');
       first?.focus({ preventScroll: true });
       // A focus change requested by the opening interaction can land in the
       // following frame. Never keep retrying or steal focus from another control.
@@ -99,7 +107,8 @@ export function ActionMenu({
       if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && menuRef.current?.contains(document.activeElement)) {
+      const active = document.activeElement;
+      if (event.key === "Escape" && (active === document.body || active === triggerRef.current || menuRef.current?.contains(active))) {
         event.preventDefault();
         event.stopImmediatePropagation();
         setOpen(false);
@@ -131,6 +140,8 @@ export function ActionMenu({
   }, [open, positionMenu]);
 
   function toggleMenu() {
+    // The button keeps the focus while an action it started is running.
+    if (disabled) return;
     if (open) {
       setOpen(false);
       return;
@@ -141,23 +152,13 @@ export function ActionMenu({
   }
 
   function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    const menuItems = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') || []);
-    if (!menuItems.length) return;
     if (event.key === "Tab") {
       event.preventDefault();
       setOpen(false);
       triggerRef.current?.focus({ preventScroll: true });
       return;
     }
-    const currentIndex = menuItems.indexOf(document.activeElement as HTMLButtonElement);
-    let nextIndex: number;
-    if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % menuItems.length;
-    else if (event.key === "ArrowUp") nextIndex = currentIndex <= 0 ? menuItems.length - 1 : currentIndex - 1;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = menuItems.length - 1;
-    else return;
-    event.preventDefault();
-    menuItems[nextIndex]?.focus({ preventScroll: true });
+    moveMenuFocus(event, menuRef.current);
   }
 
   if (!visibleItems.length) return null;
@@ -170,46 +171,59 @@ export function ActionMenu({
       <button
         ref={triggerRef}
         type="button"
+        aria-disabled={disabled || undefined}
         onClick={toggleMenu}
-        className="dtsc-overflow-trigger h-11 w-11 transition"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" || open) return;
+          event.preventDefault();
+          toggleMenu();
+        }}
+        className={cn(trigger ? "inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 aria-disabled:cursor-not-allowed aria-disabled:opacity-50" : "dtsc-overflow-trigger h-11 w-11 transition aria-disabled:cursor-not-allowed aria-disabled:opacity-50", triggerClassName)}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        {orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />}
+        {trigger ?? (orientation === "horizontal" ? <MoreHorizontal className="h-5 w-5" aria-hidden="true" /> : <MoreVertical className="h-5 w-5" aria-hidden="true" />)}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={menuRef}
           role="menu"
+          aria-label={label}
+          // Hidden with `opacity`: the `transition` class animates `visibility`, and an item not yet visible refuses the focus.
           onKeyDown={handleMenuKeyDown}
-          style={{ left: menuPosition?.left ?? 0, top: menuPosition?.top ?? 0, maxHeight: menuPosition?.maxHeight, visibility: menuPosition ? "visible" : "hidden", zIndex: 1200 }}
+          style={{ left: menuPosition?.left ?? 0, top: menuPosition?.top ?? 0, maxHeight: menuPosition?.maxHeight, opacity: menuPosition ? undefined : 0, zIndex: 1200 }}
           className="fixed z-[1000] max-h-[min(24rem,calc(100dvh-1.5rem))] max-w-[calc(100vw-1.5rem)] min-w-40 touch-pan-y overflow-y-auto overscroll-contain rounded-2xl border border-dtsc-border bg-dtsc-surface/95 p-1 shadow-[0_18px_60px_rgba(0,23,54,0.28)] backdrop-blur-xl [-webkit-overflow-scrolling:touch] sm:min-w-56"
         >
           {visibleItems.map((item) => {
             const Icon = item.icon;
+            const className = cn(
+              "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-400 sm:text-sm",
+              item.destructive
+                ? "text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10"
+                : "text-dtsc-ink hover:bg-dtsc-soft"
+            );
+            const content = <>{Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}<span className="min-w-0 flex-1 truncate">{item.label}</span></>;
             return (
               <Fragment key={item.key}>
                 {item.separatorBefore ? <div role="separator" className="my-1 border-t border-dtsc-border" /> : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  onClick={() => {
-                    setOpen(false);
-                    triggerRef.current?.focus({ preventScroll: true });
-                    item.onSelect();
-                  }}
-                  className={cn(
-                    "flex min-h-11 w-full touch-manipulation items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan-400 sm:text-sm",
-                    item.destructive
-                      ? "text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10"
-                      : "text-dtsc-ink hover:bg-dtsc-soft"
-                  )}
-                >
-                  {Icon && <Icon className="h-4 w-4 shrink-0" />}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                </button>
+                {item.href !== undefined ? (
+                  <Link href={item.href} role="menuitem" tabIndex={-1} onClick={() => setOpen(false)} className={className}>{content}</Link>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => {
+                      setOpen(false);
+                      triggerRef.current?.focus({ preventScroll: true });
+                      item.onSelect();
+                    }}
+                    className={className}
+                  >
+                    {content}
+                  </button>
+                )}
               </Fragment>
             );
           })}

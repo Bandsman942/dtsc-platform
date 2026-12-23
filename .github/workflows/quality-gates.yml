@@ -768,6 +768,8 @@ jobs:
         run: pnpm exec playwright test tests/e2e/issue-1314-activities.spec.mjs --browser=chromium --workers=1
       - name: Administration 2.0 authenticated decisions and billing acceptance
         run: pnpm exec playwright test tests/e2e/issue-1316-administration.spec.mjs --browser=chromium --workers=1
+      - name: Action menus, quick actions and time zone acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1331-action-menus.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before isolated Chatbot context acceptance
         run: |
           test "$CI" = "true"

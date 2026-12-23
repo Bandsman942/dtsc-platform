@@ -14,6 +14,7 @@ import {
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import type { HostType } from "@/lib/domains";
+import { moveMenuFocus } from "@/lib/menu-keyboard";
 import { cn } from "@/lib/utils";
 
 export type ProductDestination = {
@@ -81,15 +82,7 @@ export function ProductNavigationMenu({
       triggerRef.current?.focus({ preventScroll: true });
       return;
     }
-    const links = Array.from(menuRef.current?.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]') || []);
-    if (!links.length) return;
-    const activeIndex = links.indexOf(document.activeElement as HTMLAnchorElement);
-    const nextIndex = event.key === "ArrowDown" ? (activeIndex + 1) % links.length
-      : event.key === "ArrowUp" ? (activeIndex <= 0 ? links.length - 1 : activeIndex - 1)
-      : event.key === "Home" ? 0 : event.key === "End" ? links.length - 1 : -1;
-    if (nextIndex < 0) return;
-    event.preventDefault();
-    links[nextIndex]?.focus({ preventScroll: true });
+    moveMenuFocus(event, menuRef.current);
   }
 
   return (

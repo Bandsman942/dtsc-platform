@@ -4,6 +4,7 @@ import Link from "next/link";
 import { downloadProfessionalCsv, downloadProfessionalPdf, downloadProfessionalXlsx, type ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 import { ArrowLeft, BadgePercent, RotateCcw, Tags } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import styles from "./retail-commercial-workspace.module.css";
 import {
@@ -135,6 +136,12 @@ function buildCopy(language: CustomerFacingLocale) {
       priceRules: "Checkout pricing rules",
       priceHint: "Choose when a sale price applies by quantity or sales channel. Product prices themselves remain managed in Catalog.",
       catalogLink: "Manage product prices in Catalog",
+      ruleActions: "Actions for this rule",
+      editRule: "Edit rule",
+      returnActions: "Actions for return",
+      openReturns: "Open returns register",
+      openTreasury: "Open treasury",
+      noEndDate: "no end date",
       financeLink: "Open Treasury accounts",
       addRule: "Save pricing rule",
       price: "Sale price",
@@ -212,6 +219,12 @@ function buildCopy(language: CustomerFacingLocale) {
     priceRules: "Règles de prix à la caisse",
     priceHint: "Choisissez quand un prix de vente s’applique selon la quantité ou le canal. Le prix du produit lui-même reste géré dans le Catalogue.",
     catalogLink: "Gérer les prix produits dans le Catalogue",
+    ruleActions: "Actions de cette règle",
+    editRule: "Modifier la règle",
+    returnActions: "Actions du retour",
+    openReturns: "Ouvrir le registre des retours",
+    openTreasury: "Ouvrir la trésorerie",
+    noEndDate: "sans date de fin",
     financeLink: "Ouvrir les comptes de Trésorerie",
     addRule: "Enregistrer la règle de prix",
     price: "Prix de vente",
@@ -855,12 +868,17 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded-full border px-2 py-1">{copy.order} {condition.priority}</span>
                       <span className="rounded-full border px-2 py-1">{condition.isActive ? copy.active : copy.inactive}</span>
-                      <details className="relative"><summary aria-label="Actions" className="dtsc-overflow-trigger px-2.5 font-bold">⋯</summary>
-                        <div className="mt-1 sm:absolute sm:right-0 sm:z-10 sm:mt-0 sm:min-w-44 rounded-lg border border-dtsc-border bg-dtsc-surface p-2 shadow-lg">
-                          {capabilities?.canManagePricing ? <button type="button" className="block w-full px-2 py-2 text-left hover:bg-dtsc-soft" onClick={() => { setPriceForm({ id: condition.id, revision: condition.revision, siteId: condition.siteId || "", catalogPriceId: condition.catalogPriceId, minQuantity: condition.minQuantity || "1", maxQuantity: condition.maxQuantity || "", channelCode: condition.channelCode, priority: String(condition.priority), isActive: condition.isActive }); document.getElementById("retail-price-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{language === "en" ? "Edit rule" : "Modifier la règle"}</button> : null}
-                          <Link href="/enterprise-modules/CATALOG" className="block rounded-lg px-2 py-2 hover:bg-dtsc-soft">{copy.catalogLink}</Link>
-                        </div>
-                      </details>
+                      <ActionMenu
+                        orientation="horizontal"
+                        label={copy.ruleActions}
+                        items={[
+                          ...(capabilities?.canManagePricing ? [{ key: "edit", label: copy.editRule, onSelect: () => {
+                            setPriceForm({ id: condition.id, revision: condition.revision, siteId: condition.siteId || "", catalogPriceId: condition.catalogPriceId, minQuantity: condition.minQuantity || "1", maxQuantity: condition.maxQuantity || "", channelCode: condition.channelCode, priority: String(condition.priority), isActive: condition.isActive });
+                            document.getElementById("retail-price-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          } }] : []),
+                          { key: "catalog", label: copy.catalogLink, href: "/enterprise-modules/CATALOG" },
+                        ]}
+                      />
                     </div>
                   </div>
                 ))}
@@ -965,8 +983,9 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
                           {customerFacingPromotionType(promotion.promotionType, language)} · {customerFacingPromotionStackMode(promotion.stackMode, language)}
                         </p>
                         {promotion.couponCode ? <p className="mt-1 text-xs text-muted-foreground">{copy.coupon}: {promotion.couponCode}</p> : null}
+                        <p className="mt-1 break-words text-xs text-muted-foreground">{promotion.code} · {new Date(promotion.startsAt).toLocaleDateString(language)} – {promotion.endsAt ? new Date(promotion.endsAt).toLocaleDateString(language) : copy.noEndDate}</p>
                       </div>
-                      <div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-xs">{customerFacingStatusLabel(promotion.status, language)}</span><details className="relative"><summary aria-label="Actions" className="dtsc-overflow-trigger px-2.5 font-bold">⋯</summary><div className="mt-1 sm:absolute sm:right-0 sm:z-10 sm:mt-0 sm:min-w-48 rounded-lg border border-dtsc-border bg-dtsc-surface p-3 text-xs shadow-lg"><strong>{promotion.code}</strong><p>{promotion.couponCode ? `${copy.coupon}: ${promotion.couponCode}` : customerFacingPromotionType(promotion.promotionType, language)}</p><p>{new Date(promotion.startsAt).toLocaleDateString(language)} — {promotion.endsAt ? new Date(promotion.endsAt).toLocaleDateString(language) : "∞"}</p></div></details></div>
+                      <div className="flex items-center gap-2"><span className="rounded-full border px-2 py-1 text-xs">{customerFacingStatusLabel(promotion.status, language)}</span></div>
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">
                       {promotion.usage.count} {copy.usage} · {money(promotion.usage.discountAmount, promotion.currencyCode)} {copy.discountGranted}
@@ -1231,7 +1250,14 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">{customerFacingRefundMethod(item.refundMethod, language)}</p>
                     </div>
-                    <div className="flex items-center gap-2"><span className="w-fit rounded-full border px-2 py-1 text-xs">{customerFacingStatusLabel(item.status, language)}</span><details className="relative"><summary aria-label="Actions" className="dtsc-overflow-trigger px-2.5 font-bold">⋯</summary><div className="mt-1 sm:absolute sm:right-0 sm:z-10 sm:mt-0 sm:min-w-48 rounded-lg border border-dtsc-border bg-dtsc-surface p-2 shadow-lg"><Link href="/enterprise-modules/RETAIL_POS?section=returns" className="block rounded-lg px-2 py-2 text-xs text-dtsc-blue">{language === "en" ? "Open returns register" : "Ouvrir le registre des retours"}</Link><Link href="/enterprise-modules/FINANCE_TREASURY" className="block rounded-lg px-2 py-2 text-xs text-dtsc-blue">{language === "en" ? "Open treasury" : "Ouvrir la trésorerie"}</Link></div></details></div>
+                    <div className="flex items-center gap-2"><span className="w-fit rounded-full border px-2 py-1 text-xs">{customerFacingStatusLabel(item.status, language)}</span><ActionMenu
+                      orientation="horizontal"
+                      label={`${copy.returnActions} ${item.number}`}
+                      items={[
+                        { key: "returns", label: copy.openReturns, href: "/enterprise-modules/RETAIL_POS?section=returns" },
+                        { key: "treasury", label: copy.openTreasury, href: "/enterprise-modules/FINANCE_TREASURY" },
+                      ]}
+                    /></div>
                   </div>
 
                   <p className="mt-3 text-sm">{item.reason}</p>

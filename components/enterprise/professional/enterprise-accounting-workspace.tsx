@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { BarChart3, BookOpen, Ellipsis, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
+import { BarChart3, BookOpen, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { EnterpriseAccountingOnboardingPanel } from "@/components/enterprise/professional/enterprise-accounting-onboarding-panel";
 import { ProfessionalFormSection, ProfessionalLoading, ProfessionalTabs, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
 import { financeDate, financeEnumLabel, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ForegroundToast } from "@/components/ui/foreground-toast";
@@ -110,7 +110,6 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<Item | null>(null);
   const [saving, setSaving] = useState(false);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
   const tabs = useMemo(() => [
@@ -126,7 +125,7 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
   }, [activeTab, requestedTab]);
 
   const selectTab = useCallback((tab: TabKey) => {
-    setActiveTab(tab); setSearch(""); setStatus(""); setPage(1); setDetailItem(null); setOpenMenuId(null);
+    setActiveTab(tab); setSearch(""); setStatus(""); setPage(1); setDetailItem(null);
     const params = new URLSearchParams(searchParams.toString());
     params.set("tab", tab);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -191,7 +190,6 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
     else if (activeTab === "periods") setForm({ ...DEFAULT_FORM, fiscalYearId: nestedValue(item, "fiscalYear", "id") || stringValue(item, "fiscalYearId"), code: stringValue(item, "code"), startDate: inputDate(item.startDate), endDate: inputDate(item.endDate) });
     else if (activeTab === "journals") setForm({ ...DEFAULT_FORM, code: stringValue(item, "code"), nameFr: stringValue(item, "nameFr"), nameEn: stringValue(item, "nameEn"), journalType: stringValue(item, "journalType") || "GENERAL", sequencePrefix: stringValue(item, "sequencePrefix"), requiresApproval: booleanValue(item, "requiresApproval"), isActive: item.isActive !== false });
     else return;
-    setOpenMenuId(null);
     setFormOpen(true);
   }
 
@@ -223,7 +221,6 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
     try {
       await requestJson(`/api/enterprise/${organizationId}/fiscal-years/${item.id}/open`, copy.saveFailed, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision: item.revision }) });
       setToast({ tone: "success", title: copy.successTitle, message: copy.configurationReady });
-      setOpenMenuId(null);
       await Promise.all([load(), loadLookups()]);
     } catch (error) { setToast({ tone: "error", title: copy.errorTitle, message: safeFinanceError(error, copy.saveFailed, locale) }); }
     finally { setSaving(false); }
@@ -237,7 +234,6 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
         body: JSON.stringify({ code: stringValue(item, "code"), nameFr: stringValue(item, "nameFr"), nameEn: stringValue(item, "nameEn"), journalType: stringValue(item, "journalType"), sequencePrefix: stringValue(item, "sequencePrefix") || null, requiresApproval: booleanValue(item, "requiresApproval"), isActive: item.isActive === false, revision: item.revision }),
       });
       setToast({ tone: "success", title: copy.successTitle, message: actions.statusChanged });
-      setOpenMenuId(null);
       await Promise.all([load(), loadLookups()]);
     } catch (error) { setToast({ tone: "error", title: copy.errorTitle, message: safeFinanceError(error, copy.saveFailed, locale) }); }
     finally { setSaving(false); }
@@ -281,7 +277,7 @@ export function EnterpriseAccountingWorkspace({ organizationId, organizationName
               {activeTab === "overview" ? <OverviewView payload={payload} range={range} setRange={setRange} locale={locale} copy={copy} selectTab={selectTab} /> : loading ? <ProfessionalLoading /> : filteredItems.length === 0 ? <EmptyState copy={copy} /> : (
                 <div className="min-w-0 space-y-4">
                   {selectedChart ? <SelectedChart item={selectedChart} locale={locale} copy={copy} help={actions.selectedChartHelp} onOpen={setDetailItem} /> : null}
-                  {isTableTab(activeTab) ? <AccountingTable tab={activeTab} items={filteredItems} locale={locale} copy={copy} onOpen={setDetailItem} /> : <BusinessList tab={activeTab} items={filteredItems} locale={locale} copy={copy} actions={actions} canManage={canManage} openMenuId={openMenuId} setOpenMenuId={setOpenMenuId} onOpen={setDetailItem} onEdit={openEditForm} onDelete={setDeleteCandidate} onOpenFiscalYear={openFiscalYear} onToggleJournal={toggleJournal} saving={saving} />}
+                  {isTableTab(activeTab) ? <AccountingTable tab={activeTab} items={filteredItems} locale={locale} copy={copy} onOpen={setDetailItem} /> : <BusinessList tab={activeTab} items={filteredItems} locale={locale} copy={copy} actions={actions} canManage={canManage} onOpen={setDetailItem} onEdit={openEditForm} onDelete={setDeleteCandidate} onOpenFiscalYear={openFiscalYear} onToggleJournal={toggleJournal} saving={saving} />}
                 </div>
               )}
               {pagination.pageCount > 1 ? <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-dtsc-border pt-4"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{copy.previous}</Button><span className="text-sm font-bold text-dtsc-muted">{pagination.page} / {pagination.pageCount}</span><Button variant="outline" disabled={page >= pagination.pageCount} onClick={() => setPage((value) => Math.min(pagination.pageCount, value + 1))}>{copy.next}</Button></div> : null}
@@ -350,13 +346,16 @@ function OverviewView({ payload, range, setRange, locale, copy, selectTab }: { p
   </div>;
 }
 
-function BusinessList({ tab, items, locale, copy, actions, canManage, openMenuId, setOpenMenuId, onOpen, onEdit, onDelete, onOpenFiscalYear, onToggleJournal, saving }: { tab: TabKey; items: Item[]; locale: FinanceLocale; copy: ReturnType<typeof getAccountingWorkspaceCopy>; actions: ReturnType<typeof getAccountingActionCopy>; canManage: boolean; openMenuId: string | null; setOpenMenuId: (id: string | null) => void; onOpen: (item: Item) => void; onEdit: (item: Item) => void; onDelete: (item: Item) => void; onOpenFiscalYear: (item: Item) => void; onToggleJournal: (item: Item) => void; saving: boolean }) {
+function BusinessList({ tab, items, locale, copy, actions, canManage, onOpen, onEdit, onDelete, onOpenFiscalYear, onToggleJournal, saving }: { tab: TabKey; items: Item[]; locale: FinanceLocale; copy: ReturnType<typeof getAccountingWorkspaceCopy>; actions: ReturnType<typeof getAccountingActionCopy>; canManage: boolean; onOpen: (item: Item) => void; onEdit: (item: Item) => void; onDelete: (item: Item) => void; onOpenFiscalYear: (item: Item) => void; onToggleJournal: (item: Item) => void; saving: boolean }) {
   const contextual = ["years", "periods", "journals"].includes(tab);
-  return <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{items.map((item) => <article key={item.id} className="relative min-w-0 py-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(item)}><div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="min-w-0 break-words font-black text-dtsc-ink">{itemTitle(item, tab, locale, copy)}</h3><StatusBadge tone={financeStatusTone(itemStatus(item))}>{financeStatusLabel(itemStatus(item), locale)}</StatusBadge></div><p className="mt-1 text-sm leading-6 text-dtsc-muted">{itemSubtitle(item, tab, locale, copy)}</p></button><div data-responsive-actions className="flex shrink-0 flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => onOpen(item)}>{copy.openDetails}</Button>{canManage && contextual ? <div className="relative"><Button size="icon" variant="ghost" className="dtsc-overflow-trigger" aria-label={copy.moreActions} title={copy.moreActions} aria-expanded={openMenuId === item.id} onClick={() => setOpenMenuId(openMenuId === item.id ? null : item.id)}><Ellipsis className="h-4 w-4" /></Button>{openMenuId === item.id ? <div className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-dtsc-border bg-dtsc-surface p-1 shadow-xl"><MenuButton onClick={() => { onOpen(item); setOpenMenuId(null); }}>{copy.openDetails}</MenuButton><MenuButton onClick={() => onEdit(item)}>{actions.editItem}</MenuButton>{tab === "years" && itemStatus(item) === "DRAFT" ? <MenuButton disabled={saving} onClick={() => void onOpenFiscalYear(item)}>{copy.openFiscalYear}</MenuButton> : null}{tab === "periods" ? <Link className="block rounded-lg px-3 py-2 text-sm font-bold hover:bg-dtsc-soft" href="/enterprise-modules/FINANCE_CLOSE">{copy.operationalControls}</Link> : null}{tab === "journals" ? <MenuButton disabled={saving} onClick={() => void onToggleJournal(item)}>{item.isActive === false ? actions.activateJournal : actions.deactivateJournal}</MenuButton> : null}<MenuButton destructive onClick={() => { setOpenMenuId(null); onDelete(item); }}>{actions.deleteItem}</MenuButton></div> : null}</div> : null}</div></div></article>)}</div>;
-}
-
-function MenuButton({ children, onClick, disabled, destructive = false }: { children: ReactNode; onClick: () => void; disabled?: boolean; destructive?: boolean }) {
-  return <button type="button" disabled={disabled} className={`w-full rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-dtsc-soft disabled:cursor-not-allowed disabled:opacity-50 ${destructive ? "text-red-700 dark:text-red-300" : "text-dtsc-ink"}`} onClick={onClick}>{children}</button>;
+  return <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{items.map((item) => <article key={item.id} className="relative min-w-0 py-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(item)}><div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="min-w-0 break-words font-black text-dtsc-ink">{itemTitle(item, tab, locale, copy)}</h3><StatusBadge tone={financeStatusTone(itemStatus(item))}>{financeStatusLabel(itemStatus(item), locale)}</StatusBadge></div><p className="mt-1 text-sm leading-6 text-dtsc-muted">{itemSubtitle(item, tab, locale, copy)}</p></button><div data-responsive-actions className="flex shrink-0 flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => onOpen(item)}>{copy.openDetails}</Button>{canManage && contextual ? <ActionMenu label={copy.moreActions} orientation="horizontal" disabled={saving} items={[
+    { key: "details", label: copy.openDetails, onSelect: () => onOpen(item) },
+    { key: "edit", label: actions.editItem, onSelect: () => onEdit(item) },
+    ...(tab === "years" && itemStatus(item) === "DRAFT" ? [{ key: "open-year", label: copy.openFiscalYear, onSelect: () => onOpenFiscalYear(item) }] : []),
+    ...(tab === "periods" ? [{ key: "controls", label: copy.operationalControls, href: "/enterprise-modules/FINANCE_CLOSE" }] : []),
+    ...(tab === "journals" ? [{ key: "toggle", label: item.isActive === false ? actions.activateJournal : actions.deactivateJournal, onSelect: () => onToggleJournal(item) }] : []),
+    { key: "delete", label: actions.deleteItem, destructive: true, separatorBefore: true, onSelect: () => onDelete(item) },
+  ]} /> : null}</div></div></article>)}</div>;
 }
 
 function AccountingTable({ tab, items, locale, copy, onOpen }: { tab: TabKey; items: Item[]; locale: FinanceLocale; copy: ReturnType<typeof getAccountingWorkspaceCopy>; onOpen: (item: Item) => void }) {
