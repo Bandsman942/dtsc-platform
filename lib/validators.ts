@@ -1790,6 +1790,7 @@ const agentMessageSchema = z.object({
 export const publicDtscAgentSchema = z.object({
   messages: z.array(agentMessageSchema).min(1).max(20),
   leadSubmitted: z.boolean().default(false),
+  locale: z.enum(["fr", "en"]).default("fr"),
   conversationId: z.string().max(120).optional().or(z.literal("")),
 });
 

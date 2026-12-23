@@ -70,7 +70,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
   test("desktop navigation is keyboard-operable", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Transformez vos données|Sept leviers numériques/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Transformez vos données|Turn your data and processes/);
     const solutions = page.getByRole("button", { name: /Solutions/ }).first();
     const panel = page.getByRole("navigation", { name: /Explorer Solutions|Explore Solutions/ });
     await expect(solutions).toBeVisible();

@@ -19,7 +19,7 @@ const entitlements = read("lib/billing/entitlements.ts");
 const featureEntitlements = read("lib/billing/module-entitlements.ts");
 const planLimits = read("lib/billing/plan-limits.ts");
 const commercialOverrides = JSON.parse(read("lib/enterprise/module-registry-commercial-overrides.json"));
-const pricingPage = read("app/tarifs/page.tsx");
+const pricingPage = read("app/tarifs/page.tsx") + read("lib/public-i18n/pricing.ts");
 const billingPage = read("app/billing/page.tsx");
 const personalBillingCards = read("components/billing/billing-plans.tsx");
 const organizationBillingCards = read("components/billing/organization-billing-plans.tsx");
@@ -114,7 +114,7 @@ containsAll(entitlements, [
 ], "projection des limites");
 expect(!entitlements.includes("maxDocuments: documents"), "projection des limites: le quota de sources IA ne doit jamais remplacer les documents métier");
 
-containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.filter", "sources de connaissance IA", "documents métier", "storageLabel", "offer.positioningFr"], "site public /tarifs");
+containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.map", "offers.filter", "sources de connaissance IA", "documents métier", "formatStorage(limits.maxStorageMb", "offer.positioningFr"], "site public /tarifs");
 containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", 't("sources")', 't("businessDocuments")', "description: plan.positioningFr"], "/billing");
 containsAll(consoleBilling, ["getPublishedBillingCatalog({ includeInactive: true })", "publishedById", "catalogReleaseId", "aiModeFr", "publishedOffer?.positioningFr || plan.description"], "Console DTSC");
 containsAll(billingManager, [

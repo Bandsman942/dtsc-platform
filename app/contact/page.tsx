@@ -15,6 +15,7 @@ import {
   Target,
 } from "lucide-react";
 import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
+import { PublicLanguageNotice } from "@/components/public/public-language-notice";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -130,8 +131,9 @@ const contactFaqs = [
 
 export default function ContactPage() {
   return (
-    <main className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
+    <main lang="fr" className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
+      <PublicLanguageNotice contentLocale="fr" />
 
       <section className="relative isolate overflow-hidden border-b border-white/10 bg-[#041326] text-white">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_12%_14%,rgba(34,211,238,0.24),transparent_30%),radial-gradient(circle_at_88%_18%,rgba(139,92,246,0.28),transparent_32%),radial-gradient(circle_at_72%_82%,rgba(236,72,153,0.18),transparent_28%),radial-gradient(circle_at_18%_90%,rgba(245,158,11,0.16),transparent_30%)]" />
@@ -281,7 +283,7 @@ export default function ContactPage() {
             Plus votre message relie objectif, difficulté actuelle et résultat attendu, plus la première réponse sera précise.
           </p>
         </div>
-        <ContactNewsletterSection contactEmail={dtsc.email} />
+        <ContactNewsletterSection contactEmail={dtsc.email} locale="fr" />
       </section>
 
       <section className="dtsc-public-band-soft border-t border-dtsc-border">

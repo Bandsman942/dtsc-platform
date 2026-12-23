@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { CorporatePage } from "@/components/public/corporate-page";
-import { publicLongPages } from "@/lib/public-site";
+import { servicePagesMetadata } from "@/lib/public-i18n/service-pages";
+import { getPublicLocale } from "@/lib/public-locale";
+import { getServicePage } from "@/lib/public-site-en";
 
-export const metadata: Metadata = {
-  title: "Solutions DTSC — cas d'usage IA, Data & BI et Solutions digitales",
-  description: "Solutions DTSC présentées comme cas d'application des 7 leviers: chatbot, dashboard, application web, assistant documentaire, workflow, marketing et supports imprimés.",
-  alternates: { canonical: "/solutions" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...servicePagesMetadata[locale].solutions, alternates: { canonical: "/solutions" } };
+}
 
-export default function SolutionsPage() {
-  return <CorporatePage page={publicLongPages.solutions} />;
+export default async function SolutionsPage() {
+  const locale = await getPublicLocale();
+  return <CorporatePage page={getServicePage("solutions", locale)} contentLocale={locale} />;
 }

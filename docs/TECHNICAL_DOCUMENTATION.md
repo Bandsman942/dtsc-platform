@@ -1,3 +1,5 @@
+> **Langues du site public · #1338** — Les textes des pages publiques vivent dans `lib/public-i18n` et `lib/public-site-en.ts`, avec la même structure en français et en anglais. `<main lang>` déclare la langue du contenu. `scripts/qa-public-english-content-1338.mjs` refuse un texte manquant ou français dans la version anglaise. [Règles](PUBLIC_CONTENT_LANGUAGES.md).
+
 > **Socle du design · #1336** — Les couleurs DTSC ont une valeur unique dans `app/design-system.css`. `app/globals.css` en fait des classes et y relie les noms des composants de base. `lib/utils.ts` déclare les styles de texte, rayons et ombres DTSC à `cn` : un nouveau nom s’y ajoute. `scripts/qa-design-foundation-1336.mjs` calcule les contrastes et refuse un doublon ou une autre couleur de focus. [Référence](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
 > **Menus d’actions · #1331** — `ActionMenu` est le seul menu d’actions. Un élément porte `onSelect` ou `href`, `trigger` remplace l’icône « … » et `disabled` bloque le bouton pendant une action. `lib/menu-keyboard.ts` gère le clavier de tous les menus. `scripts/qa-action-menus-1331.mjs` refuse un `<details>` flottant.

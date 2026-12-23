@@ -33,6 +33,8 @@ export type PublicCard = {
 };
 
 export type PublicDeepDive = {
+  /** Anchor of the section, the same in every language. */
+  id?: string;
   title: string;
   eyebrow: string;
   problem: string;
@@ -124,6 +126,7 @@ export const sectorCards: PublicCard[] = [
 
 const serviceDeepDives: PublicDeepDive[] = [
   {
+    id: "data-bi",
     title: "Data & BI",
     eyebrow: "Piloter avec des chiffres fiables",
     problem: "Les décisions sont lentes lorsque les ventes, stocks, finances, projets et opérations restent dispersés dans plusieurs fichiers ou conversations.",
@@ -137,6 +140,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "intelligence-artificielle",
     title: "Intelligence artificielle",
     eyebrow: "Gagner du temps sans perdre le contrôle humain",
     problem: "Les équipes perdent du temps sur les questions répétitives, la recherche documentaire, les synthèses et les tâches de qualification.",
@@ -150,6 +154,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "solutions-digitales",
     title: "Solutions digitales",
     eyebrow: "Centraliser les processus utiles",
     problem: "Les processus manuels, formulaires isolés, fichiers non partagés et outils dispersés réduisent la traçabilité et la productivité.",
@@ -163,6 +168,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "audit-optimisation",
     title: "Audit & optimisation",
     eyebrow: "Réduire les pertes invisibles",
     problem: "Les coûts, retards, anomalies, ruptures et pertes de qualité restent difficiles à corriger lorsqu'ils ne sont pas mesurés.",
@@ -176,6 +182,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "formations",
     title: "Formations",
     eyebrow: "Rendre les équipes autonomes",
     problem: "Un outil ne crée pas de valeur si les équipes ne comprennent pas les données, l'IA, les KPI ou les nouveaux processus.",
@@ -189,6 +196,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "marketing-digital",
     title: "Marketing digital",
     eyebrow: "Créer une visibilité régulière",
     problem: "Une entreprise peut avoir une bonne offre mais manquer de visibilité, de cohérence de marque, de prospects ou de contenus réguliers.",
@@ -202,6 +210,7 @@ const serviceDeepDives: PublicDeepDive[] = [
     ],
   },
   {
+    id: "imprimerie-numerique",
     title: "Imprimerie numérique",
     eyebrow: "Professionnaliser les supports commerciaux",
     problem: "Des supports faibles ou incohérents réduisent la crédibilité lors des rendez-vous, événements, formations et démarches commerciales.",
@@ -218,6 +227,7 @@ const serviceDeepDives: PublicDeepDive[] = [
 
 const solutionDeepDives: PublicDeepDive[] = [
   {
+    id: "chatbot",
     title: "Chatbot intelligent",
     eyebrow: "Levier Intelligence artificielle",
     problem: "Les visiteurs et clients posent souvent les mêmes questions, mais les équipes n'ont pas toujours le temps de répondre vite et clairement.",
@@ -228,6 +238,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Comprendre l'IA utile", href: "/ia-entreprise" }],
   },
   {
+    id: "dashboard",
     title: "Dashboard exécutif",
     eyebrow: "Levier Data & BI",
     problem: "La direction manque d'une vision synthétique pour suivre finances, opérations, ventes, projets ou risques.",
@@ -238,6 +249,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Voir BI & KPI", href: "/bi-kpi" }],
   },
   {
+    id: "application-web",
     title: "Application web, ERP ou CRM",
     eyebrow: "Levier Solutions digitales",
     problem: "Les équipes travaillent avec des fichiers éparpillés, des validations informelles et une faible traçabilité client ou interne.",
@@ -248,6 +260,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Cadrer un projet", href: "/projets" }],
   },
   {
+    id: "assistant-documentaire",
     title: "Assistant documentaire",
     eyebrow: "Levier Intelligence artificielle",
     problem: "Les procédures, contrats, offres et documents validés sont difficiles à retrouver ou à exploiter rapidement.",
@@ -258,6 +271,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Explorer IA en entreprise", href: "/ia-entreprise" }],
   },
   {
+    id: "workflow",
     title: "Workflow automatisé",
     eyebrow: "Solutions digitales + Intelligence artificielle",
     problem: "Les relances, validations, rapports et notifications sont souvent manuels, oubliés ou trop dépendants d'une seule personne.",
@@ -268,6 +282,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Voir les services", href: "/services" }],
   },
   {
+    id: "kit-marketing",
     title: "Kit marketing digital",
     eyebrow: "Levier Marketing digital",
     problem: "La communication manque parfois de rythme, de cohérence et de messages assez clairs pour transformer l'attention en prospects.",
@@ -278,6 +293,7 @@ const solutionDeepDives: PublicDeepDive[] = [
     links: [{ label: "Nous contacter", href: "/contact" }],
   },
   {
+    id: "supports-imprimes",
     title: "Supports imprimés professionnels",
     eyebrow: "Levier Imprimerie numérique",
     problem: "Les actions terrain perdent en impact si les brochures, cartes, flyers ou affiches ne traduisent pas clairement l'offre.",

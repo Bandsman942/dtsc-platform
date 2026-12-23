@@ -10,6 +10,8 @@ import { ToastProvider } from "@/components/ui/toast-provider";
 import { dtsc } from "@/lib/dtsc";
 import { getCurrentHostType } from "@/lib/domains";
 import { getProductBaseUrl, getProductDefinition } from "@/lib/product-registry";
+import { publicSiteMetadata } from "@/lib/public-i18n/site-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
 import "./globals.css";
 import "./design-system.css";
 import "./mobile-stability.css";
@@ -25,27 +27,28 @@ function getRequestedLocale(cookieLocale: string | undefined, acceptLanguage: st
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
+  const [requestHeaders, locale] = await Promise.all([headers(), getPublicLocale()]);
+  const siteCopy = publicSiteMetadata[locale];
   const hostType = getCurrentHostType(requestHeaders.get("host"));
   const product = getProductDefinition(hostType);
   const baseUrl = getProductBaseUrl(hostType);
   const isPublic = product.code === "PUBLIC";
   const isDocumentation = product.code === "DOCS";
   const isIndexable = isPublic || isDocumentation;
-  const title = isDocumentation ? "Documentation officielle DTSC" : isPublic ? "DTSC | 7 leviers numériques de performance" : `${product.label.fr} | DTSC`;
-  const description = isDocumentation ? "Guides utilisateurs DTSC et informations pour les futurs développeurs et intégrateurs." : isPublic ? "DTSC aide les organisations à améliorer leur performance grâce à sept leviers numériques complémentaires." : product.description.fr;
+  const title = isDocumentation ? "Documentation officielle DTSC" : isPublic ? siteCopy.title : `${product.label.fr} | DTSC`;
+  const description = isDocumentation ? "Guides utilisateurs DTSC et informations pour les futurs développeurs et intégrateurs." : isPublic ? siteCopy.description : product.description.fr;
   return {
     metadataBase: new URL(baseUrl),
     applicationName: product.code === "APP" ? "DTSC Platform" : product.label.fr,
     manifest: product.pwa === "disabled" ? undefined : "/manifest.webmanifest",
-    title: { default: title, template: `%s | ${product.label.fr}` },
+    title: { default: title, template: isPublic ? siteCopy.template : `%s | ${product.label.fr}` },
     description,
-    keywords: isPublic ? ["DTSC", "Data & BI", "intelligence artificielle", "solutions digitales", "audit", "formations", "marketing digital", "imprimerie numérique", "Kinshasa", "RDC", "Afrique"] : undefined,
+    keywords: isPublic ? siteCopy.keywords : undefined,
     authors: isPublic ? [{ name: dtsc.fullName, url: baseUrl }] : undefined,
     creator: dtsc.fullName,
     publisher: dtsc.fullName,
     alternates: isIndexable ? { canonical: "/" } : undefined,
-    openGraph: isPublic ? { type: "website", locale: "fr_CD", url: baseUrl, siteName: "DTSC", title, description, images: [{ url: "/dtsc-logo.png", width: 1536, height: 864, alt: "Logo DTSC" }] } : undefined,
+    openGraph: isPublic ? { type: "website", locale: siteCopy.openGraphLocale, url: baseUrl, siteName: "DTSC", title, description, images: [{ url: "/dtsc-logo.png", width: 1536, height: 864, alt: siteCopy.logo }] } : undefined,
     twitter: isPublic ? { card: "summary_large_image", title, description, images: ["/dtsc-logo.png"] } : undefined,
     robots: isIndexable ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } } : { index: false, follow: false, nocache: true },
     icons: { icon: [{ url: "/favicon.ico" }, { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }, { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },

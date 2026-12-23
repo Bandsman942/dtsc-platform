@@ -28,7 +28,6 @@ export async function createLeadAndNotify(input: LeadInput) {
   if (!parsed.success) {
     return {
       ok: false,
-      message: "Les informations minimales ne sont pas encore complètes. Il faut au minimum le nom, l'email, le service recherché et la description du besoin.",
     };
   }
 
@@ -131,6 +130,5 @@ export async function createLeadAndNotify(input: LeadInput) {
     ok: true,
     leadId: lead.id,
     mail,
-    message: "Merci. Votre demande a bien été transmise à l'équipe DTSC. Un membre de notre équipe vous contactera prochainement.",
   };
 }
