@@ -38,8 +38,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       periodStart: new Date(Date.UTC(2024, 0, i + 1)), periodEnd: new Date(Date.UTC(2024, 0, i + 1)),
       submittedAt: new Date(Date.UTC(2024, 0, i + 1)), status: i ? "SUBMITTED" : "APPROVED", createdById: prefix,
     }));
-    await db.dtscWorkSubmission.createMany({ data: periods });
-    await db.hrcfoPayroll.createMany({ data: periods.map(period => ({ ...period, status: period.status === "SUBMITTED" ? "PENDING_APPROVAL" : period.status, workflowVersion: 1, requiredApproverCode: "CEO", grossAmount: 30, netAmount: 30 })) });
+    await db.dtscWorkSubmission.createMany({ data: periods.map(period => ({ ...period, validatedMinutes: period.status === "APPROVED" ? 60 : null })) });
+    await db.hrcfoPayroll.createMany({ data: periods.map(period => ({ ...period, status: period.status === "SUBMITTED" ? "PENDING_APPROVAL" : "VALIDATED", workflowVersion: 1, requiredApproverCode: "CEO", grossAmount: 30, netAmount: 30 })) });
     await db.hrcfoExpense.createMany({ data: ["USD","CDF"].map((currency,i) => ({
       id: prefix + currency, title: "QA", category: "QA", requesterName: "QA", status: "VALIDATED",
       transactionDate: new Date("2024-03-01T10:00:00Z"), currency, amount: i ? 23456.78 : 1234.56,
@@ -112,17 +112,16 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await visit("/admin/ceo?panel=executive&ceoStart=2024-03-01&ceoEnd=2024-03-01");
     await page.getByRole("listitem").filter({ hasText:"Vue financière synthétique" }).first().click();
     await expect(page.getByText("23456.78 CDF · 1234.56 USD", { exact:true }).first()).toBeVisible();
-    for (const [route, key] of [["work-submissions","submissions"], ["payroll-approvals","payrolls"]]) {
+    for (const [route, key, pending, approvedStatus] of [["work-submissions","submissions","SUBMITTED","APPROVED"], ["payroll-approvals","payrolls","PENDING_APPROVAL","VALIDATED"]]) {
       const endpoint = base+"/api/admin/ceo/"+route+"?search="+prefix;
-      const pending = route === "payroll-approvals" ? "PENDING_APPROVAL" : "SUBMITTED";
       const response = await ctx.request.get(endpoint + "&status=" + pending + "&page=2");
       expect(response.status(), route).toBe(200);
       const result = await response.json();
       expect(result.pagination.total).toBe(13);
-      expect(result.counts.APPROVED).toBe(1);
+      expect(result.counts[approvedStatus]).toBe(1);
       expect(result[key]).toHaveLength(1);
-      const approved = await ctx.request.get(endpoint+"&status=APPROVED");
-      expect((await approved.json())[key][0].status).toBe("APPROVED");
+      const approved = await ctx.request.get(endpoint+"&status="+approvedStatus);
+      expect((await approved.json())[key][0].status).toBe(approvedStatus);
       expect((await ctx.request.get(endpoint.replace("/ceo/", "/coo/"))).status()).toBe(403);
     }
     await visit("/admin/hr-cfo?panel=invoices");
