@@ -183,7 +183,7 @@ export function IdentityAdminDetail({
           {link.status === "ORGANIZATION_APPROVAL_REQUIRED" ? (
             <div data-responsive-actions className="flex min-w-0 flex-wrap gap-3">
               <button type="button" disabled={busy || !candidates.some(item => `${item.kind}:${item.value}` === targetKey)} aria-busy={busy} onClick={() => void decide("APPROVE")}
-                className="min-h-11 rounded-xl bg-dtsc-blue px-4 text-sm font-bold text-white disabled:opacity-50">
+                className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-sm font-bold text-dtsc-action-text disabled:opacity-50">
                 {locale === "en" ? "Approve" : "Approuver"}
               </button>
               <button type="button" disabled={busy} onClick={() => void decide("REFUSE")}

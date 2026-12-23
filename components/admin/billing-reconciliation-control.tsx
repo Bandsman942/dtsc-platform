@@ -40,5 +40,5 @@ export function BillingReconciliationControl({ canReconcile, locale = "fr" }: { 
     router.refresh();
   }
 
-  return <div className="dtsc-card flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="text-xs font-black uppercase tracking-[.12em] text-cyan-600">{tr("Réconciliation de facturation")}</p><p className="mt-1 text-sm text-dtsc-muted">{tr("Contrôlez et corrigez les éléments de facturation éligibles avec une trace d’audit de l’action.")}</p></div><Button disabled={!canReconcile || busy} onClick={run} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{busy ? tr("Traitement…") : tr("Réconcilier")}</Button></div>;
+  return <div className="dtsc-card flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="text-xs font-black uppercase tracking-[.12em] text-cyan-700 dark:text-cyan-300">{tr("Réconciliation de facturation")}</p><p className="mt-1 text-sm text-dtsc-muted">{tr("Contrôlez et corrigez les éléments de facturation éligibles avec une trace d’audit de l’action.")}</p></div><Button disabled={!canReconcile || busy} onClick={run} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{busy ? tr("Traitement…") : tr("Réconcilier")}</Button></div>;
 }

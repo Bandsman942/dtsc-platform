@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Edit3, Gauge, Layers3, ShieldCheck, WalletCards } from "lucide-react";
@@ -152,9 +153,9 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                       <p className="mt-2 text-sm font-medium leading-6 text-dtsc-ink">{plan.description}</p>
                     </div>
                     <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
-                      <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-black ${plan.isActive ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : "bg-slate-400/16 text-slate-700 dark:text-slate-200"}`}>
+                      <StatusBadge tone={plan.isActive ? "success" : "neutral"} className="shrink-0 whitespace-nowrap rounded-full">
                         {plan.isActive ? (english ? "Available" : "Commercialisée") : (english ? "Unavailable" : "Non commercialisée")}
-                      </span>
+                      </StatusBadge>
                       {canManage && (
                         <ActionMenu
                           label={`${english ? "Offer actions" : "Actions de l’offre"} ${plan.name}`}
@@ -199,8 +200,8 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
 
                       <div className="mt-4 rounded-xl border border-dtsc-border bg-dtsc-surface p-3">
                         <div className="flex items-center justify-between gap-3">
-                          <span className="flex items-center gap-2 text-sm font-black text-dtsc-ink"><Layers3 className="h-4 w-4 text-cyan-600" />{english ? "Modules allowed by the capability level" : "Modules autorisés par le niveau de capacité"}</span>
-                          <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-xs font-black text-cyan-600">{plan.moduleCatalog.totalModules}</span>
+                          <span className="flex items-center gap-2 text-sm font-black text-dtsc-ink"><Layers3 className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />{english ? "Modules allowed by the capability level" : "Modules autorisés par le niveau de capacité"}</span>
+                          <StatusBadge tone="info">{plan.moduleCatalog.totalModules}</StatusBadge>
                         </div>
                         <p className="mt-2 text-xs font-semibold leading-5 text-dtsc-ink">
                           {plan.moduleCatalog.commonModules} {english ? "common services" : "services communs"}
@@ -209,7 +210,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                         <div className="mt-3 space-y-2">
                           {plan.moduleCatalog.groups.map((group) => (
                             <details key={group.code} className="rounded-lg bg-dtsc-page px-3 py-2">
-                              <summary className="cursor-pointer text-xs font-black text-dtsc-ink">{group.label} · {group.modules.length}</summary>
+                              <summary className="min-h-11 py-3 cursor-pointer text-xs font-black text-dtsc-ink">{group.label} · {group.modules.length}</summary>
                               <p className="mt-2 text-xs font-medium leading-5 text-dtsc-ink">{group.modules.map((item) => item.label).join(" · ")}</p>
                             </details>
                           ))}

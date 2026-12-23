@@ -202,7 +202,7 @@ export function InternalCalendarModule({
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{translate(locale, "calendar.description")}</p>
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
-            <Button type="button" onClick={() => setEventFormOpen(true)} className="max-w-full rounded-2xl bg-dtsc-navy text-white hover:bg-[#002b5b]">
+            <Button type="button" onClick={() => setEventFormOpen(true)} className="max-w-full rounded-2xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
               <Plus className="h-4 w-4" />
               {translate(locale, "calendar.newEvent")}
             </Button>
@@ -263,7 +263,7 @@ export function InternalCalendarModule({
               key={view}
               type="button"
               onClick={() => setActiveView(view)}
-              className={`shrink-0 rounded-2xl px-4 py-2 text-sm font-black transition ${activeView === view ? "bg-cyan-400 text-[#001736]" : "bg-dtsc-page text-dtsc-muted hover:bg-cyan-400/10"}`}
+              className={`shrink-0 rounded-2xl px-4 py-2 text-sm font-black transition ${activeView === view ? "bg-cyan-400 text-dtsc-on-accent" : "bg-dtsc-page text-dtsc-muted hover:bg-cyan-400/10"}`}
             >
               {translate(locale, `calendar.views.${view}`)}
             </button>
@@ -613,7 +613,7 @@ function EventFormDialog({
         )}
         <div className="flex flex-col justify-end gap-2 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{translate(locale, "common.cancel")}</Button>
-          <Button type="submit" className="rounded-xl bg-dtsc-navy text-white">{translate(locale, "common.save")}</Button>
+          <Button type="submit" className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translate(locale, "common.save")}</Button>
         </div>
       </form>
     </Dialog>
@@ -815,7 +815,7 @@ function AvailabilityFormDialog({
         </FormField>
         <div className="flex flex-col justify-end gap-2 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{translate(locale, "common.cancel")}</Button>
-          <Button type="submit" className="rounded-xl bg-dtsc-navy text-white">{translate(locale, "common.save")}</Button>
+          <Button type="submit" className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translate(locale, "common.save")}</Button>
         </div>
       </form>
     </Dialog>

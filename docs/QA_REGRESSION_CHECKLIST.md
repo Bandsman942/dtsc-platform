@@ -1,3 +1,7 @@
+## Couleurs et composants · #1322
+
+- [ ] [Recette](ADMINISTRATION_DTSC_2.md) : boutons visibles en clair et en sombre sur Ressources, Documentation, Calendrier et Activités, survols, pastilles d’état, cibles de 44 px à 390 px.
+
 ## Administration DTSC · #1320
 
 - [ ] [Recette](ADMINISTRATION_DTSC_2.md) : filtres sans code, comptes à 390 px, retour fiche → registre → panneau, saisie conservée, actions en mode sombre, écrans anglais et permission accordée puis révoquée.

@@ -294,7 +294,7 @@ export function EnterpriseAdvancedFinanceWorkspace({ organizationId, organizatio
     />
 
     <nav className="flex touch-pan-x gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("accountingSections")}>
-      {sections.map((section) => <button key={section.key} type="button" onClick={() => selectSection(section.key)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-black transition ${section.key === activeKey ? "border-dtsc-blue bg-dtsc-blue text-white" : "border-dtsc-border bg-dtsc-page text-dtsc-ink hover:bg-dtsc-soft"}`}>{t(section.labelKey)}</button>)}
+      {sections.map((section) => <button key={section.key} type="button" onClick={() => selectSection(section.key)} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-black transition ${section.key === activeKey ? "border-dtsc-action bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-page text-dtsc-ink hover:bg-dtsc-soft"}`}>{t(section.labelKey)}</button>)}
     </nav>
 
     {definition.code === "FINANCE_INVENTORY" ? <div role="note" className="flex min-w-0 flex-wrap items-center gap-2 border-y border-dtsc-border bg-dtsc-page/60 px-3 py-3 text-xs font-semibold leading-6 text-dtsc-muted">

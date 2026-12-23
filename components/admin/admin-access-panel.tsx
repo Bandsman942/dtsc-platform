@@ -42,7 +42,7 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
           <div className="flex min-w-0 items-start gap-3">
             <span className="rounded-2xl bg-cyan-400/10 p-3 text-dtsc-blue"><ShieldCheck className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Droits d’administration")}</p>
+              <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Droits d’administration")}</p>
               <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Accès par blocs pour les rôles non-client")}</h2>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{tr("Le rôle Administrateur conserve toujours tous les blocs. Vous pouvez ouvrir uniquement les sections utiles aux rôles Manager et Support. Les permissions nominatives ci-dessous ajoutent ensuite une dérogation précise sans modifier le rôle global.")}</p>
             </div>

@@ -23,7 +23,7 @@ export function EnterpriseRequestForm({ locale, members, departments, value, onS
       <Field label={enterpriseCoreT(locale, "tasks.form.department")}><NativeSelect name="departmentId" defaultValue={value?.departmentId || ""} items={departments} /></Field>
     </div>
     <Field label={enterpriseCoreT(locale, "tasks.form.description")}><textarea name="description" required minLength={3} defaultValue={value?.description || ""} className="min-h-36 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm text-dtsc-ink" /></Field>
-    <Button className="w-full bg-dtsc-blue text-white sm:w-fit">{value ? enterpriseCoreT(locale, "common.saveChanges") : enterpriseCoreT(locale, "requests.form.create.draft")}</Button>
+    <Button className="w-full bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-fit">{value ? enterpriseCoreT(locale, "common.saveChanges") : enterpriseCoreT(locale, "requests.form.create.draft")}</Button>
   </form>;
 }
 

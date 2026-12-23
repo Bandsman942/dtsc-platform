@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Building2, CheckCircle2, CreditCard, Eye, RefreshCw, UserRound, XCircle } from "lucide-react";
@@ -169,13 +170,13 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     <section className="w-full min-w-0 max-w-full space-y-4 overflow-x-clip" data-manual-payment-workspace>
       <header className="flex w-full min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-4">
         <div className="min-w-0 flex-1">
-          <p className="text-[0.65rem] font-black uppercase tracking-[0.12em] text-cyan-600">{english ? "Subscription billing" : "Facturation des abonnements"}</p>
+          <p className="text-[0.65rem] font-black uppercase tracking-[0.12em] text-cyan-700 dark:text-cyan-300">{english ? "Subscription billing" : "Facturation des abonnements"}</p>
           <h2 className="mt-1 break-words text-xl font-black leading-7 text-dtsc-ink sm:text-2xl">{dataset.assignedOnly ? (english ? "Payments to approve" : "Paiements à valider") : (english ? "Manual payments" : "Paiements manuels")}</h2>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-dtsc-muted sm:text-sm">{english ? "Review each request and its evidence before deciding." : "Consultez le détail et la référence du règlement avant toute décision."}</p>
         </div>
         <div className="flex min-w-0 shrink-0 flex-wrap gap-2">
           <Button type="button" variant="outline" size="icon" onClick={() => void load()} aria-label={english ? "Refresh" : "Actualiser"}><RefreshCw className="h-4 w-4" /></Button>
-          {canManage ? <Button type="button" size="sm" onClick={() => { createRequestIdRef.current = crypto.randomUUID(); setScope("PERSONAL"); setPlanId(""); setCreateOpen(true); }}><CreditCard className="h-4 w-4" />{english ? "New payment" : "Nouveau paiement"}</Button> : null}
+          {canManage ? <Button type="button" onClick={() => { createRequestIdRef.current = crypto.randomUUID(); setScope("PERSONAL"); setPlanId(""); setCreateOpen(true); }}><CreditCard className="h-4 w-4" />{english ? "New payment" : "Nouveau paiement"}</Button> : null}
         </div>
       </header>
 
@@ -185,7 +186,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           key={filter.value}
           aria-pressed={statusFilter === filter.value}
           onClick={() => { setStatusFilter(filter.value); setPage(1); }}
-          className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${statusFilter === filter.value ? "border-cyan-500 bg-cyan-500/12 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${statusFilter === filter.value ? "border-cyan-500 bg-cyan-500/12 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}
         >{filter.label}<span className="tabular-nums text-[0.68rem] opacity-80">{filter.count}</span></button>)}
       </nav>
       <div className="grid w-full min-w-0 gap-2 sm:grid-cols-2">
@@ -209,7 +210,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           leading={<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700">{item.scope === "PERSONAL" ? <UserRound className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}</span>}
           title={beneficiaryName(item)}
           status={<div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="inline-flex shrink-0 whitespace-nowrap rounded-full bg-dtsc-soft px-2 py-1 text-[0.65rem] font-black text-dtsc-muted">{item.scope === "PERSONAL" ? (english ? "PERSONAL" : "PERSONNEL") : (english ? "BUSINESS" : "ENTREPRISE")}</span>
+            <StatusBadge>{item.scope === "PERSONAL" ? (english ? "PERSONAL" : "PERSONNEL") : (english ? "BUSINESS" : "ENTREPRISE")}</StatusBadge>
             <StatusBadge tone={paymentStatusTone(item.status)}>{formatEnumLabelForLocale(item.status, english ? "en" : "fr")}</StatusBadge>
           </div>}
           meta={<span>{item.plan.name} · {Number(item.amount).toFixed(2)} {item.currency} · {dateLabel(item.requestedAt)}</span>}
@@ -218,7 +219,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           openLabel={`${english ? "View details" : "Voir la fiche"} : ${beneficiaryName(item)}`}
           actions={<ContextActions label={`${english ? "Actions for" : "Actions pour"} ${beneficiaryName(item)}`} actions={actionsFor(item)} />}
         />)}
-      </BusinessList> : <p className="rounded-xl border border-dashed border-dtsc-border p-6 text-center text-sm text-dtsc-muted">{english ? "No matching payment requests." : "Aucune demande ne correspond aux filtres."}</p>}
+      </BusinessList> : <EmptyState compact title={english ? "No matching payment requests." : "Aucune demande ne correspond aux filtres."} />}
 
       <FullscreenEntityDetail
         open={Boolean(selectedRequest)}

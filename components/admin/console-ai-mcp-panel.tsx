@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useState, type FormEvent } from "react";
 import type { ConsoleMcpGovernance } from "@/lib/console/console-ai-mcp";
 
@@ -75,9 +76,9 @@ export function ConsoleAiMcpPanel({
                 <h4 className="break-words font-black text-dtsc-ink">{server.label}</h4>
                 <p className="mt-1 break-all text-xs text-dtsc-muted">{server.code}</p>
               </div>
-              <span className={`rounded-full border px-2 py-1 text-xs font-bold ${server.suspended ? "border-rose-500 text-rose-700 dark:text-rose-300" : "border-dtsc-border text-dtsc-muted"}`}>
+              <StatusBadge tone={server.suspended ? "danger" : "neutral"}>
                 {server.suspended === null ? t("Statut de contrôle indisponible", "Control state unavailable") : server.suspended ? t("Suspendu par DTSC", "Suspended by DTSC") : server.status}
-              </span>
+              </StatusBadge>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
               <div><dt className="text-dtsc-muted">{t("Certifié", "Certified")}</dt><dd className="font-bold text-dtsc-ink">{server.certified ? t("Oui", "Yes") : t("Non", "No")}</dd></div>
@@ -108,7 +109,7 @@ export function ConsoleAiMcpPanel({
         </label>
         <label className="flex min-h-11 items-start gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={confirmed} disabled={busy} onChange={(e) => setConfirmed(e.target.checked)} className="mt-1" />{t("Je confirme l'impact sur toutes les entreprises et connexions utilisant ce serveur.", "I confirm the impact on every organization and connection using this server.")}</label>
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={busy || !confirmed || reason.trim().length < 8} className="min-h-11 rounded-xl bg-cyan-600 px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? t("Enregistrement…", "Saving…") : t("Confirmer et journaliser", "Confirm and audit")}</button>
+          <button type="submit" disabled={busy || !confirmed || reason.trim().length < 8} className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-sm font-bold text-dtsc-action-text disabled:opacity-50">{busy ? t("Enregistrement…", "Saving…") : t("Confirmer et journaliser", "Confirm and audit")}</button>
           <button type="button" disabled={busy} onClick={() => setSelected(null)} className="min-h-11 rounded-xl border border-dtsc-border px-4 text-sm text-dtsc-ink">{t("Annuler", "Cancel")}</button>
         </div>
       </form> : null}

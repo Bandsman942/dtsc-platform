@@ -544,7 +544,7 @@ export function EnterpriseWorkflowsWorkspace({ organizationId, organizationName 
     </ModuleMetrics>
 
     <div className="flex min-w-0 gap-1 overflow-x-auto border-b border-dtsc-border pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {(["definitions", "runs", "monitoring"] as const).map((key) => <button key={key} type="button" onClick={() => setTab(key)} className={cn("shrink-0 rounded-full px-3 py-2 text-xs font-black", tab === key ? "bg-dtsc-blue text-white" : "text-dtsc-muted hover:bg-dtsc-soft")}>{key === "definitions" ? (en ? "Definitions" : "Définitions") : key === "runs" ? (en ? "Runs" : "Exécutions") : (en ? "Monitoring" : "À surveiller")}</button>)}
+      {(["definitions", "runs", "monitoring"] as const).map((key) => <button key={key} type="button" onClick={() => setTab(key)} className={cn("shrink-0 rounded-full px-3 py-2 text-xs font-black", tab === key ? "bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "text-dtsc-muted hover:bg-dtsc-soft")}>{key === "definitions" ? (en ? "Definitions" : "Définitions") : key === "runs" ? (en ? "Runs" : "Exécutions") : (en ? "Monitoring" : "À surveiller")}</button>)}
       <Button type="button" variant="ghost" size="icon" className="ml-auto shrink-0 rounded-full" onClick={() => void load()} disabled={loading}><RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /></Button>
     </div>
 

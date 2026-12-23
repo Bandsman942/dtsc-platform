@@ -102,7 +102,7 @@ export function MobilePwaHeader({
           >
             <Bell className="h-4 w-4" />
             {unreadNotifications > 0 ? (
-              <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.62rem] font-black text-[#001736]">
+              <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.62rem] font-black text-dtsc-on-accent">
                 {unreadNotifications > 99 ? "99+" : unreadNotifications}
               </span>
             ) : null}
@@ -204,7 +204,7 @@ export function MobileBottomNavigation({
               <span className="relative z-10">
                 <Icon className="h-5 w-5" />
                 {badge > 0 ? (
-                  <span className="absolute -right-2 -top-2 flex min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.54rem] font-black text-[#001736]">
+                  <span className="absolute -right-2 -top-2 flex min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.54rem] font-black text-dtsc-on-accent">
                     {badge > 99 ? "99+" : badge}
                   </span>
                 ) : null}

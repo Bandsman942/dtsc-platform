@@ -128,7 +128,7 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
                   {comment.canDelete ? <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-red-600" disabled={busy} onClick={() => void remove(comment)} aria-label={t("workflow.deleteAria")}><Trash2 className="h-3.5 w-3.5" /></Button> : null}
                 </div> : null}
               </div>
-              {mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dtsc-blue text-xs font-black text-white">{initials(comment.author.name)}</span> : null}
+              {mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover text-xs font-black text-dtsc-action-text">{initials(comment.author.name)}</span> : null}
             </article>
           );
         }) : <p className="py-5 text-center text-sm leading-6 text-dtsc-muted">{t("workflow.empty")}</p>}

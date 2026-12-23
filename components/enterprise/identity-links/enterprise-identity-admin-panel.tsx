@@ -217,7 +217,7 @@ export function EnterpriseIdentityAdminPanel({
         title={locale === "en" ? "Identities and consents" : "Identités et consentements"}
         description={tr("La base globale des utilisateurs DTSC n’est jamais exposée.", "The global DTSC user database is never exposed.")}
         count={`${pagination.total} ${tr("résultats", "results")}`}
-        primaryAction={<a href="#identity-invite" aria-label={tr("Inviter une personne", "Invite a person")} title={tr("Inviter une personne", "Invite a person")} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-dtsc-blue text-white focus-visible:ring-2 focus-visible:ring-cyan-400"><UserPlus className="h-5 w-5" aria-hidden="true"/></a>}
+        primaryAction={<a href="#identity-invite" aria-label={tr("Inviter une personne", "Invite a person")} title={tr("Inviter une personne", "Invite a person")} className="inline-flex h-11 w-11 items-center justify-center rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text focus-visible:ring-2 focus-visible:ring-cyan-400"><UserPlus className="h-5 w-5" aria-hidden="true"/></a>}
       />
 
       {error ? (
@@ -348,7 +348,7 @@ export function EnterpriseIdentityAdminPanel({
               <button
                 type="submit"
                 disabled={busy !== null || !targetByComposite.has(selectedTarget)}
-                className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-black text-dtsc-action-text disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy === "invite" ? tr("Envoi…", "Sending…") : tr("Envoyer l’invitation privée", "Send private invitation")}
               </button>

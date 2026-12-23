@@ -93,7 +93,7 @@ export function RequestCoordinationPanel({ organizationId, requestId, locale, on
     </label> : null}
     <div className="flex min-w-0 flex-wrap gap-2">
       {data.capabilities.canRequestInformation ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REQUEST_INFORMATION")}><MessageSquareMore className="h-4 w-4" />{enterpriseCoreT(locale, "requests.coordination.request.information")}</Button> : null}
-      {data.capabilities.canRespond ? <Button type="button" disabled={submitting} onClick={() => void act("RESPOND")} className="bg-dtsc-blue text-white"><MessageSquareMore className="h-4 w-4" />{enterpriseCoreT(locale, "requests.coordination.send.response")}</Button> : null}
+      {data.capabilities.canRespond ? <Button type="button" disabled={submitting} onClick={() => void act("RESPOND")} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><MessageSquareMore className="h-4 w-4" />{enterpriseCoreT(locale, "requests.coordination.send.response")}</Button> : null}
       {data.capabilities.canResolve ? <Button type="button" disabled={submitting} onClick={() => void act("RESOLVE")} className="bg-emerald-600 text-white"><CheckCircle2 className="h-4 w-4" />{enterpriseCoreT(locale, "request.action.RESOLVE")}</Button> : null}
       {data.capabilities.canClose ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("CLOSE")}><XCircle className="h-4 w-4" />{enterpriseCoreT(locale, "request.action.CLOSE")}</Button> : null}
       {data.capabilities.canReopen ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REOPEN")}><RotateCcw className="h-4 w-4" />{enterpriseCoreT(locale, "request.action.REOPEN")}</Button> : null}

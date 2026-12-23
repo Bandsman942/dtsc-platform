@@ -270,7 +270,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
           <Button type="button" variant="outline" onClick={() => { setSearch(""); setType(""); setStatus(""); setDateFrom(""); setDateTo(""); setPage(1); }} className="self-end"><RotateCcw className="h-4 w-4" />{t("reports.filter.clear")}</Button>
         </div>
         <nav aria-label={t("reports.filter.statusRail")} className="flex min-w-0 touch-pan-x gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {["", ...statuses].map((value) => <button key={value || "all"} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-extrabold transition focus-visible:ring-2 focus-visible:ring-cyan-400 ${status === value ? "border-dtsc-blue bg-dtsc-blue text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"}`}>{value ? statusLabel(locale, value) : (t("reports.filter.allStatuses"))}</button>)}
+          {["", ...statuses].map((value) => <button key={value || "all"} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-extrabold transition focus-visible:ring-2 focus-visible:ring-cyan-400 ${status === value ? "border-dtsc-action bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"}`}>{value ? statusLabel(locale, value) : (t("reports.filter.allStatuses"))}</button>)}
         </nav>
         <p className="text-xs leading-5 text-dtsc-muted">{t("reports.filter.dateHelp")}</p>
       </div>

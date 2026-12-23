@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/workspace/status-badge";
 import type { getScale5cReadPathObservability } from "@/lib/scalability/scale5c-read-path-observability";
 
 type Snapshot = Awaited<ReturnType<typeof getScale5cReadPathObservability>>;
@@ -72,11 +73,11 @@ export function CtoScale5cReadCachePanel({ snapshot, locale }: { snapshot: Snaps
     <section className="dtsc-panel w-full min-w-0 max-w-full overflow-hidden p-4 sm:p-5" data-dtsc-responsive-root>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-black text-cyan-600">{t.eyebrow}</p>
+          <p className="text-sm font-black text-cyan-700 dark:text-cyan-300">{t.eyebrow}</p>
           <h2 className="mt-1 break-words text-xl font-black text-dtsc-ink sm:text-2xl">{t.title}</h2>
           <p className="mt-2 max-w-4xl break-words text-sm leading-6 text-dtsc-muted">{t.description}</p>
         </div>
-        <span className="inline-flex rounded-full border border-dtsc-border bg-dtsc-soft px-3 py-1 text-xs font-black uppercase tracking-[0.08em] text-dtsc-ink">{statusLabel}</span>
+        <StatusBadge tone={!hasSamples ? "neutral" : watch ? "warning" : "success"}>{statusLabel}</StatusBadge>
       </div>
 
       <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]">

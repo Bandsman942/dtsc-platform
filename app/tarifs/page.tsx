@@ -112,7 +112,7 @@ export default async function PricingPage() {
           <p className="mt-3 max-w-2xl leading-7 text-dtsc-muted">Connectez-vous pour voir l’offre réellement appliquée à votre compte ou à votre organisation, sa consommation et ses limites effectives.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link href={getSignInUrl("/billing")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-5 py-3 font-black text-white">Ouvrir mon abonnement <ArrowRight className="h-4 w-4" /></Link>
+          <Link href={getSignInUrl("/billing")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-5 py-3 font-black text-dtsc-action-text">Ouvrir mon abonnement <ArrowRight className="h-4 w-4" /></Link>
           <Link href="/contact" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-black text-dtsc-blue">Parler à DTSC</Link>
         </div>
       </section>

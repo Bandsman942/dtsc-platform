@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useState } from "react";
 import { Download, Eye, FileText, LockKeyhole } from "lucide-react";
@@ -53,17 +54,17 @@ export function HrcfoInvoiceList({ canRead }: { canRead: boolean }) {
 
   return (
     <section data-dtsc-hrcfo-invoices className="min-w-0 space-y-3">
-      <div className="flex min-w-0 items-center justify-between gap-2 border-b border-dtsc-border pb-2"><h2 className="flex items-center gap-2 text-sm font-black text-dtsc-ink"><FileText className="h-4 w-4 text-cyan-600" />{ui.heading}</h2><span className="text-xs text-dtsc-muted">{total} {ui.documents}</span></div>
+      <div className="flex min-w-0 items-center justify-between gap-2 border-b border-dtsc-border pb-2"><h2 className="flex items-center gap-2 text-sm font-black text-dtsc-ink"><FileText className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />{ui.heading}</h2><span className="text-xs text-dtsc-muted">{total} {ui.documents}</span></div>
       <div className="flex min-w-0 flex-wrap items-end gap-2">
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.from}<Input type="date" value={start} onChange={(event) => { list.setPage(1); setStart(event.target.value); }} className="h-10 rounded-lg" /></label>
-        <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.to}<Input type="date" value={end} onChange={(event) => { list.setPage(1); setEnd(event.target.value); }} className="h-10 rounded-lg" /></label>
-        {start || end ? <button type="button" onClick={() => { list.setPage(1); setStart(""); setEnd(""); }} className="min-h-10 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-blue">{ui.clear}</button> : null}
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.from}<Input type="date" value={start} onChange={(event) => { list.setPage(1); setStart(event.target.value); }} className="h-11 rounded-lg" /></label>
+        <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.to}<Input type="date" value={end} onChange={(event) => { list.setPage(1); setEnd(event.target.value); }} className="h-11 rounded-lg" /></label>
+        {start || end ? <button type="button" onClick={() => { list.setPage(1); setStart(""); setEnd(""); }} className="min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-blue">{ui.clear}</button> : null}
       </div>
       <nav aria-label={ui.filter} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">
-        {["ALL", ...statuses].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); list.setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? ui.all : translateInternalAdminStatus(en ? "en" : "fr", value)} · {value === "ALL" ? total : counts[value] ?? 0}</button>)}
+        {["ALL", ...statuses].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); list.setPage(1); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? ui.all : translateInternalAdminStatus(en ? "en" : "fr", value)} · {value === "ALL" ? total : counts[value] ?? 0}</button>)}
       </nav>
       <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={total} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder={ui.search} />
-      {list.state === "error" ? <button type="button" onClick={list.retry}>{en ? "Loading failed. Try again" : "Chargement impossible. Réessayer"}</button>
+      {list.state === "error" ? <Button type="button" variant="outline" onClick={list.retry}>{en ? "Loading failed. Try again" : "Chargement impossible. Réessayer"}</Button>
         : list.state === "loading" ? <p role="status">{en ? "Loading…" : "Chargement…"}</p>
         : invoices.length ? <BusinessList ariaLabel={ui.list}>
         {invoices.map((invoice) => <BusinessListItem key={invoice.id} title={invoice.number} meta={`${invoice.beneficiary} · ${invoice.amount.toFixed(2)} ${invoice.currency}`} status={<StatusBadge>{translateInternalAdminStatus(en ? "en" : "fr", invoice.status)}</StatusBadge>} className="!py-2" onOpen={() => setSelectedId(invoice.id)} openLabel={`${ui.view}: ${invoice.number}`} actions={<ContextActions label={tr("Actions {0}", [invoice.number])} actions={[{ id: "view", label: ui.view, icon: Eye, onSelect: () => setSelectedId(invoice.id) }, { id: "download", label: ui.download, icon: Download, onSelect: () => window.open(`/api/invoices/${invoice.id}/pdf`, "_blank", "noopener,noreferrer") }]} />} />)}

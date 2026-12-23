@@ -139,7 +139,7 @@ export function ConsoleAiPolicyManager({
           <div className="grid gap-3 md:grid-cols-3">
             {TIERS.map((tier) => <div key={tier} className="min-w-0 space-y-2 rounded-xl border border-dtsc-border p-3">
               <h5 className="text-sm font-bold text-dtsc-ink">{tier}</h5>
-              {FIELDS.map((field) => <label key={field} className="block text-xs text-dtsc-muted"><span className="block">{field}</span><input type="number" min={field === "maxToolCalls" ? 0 : field === "maxDurationMs" ? 1000 : 1} step={field === "maxEstimatedCost" ? "0.01" : "1"} value={policy.agentCeilings[tier]?.[field] ?? ""} onChange={(event) => setLimit(tier, field, event.target.value)} placeholder={t("Plafond serveur", "Server cap")} className="mt-1 min-h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink" /></label>)}
+              {FIELDS.map((field) => <label key={field} className="block text-xs text-dtsc-muted"><span className="block">{field}</span><input type="number" min={field === "maxToolCalls" ? 0 : field === "maxDurationMs" ? 1000 : 1} step={field === "maxEstimatedCost" ? "0.01" : "1"} value={policy.agentCeilings[tier]?.[field] ?? ""} onChange={(event) => setLimit(tier, field, event.target.value)} placeholder={t("Plafond serveur", "Server cap")} className="mt-1 min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink" /></label>)}
             </div>)}
           </div>
         </fieldset>
@@ -187,24 +187,24 @@ export function ConsoleAiPolicyManager({
           <label className="block text-xs font-medium text-dtsc-ink">{t("Outils de lecture maximum par exécution Agent", "Maximum read tools per Agent run")}
             <input type="number" min={1} max={8} value={policy.assistantSettings.agentMaxReadToolsPerRun}
               onChange={(event) => setAssistantSetting("agentMaxReadToolsPerRun", Math.max(1, Math.min(8, Number(event.target.value) || 1)))}
-              className="mt-1 block min-h-10 w-24 rounded-xl border border-dtsc-border bg-dtsc-page p-2 text-sm text-dtsc-ink" />
+              className="mt-1 block min-h-11 w-24 rounded-xl border border-dtsc-border bg-dtsc-page p-2 text-sm text-dtsc-ink" />
           </label>
         </fieldset>
         {canManage ? <>
           <label className="block text-sm font-bold text-dtsc-ink">{t("Motif obligatoire de la modification", "Required change reason")}
             <textarea value={reason} required minLength={8} maxLength={500} onChange={(event) => setReason(event.target.value)} rows={2} className="mt-2 min-h-20 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" placeholder={t("Indiquez le changement, son impact et le motif.", "Describe the change, impact and reason.")} />
           </label>
-          <button type="submit" disabled={busy || reason.trim().length < 8} className="min-h-11 rounded-xl bg-cyan-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{busy ? t("Enregistrement…", "Saving…") : t("Publier la politique", "Publish policy")}</button>
+          <button type="submit" disabled={busy || reason.trim().length < 8} className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-bold text-dtsc-action-text disabled:opacity-50">{busy ? t("Enregistrement…", "Saving…") : t("Publier la politique", "Publish policy")}</button>
         </> : <p className="text-xs font-medium text-dtsc-muted">{t("Accès en consultation uniquement. Permission CONSOLE_AI_MANAGE requise pour modifier.", "Read-only. CONSOLE_AI_MANAGE permission required for changes.")}</p>}
         {message ? <p aria-live="polite" role={saved ? "status" : "alert"} className={"text-sm "+(saved ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>{message}</p> : null}
       </form>
       <div className="space-y-2 border-t border-dtsc-border pt-4">
-        <button type="button" onClick={loadHistory} className="min-h-10 rounded-xl border border-dtsc-border px-3 py-2 text-xs font-bold text-dtsc-ink">{t("Afficher l'historique des politiques", "Show policy history")}</button>
+        <button type="button" onClick={loadHistory} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-xs font-bold text-dtsc-ink">{t("Afficher l'historique des politiques", "Show policy history")}</button>
         {history !== null ? <div className="max-h-52 space-y-2 overflow-y-auto" aria-label={t("Historique des versions", "Policy revisions")}>
           {history.length === 0 ? <p className="text-xs text-dtsc-muted">{t("Aucune modification publiée.", "No published changes yet.")}</p> : history.map((entry) => (
             <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-xs text-dtsc-ink">
               <div className="min-w-0"><p className="font-bold">{t("Version", "Revision")} {entry.nextValue.revision} · {new Date(entry.createdAt).toLocaleString(en ? "en-US" : "fr-FR")}</p><p className="break-words text-dtsc-muted">{entry.reason}</p></div>
-              {canManage ? <button type="button" disabled={busy} onClick={() => stageRollback(entry.nextValue)} className="min-h-10 rounded-lg border border-cyan-500 px-3 font-bold text-cyan-700 dark:text-cyan-300">{t("Restaurer", "Restore")}</button> : null}
+              {canManage ? <button type="button" disabled={busy} onClick={() => stageRollback(entry.nextValue)} className="min-h-11 rounded-lg border border-cyan-500 px-3 font-bold text-cyan-700 dark:text-cyan-300">{t("Restaurer", "Restore")}</button> : null}
             </div>
           ))}
         </div> : null}

@@ -116,7 +116,7 @@ export function ActivitiesDashboardV2({
           </div>
         )}
         primaryAction={(
-          <Button type="button" onClick={() => openRequest()} className="rounded-xl bg-dtsc-blue text-white">
+          <Button type="button" onClick={() => openRequest()} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
             <Send className="h-4 w-4" /> Formuler une demande
           </Button>
         )}
@@ -143,8 +143,8 @@ export function ActivitiesDashboardV2({
             <label className="grid min-w-[8.5rem] flex-1 gap-1 text-[0.68rem] font-black uppercase tracking-[0.08em] text-dtsc-muted sm:flex-none sm:min-w-[9.5rem]">Début<Input type="date" value={dateStart} onChange={(event) => setDateStart(event.target.value)} className="h-11 min-w-0 rounded-xl bg-dtsc-surface text-dtsc-ink" /></label>
             <label className="grid min-w-[8.5rem] flex-1 gap-1 text-[0.68rem] font-black uppercase tracking-[0.08em] text-dtsc-muted sm:flex-none sm:min-w-[9.5rem]">Fin<Input type="date" value={dateEnd} onChange={(event) => setDateEnd(event.target.value)} className="h-11 min-w-0 rounded-xl bg-dtsc-surface text-dtsc-ink" /></label>
             <div className="flex shrink-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-1">
-              <button type="button" onClick={() => setViewMode("list")} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black ${viewMode === "list" ? "bg-cyan-400 text-[#001736]" : "text-dtsc-muted"}`}><List className="h-4 w-4" /> Liste</button>
-              <button type="button" onClick={() => setViewMode("kanban")} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black ${viewMode === "kanban" ? "bg-cyan-400 text-[#001736]" : "text-dtsc-muted"}`}><Columns3 className="h-4 w-4" /> Kanban</button>
+              <button type="button" onClick={() => setViewMode("list")} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black ${viewMode === "list" ? "bg-cyan-400 text-dtsc-on-accent" : "text-dtsc-muted"}`}><List className="h-4 w-4" /> Liste</button>
+              <button type="button" onClick={() => setViewMode("kanban")} className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-black ${viewMode === "kanban" ? "bg-cyan-400 text-dtsc-on-accent" : "text-dtsc-muted"}`}><Columns3 className="h-4 w-4" /> Kanban</button>
             </div>
             {query || dateStart || dateEnd ? <Button type="button" variant="outline" onClick={resetFilters} className="h-11 rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><CalendarDays className="h-4 w-4" /> Réinitialiser</Button> : null}
           </>

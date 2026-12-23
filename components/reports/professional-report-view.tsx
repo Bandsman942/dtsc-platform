@@ -123,7 +123,7 @@ export function ProfessionalReportView({
           ) : (
             <div
               aria-hidden="true"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-dtsc-blue text-sm font-black text-white"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-sm font-black text-dtsc-action-text"
               style={accent ? { backgroundColor: accent } : undefined}
             >
               DT
@@ -136,7 +136,7 @@ export function ProfessionalReportView({
             >
               {model.organizationName || "DTSC Platform"}
             </p>
-            <h3 className="mt-1 break-words text-xl font-black text-dtsc-text sm:text-2xl">
+            <h3 className="mt-1 break-words text-xl font-black text-dtsc-ink sm:text-2xl">
               {model.title}
             </h3>
             {model.subtitle ? (
@@ -175,7 +175,7 @@ export function ProfessionalReportView({
           {model.filters.map((filter) => (
             <span
               key={`${filter.label}-${filter.value}`}
-              className="inline-flex min-h-9 max-w-full items-center rounded-full bg-dtsc-soft px-3 text-xs font-bold text-dtsc-text"
+              className="inline-flex min-h-9 max-w-full items-center rounded-full bg-dtsc-soft px-3 text-xs font-bold text-dtsc-ink"
             >
               <span className="max-w-full break-words">{filter.label}: {filter.value}</span>
             </span>
@@ -197,7 +197,7 @@ export function ProfessionalReportView({
                 className="min-w-[min(78vw,240px)] max-w-[240px] flex-1 snap-start rounded-2xl border border-dtsc-border bg-dtsc-soft/60 p-4 sm:min-w-0 sm:max-w-none"
               >
                 <p className="whitespace-normal break-normal text-xs font-black uppercase leading-4 tracking-wide text-dtsc-muted">{item.label}</p>
-                <p className="mt-2 break-words text-2xl font-black leading-tight text-dtsc-text">{item.value}</p>
+                <p className="mt-2 break-words text-2xl font-black leading-tight text-dtsc-ink">{item.value}</p>
                 {item.comparison ? (
                   <p
                     className={`mt-2 inline-flex items-center gap-1 text-xs font-bold ${
@@ -228,7 +228,7 @@ export function ProfessionalReportView({
         <section data-report-chart className="grid min-w-0 gap-3 border-y border-dtsc-border py-4">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-dtsc-blue" style={accent ? { color: accent } : undefined} />
-            <h4 className="min-w-0 break-words font-black text-dtsc-text">{model.chartTitle || (en ? "Comparison" : "Comparaison")}</h4>
+            <h4 className="min-w-0 break-words font-black text-dtsc-ink">{model.chartTitle || (en ? "Comparison" : "Comparaison")}</h4>
           </div>
           <div
             className="grid min-w-0 gap-3"
@@ -249,7 +249,7 @@ export function ProfessionalReportView({
                       style={{ width: `${width}%`, ...(accent ? { backgroundColor: accent } : {}) }}
                     />
                   </span>
-                  <span className="text-right text-xs font-black tabular-nums text-dtsc-text">
+                  <span className="text-right text-xs font-black tabular-nums text-dtsc-ink">
                     {point.displayValue || point.value.toLocaleString(en ? "en-US" : "fr-FR")}
                   </span>
                 </div>
@@ -269,7 +269,7 @@ export function ProfessionalReportView({
         <section data-report-insights className="grid min-w-0 gap-3">
           <div className="flex items-center gap-2">
             <Lightbulb className="h-4 w-4 text-dtsc-blue" style={accent ? { color: accent } : undefined} />
-            <h4 className="font-black text-dtsc-text">{en ? "Interpretation" : "Interprétation"}</h4>
+            <h4 className="font-black text-dtsc-ink">{en ? "Interpretation" : "Interprétation"}</h4>
           </div>
           <div className="grid min-w-0 gap-3 md:grid-cols-2">
             {model.insights.map((insight) => (
@@ -277,7 +277,7 @@ export function ProfessionalReportView({
                 key={`${insight.title}-${insight.body}`}
                 className={`min-w-0 rounded-xl border p-3 ${insightTone(insight.tone)}`}
               >
-                <p className="break-words text-sm font-black text-dtsc-text">{insight.title}</p>
+                <p className="break-words text-sm font-black text-dtsc-ink">{insight.title}</p>
                 <p className="mt-1 break-words text-sm leading-5 text-dtsc-muted">{insight.body}</p>
               </article>
             ))}
@@ -295,7 +295,7 @@ export function ProfessionalReportView({
         <section data-report-table className="grid min-w-0 max-w-full gap-3">
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0">
-              <h4 className="font-black text-dtsc-text">{en ? "Detailed metrics" : "Métriques détaillées"}</h4>
+              <h4 className="font-black text-dtsc-ink">{en ? "Detailed metrics" : "Métriques détaillées"}</h4>
               <p className="break-words text-xs text-dtsc-muted">
                 {en
                   ? `${filteredRows.length} of ${model.rows.length} row(s) in the current detail scope.`
@@ -352,7 +352,7 @@ export function ProfessionalReportView({
                         {visibleColumns.map((column) => (
                           <td
                             key={column.key}
-                            className="max-w-[300px] whitespace-nowrap px-3 py-2 text-dtsc-text"
+                            className="max-w-[300px] whitespace-nowrap px-3 py-2 text-dtsc-ink"
                           >
                             {String(row[column.key] ?? "—")}
                           </td>

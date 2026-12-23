@@ -60,10 +60,10 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const page = await ctx.newPage();
     page.setDefaultNavigationTimeout(120000);
     page.setDefaultTimeout(20000);
-    const visit = async (path) => {
+    const visit = async (path, inConsole = true) => {
       const response = await page.goto(base+path,{waitUntil:"domcontentloaded"});
       expect(response?.ok(),path+" · HTTP "+response?.status()).toBeTruthy();
-      await expect(page.locator("[data-console-breadcrumb]")).toBeVisible();
+      if (inConsole) await expect(page.locator("[data-console-breadcrumb]")).toBeVisible();
     };
     await visit("/admin");
     await expect(page.locator("[data-console-decisions]")).toBeVisible();
@@ -261,6 +261,22 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await expect(apply).toHaveCSS("background-color", background);
       await expect(apply).toHaveCSS("color", color);
     }
+    // #1322: registered colours produce their hover and opacity forms, and Console controls reach 44 px.
+    const chip = page.getByRole("link", { name: "Manager", exact: true });
+    await expect(chip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await chip.hover();
+    await expect(chip).toHaveCSS("background-color", "rgb(232, 243, 255)");
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit"]) {
+      await visit(path);
+      const small = await page.locator("main").first().evaluate(main => [...main.querySelectorAll("button, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])")]
+        .map(element => ({ box: element.getBoundingClientRect(), name: element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("name") }))
+        .filter(({ box }) => box.width > 1 && box.height > 1 && box.height < 43.5).map(({ box, name }) => name + " · " + Math.round(box.height)));
+      expect(small, path).toEqual([]);
+    }
+    await visit("/ressources", false);
+    await expect(page.locator('main form button[type="submit"]').first()).toHaveCSS("background-color", "rgb(0, 43, 91)");
+    await page.setViewportSize({ width: 1440, height: 900 });
     await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
     await visit("/admin");
     await expect(page.locator("[data-console-decisions]")).toContainText("Needs attention");

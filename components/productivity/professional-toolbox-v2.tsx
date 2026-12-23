@@ -248,7 +248,7 @@ export function ProfessionalToolboxV2() {
                 </div>
                 <div data-responsive-actions className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" onClick={() => beginCreate("REMINDER")} className="rounded-xl"><Lightbulb className="h-4 w-4" /> {english ? "Reminder" : "Pense-bête"}</Button>
-                  <Button type="button" onClick={() => beginCreate("NOTE")} className="rounded-xl bg-dtsc-blue text-white"><Plus className="h-4 w-4" /> {english ? "New note" : "Nouvelle note"}</Button>
+                  <Button type="button" onClick={() => beginCreate("NOTE")} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" /> {english ? "New note" : "Nouvelle note"}</Button>
                 </div>
               </div>
 
@@ -323,7 +323,7 @@ export function ProfessionalToolboxV2() {
         onClose={returnToMetadata}
         className="max-w-none"
         presentation="editor"
-        footer={editorSession ? <><Button type="button" variant="outline" onClick={returnToMetadata} className="w-full rounded-xl sm:w-auto"><ArrowLeft className="h-4 w-4" /><span className="sm:hidden">{english ? "Info" : "Infos"}</span><span className="hidden sm:inline">{english ? "Back to information" : "Retour aux informations"}</span></Button><Button type="button" disabled={saving} onClick={() => void saveEditorSession()} className="w-full rounded-xl bg-dtsc-blue text-white sm:w-auto"><Save className="h-4 w-4" /><span className="sm:hidden">{saving ? (english ? "Saving…" : "Enregistrement…") : (english ? "Save" : "Enregistrer")}</span><span className="hidden sm:inline">{saving ? (english ? "Saving…" : "Enregistrement…") : (english ? "Save note" : "Enregistrer la note")}</span></Button></> : null}
+        footer={editorSession ? <><Button type="button" variant="outline" onClick={returnToMetadata} className="w-full rounded-xl sm:w-auto"><ArrowLeft className="h-4 w-4" /><span className="sm:hidden">{english ? "Info" : "Infos"}</span><span className="hidden sm:inline">{english ? "Back to information" : "Retour aux informations"}</span></Button><Button type="button" disabled={saving} onClick={() => void saveEditorSession()} className="w-full rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-auto"><Save className="h-4 w-4" /><span className="sm:hidden">{saving ? (english ? "Saving…" : "Enregistrement…") : (english ? "Save" : "Enregistrer")}</span><span className="hidden sm:inline">{saving ? (english ? "Saving…" : "Enregistrement…") : (english ? "Save note" : "Enregistrer la note")}</span></Button></> : null}
       >
         {editorSession ? (
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -357,7 +357,7 @@ function MetadataForm({ english, session, setSession, onSubmit }: { english: boo
       <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{english ? "Labels, separated by commas" : "Étiquettes séparées par des virgules"}<Input value={metadata.labels} onChange={(event) => update({ labels: event.target.value })} className="h-12 rounded-xl bg-dtsc-page" /></label>
       <label className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-bold text-dtsc-ink"><input type="checkbox" checked={metadata.pinned} onChange={(event) => update({ pinned: event.target.checked })} className="h-4 w-4" />{english ? "Pin this note" : "Épingler cette note"}</label>
       <div className="rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-4 text-sm leading-6 text-dtsc-muted">{english ? "Validation does not save yet. It opens the fullscreen rich editor; the note is persisted only when you choose Save note." : "Valider n’enregistre pas encore la note. Cette action ouvre l’éditeur riche plein écran ; la persistance intervient uniquement avec Enregistrer la note."}</div>
-      <div data-responsive-actions className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => setSession(null)} className="rounded-xl">{english ? "Cancel" : "Annuler"}</Button><Button type="submit" disabled={!metadata.title.trim()} className="rounded-xl bg-dtsc-blue text-white">{english ? "Validate and edit" : "Valider et éditer"}</Button></div>
+      <div data-responsive-actions className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" onClick={() => setSession(null)} className="rounded-xl">{english ? "Cancel" : "Annuler"}</Button><Button type="submit" disabled={!metadata.title.trim()} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{english ? "Validate and edit" : "Valider et éditer"}</Button></div>
     </form>
   );
 }
@@ -372,7 +372,7 @@ function ToolTab({ active, label, icon: Icon, onClick }: { active: boolean; labe
 }
 
 function ViewButton({ active, label, icon: Icon, onClick }: { active: boolean; label: string; icon: typeof List; onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-pressed={active} className={cn("inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-black", active ? "bg-dtsc-blue text-white" : "text-dtsc-muted")}><Icon className="h-4 w-4" />{label}</button>;
+  return <button type="button" onClick={onClick} aria-pressed={active} className={cn("inline-flex h-9 items-center gap-1 rounded-lg px-3 text-xs font-black", active ? "bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "text-dtsc-muted")}><Icon className="h-4 w-4" />{label}</button>;
 }
 
 function NoteListItem({ note, english, onOpen, onEdit, onArchive, onPin }: { note: ToolNote; english: boolean; onOpen: () => void; onEdit: () => void; onArchive: () => void; onPin: () => void }) {

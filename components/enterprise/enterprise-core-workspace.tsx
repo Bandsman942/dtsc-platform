@@ -127,7 +127,7 @@ export function EnterpriseCoreWorkspace({
       title={title}
       description={description}
       count={`${list.filteredCount}/${records.length}`}
-      action={canCreate ? <Button className="rounded-xl bg-dtsc-blue text-white" onClick={() => setFormOpen(true)}><Plus className="h-4 w-4" />Créer un élément</Button> : undefined}
+      action={canCreate ? <Button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" onClick={() => setFormOpen(true)}><Plus className="h-4 w-4" />Créer un élément</Button> : undefined}
     >
       <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder="Rechercher par titre, type, statut ou description..." />
 
@@ -168,7 +168,7 @@ export function EnterpriseCoreWorkspace({
         <Field label="Commentaire ou motif" help="Expliquez la décision pour faciliter le suivi. Un motif est obligatoire en cas de rejet.">
           <textarea value={comment} onChange={(event) => setComment(event.target.value)} className="min-h-28 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3" />
         </Field>
-        <Button className="mt-4 bg-dtsc-blue text-white" onClick={() => void runAction()} disabled={pendingAction?.action === "REJECT" && comment.trim().length < 2}>Confirmer</Button>
+        <Button className="mt-4 bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" onClick={() => void runAction()} disabled={pendingAction?.action === "REJECT" && comment.trim().length < 2}>Confirmer</Button>
       </Dialog>
     </ModuleSection>
   );
@@ -189,7 +189,7 @@ function CoreCreateDialog({ open, close, submit, recordTypes, members, departmen
           <Field label="Montant indicatif" help="Montant utile pour un budget, une dépense ou un achat."><Input name="amount" type="number" min="0" step="0.01" /></Field>
         </div>
         <Field label="Description opérationnelle" help="Décrivez le besoin, le résultat attendu et les informations utiles au traitement."><textarea name="description" className="min-h-32 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3" /></Field>
-        <Button className="w-full bg-dtsc-blue text-white sm:w-fit"><Send className="h-4 w-4" />Enregistrer</Button>
+        <Button className="w-full bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-fit"><Send className="h-4 w-4" />Enregistrer</Button>
       </form>
     </Dialog>
   );

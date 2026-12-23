@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import Link from "next/link";
 import { useState } from "react";
@@ -118,14 +119,14 @@ export function AdminDataTables({
               <p className="text-sm text-dtsc-muted">{tr("Modifiez les rôles et suspendez les accès sans intervention technique.")}</p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <Link href="/admin/users" className="rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft">
+              <Link href="/admin/users" className="inline-flex min-h-11 items-center rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft">
                 {tr("Tous")}
               </Link>
               {userRoles.map((userRole) => (
                 <Link
                   key={userRole}
                   href={`/admin/users?role=${userRole}`}
-                  className="rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft"
+                  className="inline-flex min-h-11 items-center rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft"
                 >
                   {trStatus(userRole)}
                 </Link>
@@ -202,7 +203,7 @@ export function AdminDataTables({
               </tbody>
             </table>
           </div>
-          {!users.length && <p className="py-6 text-sm text-dtsc-muted">{tr("Aucun utilisateur ne correspond à votre recherche.")}</p>}
+          {!users.length && <EmptyState compact title={tr("Aucun utilisateur ne correspond à votre recherche.")} />}
         </section>
       )}
 
@@ -231,7 +232,7 @@ export function AdminDataTables({
                   </p>
                 </div>
               ))}
-              {!conversationList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">{tr("Aucune conversation trouvée.")}</p>}
+              {!conversationList.filteredCount && <EmptyState compact title={tr("Aucune conversation trouvée.")} />}
             </div>
           </div>
           <div className="dtsc-card p-6">
@@ -257,7 +258,7 @@ export function AdminDataTables({
                   </p>
                 </div>
               ))}
-              {!ticketList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">{tr("Aucun ticket trouvé.")}</p>}
+              {!ticketList.filteredCount && <EmptyState compact title={tr("Aucun ticket trouvé.")} />}
             </div>
           </div>
         </section>

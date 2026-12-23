@@ -135,7 +135,7 @@ export function WorkPrestationsPanel({ locale }: { locale?: string | null }) {
         description={t("description")}
         count={current ? `${formatDate(current.periodStart, locale)} → ${formatDate(current.periodEnd, locale)}` : undefined}
         action={editable ? (
-          <Button type="button" onClick={() => setEntryDialog({ open: true })} className="rounded-xl bg-dtsc-blue text-white">
+          <Button type="button" onClick={() => setEntryDialog({ open: true })} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
             <Plus className="h-4 w-4" /> {t("add")}
           </Button>
         ) : undefined}
@@ -159,7 +159,7 @@ export function WorkPrestationsPanel({ locale }: { locale?: string | null }) {
                 {current.reviewComment ? <p className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300">{t("reviewComment")}: {current.reviewComment}</p> : null}
               </div>
               {editable && current.entries.length ? (
-                <Button type="button" onClick={() => setSubmitDialogOpen(true)} disabled={saving} className="rounded-xl bg-dtsc-blue text-white">
+                <Button type="button" onClick={() => setSubmitDialogOpen(true)} disabled={saving} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
                   <Send className="h-4 w-4" /> {current.status === "CHANGES_REQUESTED" ? t("resubmit") : t("submit")}
                 </Button>
               ) : null}
@@ -231,7 +231,7 @@ export function WorkPrestationsPanel({ locale }: { locale?: string | null }) {
         footer={(
           <>
             <Button type="button" variant="outline" onClick={() => { setSubmitDialogOpen(false); setConflictMessage(""); }} className="rounded-xl">{t("cancel")}</Button>
-            <Button type="button" onClick={() => void submitPeriod(Boolean(conflictMessage))} disabled={saving} className="rounded-xl bg-dtsc-blue text-white">
+            <Button type="button" onClick={() => void submitPeriod(Boolean(conflictMessage))} disabled={saving} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
               <Send className="h-4 w-4" /> {current?.status === "CHANGES_REQUESTED" ? t("resubmit") : t("submit")}
             </Button>
           </>
@@ -309,7 +309,7 @@ function EntryDialog({
       footer={(
         <>
           <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">{t("cancel")}</Button>
-          <Button type="submit" form="work-entry-form" disabled={saving} className="rounded-xl bg-dtsc-blue text-white">{t("save")}</Button>
+          <Button type="submit" form="work-entry-form" disabled={saving} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{t("save")}</Button>
         </>
       )}
     >

@@ -239,7 +239,7 @@ export function FinanceCollaboration({ organizationId, moduleCode, record, local
               <FolderOpen className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("viewLinkedDocuments")}</span>
             </Link>
-            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-blue px-4 py-2 text-center text-sm font-black text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40" href={uploadHref}>
+            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-center text-sm font-black text-dtsc-action-text transition-opacity hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue/40" href={uploadHref}>
               <FilePlus2 className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("addLinkedDocument")}</span>
             </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Layers3, SlidersHorizontal } from "lucide-react";
 import { InternalFullScreenSurface } from "@/components/admin/internal-full-screen-surface";
@@ -92,13 +93,13 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
         <div className="divide-y divide-dtsc-border border-y border-dtsc-border">
           {list.paginatedItems.map((item) => (
             <button key={item.id} type="button" onClick={() => open(item.id)} aria-label={`${t("openFullScreen")}: ${item.title}`} className="group flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-600"><Layers3 className="h-4 w-4" /></span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-700 dark:text-cyan-300"><Layers3 className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{item.title}</span><span className="block text-[0.7rem] text-dtsc-muted">{t(groups.find((entry) => entry.value === groupOf(item.id))?.translationKey || "operations")}</span></span>
               <span className="shrink-0 text-xs font-bold text-dtsc-blue">{t("openSection")}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" />
             </button>
           ))}
         </div>
-      ) : <p className="py-5 text-sm text-dtsc-muted">{t("noSection")}</p>}
+      ) : <EmptyState compact title={t("noSection")} />}
       {sections.map((item) => (
         <InternalFullScreenSurface key={item.id} open={activeSection === item.id} onClose={close} title={item.title} subtitle={navigationLabel} level={1} ownsHistory={false}>
           <section id={`department-${item.id}`} data-console-department-section aria-labelledby={`department-${item.id}-title`} className="min-w-0 max-w-full">

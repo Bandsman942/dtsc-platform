@@ -1,3 +1,10 @@
+## 2026-12-23 — v1.44.1 candidate — Couleurs du design system et composants de l’Administration (#1322)
+
+- Boutons et liens d’action de nouveau visibles en mode clair : 133 d’entre eux affichaient un texte blanc sans fond, sur le site public et dans les espaces connectés.
+- Survols, focus, transparences et séparateurs DTSC actifs dans toute l’application. Pastilles cyan lisibles en mode sombre.
+- Administration : états, écrans vides et boutons par les composants communs, contrôles d’au moins 44 px. Champs de saisie communs à 44 px.
+- Accueil public : l’assistant et les actions rapides ne se superposent plus. [Règle des couleurs](DTSC_FRONTEND_DESIGN_SYSTEM.md). Aucune migration.
+
 ## 2026-12-23 — v1.44.0 candidate — Lisibilité de l’Administration DTSC (#1320)
 
 - Libellés métier à la place des codes dans les filtres, les cartes et les droits. Écrans de la Console traduits en anglais, avec un contrôle automatique.

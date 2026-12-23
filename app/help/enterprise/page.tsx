@@ -39,7 +39,7 @@ export default async function EnterpriseHelpPage({ searchParams }: { searchParam
 
           <ModuleSection title={t("support")}>
             <div data-responsive-actions>
-              {guide && code ? <Link href={`/enterprise-modules/${encodeURIComponent(code)}`} className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-3 text-center text-sm font-black text-white">{t("back")}</Link> : null}
+              {guide && code ? <Link href={`/enterprise-modules/${encodeURIComponent(code)}`} className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-center text-sm font-black text-dtsc-action-text">{t("back")}</Link> : null}
               <Link href="/support" className="min-h-11 rounded-xl border border-dtsc-border px-4 py-3 text-center text-sm font-black text-dtsc-ink">{t("contactSupport")}</Link>
               <Link href="/enterprise-admin" className="min-h-11 rounded-xl border border-dtsc-border px-4 py-3 text-center text-sm font-black text-dtsc-ink">{t("configuration")}</Link>
             </div>

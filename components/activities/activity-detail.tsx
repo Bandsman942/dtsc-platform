@@ -192,13 +192,13 @@ export function ActivityDetail({
           <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-dtsc-muted">{item.body}</p>
         ) : null}
         {item.attachments?.length ? <AttachmentList attachments={item.attachments} className="mt-4" /> : null}
-        {item.href ? <a href={item.href} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-black text-white">{item.hrefLabel || translateActivities(locale,"activityForm.openDocument")}</a> : null}
+        {item.href ? <a href={item.href} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-black text-dtsc-action-text">{item.hrefLabel || translateActivities(locale,"activityForm.openDocument")}</a> : null}
       </section>}
 
       {isMutableTask ? (
         <div className="flex flex-wrap gap-2" aria-label={translateActivities(locale,"activityForm.taskActions")}>
-          {item.status !== "IN_PROGRESS" ? <Button type="button" onClick={() => void updateTask("IN_PROGRESS")} className="rounded-xl bg-dtsc-blue text-white">{translateActivities(locale,"activityForm.startWork")}</Button> : null}
-          <Button type="button" onClick={() => void updateTask("COMPLETED")} className="rounded-xl bg-cyan-500 text-[#001736]">{translateActivities(locale,"activityForm.markAsCompleted")}</Button>
+          {item.status !== "IN_PROGRESS" ? <Button type="button" onClick={() => void updateTask("IN_PROGRESS")} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translateActivities(locale,"activityForm.startWork")}</Button> : null}
+          <Button type="button" onClick={() => void updateTask("COMPLETED")} className="rounded-xl bg-cyan-500 text-dtsc-on-accent">{translateActivities(locale,"activityForm.markAsCompleted")}</Button>
         </div>
       ) : null}
 
@@ -224,7 +224,7 @@ export function ActivityDetail({
                   variant={reasonRequired ? "outline" : "default"}
                   disabled={Boolean(transitioningStatus) || (reasonRequired && !transitionReason.trim())}
                   onClick={() => void updateOperationalStatus(status)}
-                  className={reasonRequired ? "rounded-xl border-amber-300 text-amber-700 dark:text-amber-200" : "rounded-xl bg-dtsc-blue text-white"}
+                  className={reasonRequired ? "rounded-xl border-amber-300 text-amber-700 dark:text-amber-200" : "rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"}
                 >
                   <ArrowRightCircle className="h-4 w-4" />
                   {transitioningStatus === status ? translateActivities(locale,"activityForm.updating") : formatEnumLabelForLocale(status,locale)}
@@ -241,8 +241,8 @@ export function ActivityDetail({
           <p className="mt-1 text-xs font-bold text-dtsc-muted">{translateActivities(locale,"activityForm.onlyTheRecipientCanPerformThese")}</p>
           <textarea value={requestResponse} onChange={(event) => setRequestResponse(event.target.value)} placeholder={translateActivities(locale,"activityForm.writeAReplyOrAddDetails")} className="mt-3 min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button type="button" onClick={() => void updateCollaboratorRequest("IN_PROGRESS")} className="rounded-xl bg-dtsc-blue text-white">{translateActivities(locale,"activityForm.takeOwnership")}</Button>
-            <Button type="button" onClick={() => void updateCollaboratorRequest("ANSWERED")} className="rounded-xl bg-cyan-500 text-[#001736]">{translateActivities(locale,"activityForm.markAsAnswered")}</Button>
+            <Button type="button" onClick={() => void updateCollaboratorRequest("IN_PROGRESS")} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translateActivities(locale,"activityForm.takeOwnership")}</Button>
+            <Button type="button" onClick={() => void updateCollaboratorRequest("ANSWERED")} className="rounded-xl bg-cyan-500 text-dtsc-on-accent">{translateActivities(locale,"activityForm.markAsAnswered")}</Button>
             <Button type="button" onClick={() => void updateCollaboratorRequest("TREATED")} variant="outline" className="rounded-xl border-dtsc-border text-dtsc-blue">{translateActivities(locale,"activityForm.markAsHandled")}</Button>
             <Button type="button" onClick={() => void updateCollaboratorRequest("REJECTED")} variant="outline" className="rounded-xl border-red-300 text-red-600">{translateActivities(locale,"activityForm.reject")}</Button>
           </div>
@@ -280,12 +280,12 @@ export function ActivityDetail({
         <form onSubmit={addComment} className="relative mt-3 flex flex-col gap-2 sm:flex-row">
           {mentionSuggestions.length ? <div className="absolute bottom-14 left-0 z-20 w-[min(28rem,100%)] rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_18px_60px_rgba(0,23,54,0.18)]">{mentionSuggestions.map((collaborator) => <button key={collaborator.id} type="button" onClick={() => insertMention(collaborator)} className="block w-full rounded-xl px-3 py-2 text-left text-sm font-bold text-dtsc-ink hover:bg-dtsc-soft">@{collaborator.label}</button>)}</div> : null}
           <Input value={message} onChange={(event) => setMessage(event.target.value)} placeholder={translateActivities(locale,"activityForm.addACommentTypeToMention")} className="rounded-xl bg-dtsc-page" />
-          <Button className="rounded-xl bg-dtsc-blue text-white"><Send className="h-4 w-4" /> {translateActivities(locale,"activityForm.send")}</Button>
+          <Button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Send className="h-4 w-4" /> {translateActivities(locale,"activityForm.send")}</Button>
         </form>
       </CollapsibleThread>
 
       <Dialog open={Boolean(editingComment)} title={translateActivities(locale,"activityForm.editComment")} onClose={() => setEditingComment(null)} className="max-w-xl">
-        <form onSubmit={(event) => { event.preventDefault(); const content = String(new FormData(event.currentTarget).get("content") || ""); if (editingComment) void mutateComment("PATCH", editingComment, content); }} className="space-y-4"><textarea name="content" defaultValue={editingComment?.content || ""} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" required /><Button className="rounded-xl bg-dtsc-blue text-white">{translateActivities(locale,"activityForm.save")}</Button></form>
+        <form onSubmit={(event) => { event.preventDefault(); const content = String(new FormData(event.currentTarget).get("content") || ""); if (editingComment) void mutateComment("PATCH", editingComment, content); }} className="space-y-4"><textarea name="content" defaultValue={editingComment?.content || ""} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" required /><Button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translateActivities(locale,"activityForm.save")}</Button></form>
       </Dialog>
       <Dialog open={Boolean(deletingComment)} title={translateActivities(locale,"activityForm.deleteComment")} description={translateActivities(locale,"activityForm.theCommentWillBeHiddenAnd")} onClose={() => setDeletingComment(null)} className="max-w-xl"><Button type="button" onClick={() => deletingComment && void mutateComment("DELETE", deletingComment)} className="rounded-xl bg-red-600 text-white">{translateActivities(locale,"activityForm.confirmDeletion")}</Button></Dialog>
     </div>
@@ -309,7 +309,7 @@ function AttachmentList({ attachments, className = "" }: { attachments: Activity
   const locale = useAppLocale();
   const [preview, setPreview] = useState<ActivityAttachment | null>(null);
   const imagePreview = Boolean(preview && (preview.type?.startsWith("image/") || /\.(png|jpe?g|webp)(\?|$)/i.test(preview.url)));
-  return <div className={`grid gap-2 ${className}`}><p className="text-[11px] font-black uppercase tracking-[0.14em] text-dtsc-muted">{translateActivities(locale,"activityForm.attachments")}</p>{attachments.map((attachment) => <div key={`${attachment.url}-${attachment.name}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-dtsc-border py-3"><span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{attachment.name}</span><span className="shrink-0 text-xs text-dtsc-muted">{formatFileSize(attachment.size)}</span></span><span className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={() => setPreview(attachment)} className="rounded-xl"><Eye className="h-4 w-4" /> {translateActivities(locale,"activityForm.preview")}</Button><a href={attachment.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-blue px-3 py-2 text-xs font-black text-white"><Download className="h-4 w-4" /> {translateActivities(locale,"activityForm.download")}</a></span></div>)}<Dialog open={Boolean(preview)} title={preview ? `Aperçu : ${preview.name}` : translateActivities(locale,"activityForm.preview")} onClose={() => setPreview(null)} className="max-w-5xl">{preview && imagePreview ? <div className="relative h-[70vh] w-full"><Image src={preview.url} alt={preview.name} fill unoptimized className="rounded-2xl object-contain" sizes="100vw" /></div> : preview ? <iframe src={preview.url} title={preview.name} className="h-[70vh] w-full rounded-2xl border border-dtsc-border bg-white" /> : null}</Dialog></div>;
+  return <div className={`grid gap-2 ${className}`}><p className="text-[11px] font-black uppercase tracking-[0.14em] text-dtsc-muted">{translateActivities(locale,"activityForm.attachments")}</p>{attachments.map((attachment) => <div key={`${attachment.url}-${attachment.name}`} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-dtsc-border py-3"><span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{attachment.name}</span><span className="shrink-0 text-xs text-dtsc-muted">{formatFileSize(attachment.size)}</span></span><span className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={() => setPreview(attachment)} className="rounded-xl"><Eye className="h-4 w-4" /> {translateActivities(locale,"activityForm.preview")}</Button><a href={attachment.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-3 py-2 text-xs font-black text-dtsc-action-text"><Download className="h-4 w-4" /> {translateActivities(locale,"activityForm.download")}</a></span></div>)}<Dialog open={Boolean(preview)} title={preview ? `Aperçu : ${preview.name}` : translateActivities(locale,"activityForm.preview")} onClose={() => setPreview(null)} className="max-w-5xl">{preview && imagePreview ? <div className="relative h-[70vh] w-full"><Image src={preview.url} alt={preview.name} fill unoptimized className="rounded-2xl object-contain" sizes="100vw" /></div> : preview ? <iframe src={preview.url} title={preview.name} className="h-[70vh] w-full rounded-2xl border border-dtsc-border bg-white" /> : null}</Dialog></div>;
 }
 
 function escapeRegExp(value: string) { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }

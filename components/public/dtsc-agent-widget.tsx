@@ -156,9 +156,9 @@ export function DtscAgentWidget() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-[95] sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-[95] sm:right-6">
       {open && (
-        <section className="mb-4 flex h-[min(78vh,42rem)] w-[calc(100vw-2rem)] max-w-[25rem] animate-scale-in flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
+        <section className="mb-4 flex h-[min(68dvh,42rem)] w-[calc(100vw-2rem)] max-w-[25rem] animate-scale-in flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
           <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-[#001736] px-4 py-4">
             <div className="min-w-0">
               <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">Assistant IA officiel</p>
@@ -176,7 +176,7 @@ export function DtscAgentWidget() {
                   className={cn(
                     "max-w-[86%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-[0_12px_30px_rgba(0,0,0,0.18)]",
                     message.role === "user"
-                      ? "bg-cyan-400 font-bold text-[#001736]"
+                      ? "bg-cyan-400 font-bold text-dtsc-on-accent"
                       : "border border-white/10 bg-white/10 text-blue-50"
                   )}
                 >
@@ -196,7 +196,7 @@ export function DtscAgentWidget() {
 
           {leadSubmitted && lead?.email && !newsletterDone && (
             <div className="border-t border-white/10 bg-[#0b1728] px-4 py-3">
-              <Button type="button" onClick={subscribeNewsletter} disabled={newsletterPending} className="w-full rounded-xl bg-emerald-300 text-[#001736] hover:bg-emerald-200">
+              <Button type="button" onClick={subscribeNewsletter} disabled={newsletterPending} className="w-full rounded-xl bg-emerald-300 text-dtsc-on-accent hover:bg-emerald-200">
                 <CheckCircle2 className="h-4 w-4" />
                 {newsletterPending ? "Inscription..." : "Recevoir les actualités DTSC"}
               </Button>
@@ -213,7 +213,7 @@ export function DtscAgentWidget() {
                 rows={1}
                 className="max-h-28 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-slate-400"
               />
-              <button type="submit" disabled={pending || !input.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400 text-[#001736] transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Envoyer le message">
+              <button type="submit" disabled={pending || !input.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400 text-dtsc-on-accent transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Envoyer le message">
                 <Send className="h-4 w-4" />
               </button>
             </div>

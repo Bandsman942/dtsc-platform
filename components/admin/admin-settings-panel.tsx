@@ -237,7 +237,6 @@ export function AdminSettingsPanel({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               className="rounded-lg border-cyan-500/50 text-dtsc-blue hover:bg-cyan-400/10"
               onClick={() => insertUserPlaceholder(broadcastBodyRef)}
               disabled={!canEdit}
@@ -272,7 +271,6 @@ export function AdminSettingsPanel({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 className="rounded-lg border-cyan-500/50 text-dtsc-blue hover:bg-cyan-400/10"
                 onClick={() => insertUserPlaceholder(newsletterContentRef)}
                 disabled={!canEdit}

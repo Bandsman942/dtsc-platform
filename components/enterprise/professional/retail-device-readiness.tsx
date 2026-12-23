@@ -162,7 +162,7 @@ export function RetailDeviceReadiness({ organizationId, locale = "fr" }: { organ
               aria-label={locale === "en" ? `Export equipment as ${format.toUpperCase()}` : `Exporter les équipements en ${format.toUpperCase()}`}>{format}</button>
           ))}
           <button type="button" onClick={() => void load()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-dtsc-border px-3 text-sm text-dtsc-ink"><RefreshCw className="h-4 w-4" />Actualiser</button>
-          {!forbidden && <button type="button" onClick={() => setForm({ ...EMPTY })} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-dtsc-blue px-3 text-sm font-bold text-white"><Plus className="h-4 w-4" />Ajouter</button>}
+          {!forbidden && <button type="button" onClick={() => setForm({ ...EMPTY })} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-3 text-sm font-bold text-dtsc-action-text"><Plus className="h-4 w-4" />Ajouter</button>}
         </div>
       </header>
       <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-dtsc-ink">Un profil actif ou une API navigateur détectée ne prouve pas que le périphérique est connecté. Les connexions réseau et logiciel compagnon exigent un adaptateur réellement installé et testé ; aucun paiement n’est confirmé ici.</p>
@@ -222,7 +222,7 @@ export function RetailDeviceReadiness({ organizationId, locale = "fr" }: { organ
           <label className="text-xs font-semibold">Statut<select className={commonField} value={form.status} onChange={(e) => setForm((v) => v && { ...v, status: e.target.value as Form["status"] })}><option value="ACTIVE">Actif</option><option value="DISABLED">Désactivé</option></select></label>
         </div>
         <p className="mt-3 text-xs text-dtsc-muted">Les paramètres spécifiques au modèle et à la boutique seront pris en charge par les adaptateurs compatibles. Aucun périphérique inconnu n’est automatiquement piloté par ce formulaire.</p>
-        <div className="mt-4 flex justify-end gap-2"><button className="rounded-lg border border-dtsc-border px-4 py-2 text-sm" type="button" onClick={() => setForm(null)}>Annuler</button><button type="button" className="rounded-lg bg-dtsc-blue px-4 py-2 text-sm font-bold text-white disabled:opacity-50" disabled={saving || !form.code.trim() || form.name.trim().length < 2} onClick={() => void save()}>{saving ? "Enregistrement…" : "Enregistrer le profil"}</button></div>
+        <div className="mt-4 flex justify-end gap-2"><button className="rounded-lg border border-dtsc-border px-4 py-2 text-sm" type="button" onClick={() => setForm(null)}>Annuler</button><button type="button" className="rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-bold text-dtsc-action-text disabled:opacity-50" disabled={saving || !form.code.trim() || form.name.trim().length < 2} onClick={() => void save()}>{saving ? "Enregistrement…" : "Enregistrer le profil"}</button></div>
       </div>}
     </section>
   );

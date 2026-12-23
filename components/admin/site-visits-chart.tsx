@@ -37,14 +37,14 @@ export function SiteVisitsChart({
           <input type="hidden" name="section" value="visits" />
           <label className="grid gap-1 text-xs font-bold text-dtsc-muted">
             {tr("Date précise")}
-            <input name="date" type="date" defaultValue={selectedDate || ""} className="h-10 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink" />
+            <input name="date" type="date" defaultValue={selectedDate || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink" />
           </label>
-          <button className="h-10 rounded-xl bg-dtsc-action px-4 text-sm font-bold text-dtsc-action-text">{tr("Filtrer")}</button>
+          <button className="h-11 rounded-xl bg-dtsc-action px-4 text-sm font-bold text-dtsc-action-text">{tr("Filtrer")}</button>
         </form>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-4">
         {["7", "30", "90", "200"].map((days) => (
-          <Link key={days} href={`/admin/visits?period=${days}`} className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink hover:border-cyan-300">
+          <Link key={days} href={`/admin/visits?period=${days}`} className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink hover:border-cyan-300">
             {days} {tr("jours")}
           </Link>
         ))}

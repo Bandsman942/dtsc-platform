@@ -47,7 +47,7 @@ export function PublicPWAInstallCard({ locale = "fr" }: { locale?: "fr" | "en" }
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row lg:flex-col">
               <Link
                 href={installUrl}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-center text-sm font-black text-[#001736] shadow-lg shadow-cyan-950/20 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-center text-sm font-black text-dtsc-on-accent shadow-lg shadow-cyan-950/20 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
               >
                 <Download aria-hidden="true" className="h-5 w-5" />
                 {english ? "Install DTSC Platform" : "Installer DTSC Platform"}

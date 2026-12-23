@@ -172,7 +172,7 @@ export function AssistantComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className={cn("block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75", compact && "min-h-10 py-1.5")}
+          className={cn("block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted", compact && "min-h-10 py-1.5")}
         />
         <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
           {compact ? <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden"><ActionMenu label={translate(locale === "en" ? "en" : "fr", "enterpriseAiShell.composerTools")} align="left" items={(contextChips || []).map(chip => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick }))} /><span className="min-w-0 flex-1 truncate text-xs text-dtsc-muted">{modelLabel}</span></div> : null}

@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/workspace/status-badge";
 import Link from "next/link";
 import { Activity, ArrowUpRight, CircleHelp, Clock3, PlugZap, ShieldCheck } from "lucide-react";
 import type { ConsoleAiDataset } from "@/lib/console/console-ai";
@@ -43,7 +44,7 @@ export function ConsoleAiOverview({ data, locale, days }: { data: ConsoleAiDatas
               key={period}
               href={getConsoleSectionHref("ai-control-center", { period })}
               aria-current={days === period ? "page" : undefined}
-              className={`inline-flex min-h-10 items-center justify-center rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${days === period ? "border-cyan-500 bg-cyan-600 text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400"}`}
+              className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${days === period ? "border-cyan-500 bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400"}`}
             >{period === 1 ? "24 h" : `${period} j`}</Link>
           ))}
         </div>
@@ -97,7 +98,7 @@ export function ConsoleAiOverview({ data, locale, days }: { data: ConsoleAiDatas
       <article className="dtsc-card min-w-0 p-4">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 text-base font-black text-dtsc-ink"><PlugZap className="h-4 w-4" />{t("Intégrations MCP", "MCP integrations")}</h3>
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 px-2.5 py-1 text-xs font-bold text-amber-700 dark:text-amber-300"><CircleHelp className="h-3.5 w-3.5" />{t("Disponibilité non mesurée", "Availability not measured")}</span>
+          <StatusBadge tone="warning"><span className="inline-flex items-center gap-1"><CircleHelp className="h-3.5 w-3.5" />{t("Disponibilité non mesurée", "Availability not measured")}</span></StatusBadge>
         </div>
         <dl className="mt-3 flex flex-wrap gap-6 text-sm">
           <div><dt className="text-xs text-dtsc-muted">{t("Serveurs certifiés", "Certified servers")}</dt><dd className="mt-1 text-xl font-black text-dtsc-ink">{displayNumber(data.mcp?.certifiedServers, locale)}</dd></div>
@@ -105,7 +106,7 @@ export function ConsoleAiOverview({ data, locale, days }: { data: ConsoleAiDatas
           <div><dt className="text-xs text-dtsc-muted">{t("Outils utilisables", "Usable tools")}</dt><dd className="mt-1 text-xl font-black text-dtsc-ink">—</dd></div>
         </dl>
         <p className="mt-3 text-xs text-dtsc-muted">{t("Une certification et un binding sont des configurations, pas une preuve OAuth ou un test réseau réussi.", "Certification and binding are configuration, not proof of OAuth or a successful network check.")}</p>
-        <Link href="/ai/apps" className="mt-3 inline-flex min-h-10 items-center gap-1 rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-500">{t("Voir le catalogue utilisateur", "View user-facing catalog")}<ArrowUpRight className="h-4 w-4" /></Link>
+        <Link href="/ai/apps" className="mt-3 inline-flex min-h-11 items-center gap-1 rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-blue hover:border-cyan-500">{t("Voir le catalogue utilisateur", "View user-facing catalog")}<ArrowUpRight className="h-4 w-4" /></Link>
       </article>
     </section>
   );

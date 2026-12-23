@@ -206,7 +206,7 @@ export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [],
   if (!data) return null;
   return <section aria-label={c.title} className="grid gap-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-black text-dtsc-text">{c.title}</h2><p className="text-sm text-dtsc-muted">{c.description}</p></div>
+      <div><h2 className="text-lg font-black text-dtsc-ink">{c.title}</h2><p className="text-sm text-dtsc-muted">{c.description}</p></div>
       <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => setRefresh((v) => v + 1)}><RefreshCw className="mr-1 h-4 w-4" />{c.refresh}</Button>
     </header>
     {!data.linked ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{c.linking}</div> : <>

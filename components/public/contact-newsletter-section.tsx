@@ -77,7 +77,7 @@ export function ContactNewsletterSection({ contactEmail = "contact@dtsc-platform
               className="min-h-36 w-full min-w-0 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-300 focus-visible:ring-2 focus-visible:ring-cyan-300 md:col-span-2"
               required
             />
-            <Button disabled={isContactPending} className="rounded-xl bg-cyan-400 text-[#001736] hover:bg-cyan-300 md:col-span-2">
+            <Button disabled={isContactPending} className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300 md:col-span-2">
               <Send className="h-4 w-4" />
               {isContactPending ? "Transmission..." : "Envoyer à DTSC"}
             </Button>

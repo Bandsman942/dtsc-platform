@@ -83,7 +83,7 @@ export function AdminOverviewMetrics({
       <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-5">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">{tr("Vue générale")}</p>
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{tr("Vue générale")}</p>
             <h2 className="mt-2 break-words text-2xl font-black text-dtsc-ink">{tr("Indicateurs de pilotage")} {periodLabel}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
               {tr("Filtrez la période pour suivre les comptes, l'usage IA, les visites, les tickets, les paiements et les contenus publics avec des données recalculées à chaque chargement.")}
@@ -103,7 +103,7 @@ export function AdminOverviewMetrics({
               {tr("Date précise")}
               <input type="date" name="date" defaultValue={selectedDate || ""} className="h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink" />
             </label>
-            <button className="max-w-full rounded-xl bg-dtsc-action px-5 py-3 text-sm font-black text-dtsc-action-text shadow-[0_12px_28px_rgba(0,43,91,0.25)] transition hover:bg-dtsc-action-hover">
+            <button className="inline-flex min-h-11 items-center max-w-full rounded-xl bg-dtsc-action px-5 py-3 text-sm font-black text-dtsc-action-text shadow-[0_12px_28px_rgba(0,43,91,0.25)] transition hover:bg-dtsc-action-hover">
               {tr("Filtrer")}
             </button>
           </form>
@@ -113,7 +113,7 @@ export function AdminOverviewMetrics({
             <Link
               key={days}
               href={`/admin?section=overview&period=${days}`}
-              className={`rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
             >
               {days} {tr("jours")}
             </Link>

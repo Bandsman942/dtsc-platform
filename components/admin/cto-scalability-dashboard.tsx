@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/workspace/status-badge";
 import Link from "next/link";
 import { Activity, ArrowLeft, Bot, Database, Gauge, Layers3, ListTodo, ServerCog, ShieldCheck } from "lucide-react";
 import type { getProductionObservabilitySnapshot } from "@/lib/scalability/production-observability";
@@ -30,12 +31,7 @@ function metricValue(value: number | null, suffix = "") {
 }
 
 function StatusPill({ tone, label }: { tone: StatusTone; label: string }) {
-  const classes = tone === "watch"
-    ? "border-amber-300/70 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
-    : tone === "not-measured"
-      ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-      : "border-emerald-300/70 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200";
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[0.68rem] font-black uppercase tracking-[0.08em] ${classes}`}>{label}</span>;
+  return <StatusBadge tone={tone === "watch" ? "warning" : tone === "not-measured" ? "neutral" : "success"}>{label}</StatusBadge>;
 }
 
 function Metric({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
@@ -98,7 +94,7 @@ function WindowRail({ locale, active }: { locale: string; active: number }) {
             key={option.hours}
             href={`/admin/cto/scalability?windowHours=${option.hours}`}
             aria-current={active === option.hours ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active === option.hours ? "border-cyan-400 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active === option.hours ? "border-cyan-400 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
           >
             {option.label}
           </Link>
@@ -147,7 +143,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
       <section className="dtsc-panel min-w-0 max-w-full overflow-hidden p-4 sm:p-6">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-black text-cyan-600">{t("eyebrow")}</p>
+            <p className="text-sm font-black text-cyan-700 dark:text-cyan-300">{t("eyebrow")}</p>
             <h1 className="mt-2 break-words text-3xl font-black tracking-tight text-dtsc-ink sm:text-4xl">{t("title")}</h1>
             <p className="mt-3 max-w-3xl break-words leading-7 text-dtsc-muted">{t("description")}</p>
           </div>
@@ -165,7 +161,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
       <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><Activity className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("api")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><Activity className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("api")}</h2></div>
             <StatusPill tone={snapshot.api.sampleCount === 0 ? "not-measured" : apiWatch ? "watch" : "measured"} label={snapshot.api.sampleCount === 0 ? t("noSamples") : apiWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -181,7 +177,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><Database className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("database")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><Database className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("database")}</h2></div>
             <StatusPill tone={dbWatch ? "watch" : "measured"} label={dbWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -202,7 +198,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><Bot className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("ai")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><Bot className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("ai")}</h2></div>
             <StatusPill tone={snapshot.ai.sampleCount === 0 ? "not-measured" : aiWatch ? "watch" : "measured"} label={snapshot.ai.sampleCount === 0 ? t("noSamples") : aiWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -259,7 +255,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><ServerCog className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("redis")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><ServerCog className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("redis")}</h2></div>
             <StatusPill tone={redisMeasured ? "measured" : redisWatch ? "watch" : "not-measured"} label={redisMeasured ? t("measured") : redisWatch ? t("watch") : t("notMeasured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -284,7 +280,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><ShieldCheck className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("rateLimit")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><ShieldCheck className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("rateLimit")}</h2></div>
             <StatusPill tone={rateLimitWatch ? "watch" : "measured"} label={rateLimitWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -302,7 +298,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><ListTodo className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("queues")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><ListTodo className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("queues")}</h2></div>
             <StatusPill tone={queueWatch ? "watch" : "measured"} label={queueWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -316,7 +312,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
 
         <article className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5 xl:col-span-2">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3"><Layers3 className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("readCache")}</h2></div>
+            <div className="flex min-w-0 items-center gap-3"><Layers3 className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("readCache")}</h2></div>
             <StatusPill tone={cacheSamples === 0 ? "not-measured" : cacheWatch ? "watch" : "measured"} label={cacheSamples === 0 ? t("noSamples") : cacheWatch ? t("watch") : t("measured")} />
           </div>
           <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
@@ -329,7 +325,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
       </section>
 
       <section className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3"><Gauge className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("certification")}</h2></div>
+        <div className="flex min-w-0 items-center gap-3"><Gauge className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("certification")}</h2></div>
         <p className="mt-2 max-w-4xl break-words text-sm leading-6 text-dtsc-muted">{t("certificationDescription")}</p>
         <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
           {snapshot.certification.stages.map((stage) => {
@@ -375,7 +371,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
       </section>
 
       <section className="dtsc-panel min-w-0 max-w-full p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3"><Gauge className="h-5 w-5 shrink-0 text-cyan-600" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("target")}</h2></div>
+        <div className="flex min-w-0 items-center gap-3"><Gauge className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" aria-hidden="true" /><h2 className="break-words text-xl font-black text-dtsc-ink">{t("target")}</h2></div>
         <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(4,minmax(0,1fr))]">
           {[t("targetApiP95"), t("targetCriticalP99"), t("targetErrorRate"), t("targetNoExhaustion")].map((target) => <div key={target} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4"><p className="break-words font-black text-dtsc-ink">{target}</p></div>)}
         </div>

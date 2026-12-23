@@ -219,12 +219,12 @@ export function EnterpriseActivityBlocksPanel({ sectorCode, businessSubtypeCode,
         </div>
         <div data-responsive-actions className="shrink-0">
           {canonicalHandoff && !isReady ? (
-            <Link href={canonicalHandoff.href} className="inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-xl bg-dtsc-blue px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue">
+            <Link href={canonicalHandoff.href} className="inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue">
               <FileText className="h-4 w-4 shrink-0" />
               <span className="break-words">{english ? `Open ${canonicalHandoff.labelEn}` : `Ouvrir ${canonicalHandoff.labelFr}`}</span>
             </Link>
           ) : (
-            <Button type="button" onClick={onOpenForm} disabled={!isReady} aria-disabled={!isReady} className="rounded-xl bg-dtsc-blue text-white disabled:cursor-not-allowed disabled:opacity-55">
+            <Button type="button" onClick={onOpenForm} disabled={!isReady} aria-disabled={!isReady} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text disabled:cursor-not-allowed disabled:opacity-55">
               <Send className="h-4 w-4" />{isReady ? (english ? "Create request" : "Créer une demande") : (english ? "Action unavailable" : "Action indisponible")}
             </Button>
           )}
@@ -600,7 +600,7 @@ export function EnterpriseActivityFormDialog({
             <option value="CRITICAL">{english ? "Critical" : "Critique"}</option>
           </select>
         </FormField>
-        <Button disabled={busy || selectedActivityFields.some((field) => field.required && field.source && !fieldOptions(field).length)} aria-busy={busy} className="w-fit rounded-xl bg-dtsc-blue text-white">
+        <Button disabled={busy || selectedActivityFields.some((field) => field.required && field.source && !fieldOptions(field).length)} aria-busy={busy} className="w-fit rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
           <Send className="h-4 w-4" />
           {busy ? (english ? "Sending…" : "Envoi…") : (english ? "Submit request" : "Envoyer la demande")}
         </Button>

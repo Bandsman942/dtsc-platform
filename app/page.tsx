@@ -98,7 +98,7 @@ export default async function HomePage() {
             </p>
 
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-blue px-5 py-3 font-semibold text-white shadow-[var(--dtsc-shadow-md)] transition hover:bg-[var(--dtsc-brand-secondary-hover)]">
+              <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-5 py-3 font-semibold text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover">
                 Demander une consultation <ArrowRight className="h-4 w-4" />
               </Link>
               <Link href="/services" className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-semibold text-dtsc-blue transition hover:bg-dtsc-soft">
@@ -270,7 +270,7 @@ export default async function HomePage() {
             <p className="mt-3 max-w-3xl text-sm leading-7 text-dtsc-muted">{docCopy.description}</p>
           </div>
           <div className="flex min-w-0 flex-wrap gap-3 lg:max-w-sm">
-            <Link href="/documentation?audience=users" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white hover:opacity-90"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.userGuides}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+            <Link href="/documentation?audience=users" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.userGuides}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
             <Link href="/documentation?audience=developers" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft"><Code2 className="h-4 w-4" aria-hidden="true" />{docCopy.developers}</Link>
           </div>
         </div>

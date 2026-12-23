@@ -33,7 +33,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" className="rounded-xl border-0 bg-dtsc-blue font-semibold text-white hover:bg-[#003f91]">
+              <Button asChild size="lg" className="rounded-xl border-0 bg-dtsc-action font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
                 <Link href="/contact">Contacter DTSC <ArrowRight className="h-4 w-4" /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue hover:bg-dtsc-soft">
@@ -231,7 +231,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
                   <p className="mt-3 max-w-3xl leading-7 text-blue-100">Explorez une page complémentaire, demandez un échange ou accédez à DTSC Platform lorsque votre organisation dispose déjà d’un compte.</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-[#001736] hover:bg-cyan-300"><Link href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></Link></Button>)}
+                  {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300"><Link href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></Link></Button>)}
                 </div>
               </div>
             </div>
