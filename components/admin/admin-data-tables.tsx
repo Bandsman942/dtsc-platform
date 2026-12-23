@@ -1,16 +1,17 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import Link from "next/link";
 import { useState } from "react";
 import type { TicketPriority, TicketStatus, UserRole, UserStatus } from "@prisma/client";
+import { AdminUsersMobileList } from "@/components/admin/admin-users-mobile-list";
 import { ListControls } from "@/components/ui/list-controls";
 import { UserLimitsForm } from "@/components/admin/user-limits-form";
 import { UserRoleSelect } from "@/components/admin/user-role-select";
 import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
-import { formatEnumLabel } from "@/lib/labels";
 
-type ManagedUser = {
+export type ManagedUser = {
   id: string;
   name: string;
   email: string;
@@ -51,14 +52,6 @@ const userTableColumns = [
 type UserTableColumnKey = (typeof userTableColumns)[number]["key"];
 const defaultUserColumnWidths = Object.fromEntries(userTableColumns.map((column) => [column.key, column.width])) as Record<UserTableColumnKey, number>;
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 export function AdminDataTables({
   users,
   conversations,
@@ -74,6 +67,8 @@ export function AdminDataTables({
   showActivity?: boolean;
   canManageUsers?: boolean;
 }) {
+  const { tr, trStatus, dateLocale } = useConsoleCopy();
+  const formatDate = (value: string) => new Date(value).toLocaleDateString(dateLocale, { day: "2-digit", month: "short", year: "numeric" });
   const conversationList = useSmartList({
     items: conversations,
     pageSize: 8,
@@ -119,26 +114,27 @@ export function AdminDataTables({
         <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <h2 className="font-black text-dtsc-ink">Utilisateurs et RBAC</h2>
-              <p className="text-sm text-dtsc-muted">Modifiez les rôles et suspendez les accès sans intervention technique.</p>
+              <h2 className="font-black text-dtsc-ink">{tr("Utilisateurs et droits d’accès")}</h2>
+              <p className="text-sm text-dtsc-muted">{tr("Modifiez les rôles et suspendez les accès sans intervention technique.")}</p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
-              <Link href="/admin?section=users" className="rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft">
-                Tous
+              <Link href="/admin/users" className="rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft">
+                {tr("Tous")}
               </Link>
               {userRoles.map((userRole) => (
                 <Link
                   key={userRole}
-                  href={`/admin?section=users&role=${userRole}`}
+                  href={`/admin/users?role=${userRole}`}
                   className="rounded-full border border-dtsc-border px-3 py-1.5 font-bold text-dtsc-muted hover:bg-dtsc-soft"
                 >
-                  {formatEnumLabel(userRole)}
+                  {trStatus(userRole)}
                 </Link>
               ))}
             </div>
           </div>
-          <p className="mt-3 text-xs font-semibold text-dtsc-muted">Faites défiler horizontalement et tirez le bord droit d&apos;un en-tête pour ajuster une colonne.</p>
-          <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-dtsc-border">
+          <AdminUsersMobileList users={users} canManage={canManageUsers} formatDate={formatDate} />
+          <p className="mt-3 hidden text-xs font-semibold text-dtsc-muted md:block">{tr("Faites défiler horizontalement et tirez le bord droit d'un en-tête pour ajuster une colonne.")}</p>
+          <div className="mt-4 hidden max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-dtsc-border md:block">
             <table className="text-left text-sm" style={{ minWidth: userTableWidth, width: userTableWidth, tableLayout: "fixed" }}>
               <colgroup>
                 {userTableColumns.map((column) => (
@@ -149,11 +145,11 @@ export function AdminDataTables({
                 <tr>
                   {userTableColumns.map((column) => (
                     <th key={column.key} className="relative select-none border-b border-dtsc-border bg-dtsc-page px-3 py-3 align-middle">
-                      <span className="block truncate pr-3">{column.label}</span>
+                      <span className="block truncate pr-3">{tr(column.label)}</span>
                       <span
                         role="separator"
                         aria-orientation="vertical"
-                        aria-label={`Redimensionner ${column.label}`}
+                        aria-label={tr("Redimensionner {0}", [tr(column.label)])}
                         tabIndex={0}
                         onMouseDown={(mouseEvent) => {
                           mouseEvent.preventDefault();
@@ -186,8 +182,8 @@ export function AdminDataTables({
                   <tr key={managedUser.id}>
                     <td className="truncate px-3 py-3 font-bold text-dtsc-ink" title={managedUser.name}>{managedUser.name}</td>
                     <td className="truncate px-3 py-3" title={managedUser.email}>{managedUser.email}</td>
-                    <td className="px-3 py-3">{canManageUsers ? <UserRoleSelect userId={managedUser.id} role={managedUser.role} /> : formatEnumLabel(managedUser.role)}</td>
-                    <td className="px-3 py-3">{canManageUsers ? <UserStatusSelect userId={managedUser.id} status={managedUser.status} /> : formatEnumLabel(managedUser.status)}</td>
+                    <td className="px-3 py-3">{canManageUsers ? <UserRoleSelect userId={managedUser.id} role={managedUser.role} /> : trStatus(managedUser.role)}</td>
+                    <td className="px-3 py-3">{canManageUsers ? <UserStatusSelect userId={managedUser.id} status={managedUser.status} /> : trStatus(managedUser.status)}</td>
                     <td className="px-3 py-3">
                       {canManageUsers ? (
                         <UserLimitsForm
@@ -196,7 +192,7 @@ export function AdminDataTables({
                           dailyTokenLimit={managedUser.dailyTokenLimit}
                         />
                       ) : (
-                        <span className="whitespace-nowrap">{managedUser.dailyMessageLimit} msg · {managedUser.dailyTokenLimit} tokens</span>
+                        <span className="whitespace-nowrap">{tr("{0} messages · {1} tokens", [managedUser.dailyMessageLimit, managedUser.dailyTokenLimit])}</span>
                       )}
                     </td>
                     <td className="px-3 py-3">{managedUser._count.conversations}</td>
@@ -205,15 +201,15 @@ export function AdminDataTables({
                 ))}
               </tbody>
             </table>
-            {!users.length && <p className="py-6 text-sm text-dtsc-muted">Aucun utilisateur ne correspond à votre recherche.</p>}
           </div>
+          {!users.length && <p className="py-6 text-sm text-dtsc-muted">{tr("Aucun utilisateur ne correspond à votre recherche.")}</p>}
         </section>
       )}
 
       {showActivity && (
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="dtsc-card p-6">
-            <h2 className="font-black text-dtsc-ink">Conversations récentes</h2>
+            <h2 className="font-black text-dtsc-ink">{tr("Conversations récentes")}</h2>
             <div className="mt-4">
               <ListControls
                 query={conversationList.query}
@@ -222,7 +218,7 @@ export function AdminDataTables({
                 pageCount={conversationList.pageCount}
                 totalCount={conversationList.totalCount}
                 filteredCount={conversationList.filteredCount}
-                placeholder="Rechercher conversation ou email..."
+                placeholder={tr("Rechercher conversation ou email...")}
                 onPageChange={conversationList.setPage}
               />
             </div>
@@ -231,15 +227,15 @@ export function AdminDataTables({
                 <div key={conversation.id} className="py-3">
                   <p className="font-bold text-dtsc-ink">{conversation.title}</p>
                   <p className="text-dtsc-muted">
-                    {conversation.user.email} · {conversation._count.messages} messages
+                    {conversation.user.email} · {conversation._count.messages} {tr("messages")}
                   </p>
                 </div>
               ))}
-              {!conversationList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">Aucune conversation trouvée.</p>}
+              {!conversationList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">{tr("Aucune conversation trouvée.")}</p>}
             </div>
           </div>
           <div className="dtsc-card p-6">
-            <h2 className="font-black text-dtsc-ink">Tickets support</h2>
+            <h2 className="font-black text-dtsc-ink">{tr("Tickets support")}</h2>
             <div className="mt-4">
               <ListControls
                 query={ticketList.query}
@@ -248,7 +244,7 @@ export function AdminDataTables({
                 pageCount={ticketList.pageCount}
                 totalCount={ticketList.totalCount}
                 filteredCount={ticketList.filteredCount}
-                placeholder="Rechercher ticket, statut ou client..."
+                placeholder={tr("Rechercher ticket, statut ou client...")}
                 onPageChange={ticketList.setPage}
               />
             </div>
@@ -257,11 +253,11 @@ export function AdminDataTables({
                 <div key={ticket.id} className="py-3">
                   <p className="font-bold text-dtsc-ink">{ticket.subject}</p>
                   <p className="text-dtsc-muted">
-                    {ticket.user.email} · {formatEnumLabel(ticket.status)} · {formatEnumLabel(ticket.priority)}
+                    {ticket.user.email} · {trStatus(ticket.status)} · {trStatus(ticket.priority)}
                   </p>
                 </div>
               ))}
-              {!ticketList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">Aucun ticket trouvé.</p>}
+              {!ticketList.filteredCount && <p className="py-4 text-sm text-dtsc-muted">{tr("Aucun ticket trouvé.")}</p>}
             </div>
           </div>
         </section>

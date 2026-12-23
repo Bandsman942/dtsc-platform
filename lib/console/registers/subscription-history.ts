@@ -10,6 +10,7 @@ export async function GET(req: Request) {
   const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_READ);
   if (access.response) return access.response;
   const params = new URL(req.url).searchParams;
+  const locale = params.get("locale") === "en" ? "en" : "fr";
   const organizationId = params.get("organizationId");
   if (!organizationId) return Response.json({ error: "Organisation requise" }, { status: 400 });
   const { page, take } = parseConsolePagination({ page: params.get("page"), pageSize: 20 });
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
       id: item.id,
       planName: versionAtStart.get(item.id)?.name || item.plan.name,
       planCode: historyPlanCode,
-      capabilityLabel: getSaasPlanLabel(historyPlanCode, "fr"),
+      capabilityLabel: getSaasPlanLabel(historyPlanCode, locale),
       priceUsd: versionAtStart.has(item.id) ? Number(versionAtStart.get(item.id)?.price) : null,
       status: item.status,
       startedAt: item.startedAt?.toISOString() || null,

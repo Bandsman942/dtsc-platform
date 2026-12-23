@@ -73,6 +73,25 @@ Le scénario Chromium isolé ne reproduit ni la charge de production ni toutes l
 5. Lancer une diffusion, puis choisir Annuler dans la confirmation. Vérifier que rien ne part et que le texte reste en place.
 6. Comparer l’heure d’un incident récent avec l’heure de Kinshasa.
 
+## Lisibilité, anglais, mobile et retour · #1320 · v1.44.0
+
+- **Libellés.** Les filtres, cartes, incidents, fonctionnalités et droits montrent un libellé dans la langue du compte. Les codes restent dans les adresses et les exports. L’accueil nomme ses sources en clair, par exemple « Paiements ».
+- **Anglais.** Le texte français sert de clé dans `locales/console-admin-copy.en.json`, lu par `useConsoleCopy` ou `consoleCopy`. `scripts/qa-administration-1320.mjs` refuse un texte visible sans version anglaise. Restent dans leur langue d’origine : les contenus saisis, les messages renvoyés par les API et les noms techniques des panneaux IA et ERP.
+- **Mobile.** Sous 768 px, le tableau des utilisateurs devient une liste. La fiche plein écran garde le rôle, le statut et les limites.
+- **Retour.** Chaque surface plein écran ajoute une entrée d’historique. Le bouton Retour ferme la surface du dessus. Si une fenêtre est ouverte par-dessus, rien ne se ferme et la saisie reste en place.
+- **Mode sombre.** Les actions principales de la Console utilisent les tokens `--dtsc-action`, `--dtsc-action-hover` et `--dtsc-action-text`.
+- **Permissions individuelles.** Après un enregistrement, la liste se recharge et le bouton redevient actif. La révocation demande un motif dans une fenêtre de confirmation.
+
+### Recette propriétaire #1320
+
+1. Ouvrir Utilisateurs, Entreprises et Abonnements. Lire les listes des filtres : aucun code en majuscules.
+2. Sur téléphone, ouvrir Utilisateurs, toucher un compte, modifier une limite, enregistrer, puis appuyer sur Retour. La liste revient.
+3. Ouvrir HR & CFO, Opérations, puis un registre. Appuyer deux fois sur Retour : le registre se ferme, puis le panneau.
+4. Dans un registre, toucher Nouveau, saisir un texte, puis appuyer sur Retour. Le texte reste en place.
+5. Passer en mode sombre. Vérifier les boutons Appliquer, Enregistrer et Nouveau.
+6. Passer le compte en anglais. Parcourir l’accueil, Utilisateurs, Abonnements, Contenus, Accès et Paramètres.
+7. Dans Accès, accorder une permission à un compte de test, vérifier la liste, puis la révoquer avec un motif.
+
 ## Livraison et retour arrière
 
 Aucune migration, réécriture d’historique, nouvelle dépendance ou variable de production. En cas de régression, annuler le changement applicatif via une PR de retour arrière. Les décisions métier déjà enregistrées restent conservées. Seule la fusion validée dans `main` peut déclencher la production.

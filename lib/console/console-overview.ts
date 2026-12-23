@@ -2,6 +2,7 @@ import { currentSubscriptions } from "./current-subscriptions";
 import { DocumentStatus, PaymentStatus, TicketPriority, TicketStatus, UserStatus } from "@prisma/client";
 import { getConsoleSectionHref } from "@/lib/console/console-routes";
 import { classifyAuditSeverity, buildMetricPoints, type RawMetricRow } from "@/lib/console/console-utils";
+import { consoleCopy } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 
 type RawModelRow = { model: string; count: number | bigint; tokens: number | bigint };
@@ -53,12 +54,14 @@ export async function getConsoleOverviewMetrics(input: {
   selectedPeriod: number;
   visitEnd: Date;
   visitStart: Date;
+  locale?: string | null;
 }) {
+  const tr = consoleCopy(input.locale);
   const { selectedDate, selectedPeriod, visitEnd, visitStart } = input;
   const periodWhere = { createdAt: { gte: visitStart, lte: visitEnd } };
   const now = new Date();
   const freshness = now.toISOString();
-  const periodLabel = selectedDate ? selectedDate : `${selectedPeriod}d`;
+  const periodLabel = selectedDate ? selectedDate : tr("{0} jours", [selectedPeriod]);
   const interval = { from: visitStart.toISOString(), until: visitEnd.toISOString() };
 
   const [
@@ -128,38 +131,38 @@ export async function getConsoleOverviewMetrics(input: {
   const usdRevenue = revenuesByCurrency.find((row) => row.currency === "USD")?.amount || 0;
   const paidPaymentCount = revenuesByCurrency.reduce((sum, row) => sum + row.count, 0);
 
-  const metric = (data: Omit<ConsoleMetric, "period" | "freshness">): ConsoleMetric => ({ ...data, period: ["API_ERRORS","VALIDATED_REVENUE","AI_USAGE"].includes(data.code) ? periodLabel : "À ce jour", freshness });
+  const metric = (data: Omit<ConsoleMetric, "period" | "freshness">): ConsoleMetric => ({ ...data, period: ["API_ERRORS","VALIDATED_REVENUE","AI_USAGE"].includes(data.code) ? periodLabel : tr("À ce jour"), freshness });
   const metrics: ConsoleMetric[] = [
-    metric({ code: "ACTIVE_CLIENT_ORGANIZATIONS", label: "Entreprises clientes actives", value: activeClientOrganizations, helper: `${clientOrganizations} entreprise(s) cliente(s) enregistrée(s).`, icon: "organizations", source: "Organization", definition: "Organisation CLIENT, ACTIVE et non supprimée.", unit: "organisations", href: getConsoleSectionHref("organizations", { status: "ACTIVE" }) }),
-    metric({ code: "ACTIVE_SUBSCRIPTIONS", label: "Abonnements actifs", value: activeSubscriptions, helper: `${trialSubscriptions} essai(s) actif(s).`, icon: "subscriptions", source: "OrganizationSubscription", definition: "Abonnement organisationnel ACTIVE non expiré.", unit: "abonnements", href: getConsoleSectionHref("subscriptions", { status: "ACTIVE" }) }),
-    metric({ code: "EXPIRING_SUBSCRIPTIONS", label: "Expirent bientôt", value: expiringSubscriptions, helper: "Échéance dans les 30 prochains jours.", icon: "expiring", source: "OrganizationSubscription.expiresAt", definition: "Abonnement ACTIVE dont l’échéance est comprise entre maintenant et J+30.", unit: "abonnements", href: getConsoleSectionHref("subscriptions", { status: "EXPIRING" }) }),
-    metric({ code: "OPEN_TICKETS", label: "Tickets ouverts", value: openTickets, helper: averageResolutionHours === null ? "Temps moyen indisponible." : `${averageResolutionHours} h de résolution moyenne.`, icon: "tickets", source: "SupportTicket", definition: "Ticket OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { open: "1" }) }),
-    metric({ code: "URGENT_TICKETS", label: "Tickets urgents", value: criticalTickets, helper: "Priorité URGENT encore ouverte.", icon: "critical", source: "SupportTicket.priority", definition: "Ticket URGENT, OPEN ou IN_PROGRESS.", unit: "tickets", href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }) }),
-    metric({ code: "ACTIVE_USERS", label: "Utilisateurs actifs", value: activeUserCount, helper: `${usersInPeriod} nouvelle(s) inscription(s) sur la période.`, icon: "users", source: "User.status", definition: "Compte utilisateur au statut ACTIVE.", unit: "utilisateurs", href: getConsoleSectionHref("users", { status: "ACTIVE" }) }),
-    metric({ code: "ENABLED_MODULES", label: "Modules activés", value: enabledModules, helper: "Modules entreprise actifs chez les clients.", icon: "modules", source: "EnterpriseModule.isEnabled", definition: "Module entreprise activé pour une organisation CLIENT non supprimée.", unit: "modules", href: getConsoleSectionHref("organizations", { modules: "enabled" }) }),
-    metric({ code: "API_ERRORS", label: "Erreurs API", value: apiErrorsInPeriod, helper: `${webhookFailures} webhook(s) en échec sur la période.`, icon: "platform", source: "ApiLog + WebhookEvent", definition: "Réponse HTTP ≥ 400 et webhook au statut d’échec.", unit: "événements", href: getConsoleSectionHref("security-audit", { source: "API", result: "ERROR", ...interval }) }),
-    metric({ code: "VALIDATED_REVENUE", label: "Encaissements confirmés", value: revenuesByCurrency.length ? revenuesByCurrency.map((row) => `${row.amount.toFixed(2)} ${row.currency}`).join(" · ") : "0.00 USD", helper: `${paidPaymentCount} règlement(s) PAID, par devise.`, icon: "subscriptions", source: "Payment.paidAt", definition: "Paiements PAID par date de règlement effectif et devise, sans conversion implicite.", unit: "par devise", href: getConsoleSectionHref("subscriptions", { paymentStatus: "PAID", ...interval }) }),
-    metric({ code: "AI_USAGE", label: "Quota IA consommé", value: periodTokens, helper: `${aiCost.toFixed(4)} USD de coût estimé.`, icon: "platform", source: "UsageLog", definition: "Somme des tokens et du coût estimé sur la période.", unit: "tokens", href: getConsoleSectionHref("overview", { period: selectedPeriod }) }),
+    metric({ code: "ACTIVE_CLIENT_ORGANIZATIONS", label: tr("Entreprises clientes actives"), value: activeClientOrganizations, helper: tr("{0} entreprise(s) cliente(s) enregistrée(s).", [clientOrganizations]), icon: "organizations", source: tr("Entreprises"), definition: "Organisation CLIENT, ACTIVE et non supprimée.", unit: tr("organisations"), href: getConsoleSectionHref("organizations", { status: "ACTIVE" }) }),
+    metric({ code: "ACTIVE_SUBSCRIPTIONS", label: tr("Abonnements actifs"), value: activeSubscriptions, helper: tr("{0} essai(s) actif(s).", [trialSubscriptions]), icon: "subscriptions", source: tr("Abonnements des entreprises"), definition: "Abonnement organisationnel ACTIVE non expiré.", unit: tr("abonnements"), href: getConsoleSectionHref("subscriptions", { status: "ACTIVE" }) }),
+    metric({ code: "EXPIRING_SUBSCRIPTIONS", label: tr("Expirent bientôt"), value: expiringSubscriptions, helper: tr("Échéance dans les 30 prochains jours."), icon: "expiring", source: tr("Abonnements des entreprises"), definition: "Abonnement ACTIVE dont l’échéance est comprise entre maintenant et J+30.", unit: tr("abonnements"), href: getConsoleSectionHref("subscriptions", { status: "EXPIRING" }) }),
+    metric({ code: "OPEN_TICKETS", label: tr("Tickets ouverts"), value: openTickets, helper: averageResolutionHours === null ? tr("Temps moyen indisponible.") : tr("{0} h de résolution moyenne.", [averageResolutionHours]), icon: "tickets", source: tr("Demandes de support"), definition: "Ticket OPEN ou IN_PROGRESS.", unit: tr("tickets"), href: getConsoleSectionHref("support", { open: "1" }) }),
+    metric({ code: "URGENT_TICKETS", label: tr("Tickets urgents"), value: criticalTickets, helper: tr("Priorité urgente encore ouverte."), icon: "critical", source: tr("Demandes de support"), definition: "Ticket URGENT, OPEN ou IN_PROGRESS.", unit: tr("tickets"), href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }) }),
+    metric({ code: "ACTIVE_USERS", label: tr("Utilisateurs actifs"), value: activeUserCount, helper: tr("{0} nouvelle(s) inscription(s) sur la période.", [usersInPeriod]), icon: "users", source: tr("Comptes utilisateurs"), definition: "Compte utilisateur au statut ACTIVE.", unit: tr("utilisateurs"), href: getConsoleSectionHref("users", { status: "ACTIVE" }) }),
+    metric({ code: "ENABLED_MODULES", label: tr("Modules activés"), value: enabledModules, helper: tr("Modules entreprise actifs chez les clients."), icon: "modules", source: tr("Modules des entreprises"), definition: "Module entreprise activé pour une organisation CLIENT non supprimée.", unit: tr("modules"), href: getConsoleSectionHref("organizations", { modules: "enabled" }) }),
+    metric({ code: "API_ERRORS", label: tr("Erreurs API"), value: apiErrorsInPeriod, helper: tr("{0} webhook(s) en échec sur la période.", [webhookFailures]), icon: "platform", source: tr("Journaux techniques"), definition: "Réponse HTTP ≥ 400 et webhook au statut d’échec.", unit: tr("événements"), href: getConsoleSectionHref("security-audit", { source: tr("API"), result: "ERROR", ...interval }) }),
+    metric({ code: "VALIDATED_REVENUE", label: tr("Encaissements confirmés"), value: revenuesByCurrency.length ? revenuesByCurrency.map((row) => `${row.amount.toFixed(2)} ${row.currency}`).join(" · ") : "0.00 USD", helper: tr("{0} règlement(s) confirmé(s), par devise.", [paidPaymentCount]), icon: "subscriptions", source: tr("Paiements"), definition: "Paiements PAID par date de règlement effectif et devise, sans conversion implicite.", unit: tr("par devise"), href: getConsoleSectionHref("subscriptions", { paymentStatus: "PAID", ...interval }) }),
+    metric({ code: "AI_USAGE", label: tr("Quota IA consommé"), value: periodTokens, helper: tr("{0} USD de coût estimé.", [aiCost.toFixed(4)]), icon: "platform", source: tr("Consommation IA"), definition: "Somme des tokens et du coût estimé sur la période.", unit: tr("tokens"), href: getConsoleSectionHref("overview", { period: selectedPeriod }) }),
   ];
 
   const actionQueue = ([
-    { id: "past-due", source: "OrganizationSubscription", priority: "HIGH", title: "Abonnements à traiter", detail: "Retards, paiements en attente ou suspensions.", count: pastDueSubscriptions, href: getConsoleSectionHref("subscriptions", { status: "ATTENTION" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
-    { id: "failed-payments", source: "Payment", priority: "HIGH", title: "Paiements échoués", detail: "Paiements FAILED sur la période sélectionnée.", count: failedPayments, href: getConsoleSectionHref("subscriptions", { paymentStatus: "FAILED", ...interval }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
-    { id: "urgent-tickets", source: "SupportTicket", priority: "CRITICAL", title: "Tickets urgents", detail: "Tickets urgents encore ouverts.", count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
-    { id: "webhooks", source: "WebhookEvent", priority: "HIGH", title: "Webhooks en échec", detail: "Événements nécessitant diagnostic ou retry contrôlé.", count: webhookFailures, href: getConsoleSectionHref("security-audit", { source: "WEBHOOK", result: "FAILED", ...interval }), capability: "CONSOLE_WEBHOOK_RETRY", dueAt: null },
-    { id: "incidents", source: "PlatformIncident", priority: "CRITICAL", title: "Incidents ouverts", detail: "Incidents plateforme persistés non résolus.", count: incidentCount, href: getConsoleSectionHref("security-audit", { incidents: "open", focus: "security-incidents" }), capability: "CONSOLE_SECURITY_MANAGE", dueAt: null },
-    { id: "maturity", source: "CommercialMaturityEvidence", priority: "MEDIUM", title: "Preuves de maturité en attente", detail: "Preuves non validées ou E2E non exécutés.", count: maturityEvidencePending, href: getConsoleSectionHref("module-maturity", { validation: "pending" }), capability: "CONSOLE_MODULE_MATURITY_MANAGE", dueAt: null },
+    { id: "past-due", source: tr("Abonnements des entreprises"), priority: "HIGH", title: tr("Abonnements à traiter"), detail: tr("Retards, paiements en attente ou suspensions."), count: pastDueSubscriptions, href: getConsoleSectionHref("subscriptions", { status: "ATTENTION" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
+    { id: "failed-payments", source: tr("Paiements"), priority: "HIGH", title: tr("Paiements échoués"), detail: tr("Paiements refusés sur la période sélectionnée."), count: failedPayments, href: getConsoleSectionHref("subscriptions", { paymentStatus: "FAILED", ...interval }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
+    { id: "urgent-tickets", source: tr("Demandes de support"), priority: "CRITICAL", title: tr("Tickets urgents"), detail: tr("Tickets urgents encore ouverts."), count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
+    { id: "webhooks", source: tr("Notifications des services externes"), priority: "HIGH", title: tr("Webhooks en échec"), detail: tr("Événements à examiner ou à relancer."), count: webhookFailures, href: getConsoleSectionHref("security-audit", { source: "WEBHOOK", result: "FAILED", ...interval }), capability: "CONSOLE_WEBHOOK_RETRY", dueAt: null },
+    { id: "incidents", source: tr("Incidents de la plateforme"), priority: "CRITICAL", title: tr("Incidents ouverts"), detail: tr("Incidents de la plateforme non résolus."), count: incidentCount, href: getConsoleSectionHref("security-audit", { incidents: "open", focus: "security-incidents" }), capability: "CONSOLE_SECURITY_MANAGE", dueAt: null },
+    { id: "maturity", source: tr("Preuves de maturité"), priority: "MEDIUM", title: tr("Preuves de maturité en attente"), detail: tr("Preuves non validées ou recette non exécutée."), count: maturityEvidencePending, href: getConsoleSectionHref("module-maturity", { validation: "pending" }), capability: "CONSOLE_MODULE_MATURITY_MANAGE", dueAt: null },
   ] satisfies ConsoleActionItem[]).filter((item) => item.count > 0);
 
   const healthSignals: ConsoleHealthSignal[] = [
-    { code: "APPLICATION", label: "Erreurs HTTP observées", status: apiErrorsInPeriod > 0 ? "DEGRADED" : "UNKNOWN", source: "ApiLog", detail: `${apiErrorsInPeriod} erreur(s) HTTP sur la période.`, checkedAt: freshness },
-    { code: "DATABASE", label: "Lecture des indicateurs", status: "OPERATIONAL", source: "Requêtes Console réussies", detail: "Les agrégations canoniques de la Console ont répondu.", checkedAt: freshness },
-    { code: "WEBHOOKS", label: "Webhooks", status: webhookFailures > 0 ? "DEGRADED" : "OPERATIONAL", source: "WebhookEvent", detail: `${webhookFailures} événement(s) en échec.`, checkedAt: freshness },
-    { code: "PAYMENTS", label: "Paiements", status: failedPayments > 0 ? "DEGRADED" : "OPERATIONAL", source: "Payment", detail: `${failedPayments} paiement(s) FAILED sur la période.`, checkedAt: freshness },
-    { code: "AI", label: "Fournisseurs IA", status: apiErrorsInPeriod > 0 && periodTokens === 0 ? "UNKNOWN" : "OPERATIONAL", source: "UsageLog + ApiLog", detail: `${periodTokens} token(s) consommé(s).`, checkedAt: freshness },
-    { code: "EMAIL", label: "E-mails", status: "UNKNOWN", source: "Aucun health-check fournisseur persisté", detail: "Aucun signal fournisseur fiable disponible dans le schéma actuel.", checkedAt: freshness },
-    { code: "PUSH", label: "Web Push", status: "UNKNOWN", source: "Aucun health-check fournisseur persisté", detail: "La Console ne fabrique pas un statut sans signal.", checkedAt: freshness },
-    { code: "CALLS", label: "Appels audio/vidéo", status: "UNKNOWN", source: "Aucun health-check LiveKit persistant", detail: "État indéterminé sans télémétrie fournisseur persistée.", checkedAt: freshness },
+    { code: "APPLICATION", label: tr("Erreurs HTTP observées"), status: apiErrorsInPeriod > 0 ? "DEGRADED" : "UNKNOWN", source: tr("Journaux techniques"), detail: tr("{0} erreur(s) HTTP sur la période.", [apiErrorsInPeriod]), checkedAt: freshness },
+    { code: "DATABASE", label: tr("Lecture des indicateurs"), status: "OPERATIONAL", source: tr("Indicateurs de la Console"), detail: tr("Les indicateurs de la Console ont répondu."), checkedAt: freshness },
+    { code: "WEBHOOKS", label: tr("Webhooks"), status: webhookFailures > 0 ? "DEGRADED" : "OPERATIONAL", source: tr("Notifications des services externes"), detail: tr("{0} événement(s) en échec.", [webhookFailures]), checkedAt: freshness },
+    { code: "PAYMENTS", label: tr("Paiements"), status: failedPayments > 0 ? "DEGRADED" : "OPERATIONAL", source: tr("Paiements"), detail: tr("{0} paiement(s) échoué(s) sur la période.", [failedPayments]), checkedAt: freshness },
+    { code: "AI", label: tr("Fournisseurs IA"), status: apiErrorsInPeriod > 0 && periodTokens === 0 ? "UNKNOWN" : "OPERATIONAL", source: tr("Consommation IA et journaux techniques"), detail: tr("{0} token(s) consommé(s).", [periodTokens]), checkedAt: freshness },
+    { code: "EMAIL", label: tr("E-mails"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("Aucun signal fiable du fournisseur pour le moment."), checkedAt: freshness },
+    { code: "PUSH", label: tr("Web Push"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("Aucun état affiché sans mesure réelle."), checkedAt: freshness },
+    { code: "CALLS", label: tr("Appels audio/vidéo"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("État inconnu sans mesure du fournisseur."), checkedAt: freshness },
   ];
 
   const incidentEvents = [
@@ -196,8 +199,8 @@ export async function getConsoleOverviewMetrics(input: {
       actionQueue,
       healthSignals,
       incidents: incidentEvents,
-      sensitiveAudits: sensitiveAudits.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : "Action système", severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
-      securityEvents: securityEvents.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : "Action système", severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
+      sensitiveAudits: sensitiveAudits.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système"), severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
+      securityEvents: securityEvents.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système"), severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
       freshness,
     },
   };

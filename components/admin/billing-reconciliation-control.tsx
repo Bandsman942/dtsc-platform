@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 
 export function BillingReconciliationControl({ canReconcile, locale = "fr" }: { canReconcile: boolean; locale?: string }) {
+  const { tr } = useConsoleCopy();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -38,5 +40,5 @@ export function BillingReconciliationControl({ canReconcile, locale = "fr" }: { 
     router.refresh();
   }
 
-  return <div className="dtsc-card flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="text-xs font-black uppercase tracking-[.12em] text-cyan-600">Réconciliation de facturation</p><p className="mt-1 text-sm text-dtsc-muted">Contrôlez et corrigez les éléments de facturation éligibles avec une trace d’audit de l’action.</p></div><Button disabled={!canReconcile || busy} onClick={run} className="rounded-xl bg-[#002b5b] text-white">{busy ? "Traitement…" : "Réconcilier"}</Button></div>;
+  return <div className="dtsc-card flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="text-xs font-black uppercase tracking-[.12em] text-cyan-600">{tr("Réconciliation de facturation")}</p><p className="mt-1 text-sm text-dtsc-muted">{tr("Contrôlez et corrigez les éléments de facturation éligibles avec une trace d’audit de l’action.")}</p></div><Button disabled={!canReconcile || busy} onClick={run} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{busy ? tr("Traitement…") : tr("Réconcilier")}</Button></div>;
 }

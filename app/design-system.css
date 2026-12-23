@@ -13,6 +13,10 @@
   --dtsc-text-secondary: #60708a;
   --dtsc-border: #dbe4ef;
   --dtsc-focus: #00a8e8;
+  /* Main action: readable text, and visible against the surface in both themes. */
+  --dtsc-action: #002b5b;
+  --dtsc-action-hover: #001736;
+  --dtsc-action-text: #ffffff;
   --dtsc-success: #16875a;
   --dtsc-success-subtle: #e8f7f0;
   --dtsc-warning: #a85f00;
@@ -49,6 +53,9 @@
 }
 
 .dark {
+  --dtsc-action: #4da3ff;
+  --dtsc-action-hover: #77b9ff;
+  --dtsc-action-text: #06111f;
   --dtsc-brand-primary: #edf6ff;
   --dtsc-brand-primary-hover: #ffffff;
   --dtsc-brand-primary-active: #d7eaff;

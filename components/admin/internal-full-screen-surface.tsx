@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X } from "lucide-react";
 import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
+import { useSurfaceHistory } from "@/components/admin/use-surface-history";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 
 /** A nested, keyboard-accessible full-viewport workspace; dialogs still sit above it. */
@@ -15,6 +16,7 @@ export function InternalFullScreenSurface({
   children,
   actions,
   level = 1,
+  ownsHistory = true,
 }: {
   open: boolean;
   title: string;
@@ -23,11 +25,15 @@ export function InternalFullScreenSurface({
   children: ReactNode;
   actions?: ReactNode;
   level?: 1 | 2 | 3;
+  /** False when the caller already keeps the open state in the page address. */
+  ownsHistory?: boolean;
 }) {
   const titleId = useId();
   const en = useAppLocale() === "en";
   const surfaceRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useSurfaceHistory(open && ownsHistory, surfaceRef, onClose);
 
   useEffect(() => {
     if (!open) return;

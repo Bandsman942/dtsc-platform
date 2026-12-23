@@ -1,5 +1,8 @@
+import { consoleCopy } from "@/lib/i18n";
 import Link from "next/link";
 import { Activity, BarChart3, CreditCard, FileText, Gauge, Mail, MessageSquare, ShieldCheck, Ticket, Users, type LucideIcon } from "lucide-react";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
+import { userLocale } from "@/lib/user-format";
 import { StatCard } from "@/components/dashboard/stat-card";
 
 type MetricPoint = {
@@ -19,6 +22,7 @@ type TopModel = {
 };
 
 type AdminOverviewMetricsProps = {
+  locale: "fr" | "en";
   selectedPeriod: number;
   selectedDate?: string;
   totals: {
@@ -60,6 +64,7 @@ type AdminOverviewMetricsProps = {
 };
 
 export function AdminOverviewMetrics({
+  locale,
   selectedPeriod,
   selectedDate,
   totals,
@@ -68,35 +73,38 @@ export function AdminOverviewMetrics({
   breakdowns,
   topModels,
 }: AdminOverviewMetricsProps) {
-  const periodLabel = selectedDate ? `le ${formatCompactDate(selectedDate)}` : `sur ${selectedPeriod} jours`;
+  const tr = consoleCopy(locale);
+  const periodLabel = selectedDate ? tr("le {0}", [formatCompactDate(selectedDate, locale)]) : tr("sur {0} jours", [selectedPeriod]);
+
+  const named = (items: BreakdownItem[]) => items.map((item) => ({ ...item, label: formatEnumLabelForLocale(item.label, locale) }));
 
   return (
     <div className="space-y-5">
       <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-5">
         <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">Vue générale</p>
-            <h2 className="mt-2 break-words text-2xl font-black text-dtsc-ink">Indicateurs de pilotage {periodLabel}</h2>
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">{tr("Vue générale")}</p>
+            <h2 className="mt-2 break-words text-2xl font-black text-dtsc-ink">{tr("Indicateurs de pilotage")} {periodLabel}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
-              Filtrez la période pour suivre les comptes, l&apos;usage IA, les visites, les tickets, les paiements et les contenus publics avec des données recalculées à chaque chargement.
+              {tr("Filtrez la période pour suivre les comptes, l'usage IA, les visites, les tickets, les paiements et les contenus publics avec des données recalculées à chaque chargement.")}
             </p>
           </div>
           <form action="/admin" className="grid w-full min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:max-w-2xl">
             <input type="hidden" name="section" value="overview" />
             <label className="grid min-w-0 gap-1 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">
-              Période
+              {tr("Période")}
               <select name="period" defaultValue={String(selectedPeriod)} className="h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink">
                 {[7, 30, 90, 200].map((days) => (
-                  <option key={days} value={days}>{days} jours</option>
+                  <option key={days} value={days}>{days} {tr("jours")}</option>
                 ))}
               </select>
             </label>
             <label className="grid min-w-0 gap-1 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">
-              Date précise
+              {tr("Date précise")}
               <input type="date" name="date" defaultValue={selectedDate || ""} className="h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink" />
             </label>
-            <button className="max-w-full rounded-xl bg-[#002b5b] px-5 py-3 text-sm font-black text-white shadow-[0_12px_28px_rgba(0,43,91,0.25)] transition hover:bg-[#001736]">
-              Filtrer
+            <button className="max-w-full rounded-xl bg-dtsc-action px-5 py-3 text-sm font-black text-dtsc-action-text shadow-[0_12px_28px_rgba(0,43,91,0.25)] transition hover:bg-dtsc-action-hover">
+              {tr("Filtrer")}
             </button>
           </form>
         </div>
@@ -105,62 +113,62 @@ export function AdminOverviewMetrics({
             <Link
               key={days}
               href={`/admin?section=overview&period=${days}`}
-              className={`rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-[#0057b8] text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
+              className={`rounded-full border px-4 py-2 text-sm font-black transition ${!selectedDate && selectedPeriod === days ? "border-cyan-300 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300"}`}
             >
-              {days} jours
+              {days} {tr("jours")}
             </Link>
           ))}
         </div>
       </section>
 
       <section className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Utilisateurs" value={totals.users} helper={`${totals.activeUsers} actifs · ${period.users} nouveaux`} icon={Users} />
-        <StatCard label="Conversations" value={totals.conversations} helper={`${period.conversations} nouvelles ${periodLabel}`} icon={MessageSquare} />
-        <StatCard label="Messages" value={totals.messages} helper={`${period.messages} messages ${periodLabel}`} icon={MessageSquare} />
-        <StatCard label="Tokens IA" value={totals.tokens} helper={`${period.tokens} tokens ${periodLabel}`} icon={BarChart3} />
-        <StatCard label="Visites" value={period.visits} helper={`Audience publique ${periodLabel}`} icon={Activity} />
+        <StatCard label={tr("Utilisateurs")} value={totals.users} helper={tr("{0} actifs · {1} nouveaux", [totals.activeUsers, period.users])} icon={Users} />
+        <StatCard label={tr("Conversations")} value={totals.conversations} helper={tr("{0} nouvelles {1}", [period.conversations, periodLabel])} icon={MessageSquare} />
+        <StatCard label={tr("Messages")} value={totals.messages} helper={tr("{0} messages {1}", [period.messages, periodLabel])} icon={MessageSquare} />
+        <StatCard label={tr("Tokens IA")} value={totals.tokens} helper={tr("{0} tokens {1}", [period.tokens, periodLabel])} icon={BarChart3} />
+        <StatCard label={tr("Visites")} value={period.visits} helper={tr("Audience publique {0}", [periodLabel])} icon={Activity} />
       </section>
 
       <section className="grid min-w-0 gap-4 xl:grid-cols-3">
-        <MiniChart title="Visites publiques" points={series.visits} tone="cyan" />
-        <MiniChart title="Messages chatbot" points={series.messages} tone="blue" />
-        <MiniChart title="Tokens consommés" points={series.tokens} tone="emerald" />
+        <MiniChart title={tr("Visites publiques")} points={series.visits} tone="cyan" />
+        <MiniChart title={tr("Messages chatbot")} points={series.messages} tone="blue" />
+        <MiniChart title={tr("Tokens consommés")} points={series.tokens} tone="emerald" />
       </section>
 
       <section className="grid min-w-0 gap-4 lg:grid-cols-2 xl:grid-cols-4">
         <KpiPanel
           icon={Ticket}
-          title="Support"
+          title={tr("Support")}
           lines={[
-            `${period.tickets} ticket(s) créés ${periodLabel}`,
-            `${period.resolvedTickets} ticket(s) résolus ${periodLabel}`,
+            tr("{0} ticket(s) créés {1}", [period.tickets, periodLabel]),
+            tr("{0} ticket(s) résolus {1}", [period.resolvedTickets, periodLabel]),
           ]}
-          items={breakdowns.tickets}
+          items={named(breakdowns.tickets)}
         />
         <KpiPanel
           icon={CreditCard}
-          title="Paiements"
+          title={tr("Paiements")}
           lines={[
-            `${period.payments} paiement(s) confirmé(s) ${periodLabel}`,
-            ...(period.revenuesByCurrency?.length ? period.revenuesByCurrency.map((row) => `${row.amount.toFixed(2)} ${row.currency} encaissés (${row.count})`) : ["0.00 USD encaissés"]),
+            tr("{0} paiement(s) confirmé(s) {1}", [period.payments, periodLabel]),
+            ...(period.revenuesByCurrency?.length ? period.revenuesByCurrency.map((row) => tr("{0} {1} encaissés ({2})", [row.amount.toFixed(2), row.currency, row.count])) : [tr("Aucun encaissement")]),
           ]}
-          items={breakdowns.payments}
+          items={named(breakdowns.payments)}
         />
         <KpiPanel
           icon={Mail}
-          title="Prospects & comptes"
+          title={tr("Prospects & comptes")}
           lines={[
-            `${period.contacts} demande(s) de contact`,
-            `${period.subscribers} nouvel(le)s abonné(e)s newsletter`,
+            tr("{0} demande(s) de contact", [period.contacts]),
+            tr("{0} nouvel(le)s abonné(e)s newsletter", [period.subscribers]),
           ]}
-          items={breakdowns.roles}
+          items={named(breakdowns.roles)}
         />
         <KpiPanel
           icon={FileText}
-          title="Contenus & documents"
+          title={tr("Contenus & documents")}
           lines={[
-            `${period.publishedPublications} publication(s) publique(s)`,
-            `${period.draftPublications} brouillon(s), ${period.readyDocuments} document(s) prêt(s)`,
+            tr("{0} publication(s) publique(s)", [period.publishedPublications]),
+            tr("{0} brouillon(s), {1} document(s) prêt(s)", [period.draftPublications, period.readyDocuments]),
           ]}
           items={topModels.map((model) => ({ label: model.model, value: model.tokens || model.count }))}
         />
@@ -170,11 +178,11 @@ export function AdminOverviewMetrics({
         <div className="flex min-w-0 items-start gap-3">
           <ShieldCheck className="h-5 w-5 text-cyan-300" />
           <div className="min-w-0">
-            <h2 className="font-black">Points de vigilance opérationnels</h2>
+            <h2 className="font-black">{tr("Points de vigilance opérationnels")}</h2>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <Signal label="Erreurs API" value={period.apiErrors} helper="À surveiller dans Audits" />
-              <Signal label="Conversion prospects" value={period.contacts + period.subscribers} helper="Contacts + newsletter" />
-              <Signal label="Intensité IA" value={period.tokens} helper="Tokens sur la période" />
+              <Signal label={tr("Erreurs API")} value={period.apiErrors} helper={tr("À surveiller dans Audits")} />
+              <Signal label={tr("Conversion prospects")} value={period.contacts + period.subscribers} helper={tr("Contacts + newsletter")} />
+              <Signal label={tr("Intensité IA")} value={period.tokens} helper={tr("Tokens sur la période")} />
             </div>
           </div>
         </div>
@@ -239,7 +247,7 @@ function KpiPanel({
           {items.map((item) => (
             <div key={`${title}-${item.label}`} className="min-w-0">
               <div className="mb-1 flex min-w-0 items-start justify-between gap-3 text-xs font-black uppercase tracking-[0.1em] text-dtsc-muted">
-                <span className="min-w-0 break-words [overflow-wrap:anywhere]">{formatDisplayLabel(item.label)}</span>
+                <span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.label}</span>
                 <span>{item.value}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-dtsc-page">
@@ -263,13 +271,6 @@ function Signal({ label, value, helper }: { label: string; value: number; helper
   );
 }
 
-function formatCompactDate(date: string) {
-  return new Date(`${date}T00:00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
-}
-
-function formatDisplayLabel(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/_/g, " ")
-    .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+function formatCompactDate(date: string, locale: string) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(userLocale({ locale }), { day: "2-digit", month: "2-digit", year: "numeric" });
 }

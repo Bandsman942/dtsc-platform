@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-dtsc-action: var(--dtsc-action);
+  --color-dtsc-action-hover: var(--dtsc-action-hover);
+  --color-dtsc-action-text: var(--dtsc-action-text);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);

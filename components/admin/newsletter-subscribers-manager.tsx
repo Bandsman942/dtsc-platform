@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRef, useState, type FormEvent } from "react";
 import { MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,6 @@ import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useConsoleResults } from "./use-console-results";
 import { ConsoleUserPicker } from "./console-user-picker";
-import { formatEnumLabel } from "@/lib/labels";
 
 type Subscriber = {
   id: string;
@@ -39,6 +39,9 @@ type Subscriber = {
 const statuses = ["new_ai_lead", "NEW", "TO_QUALIFY", "ACTIVE_PROSPECT", "CONTACTED", "INTERESTED", "CONVERTED", "UNSUBSCRIBED", "ARCHIVED"];
 
 export function NewsletterSubscribersManager({ canManage }: { canManage: boolean }) {
+  const { tr, trStatus, dateLocale } = useConsoleCopy();
+  // Shared with asset conditions, where NEW means brand new.
+  const statusLabel = (status: string) => status === "NEW" ? tr("Nouveau") : trStatus(status);
   const [selected, setSelected] = useState<Subscriber | null>(null);
   const [message, setMessage] = useState("");
   const [confirmSave, setConfirmSave] = useState(false);
@@ -64,9 +67,9 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, id: selected.id }),
     }).catch(() => null).finally(() => setSaving(false));
-    if (!response) { setMessage("Connexion interrompue. Réessayez."); return; }
+    if (!response) { setMessage(tr("Connexion interrompue. Réessayez.")); return; }
     const body = (await response.json().catch(() => null)) as { subscriber?: Subscriber; message?: string } | null;
-    setMessage(response.ok ? "Inscrit newsletter mis à jour." : body?.message || "Mise à jour impossible.");
+    setMessage(response.ok ? tr("Inscrit newsletter mis à jour.") : body?.message || tr("Mise à jour impossible."));
     const savedSubscriber = body?.subscriber;
     if (response.ok && savedSubscriber) {
       list.retry();
@@ -79,14 +82,14 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
     <section className="dtsc-card p-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
-          <p className="text-sm font-bold text-cyan-600">Prospects</p>
-          <h2 className="mt-1 font-black text-dtsc-ink">Inscrits newsletter</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-dtsc-muted">Visualisez, qualifiez et convertissez explicitement les visiteurs inscrits à la newsletter.</p>
+          <p className="text-sm font-bold text-cyan-600">{tr("Prospects")}</p>
+          <h2 className="mt-1 font-black text-dtsc-ink">{tr("Inscrits newsletter")}</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-dtsc-muted">{tr("Visualisez, qualifiez et convertissez explicitement les visiteurs inscrits à la newsletter.")}</p>
         </div>
         <div className="grid gap-2 text-sm sm:grid-cols-3">
-          <Metric label="Total" value={metrics.total} />
-          <Metric label="Nouveaux" value={metrics.newOnes} />
-          <Metric label="Convertis" value={metrics.converted} />
+          <Metric label={tr("Total")} value={metrics.total} />
+          <Metric label={tr("Nouveaux")} value={metrics.newOnes} />
+          <Metric label={tr("Convertis")} value={metrics.converted} />
         </div>
       </div>
 
@@ -98,7 +101,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
           pageCount={list.pageCount}
           totalCount={metrics.total}
           filteredCount={list.filteredCount}
-          placeholder="Rechercher nom, email, entreprise, statut..."
+          placeholder={tr("Rechercher nom, email, entreprise, statut...")}
           onPageChange={list.setPage}
         />
       </div>
@@ -107,12 +110,12 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
         <table className="w-full text-left text-sm">
           <thead className="text-dtsc-muted">
             <tr>
-              <th className="py-3">Prospect</th>
-              <th>Entreprise</th>
-              <th>Source</th>
-              <th>Statut</th>
-              <th>Consentement</th>
-              <th>Inscription</th>
+              <th className="py-3">{tr("Prospect")}</th>
+              <th>{tr("Entreprise")}</th>
+              <th>{tr("Source")}</th>
+              <th>{tr("Statut")}</th>
+              <th>{tr("Consentement")}</th>
+              <th>{tr("Inscription")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-dtsc-border text-dtsc-muted">
@@ -126,20 +129,20 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
                 </td>
                 <td>{subscriber.companyName || "-"}</td>
                 <td>{subscriber.signupPage || subscriber.source}</td>
-                <td>{formatEnumLabel(subscriber.status)}</td>
-                <td>{subscriber.consent ? "Newsletter" : "Non"}{subscriber.commercialConsent ? " · Contact commercial" : ""}</td>
-                <td>{new Date(subscriber.createdAt).toLocaleDateString("fr-FR")}</td>
+                <td>{statusLabel(subscriber.status)}</td>
+                <td>{subscriber.consent ? tr("Newsletter") : tr("Non")}{subscriber.commercialConsent ? tr(" · Contact commercial") : ""}</td>
+                <td>{new Date(subscriber.createdAt).toLocaleDateString(dateLocale)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        {list.state === "loading" && <p role="status">Chargement des inscriptions…</p>}
-        {list.state === "error" && <div role="alert">Liste des inscriptions indisponible. <button type="button" className="min-h-11 text-dtsc-blue" onClick={list.retry}>Réessayer</button></div>}
-        {list.state === "ready" && !list.filteredCount && <p className="py-6 text-sm text-dtsc-muted">Aucun inscrit newsletter.</p>}
+        {list.state === "loading" && <p role="status">{tr("Chargement des inscriptions…")}</p>}
+        {list.state === "error" && <div role="alert">{tr("Liste des inscriptions indisponible.")} <button type="button" className="min-h-11 text-dtsc-blue" onClick={list.retry}>{tr("Réessayer")}</button></div>}
+        {list.state === "ready" && !list.filteredCount && <p className="py-6 text-sm text-dtsc-muted">{tr("Aucun inscrit newsletter.")}</p>}
       </div>
 
       {selected && (
-        <Dialog open={true} title="Détail inscrit newsletter" onClose={() => {
+        <Dialog open={true} title={tr("Détail inscrit newsletter")} onClose={() => {
           setSelected(null);
           setConfirmSave(false);
         }} className="max-w-3xl">
@@ -154,30 +157,30 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
               <p className="font-black text-dtsc-ink">{selected.name}</p>
               <p className="text-sm text-dtsc-muted">{selected.email}</p>
-              <p className="mt-2 text-sm text-dtsc-muted">{[selected.phone, selected.companyName, selected.jobTitle, selected.interest].filter(Boolean).join(" · ") || "Informations complémentaires non renseignées."}</p>
+              <p className="mt-2 text-sm text-dtsc-muted">{[selected.phone, selected.companyName, selected.jobTitle, selected.interest].filter(Boolean).join(" · ") || tr("Informations complémentaires non renseignées.")}</p>
               {(selected.requestedService || selected.needDescription || selected.aiSummary) && (
                 <div className="mt-4 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-6 text-dtsc-muted">
-                  {selected.requestedService && <p><strong className="text-dtsc-ink">Service demandé:</strong> {selected.requestedService}</p>}
-                  {selected.needDescription && <p><strong className="text-dtsc-ink">Besoin:</strong> {selected.needDescription}</p>}
-                  {selected.urgency && <p><strong className="text-dtsc-ink">Urgence:</strong> {selected.urgency}</p>}
-                  {selected.estimatedBudget && <p><strong className="text-dtsc-ink">Budget:</strong> {selected.estimatedBudget}</p>}
-                  {selected.preferredContactChannel && <p><strong className="text-dtsc-ink">Canal préféré:</strong> {selected.preferredContactChannel}</p>}
-                  {selected.aiSummary && <p><strong className="text-dtsc-ink">Résumé IA:</strong> {selected.aiSummary}</p>}
+                  {selected.requestedService && <p><strong className="text-dtsc-ink">{tr("Service demandé:")}</strong> {selected.requestedService}</p>}
+                  {selected.needDescription && <p><strong className="text-dtsc-ink">{tr("Besoin:")}</strong> {selected.needDescription}</p>}
+                  {selected.urgency && <p><strong className="text-dtsc-ink">{tr("Urgence:")}</strong> {selected.urgency}</p>}
+                  {selected.estimatedBudget && <p><strong className="text-dtsc-ink">{tr("Budget:")}</strong> {selected.estimatedBudget}</p>}
+                  {selected.preferredContactChannel && <p><strong className="text-dtsc-ink">{tr("Canal préféré:")}</strong> {selected.preferredContactChannel}</p>}
+                  {selected.aiSummary && <p><strong className="text-dtsc-ink">{tr("Résumé IA:")}</strong> {selected.aiSummary}</p>}
                 </div>
               )}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <select name="status" defaultValue={selected.status === "ACTIVE" ? "NEW" : selected.status} disabled={!canManage} className="rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink">
-                {statuses.map((status) => <option key={status} value={status}>{formatEnumLabel(status)}</option>)}
+                {statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
               </select>
               <ConsoleUserPicker key={selected.id} name="convertedUserId" initialId={selected.convertedUserId || ""} disabled={!canManage} />
             </div>
-            <textarea name="internalNotes" defaultValue={selected.internalNotes || ""} disabled={!canManage} placeholder="Notes internes de qualification..." className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
+            <textarea name="internalNotes" defaultValue={selected.internalNotes || ""} disabled={!canManage} placeholder={tr("Notes internes de qualification...")} className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
             <div className="flex flex-wrap gap-2">
-              <Button name="action" value="UPDATE" disabled={!canManage} className="rounded-xl bg-[#002b5b] text-white"><MailCheck className="h-4 w-4" /> Enregistrer</Button>
-              <Button name="action" value="CONVERT_EXISTING" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">Convertir avec lien utilisateur</Button>
-              <Button name="action" value="UNSUBSCRIBE" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">Désabonner</Button>
-              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-500">Archiver</Button>
+              <Button name="action" value="UPDATE" disabled={!canManage} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><MailCheck className="h-4 w-4" /> {tr("Enregistrer")}</Button>
+              <Button name="action" value="CONVERT_EXISTING" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Convertir avec lien utilisateur")}</Button>
+              <Button name="action" value="UNSUBSCRIBE" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Désabonner")}</Button>
+              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-500">{tr("Archiver")}</Button>
             </div>
           </form>
         </Dialog>
@@ -185,17 +188,17 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
 
       <Dialog
         open={confirmSave}
-        title="Confirmer la modification"
-        description="Cette action mettra à jour le statut, les notes ou la conversion de ce prospect newsletter."
+        title={tr("Confirmer la modification")}
+        description={tr("Cette action mettra à jour le statut, les notes ou la conversion de ce prospect newsletter.")}
         onClose={() => setConfirmSave(false)}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setConfirmSave(false)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
-              Annuler
+              {tr("Annuler")}
             </Button>
             <Button
               type="button"
-              className="rounded-xl bg-[#002b5b] text-white"
+              className="rounded-xl bg-dtsc-action text-dtsc-action-text"
               onClick={() => {
                 if (formRef.current) {
                   const submitEvent = { preventDefault() {}, currentTarget: formRef.current } as FormEvent<HTMLFormElement>;
@@ -203,12 +206,12 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
                 }
               }}
             >
-              Confirmer
+              {tr("Confirmer")}
             </Button>
           </>
         }
       >
-        <p className="text-sm leading-7 text-dtsc-muted">Vérifiez les informations du prospect avant de confirmer cette action.</p>
+        <p className="text-sm leading-7 text-dtsc-muted">{tr("Vérifiez les informations du prospect avant de confirmer cette action.")}</p>
       </Dialog>
     </section>
   );

@@ -1,3 +1,4 @@
+import { consoleCopy } from "@/lib/i18n";
 import Link from "next/link";
 
 export type VisitPoint = {
@@ -11,37 +12,40 @@ export function SiteVisitsChart({
   selectedPeriod,
   selectedDate,
   totalVisits,
+  locale,
 }: {
   points: VisitPoint[];
   selectedPeriod: number;
   selectedDate?: string;
   totalVisits?: number;
+  locale: "fr" | "en";
 }) {
+  const tr = consoleCopy(locale);
   const maxCount = Math.max(1, ...points.map((point) => point.count));
   const total = totalVisits ?? points.reduce((sum, point) => sum + point.count, 0);
-  const periodLabel = selectedDate ? `le ${selectedDate}` : `sur ${selectedPeriod} jours`;
+  const periodLabel = selectedDate ? tr("le {0}", [selectedDate]) : tr("sur {0} jours", [selectedPeriod]);
 
   return (
     <section className="dtsc-card p-6">
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <h2 className="font-black text-dtsc-ink">Visites du site</h2>
-          <p className="text-sm text-dtsc-muted">Suivez l&apos;évolution des visites publiques et filtrez une date précise.</p>
-          <p className="mt-2 text-sm font-black text-dtsc-blue">{total} visite(s) {periodLabel}</p>
+          <h2 className="font-black text-dtsc-ink">{tr("Visites du site")}</h2>
+          <p className="text-sm text-dtsc-muted">{tr("Suivez l'évolution des visites publiques et filtrez une date précise.")}</p>
+          <p className="mt-2 text-sm font-black text-dtsc-blue">{total} {tr("visite(s)")} {periodLabel}</p>
         </div>
         <form className="flex flex-wrap items-end gap-2" action="/admin">
           <input type="hidden" name="section" value="visits" />
           <label className="grid gap-1 text-xs font-bold text-dtsc-muted">
-            Date précise
+            {tr("Date précise")}
             <input name="date" type="date" defaultValue={selectedDate || ""} className="h-10 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink" />
           </label>
-          <button className="h-10 rounded-xl bg-[#002b5b] px-4 text-sm font-bold text-white">Filtrer</button>
+          <button className="h-10 rounded-xl bg-dtsc-action px-4 text-sm font-bold text-dtsc-action-text">{tr("Filtrer")}</button>
         </form>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-4">
         {["7", "30", "90", "200"].map((days) => (
           <Link key={days} href={`/admin/visits?period=${days}`} className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink hover:border-cyan-300">
-            {days} jours
+            {days} {tr("jours")}
           </Link>
         ))}
       </div>
@@ -55,7 +59,7 @@ export function SiteVisitsChart({
                   <div
                     className="w-full rounded-lg bg-cyan-400"
                     style={{ height: `${point.count ? Math.max(3, Math.round((point.count / maxCount) * 132)) : 0}px` }}
-                    title={`${point.count} visite(s) le ${point.label}`}
+                    title={tr("{0} visite(s) le {1}", [point.count, point.label])}
                   />
                 </div>
                 <div className="truncate text-center text-[10px] font-bold text-dtsc-muted">{point.label}</div>

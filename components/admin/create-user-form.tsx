@@ -134,7 +134,7 @@ export function CreateUserForm() {
     <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold text-dtsc-muted">{t("description")}</p>
-        <Button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
           <UserPlus className="h-4 w-4" />
           {t("openButton")}
         </Button>
@@ -192,7 +192,7 @@ export function CreateUserForm() {
             <Input name="dailyTokenLimit" type="number" defaultValue={100000} min={1000} max={2000000} step={1} required onInput={() => clearFieldError("dailyTokenLimit")} />
           </FormField>
           <div className="md:col-span-2">
-            <Button type="submit" disabled={busy} aria-busy={busy} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+            <Button type="submit" disabled={busy} aria-busy={busy} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
               <UserPlus className="h-4 w-4" />
               {busy ? t("submitting") : t("submit")}
             </Button>

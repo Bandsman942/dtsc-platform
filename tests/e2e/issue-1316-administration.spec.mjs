@@ -59,6 +59,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect(Boolean(session.mfaRequired || session.mfaEnrollmentRequired)).toBe(false);
     const page = await ctx.newPage();
     page.setDefaultNavigationTimeout(120000);
+    page.setDefaultTimeout(20000);
     const visit = async (path) => {
       const response = await page.goto(base+path,{waitUntil:"domcontentloaded"});
       expect(response?.ok(),path+" · HTTP "+response?.status()).toBeTruthy();
@@ -208,9 +209,73 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const profile=await ctx.request.get(base+"/api/admin/exports/audit?version=2&source=API&result=ERROR");
     expect(profile.ok()).toBeTruthy();
     expect(await profile.text()).toContain('"Source"');
+    // #1320: business labels, mobile accounts, browser Back and the main action in dark mode.
+    await visit("/admin/users?search=" + email);
+    await expect(page.locator('select[name="role"] option[value="ADMIN"]')).toHaveText("Administrateur");
+    await expect(page.locator('select[name="status"] option[value="SUSPENDED"]')).toHaveText("Suspendu");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const accounts = page.locator("[data-console-users-mobile]");
+    const account = page.locator("[data-console-user-detail]");
+    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    await expect(account).toBeVisible();
+    await account.getByLabel("Messages par jour").fill("77");
+    await account.getByRole("button", { name: "Enregistrer" }).click();
+    await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id: prefix } })).dailyMessageLimit).toBe(77);
+    // The save refreshes the page: the detail stays open and Back still closes it, on the same address.
+    await expect(account).toBeVisible();
+    await page.goBack();
+    await expect(account).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe("/admin/users");
+    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    await expect(account).toBeVisible();
+    await page.getByRole("button", { name: "Fermer la vue plein écran" }).click();
+    await expect(account).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await visit("/admin/hr-cfo");
+    const panel = page.locator('[data-dtsc-fullscreen-level="1"]');
+    const register = page.locator('[data-dtsc-fullscreen-level="2"]');
+    await page.getByRole("button", { name: "Ouvrir en plein écran: Opérations et dossiers", exact: true }).click();
+    await expect(panel).toBeVisible();
+    await panel.locator('[data-register-count="transactions"]').click();
+    await expect(register).toBeVisible();
+    await register.getByRole("button", { name: "Nouveau", exact: true }).click();
+    const form = page.getByRole("dialog").last();
+    const field = form.locator('input[type="text"]:visible, input:not([type]):visible, textarea:visible').first();
+    await field.fill("Saisie en cours " + prefix);
+    await page.goBack();
+    await expect(field).toHaveValue("Saisie en cours " + prefix);
+    await expect(register).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveCount(0);
+    await page.goBack();
+    await expect(register).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await page.goBack();
+    await expect(panel).toHaveCount(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo");
+    await visit("/admin/users?search=" + email);
+    const apply = page.locator("[data-console-smart-filter-bar] button[type=submit]").first();
+    for (const [colorScheme, background, color] of [["dark", "rgb(77, 163, 255)", "rgb(6, 17, 31)"], ["light", "rgb(0, 43, 91)", "rgb(255, 255, 255)"]]) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveClass(new RegExp("\\b" + colorScheme + "\\b"));
+      await expect(apply).toHaveCSS("background-color", background);
+      await expect(apply).toHaveCSS("color", color);
+    }
     await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
     await visit("/admin");
     await expect(page.locator("[data-console-decisions]")).toContainText("Needs attention");
+    for (const [path, texts] of [
+      ["/admin/overview", ["Active client organizations", "Platform health"]],
+      ["/admin/users?search=" + email, ["Users and access rights", "Administrator"]],
+      ["/admin/subscriptions?search=" + prefix, ["Active"]],
+      ["/admin/access", ["Administration access rights", "Site visits"]],
+      ["/admin/platform-settings", ["Global settings"]],
+    ]) {
+      await visit(path);
+      const main = page.locator("main").first();
+      for (const text of texts) await expect(main).toContainText(text);
+      await expect(main).not.toContainText(/Enregistrer|Aucun |Utilisateurs|Entreprises|Droits d’administration|Vue générale/);
+    }
   } finally {
     await ctx.close();
     await db.organizationSubscription.deleteMany({where:{planId}});
