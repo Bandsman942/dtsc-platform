@@ -1,3 +1,7 @@
+## Pages publiques en anglais · #1338
+
+- [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : Accueil, Services, Solutions et Tarifs en anglais puis en français, formulaires, assistant, liens vers les sections de Services et avis des pages encore en français.
+
 ## Socle du nouveau design · #1336
 
 - [ ] En clair puis en sombre, sur téléphone et ordinateur : Tableau de bord, Stock, Finance, RH, Messagerie, Calendrier, Administration. Fond neutre, textes lisibles, bouton principal visible, badges distincts.

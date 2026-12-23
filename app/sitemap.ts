@@ -8,6 +8,7 @@ const publicRoutes = [
   { path: "/", priority: 1 },
   { path: "/services", priority: 0.92 },
   { path: "/solutions", priority: 0.92 },
+  { path: "/tarifs", priority: 0.9 },
   { path: "/secteurs", priority: 0.9 },
   { path: "/projets", priority: 0.84 },
   { path: "/ressources", priority: 0.88 },

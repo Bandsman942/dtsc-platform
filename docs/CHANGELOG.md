@@ -1,3 +1,10 @@
+## 2026-12-23 — v1.46.0 candidate — Accueil, Services, Solutions et Tarifs en anglais (#1338)
+
+- Ces quatre pages, leurs titres, les formulaires de contact et de newsletter et l’assistant de l’accueil suivent la langue choisie.
+- Tarifs : prix, unités et milliers au format anglais. Le vocabulaire interne disparaît aussi en français. La page a son titre et figure dans le plan du site.
+- Les pages encore en français l’annoncent aux visiteurs anglophones et déclarent leur langue aux lecteurs d’écran.
+- Accueil : les liens vers Audit, Marketing et Imprimerie arrivent sur leur section. [Règles et recette](PUBLIC_CONTENT_LANGUAGES.md). Offres reformulées dans la Console : #1339. Aucune migration.
+
 ## 2026-12-23 — v1.45.0 candidate — Socle du nouveau design (#1336)
 
 - Interface neutre et calme en clair et en sombre, sans halo coloré derrière les écrans. Une seule couleur pour l’action principale : bleu marine en clair, presque blanche en sombre.

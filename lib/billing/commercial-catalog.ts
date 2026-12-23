@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { ensureBillingPlans } from "@/lib/billing";
+import { OFFER_TEXTS_EN } from "@/lib/billing/offer-texts-en";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
 import { getPlanUsageLimits, type OrganizationUsageLimits } from "@/lib/billing/plan-limits";
 import { getSaasPlanLabel, resolveSaasPlanCode, type SaasPlanCode } from "@/lib/billing/plans";
@@ -26,6 +27,8 @@ type CommercialCopy = {
   audienceFr: string;
   aiModeFr: string;
   highlightsFr: string[];
+  aiModeEn: string;
+  highlightsEn: string[];
 };
 
 const COMMERCIAL_COPY: Record<PublishedBillingOfferId, CommercialCopy> = {
@@ -33,21 +36,29 @@ const COMMERCIAL_COPY: Record<PublishedBillingOfferId, CommercialCopy> = {
     audienceFr: "Utilisateurs qui souhaitent découvrir DTSC avant de passer à un usage professionnel régulier.",
     aiModeFr: "Chat DTSC limité et sources de connaissance personnelles.",
     highlightsFr: ["Accès individuel gratuit", "Assistant DTSC", "1 source de connaissance IA"],
+    aiModeEn: "DTSC chat with limited volume and personal knowledge sources.",
+    highlightsEn: ["Free individual access", "DTSC assistant", "1 AI knowledge source"],
   },
   starter: {
     audienceFr: "Indépendants, consultants et professionnels avec des besoins IA ponctuels mais réguliers.",
     aiModeFr: "Assistant DTSC individuel avec quotas renforcés.",
     highlightsFr: ["Usage individuel professionnel", "Quotas IA renforcés", "2 sources de connaissance IA"],
+    aiModeEn: "Individual DTSC assistant with higher limits.",
+    highlightsEn: ["Professional individual use", "Higher AI limits", "2 AI knowledge sources"],
   },
   growth: {
     audienceFr: "Professionnels qui utilisent DTSC de façon quotidienne pour l’analyse et la documentation.",
     aiModeFr: "Analyses individuelles avancées avec capacité documentaire étendue.",
     highlightsFr: ["Usage quotidien", "Analyses avancées", "20 sources de connaissance IA"],
+    aiModeEn: "Advanced individual analysis with extended document capacity.",
+    highlightsEn: ["Daily use", "Advanced analysis", "20 AI knowledge sources"],
   },
   premium: {
     audienceFr: "Professionnels intensifs qui ont besoin des plus hauts quotas individuels DTSC.",
     aiModeFr: "Usage individuel intensif, grands volumes et priorité de service.",
     highlightsFr: ["Usage intensif", "Quotas individuels maximum", "100 sources de connaissance IA"],
+    aiModeEn: "Intensive individual use, large volumes and priority service.",
+    highlightsEn: ["Intensive use", "Highest individual limits", "100 AI knowledge sources"],
   },
   "org-starter": {
     audienceFr: "Petites organisations qui centralisent leurs premières opérations et leur collaboration.",
@@ -58,6 +69,8 @@ const COMMERCIAL_COPY: Record<PublishedBillingOfferId, CommercialCopy> = {
       "Calendrier et appels collaboratifs",
       "IA Assistant Entreprise en lecture et analyse",
     ],
+    aiModeEn: "Reading, search, summaries and analysis. The AI does not prepare any action.",
+    highlightsEn: ["Administration, staff, positions, departments and basic permissions", "Internal requests, documents, reports, contacts, catalogue and projects", "Calendar and collaborative calls", "Enterprise AI Assistant for reading and analysis"],
   },
   "org-growth": {
     audienceFr: "PME et organisations en croissance avec ventes, achats, stocks, RH, projets et finance opérationnelle.",
@@ -68,6 +81,8 @@ const COMMERCIAL_COPY: Record<PublishedBillingOfferId, CommercialCopy> = {
       "Tâches, validations, réunions, workflows et finances opérationnelles",
       "IA avec préparation d’actions contrôlées",
     ],
+    aiModeEn: "Reading and analysis, with action preparation subject to existing permissions and confirmations.",
+    highlightsEn: ["Everything in Essential", "Sales, purchasing, stock, HR, time, deliverables, assets and maintenance", "Tasks, approvals, meetings, workflows and operational finance", "AI with controlled action preparation"],
   },
   "org-premium": {
     audienceFr: "Organisations multisites, directions exigeantes et secteurs avancés Health/Pharmacy.",
@@ -78,6 +93,8 @@ const COMMERCIAL_COPY: Record<PublishedBillingOfferId, CommercialCopy> = {
       "Banque, rapprochement, fiscalité, clôture et états financiers",
       "Gouvernance avancée et secteurs Health/Pharmacy selon le registre canonique",
     ],
+    aiModeEn: "Reading, action preparation and advanced orchestration, always subject to permissions and confirmations.",
+    highlightsEn: ["Everything in Growth", "Operational payroll and advanced finance and accounting", "Banking, reconciliation, tax, closing and financial statements", "Advanced governance and the Health and Pharmacy industries, according to the official module list"],
   },
 };
 
@@ -100,6 +117,11 @@ export type PublishedBillingOffer = {
   audienceFr: string;
   aiModeFr: string;
   highlightsFr: string[];
+  /** null when the Console text changed: the French text is shown rather than an outdated translation. */
+  nameEn: string | null;
+  descriptionEn: string | null;
+  aiModeEn: string;
+  highlightsEn: string[];
   organizationLimits: OrganizationUsageLimits | null;
   moduleCatalog: ReturnType<typeof getPlanModuleCatalog> | null;
   offerVersion: number;
@@ -171,6 +193,10 @@ export async function getPublishedBillingCatalog(options: { includeInactive?: bo
       audienceFr: copy.audienceFr,
       aiModeFr: copy.aiModeFr,
       highlightsFr: copy.highlightsFr,
+      nameEn: OFFER_TEXTS_EN[plan.name] ?? null,
+      descriptionEn: OFFER_TEXTS_EN[plan.description] ?? null,
+      aiModeEn: copy.aiModeEn,
+      highlightsEn: copy.highlightsEn,
       organizationLimits,
       moduleCatalog: plan.audience === "ORGANIZATION" ? getPlanModuleCatalog(capabilityCode, "fr") : null,
       offerVersion: plan.versions[0]?.version || 0,

@@ -4,19 +4,19 @@ import { HeroImageCarousel } from "@/components/public/hero-image-carousel";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
+import { corporateFrameCopy } from "@/lib/public-i18n/corporate-frame";
+import type { PublicLocale } from "@/lib/public-locale";
 import type { PublicLongPage } from "@/lib/public-site";
+import { PublicLanguageNotice } from "@/components/public/public-language-notice";
 import { PublicSectionWatermark } from "@/components/public/public-section-watermark";
 
-const platformSteps = [
-  { title: "Comprendre", text: "Clarifier le problème, les utilisateurs, les données et les contraintes." },
-  { title: "Concevoir", text: "Choisir le levier, le livrable et la séquence d’exécution adaptés." },
-  { title: "Consolider", text: "Rattacher le suivi et l’adoption à DTSC Platform quand le besoin le justifie." },
-];
-
-export function CorporatePage({ page }: { page: PublicLongPage }) {
+/** `contentLocale` is the language of `page`; it stays French for the pages that have no English version yet. */
+export function CorporatePage({ page, contentLocale = "fr" }: { page: PublicLongPage; contentLocale?: PublicLocale }) {
+  const copy = corporateFrameCopy[contentLocale];
   return (
-    <main className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
+    <main lang={contentLocale} className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
+      <PublicLanguageNotice contentLocale={contentLocale} />
 
       <section className="relative isolate overflow-hidden border-b border-dtsc-border bg-dtsc-surface text-dtsc-ink">
 
@@ -29,20 +29,20 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
             <h1 className="mt-5 max-w-4xl text-4xl font-semibold leading-tight tracking-tight text-dtsc-ink sm:text-5xl">{page.title}</h1>
             <p className="mt-6 max-w-3xl text-lg leading-8 text-dtsc-muted">{page.intro}</p>
             <p className="mt-4 max-w-3xl text-sm leading-7 text-dtsc-muted">
-              DTSC Platform est le produit qui prolonge cet accompagnement : il centralise les interactions, les demandes, les processus, les données et le suivi opérationnel lorsque le cas d’usage doit devenir une routine durable.
+              {copy.platformIntro}
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="rounded-xl border-0 bg-dtsc-action font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
-                <Link href="/contact">Contacter DTSC <ArrowRight className="h-4 w-4" /></Link>
+                <Link href="/contact">{copy.contact} <ArrowRight className="h-4 w-4" /></Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue hover:bg-dtsc-soft">
-                <Link href="/ressources">Voir nos ressources</Link>
+                <Link href="/ressources">{copy.resources}</Link>
               </Button>
             </div>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              {platformSteps.map((step, index) => (
+              {copy.steps.map((step, index) => (
                 <div key={step.title} className="border-t border-dtsc-border py-4 text-dtsc-ink" style={{ animationDelay: `${index * 80}ms` }}>
                   <CheckCircle2 className="h-5 w-5 text-dtsc-blue" />
                   <p className="mt-3 text-sm font-semibold">{step.title}</p>
@@ -55,13 +55,9 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
           <div className="group relative min-w-0 max-w-full overflow-hidden rounded-2xl">
             <div className="hidden" />
             <div className="relative overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page">
-              <HeroImageCarousel images={page.heroImages || [page.heroImage]} label={page.heroLabel} eyebrow="DTSC Platform" priority />
+              <HeroImageCarousel images={page.heroImages || [page.heroImage]} label={page.heroLabel} eyebrow="DTSC Platform" priority locale={contentLocale} />
               <div className="grid min-w-0 gap-3 p-5 sm:grid-cols-3">
-                {[
-                  ["Offre", "Les 7 leviers structurent l’accompagnement."],
-                  ["Produit", "DTSC Platform consolide les usages."],
-                  ["Résultat", "Les KPI vérifient la valeur créée."],
-                ].map(([title, text]) => (
+                {copy.summary.map(({ title, text }) => (
                   <div key={title} className="min-w-0 border-t border-dtsc-border pt-4 text-dtsc-ink">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">{title}</p>
                     <p className="mt-2 text-xs leading-5 text-dtsc-muted">{text}</p>
@@ -78,11 +74,11 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
         <div className="relative z-10 mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mb-8 grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Vue d’ensemble</p>
-              <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Relier le besoin, le levier, le livrable et le produit.</h2>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.overview.label}</p>
+              <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.overview.title}</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
-              Chaque carte résume un angle utile. Les sections suivantes expliquent le problème traité, la réponse DTSC, le résultat attendu et la manière dont DTSC Platform peut prolonger l’expérience en exécution, collaboration ou pilotage.
+              {copy.overview.text}
             </p>
           </div>
 
@@ -93,7 +89,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
                 {card.icon && <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-dtsc-soft text-dtsc-blue shadow-[0_10px_30px_rgba(0,43,91,.08)]"><card.icon className="h-6 w-6" /></div>}
                 <h2 className="mt-5 text-xl font-semibold text-dtsc-ink">{card.title}</h2>
                 <p className="mt-3 text-sm leading-6 text-dtsc-muted">{card.text}</p>
-                <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue">Prolongeable dans DTSC Platform</p>
+                <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue">{copy.overview.card}</p>
               </article>
             ))}
           </div>
@@ -105,49 +101,49 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="mb-9 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">Approfondir</p>
-                <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Problème client, réponse DTSC et continuité produit.</h2>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">{copy.details.label}</p>
+                <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.details.title}</h2>
               </div>
               <p className="leading-7 text-dtsc-muted">
-                Les exemples restent des cas d’application des 7 leviers officiels. DTSC Platform intervient ensuite comme produit transversal lorsque le client doit suivre, documenter ou industrialiser le cas d’usage.
+                {copy.details.text}
               </p>
             </div>
 
             <div className="grid min-w-0 gap-5">
               {page.deepDives.map((item, index) => (
-                <article key={item.title} className="border-t border-dtsc-border py-8" style={{ animationDelay: `${index * 60}ms` }}>
+                <article key={item.title} id={item.id} className="scroll-mt-24 border-t border-dtsc-border py-8" style={{ animationDelay: `${index * 60}ms` }}>
                   <div className="grid gap-8 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)]">
                     <div className="min-w-0 text-dtsc-ink">
                       <div className="relative">
                         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">{item.eyebrow}</p>
                         <h3 className="mt-4 text-2xl font-semibold leading-tight sm:text-3xl">{item.title}</h3>
-                        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">Problème</p>
+                        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">{copy.details.problem}</p>
                         <p className="mt-2 text-sm leading-7 text-dtsc-muted">{item.problem}</p>
                       </div>
                     </div>
 
                     <div className="grid min-w-0 gap-6">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Ce que DTSC fait</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.details.action}</p>
                         <p className="mt-2 text-base leading-8 text-dtsc-muted">{item.dtscAction}</p>
                       </div>
                       <div className="border-l-2 border-dtsc-border pl-4 text-sm leading-7 text-dtsc-muted">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-dtsc-blue">Rôle de DTSC Platform</p>
-                        <p className="mt-2">Centraliser les interactions, les documents, les responsabilités et les indicateurs nécessaires pour transformer le livrable en usage quotidien.</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-dtsc-blue">{copy.details.platform}</p>
+                        <p className="mt-2">{copy.details.platformText}</p>
                       </div>
                       <div className="grid gap-4 lg:grid-cols-3">
-                        <DetailList title="Livrables" items={item.deliverables} />
-                        <DetailList title="Résultats" items={item.benefits} />
-                        <DetailList title="Exemples" items={item.examples} />
+                        <DetailList title={copy.details.deliverables} items={item.deliverables} />
+                        <DetailList title={copy.details.benefits} items={item.benefits} />
+                        <DetailList title={copy.details.examples} items={item.examples} />
                       </div>
                       <div className="flex flex-wrap gap-3">
-                        {(item.links || [{ label: "Contacter DTSC", href: "/contact" }]).map((link) => (
+                        {(item.links || [{ label: copy.contact, href: "/contact" }]).map((link) => (
                           <Link key={`${item.title}-${link.href}`} href={link.href} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-2 text-sm font-semibold text-dtsc-blue transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-surface">
                             {link.label}<ArrowRight className="h-4 w-4" />
                           </Link>
                         ))}
                         <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-[#002b5b] px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#001736]">
-                          Demander une consultation <ArrowRight className="h-4 w-4" />
+                          {copy.details.consultation} <ArrowRight className="h-4 w-4" />
                         </Link>
                       </div>
                     </div>
@@ -164,14 +160,14 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-center">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Méthode DTSC</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.method.label}</p>
                 <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{page.journey.heading}</h2>
                 <p className="mt-4 leading-7 text-dtsc-muted">{page.journey.text}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {page.journey.steps.map((step, index) => (
                   <div key={step} className="border-t border-dtsc-border py-4" style={{ animationDelay: `${index * 70}ms` }}>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Étape {String(index + 1).padStart(2, "0")}</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.method.step} {String(index + 1).padStart(2, "0")}</p>
                     <p className="mt-2 text-base font-semibold text-dtsc-ink">{step}</p>
                   </div>
                 ))}
@@ -187,7 +183,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
             <article key={section.heading} className="grid min-w-0 gap-5 border-t border-dtsc-border py-8 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]" style={{ animationDelay: `${index * 90}ms` }}>
               <div className="min-w-0 text-dtsc-ink">
                 <div className="relative">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">Partie {String(index + 1).padStart(2, "0")}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-dtsc-blue">{copy.part} {String(index + 1).padStart(2, "0")}</p>
                   <h3 className="mt-4 text-2xl font-semibold"><span className="dtsc-line-reveal">{section.heading}</span></h3>
                 </div>
               </div>
@@ -210,9 +206,9 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
         <section className="border-b border-dtsc-border dtsc-public-band-light">
           <div className="mx-auto grid w-full max-w-[92rem] min-w-0 gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:px-8">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Questions utiles</p>
-              <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Clarifier avant de démarrer.</h2>
-              <p className="mt-4 leading-7 text-dtsc-muted">Choisir le bon levier, définir un livrable concret, comprendre la place de DTSC Platform et mesurer le résultat.</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.faq.label}</p>
+              <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.faq.title}</h2>
+              <p className="mt-4 leading-7 text-dtsc-muted">{copy.faq.text}</p>
             </div>
             <Accordion>{page.faqs.map((item, index) => <AccordionItem key={item.question} title={item.question} defaultOpen={index === 0}>{item.answer}</AccordionItem>)}</Accordion>
           </div>
@@ -226,9 +222,9 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_15%,rgba(34,211,238,.22),transparent_28%),radial-gradient(circle_at_90%_85%,rgba(139,92,246,.22),transparent_30%)]" />
               <div className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                 <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-200">Prochaine étape</p>
-                  <h2 className="mt-2 text-3xl font-semibold">Passez de la découverte à un cadrage utile.</h2>
-                  <p className="mt-3 max-w-3xl leading-7 text-blue-100">Explorez une page complémentaire, demandez un échange ou accédez à DTSC Platform lorsque votre organisation dispose déjà d’un compte.</p>
+                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-200">{copy.next.label}</p>
+                  <h2 className="mt-2 text-3xl font-semibold">{copy.next.title}</h2>
+                  <p className="mt-3 max-w-3xl leading-7 text-blue-100">{copy.next.text}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300"><Link href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></Link></Button>)}
@@ -243,7 +239,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
         <section className="dtsc-public-band-light">
           <div className="mx-auto max-w-[92rem] px-4 py-12 sm:px-6 lg:px-8">
             <div className="border-t border-dtsc-border pt-6">
-              <h2 className="font-semibold text-dtsc-ink"><span className="text-dtsc-blue">Sources vérifiables</span> utilisées pour enrichir cette page</h2>
+              <h2 className="font-semibold text-dtsc-ink"><span className="text-dtsc-blue">{copy.sources.lead}</span> {copy.sources.rest}</h2>
               <div className="mt-4 grid gap-2 md:grid-cols-2">
                 {page.sources.map((source) => <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">{source.label}<ArrowRight className="h-3.5 w-3.5" /></Link>)}
               </div>

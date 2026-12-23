@@ -4,6 +4,7 @@ import { VisitTracker } from "@/components/analytics/visit-tracker";
 import { DtscLogo } from "@/components/brand/dtsc-logo";
 import { PublicNav } from "@/components/public/public-nav";
 import { PublicScrollAnimator } from "@/components/public/public-scroll-animator";
+import { PublicSectionTarget } from "@/components/public/public-section-target";
 import { publicLegalGroup, publicNavigationGroups } from "@/components/public/public-links";
 import { dtsc } from "@/lib/dtsc";
 import { getPublicLocale } from "@/lib/public-locale";
@@ -12,8 +13,9 @@ import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
 export async function PublicHeader() {
   const locale = await getPublicLocale();
   return (
-    <header className="dtsc-public-header sticky top-0 z-[90] border-b border-dtsc-border/80 backdrop-blur-2xl">
+    <header lang={locale} className="dtsc-public-header sticky top-0 z-[90] border-b border-dtsc-border/80 backdrop-blur-2xl">
       <PublicScrollAnimator />
+      <PublicSectionTarget />
       <VisitTracker />
       <div className="mx-auto flex min-h-[4.125rem] max-w-[92rem] items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
         <div className="min-w-0 max-w-[min(68vw,19rem)] sm:max-w-sm">
@@ -29,7 +31,7 @@ export async function PublicFooter() {
   const locale = await getPublicLocale();
   const copy = publicNavigationCopy[locale];
   return (
-    <footer className="relative overflow-hidden border-t border-dtsc-border bg-dtsc-surface">
+    <footer lang={locale} className="relative overflow-hidden border-t border-dtsc-border bg-dtsc-surface">
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-cyan-400 via-violet-500 to-amber-400" aria-hidden="true" />
       <div className="pointer-events-none absolute -left-28 top-16 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute -right-28 bottom-8 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" aria-hidden="true" />

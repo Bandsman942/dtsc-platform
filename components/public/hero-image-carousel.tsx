@@ -3,6 +3,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { publicSharedCopy } from "@/lib/public-i18n/shared";
+import type { PublicLocale } from "@/lib/public-locale";
 import { cn } from "@/lib/utils";
 
 export function HeroImageCarousel({
@@ -11,13 +13,16 @@ export function HeroImageCarousel({
   eyebrow,
   priority = false,
   className,
+  locale = "fr",
 }: {
   images: string[];
   label: string;
   eyebrow: string;
   priority?: boolean;
   className?: string;
+  locale?: PublicLocale;
 }) {
+  const copy = publicSharedCopy[locale].carousel;
   const slides = useMemo(() => images.filter(Boolean), [images]);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -60,7 +65,7 @@ export function HeroImageCarousel({
           type="button"
           onClick={showNext}
           className="absolute inset-0 z-10 cursor-pointer"
-          aria-label="Afficher l'image suivante"
+          aria-label={copy.next}
         />
       )}
       <div className="absolute bottom-5 left-5 right-5 z-20 min-w-0">
@@ -73,7 +78,7 @@ export function HeroImageCarousel({
             type="button"
             onClick={showPrevious}
             className="absolute left-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-dtsc-focus"
-            aria-label="Afficher l'image précédente"
+            aria-label={copy.previous}
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -81,7 +86,7 @@ export function HeroImageCarousel({
             type="button"
             onClick={showNext}
             className="absolute right-4 top-1/2 z-30 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-[#001736]/75 text-white shadow-2xl shadow-cyan-950/30 backdrop-blur transition hover:border-cyan-200 hover:bg-cyan-400 hover:text-[#001736] focus:outline-none focus:ring-2 focus:ring-dtsc-focus"
-            aria-label="Afficher l'image suivante"
+            aria-label={copy.next}
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -95,7 +100,7 @@ export function HeroImageCarousel({
                   "h-2.5 rounded-full border border-white/40 transition-all",
                   index === activeIndex ? "w-8 bg-cyan-300" : "w-2.5 bg-white/40 hover:bg-white/70"
                 )}
-                aria-label={`Afficher l'image ${index + 1}`}
+                aria-label={`${copy.show} ${index + 1}`}
               />
             ))}
           </div>

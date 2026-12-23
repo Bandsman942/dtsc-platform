@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { CorporatePage } from "@/components/public/corporate-page";
-import { publicLongPages } from "@/lib/public-site";
+import { servicePagesMetadata } from "@/lib/public-i18n/service-pages";
+import { getPublicLocale } from "@/lib/public-locale";
+import { getServicePage } from "@/lib/public-site-en";
 
-export const metadata: Metadata = {
-  title: "Services DTSC — 7 leviers numériques pour booster votre entreprise",
-  description: "Découvrez les 7 leviers numériques DTSC: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
-  alternates: { canonical: "/services" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...servicePagesMetadata[locale].services, alternates: { canonical: "/services" } };
+}
 
-export default function ServicesPage() {
-  return <CorporatePage page={publicLongPages.services} />;
+export default async function ServicesPage() {
+  const locale = await getPublicLocale();
+  return <CorporatePage page={getServicePage("services", locale)} contentLocale={locale} />;
 }
