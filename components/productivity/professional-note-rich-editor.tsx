@@ -198,8 +198,8 @@ export const ProfessionalNoteRichEditor = forwardRef<ProfessionalNoteEditorHandl
 
     return (
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface", className)}>
-        <div className="shrink-0 border-b border-dtsc-border bg-dtsc-surface/95 backdrop-blur" role="toolbar" aria-label={english ? "Rich text formatting" : "Mise en forme riche"}>
-          <div className="flex min-w-max flex-nowrap items-center gap-2 overflow-x-auto px-2 py-2 [scrollbar-width:thin] sm:px-3">
+        <div className="shrink-0 overflow-x-auto border-b border-dtsc-border bg-dtsc-surface/95 backdrop-blur [scrollbar-width:thin]" role="toolbar" aria-label={english ? "Rich text formatting" : "Mise en forme riche"}>
+          <div className="flex min-w-max flex-nowrap items-center gap-2 px-2 py-2 sm:px-3">
             <EditorButton label={english ? "Undo" : "Annuler"} className={iconButtonClass} onPointerDown={preserveSelection} onClick={() => command("undo")}><Undo2 className="h-4 w-4" /></EditorButton>
             <EditorButton label={english ? "Redo" : "Rétablir"} className={iconButtonClass} onPointerDown={preserveSelection} onClick={() => command("redo")}><Redo2 className="h-4 w-4" /></EditorButton>
             <ToolbarDivider />

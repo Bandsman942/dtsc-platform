@@ -107,6 +107,31 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
     });
   }
 
+  test("a component receives the width it declares", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await signIn(page);
+    await page.goto(`${baseUrl}/enterprise-modules`, { waitUntil: "domcontentloaded" });
+    const refresh = page.locator("[data-workspace-refresh-action] button").first();
+    await expect(refresh).toBeVisible();
+    const bounds = await refresh.boundingBox();
+    expect(bounds.width, "shared icon buttons keep a 44px target").toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    // The shared dialog classes, on the application root: the responsive defaults must not win.
+    const widths = await page.evaluate(() => {
+      const measure = (className) => {
+        const probe = document.createElement("div");
+        probe.className = className;
+        document.body.append(probe);
+        const { maxWidth, minWidth } = getComputedStyle(probe);
+        probe.remove();
+        return { maxWidth, minWidth };
+      };
+      return { declared: measure("flex min-w-11 sm:max-w-2xl"), fallback: measure("flex") };
+    });
+    expect(widths.declared).toEqual({ maxWidth: "672px", minWidth: "44px" });
+    expect(widths.fallback).toEqual({ maxWidth: "100%", minWidth: "0px" });
+  });
+
   test("an authorized ERP module opens without horizontal overflow", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
