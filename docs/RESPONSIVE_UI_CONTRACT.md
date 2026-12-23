@@ -1,18 +1,10 @@
-## Activités DTSC 2.0 · #1314
-
-Indicateurs appariés, navigation compacte, recherche, menu de transition accessible sans déplacement, défilement horizontal local au Kanban et détail en dialogue. Vérifier les huit largeurs et les deux thèmes avec les noms longs et le retour natif.
-
-## #1310 · Support 2.0
-
-Une liste serveur et une conversation sélectionnée. Sur mobile la conversation remplace la liste, avec retour aux filtres. Contrôler les huit largeurs, les textes longs et le clavier dans [la recette Support](SUPPORT_2.md).
-
 # Contrat responsive obligatoire — DTSC Platform
 
 ## Objectif
 
 Toutes les interfaces DTSC Platform doivent rester utilisables sur mobile, PWA, tablette et desktop sans créer de deuxième largeur de page, masquer des actions ou couper des contenus importants.
 
-Ce contrat s'applique à chaque nouvelle page, chaque composant ajouté et chaque refactor UI. Il complète l'architecture workspace et les règles mobile/iOS existantes.
+Ce contrat s'applique à chaque nouvelle page, chaque composant ajouté et chaque refactor UI. Il complète l'architecture workspace et les règles mobile/iOS existantes. Les couleurs, tailles de texte, rayons et ombres sont définis par le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
 ## Couche globale
 
@@ -24,6 +16,8 @@ Ce contrat s'applique à chaque nouvelle page, chaque composant ajouté et chaqu
 - coupure des identifiants, URLs, emails et textes longs avec `overflow-wrap:anywhere` ;
 - contrôles et médias limités à la largeur disponible ;
 - fallback `overflow-x: hidden` lorsque `overflow-x: clip` n'est pas supporté.
+
+Les largeurs par défaut (`min-width: 0`, `max-width: 100%`) sont dans `@layer base` depuis #1328 : une classe `min-w-*` ou `max-w-*` déclarée par un composant est donc appliquée. Voir [Couches CSS](DTSC_FRONTEND_DESIGN_SYSTEM.md#couches-css).
 
 Cette couche évite qu'un contenu dynamique agrandisse le viewport. Elle ne remplace pas la correction locale d'une mauvaise grille ou d'un groupe d'actions non responsive.
 
@@ -149,6 +143,9 @@ Le même compteur ne doit pas être reproduit artificiellement dans plusieurs co
 Le contenu principal doit conserver une marge basse suffisante pour ne jamais être recouvert par la barre fixe, y compris avec les safe areas.
 
 ### Retour flottant des modules (#1302)
+
+Règle en vigueur. Le retour passera dans l’en-tête, accessible sur iPhone, avec [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329).
+
 Le contrôle ContextualBackButton est flottant à gauche au-dessus de la barre basse visible, dont le contrôleur de chrome mesure la hauteur via ResizeObserver (sans polling ni réseau). Lorsque la barre est masquée ou absente, il revient au bas de la safe area. Desktop : bord du contenu, hors sidebar. Le retour est unique, hors rail du header et masqué pendant le clavier mobile et les dialogues ; les retours propres aux vues plein écran restent accessibles. Voir D2-09 et la recette #1264.
 
 ## Navigation gestuelle entre grands groupes
@@ -224,7 +221,10 @@ Toute interface nouvelle ou modifiée doit être vérifiée au minimum à :
 - 390 px ;
 - 414 px ;
 - 768 px ;
-- 1024 px.
+- 1024 px ;
+- 1440 px.
+
+Cette liste est la référence des autres documents.
 
 Les tests doivent couvrir thème clair/sombre, PWA standalone, clavier mobile, safe areas, textes longs, langue française et anglaise, état vide, état chargé et permissions différentes.
 
@@ -282,6 +282,16 @@ Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de c
 
 Le conteneur privé est ancré au viewport disponible. Les barres mobiles réservent leur hauteur uniquement lorsqu'elles sont visibles selon le contrôleur de chrome ; un changement de visibilité (geste ou focus) invalide la géométrie même sans redimensionnement DOM. À l'ouverture du clavier, le viewport visuel disponible reste prioritaire ; à la fermeture, la géométrie est recalculée. Le chatbot utilise la hauteur du conteneur, protège les safe areas et limite le scroll au fil. La recette QA1306 vérifie les limites haut/bas et la lisibilité en modes visible/masqué notamment au redimensionnement. Le propriétaire doit confirmer la recette mobile réelle avant fusion.
 
-## Entreprise (#1312)
+### Entreprise (#1312)
 
 Les quatre raccourcis de décision utilisent la variante paired de ModuleMetrics, deux colonnes puis quatre sur grand écran. Les autres modules conservent le rail. Retour compact avec libellé accessible et marge de défilement pour les champs.
+
+## Notes par module
+
+### Activités DTSC 2.0 (#1314)
+
+Indicateurs appariés, navigation compacte, recherche, menu de transition accessible sans déplacement, défilement horizontal local au Kanban et détail en dialogue. Vérifier les huit largeurs et les deux thèmes avec les noms longs et le retour natif.
+
+### Support 2.0 (#1310)
+
+Une liste serveur et une conversation sélectionnée. Sur mobile la conversation remplace la liste, avec retour aux filtres. Contrôler les huit largeurs, les textes longs et le clavier dans [la recette Support](SUPPORT_2.md).

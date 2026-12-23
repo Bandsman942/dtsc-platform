@@ -67,7 +67,7 @@ Ne jamais afficher au client : stack trace, erreur Prisma brute, route API, enum
 - Les CTA restent accessibles avec clavier virtuel et safe areas.
 - Les labels ne sont pas remplacés uniquement par des placeholders.
 - Les erreurs sont annoncées avec des rôles/accessibilités appropriés lorsque pertinent.
-- Les cibles tactiles, focus-visible, contrastes, FR/EN et clair/sombre respectent les contrats DTSC.
+- Les cibles tactiles, focus-visible, contrastes, FR/EN et clair/sombre respectent le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md) et le [contrat responsive](RESPONSIVE_UI_CONTRACT.md).
 
 ## 8. Validation minimale d’une contribution de formulaire
 

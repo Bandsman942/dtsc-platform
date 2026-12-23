@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
 
 const failures = [];
 const read = (path) => fs.readFileSync(path, "utf8");
@@ -59,11 +60,11 @@ hasAll(compactTable, [
   "overflow-x-auto",
   "sticky top-0",
   "tabular-nums",
-  "text-[12px]",
   "whitespace-nowrap",
   "focus-visible:ring-2",
   "onKeyDown",
 ], "compact accounting table");
+ok(hasClasses(compactTable, DESIGN.compactTable), "compact accounting table: missing its text sizes");
 
 for (const kind of ["ledger-account", "business-party", "project", "department", "site", "asset", "inventory-item"]) {
   ok(workbench.includes(`kind="${kind}"`), `Journal Workbench must use canonical ${kind} reference`);

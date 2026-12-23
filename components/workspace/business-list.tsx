@@ -94,7 +94,7 @@ export function BusinessListItem({
       <div className="grid w-full min-w-0 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-3">
         <div className="w-full min-w-0">{main}</div>
         {actions ? (
-          <div data-business-list-actions className="flex w-full min-w-0 justify-end gap-2 sm:w-auto sm:max-w-[16rem] sm:shrink-0 sm:pt-0.5">
+          <div data-business-list-actions className="flex w-full min-w-0 justify-end gap-2 sm:w-auto sm:shrink-0 sm:pt-0.5">
             {actions}
           </div>
         ) : null}

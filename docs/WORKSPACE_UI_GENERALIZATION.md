@@ -4,7 +4,7 @@
 
 Cette phase généralise l'architecture validée lors du Sprint 2 après le pilote `Activités DTSC`, sans démarrer le Sprint 3 fonctionnel.
 
-La hiérarchie de référence reste :
+Les règles visuelles sont dans le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md). La hiérarchie de référence reste :
 
 `Page → Header métier → contrôles → KPI compacts → contenu métier → actions contextuelles`.
 

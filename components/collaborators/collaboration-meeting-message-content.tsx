@@ -56,7 +56,7 @@ export function CollaborationMeetingMessageContent({
     const closed = meetingLink.status === "CANCELED" || meetingLink.status === "COMPLETED";
     const Icon = meetingLink.callType === "VIDEO" ? Video : Headphones;
     return (
-      <div className="min-w-[min(19rem,78vw)] rounded-xl border border-cyan-400/35 bg-cyan-400/8 p-3 text-dtsc-ink">
+      <div className="w-[min(19rem,78vw)] max-w-full rounded-xl border border-cyan-400/35 bg-cyan-400/8 p-3 text-dtsc-ink">
         <div className="flex items-start gap-2">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cyan-500/14 text-cyan-700 dark:text-cyan-200"><Icon className="h-4 w-4" /></span>
           <div className="min-w-0 flex-1">
@@ -81,7 +81,7 @@ export function CollaborationMeetingMessageContent({
     const alreadyCreated = Boolean(meetingFollowUp.minutesId);
     return (
       <>
-        <div className="min-w-[min(19rem,78vw)] rounded-xl border border-amber-400/35 bg-amber-400/8 p-3 text-dtsc-ink">
+        <div className="w-[min(19rem,78vw)] max-w-full rounded-xl border border-amber-400/35 bg-amber-400/8 p-3 text-dtsc-ink">
           <div className="flex items-start gap-2"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/14 text-amber-800 dark:text-amber-200"><FileText className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-200">{t("collaboration.meeting.followUp")}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5">{content}</p></div></div>
           {meetingFollowUp.canCreateMinutes ? <Button type="button" variant={alreadyCreated ? "outline" : "default"} className="mt-3 w-full" onClick={() => setMinutesOpen(true)}>{alreadyCreated ? t("collaboration.meeting.updateMinutes") : t("collaboration.meeting.writeMinutes")}</Button> : null}
         </div>
@@ -97,7 +97,7 @@ export function CollaborationMeetingMessageContent({
   }
 
   if (messageType === "MEETING_SUMMARY") {
-    return <div className="min-w-[min(19rem,78vw)] rounded-xl border border-emerald-400/35 bg-emerald-400/8 p-3 text-dtsc-ink"><p className="text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-200">{t("collaboration.meeting.summary")}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{content}</p></div>;
+    return <div className="w-[min(19rem,78vw)] max-w-full rounded-xl border border-emerald-400/35 bg-emerald-400/8 p-3 text-dtsc-ink"><p className="text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-200">{t("collaboration.meeting.summary")}</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{content}</p></div>;
   }
 
   return null;

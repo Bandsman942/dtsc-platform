@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DESIGN } from "./lib/design-contract.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -21,7 +22,7 @@ const purchaseCopy = read("lib/enterprise/purchase-form-i18n.ts");
 const contract = read("docs/ENTERPRISE_FORM_UX_CONTRACT.md");
 
 const formFieldControlIndex = formField.indexOf("{renderedChildren}");
-const formFieldHintPattern = /effectiveHint\s*\?\s*<span[^>]*className="break-words text-sm leading-6 text-dtsc-muted"[^>]*>\{effectiveHint\}<\/span>/;
+const formFieldHintPattern = new RegExp(`effectiveHint\\s*\\?\\s*<span[^>]*className="${DESIGN.fieldHelp}"[^>]*>\\{effectiveHint\\}<\\/span>`);
 const formFieldHintIndex = formField.search(formFieldHintPattern);
 
 expect(
@@ -38,8 +39,8 @@ expect(
 );
 expect("FormField supports visible field errors", /role="alert"/.test(formField));
 expect("FormField prefers explicit guidance over generic reference guidance", formField.includes("const effectiveHint = hint || automaticHint"));
-expect("ERP Field keeps help visible below the control", erpUi.includes('effectiveHelp ? <span className="break-words text-sm leading-6 text-dtsc-muted">{effectiveHelp}</span>'));
-expect("ERP Field marks required business fields", /required = false/.test(erpUi) && /effectiveRequired \? <span aria-hidden="true" className="[^"]*text-red-700 dark:text-red-300/.test(erpUi));
+expect("ERP Field keeps help visible below the control", erpUi.includes(`effectiveHelp ? <span className="${DESIGN.fieldHelp}">{effectiveHelp}</span>`));
+expect("ERP Field marks required business fields", /required = false/.test(erpUi) && new RegExp(`effectiveRequired \\? <span aria-hidden="true" className="[^"]*${DESIGN.requiredMark}`).test(erpUi));
 expect("ERP uses the canonical reference catalog", erpUi.includes('from "@/lib/forms/reference-catalog"') && erpUi.includes("export { currencyChoices, unitChoices }"));
 expect("Canonical catalog exposes controlled currency choices", referenceCatalog.includes("export function currencyChoices") && referenceCatalog.includes('id: "CDF"') && referenceCatalog.includes('id: "USD"'));
 expect("Canonical catalog exposes controlled unit choices", referenceCatalog.includes("export function unitChoices") && referenceCatalog.includes('id: "unit"') && referenceCatalog.includes('id: "kg"'));

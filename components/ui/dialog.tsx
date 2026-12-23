@@ -73,6 +73,9 @@ export function Dialog({
         className.includes("h-[94dvh]") ||
         className.includes("h-[96dvh]")));
 
+  // A default width under the "sm:" prefix would beat a plain "max-w-*" asked by the caller.
+  const declaresWidth = typeof className === "string" && /(^|\s)max-w-/.test(className);
+
   useEffect(() => {
     if (!open) setMinimized(false);
   }, [open]);
@@ -248,7 +251,8 @@ export function Dialog({
         data-dtsc-dialog-panel
         data-dtsc-dialog-presentation={presentation}
         className={cn(
-          "flex max-h-full w-full min-w-0 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface shadow-[0_24px_80px_rgba(0,23,54,0.35)] sm:min-h-[min(34rem,calc(100dvh-2rem))] sm:max-w-2xl sm:rounded-2xl",
+          "flex max-h-full w-full min-w-0 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface shadow-[0_24px_80px_rgba(0,23,54,0.35)] sm:min-h-[min(34rem,calc(100dvh-2rem))] sm:rounded-2xl",
+          !declaresWidth && "sm:max-w-2xl",
           className,
           isTallDialog && "max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-3rem)]",
           isMobileFullscreenEditor && "max-w-full rounded-none border-0 sm:rounded-2xl sm:border",

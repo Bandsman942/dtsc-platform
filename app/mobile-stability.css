@@ -17,42 +17,69 @@
   overflow-x: clip;
 }
 
-[data-dtsc-responsive-root] :where(
-    div,
-    main,
-    section,
-    article,
-    header,
-    footer,
-    nav,
-    aside,
-    form,
-    fieldset,
-    ul,
-    ol,
-    li
-  ) {
-  min-width: 0;
-}
+/* #1328: size defaults stay in the base layer. Outside a layer they would beat every
+ * Tailwind width class, whatever the component asks for. */
+@layer base {
+  [data-dtsc-responsive-root] :where(
+      div,
+      main,
+      section,
+      article,
+      header,
+      footer,
+      nav,
+      aside,
+      form,
+      fieldset,
+      ul,
+      ol,
+      li
+    ) {
+    min-width: 0;
+  }
 
-[data-dtsc-responsive-root] :where(
-    main,
-    [data-responsive-scope],
-    [data-module-workspace],
-    [data-module-content],
-    [data-workspace-section],
-    [data-workspace-section-body],
-    [data-business-list],
-    [data-business-list-item]
-  ) {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-}
+  [data-dtsc-responsive-root] :where(
+      main,
+      [data-responsive-scope],
+      [data-module-workspace],
+      [data-module-content],
+      [data-workspace-section],
+      [data-workspace-section-body],
+      [data-business-list],
+      [data-business-list-item]
+    ) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
 
-[data-dtsc-responsive-root] :where([class~="grid"], [class~="flex"]) {
-  min-width: 0;
-  max-width: 100%;
+  [data-dtsc-responsive-root] :where([class~="grid"], [class~="flex"]) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-dtsc-responsive-root] :where(input, textarea, select, button) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-dtsc-responsive-root] :where(img, video, canvas, svg, iframe) {
+    max-width: 100%;
+  }
+
+  [data-dtsc-responsive-root] :where(
+      code,
+      pre,
+      kbd,
+      samp,
+      [data-responsive-long-token],
+      [data-technical-identifier],
+      [data-file-name],
+      [data-email-value],
+      [data-url-value]
+    ) {
+    max-width: 100%;
+  }
 }
 
 /* Ordinary business copy keeps normal word boundaries. Long phrases can wrap
@@ -91,14 +118,8 @@
     [data-email-value],
     [data-url-value]
   ) {
-  max-width: 100%;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-[data-dtsc-responsive-root] :where(input, textarea, select, button) {
-  min-width: 0;
-  max-width: 100%;
 }
 
 /* The immersive collaborator composer uses max-h-44. Keep long multiline text
@@ -119,10 +140,6 @@
   display: none;
   width: 0;
   height: 0;
-}
-
-[data-dtsc-responsive-root] :where(img, video, canvas, svg, iframe) {
-  max-width: 100%;
 }
 
 /* Shared chrome for icon-only “…” and labelled disclosures, not their menus.

@@ -92,7 +92,7 @@ La création de la fiche ne dépend jamais de l’existence d’un compte. La li
 
 ## 7. Responsive, clavier et zones sûres
 
-Références : 320, 360, 375, 390, 414, 768 et 1024 px.
+Largeurs de référence : [contrat responsive](RESPONSIVE_UI_CONTRACT.md#largeurs-de-référence). Apparence des champs et boutons : [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
 - `min-w-0` et `max-w-full` sur les conteneurs rétractables ;
 - grilles flexibles avec `minmax(0, 1fr)` ;

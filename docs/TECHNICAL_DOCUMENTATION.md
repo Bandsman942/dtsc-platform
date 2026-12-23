@@ -1,3 +1,5 @@
+> **Design system · #1328** — Les largeurs par défaut de `app/mobile-stability.css` sont dans `@layer base` : hors couche, elles annulaient les classes `min-w-*` et `max-w-*`. `scripts/qa-design-drift-1328.mjs` contrôle les couches, les couleurs documentées et les seuils de `config/design-drift-baseline.json`, qui ne montent jamais. Les tests lisent l’apparence attendue dans `scripts/lib/design-contract.mjs`. [Référence](DTSC_FRONTEND_DESIGN_SYSTEM.md).
+
 > **Menus de navigation du site · #1330** — `lib/navigation-disclosure.ts` décide de l’état, `use-navigation-disclosure.ts` relie souris, toucher et clavier. Les rubriques de l’en-tête, du menu mobile et du pied de page viennent de `components/public/public-links.ts`. Une fenêtre `fixed` placée dans un en-tête flouté est coupée par lui : l’ouvrir avec `createPortal`. `scripts/qa-public-navigation-1330.mjs` vérifie ces règles.
 
 > **Liens vers les API · #1326** — Une route `/api/` s’ouvre avec `<a>`. `<Link>` la précharge dès qu’il est visible et exécute la demande sans clic. `scripts/qa-api-links-1326.mjs` le vérifie.

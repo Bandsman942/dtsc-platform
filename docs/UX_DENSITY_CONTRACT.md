@@ -4,6 +4,8 @@ Ce lot est le pilote du Design System 2.0 suivi dans [#942](https://github.com/B
 
 ## Contrat
 
+Valeurs visuelles : [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md). `ModuleToolbar` et `ModuleSection` acceptent aussi `density`. Un module dense garde la même valeur sur toutes ses primitives.
+
 `ModuleWorkspace` et `ModuleContent` disposent désormais d'une prop optionnelle `density="comfortable" | "compact"`. La valeur par défaut reste `comfortable` et conserve les espacements déjà livrés. Aucun module existant ne change d'apparence sans adoption explicite.
 
 - `comfortable` : espacement standard des surfaces, adapté aux fiches et aux longs formulaires.

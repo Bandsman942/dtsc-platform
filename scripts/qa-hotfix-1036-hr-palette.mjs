@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { DESIGN } from './lib/design-contract.mjs';
 
 const dossier = fs.readFileSync('components/enterprise/professional/enterprise-employee-dossier-dialog.tsx', 'utf8');
 const hr = fs.readFileSync('components/enterprise/professional/enterprise-human-resources-workspace.tsx', 'utf8');
@@ -27,7 +28,7 @@ assert.match(hr, /<StatusBadge tone=\{detail\.status/);
 assert.match(hr, /border-rose-400\/30 bg-rose-500\/10/); // archived warning is semantic
 
 for (const section of ['pays', 'time', 'report']) {
-  assert.match(self, new RegExp('className="grid min-w-0 gap-[34] rounded-2xl border border-dtsc-border bg-dtsc-surface p-4"[\\s\\S]*?\\{c\\.' + section + '\\}'));
+  assert.match(self, new RegExp('className="grid min-w-0 gap-[34] ' + DESIGN.panel + ' p-4"[\\s\\S]*?\\{c\\.' + section + '\\}'));
 }
 assert.doesNotMatch(self, /rounded-2xl border border-(sky|emerald|violet)-200/);
 assert.match(self, /<StatusBadge tone=\{sheet\.status === "APPROVED"/);

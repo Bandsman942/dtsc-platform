@@ -2,19 +2,53 @@
 
 ## Objectif
 
-Le design system DTSC fournit un socle commun à Public, Account, App, Console et Support. Il ne remplace pas les composants métiers : il stabilise leur langage visuel, leur contraste et leur comportement responsive.
+Ce document est la seule référence du langage visuel DTSC : couleurs, texte, formes, ombres et mouvement. Il s'applique à Public, Account, App, Console et Support. Il décrit ce que le code livre aujourd'hui. Les décisions non livrées sont regroupées dans [Décisions adoptées](#décisions-adoptées-non-livrées).
+
+## Références et autorité
+
+Un sujet a un seul document. Les autres y renvoient sans recopier de valeur.
+
+| Sujet | Document |
+| --- | --- |
+| Couleurs, texte, rayons, ombres, mouvement, règles D2 | Ce document |
+| Rôle des primitives de module | [Architecture UI/UX](UI_UX_ARCHITECTURE.md) |
+| Largeurs, débordement, barres mobiles, gestes, zones de sécurité | [Contrat responsive](RESPONSIVE_UI_CONTRACT.md) |
+| Densité confortable ou compacte | [Densité](UX_DENSITY_CONTRACT.md) |
+| Formulaires | [Formulaires](FORM_UX_CONTRACT.md) et [formulaires d'entreprise](ENTERPRISE_FORM_UX_CONTRACT.md) |
+| Produits DTSC et accents | [Hiérarchie des produits](DTSC_PRODUCT_VISUAL_HIERARCHY.md) |
+| Marque et expression | [Guide de marque](DTSC_BRAND_APPLICATION_GUIDE.md) |
+
+En cas d'écart, ce document prévaut pour le visuel. Les notes de version, les hotfix et les recettes manuelles décrivent leur date : elles ne sont pas des règles.
 
 ## Tokens sémantiques
 
-Les tokens sont définis dans `app/design-system.css`. Les composants doivent utiliser les rôles `brand`, `background`, `surface`, `text`, `border`, `focus`, `success`, `warning`, `danger` et `info`, plutôt que de répéter des valeurs hexadécimales.
+Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d'écran. Une classe écrite à la main dans la feuille de styles n'en produit aucune, sans erreur visible.
 
-Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text`. Ces trois tokens changent ensemble avec le thème : contraste d’au moins 3 avec la surface et 4,5 avec le texte.
+Valeurs livrées, contrôlées par `scripts/qa-design-drift-1328.mjs` :
 
-Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d’écran. Une classe écrite à la main dans la feuille de styles n’en produit aucune, sans erreur visible. `bg-dtsc-blue` sert aux barres et aux repères, jamais de fond à un texte blanc. Un texte posé sur un accent cyan, émeraude ou ambre vif utilise `text-dtsc-on-accent`.
+| Classe | Clair | Sombre | Usage |
+| --- | --- | --- | --- |
+| `dtsc-page` | `#f6f8fb` | `#06111f` | Fond de page |
+| `dtsc-surface` | `#ffffff` | `#0b1728` | Surface de contenu |
+| `dtsc-soft` | `#e8f3ff` | `#0f2741` | Fond discret, survol |
+| `dtsc-border` | `#dbe4ef` | `#203450` | Traits et séparateurs |
+| `dtsc-ink` | `#071427` | `#edf6ff` | Titres et valeurs |
+| `dtsc-muted` | `#60708a` | `#9fb1c8` | Descriptions et métadonnées |
+| `dtsc-blue` | `#0057b8` | `#4da3ff` | Liens, repères, icônes de marque |
+| `dtsc-action` | `#002b5b` | `#4da3ff` | Fond de l'action principale |
+| `dtsc-action-hover` | `#001736` | `#77b9ff` | Survol de l'action principale |
+| `dtsc-action-text` | `#ffffff` | `#06111f` | Texte de l'action principale |
 
-Un texte coloré suit le thème avec `text-<teinte>-700 dark:text-<teinte>-300`. Sur un fond clair fixe ou un fond ambre teinté, il prend la teinte 800. Sur un fond sombre fixe, il prend la teinte 200 ou 300 sans variante. Les teintes 400 à 600 restent réservées aux icônes et aux traits.
+- Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text` ensemble. Contraste d'au moins 3 avec la surface et 4,5 avec le texte.
+- `bg-dtsc-blue` sert aux barres et aux repères, jamais de fond à un texte blanc.
+- Un texte posé sur un accent cyan, émeraude ou ambre vif utilise `text-dtsc-on-accent`.
+- Ne pas écrire de couleur hexadécimale dans une classe.
 
-Les accents produits restent légers : Public bleu, Account cyan, App bleu, Console indigo, Support vert. La marque mère conserve DTSC Navy, DTSC Blue et DTSC Cyan.
+### États
+
+Les rôles succès, attention, danger et information existent dans `app/design-system.css`, mais pas encore comme classes (voir #1329). D'ici là, un état passe par `StatusBadge` et ses tons. Un texte d'état isolé suit `text-<teinte>-700 dark:text-<teinte>-300`, avec émeraude pour le succès, ambre pour l'attention, rouge pour le danger et cyan pour l'information. Pas de rose ni de violet pour un état.
+
+Sur un fond clair fixe ou un fond ambre teinté, le texte prend la teinte 800. Sur un fond sombre fixe, il prend la teinte 200 ou 300 sans variante. Les teintes 400 à 600 restent réservées aux icônes et aux traits.
 
 ## Hiérarchie des modules RH
 
@@ -22,19 +56,84 @@ Les conteneurs et sous-sections utilisent d'abord les surfaces et traits DTSC ne
 
 ## Typographie
 
-L’échelle canonique comprend Display, H1, H2, H3, Body large, Body, Body small, Label et Caption. Les titres n’utilisent plus systématiquement le poids maximal ; la hiérarchie dépend aussi de la taille, de l’espacement et du contraste.
+La police est Geist. Dans les espaces connectés, la hiérarchie vient des primitives : ne pas la recopier dans un module.
 
-## Espacement, rayons et ombres
+| Niveau | Primitive | Taille livrée | Graisse |
+| --- | --- | --- | --- |
+| Titre de module | `ModuleHeader` | 20 à 25 px | 800 |
+| Titre de section | `ModuleSection` | 18 à 24 px | 900 |
+| Indicateur | `ModuleMetric` | 24 px | 900 |
+| Titre de ligne | `BusinessListItem` | 15 à 16 px | 800 |
+| Texte courant | — | 14 à 16 px | 400 à 600 |
+| Métadonnée | `BusinessListItem` | 11,5 à 12 px | 700 |
 
-Les rayons sont limités aux rôles control, card, panel, modal, hero et pill. Les ombres `sm`, `md`, `lg`, `focus` et `floating` restent sobres et ne doivent pas remplacer une hiérarchie de contenu claire.
+Les classes `dtsc-display`, `dtsc-h1`, `dtsc-h2`, `dtsc-h3`, `dtsc-body-lg`, `dtsc-body`, `dtsc-body-sm`, `dtsc-label` et `dtsc-caption` servent aux pages éditoriales et publiques.
 
-## Motion
+Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, pas de capitales ni d'interlettrage écrits à la main.
 
-Les durées `fast`, `normal` et `slow` utilisent les courbes `standard` ou `emphasized`. `prefers-reduced-motion` désactive les animations et transitions non essentielles. Aucun contenu ne dépend d’une animation pour devenir visible.
+## Rayons et ombres
+
+| Usage | Classe | Valeur livrée |
+| --- | --- | --- |
+| Champ, bouton | `rounded-xl` | 13,6 px |
+| Carte, groupe, menu | `rounded-2xl` | 16 px |
+| Pastille, avatar | `rounded-full` | Capsule |
+
+Pas de rayon ni d'ombre entre crochets dans un nouveau composant. Une ombre signale un élément flottant : `shadow-sm` pour une surface, `shadow-lg` pour un menu ou un dialogue. Elle ne remplace pas une hiérarchie de contenu. Les variables `--dtsc-*-radius`, `--dtsc-shadow-*` et `--dtsc-motion-*` existent, mais ne produisent pas encore de classes (voir #1329).
+
+## Couches CSS
+
+Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors couche passe toujours devant, quelle que soit la classe du composant.
+
+- Une valeur par défaut posée sur une balise, ou sur `flex` et `grid`, se place dans `@layer base`. C'est le cas des largeurs de `app/mobile-stability.css`.
+- Hors couche, une règle cible un attribut ou une classe DTSC précise, et son intention est commentée.
+- Un composant obtient la largeur qu'il déclare. Si elle déborde à 320 px, corriger le composant, pas la feuille globale.
+
+## Dialogues
+
+Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une classe `max-w-*` passée par l'appelant la remplace. Les dialogues hauts et les éditeurs occupent la largeur disponible. Sur mobile, tous utilisent la largeur de l'écran, moins une marge.
+
+## Mouvement
+
+Durées `fast` 140 ms, `normal` 220 ms, `slow` 360 ms. `prefers-reduced-motion` désactive les animations et transitions non essentielles. Aucun contenu ne dépend d'une animation pour devenir visible.
 
 ## Accessibilité
 
-Tout contrôle interactif possède un nom accessible, un focus visible et une cible mobile suffisante. Le système doit rester utilisable à 320 px, au zoom 200 % et sans souris.
+Tout contrôle interactif possède un nom accessible, un focus visible et une cible d'au moins 44 × 44 px. Le système reste utilisable à 320 px, au zoom 200 % et sans souris.
+
+## Décisions adoptées, non livrées
+
+Décisions du propriétaire du 23 décembre 2026, suivies par [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329). Elles guident les prochains lots. Jusqu'à leur livraison, les règles ci-dessus et D2-01 à D2-09 restent en vigueur.
+
+| Décision | Règle actuelle, valable jusqu'à la livraison |
+| --- | --- |
+| Action principale bleu marine DTSC, une seule variante | Trois tokens d'action, bleu clair en mode sombre |
+| Retour dans l'en-tête, accessible sur iPhone | Retour flottant, D2-09 |
+| Un seul accent DTSC, personnalisable par chaque entreprise cliente | Un accent par produit |
+
+L'accent d'une entreprise ne remplacera jamais l'action principale ni les couleurs d'état.
+
+## Contrôle automatique de dérive
+
+`scripts/qa-design-drift-1328.mjs` fait partie de `pnpm qa:regression`. Il refuse :
+
+- une largeur par défaut posée hors couche sur une balise, `flex` ou `grid` ;
+- un écart entre le tableau des couleurs et le CSS ;
+- une hausse des écarts existants : couleurs Tailwind brutes, couleurs hexadécimales, rayons et ombres entre crochets, textes sous 12 px, graisse 900, sélecteurs natifs hors composants partagés ;
+- une couleur hexadécimale recopiée dans un autre document de référence, ou un document de référence sans renvoi vers celui-ci ;
+- une hausse du nombre de classes visuelles recopiées dans les tests.
+
+Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais. Après une réduction, `node scripts/qa-design-drift-1328.mjs --lower` les abaisse.
+
+### Tests et changement de design
+
+`scripts/lib/design-contract.mjs` décrit une seule fois l’apparence des composants partagés : filet d’accent, titres, densités, badges, champs, focus. Les tests l’importent.
+
+- Changer l’apparence : modifier le composant, ce fichier et le présent document dans la même PR.
+- Classe attendue : `hasClasses(source, DESIGN.<rôle>)`. L’ordre des classes ne compte pas.
+- Couleur attendue dans un navigateur : `designRgb("action", "dark")`, lue dans le CSS. Le contrôle de dérive compare ce CSS au tableau des couleurs.
+- Élément à trouver dans une page : un rôle, un libellé ou un attribut `data-*`, jamais une classe visuelle.
+- Un changement de comportement, comme la place du bouton Retour, modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
 
 ## Contrat normatif Design 2.0 (version 2.0)
 
@@ -98,6 +197,9 @@ Adopter les orientations éprouvées par Annonces 2.0 comme méthode de concepti
 - **Calendrier** : une grille/agenda centrale, en-tête compact de période, aujourd'hui/précédent/suivant, choix de vue, fuseau explicite ; couleurs d'événement sémantiques et libellés lisibles, pas de faux créneau ni de total exhaustif sur résultat borné. Toute projection ERP demeure en lecture depuis sa source autorisée ; aucune duplication d'événement ou droit implicite.
 
 ### D2-09 — Retour flottant canonique (#1302, normatif)
+
+Règle en vigueur jusqu’à la livraison du retour dans l’en-tête (#1329).
+
 Sur tous les modules standards, y compris Notifications, Relations, Abonnement et Annonces, le retour de route unique est flottant en bas à gauche hors rail des actions du header, quelle que soit la densité. Sur desktop, il suit le bord gauche du contenu après la sidebar (déployée/repliée) ; sur mobile, il surplombe la barre de groupes selon sa hauteur mesurée, avec marge et safe areas. Le bouton reste opaque, nommé FR/EN, cible 44px minimum, focus visible ; réserve de scroll en bas. Les hubs racines qui n'ont pas de parent, les retours internes de fiches/assistants/modales et les parcours immersifs/POS explicitement propriétaires de leur navigation restent des exceptions ; masquer le retour de route pendant clavier mobile ou dialogue. Réutiliser ContextualBackButton et ses garanties historiques (sessionStorage local, returnTo sûr, restauration scroll, garde saisies), sans nouveau registre ni droit. Contrôler géométrie, hit-test, unicité et absence d'interception des modales aux huit largeurs et zoom 200%. Cette décision remplace le retour inline des headers compacts de v1.38.1.
 
 ### Déclencheurs d’actions secondaires « … » (DTSC #1304)

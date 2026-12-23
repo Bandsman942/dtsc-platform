@@ -69,7 +69,7 @@ export function OrganizationContextSwitcher({
       <label
         className={mobileRail
           ? "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-cyan-400/35 bg-dtsc-page/95 px-4 py-2.5 text-xs font-bold text-dtsc-muted shadow-[0_12px_32px_rgba(0,43,91,0.14)] backdrop-blur-xl"
-          : "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-cyan-400/35 bg-dtsc-page/95 px-4 py-2.5 text-xs font-bold text-dtsc-muted shadow-[0_12px_32px_rgba(0,43,91,0.14)] backdrop-blur-xl lg:min-w-[15rem] lg:border-dtsc-border lg:bg-dtsc-page/90 lg:px-3 lg:py-2"}
+          : "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-cyan-400/35 bg-dtsc-page/95 px-4 py-2.5 text-xs font-bold text-dtsc-muted shadow-[0_12px_32px_rgba(0,43,91,0.14)] backdrop-blur-xl lg:border-dtsc-border lg:bg-dtsc-page/90 lg:px-3 lg:py-2"}
       >
         <Building2 className="h-4 w-4 shrink-0 text-cyan-500" />
         <span className="sr-only">{copy.switchWorkspace}</span>
