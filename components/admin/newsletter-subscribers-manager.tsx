@@ -181,7 +181,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
               <Button name="action" value="UPDATE" disabled={!canManage} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><MailCheck className="h-4 w-4" /> {tr("Enregistrer")}</Button>
               <Button name="action" value="CONVERT_EXISTING" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Convertir avec lien utilisateur")}</Button>
               <Button name="action" value="UNSUBSCRIBE" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Désabonner")}</Button>
-              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-500">{tr("Archiver")}</Button>
+              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-700 dark:text-red-300">{tr("Archiver")}</Button>
             </div>
           </form>
         </Dialog>

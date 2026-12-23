@@ -41,14 +41,14 @@ export default async function PricingPage() {
 
       <section className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="max-w-3xl">
-          <p className="dtsc-label text-cyan-600">Comptes personnels</p>
+          <p className="dtsc-label text-cyan-700 dark:text-cyan-300">Comptes personnels</p>
           <h2 className="dtsc-h2 mt-4">Choisir le volume IA adapté à son usage individuel.</h2>
           <p className="mt-4 leading-7 text-dtsc-muted">Les offres personnelles augmentent principalement les volumes de messages, de tokens et de sources de connaissance IA.</p>
         </div>
         <div className="mt-9 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {personal.map((offer) => (
             <article key={offer.id} className="dtsc-card flex min-h-full flex-col p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{offer.name}</p>
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{offer.name}</p>
               <div className="mt-4 flex items-end gap-2">
                 <span className="text-4xl font-black tracking-[-0.04em]">{priceLabel(offer.priceUsd)}</span>
                 {offer.priceUsd > 0 ? <span className="pb-1 text-sm font-bold text-dtsc-muted">/ mois</span> : null}
@@ -70,7 +70,7 @@ export default async function PricingPage() {
       <section className="border-y border-dtsc-border bg-dtsc-surface">
         <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="max-w-4xl">
-            <p className="dtsc-label text-violet-600">Organisations</p>
+            <p className="dtsc-label text-violet-600 dark:text-violet-300">Organisations</p>
             <h2 className="dtsc-h2 mt-4">Essentielle pour structurer. Croissance pour gérer. Premium pour piloter.</h2>
             <p className="mt-4 leading-7 text-dtsc-muted">Les capacités restent soumises à l’abonnement actif, au rôle, aux permissions, au secteur, aux modules activés et à l’isolation de l’organisation.</p>
           </div>
@@ -82,7 +82,7 @@ export default async function PricingPage() {
                 <article key={offer.id} className="dtsc-product-surface flex min-h-full flex-col p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs font-black uppercase tracking-[0.14em] text-violet-600">{offer.name}</p>
+                      <p className="text-xs font-black uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300">{offer.name}</p>
                       <div className="mt-3 flex items-end gap-2"><span className="text-4xl font-black tracking-[-0.04em]">{priceLabel(offer.priceUsd)}</span><span className="pb-1 text-sm font-bold text-dtsc-muted">/ mois</span></div>
                     </div>
                     <Building2 className="h-6 w-6 text-violet-600" />

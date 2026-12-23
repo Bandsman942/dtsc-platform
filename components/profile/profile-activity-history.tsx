@@ -45,7 +45,7 @@ export function ProfileActivityHistory({
               <div className="min-w-0">
                 {item.href ? <Link href={item.href} className="block min-h-11 py-2 text-sm font-semibold text-dtsc-blue hover:underline focus-visible:ring-2 focus-visible:ring-cyan-400 [overflow-wrap:anywhere]">{item.title}</Link> : <p className="text-sm font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{item.title}</p>}
                 <p className="line-clamp-2 text-xs leading-5 text-dtsc-muted">{item.detail}</p>
-                <p className="mt-1 text-[0.68rem] font-bold text-cyan-600">{new Date(item.createdAt).toLocaleString(en ? "en" : "fr", { timeZone: timezone })}</p>
+                <p className="mt-1 text-[0.68rem] font-bold text-cyan-700 dark:text-cyan-300">{new Date(item.createdAt).toLocaleString(en ? "en" : "fr", { timeZone: timezone })}</p>
               </div>
             </article>
           );

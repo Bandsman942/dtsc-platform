@@ -60,7 +60,7 @@ export function InfoPage({
         <div className="mx-auto w-full max-w-[92rem] min-w-0 px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">Analyse DTSC</p>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Analyse DTSC</p>
               <h2 className="mt-2 text-3xl font-black text-dtsc-ink">Comprendre le sujet, puis le transformer en usage.</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
@@ -105,7 +105,7 @@ export function InfoPage({
           <div className="mt-10 rounded-[1.5rem] border border-dtsc-border bg-dtsc-surface p-6 shadow-[0_16px_50px_rgba(0,43,91,.08)]">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-black uppercase tracking-[0.18em] text-violet-600">Questions pratiques</p>
+                <p className="text-sm font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">Questions pratiques</p>
                 <h2 className="mt-2 text-3xl font-black text-dtsc-ink">Passer de la compréhension à l’action.</h2>
                 <p className="mt-4 leading-7 text-dtsc-muted">Les réponses relient le sujet au bon levier DTSC, au premier résultat à mesurer et au rôle éventuel de DTSC Platform.</p>
                 {relatedLinks && (

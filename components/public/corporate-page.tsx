@@ -78,7 +78,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
         <div className="relative z-10 mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mb-8 grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600">Vue d’ensemble</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Vue d’ensemble</p>
               <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Relier le besoin, le levier, le livrable et le produit.</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
@@ -105,7 +105,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="mb-9 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-600">Approfondir</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">Approfondir</p>
                 <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Problème client, réponse DTSC et continuité produit.</h2>
               </div>
               <p className="leading-7 text-dtsc-muted">
@@ -128,7 +128,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
 
                     <div className="grid min-w-0 gap-6">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-600">Ce que DTSC fait</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Ce que DTSC fait</p>
                         <p className="mt-2 text-base leading-8 text-dtsc-muted">{item.dtscAction}</p>
                       </div>
                       <div className="border-l-2 border-dtsc-border pl-4 text-sm leading-7 text-dtsc-muted">
@@ -164,14 +164,14 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-center">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600">Méthode DTSC</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Méthode DTSC</p>
                 <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{page.journey.heading}</h2>
                 <p className="mt-4 leading-7 text-dtsc-muted">{page.journey.text}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {page.journey.steps.map((step, index) => (
                   <div key={step} className="border-t border-dtsc-border py-4" style={{ animationDelay: `${index * 70}ms` }}>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-600">Étape {String(index + 1).padStart(2, "0")}</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Étape {String(index + 1).padStart(2, "0")}</p>
                     <p className="mt-2 text-base font-semibold text-dtsc-ink">{step}</p>
                   </div>
                 ))}
@@ -210,7 +210,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
         <section className="border-b border-dtsc-border dtsc-public-band-light">
           <div className="mx-auto grid w-full max-w-[92rem] min-w-0 gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:px-8">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-600">Questions utiles</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Questions utiles</p>
               <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">Clarifier avant de démarrer.</h2>
               <p className="mt-4 leading-7 text-dtsc-muted">Choisir le bon levier, définir un livrable concret, comprendre la place de DTSC Platform et mesurer le résultat.</p>
             </div>

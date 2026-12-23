@@ -125,7 +125,7 @@ export function ProductSectionNavigation({
           <section key={group.id} className="min-w-0" aria-labelledby={`product-navigation-${group.id}`}>
             <div className="mb-2 flex min-w-0 items-end justify-between gap-3">
               <div className="min-w-0">
-                <h2 id={`product-navigation-${group.id}`} className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">
+                <h2 id={`product-navigation-${group.id}`} className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">
                   {group.label}
                 </h2>
                 {group.description ? <p className="mt-1 text-xs font-semibold text-dtsc-muted">{group.description}</p> : null}
@@ -179,7 +179,7 @@ export function ProductSectionNavigation({
               {visibleGroups.map((group) => (
                 <section key={group.id} className="space-y-2">
                   <div className="px-1">
-                    <h3 className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-600">{group.label}</h3>
+                    <h3 className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-300">{group.label}</h3>
                     {group.description ? <p className="mt-1 text-xs font-semibold leading-5 text-dtsc-muted">{group.description}</p> : null}
                   </div>
                   {group.sections.map((section) => (

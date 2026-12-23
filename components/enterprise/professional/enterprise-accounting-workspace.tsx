@@ -356,7 +356,7 @@ function BusinessList({ tab, items, locale, copy, actions, canManage, openMenuId
 }
 
 function MenuButton({ children, onClick, disabled, destructive = false }: { children: ReactNode; onClick: () => void; disabled?: boolean; destructive?: boolean }) {
-  return <button type="button" disabled={disabled} className={`w-full rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-dtsc-soft disabled:cursor-not-allowed disabled:opacity-50 ${destructive ? "text-red-600 dark:text-red-300" : "text-dtsc-ink"}`} onClick={onClick}>{children}</button>;
+  return <button type="button" disabled={disabled} className={`w-full rounded-lg px-3 py-2 text-left text-sm font-bold hover:bg-dtsc-soft disabled:cursor-not-allowed disabled:opacity-50 ${destructive ? "text-red-700 dark:text-red-300" : "text-dtsc-ink"}`} onClick={onClick}>{children}</button>;
 }
 
 function AccountingTable({ tab, items, locale, copy, onOpen }: { tab: TabKey; items: Item[]; locale: FinanceLocale; copy: ReturnType<typeof getAccountingWorkspaceCopy>; onOpen: (item: Item) => void }) {

@@ -26,6 +26,6 @@ export function AssistantVisualDocument({content,onChange,readOnly,locale}:{cont
     <div className="flex min-w-0 items-start gap-1">{block.style==="bullet"?<span aria-hidden="true" className="mt-2">•</span>:null}<textarea aria-label={(en?"Block text ":"Texte du bloc ")+(index+1)} rows={Math.min(6,Math.max(1,Math.ceil(block.text.length/65)))} value={block.text} readOnly={readOnly} maxLength={4000} onChange={e=>apply(blocks.map((b,i)=>i===index?{...b,text:e.target.value}:b))} className={"min-h-11 w-full min-w-0 resize-y rounded bg-dtsc-page p-2 text-dtsc-ink focus-visible:outline focus-visible:outline-2 "+styles[block.style][2]}/></div>
    </div>)}
    <Button type="button" variant="outline" disabled={readOnly||blocks.length>=200} onClick={()=>apply([...blocks,{style:"paragraph",text:""}])}>{en?"Add paragraph":"Ajouter un paragraphe"}</Button>
-   {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+   {error?<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
  </section>;
 }

@@ -81,8 +81,8 @@ export function TaxRulesPanel({ organizationId, locale, canCreate, canManage, on
       </div>
       {canCreate ? <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen((value) => !value)}>{open ? (locale === "en" ? "Close" : "Fermer") : (locale === "en" ? "Propose a rule" : "Proposer une règle")}</Button> : null}
     </header>
-    {error ? <p role="alert" className="mt-3 text-sm text-red-600">{error}</p> : null}
-    {message ? <p role="status" className="mt-3 text-sm text-emerald-700">{message}</p> : null}
+    {error ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+    {message ? <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{message}</p> : null}
     {open && canCreate ? <form onSubmit={create} className="mt-4 grid gap-3 rounded-xl border border-dtsc-border p-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{locale === "en" ? "Tax code" : "Code fiscal"} *<select name="taxCodeId" required disabled={busy} className="h-10 rounded-lg border border-dtsc-border bg-dtsc-surface px-2"><option value="">{locale === "en" ? "Choose a code" : "Choisir un code"}</option>{codes.map((tax) => <option key={tax.id} value={tax.id}>{tax.code} · {locale === "en" ? tax.nameEn : tax.nameFr}</option>)}</select></label>
       <label className="grid gap-1 text-sm">{locale === "en" ? "Source" : "Source"} *<select name="sourceType" className="h-10 rounded-lg border border-dtsc-border bg-dtsc-surface px-2"><option value="SALES_INVOICE">{locale === "en" ? "Customer invoices" : "Factures clients"}</option><option value="SUPPLIER_INVOICE">{locale === "en" ? "Supplier invoices" : "Factures fournisseurs"}</option></select></label>

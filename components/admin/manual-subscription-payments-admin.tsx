@@ -207,7 +207,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
         {dataset.requests.map((item) => <BusinessListItem
           key={item.id}
           className={item.id === focusId ? "rounded-xl bg-cyan-500/5 ring-1 ring-cyan-500/40" : undefined}
-          leading={<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700">{item.scope === "PERSONAL" ? <UserRound className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}</span>}
+          leading={<span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300">{item.scope === "PERSONAL" ? <UserRound className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}</span>}
           title={beneficiaryName(item)}
           status={<div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <StatusBadge>{item.scope === "PERSONAL" ? (english ? "PERSONAL" : "PERSONNEL") : (english ? "BUSINESS" : "ENTREPRISE")}</StatusBadge>
@@ -255,7 +255,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           </BusinessDetailSection>
           {canValidate(selectedRequest) ? <div className="sticky bottom-0 grid min-w-0 grid-cols-2 gap-2 border-t border-dtsc-border bg-dtsc-surface/95 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
             <Button type="button" disabled={busy} className="w-full min-w-0 justify-center" onClick={() => setDecision({ request: selectedRequest, action: "APPROVE" })}><CheckCircle2 className="h-4 w-4 shrink-0" />{english ? "Approve" : "Valider"}</Button>
-            <Button type="button" disabled={busy} variant="outline" className="w-full min-w-0 justify-center text-red-700" onClick={() => setDecision({ request: selectedRequest, action: "REJECT" })}><XCircle className="h-4 w-4 shrink-0" />{english ? "Reject" : "Refuser"}</Button>
+            <Button type="button" disabled={busy} variant="outline" className="w-full min-w-0 justify-center text-red-700 dark:text-red-300" onClick={() => setDecision({ request: selectedRequest, action: "REJECT" })}><XCircle className="h-4 w-4 shrink-0" />{english ? "Reject" : "Refuser"}</Button>
           </div> : null}
         </BusinessDetail> : null}
       </FullscreenEntityDetail>
@@ -289,7 +289,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
                 {validAccounts(decision.request).map((account) => <option key={account.id} value={account.id}>{account.name} · {account.accountType} · {account.currency}</option>)}
               </select>
             </FormField>
-            {!validAccounts(decision.request).length ? <p role="alert" className="text-sm text-amber-700">{english ? "No matching account: ask HR & CFO to configure a real one before approval." : "Aucun compte réel compatible : configurez-le dans RH & CFO avant validation."}</p> : null}
+            {!validAccounts(decision.request).length ? <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">{english ? "No matching account: ask HR & CFO to configure a real one before approval." : "Aucun compte réel compatible : configurez-le dans RH & CFO avant validation."}</p> : null}
             <label className="flex items-start gap-2 text-xs text-dtsc-muted"><input type="checkbox" name="fundsVerified" required className="mt-1" /><span>{english ? "I verified the external payment evidence and confirmed that funds arrived in the selected account." : "J’ai vérifié la preuve externe du versement et constaté que les fonds sont réellement arrivés sur le compte choisi."}</span></label>
           </> : null}
           <FormField label={tr("Commentaire de validation")} hint={tr("Le refus doit être motivé pour l’audit.")}><Input name="validationComment" maxLength={500} required={decision.action === "REJECT"} /></FormField>

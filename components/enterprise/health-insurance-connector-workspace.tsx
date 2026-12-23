@@ -80,7 +80,7 @@ export function HealthInsuranceConnectorWorkspace({ organizationId, initialEnvir
 
       <section className="flex flex-wrap gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="rounded-xl bg-cyan-500/10 p-3 text-cyan-600"><ShieldCheck className="h-6 w-6" aria-hidden="true"/></div>
+          <div className="rounded-xl bg-cyan-500/10 p-3 text-cyan-700 dark:text-cyan-300"><ShieldCheck className="h-6 w-6" aria-hidden="true"/></div>
           <div className="min-w-0">
             <h2 className="font-black text-dtsc-ink">MSO / HIRMS <span className="ml-1 rounded-full border border-amber-500/40 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">{environment}</span></h2>
             <p className="text-xs text-dtsc-muted">{tx("Adaptateur HSL · Vérification des adhérents · Phase pilote", "HSL adapter · Member verification · Pilot phase")}</p>

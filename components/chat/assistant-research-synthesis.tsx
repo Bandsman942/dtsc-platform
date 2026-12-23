@@ -33,7 +33,7 @@ export function AssistantResearchSynthesis({report,run,scope,messageId,locale,di
     <summary className="cursor-pointer font-semibold">{t("synthesisTitle")}</summary>
     <p className="text-xs text-dtsc-muted">{t("synthesisHelp")}</p>
     <Button type="button" variant="outline" disabled={disabled||busy} onClick={()=>void generate()}>{t(busy?"researchRunning":"synthesisGenerate")}</Button>
-    {error?<p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{error}</p>:null}
+    {error?<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{error}</p>:null}
     {text?<><div className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-dtsc-border p-2 text-sm">{text}</div><Button type="button" variant="outline" disabled={disabled||busy||added||!full||full.length>remaining} onClick={()=>{if(full){onAppend(full);setAdded(true);toastSuccess(t("researchAdded"));}}}>{t(added?"researchAdded":"synthesisAppend")}</Button>{full&&full.length>remaining?<p className="text-xs text-dtsc-muted">{t("researchLimit")}</p>:null}</>:null}
   </details>;
 }

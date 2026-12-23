@@ -668,7 +668,7 @@ export function RetailDailyCloseWorkspace({
                   <a href={stockReportUrl("csv")} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-3 text-sm font-bold text-dtsc-ink"><Download className="h-4 w-4" />CSV</a>
                 </> : null}
               </div>
-              {siteFilter === "ALL" ? <p className="mt-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">{locale === "fr" ? "Sélectionnez une boutique dans « Boutique de travail » pour calculer un rapport selon son fuseau horaire." : "Select a specific store above for a timezone-accurate report."}</p> : null}
+              {siteFilter === "ALL" ? <p className="mt-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{locale === "fr" ? "Sélectionnez une boutique dans « Boutique de travail » pour calculer un rapport selon son fuseau horaire." : "Select a specific store above for a timezone-accurate report."}</p> : null}
               {stockReportLoading ? <p role="status" className="mt-3 text-sm text-dtsc-muted">{locale === "fr" ? "Calcul du rapport journalier…" : "Calculating daily report…"}</p> : null}
               {stockReportError ? <p role="alert" className="mt-3 rounded-lg bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{stockReportError}</p> : null}
               {stockReport ? <>

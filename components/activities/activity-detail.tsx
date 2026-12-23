@@ -179,7 +179,7 @@ export function ActivityDetail({
   return (
     <div className="min-w-0 space-y-5">
       {!discussionOnly && <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{formatEnumLabelForLocale(item.entityType,locale)} · {formatEnumLabelForLocale(item.status,locale)}</p>
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{formatEnumLabelForLocale(item.entityType,locale)} · {formatEnumLabelForLocale(item.status,locale)}</p>
         <h3 className="mt-2 break-words text-2xl font-black text-dtsc-ink">{item.title}</h3>
         <p className="mt-2 text-sm leading-6 text-dtsc-muted">{item.detail}</p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-dtsc-muted">
@@ -244,7 +244,7 @@ export function ActivityDetail({
             <Button type="button" onClick={() => void updateCollaboratorRequest("IN_PROGRESS")} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{translateActivities(locale,"activityForm.takeOwnership")}</Button>
             <Button type="button" onClick={() => void updateCollaboratorRequest("ANSWERED")} className="rounded-xl bg-cyan-500 text-dtsc-on-accent">{translateActivities(locale,"activityForm.markAsAnswered")}</Button>
             <Button type="button" onClick={() => void updateCollaboratorRequest("TREATED")} variant="outline" className="rounded-xl border-dtsc-border text-dtsc-blue">{translateActivities(locale,"activityForm.markAsHandled")}</Button>
-            <Button type="button" onClick={() => void updateCollaboratorRequest("REJECTED")} variant="outline" className="rounded-xl border-red-300 text-red-600">{translateActivities(locale,"activityForm.reject")}</Button>
+            <Button type="button" onClick={() => void updateCollaboratorRequest("REJECTED")} variant="outline" className="rounded-xl border-red-300 text-red-700 dark:text-red-300">{translateActivities(locale,"activityForm.reject")}</Button>
           </div>
         </section>
       ) : null}
@@ -302,7 +302,7 @@ function ActivityMentionText({ content, mentions }: { content: string; mentions:
 function CollaboratorRequestConversation({ item, response }: { item: ActivityItem; response: string }) {
   const locale = useAppLocale();
   const requestMessage = item.requestMessage || item.body || "";
-  return <div className="mt-5 space-y-3"><div className="border-l-2 border-dtsc-border pl-4"><p className="text-[11px] font-black uppercase tracking-[0.14em] text-dtsc-muted">{translateActivities(locale,"activityForm.requestFrom")} {item.requesterName || "collaborateur"} {translateActivities(locale,"activityForm.to")} {item.targetName || "destinataire"}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-dtsc-ink">{requestMessage}</p>{item.attachments?.length ? <AttachmentList attachments={item.attachments} className="mt-4" /> : null}</div>{response ? <div className="ml-0 border-l-2 border-cyan-400 pl-4 sm:ml-8"><p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700">{translateActivities(locale,"activityForm.replyFrom")} {item.targetName || "collaborateur destinataire"}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-dtsc-ink">{response}</p></div> : <p className="ml-0 border-l-2 border-dashed border-dtsc-border pl-4 text-xs font-bold text-dtsc-muted sm:ml-8">{translateActivities(locale,"activityForm.noReplyYet")}</p>}</div>;
+  return <div className="mt-5 space-y-3"><div className="border-l-2 border-dtsc-border pl-4"><p className="text-[11px] font-black uppercase tracking-[0.14em] text-dtsc-muted">{translateActivities(locale,"activityForm.requestFrom")} {item.requesterName || "collaborateur"} {translateActivities(locale,"activityForm.to")} {item.targetName || "destinataire"}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-dtsc-ink">{requestMessage}</p>{item.attachments?.length ? <AttachmentList attachments={item.attachments} className="mt-4" /> : null}</div>{response ? <div className="ml-0 border-l-2 border-cyan-400 pl-4 sm:ml-8"><p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{translateActivities(locale,"activityForm.replyFrom")} {item.targetName || "collaborateur destinataire"}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-dtsc-ink">{response}</p></div> : <p className="ml-0 border-l-2 border-dashed border-dtsc-border pl-4 text-xs font-bold text-dtsc-muted sm:ml-8">{translateActivities(locale,"activityForm.noReplyYet")}</p>}</div>;
 }
 
 function AttachmentList({ attachments, className = "" }: { attachments: ActivityAttachment[]; className?: string }) {

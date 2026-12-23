@@ -28,5 +28,5 @@ export function MeetingMinutesExportActions({ organizationId, meetingId, groupId
   return <div className="grid gap-1"><div className="flex flex-wrap gap-2">
     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void download("pdf")}><Download className="h-4 w-4"/>{enterpriseCoreT(locale,"meetings.export.pdf")}</Button>
     <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void download("docx")}><Download className="h-4 w-4"/>{enterpriseCoreT(locale,"meetings.export.docx")}</Button>
-  </div>{error?<p role="alert" className="text-xs text-red-600">{enterpriseCoreT(locale,"meetings.export.error")}</p>:null}</div>;
+  </div>{error?<p role="alert" className="text-xs text-red-700 dark:text-red-300">{enterpriseCoreT(locale,"meetings.export.error")}</p>:null}</div>;
 }

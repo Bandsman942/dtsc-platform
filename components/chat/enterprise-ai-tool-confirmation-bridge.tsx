@@ -129,7 +129,7 @@ export function EnterpriseAiToolConfirmationBridge() {
       data-enterprise-ai-tool-confirmation
     >
       <div className="flex items-start gap-3">
-        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-800 dark:text-amber-300">
           <ShieldCheck className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">

@@ -41,7 +41,7 @@ export function SupportAssistant({
       <div className="flex flex-wrap gap-2">
         {[false, true].map((reply) => (
           <Button key={String(reply)} variant="outline" type="button" disabled={busy} onClick={() => ask(reply)}>
-            <Sparkles className="text-violet-500" />
+            <Sparkles className="text-violet-700 dark:text-violet-300" />
             {reply ? (en ? "Suggest reply" : "Proposer une réponse") : en ? "Summarize" : "Résumer"}
           </Button>
         ))}

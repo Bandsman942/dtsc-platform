@@ -65,7 +65,7 @@ export function HeroImageCarousel({
       )}
       <div className="absolute bottom-5 left-5 right-5 z-20 min-w-0">
         <p className="text-xs font-black uppercase tracking-[0.2em] text-cyan-200">{eyebrow}</p>
-        <h2 className="mt-2 break-words text-2xl font-black">{label}</h2>
+        <h2 className="mt-2 break-words text-2xl font-black text-white">{label}</h2>
       </div>
       {slides.length > 1 && (
         <>

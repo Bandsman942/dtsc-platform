@@ -79,7 +79,7 @@ export function CriticalChangeSelect({ currentValue, endpoint, field, options }:
             {tr("Code de sécurité (si MFA activé)")}
             <Input value={code} onChange={e => setCode(e.target.value.slice(0, 30))} autoComplete="one-time-code" />
           </label>
-          {error ? <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p> : null}
+          {error ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" className="min-h-11" disabled={busy || !password}>
               <ShieldCheck className="mr-1 h-4 w-4" /> {tr("Confirmer")}

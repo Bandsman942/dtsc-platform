@@ -304,7 +304,7 @@ export function PublicPublicationsManager({
                   }} className="rounded-xl">
                     <Edit3 className="h-4 w-4" />
                   </Button>
-                  <Button type="button" variant="outline" disabled={!canDelete} onClick={() => setPendingDelete(publication)} className="rounded-xl text-red-400">
+                  <Button type="button" variant="outline" disabled={!canDelete} onClick={() => setPendingDelete(publication)} className="rounded-xl text-red-700 dark:text-red-300">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -438,7 +438,7 @@ export function PublicPublicationsManager({
                   <Button type="button" variant="outline" disabled={historyLoading} onClick={() => void loadVersionHistory(editing.id)}>
                     {historyLoading ? tr(versionCopy.loading) : tr(versionCopy.load)}
                   </Button>
-                  {historyError ? <p role="alert" className="mt-3 text-sm text-red-600">{historyError}</p> : null}
+                  {historyError ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{historyError}</p> : null}
                   {versionHistory ? (
                     versionHistory.length ? (
                       <ol className="mt-4 divide-y divide-dtsc-border">

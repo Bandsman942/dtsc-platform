@@ -676,7 +676,7 @@ export function AnnouncementWall({
     <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-3">
       {showComposer && <aside className="min-w-0">
         {canPost ? <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-sm">
-          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"><Megaphone className="size-5" /></span>
+          <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Megaphone className="size-5" /></span>
           <Button type="button" onClick={() => setComposerOpen(true)} className="min-h-11 min-w-0 flex-1 justify-start whitespace-normal rounded-xl bg-dtsc-page text-left text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink">
             <Pencil className="h-4 w-4 shrink-0 text-violet-500" />{t(composerTitle || composerContent.html ? "announcements.resumeComposer" : "announcements.createNew")}
           </Button>
@@ -709,8 +709,8 @@ export function AnnouncementWall({
                 />}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted">
                   <span>{composerTitle.length}/160 · {composerContent.text.length}/30 000</span>
-                  <span role="status" className={draftState === "saved" ? "text-emerald-600 dark:text-emerald-300" : draftState === "error" ? "text-amber-700 dark:text-amber-300" : "text-dtsc-muted"}>{t("announcements.autosave." + draftState)}</span>
-                  {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-600 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
+                  <span role="status" className={draftState === "saved" ? "text-emerald-700 dark:text-emerald-300" : draftState === "error" ? "text-amber-700 dark:text-amber-300" : "text-dtsc-muted"}>{t("announcements.autosave." + draftState)}</span>
+                  {composerContent.html.length > 180_000 || composerContent.text.length > 30_000 ? <span className="text-red-700 dark:text-red-300">{t("announcements.validationLimits")}</span> : null}
                 </div>
                 {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
                 <div data-responsive-actions className="flex flex-wrap gap-2">
@@ -771,7 +771,7 @@ export function AnnouncementWall({
                       {announcement.author.jobTitle && <p className="mt-1 text-xs font-bold text-dtsc-blue">{announcement.author.jobTitle}</p>}
                     </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">{announcement.pinnedAt && <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 font-semibold text-amber-800 dark:text-amber-300"><Pin className="size-3" />{t("announcements.pinnedLabel")}</span>}{announcement.scope && <span className="rounded-md bg-cyan-500/10 px-2 py-1 font-medium text-cyan-700 dark:text-cyan-300">{t("announcements.audience." + announcement.scope)}</span>}</div>
                   <h2 className="mt-2 break-words text-xl font-bold leading-tight text-dtsc-ink sm:text-2xl">{announcement.title}</h2>
                   <RichAnnouncementContent content={announcement.content} onHashtagClick={filterByHashtag} preview={showComposer && isPublished ? { detailHref: "/announcements/" + encodeURIComponent(announcement.id), readLabel: locale === "en" ? "See more" : "Voir plus", locale: locale === "en" ? "en" : "fr" } : undefined} />
                 </div>
@@ -911,7 +911,7 @@ export function AnnouncementWall({
       <Dialog open={Boolean(previewMode)} title={t("announcements.previewTitle")} onClose={() => setPreviewMode(null)} className="max-w-6xl">
         <div className={`mx-auto rounded-[2rem] border border-dtsc-border bg-dtsc-surface p-4 shadow-[0_24px_80px_rgba(0,43,91,0.16)] ${previewMode === "mobile" ? "max-w-sm" : "max-w-4xl"}`}>
           <div className="rounded-[1.5rem] border border-dtsc-border bg-dtsc-page p-4">
-            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-cyan-600">DTSC</p>
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">DTSC</p>
             <h2 className="mt-2 break-words text-2xl font-black text-dtsc-ink">{composerTitle || t("announcements.titlePlaceholder")}</h2>
             {composerContent.html ? (
               <RichAnnouncementContent content={composerContent.html} onHashtagClick={filterByHashtag} />
@@ -1181,7 +1181,7 @@ function AnnouncementComments({
                   <span className="mt-1 line-clamp-2 block">{parentComment.content}</span>
                 </button>
               )}
-              <p className={`mt-1 break-words text-sm text-dtsc-muted ${commentItem.deletedAt ? "italic opacity-70" : ""}`}>{commentItem.deletedAt ? "Commentaire supprimé" : commentItem.content}{commentItem.editedAt ? " · modifié" : ""}</p>{commentItem.reactions?.length ? <p className="mt-2 text-xs font-bold text-cyan-700">♥ {commentItem.reactions.length}</p> : null}
+              <p className={`mt-1 break-words text-sm text-dtsc-muted ${commentItem.deletedAt ? "italic opacity-70" : ""}`}>{commentItem.deletedAt ? "Commentaire supprimé" : commentItem.content}{commentItem.editedAt ? " · modifié" : ""}</p>{commentItem.reactions?.length ? <p className="mt-2 text-xs font-bold text-cyan-700 dark:text-cyan-300">♥ {commentItem.reactions.length}</p> : null}
             </div>
             <ActionMenu
               className="absolute right-2 top-2"

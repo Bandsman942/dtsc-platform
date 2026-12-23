@@ -518,13 +518,13 @@ export function RetailInvoiceFlowWorkbench({ organizationId, organizationName, l
               ? "Finance invoices use server-validated prices and VAT. Retail promotions and coupons are temporarily unavailable in this flow until their redemption ledger can be linked to Finance invoices without bypassing usage limits."
               : "Les factures Finance utilisent les prix et la TVA vérifiés par le serveur. Les promotions et coupons Retail restent indisponibles dans ce circuit tant que leur registre d’utilisation n’est pas relié aux factures Finance, sans contourner les limites."}
           </p>
-          {invoiceCurrencyError ? <p role="alert" className="text-xs font-semibold text-red-600">{invoiceCurrencyError}</p> : null}
+          {invoiceCurrencyError ? <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">{invoiceCurrencyError}</p> : null}
           {invoiceCurrency ? <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">{locale === "fr" ? "Devise de la facture définie dans Finance" : "Invoice currency from Finance"} : {invoiceCurrency}. {locale === "fr" ? "Les articles en devises différentes sont convertis au taux enregistré." : "Foreign-currency items use registered Finance rates."}</p> : null}
           {pricingLoading ? <p role="status" className="text-xs text-dtsc-muted">{locale === "fr" ? "Calcul des prix et taxes…" : "Calculating prices and taxes…"}</p> : null}
           {!validQuantities ? <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">{quantityError}</p> : null}
           {pricingError ? <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">{pricingError}</p> : null}
           <div className="flex items-center justify-between gap-2 border-t border-dtsc-border pt-3"><span className="text-sm font-black text-dtsc-ink">{copy.total}</span><strong className="text-lg text-dtsc-blue">{money(pricing?.grandTotal || "0", currencyCode, locale)}</strong></div>
-          {directOptions?.settings.directCheckoutEnabled && !directOptions.directAllowed ? <p role="note" className="rounded-lg bg-amber-500/10 p-3 text-xs leading-5 text-amber-700 dark:text-amber-200">{copy.directDenied}</p> : null}
+          {directOptions?.settings.directCheckoutEnabled && !directOptions.directAllowed ? <p role="note" className="rounded-lg bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-200">{copy.directDenied}</p> : null}
           {directCash ? <div className="min-w-0 space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3" data-retail-direct-cash>
             <h4 className="text-sm font-black text-emerald-700 dark:text-emerald-300">{copy.directCash}</h4>
             <p className="text-xs leading-5 text-dtsc-muted">{copy.directIntro}</p>

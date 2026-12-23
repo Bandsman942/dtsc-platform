@@ -89,7 +89,7 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
         <h4 className="text-base font-bold text-dtsc-ink">{t("Offres commerciales IA", "Commercial AI offers")}</h4>
         <p className="mt-1 text-xs text-dtsc-muted">{t("Les valeurs proviennent exclusivement des offres actives de facturation, sans duplication de prix ou quotas.", "Values are read from active BillingPlan offers, with no duplicate prices or quotas.")}</p>
         {data.commercialOffers === null
-          ? <p className="mt-3 text-sm text-amber-600">{t("Offres indisponibles : données non vérifiées.", "Offers unavailable: data not verified.")}</p>
+          ? <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">{t("Offres indisponibles : données non vérifiées.", "Offers unavailable: data not verified.")}</p>
           : data.commercialOffers.length === 0
             ? <p className="mt-3 text-sm text-dtsc-muted">{t("Aucune offre active.", "No active offer.")}</p>
             : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[32rem] text-left text-xs sm:text-sm"><thead className="text-dtsc-muted"><tr className="border-b border-dtsc-border"><th className="py-2">{t("Offre", "Offer")}</th><th>{t("Audience", "Audience")}</th><th>{t("Messages/jour", "Messages/day")}</th><th>{t("Tokens/jour", "Tokens/day")}</th></tr></thead><tbody>{data.commercialOffers.map((p, i) => <tr key={i} className="border-b border-dtsc-border/60"><th scope="row" className="py-3 text-dtsc-ink">{p.name}</th><td>{p.audience}</td><td>{number(p.dailyMessageLimit)}</td><td>{number(p.dailyTokenLimit)}</td></tr>)}</tbody></table></div>}

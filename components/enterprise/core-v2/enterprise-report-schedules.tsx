@@ -203,7 +203,7 @@ export function EnterpriseReportSchedules({ organizationId, canManage, locale, c
           <h3 className="font-black text-dtsc-ink">{t("reports.schedule.delivery")}</h3>
           <p className="text-sm text-dtsc-muted">{t("reports.schedule.archiveAlways")}</p>
           <label className="flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={emailEnabled} disabled={!emailConfigured} onChange={(event) => setEmailEnabled(event.target.checked)} />{t("reports.schedule.email")}</label>
-          {!emailConfigured ? <p className="text-xs text-amber-600 dark:text-amber-300">{t("reports.schedule.emailUnavailable")}</p> : null}
+          {!emailConfigured ? <p className="text-xs text-amber-700 dark:text-amber-300">{t("reports.schedule.emailUnavailable")}</p> : null}
           {emailEnabled ? <Field label={t("reports.schedule.recipients")}><textarea name="recipientEmails" required className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" placeholder={t("reports.schedule.recipientsPlaceholder")} /></Field> : null}
         </section>
         <Button type="submit" disabled={busy}><CalendarClock className="h-4 w-4" />{t("reports.schedule.create")}</Button>

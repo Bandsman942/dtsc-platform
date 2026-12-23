@@ -295,7 +295,7 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
         <Button onClick={() => { setForm(emptyForm(dataset)); setFormOpen(true); }} className="w-full bg-[#002b5b] text-white sm:w-auto"><Plus />Nouvelle ordonnance</Button>
       </div>
       <div className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2">
-        {TABS.map(([code, title]) => <button key={code} type="button" onClick={() => code === "new" ? setFormOpen(true) : setTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
+        {TABS.map(([code, title]) => <button key={code} type="button" onClick={() => code === "new" ? setFormOpen(true) : setTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
       </div>
       {tab === "dashboard" ? <Metrics metrics={dataset?.metrics || {}} /> : tab === "lines" ? (
         <Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid>
@@ -379,13 +379,13 @@ function PrescriptionForm({ open, close, form, setForm, dataset, save, saving }:
 }
 
 function Empty() { return <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucune ordonnance n&apos;a encore été enregistrée. Ajoutez une ordonnance pour suivre sa validation, sa dispensation et son lien avec les ventes.</p>; }
-function Section({ title, children }: { title: string; children: ReactNode }) { return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-dtsc-border p-3"><h4 className="font-black text-emerald-600">{title}</h4>{children}</section>; }
+function Section({ title, children }: { title: string; children: ReactNode }) { return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-dtsc-border p-3"><h4 className="font-black text-emerald-700 dark:text-emerald-300">{title}</h4>{children}</section>; }
 function Fields({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>; }
 function Grid({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>; }
 function Card({ title, text }: { title: string; text: string }) { return <article className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4"><p className="truncate font-black text-dtsc-ink">{title}</p><p className="mt-1 break-words text-sm text-dtsc-muted">{text}</p></article>; }
 function Help({ text }: { text?: string }) { return text ? <span title={text} aria-label={text} className="inline-flex"><CircleHelp className="h-3.5 w-3.5" /></span> : null; }
 function Field({ name, labelText, children }: { name: string; labelText: string; children: ReactNode }) { return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-xs font-black uppercase text-dtsc-muted">{labelText}<Help text={HELP[name] || `Renseignez ${labelText.toLocaleLowerCase("fr")} pour compléter le suivi de l'ordonnance.`} /></span>{children}</label>; }
 function Choice({ name, labelText, value, setValue, options }: { name: string; labelText: string; value: string; setValue: (value: string) => void; options: string[][] }) { return <Field name={name} labelText={labelText}><select value={value} onChange={(event) => setValue(event.target.value)} className="h-11 w-full min-w-0 truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner...</option>{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select></Field>; }
-function Badge({ value }: { value: string }) { return <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700">{label(value)}</span>; }
+function Badge({ value }: { value: string }) { return <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">{label(value)}</span>; }
 function label(value: string) { return LABELS[value] || value.replaceAll("_", " ").toLocaleLowerCase("fr"); }
 function date(value: string) { return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)); }

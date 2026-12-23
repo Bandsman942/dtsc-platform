@@ -526,7 +526,7 @@ export function CollaboratorsWorkspace({
       <aside className={cn("h-full min-h-0 min-w-0 flex-col overflow-hidden border-r border-dtsc-border bg-dtsc-surface px-3 py-3 sm:px-4", activeGroup && !mobileGroupListOpen ? "hidden xl:flex" : "flex")}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-600">Mes collaborateurs</p>
+            <p className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Mes collaborateurs</p>
             <h2 className="truncate text-lg font-black text-dtsc-ink">Groupes</h2>
           </div>
           <Button type="button" size="icon" onClick={() => setGroupDialog("create")} className="h-10 w-10 rounded-full bg-[#002b5b] text-white" aria-label="Créer un groupe">
@@ -933,7 +933,7 @@ export function CollaboratorsWorkspace({
         {mentionedProfile && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-              <p className="text-[0.7rem] font-black uppercase tracking-[0.14em] text-cyan-600">Mention</p>
+              <p className="text-[0.7rem] font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">Mention</p>
               <h3 className="mt-2 text-2xl font-black text-dtsc-ink">{mentionedProfile.name}</h3>
               {mentionedProfile.jobTitle && <p className="mt-1 text-sm font-bold text-dtsc-muted">{mentionedProfile.jobTitle}</p>}
               {mentionedProfile.email && <p className="mt-1 text-sm text-dtsc-muted">{mentionedProfile.email}</p>}
@@ -1342,7 +1342,7 @@ function GroupDetailsDialog({
                   <div className="min-w-0">
                     <p className="truncate font-black text-dtsc-ink">{member.user.name}</p>
                     <p className="truncate text-xs text-dtsc-muted">{member.user.jobTitle || member.user.email}</p>
-                    <p className={cn("mt-1 flex items-center gap-1 text-[0.68rem] font-black", online ? "text-emerald-600" : "text-red-500")}>
+                    <p className={cn("mt-1 flex items-center gap-1 text-[0.68rem] font-black", online ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300")}>
                       <span className={cn("h-2 w-2 rounded-full", online ? "bg-emerald-500" : "bg-red-500")} />
                       {online ? "En ligne" : "Hors ligne"}
                     </p>
@@ -2356,7 +2356,7 @@ function MentionText({
             <button
               type="button"
               onClick={() => setOpenUserId((current) => current === user.id ? null : user.id)}
-              className="font-black text-cyan-600 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+              className="font-black text-cyan-700 dark:text-cyan-300 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-300"
             >
               @{user.name}
             </button>

@@ -20,7 +20,7 @@ const visuals: Record<DashboardDomain, { Icon: LucideIcon; color: string }> = {
   people: { Icon: Users, color: "border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300" },
   stock: { Icon: Box, color: "border-orange-500 bg-orange-500/10 text-orange-700 dark:text-orange-300" },
   projects: { Icon: FolderKanban, color: "border-cyan-500 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" },
-  commerce: { Icon: ShoppingBag, color: "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+  commerce: { Icon: ShoppingBag, color: "border-amber-500 bg-amber-500/10 text-amber-800 dark:text-amber-300" },
   health: { Icon: Activity, color: "border-teal-500 bg-teal-500/10 text-teal-700 dark:text-teal-300" },
 };
 

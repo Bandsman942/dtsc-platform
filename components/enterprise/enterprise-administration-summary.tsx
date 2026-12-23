@@ -94,10 +94,10 @@ export function EnterpriseAdministrationSummary({
 
       <nav className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label={locale === "en" ? "Administrative priorities" : "Priorités administratives"}>
         {[
-          { href: "/enterprise-admin?section=members", label: locale === "en" ? "Pending invitations" : "Invitations en attente", count: dashboard.pendingInvitationsCount, tone: "text-cyan-600" },
-          { href: "/enterprise-admin?section=pending", label: locale === "en" ? "Pending approvals" : "Validations à traiter", count: dashboard.pendingValidationsCount, tone: "text-amber-600" },
-          { href: "/enterprise-admin?section=audit", label: locale === "en" ? "Security warnings" : "Alertes de sécurité", count: dashboard.securityIncidentsCount, tone: dashboard.securityIncidentsCount ? "text-red-600" : "text-emerald-600" },
-          { href: "/enterprise-modules/REPORTS", label: locale === "en" ? "Published reports" : "Rapports publiés", count: dashboard.publishedReportsCount, tone: "text-violet-600" },
+          { href: "/enterprise-admin?section=members", label: locale === "en" ? "Pending invitations" : "Invitations en attente", count: dashboard.pendingInvitationsCount, tone: "text-cyan-700 dark:text-cyan-300" },
+          { href: "/enterprise-admin?section=pending", label: locale === "en" ? "Pending approvals" : "Validations à traiter", count: dashboard.pendingValidationsCount, tone: "text-amber-700 dark:text-amber-300" },
+          { href: "/enterprise-admin?section=audit", label: locale === "en" ? "Security warnings" : "Alertes de sécurité", count: dashboard.securityIncidentsCount, tone: dashboard.securityIncidentsCount ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300" },
+          { href: "/enterprise-modules/REPORTS", label: locale === "en" ? "Published reports" : "Rapports publiés", count: dashboard.publishedReportsCount, tone: "text-violet-600 dark:text-violet-300" },
         ].map((item) => <Link key={item.href} href={item.href} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 transition-colors hover:border-cyan-500/50 hover:bg-dtsc-page focus-visible:ring-2 focus-visible:ring-cyan-500"><span className="text-xs font-bold text-dtsc-ink">{item.label}</span><span className="flex items-center gap-1"><span className={`font-black tabular-nums ${item.tone}`}>{item.count}</span><ChevronRight className="h-4 w-4 text-dtsc-muted" /></span></Link>)}
       </nav>
 

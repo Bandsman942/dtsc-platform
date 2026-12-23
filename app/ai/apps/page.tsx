@@ -55,7 +55,7 @@ export default async function ConnectedAiAppsPage() {
               {en ? "Back to AI" : "Retour à l’IA"}
             </Link>
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600"><PlugZap className="h-5 w-5" /></span>
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><PlugZap className="h-5 w-5" /></span>
               <div>
                 <h1 className="text-2xl font-black tracking-tight text-dtsc-ink sm:text-3xl">{en ? "Connected applications" : "Applications connectées"}</h1>
                 <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">
@@ -119,7 +119,7 @@ export default async function ConnectedAiAppsPage() {
                     <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-page text-dtsc-ink"><AppIcon code={app.code} /></span>
                     <div className="min-w-0"><h2 className="truncate text-base font-black text-dtsc-ink">{app.name}</h2><p className="text-xs font-bold text-dtsc-muted">{category}</p></div>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[0.68rem] font-black ${connected ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : reauthorizationRequired ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : ready ? "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" : organizationRequired ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : setupRequired ? "bg-blue-500/10 text-blue-700 dark:text-blue-200" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}>
+                  <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[0.68rem] font-black ${connected ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : reauthorizationRequired ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : ready ? "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" : organizationRequired ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : setupRequired ? "bg-blue-500/10 text-blue-700 dark:text-blue-200" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>
                     {connected ? <CheckCircle2 className="h-3.5 w-3.5" /> : reauthorizationRequired ? <RefreshCw className="h-3.5 w-3.5" /> : ready ? <Link2 className="h-3.5 w-3.5" /> : setupRequired ? <LockKeyhole className="h-3.5 w-3.5" /> : <CircleOff className="h-3.5 w-3.5" />}
                     {connected ? (en ? "Connected" : "Connecté") : reauthorizationRequired ? (en ? "Authorization update" : "Autorisation à renouveler") : ready ? (en ? "Ready" : "Prêt") : organizationRequired ? (en ? "Organization required" : "Organisation requise") : setupRequired ? (en ? "DTSC setup" : "Configuration DTSC") : certified ? (en ? "DTSC certified" : "Certifié DTSC") : (en ? "Not enabled" : "Non activé")}
                   </span>

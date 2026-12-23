@@ -121,7 +121,7 @@ export function WorkflowPublishReview({ organizationId, definitionId, versionId,
           <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
             <div className="flex min-w-0 flex-wrap items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-black uppercase tracking-[0.12em] text-cyan-600">{review.definition.code} · v{review.version.versionNumber}</p>
+                <p className="text-xs font-black uppercase tracking-[0.12em] text-cyan-700 dark:text-cyan-300">{review.definition.code} · v{review.version.versionNumber}</p>
                 <h3 className="mt-1 break-words text-lg font-black text-dtsc-ink">{review.definition.name}</h3>
                 <p className="mt-1 text-sm text-dtsc-muted">{triggerLabel(review.definition.triggerType, en)} · {entityLabel(review.definition.triggerEntityType, en)}{review.definition.triggerEventType ? ` · ${review.definition.triggerEventType}` : ""}</p>
               </div>

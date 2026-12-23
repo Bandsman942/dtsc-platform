@@ -1,3 +1,5 @@
+> **Contraste des textes · #1324** — `scripts/qa-text-contrast-1324.mjs` lit les classes de texte colorées et leur fond, puis refuse une teinte sous 4,5. Les icônes et les fonds pleins sont exclus.
+
 > **Couleurs DTSC · #1322** — Une couleur utilisée dans une classe doit être déclarée dans `@theme inline` (`app/globals.css`). `scripts/qa-design-tokens-1322.mjs` refuse un nom inconnu, un texte blanc sur `bg-dtsc-blue` et, dans `components/admin`, une pastille, un état vide ou un contrôle hors des composants communs.
 
 > **Administration DTSC · #1320** — [Libellés, anglais, comptes sur mobile et historique des surfaces](ADMINISTRATION_DTSC_2.md). `useConsoleCopy` (client) et `consoleCopy` (serveur) lisent `locales/console-admin-copy.en.json`. `useSurfaceHistory` garde une entrée d’historique par surface plein écran.

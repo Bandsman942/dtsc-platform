@@ -552,7 +552,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                       <p className="font-bold">{en ? "Full message to send:" : "Message intégral à envoyer :"}</p>
                       <p className="whitespace-pre-wrap break-words rounded-xl border border-dtsc-border bg-dtsc-surface p-2" aria-label={en ? "Full text to approve" : "Texte intégral à valider"}>{confirmation.preview.message}</p>
                     </div>
-                  ) : <p className="mt-2 text-xs text-rose-600" role="alert">{en ? "This action has no complete, verifiable preview. Approval is disabled; reject it and submit a new request." : "Cette action ne possède pas d’aperçu complet vérifiable. La validation est désactivée ; refusez l’action et reformulez votre demande."}</p>}
+                  ) : <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">{en ? "This action has no complete, verifiable preview. Approval is disabled; reject it and submit a new request." : "Cette action ne possède pas d’aperçu complet vérifiable. La validation est désactivée ; refusez l’action et reformulez votre demande."}</p>}
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">

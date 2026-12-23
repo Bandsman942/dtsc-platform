@@ -148,13 +148,13 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
     {(data.capabilities.canReject || data.capabilities.canRequestCorrection) ? <label className="grid gap-1 text-sm font-semibold text-dtsc-ink">
       <span>{enterpriseCoreT(locale, "approvals.coordination.decision.or.correction.reason")}</span>
       <textarea value={reason} onChange={(event) => { setReason(event.target.value); if (reasonError) setReasonError(""); }} maxLength={3000} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? "approval-reason-error" : undefined} className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" />
-      {reasonError ? <span id="approval-reason-error" className="text-xs text-red-700" role="alert">{reasonError}</span> : null}
+      {reasonError ? <span id="approval-reason-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{reasonError}</span> : null}
     </label> : null}
     <div className="flex min-w-0 flex-wrap gap-2">
       {data.capabilities.canCancel ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("CANCEL")}>{approvalSnapshotFieldLabel(locale, "cancelAllocation")}</Button> : null}
       {data.capabilities.canApprove && canFinalDecision ? <Button type="button" disabled={submitting} onClick={() => void act("APPROVE")} className="bg-emerald-600 text-white"><CheckCircle2 className="h-4 w-4" />{enterpriseCoreT(locale, "approval.decision.APPROVE")}</Button> : null}
       {data.capabilities.canRequestCorrection ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REQUEST_CORRECTION")}><RefreshCcw className="h-4 w-4" />{enterpriseCoreT(locale, "approval.action.REQUEST_CORRECTION")}</Button> : null}
-      {data.capabilities.canReject && canFinalDecision ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REJECT")} className="text-red-700"><XCircle className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.reject")}</Button> : null}
+      {data.capabilities.canReject && canFinalDecision ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REJECT")} className="text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.reject")}</Button> : null}
       {data.capabilities.canResubmit ? <Button type="button" disabled={submitting} onClick={() => void act("RESUBMIT")} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Send className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.resubmit.correction")}</Button> : null}
     </div>
 

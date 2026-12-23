@@ -100,7 +100,7 @@ export function UnifiedWorkCalendarPanel({ initialEvents, initialMonth, locale =
     <section className="min-w-0 border-t border-dtsc-border pt-4" aria-labelledby="unified-work-calendar-title">
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{translateSharedWork(locale, "calendar.authorizedSources")}</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{translateSharedWork(locale, "calendar.authorizedSources")}</p>
           <h2 id="unified-work-calendar-title" className="mt-1 break-words text-xl font-semibold text-dtsc-ink">{translateSharedWork(locale, "calendar.unifiedAgenda")}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
             {translateSharedWork(locale, "calendar.unifiedDescription")}
@@ -137,7 +137,7 @@ export function UnifiedWorkCalendarPanel({ initialEvents, initialMonth, locale =
       <div className="mt-2 grid min-w-0 gap-3">
         {events.length ? events.map((event) => (
           <article key={event.id} className="grid min-w-0 gap-3 border-b border-dtsc-border py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cyan-400/10 text-cyan-700"><CalendarDays className="h-5 w-5" /></div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cyan-400/10 text-cyan-700 dark:text-cyan-300"><CalendarDays className="h-5 w-5" /></div>
             <div className="min-w-0">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h3 className="min-w-0 break-words font-black text-dtsc-ink">{event.title}</h3>

@@ -434,7 +434,7 @@ function PatientCard({
         <Badge text={sexOptions[patient.sex] || patient.sex} />
       </div>
       <button type="button" onClick={() => void openDetail(patient)} className="mt-3 block min-w-0 text-left">
-        <p className="text-xs font-black uppercase text-cyan-600">{patient.patientNumber}</p>
+        <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{patient.patientNumber}</p>
         <h4 className="mt-1 break-words font-black text-dtsc-ink">{patient.fullName}</h4>
         <p className="mt-1 text-sm text-dtsc-muted">{patient.phonePrimary} · {patientAge(patient.birthDate, t)}</p>
         <p className="mt-2 text-xs font-bold text-dtsc-muted">
@@ -650,7 +650,7 @@ function PatientDetail({
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {related.map((item) => (
             <article key={item.id} className="rounded-xl bg-dtsc-page p-3">
-              <p className="text-xs font-black uppercase text-cyan-600">{moduleLabel(item.moduleCode)} · {healthClinicalStatusLabel(locale, item.status)}</p>
+              <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{moduleLabel(item.moduleCode)} · {healthClinicalStatusLabel(locale, item.status)}</p>
               <p className="mt-1 font-bold">{item.title}</p>
               <p className="mt-1 text-xs text-dtsc-muted">{date(item.updatedAt)}</p>
             </article>
@@ -664,7 +664,7 @@ function PatientDetail({
         <div className="mt-3 grid gap-2">
           {patient.events?.map((event) => (
             <article key={event.id} className="rounded-xl bg-dtsc-page p-3">
-              <p className="text-xs font-black uppercase text-cyan-600">{event.eventType} · {event.actor.name}</p>
+              <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{event.eventType} · {event.actor.name}</p>
               <p className="mt-1 text-sm">{event.summary}</p>
               <p className="mt-1 text-xs text-dtsc-muted">{date(event.createdAt)}</p>
             </article>
@@ -707,7 +707,7 @@ function Area({ value, set, required }: { value: string; set: (value: string) =>
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4"><h4 className="font-black text-cyan-600">{title}</h4>{children}</section>;
+  return <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4"><h4 className="font-black text-cyan-700 dark:text-cyan-300">{title}</h4>{children}</section>;
 }
 
 function Grid({ children }: { children: ReactNode }) {
@@ -731,7 +731,7 @@ function Info({ title, rows, notProvided }: { title: string; rows: Array<[string
 }
 
 function Badge({ text }: { text: string }) {
-  return <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700">{text}</span>;
+  return <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{text}</span>;
 }
 
 function patientAge(value: string | null, t: Translator) {

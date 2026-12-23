@@ -160,15 +160,15 @@ export function EnterpriseActivitiesDashboard({ organization }: { organization: 
   return (
     <>
       <section className="dtsc-panel min-w-0 p-5 sm:p-6">
-        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-600">Activités entreprise</p>
+        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Activités entreprise</p>
         <h1 className="mt-2 break-words text-3xl font-black tracking-tight text-dtsc-ink sm:text-4xl">Activités {organization.name}</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-dtsc-muted">
           Soumettez des demandes, rapports ou signalements liés à votre entreprise sans accéder aux sections sensibles d&apos;administration.
         </p>
       </section>
       <section className="dtsc-panel min-w-0 p-4 sm:p-5">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Périmètre actif</p>
-        <span className="mt-3 inline-flex max-w-full rounded-full bg-cyan-400/14 px-3 py-1 text-xs font-black text-cyan-600">
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Périmètre actif</p>
+        <span className="mt-3 inline-flex max-w-full rounded-full bg-cyan-400/14 px-3 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">
           <span className="truncate">{organization.businessSector?.labelFr || organization.sector || "Socle commun"}</span>
         </span>
       </section>
@@ -270,9 +270,9 @@ export function EnterpriseWorkflowsPanel({ workflows }: { workflows: EnterpriseA
         {workflows.map((workflow) => (
           <article key={workflow.id} className="dtsc-glass-list-item min-w-0 rounded-2xl p-4">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-400/14 text-cyan-600"><FileText className="h-4 w-4" /></span>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-400/14 text-cyan-700 dark:text-cyan-300"><FileText className="h-4 w-4" /></span>
               <div className="min-w-0">
-                <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{workflow.workflowCode}</p>
+                <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{workflow.workflowCode}</p>
                 <h3 className="mt-1 break-words font-black text-dtsc-ink">{english ? workflow.labelEn : workflow.labelFr}</h3>
                 <p className="mt-1 break-words text-sm text-dtsc-muted">{workflow.descriptionFr || (english ? "Authorized workflow in your organization." : "Workflow autorisé dans votre entreprise.")}</p>
                 {workflow.triggerEntityType === "EnterpriseRequest" && workflow.triggerEventType === "ENTERPRISE_REQUEST_SUBMITTED" ? (
@@ -331,7 +331,7 @@ export function EnterpriseRequestsPanel({ organizationId, organizationName, focu
         placeholder={english ? "Search an activity…" : "Rechercher une activité..."}
         onPageChange={(next) => { setPage(next); setFocusOnly(false); }} />
       {collection.loading ? <p className="py-4 text-center text-sm text-dtsc-muted">{translateActivities(locale, "enterpriseRequestsLoading")}</p> : null}
-      {collection.error ? <p role="alert" className="py-3 text-sm text-rose-600">{translateActivities(locale, "enterpriseRequestsLoadFailed")}</p> : null}
+      {collection.error ? <p role="alert" className="py-3 text-sm text-rose-700 dark:text-rose-300">{translateActivities(locale, "enterpriseRequestsLoadFailed")}</p> : null}
       <div className="mt-3 grid min-w-0 gap-3">
         {collection.items.map((request) => {
           const canonical = request.workflowLink;
@@ -340,7 +340,7 @@ export function EnterpriseRequestsPanel({ organizationId, organizationName, focu
             <article key={request.id} id={`activity-${request.id}`} className={`dtsc-glass-list-item min-w-0 rounded-2xl p-4 ${request.id === focusActivityId ? "ring-2 ring-cyan-400" : ""}`}>
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{(english ? request.block?.labelEn : request.block?.labelFr) || request.blockCode}</p>
+                  <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{(english ? request.block?.labelEn : request.block?.labelFr) || request.blockCode}</p>
                   <h3 className="mt-1 break-words font-black text-dtsc-ink">{request.title}</h3>
                   <p className="mt-1 line-clamp-2 break-words text-sm text-dtsc-muted">{request.description}</p>
                 </div>
@@ -404,7 +404,7 @@ export function EnterpriseHealthcareActivitiesPanel({ sectorRecords }: { sectorR
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {healthMetrics.map((metric) => (
           <article key={metric.label} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{metric.label}</p>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{metric.label}</p>
             <p className="mt-2 text-2xl font-black text-dtsc-ink">{metric.value}</p>
           </article>
         ))}
@@ -426,7 +426,7 @@ export function EnterprisePharmacyActivitiesPanel({ sectorRecords }: { sectorRec
     ["Ventes", sectorRecords.filter((record) => record.moduleCode === "SALES_DISPENSATION").length],
     ["Alertes ouvertes", sectorRecords.filter((record) => record.moduleCode === "ALERTS_EXPIRY_LOW_STOCK" && !["RESOLVED", "CLOSED"].includes(record.status)).length],
   ];
-  return <AccordionItem title="Repères pharmacie"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value]) => <article key={label} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4"><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-600">{label}</p><p className="mt-2 text-2xl font-black text-dtsc-ink">{value}</p></article>)}</div></AccordionItem>;
+  return <AccordionItem title="Repères pharmacie"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{metrics.map(([label, value]) => <article key={label} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4"><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">{label}</p><p className="mt-2 text-2xl font-black text-dtsc-ink">{value}</p></article>)}</div></AccordionItem>;
 }
 
 export function EnterpriseActivityFormDialog({

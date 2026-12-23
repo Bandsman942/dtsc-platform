@@ -81,8 +81,8 @@ export function TaxCatalogPanel({ organizationId, locale, canCreate, onAdopted }
           </div>
           <p className="mt-2 text-sm text-dtsc-muted">{locale === "en" ? template.guidanceEn : template.guidanceFr}</p>
           <div className="mt-3 flex flex-wrap items-center gap-3" data-responsive-actions>
-            <a href={template.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-sky-400 underline underline-offset-4">{locale === "en" ? "Official source" : "Source officielle"}</a>
-            {adopted ? <span className="inline-flex items-center gap-1 text-sm font-bold text-emerald-400"><CheckCircle2 className="h-4 w-4" />{locale === "en" ? "Already configured" : "Déjà configurée"}</span> :
+            <a href={template.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-sky-700 dark:text-sky-300 underline underline-offset-4">{locale === "en" ? "Official source" : "Source officielle"}</a>
+            {adopted ? <span className="inline-flex items-center gap-1 text-sm font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{locale === "en" ? "Already configured" : "Déjà configurée"}</span> :
               canCreate ? <Button type="button" size="sm" disabled={busy !== null} onClick={() => void adopt(template)}>
                 {busy === template.code ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 {locale === "en" ? "Add to my company" : "Ajouter à mon entreprise"}

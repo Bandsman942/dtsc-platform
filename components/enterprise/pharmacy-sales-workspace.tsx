@@ -213,7 +213,7 @@ export function PharmacySalesWorkspace({ organizationId }: { organizationId: str
         ["receipts", "Reçus / factures"],
         ["anomalies", "Anomalies de vente"],
         ["movements", "Historique des mouvements"],
-      ] as Array<[Tab, string]>).map(([code, title]) => <button key={code} type="button" disabled={code === "new" && !data?.currency} onClick={() => code === "new" ? (setForm(emptyForm(data)), setOpen(true)) : changeTab(code)} aria-current={tab === code ? "page" : undefined} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${tab === code ? "border-emerald-400 text-emerald-700" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
+      ] as Array<[Tab, string]>).map(([code, title]) => <button key={code} type="button" disabled={code === "new" && !data?.currency} onClick={() => code === "new" ? (setForm(emptyForm(data)), setOpen(true)) : changeTab(code)} aria-current={tab === code ? "page" : undefined} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50 ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
     </div>
     {loading && <p className="py-2 text-xs text-dtsc-muted" role="status">Actualisation des ventes…</p>}
     {tab === "dashboard" ? <>
@@ -390,7 +390,7 @@ function ReferenceChoice({ organizationId, open, kind, labelText, value, onChang
       options={[...options.values()].map((item) => [item.id, item.title])} />
     {disabled && kind === "batches" ? <p className="text-xs text-dtsc-muted">{translate(locale, "pharmacySaleReferences.chooseProduct")}</p> : null}
     {loading ? <p role="status" className="text-xs text-dtsc-muted">{translate(locale, "pharmacySaleReferences.loading")}</p> : null}
-    {error ? <p role="alert" className="text-xs text-red-600 dark:text-red-400">{translate(locale, "pharmacySaleReferences.error")}</p> : null}
+    {error ? <p role="alert" className="text-xs text-red-700 dark:text-red-400">{translate(locale, "pharmacySaleReferences.error")}</p> : null}
     {!loading && !error && result?.total === 0 && !disabled ? <p className="text-xs text-dtsc-muted">{translate(locale, "pharmacySaleReferences.empty")}</p> : null}
     {result && result.pageCount > 1 ? <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
       <Button type="button" size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>{translate(locale, "pharmacySaleReferences.previous")}</Button>
@@ -401,7 +401,7 @@ function ReferenceChoice({ organizationId, open, kind, labelText, value, onChang
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border p-3"><h4 className="font-black text-emerald-600">{title}</h4>{children}</section>;
+  return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border p-3"><h4 className="font-black text-emerald-700 dark:text-emerald-300">{title}</h4>{children}</section>;
 }
 function GridFields({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>;
@@ -422,7 +422,7 @@ function Choice({ name, labelText, value, onChange, options, disabled = false }:
   return <Field name={name} labelText={labelText}><select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="h-11 w-full min-w-0 truncate rounded-xl border bg-dtsc-surface px-3 disabled:opacity-60"><option value="">Sélectionner...</option>{options.map(([id, optionLabel]) => <option key={id} value={id}>{optionLabel}</option>)}</select></Field>;
 }
 function Badge({ value }: { value: string }) {
-  return <span className="rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700">{label(value)}</span>;
+  return <span className="rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">{label(value)}</span>;
 }
 function label(value: string) {
   return LABELS[value] || value.replaceAll("_", " ").toLocaleLowerCase("fr");

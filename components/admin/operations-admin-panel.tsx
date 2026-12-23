@@ -352,7 +352,7 @@ function DatasetSection({
         onPageChange={setPage}
       />
 
-      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-600">{loadError} <button type="button" className="inline-flex min-h-11 items-center ml-2 underline" onClick={() => setRetry((current) => current + 1)}>{tr("Réessayer")}</button></p> : null}
+      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{loadError} <button type="button" className="inline-flex min-h-11 items-center ml-2 underline" onClick={() => setRetry((current) => current + 1)}>{tr("Réessayer")}</button></p> : null}
       {isLoading ? <p className="py-4 text-sm text-dtsc-muted" role="status">{tr("Chargement des données serveur…")}</p> : records.length ? (
         <BusinessList ariaLabel={dataset.label}>
           {records.map((record) => (
@@ -454,7 +454,7 @@ function RecordRow({
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
             {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
             {attachmentHref ? <a href={attachmentHref} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue"><Download className="h-4 w-4" /> {t("download")}</a> : null}
-            {canEdit ? <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)} className="rounded-lg border-red-400/50 text-red-600"><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : null}
+            {canEdit ? <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)} className="rounded-lg border-red-400/50 text-red-700 dark:text-red-300"><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : null}
           </div>
         </div>
       </InternalFullScreenSurface>
@@ -677,7 +677,7 @@ function FieldInput({
             <Button type="button" size="icon" variant="ghost" onClick={() => { setSelectedFile(null); setFileError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-11 w-11 rounded-xl text-dtsc-muted hover:text-red-500" aria-label={`${t("removeFile")} ${selectedFile.name}`}><X className="h-4 w-4" /></Button>
           </div>
         )}
-        {fileError && <span className="text-xs font-bold text-red-500">{fileError}</span>}
+        {fileError && <span className="text-xs font-bold text-red-700 dark:text-red-300">{fileError}</span>}
         {field.helperText && <span className="text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}
       </div>
     );
@@ -691,7 +691,7 @@ function FieldInput({
     const checked = checkboxChecked ?? (defaultValue === "true" || defaultValue === "on");
     return (
       <label className="flex min-w-0 items-start gap-3 border-y border-dtsc-border py-3 md:col-span-2">
-        <input name={field.name} type="checkbox" checked={checked} disabled={disabled || field.readOnly} onChange={(event) => onCheckboxChange?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-500" />
+        <input name={field.name} type="checkbox" checked={checked} disabled={disabled || field.readOnly} onChange={(event) => onCheckboxChange?.(event.currentTarget.checked)} className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-700 dark:text-cyan-300" />
         <span className="min-w-0">{label}{field.helperText && <span className="mt-1 block text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}</span>
       </label>
     );
@@ -706,7 +706,7 @@ function FieldInput({
             <div className="grid gap-1 sm:grid-cols-2">
               {field.options.map((option) => (
                 <label key={option.value} className="flex min-w-0 items-start gap-2 px-2 py-2 text-sm font-semibold text-dtsc-ink">
-                  <input name={field.name} value={option.value} type="checkbox" defaultChecked={defaultValues.includes(option.value) || defaultValues.includes(option.label)} disabled={disabled || field.readOnly} className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-500" />
+                  <input name={field.name} value={option.value} type="checkbox" defaultChecked={defaultValues.includes(option.value) || defaultValues.includes(option.label)} disabled={disabled || field.readOnly} className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-700 dark:text-cyan-300" />
                   <span className="min-w-0"><span className="block truncate">{option.label}</span>{option.email && <span className="block truncate text-xs text-dtsc-muted">{option.email}</span>}</span>
                 </label>
               ))}

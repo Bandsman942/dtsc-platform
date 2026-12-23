@@ -523,7 +523,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
           {isReceivables ? <Field label={t("paymentTerms")}><Input name="paymentTerms" disabled={busy} /></Field> : null}
         </ProfessionalFormSection>
         <ProfessionalFormSection title={t("invoiceLines")}>
-          {taxSelectorMessage ? <p role="status" className="text-sm text-amber-600 md:col-span-2">{taxSelectorMessage}</p> : null}
+          {taxSelectorMessage ? <p role="status" className="text-sm text-amber-700 dark:text-amber-300 md:col-span-2">{taxSelectorMessage}</p> : null}
           <div className="grid gap-3 md:col-span-2">{lines.map((line, index) => <div key={line.key} className="grid gap-3 rounded-xl border border-dtsc-border p-3 md:grid-cols-12">
             <div className="md:col-span-4"><Field label={`${t("productOrService")} ${index + 1}`}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="catalog-item" name={`catalog-${line.key}`} label={t("productOrService")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { catalogItemId: option?.id || "", ...(option ? { description: option.label, unitPrice: option.amount !== null && option.amount !== undefined ? String(option.amount) : line.unitPrice } : {}) })} /></Field></div>
             <div className="md:col-span-4"><Field label={`${t("description")} ${index + 1}`}><Input value={line.description} onChange={(event) => updateLine(line.key, { description: event.target.value })} required disabled={busy} /></Field></div>

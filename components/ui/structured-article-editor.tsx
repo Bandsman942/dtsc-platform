@@ -98,7 +98,7 @@ export function StructuredArticleEditor({ locale, initialHtml = "", disabled, im
     {active?.table && <div className="flex flex-wrap gap-1 border-b border-dtsc-border px-2 py-1">{Object.entries(articleTableCommands).map(([key, command]) => <Button key={key} type="button" size="sm" variant="ghost" disabled={disabled || uploading} onMouseDown={(event) => event.preventDefault()} onClick={() => { editor.view.focus(); command(editor.state, editor.view.dispatch); }}>{t(key)}</Button>)}</div>}
     {linkMode && <div className="flex flex-wrap gap-2 p-2"><Input type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" aria-label={t(linkMode)} className="min-w-0 flex-1" /><Button type="button" onClick={insertUrl}>{t("insert")}</Button><Button type="button" variant="ghost" onClick={() => { setLinkMode(null); setMediaError(false); }}>{t("cancel")}</Button></div>}
     {uploading && <p role="status" className="p-2 text-sm text-dtsc-muted">{t("uploading")}</p>}
-    {mediaError && <p role="alert" className="p-2 text-sm text-rose-600 dark:text-rose-300">{t("mediaError")}</p>}
+    {mediaError && <p role="alert" className="p-2 text-sm text-rose-700 dark:text-rose-300">{t("mediaError")}</p>}
     <div className="min-w-0 overflow-x-auto"><EditorContent editor={editor} /></div>
     <input type="hidden" name="content" value={value.text} />
     <input type="hidden" name="contentHtml" value={value.html} />

@@ -1,3 +1,7 @@
+## Contraste des textes · #1324
+
+- [ ] Inscription et Services en sombre et en clair, Tarifs, Administration entreprise, un module ERP avec alertes, puis Calendrier : intitulés, montants et messages lisibles dans les deux thèmes.
+
 ## Couleurs et composants · #1322
 
 - [ ] [Recette](ADMINISTRATION_DTSC_2.md) : boutons visibles en clair et en sombre sur Ressources, Documentation, Calendrier et Activités, survols, pastilles d’état, cibles de 44 px à 390 px.

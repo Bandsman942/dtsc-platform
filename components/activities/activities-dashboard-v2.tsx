@@ -163,7 +163,7 @@ export function ActivitiesDashboardV2({
                 const cards = allVisibleItems.filter(({ item }) => columnForStatus(item.status) === column.id);
                 return (
                   <section key={column.id} className="w-[min(86vw,22rem)] shrink-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-                    <div className="flex items-center justify-between gap-3"><h3 className="font-black text-dtsc-ink">{column.label}</h3><span className="rounded-full bg-cyan-400/15 px-2.5 py-1 text-xs font-black text-cyan-700">{cards.length}</span></div>
+                    <div className="flex items-center justify-between gap-3"><h3 className="font-black text-dtsc-ink">{column.label}</h3><span className="rounded-full bg-cyan-400/15 px-2.5 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{cards.length}</span></div>
                     <div className="mt-3 max-h-[70dvh] space-y-3 overflow-y-auto pr-1">
                       {cards.map(({ section, item }) => <KanbanCard key={`${item.entityType}-${item.id}`} item={item} sectionTitle={section.title} onOpen={() => setActiveItem({ section, item })} />)}
                       {!cards.length ? <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-center text-xs text-dtsc-muted">Aucun élément</p> : null}
@@ -208,10 +208,10 @@ export function ActivitiesDashboardV2({
 function KanbanCard({ item, sectionTitle, onOpen }: { item: ActivityItem; sectionTitle: string; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="block w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:border-cyan-300">
-      <div className="flex flex-wrap items-center gap-2"><StatusBadge>{item.status}</StatusBadge>{item.priority ? <StatusBadge>{item.priority}</StatusBadge> : null}{typeof item.progress === "number" ? <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700">{item.progress}%</span> : null}</div>
+      <div className="flex flex-wrap items-center gap-2"><StatusBadge>{item.status}</StatusBadge>{item.priority ? <StatusBadge>{item.priority}</StatusBadge> : null}{typeof item.progress === "number" ? <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{item.progress}%</span> : null}</div>
       <h4 className="mt-3 break-words font-black text-dtsc-ink">{item.title}</h4>
       <p className="mt-2 line-clamp-2 text-xs leading-5 text-dtsc-muted">{item.detail || item.body}</p>
-      <p className="mt-2 text-[0.68rem] font-black uppercase tracking-[0.1em] text-cyan-600">{sectionTitle}</p>
+      <p className="mt-2 text-[0.68rem] font-black uppercase tracking-[0.1em] text-cyan-700 dark:text-cyan-300">{sectionTitle}</p>
     </button>
   );
 }

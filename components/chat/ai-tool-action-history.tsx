@@ -61,7 +61,7 @@ export function AiToolActionHistory({ conversationId, locale = "fr" }: { convers
             return (
               <article key={item.id} className="min-w-[14rem] max-w-[18rem] shrink-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm">
                 <div className="flex items-center gap-2">
-                  <Icon aria-hidden="true" size={16} className={success ? "text-emerald-600" : "text-amber-500"} />
+                  <Icon aria-hidden="true" size={16} className={success ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300"} />
                   <strong className="truncate text-xs text-dtsc-ink">{label}</strong>
                 </div>
                 <p className="mt-1 text-xs font-semibold text-dtsc-muted">
@@ -71,7 +71,7 @@ export function AiToolActionHistory({ conversationId, locale = "fr" }: { convers
                 </p>
                 {id ? <p className="mt-1 break-all text-[11px] text-dtsc-muted">{en ? "Reference" : "Référence"} : {id}</p> : null}
                 {success && item.ticketId ? <Link className="mt-1 inline-flex text-xs font-bold text-dtsc-blue underline focus-visible:ring-2" href="/support">{en ? "Open support" : "Voir dans Support"}</Link> : null}
-                {success ? <CheckCircle2 aria-label={en ? "Success" : "Succès"} className="mt-1 text-emerald-600" size={14}/> : null}
+                {success ? <CheckCircle2 aria-label={en ? "Success" : "Succès"} className="mt-1 text-emerald-700 dark:text-emerald-300" size={14}/> : null}
               </article>
             );
           })}

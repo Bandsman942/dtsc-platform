@@ -34,7 +34,7 @@ const qualificationCards = [
     lever: "Data & BI",
     icon: BarChart3,
     accent: "from-sky-500 to-cyan-400",
-    iconClass: "bg-sky-500/12 text-sky-600",
+    iconClass: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
   },
   {
     title: "Intégrer l’IA avec contrôle",
@@ -42,7 +42,7 @@ const qualificationCards = [
     lever: "Intelligence artificielle",
     icon: Bot,
     accent: "from-violet-500 to-fuchsia-400",
-    iconClass: "bg-violet-500/12 text-violet-600",
+    iconClass: "bg-violet-500/12 text-violet-600 dark:text-violet-300",
   },
   {
     title: "Digitaliser un processus",
@@ -50,7 +50,7 @@ const qualificationCards = [
     lever: "Solutions digitales",
     icon: Layers3,
     accent: "from-indigo-500 to-blue-400",
-    iconClass: "bg-indigo-500/12 text-indigo-600",
+    iconClass: "bg-indigo-500/12 text-indigo-600 dark:text-indigo-300",
   },
   {
     title: "Réduire les pertes et lenteurs",
@@ -58,7 +58,7 @@ const qualificationCards = [
     lever: "Audit & optimisation",
     icon: ClipboardCheck,
     accent: "from-emerald-500 to-teal-400",
-    iconClass: "bg-emerald-500/12 text-emerald-600",
+    iconClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
   },
   {
     title: "Faire monter l’équipe en compétence",
@@ -66,7 +66,7 @@ const qualificationCards = [
     lever: "Formations",
     icon: GraduationCap,
     accent: "from-amber-500 to-yellow-300",
-    iconClass: "bg-amber-500/12 text-amber-600",
+    iconClass: "bg-amber-500/12 text-amber-800 dark:text-amber-300",
   },
   {
     title: "Développer ma visibilité",
@@ -74,7 +74,7 @@ const qualificationCards = [
     lever: "Marketing digital",
     icon: Megaphone,
     accent: "from-pink-500 to-rose-400",
-    iconClass: "bg-pink-500/12 text-pink-600",
+    iconClass: "bg-pink-500/12 text-pink-700 dark:text-pink-300",
   },
   {
     title: "Créer des supports professionnels",
@@ -82,7 +82,7 @@ const qualificationCards = [
     lever: "Imprimerie numérique",
     icon: FileText,
     accent: "from-orange-500 to-amber-400",
-    iconClass: "bg-orange-500/12 text-orange-600",
+    iconClass: "bg-orange-500/12 text-orange-700 dark:text-orange-300",
   },
 ];
 
@@ -216,7 +216,7 @@ export default function ContactPage() {
         <div className="mx-auto w-full max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)] lg:items-end">
             <div>
-              <p className="dtsc-label text-cyan-600">Votre priorité</p>
+              <p className="dtsc-label text-cyan-700 dark:text-cyan-300">Votre priorité</p>
               <h2 className="dtsc-h2 mt-3 text-dtsc-ink">Commencez par le résultat, pas par l’outil.</h2>
             </div>
             <p className="max-w-3xl text-base leading-8 text-dtsc-muted">
@@ -252,7 +252,7 @@ export default function ContactPage() {
       <section className="dtsc-public-band-cyan border-b border-dtsc-border">
         <div className="mx-auto grid w-full max-w-[92rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:px-8 lg:py-20">
           <div>
-            <p className="dtsc-label text-violet-600">Méthode de qualification</p>
+            <p className="dtsc-label text-violet-600 dark:text-violet-300">Méthode de qualification</p>
             <h2 className="dtsc-h2 mt-3 text-dtsc-ink">De votre message à une décision exploitable.</h2>
             <p className="mt-5 max-w-xl leading-8 text-dtsc-muted">
               Une demande utile ne se résume pas à « je veux une application » ou « je veux de l’IA ». Nous reconstruisons le lien entre le problème, la décision et la valeur attendue.
@@ -275,7 +275,7 @@ export default function ContactPage() {
 
       <section id="contact-form" className="dtsc-public-band-light pt-16 lg:pt-20">
         <div className="mx-auto mb-9 max-w-4xl px-4 text-center sm:px-6">
-          <p className="dtsc-label text-pink-600">Passer à l’action</p>
+          <p className="dtsc-label text-pink-700 dark:text-pink-300">Passer à l’action</p>
           <h2 className="dtsc-h2 mt-3 text-dtsc-ink">Décrivez le contexte. Nous structurerons la prochaine étape.</h2>
           <p className="mx-auto mt-4 max-w-2xl leading-7 text-dtsc-muted">
             Plus votre message relie objectif, difficulté actuelle et résultat attendu, plus la première réponse sera précise.
@@ -287,7 +287,7 @@ export default function ContactPage() {
       <section className="dtsc-public-band-soft border-t border-dtsc-border">
         <div className="mx-auto grid w-full max-w-[92rem] gap-9 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:px-8 lg:py-20">
           <div>
-            <p className="dtsc-label text-emerald-600">Questions avant contact</p>
+            <p className="dtsc-label text-emerald-700 dark:text-emerald-300">Questions avant contact</p>
             <h2 className="dtsc-h2 mt-3 text-dtsc-ink">Clarifier sans ralentir votre décision.</h2>
             <p className="mt-4 max-w-xl leading-7 text-dtsc-muted">
               Vous n’avez pas besoin d’un cahier des charges parfait. Un contexte honnête et un objectif clair suffisent pour commencer le cadrage.

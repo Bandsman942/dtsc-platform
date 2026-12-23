@@ -105,11 +105,11 @@ export function EnterpriseInvitationsClient({ invitations, timezone }: { invitat
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-dtsc-soft text-cyan-600">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-dtsc-soft text-cyan-700 dark:text-cyan-300">
                   {invitation.logoUrl ? <Image src={invitation.logoUrl} alt="" width={48} height={48} unoptimized className="h-full w-full object-cover" /> : <Building2 className="h-5 w-5" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{t("Invitation entreprise", "Company invitation")}</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{t("Invitation entreprise", "Company invitation")}</p>
                   <h2 className="mt-1 break-words text-base font-black text-dtsc-ink">{invitation.organizationName}</h2>
                   <div className="mt-3 flex flex-wrap gap-2 text-xs font-black text-dtsc-blue">
                     <span className="rounded-full bg-dtsc-soft px-3 py-1">{formatEnumLabelForLocale(invitation.role, locale)}</span>

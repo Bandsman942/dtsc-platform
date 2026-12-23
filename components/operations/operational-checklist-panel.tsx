@@ -177,7 +177,7 @@ export function OperationalChecklistPanel({
                 {item.completedAt ? <p className="mt-1 text-xs text-dtsc-muted">{translateActivities(locale,"activityForm.completedOn")} {new Date(item.completedAt).toLocaleString(locale==="en"?"en-US":"fr-FR")}</p> : null}
               </div>
               {state.canManage ? (
-                <Button type="button" variant="ghost" size="icon" onClick={() => void remove(item)} disabled={saving} className="shrink-0 rounded-xl text-red-600" aria-label={`${translateActivities(locale,"activityForm.delete")} ${item.label}`}>
+                <Button type="button" variant="ghost" size="icon" onClick={() => void remove(item)} disabled={saving} className="shrink-0 rounded-xl text-red-700 dark:text-red-300" aria-label={`${translateActivities(locale,"activityForm.delete")} ${item.label}`}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               ) : null}

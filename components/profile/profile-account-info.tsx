@@ -28,7 +28,7 @@ export function ProfileAccountInfo({ account }: { account: AccountInfo }) {
   return (
     <>
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5">
-        <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">Informations du compte</p>
+        <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">Informations du compte</p>
         <h3 className="mt-1 text-xl font-black text-dtsc-ink">{account.name}</h3>
         <p className="mt-2 text-sm font-semibold text-dtsc-muted">{account.email} · {account.role}</p>
         <Button type="button" onClick={() => setOpen(true)} className="mt-5 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">

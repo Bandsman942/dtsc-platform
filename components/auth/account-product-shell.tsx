@@ -148,7 +148,7 @@ export function AccountProductShell({
         </div>
       ) : (
         <div className="mx-auto grid min-h-[calc(100vh-13rem)] max-w-7xl items-stretch lg:grid-cols-[minmax(0,0.88fr)_minmax(25rem,0.72fr)]">
-          <section className="relative hidden overflow-hidden border-r border-dtsc-border bg-[var(--dtsc-brand-primary)] p-10 text-white lg:flex lg:flex-col lg:justify-between">
+          <section className="relative hidden overflow-hidden border-r border-dtsc-border bg-dtsc-navy p-10 text-white lg:flex lg:flex-col lg:justify-between">
             <div className="pointer-events-none absolute inset-0 opacity-35" aria-hidden="true">
               <div className="absolute -left-28 top-16 h-72 w-72 rounded-full border border-cyan-300/30" />
               <div className="absolute left-24 top-44 h-px w-[36rem] rotate-[-16deg] bg-cyan-300/25" />

@@ -320,7 +320,7 @@ export function HealthAppointmentsWorkspace({
         <div className="grid min-w-0 gap-4">
           {planning.map(([day, items]) => (
             <section key={day} className="min-w-0 rounded-2xl border border-dtsc-border p-3">
-              <h4 className="font-black text-cyan-600">{dayLabel(day, locale)}</h4>
+              <h4 className="font-black text-cyan-700 dark:text-cyan-300">{dayLabel(day, locale)}</h4>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map((item) => <AppointmentCard key={item.id} item={item} permissions={permissions} activeModuleCodes={activeModuleCodes} detail={openDetail} edit={openEdit} action={(action) => setPendingAction({ appointment: item, action })} t={t} locale={locale} typeOptions={typeOptions} />)}
               </div>
@@ -448,7 +448,7 @@ function AppointmentCard({
       <div className="absolute right-3 top-3"><ActionMenu items={actions} /></div>
       <div className="flex flex-wrap gap-2"><Badge text={healthClinicalStatusLabel(locale, item.status)} /><Badge text={healthClinicalPriorityLabel(locale, item.priority)} /></div>
       <button type="button" onClick={() => void detail(item)} className="mt-3 block min-w-0 text-left">
-        <p className="text-xs font-black uppercase text-cyan-600">{item.appointmentNumber}</p>
+        <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{item.appointmentNumber}</p>
         <h4 className="mt-1 break-words font-black">{item.patient.fullName}</h4>
         <p className="mt-1 text-sm text-dtsc-muted">{healthClinicalDateTime(item.appointmentDate, locale)} · {item.professional?.name || t("appointment.unassigned")}</p>
         <p className="mt-2 text-sm font-bold">{item.reason}</p>
@@ -499,7 +499,7 @@ function AppointmentDetail({
         <div className="mt-3 grid gap-2">
           {item.events?.map((event) => (
             <article key={event.id} className="rounded-xl bg-dtsc-page p-3">
-              <p className="text-xs font-black uppercase text-cyan-600">{event.eventType} · {event.actor.name}</p>
+              <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{event.eventType} · {event.actor.name}</p>
               <p className="mt-1 text-sm">{event.summary}</p>
               <p className="mt-1 text-xs text-dtsc-muted">{healthClinicalDateTime(event.createdAt, locale)}</p>
             </article>
@@ -550,7 +550,7 @@ function Area({ value, set, required }: { value: string; set: (value: string) =>
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4"><h4 className="font-black text-cyan-600">{title}</h4>{children}</section>;
+  return <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4"><h4 className="font-black text-cyan-700 dark:text-cyan-300">{title}</h4>{children}</section>;
 }
 
 function Grid({ children }: { children: ReactNode }) {
@@ -562,7 +562,7 @@ function Info({ title, rows, emptyValue }: { title: string; rows: Array<[string,
 }
 
 function Badge({ text }: { text: string }) {
-  return <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700">{text}</span>;
+  return <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{text}</span>;
 }
 
 function dayLabel(value: string, locale: HealthClinicalLocale) {

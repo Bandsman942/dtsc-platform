@@ -245,7 +245,7 @@ export function EnterpriseDashboardSummary({
   return (
     <>
       <section className="dtsc-panel p-5 sm:p-6">
-        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-600">Administration entreprise</p>
+        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Administration entreprise</p>
         <h1 className="mt-2 text-3xl font-black tracking-tight text-dtsc-ink sm:text-4xl">Administration {organization.name}</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-dtsc-muted">
           Modules, postes, permissions, procédures et paramètres isolés pour {organization.name}. Les actions restent limitées à cette organisation.
@@ -253,12 +253,12 @@ export function EnterpriseDashboardSummary({
       </section>
 
       <section className="dtsc-panel p-4 sm:p-5">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Contexte entreprise</p>
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Contexte entreprise</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <span className="rounded-full bg-cyan-400/14 px-3 py-1 text-xs font-black text-cyan-600">{organization.businessSector?.labelFr || organization.sector || "Secteur à préciser"}</span>
+          <span className="rounded-full bg-cyan-400/14 px-3 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{organization.businessSector?.labelFr || organization.sector || "Secteur à préciser"}</span>
           <span className="rounded-full bg-dtsc-page px-3 py-1 text-xs font-black text-dtsc-muted">{organization.sectorCode || "NO_SECTOR"}</span>
           <span className="rounded-full bg-dtsc-page px-3 py-1 text-xs font-black text-dtsc-muted">Plan {entitlements.planLabel}</span>
-          <span className={`rounded-full px-2 py-1 text-xs font-black ${entitlements.subscriptionActive ? "bg-emerald-400/14 text-emerald-600" : "bg-amber-400/18 text-amber-700"}`}>
+          <span className={`rounded-full px-2 py-1 text-xs font-black ${entitlements.subscriptionActive ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : "bg-amber-400/18 text-amber-800 dark:text-amber-300"}`}>
             {entitlements.subscriptionActive ? "Abonnement actif" : `Statut ${entitlements.subscriptionStatus}`}
           </span>
         </div>
@@ -345,7 +345,7 @@ export function EnterpriseModulesPanel({
           <article key={enterpriseModule.id} className="dtsc-glass-list-item rounded-2xl p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{enterpriseModule.isCore ? "Socle commun" : organization.businessSector?.labelFr || enterpriseModule.moduleCategory}</p>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{enterpriseModule.isCore ? "Socle commun" : organization.businessSector?.labelFr || enterpriseModule.moduleCategory}</p>
                 <h3 className="mt-1 text-base font-black text-dtsc-ink">{enterpriseModule.labelFr}</h3>
                 <p className="mt-1 line-clamp-2 text-xs font-semibold text-dtsc-muted">{enterpriseModule.descriptionFr || enterpriseModule.moduleCode}</p>
               </div>
@@ -370,15 +370,15 @@ export function EnterpriseModulesPanel({
               />
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <span className={`inline-flex rounded-full px-2 py-1 text-[0.68rem] font-black ${enterpriseModule.isEnabled ? "bg-emerald-400/14 text-emerald-500" : "bg-slate-500/14 text-dtsc-muted"}`}>
+              <span className={`inline-flex rounded-full px-2 py-1 text-[0.68rem] font-black ${enterpriseModule.isEnabled ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : "bg-slate-500/14 text-dtsc-muted"}`}>
                 {enterpriseModule.isEnabled ? "Activé" : "Désactivé"} {enterpriseModule.isCore && !isRetailOptionalExtensionModule(enterpriseModule.moduleCode) ? "· socle" : ""}
               </span>
               {enterpriseModule.createdAt && <span className="inline-flex rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">Activation {new Date(enterpriseModule.createdAt).toLocaleDateString("fr-FR")}</span>}
               {enterpriseModule.requiredPlan && <span className="inline-flex rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">Plan {enterpriseModule.requiredPlan}</span>}
-              {enterpriseModule.accessAllowed === false && <span className="inline-flex rounded-full bg-amber-400/18 px-2 py-1 text-[0.68rem] font-black text-amber-700">Non inclus</span>}
+              {enterpriseModule.accessAllowed === false && <span className="inline-flex rounded-full bg-amber-400/18 px-2 py-1 text-[0.68rem] font-black text-amber-800 dark:text-amber-300">Non inclus</span>}
             </div>
             {enterpriseModule.accessAllowed === false && enterpriseModule.accessMessage && (
-              <p className="mt-3 rounded-xl bg-amber-400/12 px-3 py-2 text-xs font-semibold leading-5 text-amber-800">{enterpriseModule.accessMessage}</p>
+              <p className="mt-3 rounded-xl bg-amber-400/12 px-3 py-2 text-xs font-semibold leading-5 text-amber-800 dark:text-amber-300">{enterpriseModule.accessMessage}</p>
             )}
           </article>
         ))}
@@ -402,7 +402,7 @@ export function EnterpriseCalendarPanel({
         <section className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{translate(locale, "enterpriseCalendar.eyebrow")}</p>
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{translate(locale, "enterpriseCalendar.eyebrow")}</p>
               <h2 className="mt-1 text-lg font-black text-dtsc-ink">{translate(locale, "enterpriseCalendar.eventsTitle")} {organizationName}</h2>
               <p className="mt-1 text-sm font-semibold leading-6 text-dtsc-muted">{translate(locale, "enterpriseCalendar.description")}</p>
             </div>
@@ -418,13 +418,13 @@ export function EnterpriseCalendarPanel({
               <article key={event.id} className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{event.eventType} · {event.priority}</p>
+                    <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{event.eventType} · {event.priority}</p>
                     <h3 className="mt-1 truncate text-base font-black text-dtsc-ink">{event.title}</h3>
                     <p className="mt-1 text-xs font-semibold text-dtsc-muted">
                       {new Date(event.startDateTime).toLocaleString("fr-FR")} - {new Date(event.endDateTime).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   </div>
-                  <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-600">{event.status}</span>
+                  <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">{event.status}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">{event.visibility}</span>
@@ -631,7 +631,7 @@ export function EnterpriseMembersPanel({
     <section className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{english ? "Collaborators and assignments" : "Collaborateurs et affectations"}</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{english ? "Collaborators and assignments" : "Collaborateurs et affectations"}</p>
           <h2 className="mt-1 text-lg font-black text-dtsc-ink">{english ? "Access, roles and positions" : "Accès, rôles et postes"}</h2>
           <p className="mt-1 max-w-3xl text-sm font-semibold leading-6 text-dtsc-muted">
             {english ? "Invite team members, assign a position and inspect their permissions from one workspace." : "Invitez les membres, affectez un poste et gardez les permissions lisibles depuis un centre de contrôle unique."}
@@ -671,22 +671,22 @@ export function EnterpriseMembersPanel({
 
       <Dialog open={inviteOpen} title={locale === "en" ? "Invite a collaborator" : "Inviter un collaborateur"} description={locale === "en" ? "The collaborator must accept before joining this company." : "Le collaborateur devra accepter l'invitation avant d'accéder à l'entreprise."} onClose={() => { if (!inviting) { setInviteOpen(false); setInviteError(""); setInviteFieldErrors({}); } }} className="h-[92dvh] max-w-4xl">
         <form onSubmit={(event) => void submitInvite(event)} className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
-          {inviteError && <p role="alert" className="min-w-0 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm font-semibold text-rose-600 md:col-span-2">{inviteError}</p>}
+          {inviteError && <p role="alert" className="min-w-0 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm font-semibold text-rose-700 dark:text-rose-300 md:col-span-2">{inviteError}</p>}
           <FormField label={locale === "en" ? "DTSC account email" : "Email du compte DTSC"} hint={locale === "en" ? "The user must already have an active account." : "L'utilisateur doit déjà avoir un compte actif."}>
             <Input name="email" type="email" placeholder="nom@entreprise.com" required aria-invalid={Boolean(inviteFieldErrors.email)} />
-            {invitationFieldError("email") && <p role="alert" className="text-xs font-semibold text-rose-600">{invitationFieldError("email")}</p>}
+            {invitationFieldError("email") && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{invitationFieldError("email")}</p>}
           </FormField>
           <div className="grid min-w-0 gap-1">
             <RoleSelect defaultValue="MEMBER" />
-            {invitationFieldError("role") && <p role="alert" className="text-xs font-semibold text-rose-600">{invitationFieldError("role")}</p>}
+            {invitationFieldError("role") && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{invitationFieldError("role")}</p>}
           </div>
           <div className="grid min-w-0 gap-1">
             <PositionSelect positions={positions} />
-            {invitationFieldError("positionId") && <p role="alert" className="text-xs font-semibold text-rose-600">{invitationFieldError("positionId")}</p>}
+            {invitationFieldError("positionId") && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{invitationFieldError("positionId")}</p>}
           </div>
           <FormField label={locale === "en" ? "Invitation message" : "Message d'invitation"} hint={locale === "en" ? "Shown in the invitation and email if available." : "Message visible dans l'invitation interne et l'email si disponible."} className="min-w-0 md:col-span-2">
             <textarea name="message" maxLength={800} aria-invalid={Boolean(inviteFieldErrors.message)} className="min-h-28 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
-            {invitationFieldError("message") && <p role="alert" className="text-xs font-semibold text-rose-600">{invitationFieldError("message")}</p>}
+            {invitationFieldError("message") && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{invitationFieldError("message")}</p>}
           </FormField>
           <Button disabled={inviting} aria-busy={inviting} className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
             <MailPlus className="h-4 w-4" />
@@ -698,7 +698,7 @@ export function EnterpriseMembersPanel({
       <Dialog open={Boolean(editingMember)} title={english ? "Edit collaborator" : "Modifier le collaborateur"} description={english ? "Update the company role, status and position." : "Mettez à jour son rôle global, son statut et son poste métier."} onClose={() => { setEditingMember(null); setMemberError(""); }} className="h-[92dvh] max-w-4xl">
         {editingMember && (
           <form onSubmit={(event) => void submitMemberUpdate(event)} className="grid gap-4 md:grid-cols-2">
-            {memberError ? <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600 md:col-span-2">{memberError}</p> : null}
+            {memberError ? <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-300 md:col-span-2">{memberError}</p> : null}
             <InfoCard label="Collaborateur" value={`${editingMember.user.name} · ${editingMember.user.email}`} />
             <RoleSelect defaultValue={editingMember.role} />
             {editingMember.status === "INVITED" ? (
@@ -796,13 +796,13 @@ export function EnterprisePositionsPanel({
                 ]}
               />
             </div>
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{humanizeCode(position.positionCode)}</p>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{humanizeCode(position.positionCode)}</p>
             <h3 className="mt-1 font-black text-dtsc-ink">{position.labelFr}</h3>
             <p className="text-xs font-bold text-dtsc-muted">{position.department?.labelFr || "Département à assigner"} · niveau {position.hierarchyLevel}</p>
             {position.descriptionFr && <p className="mt-2 line-clamp-2 text-xs font-semibold leading-5 text-dtsc-muted">{position.descriptionFr}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${position.isActive ? "bg-emerald-400/14 text-emerald-600" : "bg-slate-500/14 text-dtsc-muted"}`}>{position.isActive ? "Actif" : "Inactif"}</span>
-              {position.isKeyPosition && <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-600">Poste clé</span>}
+              <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${position.isActive ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : "bg-slate-500/14 text-dtsc-muted"}`}>{position.isActive ? "Actif" : "Inactif"}</span>
+              {position.isKeyPosition && <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">Poste clé</span>}
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {positionPermissions(position).slice(0, 4).map((permission) => (
@@ -908,7 +908,7 @@ export function EnterpriseDepartmentsPanel({
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {departments.map((department) => (
           <article key={department.id} className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{department.departmentCode}</p>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{department.departmentCode}</p>
             <h3 className="mt-1 font-black text-dtsc-ink">{department.labelFr}</h3>
             <p className="mt-1 line-clamp-2 text-xs font-semibold text-dtsc-muted">{department.descriptionFr || department.labelEn}</p>
             <p className="mt-3 text-xs font-bold text-dtsc-muted">
@@ -977,7 +977,7 @@ export function EnterpriseWorkflowsPanel({
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         {workflows.map((workflow) => (
           <article key={workflow.id} className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{workflow.workflowCode}</p>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{workflow.workflowCode}</p>
             <h3 className="mt-1 font-black text-dtsc-ink">{workflow.labelFr}</h3>
             <p className="mt-1 line-clamp-2 text-xs font-semibold text-dtsc-muted">{workflow.descriptionFr || "Procédure interne entreprise."}</p>
           </article>
@@ -1009,7 +1009,7 @@ export function EnterpriseBrandingSettingsPanel({
         <form onSubmit={(event) => void submitAdminMutation(event, "Paramètres entreprise enregistrés.")} className="grid gap-4">
           <input type="hidden" name="entityType" value="settings" />
           <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 md:grid-cols-2">
-            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-600 md:col-span-2">{settingsText.generalSettings}</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300 md:col-span-2">{settingsText.generalSettings}</h3>
             <Input name="displayName" defaultValue={organization.name} placeholder="Nom affiché" required />
             <Input name="logoUrl" defaultValue={organization.logoUrl || ""} placeholder="URL logo" />
             <Input name="primaryColor" defaultValue={nestedJsonText(branding, "primaryColor")} placeholder="Couleur principale" />
@@ -1025,7 +1025,7 @@ export function EnterpriseBrandingSettingsPanel({
             <Input name="timezone" defaultValue={organization.timezone || "Africa/Kinshasa"} placeholder="Fuseau horaire" />
           </section>
           {sectorCode === "PHARMACY" ? <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 md:grid-cols-2">
-            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-emerald-600 md:col-span-2">Paramètres pharmacie</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300 md:col-span-2">Paramètres pharmacie</h3>
             <Input name="pharmacyType" defaultValue={nestedJsonText(pharmacySettings, "pharmacyType")} placeholder="Officine, pharmacie interne, dépôt léger..." />
             <Input name="pharmacyCurrency" defaultValue={nestedJsonText(pharmacySettings, "currency") || "USD"} placeholder="Devise" />
             <Input name="pharmacySalePrefix" defaultValue={nestedJsonText(pharmacySettings, "salePrefix") || "VTE-"} placeholder="Préfixe vente" />
@@ -1037,7 +1037,7 @@ export function EnterpriseBrandingSettingsPanel({
             <input type="hidden" name="pharmacyNegativeStockBlocked" value="off" />
             <label className="flex items-center gap-2 text-sm font-bold text-dtsc-ink"><input name="pharmacyNegativeStockBlocked" type="checkbox" defaultChecked={pharmacySettings.negativeStockBlocked !== false} /> Bloquer le stock négatif</label>
           </section> : sectorCode === "HEALTH_CARE" ? <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 md:grid-cols-2">
-            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-600 md:col-span-2">Paramètres santé</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300 md:col-span-2">Paramètres santé</h3>
             <select name="establishmentType" defaultValue={nestedJsonText(healthSettings, "establishmentType") || "CLINIC"} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
               <option value="CABINET">Cabinet</option>
               <option value="CLINIC">Clinique</option>
@@ -1058,7 +1058,7 @@ export function EnterpriseBrandingSettingsPanel({
             <input type="hidden" name="enhancedMedicalPrivacy" value="off" />
             <label className="flex items-center gap-2 text-sm font-bold text-dtsc-ink"><input name="enhancedMedicalPrivacy" type="checkbox" defaultChecked={healthSettings.enhancedMedicalPrivacy !== false} /> Confidentialité médicale renforcée</label>
           </section> : sectorCode === "COMMERCE_RETAIL" ? <section className="rounded-2xl border border-cyan-400/25 bg-cyan-400/10 p-4">
-            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700">{settingsText.shopSettings}</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{settingsText.shopSettings}</h3>
             <p className="mt-2 text-sm font-semibold leading-6 text-dtsc-muted">{settingsText.shopSettingsDescription}</p>
           </section> : null}
           <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
@@ -1082,7 +1082,7 @@ export function EnterpriseRecentRequestsPanel({ recentRequests }: { recentReques
       <div className="mt-3 grid gap-2">
         {recentRequests.map((request) => (
           <article key={request.id} className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3">
-            <p className="text-xs font-black text-cyan-600">{request.priority} · {request.status}</p>
+            <p className="text-xs font-black text-cyan-700 dark:text-cyan-300">{request.priority} · {request.status}</p>
             <h3 className="mt-1 font-black text-dtsc-ink">{request.title}</h3>
             <p className="text-xs text-dtsc-muted">{request.createdBy.name}</p>
           </article>
@@ -1130,11 +1130,11 @@ function MemberCard({
           ]}
         />
       </div>
-      <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{roleLabels[member.role] || humanizeCode(member.role)}</p>
+      <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{roleLabels[member.role] || humanizeCode(member.role)}</p>
       <h3 className="mt-1 font-black text-dtsc-ink">{member.user.name}</h3>
       <p className="text-xs font-semibold text-dtsc-muted">{member.user.email}</p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${member.status === "ACTIVE" ? "bg-emerald-400/14 text-emerald-600" : member.status === "SUSPENDED" ? "bg-amber-400/18 text-amber-700" : "bg-dtsc-page text-dtsc-muted"}`}>
+        <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${member.status === "ACTIVE" ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : member.status === "SUSPENDED" ? "bg-amber-400/18 text-amber-800 dark:text-amber-300" : "bg-dtsc-page text-dtsc-muted"}`}>
           {statusLabels[member.status] || humanizeCode(member.status)}
         </span>
         <span className="rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">
@@ -1144,9 +1144,9 @@ function MemberCard({
       {position && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {positionPermissions(position).slice(0, 3).map((permission) => (
-            <span key={permission} className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700">{permissionLabel(permission)}</span>
+            <span key={permission} className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">{permissionLabel(permission)}</span>
           ))}
-          {positionPermissions(position).length > 3 && <span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700">+{positionPermissions(position).length - 3}</span>}
+          {positionPermissions(position).length > 3 && <span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">+{positionPermissions(position).length - 3}</span>}
         </div>
       )}
     </article>
@@ -1267,7 +1267,7 @@ function UserMultiSelect({ name, label, members }: { name: string; label: string
           <div className="grid gap-2">
             {members.map((member) => (
               <label key={member.user.id} className="flex min-w-0 items-start gap-2 rounded-xl bg-dtsc-page px-3 py-2 text-sm font-semibold text-dtsc-ink">
-                <input name={name} value={member.user.id} type="checkbox" className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-500" />
+                <input name={name} value={member.user.id} type="checkbox" className="mt-1 h-4 w-4 rounded border-dtsc-border text-cyan-700 dark:text-cyan-300" />
                 <span className="min-w-0">
                   <span className="block truncate">{member.user.name}</span>
                   <span className="block truncate text-xs text-dtsc-muted">{member.user.email}</span>
