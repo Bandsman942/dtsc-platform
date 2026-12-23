@@ -25,6 +25,12 @@ export const publicSearchIndex: PublicSearchItem[] = [
     category: "Solutions",
   },
   {
+    title: "Offres et tarifs",
+    description: "Formules, essai et tarifs de DTSC Platform.",
+    href: "/tarifs",
+    category: "Tarifs",
+  },
+  {
     title: "Secteurs accompagnés",
     description: "Santé, assurances, PME, ONG, institutions, éducation, finance et administration.",
     href: "/secteurs",
@@ -41,6 +47,12 @@ export const publicSearchIndex: PublicSearchItem[] = [
     description: "Articles, guides, annonces, veille data et IA, cas pratiques et contenus publics publiés par DTSC.",
     href: "/ressources",
     category: "Ressources",
+  },
+  {
+    title: "Documentation DTSC",
+    description: "Guides d'utilisation de DTSC Platform et de ses modules.",
+    href: "/documentation",
+    category: "Documentation",
   },
   {
     title: "À propos de DTSC",
@@ -91,6 +103,36 @@ export const publicSearchIndex: PublicSearchItem[] = [
     category: "Cookies",
   },
 ];
+
+/** English wording of the same pages, by address. */
+const englishPages: Record<string, Omit<PublicSearchItem, "href">> = {
+  "/": { title: "DTSC Platform home", description: "About DTSC and its 7 digital services for performance.", category: "Home" },
+  "/services": { title: "DTSC services", description: "The 7 DTSC services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing.", category: "Services" },
+  "/solutions": { title: "Business solutions", description: "Chatbots, dashboards, portals, ERP, CRM and document assistants.", category: "Solutions" },
+  "/tarifs": { title: "Plans and pricing", description: "DTSC Platform plans, trial and prices.", category: "Pricing" },
+  "/secteurs": { title: "Industries", description: "Health, insurance, small businesses, NGOs, institutions, education, finance and public administration.", category: "Industries" },
+  "/projets": { title: "Projects and demos", description: "Examples of the 7 DTSC digital services in use.", category: "Projects" },
+  "/ressources": { title: "DTSC resources", description: "Articles, guides, announcements, data and AI news and case studies published by DTSC.", category: "Resources" },
+  "/documentation": { title: "DTSC documentation", description: "User guides for DTSC Platform and its modules.", category: "Documentation" },
+  "/a-propos": { title: "About DTSC", description: "DTSC vision, mission, method and positioning.", category: "Company" },
+  "/contact": { title: "Contact DTSC", description: "Contact us, book a consultation or describe your need.", category: "Contact" },
+  "/data-afrique": { title: "Data in Africa", description: "Data structuring, governance, digital maturity and decision-making in the African context.", category: "Resources" },
+  "/bi-kpi": { title: "BI and KPIs", description: "Useful indicators, dashboards, reporting and data-driven management.", category: "Resources" },
+  "/ia-entreprise": { title: "AI for business", description: "Assistants, predictive models, smart automation and human validation.", category: "Resources" },
+  "/conditions-utilisation": { title: "Terms of use", description: "Rules for using DTSC Platform, responsibilities and terms of service.", category: "Terms" },
+  "/politique-confidentialite": { title: "Privacy policy", description: "Data processing, user rights, confidentiality and GDPR principles.", category: "Privacy" },
+  "/politique-cookies": { title: "Cookie policy", description: "Essential cookies, local storage, PWA, public statistics and preferences.", category: "Cookies" },
+};
+
+/** Pages are found in both languages and shown in the visitor's one. */
+export function searchPublicPages(query: string, locale: "fr" | "en"): PublicSearchItem[] {
+  const needle = normalizePublicSearch(query);
+  return publicSearchIndex
+    .map((page) => ({ page, english: { ...page, ...englishPages[page.href] } }))
+    .filter(({ page, english }) => normalizePublicSearch([page, english].map((item) => `${item.title} ${item.description} ${item.category}`).join(" ")).includes(needle))
+    .slice(0, needle ? 8 : 6)
+    .map(({ page, english }) => (locale === "en" ? english : page));
+}
 
 export function normalizePublicSearch(value: string) {
   return value

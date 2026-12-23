@@ -94,8 +94,8 @@ export default async function PublicationPage({ params, searchParams }: Params) 
   const articleContent = hasHtmlMarkup(publication.content) ? sanitizeRichHtml(publication.content) : "";
   const { enriched: articleHtml, sections: articleSections } = withArticleHeadingAnchors(articleContent);
   const articleCopy = publication.locale === "en"
-    ? { tocLabel: "Article table of contents", tocHeading: "In this article", related: "Explore related articles", read: "Read article" }
-    : { tocLabel: "Sommaire de l’article", tocHeading: "Dans cet article", related: "Pour continuer votre lecture", read: "Lire l’article" };
+    ? { back: "Back to resources", tocLabel: "Article table of contents", tocHeading: "In this article", related: "Explore related articles", read: "Read article" }
+    : { back: "Retour aux ressources", tocLabel: "Sommaire de l’article", tocHeading: "Dans cet article", related: "Pour continuer votre lecture", read: "Lire l’article" };
   const relatedPublications = await prisma.publicPublication.findMany({
     where: { published: true, category: publication.category, id: { not: publication.id } },
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
@@ -125,9 +125,9 @@ export default async function PublicationPage({ params, searchParams }: Params) 
       <article>
         <section className="border-b border-dtsc-border bg-dtsc-surface text-dtsc-ink">
           <div className="mx-auto w-full max-w-[52rem] min-w-0 px-4 py-12 sm:px-6 lg:py-16">
-            <Link href="/ressources" className="inline-flex items-center gap-2 text-sm font-medium text-dtsc-blue underline underline-offset-4">
+            <Link href="/ressources" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dtsc-blue underline underline-offset-4">
               <ArrowLeft className="h-4 w-4" />
-              Retour aux ressources
+              {articleCopy.back}
             </Link>
             <p className="mt-8 text-xs font-semibold uppercase tracking-[0.1em] text-dtsc-blue">{formatEnumLabel(publication.category)}</p>
             <h1 className="mt-4 break-words text-4xl font-semibold leading-[1.1] tracking-tight text-dtsc-ink sm:text-5xl">{publication.title}</h1>
@@ -155,10 +155,10 @@ export default async function PublicationPage({ params, searchParams }: Params) 
               {articleSections.length > 1 ? (
                 <nav aria-label={articleCopy.tocLabel} className="mb-10 border-l-2 border-dtsc-border pl-5">
                   <p className="text-sm font-semibold text-dtsc-ink">{articleCopy.tocHeading}</p>
-                  <ol className="mt-3 grid gap-2">
+                  <ol className="mt-1 grid">
                     {articleSections.map((section) => (
                       <li key={section.id} className={section.level === 3 ? "pl-4" : ""}>
-                        <a href={"#" + section.id} className="text-sm leading-6 text-dtsc-blue hover:underline focus-visible:underline">{section.title}</a>
+                        <a href={"#" + section.id} className="inline-flex min-h-11 items-center text-sm leading-6 text-dtsc-blue hover:underline focus-visible:underline">{section.title}</a>
                       </li>
                     ))}
                   </ol>

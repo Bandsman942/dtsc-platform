@@ -1,3 +1,5 @@
+> **Menus de navigation du site · #1330** — `lib/navigation-disclosure.ts` décide de l’état, `use-navigation-disclosure.ts` relie souris, toucher et clavier. Les rubriques de l’en-tête, du menu mobile et du pied de page viennent de `components/public/public-links.ts`. Une fenêtre `fixed` placée dans un en-tête flouté est coupée par lui : l’ouvrir avec `createPortal`. `scripts/qa-public-navigation-1330.mjs` vérifie ces règles.
+
 > **Liens vers les API · #1326** — Une route `/api/` s’ouvre avec `<a>`. `<Link>` la précharge dès qu’il est visible et exécute la demande sans clic. `scripts/qa-api-links-1326.mjs` le vérifie.
 
 > **Contraste des textes · #1324** — `scripts/qa-text-contrast-1324.mjs` lit les classes de texte colorées et leur fond, puis refuse une teinte sous 4,5. Les icônes et les fonds pleins sont exclus.

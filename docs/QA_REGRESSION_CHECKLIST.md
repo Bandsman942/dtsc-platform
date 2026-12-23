@@ -1,3 +1,7 @@
+## Navigation du site public · #1330
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md) : menus de l’ordinateur à la souris, au doigt et au clavier, en-tête à 1280 et 1440 px, menu mobile, pied de page, recherche, filtres des Ressources et liste des guides, en français et en anglais.
+
 ## Factures de l’abonnement · #1326
 
 - [ ] Abonnement : afficher l’historique, ouvrir une facture dans un nouvel onglet, puis passer à la page suivante.

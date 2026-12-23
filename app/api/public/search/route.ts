@@ -2,37 +2,25 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { formatEnumLabel } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
-import { normalizePublicSearch, publicSearchIndex, type PublicSearchItem } from "@/lib/public-search";
+import { normalizePublicSearch, searchPublicPages, type PublicSearchItem } from "@/lib/public-search";
 
 const querySchema = z.object({
   q: z.string().trim().max(80).default(""),
+  lang: z.enum(["fr", "en"]).catch("fr"),
 });
 
 export const dynamic = "force-dynamic";
 
-function searchStaticItems(query: string) {
-  const normalizedQuery = normalizePublicSearch(query);
-  if (!normalizedQuery) {
-    return publicSearchIndex.slice(0, 6);
-  }
-
-  return publicSearchIndex
-    .filter((item) =>
-      normalizePublicSearch(`${item.title} ${item.description} ${item.category}`).includes(normalizedQuery)
-    )
-    .slice(0, 8);
-}
-
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const parsed = querySchema.safeParse({ q: url.searchParams.get("q") || "" });
+  const parsed = querySchema.safeParse({ q: url.searchParams.get("q") || "", lang: url.searchParams.get("lang") });
 
   if (!parsed.success) {
     return NextResponse.json({ results: [] satisfies PublicSearchItem[] }, { status: 400 });
   }
 
   const query = parsed.data.q;
-  const staticResults = searchStaticItems(query);
+  const staticResults = searchPublicPages(query, parsed.data.lang);
   const normalizedQuery = normalizePublicSearch(query);
 
   if (!normalizedQuery) {
