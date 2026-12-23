@@ -1143,6 +1143,24 @@
     "exportApprovalRequired": "Une approbation est requise pour cet export sensible."
   },
   "console": {
+    "reliability": {
+      "paymentPeriod": "Période des paiements",
+      "auditPeriod": "Période des journaux",
+      "clearPeriod": "Retirer la période",
+      "invalidDate": "date non reconnue",
+      "networkSettings": "Connexion interrompue. Les paramètres n’ont pas été confirmés. Vérifiez votre réseau, puis réessayez.",
+      "networkAccess": "Connexion interrompue. Les droits d’administration n’ont pas été confirmés. Vérifiez votre réseau, puis réessayez.",
+      "saving": "Enregistrement…",
+      "sending": "Envoi en cours…",
+      "confirmBroadcastTitle": "Envoyer à tous les utilisateurs actifs ?",
+      "confirmBroadcastText": "Une notification et un e-mail seront préparés pour chaque compte actif. Une fois lancé, l’envoi ne peut pas être rappelé.",
+      "confirmNewsletterTitle": "Envoyer à tous les abonnés ?",
+      "confirmNewsletterText": "L’e-mail partira vers tous les abonnés actifs de la newsletter. Une fois lancé, l’envoi ne peut pas être rappelé.",
+      "confirmSend": "Envoyer",
+      "cancel": "Annuler",
+      "newsletterNetwork": "Connexion interrompue. L’envoi a peut-être commencé : vérifiez votre messagerie avant de réessayer. Votre texte est conservé.",
+      "newsletterNotSent": "L’envoi n’est pas confirmé. Votre texte est conservé. Vérifiez la configuration de la messagerie avant de réessayer dans dix minutes."
+    },
     "internalSections": {
       "navigation": "Naviguer entre les activités du département",
       "payroll": "Paie opérationnelle",

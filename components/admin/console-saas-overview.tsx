@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
+import { formatUserDateTime } from "@/lib/user-format";
 import type { ConsoleActionItem, ConsoleHealthSignal, ConsoleMetric } from "@/lib/console/console-overview";
 
 export type ConsoleEvent = {
@@ -12,6 +13,7 @@ export type ConsoleEvent = {
 
 type ConsoleSaasOverviewProps = {
   locale: "fr" | "en";
+  timezone: string;
   security: boolean;
   pendingPayroll: number;
   pendingWork: number;
@@ -35,8 +37,9 @@ const icons = {
   platform: Gauge,
 } as const;
 
-export function ConsoleSaasOverview({ locale, position, pendingPayroll, pendingWork, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
+export function ConsoleSaasOverview({ locale, timezone, position, pendingPayroll, pendingWork, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
   const en = locale === "en";
+  const formatDateTime = (value: string) => formatUserDateTime(value, { locale, timezone });
   const summary = "flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold text-dtsc-ink";
   return (
     <section data-console-decisions className="min-w-0 max-w-full divide-y divide-dtsc-border">
@@ -90,11 +93,11 @@ export function ConsoleSaasOverview({ locale, position, pendingPayroll, pendingW
       </details>
       {security && <details className="group">
         <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Platform signals and recent events" : "Signaux de la plateforme et événements récents"}</summary>
-        <PlatformHealth signals={healthSignals} />
+        <PlatformHealth signals={healthSignals} formatDateTime={formatDateTime} />
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
-        <ConsoleEventPanel title="Incidents récents" description="Incidents persistés et signaux techniques réels." events={incidents} href="/admin/security-audit?source=API" />
-        <ConsoleEventPanel title="Activités audit sensibles" description="Actions critiques ou à forte portée opérationnelle." events={sensitiveAudits} href="/admin/security-audit?source=AUDIT" />
-        <ConsoleEventPanel title="Événements de sécurité" description="Accès refusés, authentification et alertes." events={securityEvents} href="/admin/security-audit?source=AUDIT&result=SECURITY" />
+        <ConsoleEventPanel formatDateTime={formatDateTime} title="Incidents récents" description="Incidents persistés et signaux techniques réels." events={incidents} href="/admin/security-audit?source=API" />
+        <ConsoleEventPanel formatDateTime={formatDateTime} title="Activités audit sensibles" description="Actions critiques ou à forte portée opérationnelle." events={sensitiveAudits} href="/admin/security-audit?source=AUDIT" />
+        <ConsoleEventPanel formatDateTime={formatDateTime} title="Événements de sécurité" description="Accès refusés, authentification et alertes." events={securityEvents} href="/admin/security-audit?source=AUDIT&result=SECURITY" />
       </div>
       </details>}
     </section>
@@ -117,7 +120,7 @@ function ActionQueue({ actions, en }: { actions: ConsoleActionItem[]; en: boolea
   </ul>;
 }
 
-function PlatformHealth({ signals }: { signals: ConsoleHealthSignal[] }) {
+function PlatformHealth({ signals, formatDateTime }: { signals: ConsoleHealthSignal[]; formatDateTime: (value: string) => string }) {
   return (
     <article className="dtsc-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -146,7 +149,7 @@ function PlatformHealth({ signals }: { signals: ConsoleHealthSignal[] }) {
   );
 }
 
-function ConsoleEventPanel({ title, description, events, href }: { title: string; description: string; events: ConsoleEvent[]; href: string }) {
+function ConsoleEventPanel({ title, description, events, href, formatDateTime }: { formatDateTime: (value: string) => string; title: string; description: string; events: ConsoleEvent[]; href: string }) {
   return (
     <article className="dtsc-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -165,10 +168,6 @@ function ConsoleEventPanel({ title, description, events, href }: { title: string
       <Link href={href} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-dtsc-border px-4 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">Ouvrir la section</Link>
     </article>
   );
-}
-
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 }
 
 function severityClassName(value: string) {

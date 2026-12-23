@@ -118,5 +118,8 @@
   "searchSection": "Rechercher une section, un métier…",
   "openSection": "Ouvrir",
   "openFullScreen": "Ouvrir en plein écran",
-  "noSection": "Aucune section ne correspond aux filtres."
+  "noSection": "Aucune section ne correspond aux filtres.",
+  "receipts": "Encaissements d’abonnements",
+  "unresolvedAccounts": "Comptes à vérifier",
+  "totalsScope": "Totaux de toutes les lignes, toutes périodes confondues. Les filtres d’un registre ne les modifient pas."
 }

@@ -1,12 +1,15 @@
 import type { ReactNode } from "react";
+import { ConsoleActivePeriod } from "@/components/admin/console-active-period";
 import { ConsoleSavedFilterViews } from "@/components/admin/console-saved-filter-views";
 
 export function ConsoleFilterBar({
-  action, search, children, hidden, locale = "fr", userId,
+  action, search, children, hidden, locale = "fr", userId, periodLabel, timezone,
 }: {
   action: string; search?: string; children?: ReactNode;
   hidden?: Record<string, string | undefined>;
   locale?: "fr" | "en"; userId?: string;
+  /** Set only where the page really filters by from/until. */
+  periodLabel?: string; timezone?: string;
 }) {
   const en = locale === "en";
   return (
@@ -31,6 +34,7 @@ export function ConsoleFilterBar({
           {en ? "Apply" : "Appliquer"}
         </button>
       </form>
+      {periodLabel ? <ConsoleActivePeriod from={hidden?.from} until={hidden?.until} label={periodLabel} locale={locale} timezone={timezone} /> : null}
       <ConsoleSavedFilterViews locale={locale} userId={userId}/>
     </div>
   );

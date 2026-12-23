@@ -1,3 +1,5 @@
+> **Administration DTSC · #1318** — [Totaux serveur des registres, garde des envois et période active](ADMINISTRATION_DTSC_2.md). `POST /api/admin/newsletter-broadcast` : rôle ADMIN, même origine, 409 `NEWSLETTER_REPEAT_BLOCKED` pour un contenu identique pendant dix minutes.
+
 > **Activités DTSC 2.0 · #1314** — [Sources internes, migration, autorisations, exports et retour applicatif](DTSC_ACTIVITIES_2.md).
 
 > **Support 2.0 · #1310** — [Périmètres, migration, calcul des délais, recette et retour arrière](SUPPORT_2.md). Le dossier partagé conserve les tickets existants et sépare les notes internes.

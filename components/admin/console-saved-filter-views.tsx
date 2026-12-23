@@ -8,7 +8,7 @@ type SavedView = { name: string; query: string };
 const MAX_VIEWS = 8;
 const SAFE_KEYS = new Set(["search","status","role","source","priority","published","paymentStatus",
   "organizationId","planId","assignedTo","overdue","provider","result","userId","requestId",
-  "pageSize","category","sectorId","focus","sort","date","period"]);
+  "pageSize","category","sectorId","focus","sort","date","period","from","until"]);
 
 export function ConsoleSavedFilterViews({ locale = "fr", userId }: { locale?: "fr" | "en"; userId?: string }) {
   const pathname = usePathname();

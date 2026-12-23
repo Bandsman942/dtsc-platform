@@ -5,27 +5,34 @@ import { ShieldCheck } from "lucide-react";
 import { DtscIndividualPermissionsPanel } from "@/components/admin/dtsc-individual-permissions-panel";
 import { OperationalSlaPanel } from "@/components/admin/operational-sla-panel";
 import { Button } from "@/components/ui/button";
-import { useToastMessage } from "@/components/ui/use-toast-message";
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { adminBlocks, type AdminRoleAccess } from "@/lib/admin-access";
+import { toastError, toastSuccess } from "@/lib/client-toast";
+import { translate } from "@/lib/i18n";
 import { ITERATION04_USER_GUIDES } from "@/lib/user-guides/iteration04-guides";
 
 const configurableRoles = ["MANAGER", "SUPPORT"] as const;
 
 export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
-  const [message, setMessage] = useState("");
-  useToastMessage(message);
+  const locale = useAppLocale();
+  const [saving, setSaving] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const form = new FormData(event.currentTarget);
     const payload = Object.fromEntries(configurableRoles.map((role) => [role, form.getAll(role).map(String)]));
+    setSaving(true);
     const response = await fetch("/api/admin/access", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
-    setMessage(response.ok ? "Droits d'administration enregistrés." : "Impossible d'enregistrer les droits d'administration.");
+    }).catch(() => null);
+    setSaving(false);
+    if (!response) toastError(translate(locale, "console.reliability.networkAccess"));
+    else if (response.ok) toastSuccess("Droits d'administration enregistrés.");
+    else toastError("Impossible d'enregistrer les droits d'administration.");
   }
 
   return (
@@ -43,7 +50,7 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
           <ContextualUserGuide guide={ITERATION04_USER_GUIDES.ADMIN_RBAC} compact />
         </div>
 
-        <form onSubmit={save} className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
+        <form data-admin-access-form onSubmit={save} className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2">
           {configurableRoles.map((role) => (
             <div key={role} className="min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
               <h3 className="font-black text-dtsc-ink">{role}</h3>
@@ -57,7 +64,7 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
               </div>
             </div>
           ))}
-          <div className="lg:col-span-2"><Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]" title="Enregistrer les droits d'accès aux blocs Administration.">Enregistrer les droits RBAC</Button></div>
+          <div className="lg:col-span-2"><Button disabled={saving} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]" title="Enregistrer les droits d'accès aux blocs Administration.">{saving ? translate(locale, "console.reliability.saving") : "Enregistrer les droits RBAC"}</Button></div>
         </form>
       </section>
 

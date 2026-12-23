@@ -3,6 +3,9 @@ import { UserRole } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { NEWSLETTER_REPEAT_WINDOW_MS, newsletterAttemptKey } from "@/lib/mail/newsletter-guard";
+import { rateLimit } from "@/lib/rate-limit";
+import { isSameOriginRequest } from "@/lib/request-security";
 import { massMailSchema } from "@/lib/validators";
 import { sendPersonalizedZohoOutboundMail, sendZohoMailWebhook, sendZohoOutboundMail } from "@/lib/zoho-mail";
 
@@ -13,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const session = await getSession();
     sessionUserId = session?.userId || null;
-    if (!session || session.role !== UserRole.ADMIN) {
+    if (!session || session.role !== UserRole.ADMIN || !isSameOriginRequest(req)) {
       await writeApiLog({ request: req, statusCode: 403, userId: sessionUserId, startedAt });
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
@@ -33,6 +36,20 @@ export async function POST(req: Request) {
           message: "Vérifiez l'objet et le contenu. L'objet doit contenir au moins 3 caractères et le contenu au moins 10 caractères.",
         },
         { status: 400 }
+      );
+    }
+
+    // Claimed before any delivery: a retry after an uncertain answer must not mail everyone twice.
+    const claim = await rateLimit(newsletterAttemptKey(body.data), 1, NEWSLETTER_REPEAT_WINDOW_MS);
+    if (!claim.ok) {
+      await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { reason: "newsletter_repeat_blocked" } });
+      return NextResponse.json(
+        {
+          error: "Newsletter already submitted",
+          reasonCode: "NEWSLETTER_REPEAT_BLOCKED",
+          message: "Cette newsletter vient déjà d'être lancée. Vérifiez votre messagerie avant de la renvoyer. Le même contenu reste bloqué pendant dix minutes.",
+        },
+        { status: 409 },
       );
     }
 

@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { useAppLocale } from "@/components/i18n/locale-provider";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { toastError, toastSuccess } from "@/lib/client-toast";
+import { translate } from "@/lib/i18n";
 
 type Settings = {
   defaultDailyMessageLimit: number;
@@ -31,9 +35,12 @@ export function AdminSettingsPanel({
   canEdit?: boolean;
 }) {
   const router = useRouter();
-  const [settingsMessage, setSettingsMessage] = useState("");
+  const locale = useAppLocale();
+  const t = (key: string) => translate(locale, `console.reliability.${key}`);
+  const [settingsSubmitting, setSettingsSubmitting] = useState(false);
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [broadcastSubmitting, setBroadcastSubmitting] = useState(false);
+  const [newsletterSubmitting, setNewsletterSubmitting] = useState(false);
   const [newsletterBroadcastMessage, setNewsletterBroadcastMessage] = useState("");
   const broadcastBodyRef = useRef<HTMLDivElement>(null);
   const newsletterContentRef = useRef<HTMLDivElement>(null);
@@ -48,9 +55,18 @@ export function AdminSettingsPanel({
     document.execCommand("insertText", false, "{user}");
   }
 
+  async function confirmMassSend(kind: "Broadcast" | "Newsletter") {
+    const answer = await confirmSensitiveAction({
+      title: t(`confirm${kind}Title`), description: t(`confirm${kind}Text`),
+      confirmLabel: t("confirmSend"), cancelLabel: t("cancel"), tone: "warning",
+    });
+    return answer.confirmed;
+  }
+
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSettingsMessage("");
+    if (settingsSubmitting) return;
+    setSettingsSubmitting(true);
     const form = new FormData(event.currentTarget);
     const payload = {
       defaultDailyMessageLimit: form.get("defaultDailyMessageLimit"),
@@ -72,19 +88,21 @@ export function AdminSettingsPanel({
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
-    setSettingsMessage(response.ok ? "Paramètres globaux enregistrés." : "Impossible d'enregistrer les paramètres.");
-    if (response.ok) {
-      router.refresh();
-    }
+    }).catch(() => null);
+    setSettingsSubmitting(false);
+    if (!response) { toastError(t("networkSettings")); return; }
+    if (!response.ok) { toastError("Impossible d'enregistrer les paramètres."); return; }
+    toastSuccess("Paramètres globaux enregistrés.");
+    router.refresh();
   }
 
   async function broadcast(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (broadcastSubmitting) return;
+    const form = event.currentTarget;
     setBroadcastMessage("");
     setBroadcastSubmitting(true);
-    const form = event.currentTarget;
+    if (!await confirmMassSend("Broadcast")) { setBroadcastSubmitting(false); return; }
     const payload = Object.fromEntries(new FormData(form).entries());
 
     try {
@@ -117,26 +135,30 @@ export function AdminSettingsPanel({
 
   async function newsletterBroadcast(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNewsletterBroadcastMessage("");
+    if (newsletterSubmitting) return;
     const form = event.currentTarget;
+    setNewsletterBroadcastMessage("");
+    setNewsletterSubmitting(true);
+    if (!await confirmMassSend("Newsletter")) { setNewsletterSubmitting(false); return; }
     const payload = Object.fromEntries(new FormData(form).entries());
     const response = await fetch("/api/admin/newsletter-broadcast", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
-    const body = await response.json().catch(() => null);
-    if (response.ok) {
-      setNewsletterBroadcastMessage(
-        body?.zoho?.sent
-          ? body.zoho.personalized
-            ? `Email personnalisé transmis à ${body.zoho.delivered || 0} abonné(s) newsletter.`
-            : `Email transmis à ${body.recipientCount || 0} abonné(s) newsletter en CCI.`
-          : "Diffusion préparée. Configurez l'API Zoho Mail ou le webhook mail sortant pour envoyer directement aux abonnés."
-      );
-      form.reset();
+    }).catch(() => null);
+    const body = await response?.json().catch(() => null);
+    setNewsletterSubmitting(false);
+    if (!response) {
+      setNewsletterBroadcastMessage(t("newsletterNetwork"));
+    } else if (!response.ok) {
+      setNewsletterBroadcastMessage(body?.message || "Impossible d'envoyer la diffusion newsletter.");
+    } else if (!body?.zoho?.sent) {
+      setNewsletterBroadcastMessage(t("newsletterNotSent"));
     } else {
-      setNewsletterBroadcastMessage(body?.message || body?.details || "Impossible d'envoyer la diffusion newsletter.");
+      setNewsletterBroadcastMessage(body.zoho.personalized
+        ? `Email personnalisé transmis à ${body.zoho.delivered || 0} abonné(s) newsletter.`
+        : `Email transmis à ${body.recipientCount || 0} abonné(s) newsletter en CCI.`);
+      form.reset();
     }
   }
 
@@ -145,7 +167,7 @@ export function AdminSettingsPanel({
       <div className="dtsc-card p-6">
         <h2 className="font-black text-dtsc-ink">Paramètres globaux</h2>
         <p className="mt-1 text-sm text-dtsc-muted">Réglages appliqués aux futurs comptes et, si demandé, aux comptes existants.</p>
-        <form onSubmit={saveSettings} className="mt-5 grid gap-4 md:grid-cols-2">
+        <form data-admin-settings-form onSubmit={saveSettings} className="mt-5 grid gap-4 md:grid-cols-2">
           <Field label="Messages / jour">
             <Input name="defaultDailyMessageLimit" type="number" defaultValue={settings.defaultDailyMessageLimit} min={1} max={1000} />
           </Field>
@@ -196,7 +218,7 @@ export function AdminSettingsPanel({
             <input name="applyLimitsToExistingUsers" type="checkbox" className="h-4 w-4 accent-cyan-500" />
           </label>
           <div className="md:col-span-2 flex flex-wrap items-center gap-3">
-            <Button disabled={!canEdit} title={canEdit ? "Enregistrer les paramètres globaux." : "Modification réservée au rôle ADMIN."} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+            <Button disabled={!canEdit || settingsSubmitting} title={canEdit ? "Enregistrer les paramètres globaux." : "Modification réservée au rôle ADMIN."} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{settingsSubmitting ? t("saving") : "Enregistrer"}</Button>
           </div>
         </form>
       </div>
@@ -240,7 +262,7 @@ export function AdminSettingsPanel({
         <p className="mt-1 text-sm text-dtsc-muted">
           Envoie un email aux visiteurs inscrits via le formulaire public. La variable <span className="font-black text-cyan-300">{"{user}"}</span> reprend le nom saisi lors de l&apos;inscription newsletter.
         </p>
-        <form onSubmit={newsletterBroadcast} className="mt-5 grid gap-3 lg:grid-cols-[320px_1fr_auto]">
+        <form data-newsletter-form onSubmit={newsletterBroadcast} className="mt-5 grid gap-3 lg:grid-cols-[320px_1fr_auto]">
           <Input name="subject" placeholder="Objet de l'email newsletter" required disabled={!canEdit} />
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-2 text-xs text-dtsc-muted">
@@ -265,14 +287,11 @@ export function AdminSettingsPanel({
             />
           </div>
           <div className="grid content-start gap-2">
-            <Button disabled={!canEdit} title={canEdit ? "Envoyer la diffusion aux abonnés newsletter." : "Modification réservée au rôle ADMIN."} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Envoyer</Button>
+            <Button disabled={!canEdit || newsletterSubmitting} title={canEdit ? "Envoyer la diffusion aux abonnés newsletter." : "Modification réservée au rôle ADMIN."} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{newsletterSubmitting ? t("sending") : "Envoyer"}</Button>
             <p className="text-xs leading-5 text-dtsc-muted">Les destinataires restent en CCI.</p>
           </div>
         </form>
       </div>
-      <Dialog open={Boolean(settingsMessage)} title="Paramètres DTSC" onClose={() => setSettingsMessage("")}>
-        <p className="text-sm leading-7 text-dtsc-muted">{settingsMessage}</p>
-      </Dialog>
       <Dialog open={Boolean(broadcastMessage)} title="Diffusion DTSC" onClose={() => setBroadcastMessage("")}>
         <p className="text-sm leading-7 text-dtsc-muted">{broadcastMessage}</p>
       </Dialog>

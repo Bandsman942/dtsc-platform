@@ -45,6 +45,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       transactionDate: new Date("2024-03-01T10:00:00Z"), currency, amount: i ? 23456.78 : 1234.56,
       transactionCategory: "IN", transactionType: "SUBSCRIPTION", sourceType: "PAYMENT", sourceId: prefix + currency,
     })) });
+    // #1318: more rows than any preloaded page, dated outside the executive period checked below.
+    await db.hrcfoExpense.createMany({ data: Array.from({ length: 70 }, (_, i) => ({
+      id: prefix + "-eur-" + i, title: "QA total", category: "QA", requesterName: "QA", status: "VALIDATED",
+      transactionDate: new Date("2024-04-01T10:00:00Z"), currency: "EUR", amount: 1.1,
+      transactionCategory: "IN", transactionType: "MANUAL",
+    })) });
     const signed = await ctx.request.post(base + "/api/auth/sign-in",{headers,timeout:100000,
       data:{email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:org,next:"/admin"}});
     expect(signed.ok(), "sign-in HTTP " + signed.status()).toBeTruthy();
@@ -127,6 +133,33 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await visit("/admin/hr-cfo?panel=invoices");
     await page.locator("[data-dtsc-hrcfo-invoices] input[type=search]").fill(prefix+"-inv-0");
     await expect(page.getByText(prefix+"-inv-0", {exact:true}).first()).toBeVisible();
+    const paid = { status: { in: ["VALIDATED", "PAID"] } };
+    const [expenseCount, eur, payrollSum] = await Promise.all([
+      db.hrcfoExpense.count(),
+      db.hrcfoExpense.aggregate({ where: { ...paid, currency: "EUR", transactionCategory: "IN" }, _sum: { amount: true } }),
+      db.hrcfoPayroll.aggregate({ where: paid, _sum: { netAmount: true } }),
+    ]);
+    expect(expenseCount).toBeGreaterThanOrEqual(72);
+    await visit("/admin/hr-cfo?panel=operations");
+    await expect(page.locator('[data-register-count="transactions"]')).toHaveText(String(expenseCount));
+    const finance = page.locator("[data-register-finance]");
+    await finance.locator("summary").click();
+    await expect(finance).toContainText(eur._sum.amount.toFixed(2) + " EUR");
+    await expect(finance).toContainText(payrollSum._sum.netAmount.toFixed(2) + " USD");
+    await visit("/admin/subscriptions?paymentStatus=FAILED&from=2026-12-01T00:00:00.000Z&until=2026-12-20T22:59:59.999Z");
+    const period = page.locator("[data-console-active-period]");
+    await expect(period).toContainText("Période des paiements");
+    await period.getByRole("link", { name: "Retirer la période" }).click();
+    await expect(period).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("paymentStatus")).toBe("FAILED");
+    expect(new URL(page.url()).searchParams.has("from")).toBe(false);
+    const newsletter = { subject: "QA " + prefix, content: "Contenu de recette " + prefix };
+    const mailing = base + "/api/admin/newsletter-broadcast";
+    expect((await ctx.request.post(mailing, { headers: { origin: "https://example.test" }, data: newsletter })).status()).toBe(403);
+    expect((await ctx.request.post(mailing, { headers, data: newsletter })).status()).toBe(200);
+    const repeated = await ctx.request.post(mailing, { headers, data: newsletter });
+    expect(repeated.status()).toBe(409);
+    expect((await repeated.json()).reasonCode).toBe("NEWSLETTER_REPEAT_BLOCKED");
     await visit("/admin/users?focus=users-newsletter");
     const newsletters = await ctx.request.get(base + "/api/admin/newsletter-subscribers");
     expect((await newsletters.json()).pagination.pageSize).toBe(8);
@@ -147,6 +180,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     for (const role of ["MANAGER", "SUPPORT"]) {
       await expect(page.locator('input[name="' + role + '"][type="checkbox"]')).toHaveCount(17);
     }
+    await page.route("**/api/admin/access", route => route.abort());
+    const saveAccess = page.locator("[data-admin-access-form] button");
+    await saveAccess.click();
+    await expect(page.getByText("Les droits d’administration n’ont pas été confirmés", { exact: false }).first()).toBeVisible();
+    await expect(saveAccess).toBeEnabled();
+    await page.unroute("**/api/admin/access");
     const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
     const accessBlocks = await page.locator('input[name="MANAGER"]').evaluateAll(inputs => inputs.map(input => input.value));
     try {
