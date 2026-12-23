@@ -28,7 +28,7 @@ export function SessionExpiredCard({ reconnectUrl }: { reconnectUrl: string }) {
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-dtsc-soft text-dtsc-blue">
         <LockKeyhole className="h-8 w-8" />
       </div>
-      <p className="mt-6 text-sm font-black uppercase tracking-[0.18em] text-cyan-600">Session expirée</p>
+      <p className="mt-6 text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Session expirée</p>
       <h1 className="mt-3 text-3xl font-black text-dtsc-ink">Votre espace DTSC a été verrouillé.</h1>
       <p className="mt-4 leading-7 text-dtsc-muted">
         Pour protéger vos données, cette session ne peut plus être utilisée. Reconnectez-vous pour poursuivre votre travail.

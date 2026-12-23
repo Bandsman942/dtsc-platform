@@ -45,7 +45,7 @@ export function CollaborationImageAttachment({attachment,locale}:{attachment:Ima
       {state==="ready"&&url?<div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- direct signed URL is intentionally not optimized */}
         <img src={url} alt={attachment.originalName} referrerPolicy="no-referrer" onError={failed} className="mx-auto max-h-[65dvh] max-w-full object-contain"/>
-        <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="break-words text-sm font-semibold text-cyan-600 underline">{t("messageImageOriginal")}</a>
+        <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="break-words text-sm font-semibold text-cyan-700 dark:text-cyan-300 underline">{t("messageImageOriginal")}</a>
       </div>:<div role="status" className="space-y-2 text-sm"><p>{t(state==="error"?"messageImageUnavailable":"messageImageLoading")}</p>{state==="error"?<Button type="button" onClick={()=>void load()}>{t("messageImageRetry")}</Button>:null}</div>}
     </Dialog>
   </div>;

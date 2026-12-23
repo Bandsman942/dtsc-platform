@@ -89,7 +89,7 @@ export function OrganizationContextSwitcher({
           ))}
         </select>
       </label>
-      {error ? <p id="organization-context-error" role="alert" className="mt-1 max-w-[24rem] break-words px-2 text-[0.68rem] font-bold text-rose-600">{error}</p> : null}
+      {error ? <p id="organization-context-error" role="alert" className="mt-1 max-w-[24rem] break-words px-2 text-[0.68rem] font-bold text-rose-700 dark:text-rose-300">{error}</p> : null}
     </div>
   );
 }

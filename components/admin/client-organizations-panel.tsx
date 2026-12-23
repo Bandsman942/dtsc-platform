@@ -531,7 +531,7 @@ export function ClientOrganizationsPanel({
                   <p className="mt-2 break-words text-xs font-bold text-cyan-700 dark:text-cyan-300">{tr("Secteur:")} {(locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry || tr("Non défini")}</p>
                   <p className="mt-2 break-words text-xs font-bold text-dtsc-muted">{t("currentAdmin")}: {adminMembers.map((member) => member.user.name).join(", ") || t("noActiveAdmin")}</p>
                   {pendingAdminMembers.length > 0 ? (
-                    <p className="mt-1 break-words text-xs font-bold text-amber-600 dark:text-amber-300">
+                    <p className="mt-1 break-words text-xs font-bold text-amber-700 dark:text-amber-300">
                       {t("pendingInvitation")}: {pendingAdminMembers.map((member) => member.user.name).join(", ")}
                     </p>
                   ) : null}
@@ -701,7 +701,7 @@ function OrganizationEditDialog({
           <div className="min-w-0">
             <p className="break-words text-sm font-black text-dtsc-ink">{t("currentAdmin")}: {activeAdmins.map((member) => member.user.name).join(", ") || t("noActiveAdmin")}</p>
             {pendingAdmins.length > 0 ? (
-              <p className="mt-1 break-words text-sm font-semibold text-amber-600 dark:text-amber-300">{t("pendingInvitation")}: {pendingAdmins.map((member) => member.user.name).join(", ")}</p>
+              <p className="mt-1 break-words text-sm font-semibold text-amber-700 dark:text-amber-300">{t("pendingInvitation")}: {pendingAdmins.map((member) => member.user.name).join(", ")}</p>
             ) : null}
           </div>
           <FormField label={t("changeAdminLabel")} hint={t("changeAdminHint")}>

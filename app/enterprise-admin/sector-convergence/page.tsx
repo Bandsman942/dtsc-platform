@@ -15,7 +15,7 @@ function badge(status: string) {
     ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
     : status === "FAILED" || status === "AMBIGUOUS" || status === "LEGACY_UNMAPPED"
       ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-      : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300";
   return `inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${tone}`;
 }
 
@@ -80,7 +80,7 @@ export default async function SectorConvergencePage({ searchParams }: PageProps)
                     <td className="px-4 py-3"><div className="font-medium">{item.sourceEntityType}</div><div className="max-w-56 truncate font-mono text-xs text-muted-foreground">{item.sourceEntityId}</div></td>
                     <td className="px-4 py-3"><div>{item.eventType}</div><div className="text-xs text-muted-foreground">v{item.eventVersion}</div></td>
                     <td className="px-4 py-3"><div>{item.targetEntityType || "—"}</div><div className="max-w-56 truncate font-mono text-xs text-muted-foreground">{item.targetEntityId || "—"}</div></td>
-                    <td className="px-4 py-3"><span className={badge(item.status)}>{item.status}</span>{item.errorCode ? <p className="mt-2 max-w-64 text-xs text-rose-600 dark:text-rose-300">{item.errorCode}</p> : null}</td>
+                    <td className="px-4 py-3"><span className={badge(item.status)}>{item.status}</span>{item.errorCode ? <p className="mt-2 max-w-64 text-xs text-rose-700 dark:text-rose-300">{item.errorCode}</p> : null}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">{item.lastAttemptAt ? new Intl.DateTimeFormat(user.locale === "en" ? "en" : "fr", { dateStyle: "medium", timeStyle: "short" }).format(item.lastAttemptAt) : "—"}</td>
                   </tr>
                 ))}

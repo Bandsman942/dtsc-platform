@@ -54,7 +54,7 @@ function MemoryEditor({scope,locale,canInsert,onInsert,onClose,shared,onSwitch}:
       {onSwitch?<Button type="button" variant="outline" disabled={busy} onClick={()=>void discard().then(ok=>{if(ok)onSwitch();})}>{t(shared?"sharedMemoryBack":"sharedMemoryOpen")}</Button>:null}
       <p className="text-xs text-dtsc-muted">{t(shared?"sharedMemoryHelp":"memoryHelp")}</p>
       {shared&&loaded&&!canEdit?<p className="text-xs text-dtsc-muted">{t("sharedMemoryReadOnly")}</p>:null}
-      {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+      {error?<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
       {status?<p role="status" className="text-sm">{status}</p>:null}
       {loaded?<><label className="grid gap-1 text-sm font-semibold">{t("memoryContent")}<textarea data-assistant-memory-content value={value} maxLength={MEMORY_LIMIT} rows={8} disabled={busy} readOnly={!canEdit} onChange={e=>setValue(e.target.value)} className="min-h-32 w-full min-w-0 resize-y rounded-lg border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink"/></label><p className="text-xs text-dtsc-muted">{value.length} / {MEMORY_LIMIT}{dirty?" · "+t("memoryDirty"):""}</p>
       <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" disabled={busy||!canEdit||!dirty||!value.trim()} onClick={()=>void mutate("save")}>{t("memorySave")}</Button><Button type="button" variant="outline" disabled={busy||!canEdit||!note} onClick={()=>void mutate("delete")}>{t("memoryDelete")}</Button></div>

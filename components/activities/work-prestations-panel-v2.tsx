@@ -419,7 +419,7 @@ function EntryDialog({ open, entry, defaultDate, locale, onClose, onSaved }: { o
         </div>
         <FormField label={t("work.summaryField")} hint={t("work.summaryHint")}><Input value={form.summary} onChange={(event) => set("summary", event.target.value)} required minLength={3} maxLength={240} className="h-12 rounded-xl bg-dtsc-page" /></FormField>
         <FormField label={t("work.details")} hint={t("work.detailsHint")}><textarea value={form.details} onChange={(event) => set("details", event.target.value)} className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" /></FormField>
-        {error ? <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700">{error}</p> : null}
+        {error ? <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose} className="rounded-xl">{t("work.cancel")}</Button><Button type="submit" disabled={saving} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{t("work.save")}</Button></div>
       </form>
     </Dialog>

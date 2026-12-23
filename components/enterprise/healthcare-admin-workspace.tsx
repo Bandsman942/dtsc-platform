@@ -594,7 +594,7 @@ export function HealthcareAdminWorkspace({
     <section className="min-w-0 space-y-4 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4 lg:p-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-600">{t("enterpriseHealthcare.eyebrow")}</p>
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{t("enterpriseHealthcare.eyebrow")}</p>
           <h2 className="mt-1 text-2xl font-black text-dtsc-ink">{t("enterpriseHealthcare.title")}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{activeModuleCode==="HEALTH_DASHBOARD"?t("enterpriseHealthcare.description"):healthDescription(activeSubmodule.code)}</p>
         </div>
@@ -627,7 +627,7 @@ export function HealthcareAdminWorkspace({
               onClick={()=>setActiveModuleCode(submodule.code)}
               aria-label={healthLabel(submodule.code)}
               className="group flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 text-left transition hover:-translate-y-0.5 hover:border-cyan-400/70 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 active:translate-y-0">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600 group-hover:bg-cyan-500/20"><Icon className="size-5" aria-hidden/></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 group-hover:bg-cyan-500/20"><Icon className="size-5" aria-hidden/></span>
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-black text-dtsc-ink">{healthLabel(submodule.code)}</span>
                 <span className="mt-0.5 block break-words text-xs leading-5 text-dtsc-muted">{healthDescription(submodule.code)}</span>
               </span>
@@ -688,7 +688,7 @@ export function HealthcareAdminWorkspace({
               <h3 className="text-lg font-black text-dtsc-ink">{activeSubmodule.label}</h3>
               <p className="text-sm font-semibold text-dtsc-muted">{activeSubmodule.description}</p>
             </div>
-            <Button type="button" variant="outline" onClick={() => openCreate(activeModuleCode)} className="rounded-xl border-cyan-300/50 bg-dtsc-page text-cyan-600 hover:bg-cyan-400/10">
+            <Button type="button" variant="outline" onClick={() => openCreate(activeModuleCode)} className="rounded-xl border-cyan-300/50 bg-dtsc-page text-cyan-700 dark:text-cyan-300 hover:bg-cyan-400/10">
               <Plus className="h-4 w-4" />
               {activeSubmodule.createLabel || t("enterpriseHealthcare.new")}
             </Button>
@@ -826,13 +826,13 @@ function HealthcareDashboard({organizationId,locale}:{organizationId:string;loca
         <p className="text-xs text-dtsc-muted">{businessDate}{en?" · Full database counts, no partial list totals.":" · Totaux issus des registres métier, sans plafonnement de liste."}</p></div>
       <Button type="button" variant="outline" onClick={()=>setRefreshKey(current=>current+1)}>{en?"Refresh":"Actualiser"}</Button>
     </div>
-    {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-600">
+    {error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
       {en?"Metrics unavailable. Do not interpret old estimates.":"Indicateurs indisponibles. Les anciennes estimations ne sont pas affichées."}</p>}
     {!metrics&&!error&&<p role="status" className="rounded-xl border border-dtsc-border p-4 text-sm text-dtsc-muted">{en?"Loading validated indicators…":"Chargement des indicateurs vérifiés…"}</p>}
     {metrics&&<div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">{stats.map(([key,fr,english,tone])=><article key={key}
         className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
         <p className="text-xs font-black uppercase text-dtsc-muted">{en?english:fr}</p>
-        <p className={`mt-2 text-3xl font-black ${tone==="red"?"text-red-600":tone==="amber"?"text-amber-600":tone==="emerald"?"text-emerald-600":"text-cyan-600"}`}>
+        <p className={`mt-2 text-3xl font-black ${tone==="red"?"text-red-700 dark:text-red-300":tone==="amber"?"text-amber-700 dark:text-amber-300":tone==="emerald"?"text-emerald-700 dark:text-emerald-300":"text-cyan-700 dark:text-cyan-300"}`}>
           {metrics[key]??"—"}</p>
       </article>)}</div>}
   </section>;
@@ -1197,7 +1197,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function FormSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4">
-      <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-600">{title}</h3>
+      <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{title}</h3>
       {children}
     </section>
   );
@@ -1275,11 +1275,11 @@ function PositionSelect({ label, value, positions, onChange }: { label: string; 
 }
 
 function StatusBadge({ value }: { value: string }) {
-  return <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-600">{statusLabels[value] || value}</span>;
+  return <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">{statusLabels[value] || value}</span>;
 }
 
 function PriorityBadge({ value }: { value: string }) {
-  const className = value === "CRITICAL" ? "bg-red-500/14 text-red-500" : value === "HIGH" ? "bg-amber-500/14 text-amber-600" : "bg-emerald-500/14 text-emerald-600";
+  const className = value === "CRITICAL" ? "bg-red-500/14 text-red-700 dark:text-red-300" : value === "HIGH" ? "bg-amber-500/14 text-amber-800 dark:text-amber-300" : "bg-emerald-500/14 text-emerald-700 dark:text-emerald-300";
   return <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${className}`}>{priorityLabels[value] || value}</span>;
 }
 

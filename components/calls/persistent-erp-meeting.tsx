@@ -100,7 +100,7 @@ function MeetingAudioMicrophone({connected,locale}:{connected:boolean;locale?:st
   }
   return <div className="flex min-w-0 flex-wrap items-center gap-2 p-2" data-responsive-actions>
     <Button type="button" variant="outline" disabled={!connected||busy} aria-busy={busy} aria-pressed={isMicrophoneEnabled} onClick={()=>void toggle()}>{isMicrophoneEnabled?<Mic aria-hidden="true" className="h-4 w-4"/>:<MicOff aria-hidden="true" className="h-4 w-4"/>}{enterpriseCoreT(locale,isMicrophoneEnabled?"meetings.media.micOn":"meetings.media.micOff")}</Button>
-    {failed?<span role="alert" className="text-xs text-red-600 dark:text-red-300">{enterpriseCoreT(locale,"meetings.media.micError")}</span>:null}
+    {failed?<span role="alert" className="text-xs text-red-700 dark:text-red-300">{enterpriseCoreT(locale,"meetings.media.micError")}</span>:null}
   </div>;
 }
 
@@ -176,7 +176,7 @@ function MeetingLiveRoster({room,connected,locale}:{room:Room;connected:boolean;
       <span role="status" className="text-xs text-dtsc-muted">{t("handRaised")} · {handCount}</span>
     </div>
     <p className="text-xs text-dtsc-muted">{t("handHelp")}</p>
-    {failed?<p role="alert" className="text-xs text-red-600 dark:text-red-300">{t("handError")}</p>:null}
+    {failed?<p role="alert" className="text-xs text-red-700 dark:text-red-300">{t("handError")}</p>:null}
     <details className="min-w-0 rounded-lg border border-dtsc-border p-2"><summary className="cursor-pointer text-sm font-semibold">{enterpriseCoreT(locale,"meetings.workspace.roster")} · {participants.length}</summary><p className="py-1 text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.workspace.rosterHelp")}</p><div className="grid max-h-32 grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto">{ordered.slice(0,100).map(participant=><div key={participant.sid} className="flex min-w-0 flex-wrap items-center gap-2 text-xs"><span className="min-w-0 flex-1 break-words">{participant.name||enterpriseCoreT(locale,"meetings.attendance.unknownMember")}</span>{connected&&isRaised(participant)?<span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><Hand aria-hidden="true" className="h-3 w-3"/>{t("handRaised")}</span>:null}{participant.isMicrophoneEnabled?<Mic aria-hidden="true" className="h-3 w-3"/>:<MicOff aria-hidden="true" className="h-3 w-3"/>}</div>)}</div>{participants.length>100?<p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale,"meetings.followUps.partial")}</p>:null}</details>
   </div>;
 }

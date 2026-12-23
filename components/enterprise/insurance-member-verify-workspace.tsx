@@ -80,7 +80,7 @@ export function InsuranceMemberVerifyWorkspace({ organizationId, sector, initial
           <h2 className="font-bold text-dtsc-ink">{tx("Résultat HIRMS", "HIRMS result")}</h2>
           {!result ? <div className="mt-4 space-y-2 text-sm text-dtsc-muted"><ShieldAlert className="h-7 w-7"/><p>{tx("Aucune vérification effectuée dans cette session.", "No verification in this session.")}</p><p className="text-xs">{tx("Les réponses sont chargées directement auprès de HSL ; elles ne sont pas simulées.", "Responses come directly from HSL and are not simulated.")}</p></div> :
             <div className="mt-4 space-y-3">
-              <div className={`flex items-center gap-2 rounded-xl p-3 font-bold ${result.verified ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}><BadgeCheck className="h-5 w-5"/>{result.verified ? tx("Adhérent vérifié", "Member verified") : tx("Adhérent non vérifié", "Member not verified")}</div>
+              <div className={`flex items-center gap-2 rounded-xl p-3 font-bold ${result.verified ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}><BadgeCheck className="h-5 w-5"/>{result.verified ? tx("Adhérent vérifié", "Member verified") : tx("Adhérent non vérifié", "Member not verified")}</div>
               {result.verified ? [
                 [tx("Nom", "Name"), result.memberName],
                 [tx("Formule", "Plan"), result.planName],

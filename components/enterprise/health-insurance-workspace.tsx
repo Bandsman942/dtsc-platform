@@ -305,7 +305,7 @@ export function HealthInsuranceWorkspace({
                 )[k]
               }
             </p>
-            <p className="text-xl font-black text-cyan-600">
+            <p className="text-xl font-black text-cyan-700 dark:text-cyan-300">
               {Number(v).toLocaleString("fr-FR")}
             </p>
           </article>
@@ -500,7 +500,7 @@ function Card({
         <ActionMenu items={items} />
       </div>
       <button className="min-w-0 text-left" onClick={() => detail(x)}>
-        <p className="text-xs font-black uppercase text-cyan-600">
+        <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">
           {x.coverageRequestNumber ||
             LABEL[x.providerType] ||
             "Couverture patient"}
@@ -979,7 +979,7 @@ function Check({
 function Section({ t, children }: { t: string; children: ReactNode }) {
   return (
     <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-      <h4 className="font-black text-cyan-600">{t}</h4>
+      <h4 className="font-black text-cyan-700 dark:text-cyan-300">{t}</h4>
       {children}
     </section>
   );

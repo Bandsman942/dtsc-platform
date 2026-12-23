@@ -83,7 +83,7 @@ export function AssistantArtifactWidgets({content,locale,readOnly,onChange}:{con
       </div>:null}
       <label className="grid gap-1 text-xs font-semibold">{t("widgetSource")}<textarea data-artifact-widget-source value={editing.raw} maxLength={24000} rows={8} disabled={readOnly} onChange={e=>update(e.target.value)} className="w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-2 font-mono text-xs"/></label>
       <p role="status" className="text-xs text-dtsc-muted">{t(parsed&&parsed.kind===editing.kind?"widgetValid":"widgetInvalid")}</p>
-      {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+      {error?<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" onClick={()=>{setEditing(null);setError("");}}>{t("tableCancel")}</Button><Button type="button" size="sm" disabled={readOnly||!parsed||parsed.kind!==editing.kind} onClick={apply}>{t("tableApply")}</Button></div>
     </div>:null}
   </details>;

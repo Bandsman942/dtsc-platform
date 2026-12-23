@@ -110,7 +110,7 @@ export function RetailSectorPacksPanel({
       <div data-dtsc-retail-packs className="min-w-0 max-w-full space-y-5 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-500/10 text-cyan-500"><Building2 size={22} aria-hidden="true" /></span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Building2 size={22} aria-hidden="true" /></span>
             <div className="min-w-0">
               <p className="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300">RETAIL CORE</p>
               <p className="text-sm font-semibold text-dtsc-ink">{en ? "General retail · point of sale, inventory and daily close" : "Commerce général · point de vente, stock et clôture"}</p>
@@ -193,7 +193,7 @@ export function RetailSectorPacksPanel({
               {data.history.length ? <ul className="mt-3 space-y-2">
                 {data.history.map((item) => <li key={item.id} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-3 text-xs">
                   <div className="flex min-w-0 flex-wrap items-center gap-2 font-bold text-dtsc-ink">
-                    <CheckCircle2 size={14} className="text-emerald-600" aria-hidden="true"/>
+                    <CheckCircle2 size={14} className="text-emerald-700 dark:text-emerald-300" aria-hidden="true"/>
                     {item.moduleCode || "RETAIL"} · {item.action === "DTSC_RETAIL_CLASSIFICATION_CHANGED"
                       ? (en ? "Classification updated" : "Classification modifiée")
                       : item.action.endsWith("_ENABLED") ? (en ? "Enabled" : "Activé") : (en ? "Disabled" : "Désactivé")}
@@ -215,7 +215,7 @@ export function RetailSectorPacksPanel({
         description={en ? "Justification, password and MFA (if enabled) are required." : "Motif, mot de passe et code MFA si configuré : confirmation obligatoire."}>
         <div className="space-y-3">
           <p className="flex items-center gap-2 text-sm font-semibold text-dtsc-ink"><LockKeyhole size={18} aria-hidden="true"/> {pending?.moduleCode || (classificationPending === "SHOP" ? "SHOP" : "RETAIL_CORE")}</p>
-          {classificationPending ? <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-700 dark:text-amber-300">
+          {classificationPending ? <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
             {en ? "This changes classification only. Existing modules and financial records are preserved." : "Seule la classification change. Les modules et écritures financières sont conservés."}
           </p> : null}
           <label className="block text-sm font-semibold text-dtsc-ink">

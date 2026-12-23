@@ -80,7 +80,7 @@ export function AssistantArtifactPresentation({content,title,locale,readOnly,onC
       <Button type="button" variant="outline" size="sm" disabled={readOnly||slide.lines.length>=5} onClick={()=>update(slides.map((s,j)=>i===j?{...s,lines:[...s.lines,""]}:s))}>{t("presentationAddLine")}</Button>
       <div data-slide-live-preview className="min-w-0 rounded-lg border border-dtsc-border p-4 [overflow-wrap:anywhere]" style={{backgroundColor:"#"+editingTheme.background,color:"#"+editingTheme.body}}><p className="text-xs font-semibold" style={{color:"#"+editingTheme.accent}}>{t("presentationSlide")} {i+1}</p><p className="mt-1 font-semibold" style={{color:"#"+editingTheme.title}}>{slide.title}</p>{slide.lines.map((line,k)=><p key={k} className="mt-1 text-xs">{line}</p>)}<p data-slide-branding-preview className="mt-3 border-t pt-2 text-xs font-semibold" style={{color:"#"+editingTheme.accent,borderColor:"#"+editingTheme.accent}}>{editing.deck.branding??"DTSC Platform"} · {i+1}/{slides.length}</p></div>
     </section>)}
-    {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+    {error?<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
     <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={readOnly||slides.length>=20} onClick={()=>update([...slides,{title:"",lines:[""]}])}>{t("presentationAddSlide")}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setEditing(null);setError("");}}>{t("presentationCancel")}</Button><Button type="button" size="sm" disabled={readOnly} onClick={apply}>{t("presentationApply")}</Button></div>
     </div>:null}
   </details>

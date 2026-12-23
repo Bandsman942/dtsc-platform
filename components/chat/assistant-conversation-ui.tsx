@@ -69,7 +69,7 @@ export function AssistantMessage({
   return (
     <article className="group mx-auto w-full max-w-3xl px-3 py-2 sm:px-5 sm:py-3">
       <div className="flex items-center gap-2 text-xs font-black text-dtsc-ink">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/12 text-cyan-600"><Bot className="h-4 w-4" /></span>
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/12 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span>
         <span>{author || "Assistant"}</span>
         {meta ? <span className="font-semibold text-dtsc-muted">· {meta}</span> : null}
       </div>
@@ -93,7 +93,7 @@ export function AssistantEmptyState({
 }) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-5 py-10 text-center">
-      <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-600"><Sparkles className="h-7 w-7" /></span>
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Sparkles className="h-7 w-7" /></span>
       <h2 className="mt-5 text-2xl font-black tracking-tight text-dtsc-ink">{title}</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</p>
       <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
@@ -262,7 +262,7 @@ export function AssistantConversationSettingsDialog({
           })}
         </div>
         <button type="button" onClick={() => window.location.assign("/ai/apps")} className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-left transition hover:border-cyan-400/60 hover:bg-cyan-500/5">
-          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600"><PlugZap className="h-4 w-4" /></span>
+          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><PlugZap className="h-4 w-4" /></span>
           <span><strong className="block text-sm text-dtsc-ink">{en ? "Connected applications" : "Applications connectées"}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{en ? "See which MCP applications are certified and available for DTSC AI." : "Voir quelles applications MCP sont certifiées et disponibles pour l’IA DTSC."}</span></span>
         </button>
         <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Conversation instructions" : "Instructions de conversation"}

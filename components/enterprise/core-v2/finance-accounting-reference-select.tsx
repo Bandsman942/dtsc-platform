@@ -142,6 +142,6 @@ export function FinanceAccountingReferenceSelect({
       <option value="">{loading ? (en ? "Loading…" : "Chargement…") : emptyLabel || (en ? "Select…" : "Sélectionner…")}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
-    {failed ? <p className="text-xs font-semibold text-red-600 dark:text-red-300">{en ? "Reference search is temporarily unavailable." : "La recherche de références est momentanément indisponible."}</p> : null}
+    {failed ? <p className="text-xs font-semibold text-red-700 dark:text-red-300">{en ? "Reference search is temporarily unavailable." : "La recherche de références est momentanément indisponible."}</p> : null}
   </div>;
 }

@@ -736,5 +736,5 @@ function FormReadonlyFact({ label, value }: { label: string; value: string }) {
 }
 
 function FormReferenceField({ label, help, children, required = true }: { label: string; help: string; children: ReactNode; required?: boolean }) {
-  return <div className="grid min-w-0 gap-1.5"><span className="text-xs font-black uppercase text-dtsc-muted">{label}{required ? <span aria-hidden="true" className="ml-1 text-red-500">*</span> : null}</span>{children}<p className="break-words text-sm leading-6 text-dtsc-muted">{help}</p></div>;
+  return <div className="grid min-w-0 gap-1.5"><span className="text-xs font-black uppercase text-dtsc-muted">{label}{required ? <span aria-hidden="true" className="ml-1 text-red-700 dark:text-red-300">*</span> : null}</span>{children}<p className="break-words text-sm leading-6 text-dtsc-muted">{help}</p></div>;
 }

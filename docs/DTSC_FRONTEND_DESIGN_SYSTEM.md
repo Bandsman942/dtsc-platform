@@ -12,6 +12,8 @@ Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et 
 
 Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d’écran. Une classe écrite à la main dans la feuille de styles n’en produit aucune, sans erreur visible. `bg-dtsc-blue` sert aux barres et aux repères, jamais de fond à un texte blanc. Un texte posé sur un accent cyan, émeraude ou ambre vif utilise `text-dtsc-on-accent`.
 
+Un texte coloré suit le thème avec `text-<teinte>-700 dark:text-<teinte>-300`. Sur un fond clair fixe ou un fond ambre teinté, il prend la teinte 800. Sur un fond sombre fixe, il prend la teinte 200 ou 300 sans variante. Les teintes 400 à 600 restent réservées aux icônes et aux traits.
+
 Les accents produits restent légers : Public bleu, Account cyan, App bleu, Console indigo, Support vert. La marque mère conserve DTSC Navy, DTSC Blue et DTSC Cyan.
 
 ## Hiérarchie des modules RH

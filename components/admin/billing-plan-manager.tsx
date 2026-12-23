@@ -115,7 +115,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
     <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-600">{english ? "DTSC commercial catalog" : "Catalogue commercial DTSC"}</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">{english ? "DTSC commercial catalog" : "Catalogue commercial DTSC"}</p>
           <h2 className="mt-1 text-xl font-black text-dtsc-ink">{english ? "Offers and capability levels" : "Offres et niveaux de capacité"}</h2>
           <p className="mt-2 max-w-3xl text-sm font-medium leading-6 text-dtsc-ink">
             {english
@@ -146,7 +146,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                 <article key={plan.id} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="w-full min-w-0 sm:flex-1">
-                      <p className="text-xs font-black uppercase tracking-[0.12em] text-emerald-600">{english ? "Commercial offer" : "Offre commerciale"}</p>
+                      <p className="text-xs font-black uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">{english ? "Commercial offer" : "Offre commerciale"}</p>
                       <h3 className="mt-1 break-normal text-xl font-black text-dtsc-ink">{plan.name}</h3>
                       {plan.audience && <p className="mt-2 text-xs font-bold leading-5 text-dtsc-ink">Audience : {plan.audience}</p>}
                       {plan.catalogReleaseId ? <p className="mt-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">{english ? "Published catalog" : "Catalogue publié"} : {plan.catalogReleaseId.split("-")[0]}</p> : null}

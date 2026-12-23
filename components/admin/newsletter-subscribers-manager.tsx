@@ -123,7 +123,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             {(list.state === "ready" ? list.result?.subscribers ?? [] : []).map((subscriber) => (
               <tr key={subscriber.id}>
                 <td className="py-3">
-                  <button type="button" onClick={() => setSelected(subscriber)} className="inline-flex min-h-11 items-center text-left font-bold text-dtsc-ink hover:text-cyan-600">
+                  <button type="button" onClick={() => setSelected(subscriber)} className="inline-flex min-h-11 items-center text-left font-bold text-dtsc-ink hover:text-cyan-700 dark:hover:text-cyan-300">
                     {subscriber.name}
                     <span className="block text-xs font-medium text-dtsc-muted">{subscriber.email}</span>
                   </button>
@@ -181,7 +181,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
               <Button name="action" value="UPDATE" disabled={!canManage} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><MailCheck className="h-4 w-4" /> {tr("Enregistrer")}</Button>
               <Button name="action" value="CONVERT_EXISTING" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Convertir avec lien utilisateur")}</Button>
               <Button name="action" value="UNSUBSCRIBE" disabled={!canManage} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{tr("Désabonner")}</Button>
-              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-500">{tr("Archiver")}</Button>
+              <Button name="action" value="ARCHIVE" disabled={!canManage} variant="outline" className="rounded-xl border-red-200 text-red-700 dark:text-red-300">{tr("Archiver")}</Button>
             </div>
           </form>
         </Dialog>

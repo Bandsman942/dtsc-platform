@@ -17,13 +17,13 @@ const accent: Record<ErpDesign2Tone, string> = {
   teal: "border-l-teal-500",
 };
 const ink: Record<ErpDesign2Tone, string> = {
-  sky: "text-sky-500",
-  emerald: "text-emerald-500",
-  amber: "text-amber-500",
-  rose: "text-rose-500",
-  violet: "text-violet-500",
+  sky: "text-sky-700 dark:text-sky-300",
+  emerald: "text-emerald-700 dark:text-emerald-300",
+  amber: "text-amber-700 dark:text-amber-300",
+  rose: "text-rose-700 dark:text-rose-300",
+  violet: "text-violet-700 dark:text-violet-300",
   slate: "text-slate-500",
-  teal: "text-teal-500",
+  teal: "text-teal-700 dark:text-teal-300",
 };
 const glyph = {
   sky: Gauge,

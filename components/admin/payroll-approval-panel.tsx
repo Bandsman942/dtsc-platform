@@ -181,8 +181,8 @@ export function PayrollApprovalPanel({ approverRole, locale, embedded = false }:
     >
       {selected ? <ApprovalDetail payroll={selected} locale={locale} t={t} /> : null}
       {selected?.status === "PENDING_APPROVAL" ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
-        <Button type="button" variant="outline" onClick={() => setDecision("CHANGES_REQUESTED")} className="rounded-xl border-amber-500/40 text-amber-700"><RotateCcw className="h-4 w-4" />{t("requestChanges")}</Button>
-        <Button type="button" variant="outline" onClick={() => setDecision("REJECTED")} className="rounded-xl border-red-500/40 text-red-700"><XCircle className="h-4 w-4" />{t("reject")}</Button>
+        <Button type="button" variant="outline" onClick={() => setDecision("CHANGES_REQUESTED")} className="rounded-xl border-amber-500/40 text-amber-700 dark:text-amber-300"><RotateCcw className="h-4 w-4" />{t("requestChanges")}</Button>
+        <Button type="button" variant="outline" onClick={() => setDecision("REJECTED")} className="rounded-xl border-red-500/40 text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{t("reject")}</Button>
         <Button type="button" onClick={() => setDecision("APPROVED")} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><CheckCircle2 className="h-4 w-4" />{t("approve")}</Button>
       </div> : null}
     </InternalFullScreenSurface>

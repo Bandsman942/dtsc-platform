@@ -28,7 +28,7 @@ export function CollaborationPollComposer({groupId,locale,onCreated,disabled,ope
       <label className="grid gap-1 text-sm">{t("pollQuestion")}<Input value={question} maxLength={240} disabled={busy} onChange={e=>setQuestion(e.target.value)}/></label>
       {options.map((option,i)=><div key={i} className="flex items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-sm">{t("formOption")} {i+1}<Input value={option} maxLength={100} disabled={busy} onChange={e=>setOptions(options.map((v,j)=>i===j?e.target.value:v))}/></label><Button type="button" variant="outline" size="sm" disabled={busy||options.length<=2} onClick={()=>setOptions(options.filter((_,j)=>j!==i))}>{t("widgetRemove")}</Button></div>)}
       <Button type="button" variant="outline" size="sm" disabled={busy||options.length>=8} onClick={()=>setOptions([...options,""])}>{t("formAddOption")}</Button>
-      {error?<p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+      {error?<p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
       <Button type="button" disabled={disabled||busy||!parsed.success} onClick={()=>void create()}>{t("pollPublish")}</Button></div>
     </Dialog>;
 }
@@ -52,6 +52,6 @@ export function CollaborationPollCard({messageId,content,locale}:{messageId:stri
     {poll.options.map((option,i)=><div key={i} className="space-y-1"><Button type="button" size="sm" variant="outline" disabled={busy} aria-pressed={result?.own===i} className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" onClick={()=>void request(i)}>{result?.own===i?"✓ ":""}{option}</Button>{result?<><div className="h-1.5 overflow-hidden rounded-full bg-dtsc-soft"><div className="h-full rounded-full bg-cyan-600" style={{width:(result.total?(result.counts[i]??0)/result.total*100:0)+"%"}}/></div><p className="text-xs text-dtsc-muted">{result.counts[i]??0} · {result.total?Math.round((result.counts[i]??0)/result.total*100):0}%</p></>:null}</div>)}
     {result?<p className="text-xs text-dtsc-muted">{t("pollVotes")} : {result.total}</p>:null}
     <div className="flex flex-wrap gap-1"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void request()}>{t("pollRefresh")}</Button>{result?.own!=null?<Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>void request(null)}>{t("pollWithdraw")}</Button>:null}</div>
-    {error?<p role="alert" className="text-xs text-rose-600 dark:text-rose-300">{error}</p>:null}
+    {error?<p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{error}</p>:null}
   </div>;
 }

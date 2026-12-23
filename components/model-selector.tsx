@@ -46,7 +46,7 @@ export const ModelSelector = memo(function ModelSelector({
               <span className="text-sm">Loading</span>
             </>
           ) : error ? (
-            <span className="text-red-500 text-sm">Error</span>
+            <span className="text-red-700 dark:text-red-300 text-sm">Error</span>
           ) : !models?.length ? (
             <span className="text-sm">No models</span>
           ) : (

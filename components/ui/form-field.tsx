@@ -45,11 +45,11 @@ export function FormField({ label, hint, error, required = false, children, clas
     <label title={effectiveHint || label} className={cn("grid min-w-0 max-w-full gap-1.5", className)}>
       <span className="break-words text-xs font-black uppercase tracking-[0.1em] text-dtsc-muted">
         {label}
-        {required ? <span aria-hidden="true" className="ml-1 text-red-500">*</span> : null}
+        {required ? <span aria-hidden="true" className="ml-1 text-red-700 dark:text-red-300">*</span> : null}
       </span>
       {renderedChildren}
       {effectiveHint ? <span id={hintId} className="break-words text-sm leading-6 text-dtsc-muted">{effectiveHint}</span> : null}
-      {error ? <span id={errorId} role="alert" className="break-words text-sm font-semibold leading-6 text-red-600">{error}</span> : null}
+      {error ? <span id={errorId} role="alert" className="break-words text-sm font-semibold leading-6 text-red-700 dark:text-red-300">{error}</span> : null}
     </label>
   );
 }

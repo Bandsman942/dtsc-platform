@@ -156,7 +156,7 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
             const Icon = ICON_BY_GROUP[item.code];
             const active = item.code === requestedGroup;
             return (
-              <Link key={item.code} href={getModuleNavigationGroupHref(item.code)} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-3 text-xs font-black transition ${active ? "border-cyan-300/50 bg-cyan-400/14 text-cyan-600" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}>
+              <Link key={item.code} href={getModuleNavigationGroupHref(item.code)} aria-current={active ? "page" : undefined} className={`flex min-h-11 shrink-0 items-center gap-2 rounded-2xl border px-3 text-xs font-black transition ${active ? "border-cyan-300/50 bg-cyan-400/14 text-cyan-700 dark:text-cyan-300" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}>
                 <Icon className="h-4 w-4" />
                 {getModuleNavigationGroupLabel(item, user.locale, true)}
               </Link>

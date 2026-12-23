@@ -167,7 +167,7 @@ export function RetailDeviceReadiness({ organizationId, locale = "fr" }: { organ
       </header>
       <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-dtsc-ink">Un profil actif ou une API navigateur détectée ne prouve pas que le périphérique est connecté. Les connexions réseau et logiciel compagnon exigent un adaptateur réellement installé et testé ; aucun paiement n’est confirmé ici.</p>
       {forbidden ? <p role="alert" className="rounded-xl bg-amber-500/10 p-3 text-sm">Administration réservée aux responsables autorisés. Consultez votre administrateur pour l’affectation des appareils.</p> : null}
-      {failed ? <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-600">Impossible de charger les équipements. Vérifiez les droits et réessayez.</p> : null}
+      {failed ? <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">Impossible de charger les équipements. Vérifiez les droits et réessayez.</p> : null}
       {!loaded ? <p role="status" className="text-sm text-dtsc-muted">Chargement des équipements…</p> : null}
       {!forbidden && <>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)]">
@@ -202,11 +202,11 @@ export function RetailDeviceReadiness({ organizationId, locale = "fr" }: { organ
               : null}
             {testingScannerId === device.id && <div className="mt-2 rounded-xl border border-cyan-500/30 bg-dtsc-surface p-3 text-xs">
               <label className="block font-bold">Scanner un code-barres et terminer par Entrée<input autoFocus className="mt-2 h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page px-3" value={scannerValue} onChange={(event) => setScannerValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); setScannerResult(scannerValue.trim()); } }} /></label>
-              {scannerResult ? <p role="status" className="mt-2 font-bold text-emerald-700">Lecture reçue : {scannerResult}. Cela ne certifie pas la disponibilité de toutes les fonctions du scanner.</p> : null}
+              {scannerResult ? <p role="status" className="mt-2 font-bold text-emerald-700 dark:text-emerald-300">Lecture reçue : {scannerResult}. Cela ne certifie pas la disponibilité de toutes les fonctions du scanner.</p> : null}
               <button type="button" className="mt-2 rounded-lg border px-3 py-1" onClick={() => setTestingScannerId(null)}>Fermer le test</button>
             </div>}
             <p className="mt-2 text-xs text-dtsc-muted">{optionLabels[device.connectionMode]} · {device.status === "ACTIVE" ? "Profil actif" : "Désactivé"}</p>
-            <span className={`mt-2 inline-flex rounded-lg px-2 py-1 text-xs font-bold ${state.reason === "DISABLED" ? "bg-slate-500/10 text-dtsc-muted" : "bg-amber-500/10 text-amber-700 dark:text-amber-300"}`}>{state.reason === "AVAILABLE" ? "Interface disponible — connexion non testée" : state.reason === "EXTERNAL_BRIDGE" ? "Adaptateur externe à vérifier" : state.reason === "MANUAL_FALLBACK" ? "Utilisation manuelle possible" : state.reason === "DISABLED" ? "Désactivé" : "Interface non disponible sur ce navigateur"}</span>
+            <span className={`mt-2 inline-flex rounded-lg px-2 py-1 text-xs font-bold ${state.reason === "DISABLED" ? "bg-slate-500/10 text-dtsc-muted" : "bg-amber-500/10 text-amber-800 dark:text-amber-300"}`}>{state.reason === "AVAILABLE" ? "Interface disponible — connexion non testée" : state.reason === "EXTERNAL_BRIDGE" ? "Adaptateur externe à vérifier" : state.reason === "MANUAL_FALLBACK" ? "Utilisation manuelle possible" : state.reason === "DISABLED" ? "Désactivé" : "Interface non disponible sur ce navigateur"}</span>
           </article>;
         })}</div>
         {pagination.total > pagination.pageSize && <div className="flex items-center justify-between text-xs text-dtsc-muted"><span>{pagination.total} équipements · Page {Math.min(page, pageCount)}/{pageCount}</span><div className="flex gap-2"><button type="button" className="rounded-lg border border-dtsc-border px-3 py-2" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>Précédent</button><button type="button" className="rounded-lg border border-dtsc-border px-3 py-2" disabled={page >= pageCount} onClick={() => setPage((v) => v + 1)}>Suivant</button></div></div>}

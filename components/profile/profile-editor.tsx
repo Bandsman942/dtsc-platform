@@ -131,7 +131,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
     <>
       {compact ? <Button type="button" onClick={() => setEditorOpen(true)}><Pencil aria-hidden="true" />{t("Modifier le profil", "Edit profile")}</Button> : <div className="p-6 sm:p-8">
         <div className="border-b border-dtsc-border p-3">
-          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{t("Profil public et professionnel","Public and professional profile")}</p>
+          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{t("Profil public et professionnel","Public and professional profile")}</p>
           <h3 className="mt-1 text-xl font-black text-dtsc-ink">{user.name}</h3>
           <p className="mt-2 text-sm font-semibold text-dtsc-muted">{user.jobTitle || t("Poste non renseigné","No job title")} · {user.companyName || t("Entreprise non renseignée","No company")}</p>
           <p className="mt-2 line-clamp-3 text-sm leading-6 text-dtsc-muted">{user.bio || t("Complétez votre profil pour améliorer vos échanges, vos publications et votre présence dans DTSC Platform.","Complete your profile for better collaboration and publishing in DTSC Platform.")}</p>

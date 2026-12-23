@@ -90,7 +90,7 @@ export function ManualRelationshipCreditPanel({ organizationId, english, canMana
   if (!canManage) return null;
   return <ModuleSection title={english ? "Manual store credit" : "Crédit magasin manuel"}
     description={english ? "A documented request must be validated by a different Finance approver before customer credit is issued." : "Une demande documentée est validée par un autre responsable Finance avant tout crédit."}>
-    {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
+    {error ? <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p> : null}
     {active.length && customers.length && documents.length ? <form onSubmit={(event) => void submit(event)} className="grid gap-3 rounded-xl border border-dtsc-border p-4 sm:grid-cols-2">
       <label className="text-sm font-semibold">{english ? "Fixed credit" : "Crédit fixe"}
         <select name="benefit" required className="mt-1 block min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-surface p-2">

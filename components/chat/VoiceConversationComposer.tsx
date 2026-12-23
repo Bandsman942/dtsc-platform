@@ -555,7 +555,7 @@ export function VoiceConversationComposer({
               disabled={disabled || sending || aiBusy}
               aria-label={placeholder}
             />
-            {textTooLong ? <p role="alert" className="px-3 text-xs text-red-600 dark:text-red-300">{aiT("formatMessageTooLong")}</p> : null}
+            {textTooLong ? <p role="alert" className="px-3 text-xs text-red-700 dark:text-red-300">{aiT("formatMessageTooLong")}</p> : null}
             <div data-collaboration-composer-actions className="flex min-w-0 flex-wrap items-center gap-1 border-t border-dtsc-border/70 pt-1">
               {actions}
               <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" disabled={disabled || sending || aiBusy} aria-label={aiT("formatMessage")} title={aiT("formatMessage")} aria-expanded={formatOpen} onMouseDown={event => event.preventDefault()} onClick={() => setFormatOpen(current => !current)}><Type className="h-5 w-5" /></Button>
@@ -563,7 +563,7 @@ export function VoiceConversationComposer({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 shrink-0 rounded-full text-cyan-600"
+                className="h-11 w-11 shrink-0 rounded-full text-cyan-700 dark:text-cyan-300"
                 disabled={disabled || sending || aiBusy}
                 onClick={openAiCopilot}
                 aria-label={aiT("aiCopilot")}
@@ -683,7 +683,7 @@ export function VoiceConversationComposer({
 
           <div className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm">
             <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-600"><Bot className="h-4 w-4" /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
                 <strong className="text-sm text-dtsc-ink">{aiT("aiAgentMode")}</strong>
                 <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiAgentDescription")}</p>

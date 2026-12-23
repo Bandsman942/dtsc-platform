@@ -65,7 +65,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         />
         <ModuleContent>
           <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
-            {[{ id: "TODAY", fr: "Aujourd’hui", en: "Today" }, { id: "7D", fr: "7 jours", en: "7 days" }, { id: "30D", fr: "30 jours", en: "30 days" }].map((item) => <Link key={item.id} href={`/enterprise-modules/RETAIL_POS/consolidated-report?period=${item.id}`} className={`whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-black ${period === item.id ? "border-cyan-500 bg-cyan-500/10 text-cyan-700" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink"}`}>{locale === "fr" ? item.fr : item.en}</Link>)}
+            {[{ id: "TODAY", fr: "Aujourd’hui", en: "Today" }, { id: "7D", fr: "7 jours", en: "7 days" }, { id: "30D", fr: "30 jours", en: "30 days" }].map((item) => <Link key={item.id} href={`/enterprise-modules/RETAIL_POS/consolidated-report?period=${item.id}`} className={`whitespace-nowrap rounded-xl border px-3 py-2 text-sm font-black ${period === item.id ? "border-cyan-500 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink"}`}>{locale === "fr" ? item.fr : item.en}</Link>)}
           </div>
 
           <ProfessionalReportView model={professionalReport} locale={locale} logoUrl={organization.logoUrl} />

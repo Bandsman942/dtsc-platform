@@ -51,15 +51,15 @@ export function PublicFooter() {
           </div>
           <div className="mt-6 grid gap-3 text-sm text-dtsc-muted">
             <a href={`mailto:${dtsc.email}`} className="group flex items-center gap-3 transition hover:text-dtsc-blue">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-600"><Mail className="h-4 w-4" /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-700 dark:text-cyan-300"><Mail className="h-4 w-4" /></span>
               <span className="min-w-0 break-all font-semibold">{dtsc.email}</span>
             </a>
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600"><MapPin className="h-4 w-4" /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-300"><MapPin className="h-4 w-4" /></span>
               <span className="font-semibold">{dtsc.location}</span>
             </div>
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><MessageCircleMore className="h-4 w-4" /></span>
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><MessageCircleMore className="h-4 w-4" /></span>
               <span className="font-semibold">{dtsc.whatsapp}</span>
             </div>
           </div>
@@ -68,7 +68,7 @@ export function PublicFooter() {
         {columns.map((column, columnIndex) => (
           <div key={column.title}>
             <p className="dtsc-label text-dtsc-ink">
-              <span className={columnIndex === 0 ? "text-cyan-800 dark:text-cyan-300" : columnIndex === 1 ? "text-violet-600" : "text-pink-600"}>0{columnIndex + 1}</span>
+              <span className={columnIndex === 0 ? "text-cyan-800 dark:text-cyan-300" : columnIndex === 1 ? "text-violet-600 dark:text-violet-300" : "text-pink-700 dark:text-pink-300"}>0{columnIndex + 1}</span>
               <span className="ml-2">{column.title}</span>
             </p>
             <div className="mt-5 grid gap-3">

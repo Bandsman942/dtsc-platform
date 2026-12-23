@@ -17,12 +17,12 @@ export function GlassCard({ children, className }: { children: ReactNode; classN
 }
 
 export function MobileStatCard({ icon: Icon, label, value, tone = "cyan", className }: { icon: LucideIcon; label: string; value: string | number; tone?: "cyan" | "emerald" | "violet" | "amber"; className?: string }) {
-  const tones = { cyan: "bg-cyan-400/14 text-cyan-500", emerald: "bg-emerald-400/14 text-emerald-500", violet: "bg-violet-400/14 text-violet-500", amber: "bg-amber-400/14 text-amber-500" };
+  const tones = { cyan: "bg-cyan-400/14 text-cyan-700 dark:text-cyan-300", emerald: "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300", violet: "bg-violet-400/14 text-violet-700 dark:text-violet-300", amber: "bg-amber-400/14 text-amber-800 dark:text-amber-300" };
   return <motion.div whileTap={{ scale: 0.985 }} className={cn("rounded-3xl border border-dtsc-border/70 bg-dtsc-surface/82 p-4 shadow-[0_16px_48px_rgba(0,23,54,0.08)] backdrop-blur-xl", className)}><span className={cn("mb-3 flex h-10 w-10 items-center justify-center rounded-2xl", tones[tone])}><Icon className="h-5 w-5" /></span><p className="text-2xl font-black text-dtsc-ink">{value}</p><p className="mt-1 text-xs font-bold text-dtsc-muted">{label}</p></motion.div>;
 }
 
 export function MobileBadge({ children, tone = "default", className }: { children: ReactNode; tone?: "default" | "primary" | "success" | "warning" | "danger"; className?: string }) {
-  const tones = { default: "border-dtsc-border bg-dtsc-soft text-dtsc-muted", primary: "border-cyan-300/40 bg-cyan-400/14 text-cyan-600 dark:text-cyan-200", success: "border-emerald-300/40 bg-emerald-400/14 text-emerald-600 dark:text-emerald-200", warning: "border-amber-300/40 bg-amber-400/14 text-amber-700 dark:text-amber-200", danger: "border-red-300/40 bg-red-400/14 text-red-600 dark:text-red-200" };
+  const tones = { default: "border-dtsc-border bg-dtsc-soft text-dtsc-muted", primary: "border-cyan-300/40 bg-cyan-400/14 text-cyan-700 dark:text-cyan-200", success: "border-emerald-300/40 bg-emerald-400/14 text-emerald-700 dark:text-emerald-200", warning: "border-amber-300/40 bg-amber-400/14 text-amber-800 dark:text-amber-200", danger: "border-red-300/40 bg-red-400/14 text-red-700 dark:text-red-200" };
   return <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-black", tones[tone], className)}>{children}</span>;
 }
 

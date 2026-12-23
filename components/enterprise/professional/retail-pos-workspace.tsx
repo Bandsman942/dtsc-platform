@@ -241,7 +241,7 @@ function PosOperate({
                 {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.site.name} · {warehouse.name}</option>)}
               </Select>
             </div>
-            {searchError ? <p role="alert" className="mt-3 text-sm font-semibold text-red-600 dark:text-red-300">{searchError}</p> : null}
+            {searchError ? <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{searchError}</p> : null}
             <div className="mt-4 grid min-w-0 gap-2 sm:grid-cols-2">
               {searchLoading ? <div className="sm:col-span-2"><ProfessionalLoading rows={3} /></div> : products.map((item) => {
                 const stock = available(item);

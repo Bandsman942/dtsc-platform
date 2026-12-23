@@ -34,7 +34,7 @@ export function BusinessDetailHeader({
     >
       <div className="border-l-[3px] border-dtsc-blue pl-3.5 sm:pl-4">
         {eyebrow ? (
-          <div className="text-[0.66rem] font-black uppercase tracking-[0.17em] text-cyan-600 sm:text-[0.7rem]">
+          <div className="text-[0.66rem] font-black uppercase tracking-[0.17em] text-cyan-700 dark:text-cyan-300 sm:text-[0.7rem]">
             {eyebrow}
           </div>
         ) : null}

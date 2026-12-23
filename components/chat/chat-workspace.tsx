@@ -384,7 +384,7 @@ export function ChatWorkspace({
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden px-3 py-3 sm:px-4">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-600">Assistant DTSC</p>
+          <p className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Assistant DTSC</p>
           <h2 className="truncate text-lg font-black text-dtsc-ink">Conversations</h2>
         </div>
         <Button
@@ -437,7 +437,7 @@ export function ChatWorkspace({
                         setSelectedProject(project);
                         setProjectDialog("delete");
                       }}
-                      className="rounded-lg p-1 text-red-600 hover:bg-red-50"
+                      className="rounded-lg p-1 text-red-700 dark:text-red-300 hover:bg-red-50"
                       aria-label={`Supprimer ${project.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />

@@ -313,7 +313,7 @@ export function OperationalSlaPanel() {
                       <p className="mt-1 text-xs leading-5 text-dtsc-muted">{copy.policies.stop}: {stops.length ? stops.map(labelFor).join(", ") : copy.policies.noAutomaticStop}</p>
                       {invalid ? <p className="mt-2 rounded-lg border border-amber-300/60 bg-amber-50/70 px-2 py-1 text-xs leading-5 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">{copy.policies.legacyWarning}</p> : null}
                     </div>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => void archive(policy)} disabled={saving} className="shrink-0 text-red-600" aria-label={copy.policies.archiveAria(policy.name)}><Archive className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" onClick={() => void archive(policy)} disabled={saving} className="shrink-0 text-red-700 dark:text-red-300" aria-label={copy.policies.archiveAria(policy.name)}><Archive className="h-4 w-4" /></Button>
                   </div>
                 </article>
               );

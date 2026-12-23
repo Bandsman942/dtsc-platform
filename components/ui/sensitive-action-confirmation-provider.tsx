@@ -67,7 +67,7 @@ export function SensitiveActionConfirmationProvider() {
       {request ? (
         <div className="grid gap-4">
           <div className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-            <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${danger ? "bg-red-500/10 text-red-700" : warning ? "bg-amber-500/10 text-amber-700" : "bg-cyan-500/10 text-cyan-700"}`}>
+            <span className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${danger ? "bg-red-500/10 text-red-700 dark:text-red-300" : warning ? "bg-amber-500/10 text-amber-800 dark:text-amber-300" : "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"}`}>
               {danger || warning ? <AlertTriangle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
             </span>
             <p className="text-sm leading-6 text-dtsc-muted">

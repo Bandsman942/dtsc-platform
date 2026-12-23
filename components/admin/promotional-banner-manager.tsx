@@ -138,7 +138,7 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
                 <p className="rounded-xl bg-dtsc-page p-2">{tr("Exclus:")} {excludeRoles.length ? excludeRoles.map(trStatus).join(", ") : tr("Aucun")}</p>
               </div>
               {(banner.ctaLabel || banner.ctaUrl) && (
-                <p className="mt-3 flex min-w-0 items-center gap-2 rounded-xl bg-cyan-400/10 p-2 text-xs font-black text-cyan-700">
+                <p className="mt-3 flex min-w-0 items-center gap-2 rounded-xl bg-cyan-400/10 p-2 text-xs font-black text-cyan-700 dark:text-cyan-300">
                   <Eye className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{banner.ctaLabel || tr("Lien")} · {banner.ctaUrl || tr("URL non définie")}</span>
                 </p>
@@ -233,7 +233,7 @@ function BannerForm({ banner, canManage, onSubmit }: { banner: BannerItem | null
       <Field label={tr("Fin")}>
         <Input name="endsAt" type="datetime-local" defaultValue={toLocalDateTimeValue(banner?.endsAt)} disabled={!canManage} />
       </Field>
-      <div className="flex items-center gap-2 rounded-xl border border-cyan-300/40 bg-cyan-400/10 p-3 text-xs font-bold text-cyan-700">
+      <div className="flex items-center gap-2 rounded-xl border border-cyan-300/40 bg-cyan-400/10 p-3 text-xs font-bold text-cyan-700 dark:text-cyan-300">
         <Shield className="h-4 w-4 shrink-0" />
         {tr("Les rôles exclus priment toujours sur les rôles inclus.")}
       </div>

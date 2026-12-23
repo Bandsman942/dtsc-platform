@@ -89,7 +89,7 @@ export async function BillingHistory({ params, userId, organizationId, canManage
       </form>
       {params.historyScope === "organization" && !organizationAllowed ? <p role="status" className="mt-2 text-sm text-dtsc-muted">{t("historyScopeUnavailable")}</p> : null}
       {rawStatus && !status ? <p role="status" className="mt-2 text-sm text-dtsc-muted">{t("historyStatusUnavailable")}</p> : null}
-      {invalidRange ? <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-300">{t("invalidRange")}</p> : <>
+      {invalidRange ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{t("invalidRange")}</p> : <>
         <p className="my-3 text-sm font-semibold text-dtsc-ink">{t("filteredCount")} : {count.toLocaleString(intl)}</p>
         {groups.length ? <div className="mb-3 min-w-0 divide-y divide-dtsc-border border-y border-dtsc-border">
           {groups.map(row => <div key={row.currency + ":" + row.status} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2 text-sm"><StatusBadge tone={tone(row.status)}>{t("status_" + row.status)}</StatusBadge><span className="tabular-nums text-dtsc-muted">{row._count._all.toLocaleString(intl)}</span><span className="font-semibold tabular-nums text-dtsc-ink">{row._sum.amount ? amount(row._sum.amount, row.currency) : "—"}</span></div>)}

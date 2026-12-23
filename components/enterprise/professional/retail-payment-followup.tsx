@@ -310,7 +310,7 @@ export function RetailPaymentFollowup({ organizationId, locale }: { organization
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={locale === "en" ? "Finance payment status" : "Statut des paiements Finance"}>
           {["", "DRAFT", "PENDING_APPROVAL", "CONFIRMED", "RECONCILED", "CANCELLED", "REVERSED"].map((state) => <button key={state || "ALL"} type="button" onClick={() => { setCanonicalStatus(state); setCanonicalPage(1); }} className={`min-h-10 rounded-full border px-3 text-xs font-bold ${canonicalStatus === state ? "border-dtsc-ink bg-dtsc-ink text-white" : "border-dtsc-border text-dtsc-ink"}`}>{state ? canonicalStatusLabel(state, locale) : copy.all}</button>)}
         </div>
-        {canonicalError ? <p role="alert" className="mt-3 text-sm text-red-600">{canonicalError}</p> : null}
+        {canonicalError ? <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{canonicalError}</p> : null}
         {canonicalLoading ? <p role="status" className="mt-3 text-sm text-dtsc-muted">{copy.loading}</p> : null}
         {!canonicalLoading && canonicalActive && !canonical.length ? <p className="mt-3 text-sm text-dtsc-muted">{copy.noPayments}</p> : null}
         <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2">{canonical.map((payment) => <article key={payment.id} className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3">

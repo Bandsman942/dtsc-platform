@@ -211,7 +211,7 @@ export function SupplierClaimCompensationPanel({
       </div>
     </div>
 
-    {error ? <p role="alert" className="break-words text-sm font-medium text-red-600">{error}</p> : null}
+    {error ? <p role="alert" className="break-words text-sm font-medium text-red-700 dark:text-red-300">{error}</p> : null}
     {message ? <p role="status" className="break-words text-sm font-medium text-emerald-700 dark:text-emerald-300">{message}</p> : null}
 
     {canWrite && Number(claim.available) > 0 ? <form onSubmit={prepare} className="grid min-w-0 gap-3 rounded-lg border border-dtsc-border p-3">

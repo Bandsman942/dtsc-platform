@@ -274,7 +274,7 @@ export function DtscIndividualPermissionsPanel() {
                         <p className="mt-2 break-words text-xs leading-5 text-dtsc-muted">{grant.reason || tr("Aucun motif enregistré")}</p>
                         <p className="mt-2 text-xs text-dtsc-muted">{tr("Valide depuis")} {formatDate(grant.validFrom)}{grant.validUntil ? tr(" · jusqu'au {0}", [formatDate(grant.validUntil)]) : tr(" · sans expiration")}</p>
                       </div>
-                      <Button type="button" variant="outline" size="icon" onClick={() => void revoke(grant.id)} disabled={saving} className="shrink-0 rounded-xl border-red-500/30 text-red-700" aria-label={tr("Révoquer la permission")}>
+                      <Button type="button" variant="outline" size="icon" onClick={() => void revoke(grant.id)} disabled={saving} className="shrink-0 rounded-xl border-red-500/30 text-red-700 dark:text-red-300" aria-label={tr("Révoquer la permission")}>
                         <ShieldMinus className="h-4 w-4" />
                       </Button>
                     </div>

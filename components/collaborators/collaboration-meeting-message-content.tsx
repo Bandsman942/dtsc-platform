@@ -82,7 +82,7 @@ export function CollaborationMeetingMessageContent({
     return (
       <>
         <div className="min-w-[min(19rem,78vw)] rounded-xl border border-amber-400/35 bg-amber-400/8 p-3 text-dtsc-ink">
-          <div className="flex items-start gap-2"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-200"><FileText className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-200">{t("collaboration.meeting.followUp")}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5">{content}</p></div></div>
+          <div className="flex items-start gap-2"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-500/14 text-amber-800 dark:text-amber-200"><FileText className="h-4 w-4" /></span><div className="min-w-0 flex-1"><p className="text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-200">{t("collaboration.meeting.followUp")}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-5">{content}</p></div></div>
           {meetingFollowUp.canCreateMinutes ? <Button type="button" variant={alreadyCreated ? "outline" : "default"} className="mt-3 w-full" onClick={() => setMinutesOpen(true)}>{alreadyCreated ? t("collaboration.meeting.updateMinutes") : t("collaboration.meeting.writeMinutes")}</Button> : null}
         </div>
         <Dialog open={minutesOpen} title={t("collaboration.meeting.minutesTitle")} description={meetingFollowUp.meetingTitle || undefined} onClose={() => setMinutesOpen(false)} className="h-[92dvh] max-w-3xl">

@@ -331,7 +331,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
         {selected ? <PayrollDetail payroll={selected} locale={locale} t={t} /> : null}
         {selected && !selected.isLegacy ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
           {(selected.status === "DRAFT" || selected.status === "CHANGES_REQUESTED") ? <Button type="button" disabled={selected.submissionReadiness?.ready === false} title={selected.submissionReadiness?.blockers[0]?.message} onClick={() => { setActionError(""); setConfirmAction("SUBMIT"); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><Send className="h-4 w-4" />{t("submit")}</Button> : null}
-          {selected.status === "DRAFT" ? <Button type="button" variant="outline" onClick={() => { setActionError(""); setConfirmAction("CANCEL"); }} className="rounded-xl border-red-500/40 text-red-700"><XCircle className="h-4 w-4" />{t("cancelPayroll")}</Button> : null}
+          {selected.status === "DRAFT" ? <Button type="button" variant="outline" onClick={() => { setActionError(""); setConfirmAction("CANCEL"); }} className="rounded-xl border-red-500/40 text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{t("cancelPayroll")}</Button> : null}
           {selected.status === "VALIDATED" ? <Button type="button" onClick={() => { setActionError(""); setConfirmAction("PAID"); }} className="rounded-xl bg-emerald-700 text-white"><CheckCircle2 className="h-4 w-4" />{t("markPaid")}</Button> : null}
         </div> : null}
       </InternalFullScreenSurface>
@@ -340,7 +340,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
         <Button type="button" variant="outline" onClick={() => { setConfirmAction(null); setActionText(""); }} className="rounded-xl">{t("close")}</Button>
         <Button type="button" onClick={() => void executeAction()} disabled={saving || (confirmAction === "PAID" && !paymentSecurityPassword) || (confirmAction === "CANCEL" && actionText.trim().length < 3)} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{t("confirm")}</Button>
       </>}>
-        {actionError ? <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-sm font-semibold text-red-700">{actionError}</div> : null}
+        {actionError ? <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-sm font-semibold text-red-700 dark:text-red-300">{actionError}</div> : null}
         {confirmAction === "CANCEL" || confirmAction === "PAID" ? <FieldLabel label={confirmAction === "CANCEL" ? t("cancelReason") : t("paymentReference")}><Input value={actionText} onChange={(event) => setActionText(event.target.value)} /></FieldLabel> : <div className="flex gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 text-sm"><FileCheck2 className="h-5 w-5 shrink-0" />{t("submitEvidenceFrozen")}</div>}
         {confirmAction === "PAID" ? <div className="mt-3 grid gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
           <p className="text-sm font-semibold text-dtsc-ink">{locale === "en"
@@ -394,10 +394,10 @@ function PayrollDetail({ payroll, locale, t }: { payroll: PayrollWorkflowItem; l
         <BusinessDetailField label={t("submissionState")} value={payroll.submissionReadiness.ready ? t("submissionReady") : t("submissionBlocked")} />
         <BusinessDetailField label={t("requiredApprover")} value={payroll.submissionReadiness.approverName ? `${payroll.submissionReadiness.requiredApproverCode} · ${payroll.submissionReadiness.approverName}` : payroll.submissionReadiness.requiredApproverCode} />
       </BusinessDetailGrid>
-      {payroll.submissionReadiness.blockers.length ? <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-800">
+      {payroll.submissionReadiness.blockers.length ? <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-800 dark:text-red-300">
         <p className="font-black">{t("submissionBlockers")}</p>
         <div className="mt-2 grid gap-1">{payroll.submissionReadiness.blockers.map((blocker) => <p key={blocker.code}>• {blocker.message}</p>)}</div>
-      </div> : <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-800">{t("submissionReadyHelp")}</p>}
+      </div> : <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{t("submissionReadyHelp")}</p>}
     </BusinessDetailSection> : null}
     <BusinessDetailSection title={t("history")} description={t("historyDescription")}>
       {payroll.reviewHistory.length ? <BusinessList ariaLabel={t("history")}>{payroll.reviewHistory.map((item) => <BusinessListItem key={item.id} title={reviewActionLabel(t, item.action)} meta={`${item.actorName} · ${formatDateTime(item.createdAt, locale)}`} description={item.comment || t("noComment")} />)}</BusinessList> : <EmptyState compact title={t("noHistory")} description={t("noHistoryDescription")} icon={Clock3} />}

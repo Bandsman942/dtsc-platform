@@ -195,7 +195,7 @@ export function InternalCalendarModule({
   return (
     <div className="min-w-0 space-y-5">
       <section className="dtsc-panel min-w-0 overflow-hidden p-4 sm:p-6">
-        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-600">{translate(locale, "calendar.eyebrow")}</p>
+        <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{translate(locale, "calendar.eyebrow")}</p>
         <div className="mt-2 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <h1 className="break-words text-3xl font-black tracking-tight text-dtsc-ink sm:text-4xl">{translate(locale, "calendar.title")}</h1>
@@ -460,7 +460,7 @@ export function InternalCalendarModule({
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{selectedEvent.eventType}</p>
+                <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{selectedEvent.eventType}</p>
                 <h2 className="truncate text-lg font-black text-dtsc-ink">{selectedEvent.title}</h2>
               </div>
             </div>
@@ -908,7 +908,7 @@ function EventDetail({
             {event.participants.map((participant) => (
               <div key={participant.id} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-dtsc-surface px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <span className="min-w-0 break-words font-bold text-dtsc-ink">{collaboratorName(collaborators, participant.collaboratorId)}</span>
-                <span className="break-words text-xs font-black text-cyan-600">{participant.responseStatus}</span>
+                <span className="break-words text-xs font-black text-cyan-700 dark:text-cyan-300">{participant.responseStatus}</span>
               </div>
             ))}
             {event.participants.length === 0 && <p className="text-sm text-dtsc-muted">Aucun participant sélectionné.</p>}
@@ -986,7 +986,7 @@ function ConflictList({
         {conflicts.map((conflict) => (
           <div key={conflict.id} className="min-w-0 overflow-hidden rounded-3xl border border-amber-300/40 bg-amber-300/10 p-4 text-sm">
             <p className="break-words font-black text-dtsc-ink">{conflict.eventTitle}</p>
-            <p className="mt-1 break-words text-xs font-black uppercase tracking-[0.12em] text-cyan-600">{collaboratorName(collaborators, conflict.collaboratorId)}</p>
+            <p className="mt-1 break-words text-xs font-black uppercase tracking-[0.12em] text-cyan-700 dark:text-cyan-300">{collaboratorName(collaborators, conflict.collaboratorId)}</p>
             <p className="mt-1 break-words font-bold text-amber-700 dark:text-amber-100">{conflict.severity} · {conflict.conflictType}</p>
             <p className="mt-2 break-words text-dtsc-muted">{conflict.message}</p>
           </div>
@@ -998,7 +998,7 @@ function ConflictList({
 }
 
 function MetricCard({ label, value, tone = "default", onClick }: { label: string; value: number; tone?: "default" | "warning" | "success"; onClick?: () => void }) {
-  const toneClass = tone === "warning" ? "text-amber-500" : tone === "success" ? "text-emerald-500" : "text-cyan-500";
+  const toneClass = tone === "warning" ? "text-amber-700 dark:text-amber-300" : tone === "success" ? "text-emerald-700 dark:text-emerald-300" : "text-cyan-700 dark:text-cyan-300";
   return (
     <button type="button" onClick={onClick} className="dtsc-card min-w-0 overflow-hidden p-4 text-left transition hover:-translate-y-0.5 hover:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:p-5">
       <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted">{label}</p>
@@ -1029,7 +1029,7 @@ function FieldShell({ label, hint, children }: { label: string; hint: string; ch
 
 function StatusBadge({ value, tone = "default" }: { value: string; tone?: "default" | "warning" }) {
   return (
-    <span className={`max-w-full break-words rounded-full px-3 py-1 text-[0.68rem] font-black uppercase tracking-[0.08em] ${tone === "warning" ? "bg-amber-300/18 text-amber-600 dark:text-amber-100" : "bg-cyan-400/14 text-cyan-600 dark:text-cyan-200"}`}>
+    <span className={`max-w-full break-words rounded-full px-3 py-1 text-[0.68rem] font-black uppercase tracking-[0.08em] ${tone === "warning" ? "bg-amber-300/18 text-amber-800 dark:text-amber-100" : "bg-cyan-400/14 text-cyan-700 dark:text-cyan-200"}`}>
       {value}
     </span>
   );

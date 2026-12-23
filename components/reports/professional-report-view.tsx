@@ -202,9 +202,9 @@ export function ProfessionalReportView({
                   <p
                     className={`mt-2 inline-flex items-center gap-1 text-xs font-bold ${
                       tone === "up"
-                        ? "text-emerald-600 dark:text-emerald-300"
+                        ? "text-emerald-700 dark:text-emerald-300"
                         : tone === "down"
-                          ? "text-rose-600 dark:text-rose-300"
+                          ? "text-rose-700 dark:text-rose-300"
                           : "text-dtsc-muted"
                     }`}
                   >

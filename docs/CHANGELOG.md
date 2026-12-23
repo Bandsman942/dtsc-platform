@@ -1,3 +1,8 @@
+## 2026-12-23 — v1.44.2 candidate — Contraste des textes colorés (#1324)
+
+- Intitulés, messages, montants et états en cyan, ambre, vert, rouge, rose et violet lisibles en clair et en sombre, dans toute l’application.
+- Inscription en mode sombre : le texte du panneau de présentation est de nouveau visible. Accueil des services : titre du carrousel lisible. [Règle des couleurs](DTSC_FRONTEND_DESIGN_SYSTEM.md). Aucune migration.
+
 ## 2026-12-23 — v1.44.1 candidate — Couleurs du design system et composants de l’Administration (#1322)
 
 - Boutons et liens d’action de nouveau visibles en mode clair : 133 d’entre eux affichaient un texte blanc sans fond, sur le site public et dans les espaces connectés.

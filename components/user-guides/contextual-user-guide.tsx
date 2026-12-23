@@ -87,7 +87,7 @@ export function ContextualUserGuide({
                 <ol className="grid gap-2">
                   {step.actions.map((action, actionIndex) => (
                     <li key={action} className="flex min-w-0 items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-3">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-400/15 text-xs font-black text-cyan-700">{actionIndex + 1}</span>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-400/15 text-xs font-black text-cyan-700 dark:text-cyan-300">{actionIndex + 1}</span>
                       <span className="min-w-0 break-words">{action}</span>
                     </li>
                   ))}

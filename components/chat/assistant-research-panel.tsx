@@ -60,7 +60,7 @@ export function AssistantResearchPanel({scope,messageId,locale,disabled,onAppend
       <Button type="button" variant="outline" size="sm" disabled={disabled||busy||leaseActive} onClick={()=>void removeRun()}>{t("researchDelete")}</Button>
     </section>:null}
     {busy?<p role="status" className="mt-2 text-sm">{t("researchRunning")}</p>:null}
-    {error?<p role="alert" className="mt-2 text-sm text-rose-600 dark:text-rose-300">{error}</p>:null}
+    {error?<p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{error}</p>:null}
     {report?<section className="mt-3 min-w-0 space-y-2">
       <p role="status" className="font-semibold">{t(report.status==="completed"?"researchComplete":report.status==="partial"?"researchPartial":"researchUnavailable")}</p>
       <p className="text-xs text-dtsc-muted">{t("researchCaveat")}</p>

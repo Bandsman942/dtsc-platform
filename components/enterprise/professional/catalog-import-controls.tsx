@@ -166,7 +166,7 @@ export function CatalogImportControls({ organizationId, organizationName, locale
             {visibleRows.map((row) => <div key={row.line} className={"min-w-0 rounded-xl border p-3 text-sm lg:hidden " + (row.errors.length ? "border-red-400/40 bg-red-500/5" : "border-emerald-400/30 bg-emerald-500/5")}>
               <div className="flex min-w-0 items-start justify-between gap-2">
                 <strong className="min-w-0 break-words text-dtsc-ink">{t("catalog.importRow", { line: row.line, name: row.name || "—" })}</strong>
-                <span className={row.errors.length ? "text-red-600 dark:text-red-300" : "text-emerald-600 dark:text-emerald-300"}>{row.errors.length ? t("catalog.previewInvalid") : t("catalog.previewValid")}</span>
+                <span className={row.errors.length ? "text-red-700 dark:text-red-300" : "text-emerald-700 dark:text-emerald-300"}>{row.errors.length ? t("catalog.previewInvalid") : t("catalog.previewValid")}</span>
               </div>
               <div className="mt-1 break-words text-xs text-dtsc-muted">{row.itemType === "PRODUCT" ? t("catalog.products") : t("catalog.services")} · {row.sku || "—"} · {row.categoryCode || "—"} · {row.unitCode || "—"}<br />{t("catalog.salePrice")}: {row.salePrice || "—"} {row.currency} · {t("catalog.purchaseCost")}: {row.cost || "—"}<br />{t("catalog.taxable")}: {row.taxable || "—"} · {t("catalog.taxCode")}: {row.taxCode || "—"} · {t("catalog.trackInventory")}: {row.trackInventory || "—"}{row.description ? <p className="mt-2 break-words">{row.description}</p> : null}</div>
               {row.errors.length ? <ul className="mt-2 list-disc pl-5 text-xs text-red-700 dark:text-red-300">{row.errors.map((message, index) => <li key={index}>{message}</li>)}</ul> : null}
@@ -190,7 +190,7 @@ export function CatalogImportControls({ organizationId, organizationName, locale
                   <td className="border-b border-dtsc-border p-2">{row.taxable || "—"}</td>
                   <td className="border-b border-dtsc-border p-2">{row.taxCode || "—"}</td>
                   <td className="border-b border-dtsc-border p-2">{row.trackInventory || "—"}</td>
-                  <td className="border-b border-dtsc-border p-2"><span className={row.errors.length ? "font-semibold text-red-600 dark:text-red-300" : "font-semibold text-emerald-600 dark:text-emerald-300"}>{row.errors.length ? t("catalog.previewInvalid") : t("catalog.previewValid")}</span>{row.errors.length ? <ul className="mt-1 list-disc space-y-1 pl-4 text-red-700 dark:text-red-300">{row.errors.map((message, index) => <li key={index}>{message}</li>)}</ul> : null}</td>
+                  <td className="border-b border-dtsc-border p-2"><span className={row.errors.length ? "font-semibold text-red-700 dark:text-red-300" : "font-semibold text-emerald-700 dark:text-emerald-300"}>{row.errors.length ? t("catalog.previewInvalid") : t("catalog.previewValid")}</span>{row.errors.length ? <ul className="mt-1 list-disc space-y-1 pl-4 text-red-700 dark:text-red-300">{row.errors.map((message, index) => <li key={index}>{message}</li>)}</ul> : null}</td>
                 </tr>)}</tbody>
               </table>
             </div>

@@ -89,7 +89,7 @@ export function RequestCoordinationPanel({ organizationId, requestId, locale, on
         aria-describedby={commentError ? "request-coordination-comment-error" : undefined}
         className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm text-dtsc-ink outline-none focus:border-dtsc-blue"
       />
-      {commentError ? <span id="request-coordination-comment-error" className="text-xs text-red-700" role="alert">{commentError}</span> : null}
+      {commentError ? <span id="request-coordination-comment-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{commentError}</span> : null}
     </label> : null}
     <div className="flex min-w-0 flex-wrap gap-2">
       {data.capabilities.canRequestInformation ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REQUEST_INFORMATION")}><MessageSquareMore className="h-4 w-4" />{enterpriseCoreT(locale, "requests.coordination.request.information")}</Button> : null}

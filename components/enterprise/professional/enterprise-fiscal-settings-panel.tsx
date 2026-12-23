@@ -104,7 +104,7 @@ export function EnterpriseFiscalSettingsPanel({ organizationId, country, locale:
         <p className="text-xs text-dtsc-muted">{en ? "Changing these options does not alter previously issued invoices. Legal invoice certification is handled separately." : "Cette modification ne recalcule aucune facture émise. La certification fiscale des factures reste un processus distinct."}</p>
         <Button type="button" disabled={saving} onClick={() => void save()}>{saving ? (en ? "Saving…" : "Enregistrement…") : (en ? "Save fiscal settings" : "Enregistrer les paramètres fiscaux")}</Button>
       </div>}
-    {error ? <p role="alert" className="mt-2 text-sm text-red-400">{error}</p> : null}
-    {message ? <p role="status" className="mt-2 flex items-center gap-2 text-sm text-emerald-400"><CheckCircle2 className="h-4 w-4" />{message}</p> : null}
+    {error ? <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
+    {message ? <p role="status" className="mt-2 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{message}</p> : null}
   </div>;
 }
