@@ -61,10 +61,10 @@ assert.ok(publicHome.includes('href="/documentation"'), "Public home must link t
 assert.ok(publicHome.includes('href="/documentation?audience=users"'), "User path must be promoted on home.");
 assert.ok(publicHome.includes('href="/documentation?audience=developers"'), "Developer path must be promoted on home.");
 assert.ok(publicHome.includes("docCopy.title") && homeCopy.includes("Official documentation") && homeCopy.includes("Documentation officielle"), "Homepage Docs promotion must use FR/EN dictionary.");
-assert.ok(nav.includes('href: "/documentation"'), "Desktop navigation must include Docs.");
-assert.ok(navLinks.includes('href: "/documentation"'), "Mobile navigation must include Docs.");
+assert.equal(nav.split("publicNavigationGroups.map").length, 3, "Desktop and mobile navigation must read the shared sections.");
+assert.ok(navLinks.includes('href: "/documentation"'), "Shared sections must include Docs.");
 assert.ok(navI18n.includes('documentation: "Documentation DTSC"') && navI18n.includes('documentation: "DTSC documentation"'), "Navigation must be bilingual.");
-assert.ok(publicFooter.includes('["Documentation DTSC", "/documentation"]'), "Public footer must include Docs.");
+assert.ok(publicFooter.includes("...publicNavigationGroups, publicLegalGroup"), "Public footer must read the shared sections, Docs included.");
 assert.ok(resourcesPage.includes('href="/documentation"') && resourcesCopy.includes("documentationCallout:"), "Public editorial resources must link to documentation in FR/EN.");
 assert.ok(sitemap.includes('path: "/documentation"') && sitemap.includes('PUBLIC_DOCUMENTATION.flatMap'), "Both public and Docs sitemaps must include the portal.");
 assert.ok(robots.includes('"/documentation"'), "Public crawlers must be allowed to index docs.");

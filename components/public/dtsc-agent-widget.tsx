@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Bot, CheckCircle2, Loader2, MessageCircle, Send, X } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +28,8 @@ function newId() {
 export function DtscAgentWidget() {
   const conversationId = useRef(newId());
   const [open, setOpen] = useState(false);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const close = () => { setOpen(false); launcherRef.current?.focus({ preventScroll: true }); };
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<AgentMessage[]>([
     { id: "welcome", role: "assistant", content: welcomeMessage },
@@ -156,15 +158,15 @@ export function DtscAgentWidget() {
   }
 
   return (
-    <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-[95] sm:right-6">
+    <div onKeyDown={(event) => { if (open && event.key === "Escape") close(); }} className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-[95] sm:right-6">
       {open && (
-        <section className="mb-4 flex h-[min(68dvh,42rem)] w-[calc(100vw-2rem)] max-w-[25rem] animate-scale-in flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
+        <section id="dtsc-public-agent" aria-label="Assistant IA DTSC" className="mb-4 flex h-[min(68dvh,42rem)] w-[calc(100vw-2rem)] max-w-[25rem] animate-scale-in flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
           <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-[#001736] px-4 py-4">
             <div className="min-w-0">
               <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">Assistant IA officiel</p>
               <h2 className="mt-1 text-lg font-black">DTSC Platform</h2>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-xl p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" aria-label="Fermer l'assistant DTSC">
+            <button type="button" onClick={close} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/10 hover:text-white" aria-label="Fermer l'assistant DTSC">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -222,12 +224,15 @@ export function DtscAgentWidget() {
       )}
 
       <button
+        ref={launcherRef}
         type="button"
+        aria-expanded={open}
+        aria-controls={open ? "dtsc-public-agent" : undefined}
         onClick={() => setOpen((current) => !current)}
         className="group flex h-14 w-14 items-center justify-center rounded-2xl bg-[#002b5b] text-white shadow-[0_18px_50px_rgba(0,43,91,0.34)] ring-1 ring-cyan-300/35 transition hover:-translate-y-0.5 hover:bg-[#001736]"
-        aria-label="Ouvrir l'assistant IA DTSC"
+        aria-label={open ? "Fermer l'assistant IA DTSC" : "Ouvrir l'assistant IA DTSC"}
       >
-        {open ? <Bot className="h-6 w-6 text-cyan-300" /> : <MessageCircle className="h-6 w-6 text-cyan-300 transition group-hover:scale-105" />}
+        {open ? <X className="h-6 w-6 text-cyan-300" aria-hidden="true" /> : <MessageCircle className="h-6 w-6 text-cyan-300 transition group-hover:scale-105" />}
       </button>
     </div>
   );

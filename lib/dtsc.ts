@@ -12,6 +12,8 @@ export const dtsc = {
   copyrightEn: "© 2026 DTSC — Data and Tech Solutions Consulting. All rights reserved.",
   summary:
     "DTSC est un cabinet basé à Kinshasa qui aide les organisations à booster leur performance avec 7 leviers numériques: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
+  summaryEn:
+    "DTSC is a Kinshasa-based consulting firm that helps organizations improve their performance with 7 digital services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing.",
   vision: "Devenir un leader africain de la performance mesurable par les 7 leviers numériques DTSC.",
   mission:
     "Aider les entreprises à améliorer leur performance, réduire leurs coûts et accroître leur visibilité grâce aux 7 leviers numériques DTSC.",

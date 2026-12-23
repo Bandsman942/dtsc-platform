@@ -1,3 +1,11 @@
+## 2026-12-23 — v1.44.4 candidate — Navigation et recherche du site public (#1330)
+
+- Menus du site : le premier clic, le premier appui et Entrée ouvrent toujours. Le survol donne un aperçu, le clic le fixe. La tabulation n’ouvre plus rien et Échap revient au bouton.
+- En-tête : les rubriques ne recouvrent plus la loupe et le choix de langue entre 1280 et 1920 px.
+- Recherche : visible en entier sur ordinateur, avec le champ prêt à la saisie. Tarifs et Documentation y figurent.
+- Menu mobile, en-tête et pied de page : mêmes rubriques partout, en français et en anglais. Le menu mobile s’ouvre sur la rubrique de la page.
+- Ressources : un filtre garde la place dans la page. Documentation : liste de tous les guides à côté de chaque guide. Assistant de l’accueil fermé par Échap. [Règles et recette](PUBLIC_NAVIGATION_V2.md). Aucune migration.
+
 ## 2026-12-23 — v1.44.3 candidate — Factures demandées au clic seulement (#1326)
 
 - Abonnement : l’affichage de l’historique ne lance plus jusqu’à 10 demandes de facture. La facture s’ouvre toujours dans un nouvel onglet.

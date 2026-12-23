@@ -3,100 +3,43 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import {
-  ArrowRight,
-  BookOpenText,
-  BriefcaseBusiness,
-  Building2,
-  Download,
-  Home,
-  Layers3,
-  Menu,
-  MessageCircleMore,
-  Rocket,
-  Users,
-  X,
-} from "lucide-react";
+import { BookOpenText, Building2, ChevronDown, Download, Home, Layers3, LayoutDashboard, Menu, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ProductPreferencesControls } from "@/components/layout/product-preferences-controls";
 import { PublicSearchDialog } from "@/components/public/public-search-dialog";
-import { publicLinks } from "@/components/public/public-links";
+import { useNavigationDisclosure } from "@/components/public/use-navigation-disclosure";
+import { publicNavigationGroups } from "@/components/public/public-links";
+import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { getAppBaseUrl, getSignInUrl } from "@/lib/domains";
 import { cn } from "@/lib/utils";
 import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
 
-const mobileLinkIcons = {
-  "/": Home,
-  "/services": BriefcaseBusiness,
-  "/solutions": Layers3,
-  "/secteurs": Building2,
-  "/projets": Rocket,
-  "/ressources": BookOpenText,
-  "/documentation": BookOpenText,
-  "/a-propos": Users,
-  "/contact": MessageCircleMore,
-} as const;
-
-const desktopGroups = [
-  { key: "solutions", links: [
-    { key: "services", href: "/services" }, { key: "digital", href: "/solutions" },
-    { key: "data", href: "/bi-kpi" }, { key: "ai", href: "/ia-entreprise" },
-  ] },
-  { key: "platform", links: [
-    { key: "access", href: getSignInUrl("/dashboard") }, { key: "pricing", href: "/tarifs" },
-  ] },
-  { key: "industries", links: [
-    { key: "industry", href: "/secteurs" }, { key: "projects", href: "/projets" },
-  ] },
-  { key: "resources", links: [
-    { key: "publications", href: "/ressources" }, { key: "documentation", href: "/documentation" }, { key: "africa", href: "/data-afrique" },
-  ] },
-  { key: "company", links: [
-    { key: "about", href: "/a-propos" }, { key: "contact", href: "/contact" },
-  ] },
-] as const;
+const groupIcons = { solutions: Layers3, platform: LayoutDashboard, industries: Building2, resources: BookOpenText, company: Users } as const;
+type GroupKey = keyof typeof groupIcons;
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const mobileRowClass = (current: boolean) => cn(
+  "flex min-h-14 w-full items-center gap-3 border-b border-white/15 px-2 text-left text-base font-medium transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-cyan-300",
+  current ? "text-cyan-200" : "text-white",
+);
 
 export function PublicNav({ locale }: { locale: "fr" | "en" }) {
   const copy = publicNavigationCopy[locale];
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [mobileGroup, setMobileGroup] = useState<GroupKey | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const desktopNavRef = useRef<HTMLDivElement>(null);
-  const [openDesktopGroup, setOpenDesktopGroup] = useState<string | null>(null);
-  const desktopCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hoverCapable = () => typeof window !== "undefined" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const cancelDesktopClose = () => { if (desktopCloseTimer.current) clearTimeout(desktopCloseTimer.current); desktopCloseTimer.current = null; };
-  const scheduleDesktopClose = () => { cancelDesktopClose(); desktopCloseTimer.current = setTimeout(() => setOpenDesktopGroup(null), 220); };
+  const { rootRef, openKey, dismiss, press, enterItem, leaveItem, blurItem, keyDownItem } = useNavigationDisclosure();
 
   useEffect(() => setMounted(true), []);
-  useEffect(() => () => { if (desktopCloseTimer.current) clearTimeout(desktopCloseTimer.current); }, []);
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => setOpenDesktopGroup(null), [pathname]);
-  useEffect(() => {
-    if (!openDesktopGroup) return;
-    function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !desktopNavRef.current?.contains(event.target)) {
-        setOpenDesktopGroup(null);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenDesktopGroup(null);
-    }
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openDesktopGroup]);
-
+  useEffect(() => dismiss(), [dismiss, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -109,25 +52,14 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
     closeRef.current?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
+      // The search dialog opens above this menu and handles its own keys.
+      if (!isTopmostModal(dialogRef.current)) return;
       if (event.key === "Escape") {
         setOpen(false);
         return;
       }
 
-      if (event.key !== "Tab") return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (dialogRef.current) containModalTab(event, dialogRef.current);
     }
 
     document.addEventListener("keydown", onKeyDown);
@@ -169,59 +101,54 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
               <div className="mx-auto w-full max-w-3xl">
-                <nav className="grid min-w-0 grid-cols-[minmax(0,1fr)] sm:grid-cols-2 sm:gap-x-8" aria-label={copy.sitePages}>
-                  {publicLinks.map((link) => {
-                    const active = isActive(pathname, link.href);
-                    const Icon = mobileLinkIcons[link.href as keyof typeof mobileLinkIcons] || ArrowRight;
-                    return (
-                      <Link
-                        key={link.href}
-                        href={link.href}
-                        onClick={() => setOpen(false)}
-                        className={cn(
-                          "group flex min-h-16 items-center gap-3 border-b border-white/15 px-2 py-3 text-left transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-cyan-300",
-                          active ? "text-cyan-200" : "text-white",
-                        )}
-                        aria-current={active ? "page" : undefined}
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white">
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-base font-medium tracking-tight text-white">{copy.sections[link.href as keyof typeof copy.sections] || link.label}</span>
-                          <span className="mt-0.5 block text-xs text-slate-300">{copy.discoverSection}</span>
-                        </span>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-white" />
+                <PublicSearchDialog locale={locale} />
+                <nav className="mt-3" aria-label={copy.sitePages}>
+                  <ul>
+                    <li>
+                      <Link href="/" onClick={() => setOpen(false)} aria-current={pathname === "/" ? "page" : undefined} className={mobileRowClass(pathname === "/")}>
+                        <Home className="h-5 w-5 shrink-0 text-cyan-300" aria-hidden="true" />{copy.home}
                       </Link>
-                    );
-                  })}
+                    </li>
+                    {publicNavigationGroups.map((group) => {
+                      const Icon = groupIcons[group.key];
+                      const expanded = mobileGroup === group.key;
+                      const panelId = "public-mobile-group-" + group.key;
+                      return (
+                        <li key={group.key}>
+                          <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => setMobileGroup(expanded ? null : group.key)} className={mobileRowClass(expanded)}>
+                            <Icon className="h-5 w-5 shrink-0 text-cyan-300" aria-hidden="true" />
+                            <span className="min-w-0 flex-1">{copy.groups[group.key]}</span>
+                            <ChevronDown className={cn("h-5 w-5 shrink-0 text-slate-300 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden="true" />
+                          </button>
+                          <ul id={panelId} hidden={!expanded} className="border-b border-white/15 pb-2">
+                            {group.links.map((link) => {
+                              const active = isActive(pathname, link.href);
+                              return (
+                                <li key={link.href}>
+                                  <Link href={link.href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center rounded-lg pl-10 pr-2 text-base transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-cyan-300", active ? "bg-white/10 font-semibold text-cyan-200" : "text-slate-100")}>
+                                    {copy.links[link.key]}
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </nav>
 
-                <div className="mt-6 grid gap-4 border-t border-white/15 pt-5">
-                  <PublicSearchDialog />
-                  <ProductPreferencesControls />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Link
-                      href={getSignInUrl("/dashboard")}
-                      onClick={() => setOpen(false)}
-                      className="rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-white/10"
-                    >
-                      Accès client
+                <div className="mt-5 grid gap-4">
+                  <ProductPreferencesControls initialLocale={locale} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Link href="/contact" onClick={() => setOpen(false)} className="col-span-2 inline-flex min-h-12 items-center justify-center rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-dtsc-on-accent transition-colors hover:bg-cyan-200">
+                      {copy.requestConsultation}
                     </Link>
-                    <Link
-                      href="/contact"
-                      onClick={() => setOpen(false)}
-                      className="rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-dtsc-on-accent transition-colors hover:bg-cyan-200"
-                    >
-                      Demander une consultation
+                    <Link href={getSignInUrl("/dashboard")} onClick={() => setOpen(false)} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 bg-white/5 px-3 py-3 text-center font-semibold text-white transition-colors hover:bg-white/10">
+                      {copy.clientAccess}
                     </Link>
-                    <Link
-                      href={`${getAppBaseUrl()}/install`}
-                      onClick={() => setOpen(false)}
-                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-cyan-300/10 px-4 py-3 text-center font-semibold text-cyan-100 transition-colors hover:bg-cyan-300/20 sm:col-span-2"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      {locale === "en" ? "Install DTSC Platform" : "Installer DTSC Platform"}
+                    <Link href={`${getAppBaseUrl()}/install`} onClick={() => setOpen(false)} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cyan-300/60 bg-cyan-300/10 px-3 py-3 text-center font-semibold text-cyan-100 transition-colors hover:bg-cyan-300/20">
+                      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />{copy.install}
                     </Link>
                   </div>
                 </div>
@@ -234,77 +161,96 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
     : null;
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <div ref={desktopNavRef} className="hidden min-w-0 items-center gap-0.5 xl:flex" aria-label={copy.mainNavigation}>
-        {desktopGroups.map((group, index) => {
-          const expanded = openDesktopGroup === group.key;
-          const active = group.links.some((link) => isActive(pathname, link.href));
-          const popupId = "public-navigation-group-" + index;
-          return (
-            <div key={group.key} className="relative" onPointerEnter={(event) => { if (event.pointerType === "mouse" && hoverCapable()) { cancelDesktopClose(); setOpenDesktopGroup(group.key); } }} onPointerLeave={(event) => { if (event.pointerType === "mouse" && hoverCapable()) scheduleDesktopClose(); }} onFocusCapture={() => { cancelDesktopClose(); setOpenDesktopGroup(group.key); }} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleDesktopClose(); }}>
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-controls={popupId}
-                onClick={() => { cancelDesktopClose(); setOpenDesktopGroup(expanded ? null : group.key); }}
-                className={cn(
-                  "inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue",
-                  active || expanded ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-ink hover:bg-dtsc-soft hover:text-dtsc-blue",
-                )}
+    <div className="flex shrink-0 items-center gap-2">
+      <nav ref={rootRef} className="hidden xl:block" aria-label={copy.mainNavigation}>
+        <ul className="flex items-center gap-0.5">
+          {publicNavigationGroups.map((group, index) => {
+            const expanded = openKey === group.key;
+            const active = group.links.some((link) => isActive(pathname, link.href));
+            const popupId = "public-navigation-group-" + index;
+            return (
+              <li
+                key={group.key}
+                className="relative"
+                onPointerEnter={(event) => enterItem(event, group.key)}
+                onPointerLeave={leaveItem}
+                onBlur={(event) => blurItem(event, group.key)}
+                onKeyDown={(event) => keyDownItem(event, group.key)}
               >
-                {copy.groups[group.key]}
-                <span aria-hidden="true" className={cn("text-xs transition-transform", expanded && "rotate-180")}>⌄</span>
-              </button>
-              {expanded ? (
+                <button
+                  type="button"
+                  data-navigation-trigger
+                  aria-expanded={expanded}
+                  aria-controls={popupId}
+                  onClick={() => press(group.key)}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue",
+                    active || expanded ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-ink hover:bg-dtsc-soft hover:text-dtsc-blue",
+                  )}
+                >
+                  {copy.groups[group.key]}
+                  <ChevronDown className={cn("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", expanded && "rotate-180")} aria-hidden="true" />
+                </button>
                 <nav
                   id={popupId}
+                  hidden={!expanded}
                   aria-label={copy.explore + " " + copy.groups[group.key]}
                   className={cn(
-                    "absolute top-full z-[110] mt-0 w-72 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-[var(--dtsc-shadow-lg)]",
+                    "absolute top-full z-[110] w-72 rounded-2xl border border-dtsc-border bg-dtsc-surface p-2 shadow-[var(--dtsc-shadow-lg)]",
                     index >= 3 ? "right-0" : "left-0",
                   )}
                 >
-                  {group.links.map((link) => (
-                    <Link
-                      key={group.key + link.href}
-                      href={link.href}
-                      onClick={() => { cancelDesktopClose(); setOpenDesktopGroup(null); }}
-                      aria-current={isActive(pathname, link.href) ? "page" : undefined}
-                      className="block rounded-xl px-3 py-3 text-sm font-medium text-dtsc-ink transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-blue"
-                    >
-                      {copy.links[link.key]}
-                    </Link>
-                  ))}
+                  <ul>
+                    {group.links.map((link) => (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          onClick={dismiss}
+                          aria-current={isActive(pathname, link.href) ? "page" : undefined}
+                          className={cn(
+                            "flex min-h-11 items-center rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-blue",
+                            isActive(pathname, link.href) ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-ink",
+                          )}
+                        >
+                          {copy.links[link.key]}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
                 </nav>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      <div className="hidden items-center gap-2 xl:flex">
-        <PublicSearchDialog compact />
-        <ProductPreferencesControls />
-        <Link href={getSignInUrl("/dashboard")} className="rounded-lg border border-dtsc-border px-3 py-2 text-sm font-medium text-dtsc-blue transition-colors hover:bg-dtsc-soft">
-          Accès client
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="hidden items-center gap-2 whitespace-nowrap xl:flex">
+        <PublicSearchDialog locale={locale} compact />
+        <ProductPreferencesControls initialLocale={locale} />
+        <Link href={getSignInUrl("/dashboard")} className="inline-flex min-h-11 items-center rounded-lg border border-dtsc-border px-3 py-2 text-sm font-medium text-dtsc-blue transition-colors hover:bg-dtsc-soft">
+          {copy.clientAccess}
         </Link>
-        <Link href={`${getAppBaseUrl()}/install`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft">
+        <Link href={`${getAppBaseUrl()}/install`} title={copy.install} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-cyan-500/40 px-3 py-2 text-sm font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft">
           <Download className="h-4 w-4" aria-hidden="true" />
-          {locale === "en" ? "Install" : "Installer"}
+          <span className="sr-only 2xl:not-sr-only">{copy.install}</span>
         </Link>
-        <Link href="/contact" className="rounded-lg bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover">
-          Consultation
+        <Link href="/contact" className="inline-flex min-h-11 items-center rounded-lg bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover">
+          {copy.consultation}
         </Link>
       </div>
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // The menu opens on the section of the current page.
+          setMobileGroup(publicNavigationGroups.find((group) => group.links.some((link) => isActive(pathname, link.href)))?.key ?? null);
+          setOpen(true);
+        }}
         className="inline-flex h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3.5 text-sm font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-blue xl:hidden"
         aria-expanded={open}
         aria-controls="public-mobile-navigation"
       >
         <Menu className="h-4 w-4" />
-        Menu
+        {copy.menu}
       </button>
       {mobileNavigation}
     </div>

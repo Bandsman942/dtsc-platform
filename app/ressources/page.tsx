@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowLeft, Search, CalendarDays } from "lucide-react";
+import { HorizontalRail } from "@/components/public/horizontal-rail";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { prisma } from "@/lib/prisma";
 import { resourceCopy } from "@/lib/public-resources-i18n";
@@ -146,29 +147,29 @@ export default async function RessourcesPage({ searchParams }: Props) {
         </section>
       ) : null}
 
-      <section className="mx-auto w-full max-w-6xl min-w-0 px-4 py-10 sm:px-6" aria-label={copy.catalog}>
+      <section id="catalogue" className="mx-auto w-full max-w-6xl min-w-0 scroll-mt-16 px-4 py-10 sm:px-6" aria-label={copy.catalog}>
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-4">
           <h2 className="text-2xl font-semibold tracking-tight">{copy.catalog}</h2>
           <span className="text-sm text-dtsc-muted">{totalPublished} {copy.published}</span>
         </div>
 
-        <nav className="mt-6 flex w-full max-w-full gap-2 overflow-x-auto pb-3" data-horizontal-rail aria-label={copy.filterByCategory}>
-          <Link href={resourceUrl({ q, order })} aria-current={!category ? "page" : undefined}
+        <HorizontalRail label={copy.filterByCategory}>
+          <Link scroll={false} href={resourceUrl({ q, order })} aria-current={!category ? "page" : undefined}
             className={!category
-              ? "shrink-0 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
-              : "shrink-0 rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
+              ? "inline-flex min-h-11 shrink-0 items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
+              : "inline-flex min-h-11 shrink-0 items-center rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
             {copy.all} <span className="ml-1 opacity-70">{totalPublished}</span>
           </Link>
           {categories.map((code) => (
-            <Link key={code} href={resourceUrl({ q, category: code === category ? "" : code, order })}
+            <Link key={code} scroll={false} href={resourceUrl({ q, category: code === category ? "" : code, order })}
               aria-current={category === code ? "page" : undefined}
               className={category === code
-                ? "shrink-0 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
-                : "shrink-0 rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
+                ? "inline-flex min-h-11 shrink-0 items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
+                : "inline-flex min-h-11 shrink-0 items-center rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
               {copy.categories[code]} <span className="ml-1 opacity-70">{totals.get(code) || 0}</span>
             </Link>
           ))}
-        </nav>
+        </HorizontalRail>
 
         <div className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
           <form action="/ressources" method="get" role="search" className="flex min-w-0 w-full max-w-lg items-center gap-2">
@@ -183,15 +184,15 @@ export default async function RessourcesPage({ searchParams }: Props) {
               <Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{copy.search}</span>
             </button>
           </form>
-          <div className="flex flex-wrap items-center gap-2 text-sm" aria-label={copy.sortLabel}>
+          <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={copy.sortLabel}>
             <span className="text-dtsc-muted">{copy.sortLabel}</span>
-            <Link href={resourceUrl({ q, category })} aria-current={order === "recent" ? "page" : undefined}
-              className={order === "recent" ? "font-semibold text-dtsc-blue underline underline-offset-4" : "text-dtsc-muted hover:text-dtsc-blue"}>
+            <Link scroll={false} href={resourceUrl({ q, category })} aria-current={order === "recent" ? "page" : undefined}
+              className={order === "recent" ? "inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline underline-offset-4" : "inline-flex min-h-11 items-center text-dtsc-muted hover:text-dtsc-blue"}>
               {copy.newest}
             </Link>
             <span aria-hidden="true" className="text-dtsc-muted">·</span>
-            <Link href={resourceUrl({ q, category, order: "oldest" })} aria-current={order === "oldest" ? "page" : undefined}
-              className={order === "oldest" ? "font-semibold text-dtsc-blue underline underline-offset-4" : "text-dtsc-muted hover:text-dtsc-blue"}>
+            <Link scroll={false} href={resourceUrl({ q, category, order: "oldest" })} aria-current={order === "oldest" ? "page" : undefined}
+              className={order === "oldest" ? "inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline underline-offset-4" : "inline-flex min-h-11 items-center text-dtsc-muted hover:text-dtsc-blue"}>
               {copy.oldest}
             </Link>
           </div>
@@ -236,15 +237,15 @@ export default async function RessourcesPage({ searchParams }: Props) {
         {totalPages > 1 ? (
           <nav aria-label={copy.pagination} className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-dtsc-border pt-6">
             {page > 1 ? (
-              <Link href={resourceUrl({ ...baseFilters, page: page - 1 })} rel="prev"
-                className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
+              <Link href={resourceUrl({ ...baseFilters, page: page - 1 }) + "#catalogue"} rel="prev"
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />{copy.previous}
               </Link>
             ) : <span />}
             <span className="text-sm text-dtsc-muted">{copy.page} {page} / {totalPages}</span>
             {page < totalPages ? (
-              <Link href={resourceUrl({ ...baseFilters, page: page + 1 })} rel="next"
-                className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
+              <Link href={resourceUrl({ ...baseFilters, page: page + 1 }) + "#catalogue"} rel="next"
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
                 {copy.next}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             ) : <span />}
