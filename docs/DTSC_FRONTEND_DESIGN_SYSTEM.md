@@ -120,9 +120,20 @@ L'accent d'une entreprise ne remplacera jamais l'action principale ni les couleu
 - une largeur par défaut posée hors couche sur une balise, `flex` ou `grid` ;
 - un écart entre le tableau des couleurs et le CSS ;
 - une hausse des écarts existants : couleurs Tailwind brutes, couleurs hexadécimales, rayons et ombres entre crochets, textes sous 12 px, graisse 900, sélecteurs natifs hors composants partagés ;
-- une couleur hexadécimale recopiée dans un autre document de référence, ou un document de référence sans renvoi vers celui-ci.
+- une couleur hexadécimale recopiée dans un autre document de référence, ou un document de référence sans renvoi vers celui-ci ;
+- une hausse du nombre de classes visuelles recopiées dans les tests.
 
 Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais. Après une réduction, `node scripts/qa-design-drift-1328.mjs --lower` les abaisse.
+
+### Tests et changement de design
+
+`scripts/lib/design-contract.mjs` décrit une seule fois l’apparence des composants partagés : filet d’accent, titres, densités, badges, champs, focus. Les tests l’importent.
+
+- Changer l’apparence : modifier le composant, ce fichier et le présent document dans la même PR.
+- Classe attendue : `hasClasses(source, DESIGN.<rôle>)`. L’ordre des classes ne compte pas.
+- Couleur attendue dans un navigateur : `designRgb("action", "dark")`, lue dans le CSS. Le contrôle de dérive compare ce CSS au tableau des couleurs.
+- Élément à trouver dans une page : un rôle, un libellé ou un attribut `data-*`, jamais une classe visuelle.
+- Un changement de comportement, comme la place du bouton Retour, modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
 
 ## Contrat normatif Design 2.0 (version 2.0)
 

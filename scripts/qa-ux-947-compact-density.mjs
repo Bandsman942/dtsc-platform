@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DESIGN } from "./lib/design-contract.mjs";
 
 const file = (name) => readFileSync(name, "utf8");
 const shared = file("components/workspace/module-workspace.tsx");
@@ -10,8 +11,8 @@ assert.equal((shared.match(/density = "comfortable"/g) || []).length, 4, "Root, 
 assert.match(shared, /data-workspace-density=\{density\}/, "Density variant must be visible to automation");
 assert.match(shared, /export function ModuleToolbar\(\{[\s\S]*?density = "comfortable"/, "Toolbar defaults to comfortable");
 assert.match(shared, /export function ModuleSection\(\{[\s\S]*?density = "comfortable"/, "Section defaults to comfortable");
-assert.match(shared, /"space-y-3 sm:space-y-4" : "space-y-6 sm:space-y-7"/, "Root compact variant may not change default");
-assert.match(shared, /"space-y-4 sm:space-y-5" : "space-y-6 sm:space-y-8"/, "Content compact variant may not change default");
+assert.ok(shared.includes(`"${DESIGN.workspaceRhythmCompact}" : "${DESIGN.workspaceRhythm}"`), "Root compact variant may not change default");
+assert.ok(shared.includes(`"${DESIGN.contentRhythmCompact}" : "${DESIGN.contentRhythm}"`), "Content compact variant may not change default");
 assert.match(finance, /<ModuleWorkspace density="compact">/, "Finance overview must opt into compact mode");
 assert.match(finance, /<ModuleContent density="compact">/, "Finance content must opt into compact mode");
 assert.match(shared, /pb-\[calc\(1rem\+env\(safe-area-inset-bottom\)\)\]/, "Preserve mobile safe area");

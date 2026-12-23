@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import ts from "typescript";
+import { DESIGN, cssRules, designColor, designRgb, hasClasses } from "./lib/design-contract.mjs";
 
 const REFERENCE = "docs/DTSC_FRONTEND_DESIGN_SYSTEM.md";
 const BASELINE = "config/design-drift-baseline.json";
@@ -8,26 +9,6 @@ const read = (path) => readFileSync(path, "utf8");
 const list = (root, extension) => readdirSync(root, { recursive: true }).map((file) => `${root}/${file}`).filter((file) => file.endsWith(extension));
 
 // 1. A size default outside a layer beats every Tailwind width class, whatever the component asks for.
-/** Every rule of a sheet, with the at-rules around it. */
-function cssRules(css) {
-  const rules = [];
-  const parents = [];
-  let start = 0;
-  // `@source "…/*.js"` holds a comment opening: these lines go first.
-  const text = css.replace(/^@(?:import|source) [^;]*;/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  for (let index = 0; index < text.length; index += 1) {
-    if (text[index] === ";") { if (!parents.some((parent) => !parent.head.startsWith("@"))) start = index + 1; continue; }
-    if (text[index] === "{") {
-      parents.push({ head: text.slice(start, index).trim(), body: index + 1 });
-      start = index + 1;
-    } else if (text[index] === "}") {
-      const { head, body } = parents.pop();
-      if (!head.startsWith("@")) rules.push({ selector: head, body: text.slice(body, index), parents: parents.map((parent) => parent.head) });
-      start = index + 1;
-    }
-  }
-  return rules;
-}
 /** Generic: the whole application is in scope, and only a tag, `flex` or `grid` names the element. */
 function isGeneric(selector) {
   const steps = selector.trim().split(/\s+(?![^(]*\))/);
@@ -61,17 +42,12 @@ const dialog = read("components/ui/dialog.tsx");
 assert.match(dialog, /!declaresWidth && "sm:max-w-2xl"/, "the default dialog width must not beat the caller's width");
 
 // 3. The documented colours are the delivered colours.
-const variable = (name, theme) => {
-  const value = (css) => cssRules(css).filter((rule) => rule.selector === theme && !rule.parents.length)
-    .map((rule) => rule.body.match(new RegExp(`--dtsc-${name}:\\s*([^;]+);`))?.[1].trim()).filter(Boolean).at(-1);
-  return value(read("app/design-system.css")) ?? value(read("app/globals.css"));
-};
 const reference = read(REFERENCE);
 const rows = [...reference.matchAll(/^\| `dtsc-([a-z-]+)` \| `(#[0-9a-f]{6})` \| `(#[0-9a-f]{6})` \|/gm)];
 assert.ok(rows.length >= 10, "the colour table is missing from the design system");
 for (const [, name, light, dark] of rows) {
   assert.match(read("app/globals.css"), new RegExp(`--color-dtsc-${name}:`), `dtsc-${name} is documented but not registered`);
-  assert.deepEqual([variable(name, ":root"), variable(name, ".dark")], [light, dark], `dtsc-${name}: the document and the CSS differ`);
+  assert.deepEqual([designColor(name), designColor(name, "dark")], [light, dark], `dtsc-${name}: the document and the CSS differ`);
 }
 
 // 4. One reference: the other design documents point to it and repeat none of its colours.
@@ -91,7 +67,13 @@ for (const file of [REFERENCE, ...GOVERNED]) {
   }
 }
 
-// 5. The known deviations only go down.
+// 5. The tests share one description of the components, and it matches them.
+assert.ok(hasClasses('className="b a c"', "a b") && !hasClasses('"a" "b"', "a b"), "classes must sit in one class string");
+assert.match(designRgb("action"), /^rgb\(\d+, \d+, \d+\)$/);
+const shared = ["components/workspace", "components/ui", "components/dtsc", "components/enterprise/professional"].flatMap((root) => list(root, ".tsx")).map(read).join("\n");
+for (const [role, classes] of Object.entries(DESIGN)) assert.ok(hasClasses(shared, classes), `scripts/lib/design-contract.mjs: no component carries ${role}`);
+
+// 6. The known deviations only go down.
 const HUES = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const CLASS_RULES = {
   rawPaletteColors: new RegExp(`^(?:bg|text|border(?:-[trblxy])?|ring|outline|divide|from|via|to|fill|stroke|decoration|placeholder|caret|accent|shadow)-(?:${HUES})-\\d+`),
@@ -129,6 +111,19 @@ const files = ["app", "components"].flatMap((root) => list(root, ".tsx"));
 assert.ok(files.length > 500);
 const totals = {};
 for (const file of files) for (const [key, count] of Object.entries(deviations(file, read(file)))) totals[key] = (totals[key] ?? 0) + count;
+
+/** Component classes repeated in a test: each one is a failure waiting for the next design change. */
+const VISUAL_CLASS = /(?<![\w-])(?:font-(?:black|extrabold|bold)|rounded-(?:lg|xl|2xl|3xl|\\?\[)|shadow-(?:sm|md|lg|xl|2xl|\\?\[)|text-\\?\[[\d.\\]+(?:rem|px)|border-l-\\?\[|tracking-\\?\[|ring-cyan-|border-cyan-)|\brgb\(\d/;
+const SCANNERS = /qa-(design-drift-1328|design-tokens-1322|text-contrast-1324)\.mjs$|\/lib\//;
+totals.visualClassesInTests = 0;
+for (const file of ["scripts", "tests"].flatMap((root) => list(root, ".mjs")).filter((name) => !SCANNERS.test(name))) {
+  const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  (function walk(node) {
+    if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node) || node.kind === ts.SyntaxKind.RegularExpressionLiteral)
+      && node.getText().length < 400 && VISUAL_CLASS.test(node.getText())) totals.visualClassesInTests += 1;
+    ts.forEachChild(node, walk);
+  })(source);
+}
 
 const baseline = JSON.parse(read(BASELINE));
 assert.deepEqual(Object.keys(baseline).sort(), Object.keys(totals).sort(), `${BASELINE}: a counter is missing`);

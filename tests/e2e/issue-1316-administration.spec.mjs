@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { designRgb } from "../../scripts/lib/design-contract.mjs";
 
 test("Administration 2.0 · internal workflows, filtered totals and navigation", async ({ browser }, testInfo) => {
   const base = process.env.E2E_BASE_URL;
@@ -255,17 +256,17 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo");
     await visit("/admin/users?search=" + email);
     const apply = page.locator("[data-console-smart-filter-bar] button[type=submit]").first();
-    for (const [colorScheme, background, color] of [["dark", "rgb(77, 163, 255)", "rgb(6, 17, 31)"], ["light", "rgb(0, 43, 91)", "rgb(255, 255, 255)"]]) {
+    for (const colorScheme of ["dark", "light"]) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b" + colorScheme + "\\b"));
-      await expect(apply).toHaveCSS("background-color", background);
-      await expect(apply).toHaveCSS("color", color);
+      await expect(apply).toHaveCSS("background-color", designRgb("action", colorScheme));
+      await expect(apply).toHaveCSS("color", designRgb("action-text", colorScheme));
     }
     // #1322: registered colours produce their hover and opacity forms, and Console controls reach 44 px.
     const chip = page.getByRole("link", { name: "Manager", exact: true });
     await expect(chip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await chip.hover();
-    await expect(chip).toHaveCSS("background-color", "rgb(232, 243, 255)");
+    await expect(chip).toHaveCSS("background-color", designRgb("soft"));
     await page.setViewportSize({ width: 390, height: 844 });
     for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit"]) {
       await visit(path);
@@ -275,7 +276,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       expect(small, path).toEqual([]);
     }
     await visit("/ressources", false);
-    await expect(page.locator('main form button[type="submit"]').first()).toHaveCSS("background-color", "rgb(0, 43, 91)");
+    await expect(page.locator('main form button[type="submit"]').first()).toHaveCSS("background-color", designRgb("action"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
     await visit("/admin");

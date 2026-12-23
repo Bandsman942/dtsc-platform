@@ -1,6 +1,7 @@
 import "./qa-build-warning-debt-closure.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import { DESIGN } from "./lib/design-contract.mjs";
 
 const root = process.cwd();
 const failures = [];
@@ -62,7 +63,7 @@ const moduleWorkspace = read("components/workspace/module-workspace.tsx");
 includesAll(moduleWorkspace, [
   "getExperienceCopy",
   "data-workspace-module-header",
-  "border-l-[3px] border-cyan-500",
+  DESIGN.accentRail,
   "MoreHorizontal",
   "ModuleRefreshButton compact",
   "copy.openSection",

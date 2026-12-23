@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
 
 const root = process.cwd();
 const failures = [];
@@ -85,7 +86,7 @@ check(
 check(
   "navigation basse reste opaque lorsque le backdrop iOS est désactivé",
   containsAll(mobileCss, ["background: var(--dtsc-surface) !important", "background-color: var(--dtsc-surface) !important", "isolation: isolate"])
-    && containsAll(mobileShell, ["<nav", "data-mobile-bottom-nav", "bg-dtsc-surface", "border-dtsc-border"])
+    && containsAll(mobileShell, ["<nav", "data-mobile-bottom-nav"]) && hasClasses(mobileShell, DESIGN.mobileNavigation)
     && !mobileShell.includes("bg-dtsc-surface/86")
     && !mobileShell.includes("<motion.nav")
 );

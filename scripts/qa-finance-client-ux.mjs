@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
 
 const root = process.cwd();
 const failures = [];
@@ -134,7 +135,8 @@ if (exists(modulePage)) {
 const compactTable = "components/enterprise/professional/accounting-compact-table.tsx";
 if (exists(compactTable)) {
   const content = read(compactTable);
-  for (const token of ["sticky top-0", "tabular-nums", "overflow-x-auto", "whitespace-nowrap", "text-[12px]", "sm:text-[13px]"]) if (!content.includes(token)) fail(`Finance UX: tableau comptable compact incomplet (${token})`);
+  for (const token of ["sticky top-0", "tabular-nums", "overflow-x-auto", "whitespace-nowrap"]) if (!content.includes(token)) fail(`Finance UX: tableau comptable compact incomplet (${token})`);
+  if (!hasClasses(content, DESIGN.compactTable)) fail("Finance UX: tableau comptable compact incomplet (tailles de texte)");
 }
 
 const workbench = "components/enterprise/professional/accounting-journal-workbench.tsx";

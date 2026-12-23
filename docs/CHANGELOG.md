@@ -2,7 +2,7 @@
 
 - Dialogues, filtres et formulaires reprennent la largeur prévue. Un dialogue sans largeur déclarée mesure 672 px sur ordinateur au lieu de tout l’écran. Boutons d’icône d’au moins 44 px de large.
 - Sur mobile, les menus d’actions Retail s’ouvrent sous leur bouton, avec des libellés lisibles, et la barre de mise en forme des notes défile.
-- Une seule [référence de design](DTSC_FRONTEND_DESIGN_SYSTEM.md), alignée sur le code. Un contrôle automatique refuse toute nouvelle dérive. Décisions Design 3.0 suivies dans #1329. Aucune migration.
+- Une seule [référence de design](DTSC_FRONTEND_DESIGN_SYSTEM.md), alignée sur le code. Un contrôle automatique refuse toute nouvelle dérive. Les tests partagent une seule description de l’apparence des composants. Décisions Design 3.0 suivies dans #1329. Aucune migration.
 
 ## 2026-12-23 — v1.44.4 candidate — Navigation et recherche du site public (#1330)
 

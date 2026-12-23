@@ -181,7 +181,7 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await expect(budgetDialog.locator('select[name="forecastMethod"]')).toHaveValue("");
       const lineName = budgetDialog.getByPlaceholder(/Nom de ligne|Line name/i).first();
       await lineName.fill("Ligne de recette OWNER_E2E");
-      const lineEditor = lineName.locator("xpath=ancestor::div[contains(@class, 'rounded-xl')][1]");
+      const lineEditor = lineName.locator("xpath=ancestor::div[@data-budget-line][1]");
       await lineEditor.locator('input[type="number"]').first().fill("1000");
 
       const createBudgetPromise = page.waitForResponse((response) =>
