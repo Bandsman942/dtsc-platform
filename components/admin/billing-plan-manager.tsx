@@ -185,7 +185,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                       <span>{plan.dailyTokenLimit.toLocaleString(dateLocale)} {english ? "tokens/day" : "tokens/jour"}</span>
                       <span>{plan.maxDocuments.toLocaleString(dateLocale)} {english ? "AI knowledge sources" : "sources de connaissance IA"}</span>
                     </div>
-                    {plan.aiModeFr && plan.audienceCode === "ORGANIZATION" ? <p className="mt-2 text-xs font-medium leading-5 text-dtsc-ink">IA : {plan.aiModeFr}</p> : null}
+                    {plan.aiModeFr && plan.audienceCode === "ORGANIZATION" ? <p className="mt-2 text-xs font-medium leading-5 text-dtsc-ink">{locale === "en" ? "AI" : "IA"} : {plan.aiModeFr}</p> : null}
                   </div>
 
                   {plan.audienceCode === "ORGANIZATION" || plan.audienceCode === "BOTH" ? (
@@ -267,7 +267,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
             <FormField label={english ? "Reason for the change" : "Motif de la modification"} className="md:col-span-2"><Input name="reason" minLength={3} maxLength={500} required placeholder={english ? "Example: annual commercial review" : "Exemple : révision annuelle de l’offre"} /></FormField>
             <div className="flex flex-wrap justify-end gap-3 md:col-span-2">
               <Button type="button" variant="outline" onClick={() => setEditingPlan(null)}>{english ? "Cancel" : "Annuler"}</Button>
-              <Button disabled={busy} className="bg-[#002b5b] text-white hover:bg-[#001736]"><ShieldCheck className="h-4 w-4" />{busy ? (english ? "Saving..." : "Enregistrement...") : (english ? "Save offer" : "Enregistrer l’offre")}</Button>
+              <Button disabled={busy} className="bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover"><ShieldCheck className="h-4 w-4" />{busy ? (english ? "Saving..." : "Enregistrement...") : (english ? "Save offer" : "Enregistrer l’offre")}</Button>
             </div>
           </form>
         )}

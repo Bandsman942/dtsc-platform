@@ -30,7 +30,7 @@ export function ConsoleFilterBar({
             {[10,20,25,50,100].map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
-        <button type="submit" className="min-h-11 self-end rounded-xl bg-[#002b5b] px-5 py-3 text-sm font-black text-white hover:bg-[#001736] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+        <button type="submit" className="min-h-11 self-end rounded-xl bg-dtsc-action px-5 py-3 text-sm font-black text-dtsc-action-text hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
           {en ? "Apply" : "Appliquer"}
         </button>
       </form>

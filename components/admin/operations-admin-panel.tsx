@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowLeft, ArrowUpRight, Download, Eye, FileText, Plus, Save, Trash2, UploadCloud, X } from "lucide-react";
@@ -272,6 +273,7 @@ function DatasetSection({
   hasDateFilter: boolean;
   revision: number;
 }) {
+  const { tr } = useConsoleCopy();
   const { locale, t } = useAdminCopy();
   const [status, setStatus] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -292,7 +294,7 @@ function DatasetSection({
 
   useEffect(() => {
     if (!section) {
-      setLoadError("Ce registre ne dispose pas encore d’un accès serveur.");
+      setLoadError(tr("Ce registre ne dispose pas encore d’un accès serveur."));
       setIsLoading(false);
       return;
     }
@@ -308,14 +310,14 @@ function DatasetSection({
     fetch(`/api/admin/internal-registers/${section}/${dataset.id}?${params}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const body = await response.json().catch(() => null) as (InternalRegisterPage & { message?: string }) | null;
-        if (!response.ok || !body || !Array.isArray(body.records)) throw new Error(body?.message || "Chargement du registre impossible.");
+        if (!response.ok || !body || !Array.isArray(body.records)) throw new Error(body?.message || tr("Chargement du registre impossible."));
         return body;
       })
       .then((body) => { if (!controller.signal.aborted) { setResult(body); setPage(body.page); } })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : "Chargement du registre impossible."); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : tr("Chargement du registre impossible.")); })
       .finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
     return () => controller.abort();
-  }, [dataset.id, section, page, debouncedQuery, status, dateStart, dateEnd, revision, retry]);
+  }, [dataset.id, section, page, debouncedQuery, status, dateStart, dateEnd, revision, retry, tr]);
 
   const records = result?.records || [];
   const allCount = result?.allCount || 0;
@@ -335,7 +337,7 @@ function DatasetSection({
     <section id={`operations-${dataset.id}`} data-dtsc-register-fullscreen className="min-w-0 space-y-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-dtsc-border pb-2">
         <p className="text-xs font-bold text-dtsc-muted" aria-live="polite">{isLoading ? locale === "en" ? "Loading results…" : "Chargement des résultats…" : `${filteredCount} ${t("result")} · ${allCount} ${t("inPeriod")}`}</p>
-        {canEdit ? <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="rounded-lg bg-[#0057b8] text-white"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
+        {canEdit ? <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-2" aria-label={`${t("from")} ${dataset.label}`}>
         <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("from")}<Input type="date" value={dateStart} onChange={(event) => updateDateStart(event.target.value)} className="h-10 min-w-0 rounded-lg bg-dtsc-surface" /></label>
@@ -357,8 +359,8 @@ function DatasetSection({
         onPageChange={setPage}
       />
 
-      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-600">{loadError} <button type="button" className="ml-2 underline" onClick={() => setRetry((current) => current + 1)}>Réessayer</button></p> : null}
-      {isLoading ? <p className="py-4 text-sm text-dtsc-muted" role="status">Chargement des données serveur…</p> : records.length ? (
+      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-600">{loadError} <button type="button" className="ml-2 underline" onClick={() => setRetry((current) => current + 1)}>{tr("Réessayer")}</button></p> : null}
+      {isLoading ? <p className="py-4 text-sm text-dtsc-muted" role="status">{tr("Chargement des données serveur…")}</p> : records.length ? (
         <BusinessList ariaLabel={dataset.label}>
           {records.map((record) => (
             <RecordRow key={record.id} dataset={dataset} record={record} canEdit={canEdit} onUpdate={onUpdate} onRemove={onRemove} />
@@ -430,7 +432,7 @@ function RecordRow({
       <InternalFullScreenSurface
         open={detailOpen}
         title={record.title}
-        subtitle={`${dataset.label} · ${record.id}`}
+        subtitle={dataset.label}
         onClose={closeDetail}
         level={3}
         actions={<ContextActions label={`${t("actionsFor")} ${record.title}`} actions={[
@@ -457,7 +459,7 @@ function RecordRow({
           {attachmentHref ? <FileAttachmentPreview href={attachmentHref} label={record.hrefLabel || t("associatedDocument")} compact /> : null}
           {checklistType ? <OperationalChecklistPanel objectType={checklistType} objectId={record.id} title={t("tasksProgress")} /> : null}
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
-            {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-[#0057b8] text-white"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
+            {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
             {attachmentHref ? <a href={attachmentHref} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue"><Download className="h-4 w-4" /> {t("download")}</a> : null}
             {canEdit ? <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)} className="rounded-lg border-red-400/50 text-red-600"><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : null}
           </div>
@@ -549,7 +551,7 @@ function OperationForm({
         );
       })}
       <div className="md:col-span-2">
-        <Button disabled={disabled || submitting} className="rounded-xl bg-[#0057b8] text-white">
+        <Button disabled={disabled || submitting} className="rounded-xl bg-dtsc-action text-dtsc-action-text">
           {submitIcon === "plus" ? <Plus className="h-4 w-4" /> : <Save className="h-4 w-4" />}
           {submitLabel}
         </Button>
@@ -632,6 +634,7 @@ function FieldInput({
   checkboxChecked?: boolean;
   onCheckboxChange?: (checked: boolean) => void;
 }) {
+  const { tr } = useConsoleCopy();
   const { t } = useAdminCopy();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -732,7 +735,7 @@ function FieldInput({
         {label}
         <select name={field.name} required={field.required} disabled={disabled || field.readOnly} defaultValue={defaultValue} className={className} onChange={(event) => onSelectPreview(field.name, event.currentTarget.selectedOptions[0]?.dataset.email || "")}>
           {!field.required && <option value="">{t("notProvided")}</option>}
-          {defaultValue && !field.options?.some(option => option.value === defaultValue) && <option value={defaultValue}>Conserver la sélection actuelle</option>}
+          {defaultValue && !field.options?.some(option => option.value === defaultValue) && <option value={defaultValue}>{tr("Conserver la sélection actuelle")}</option>}
           {field.options?.map((option) => <option key={option.value} value={option.value} data-email={option.email || ""}>{option.label}</option>)}
         </select>
         {field.helperText && <span className="text-xs leading-5 text-dtsc-muted">{field.helperText}</span>}
@@ -744,6 +747,7 @@ function FieldInput({
 }
 
 function FileAttachmentPreview({ href, label, compact = false }: { href: string; label: string; compact?: boolean }) {
+  const { tr } = useConsoleCopy();
   const { t } = useAdminCopy();
   const [previewOpen, setPreviewOpen] = useState(false);
   const lowerHref = href.toLowerCase();
@@ -755,10 +759,10 @@ function FileAttachmentPreview({ href, label, compact = false }: { href: string;
         <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{label}</span></span>
         <div className="flex flex-wrap gap-2">
           {(canPreviewImage || canPreviewPdf) && <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)} className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue"><Eye className="h-4 w-4" />{t("preview")}</Button>}
-          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#0057b8] px-3 py-2 text-xs font-black text-white"><Download className="h-4 w-4" />{t("download")}</a>
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-3 py-2 text-xs font-black text-dtsc-action-text"><Download className="h-4 w-4" />{t("download")}</a>
         </div>
       </div>
-      <Dialog open={previewOpen} title={`Aperçu: ${label}`} onClose={() => setPreviewOpen(false)} className="max-w-5xl">
+      <Dialog open={previewOpen} title={tr("Aperçu: {0}", [label])} onClose={() => setPreviewOpen(false)} className="max-w-5xl">
         {canPreviewImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={href} alt={label} className="mx-auto max-h-[70vh] max-w-full rounded-2xl border border-dtsc-border object-contain" />

@@ -8,6 +8,8 @@ Le design system DTSC fournit un socle commun à Public, Account, App, Console e
 
 Les tokens sont définis dans `app/design-system.css`. Les composants doivent utiliser les rôles `brand`, `background`, `surface`, `text`, `border`, `focus`, `success`, `warning`, `danger` et `info`, plutôt que de répéter des valeurs hexadécimales.
 
+Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text`. Ces trois tokens changent ensemble avec le thème : contraste d’au moins 3 avec la surface et 4,5 avec le texte.
+
 Les accents produits restent légers : Public bleu, Account cyan, App bleu, Console indigo, Support vert. La marque mère conserve DTSC Navy, DTSC Blue et DTSC Cyan.
 
 ## Hiérarchie des modules RH

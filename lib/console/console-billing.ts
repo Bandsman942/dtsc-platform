@@ -15,6 +15,7 @@ function audienceLabel(audience: string) {
 }
 
 export async function getConsoleBillingDataset(input: {
+  locale?: "fr" | "en";
   page?: string | number | null;
   pageSize?: string | number | null;
   paymentPage?: string | number | null;
@@ -98,7 +99,7 @@ export async function getConsoleBillingDataset(input: {
       versions: plan.versions.map((version) => ({ ...version, priceUsd: Number(version.priceUsd), effectiveAt: version.effectiveAt.toISOString(), retiredAt: version.retiredAt?.toISOString() || null, createdAt: version.createdAt.toISOString() })),
       planCode,
       capabilityCode: planCode,
-      capabilityLabel: getSaasPlanLabel(planCode, "fr"),
+      capabilityLabel: getSaasPlanLabel(planCode, input.locale),
       limits: publishedOffer?.organizationLimits || getPlanUsageLimits(planCode),
       moduleCatalog: publishedOffer?.moduleCatalog || getPlanModuleCatalog(planCode),
       catalogReleaseId: publishedOffer ? publishedCatalog.releaseId : null,
@@ -125,7 +126,7 @@ export async function getConsoleBillingDataset(input: {
         planId: subscription.planId,
         planName: subscription.plan.name,
         planCode: planCode || "STARTER",
-        capabilityLabel: getSaasPlanLabel(planCode || "STARTER", "fr"),
+        capabilityLabel: getSaasPlanLabel(planCode || "STARTER", input.locale),
         priceUsd: publishedOffer?.priceUsd ?? Number(subscription.plan.priceUsd),
         status: subscription.status,
         startedAt: subscription.startedAt?.toISOString() || null,

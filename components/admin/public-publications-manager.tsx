@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Edit3, Eye, Globe2, Trash2 } from "lucide-react";
@@ -10,7 +11,6 @@ import { ListControls } from "@/components/ui/list-controls";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
-import { formatEnumLabel } from "@/lib/labels";
 import { sanitizeRichHtml } from "@/lib/rich-content";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 
@@ -82,6 +82,7 @@ export function PublicPublicationsManager({
   canPublish?: boolean;
   canDelete?: boolean;
 }) {
+  const { tr, trStatus, dateLocale } = useConsoleCopy();
   const router = useRouter();
   const [items, setItems] = useState(publications);
   const [message, setMessage] = useState("");
@@ -106,14 +107,14 @@ export function PublicPublicationsManager({
       publication.slug,
       publication.excerpt,
       publication.category,
-      formatEnumLabel(publication.category),
+      trStatus(publication.category),
       publication.published ? "publie publié publication" : "brouillon draft",
       publication.createdAt,
       publication.updatedAt,
       publication.author?.name,
       publication.author?.email,
     ].join(" ");
-  }, []);
+  }, [trStatus]);
   const publicationList = useSmartList({
     items,
     pageSize: 5,
@@ -126,10 +127,10 @@ export function PublicPublicationsManager({
   async function confirmDiscardIfDirty(dirty: boolean) {
     if (!dirty) return true;
     const result = await confirmSensitiveAction({
-      title: "Quitter l’éditeur ?",
-      description: "Vos modifications non enregistrées seront perdues.",
-      confirmLabel: "Quitter sans enregistrer",
-      cancelLabel: "Continuer la rédaction",
+      title: tr("Quitter l’éditeur ?"),
+      description: tr("Vos modifications non enregistrées seront perdues."),
+      confirmLabel: tr("Quitter sans enregistrer"),
+      cancelLabel: tr("Continuer la rédaction"),
       tone: "warning",
     });
     return result.confirmed;
@@ -144,7 +145,7 @@ export function PublicPublicationsManager({
       const data = await response.json() as { versions: PublicationVersionSummary[] };
       setVersionHistory(data.versions);
     } catch {
-      setHistoryError("Impossible de consulter cet historique.");
+      setHistoryError(tr("Impossible de consulter cet historique."));
     } finally {
       setHistoryLoading(false);
     }
@@ -153,11 +154,11 @@ export function PublicPublicationsManager({
   async function restoreVersion(publication: Publication, version: number) {
     if (!canPublish || restoringVersion !== null) return;
     const decision = await confirmSensitiveAction({
-      title: versionCopy.restoreTitle,
-      description: versionCopy.restoreDescription,
+      title: tr(versionCopy.restoreTitle),
+      description: tr(versionCopy.restoreDescription),
       tone: "warning",
-      confirmLabel: "Restaurer",
-      cancelLabel: "Annuler",
+      confirmLabel: tr("Restaurer"),
+      cancelLabel: tr("Annuler"),
     });
     if (!decision.confirmed) return;
     setRestoringVersion(version);
@@ -168,7 +169,7 @@ export function PublicPublicationsManager({
         body: JSON.stringify({ version }),
       });
       if (!response.ok) {
-        setMessage(versionCopy.failed);
+        setMessage(tr(versionCopy.failed));
         return;
       }
       const body = await response.json() as { publication?: Publication };
@@ -180,10 +181,10 @@ export function PublicPublicationsManager({
       setEditingDraft(null);
       setEditingDirty(false);
       setVersionHistory(null);
-      setMessage(versionCopy.confirmed);
+      setMessage(tr(versionCopy.confirmed));
       router.refresh();
     } catch {
-      setMessage(versionCopy.failed);
+      setMessage(tr(versionCopy.failed));
     } finally {
       setRestoringVersion(null);
     }
@@ -200,7 +201,7 @@ export function PublicPublicationsManager({
     });
 
     const body = (await response.json().catch(() => null)) as { publication?: Publication } | null;
-    setMessage(response.ok ? "Publication publique enregistrée." : "Impossible d'enregistrer cette publication.");
+    setMessage(response.ok ? tr("Publication publique enregistrée.") : tr("Impossible d'enregistrer cette publication."));
     if (response.ok) {
       form.reset();
       if (body?.publication) {
@@ -224,7 +225,7 @@ export function PublicPublicationsManager({
 
   async function remove(publication: Publication) {
     const response = await fetch(`/api/admin/publications/${publication.id}`, { method: "DELETE" });
-    setMessage(response.ok ? "Publication archivée." : "Impossible d’archiver cette publication.");
+    setMessage(response.ok ? tr("Publication archivée.") : tr("Impossible d’archiver cette publication."));
     if (response.ok) {
       setItems((current) => current.filter((item) => item.id !== publication.id));
       setPendingDelete(null);
@@ -236,23 +237,23 @@ export function PublicPublicationsManager({
     <section className="dtsc-card p-6">
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.4fr)_minmax(0,1fr)]">
         <div>
-          <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">Publications publiques</p>
-          <h2 className="mt-2 text-2xl font-black text-dtsc-ink">Contenus administrables pour les pages publiques</h2>
+          <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">{tr("Publications publiques")}</p>
+          <h2 className="mt-2 text-2xl font-black text-dtsc-ink">{tr("Contenus administrables pour les pages publiques")}</h2>
           <p className="mt-3 text-sm leading-6 text-dtsc-muted">
-            Réservez ici les articles, guides, annonces publiques, projets ou cas pratiques qui alimenteront la page Ressources. Les publications non publiées restent en brouillon.
+            {tr("Réservez ici les articles, guides, annonces publiques, projets ou cas pratiques qui alimenteront la page Ressources. Les publications non publiées restent en brouillon.")}
           </p>
-          <Button type="button" disabled={!canCreateDrafts} onClick={() => { setCreateDirty(false); setShowCreate(true); }} className="mt-6 w-full rounded-xl bg-[#0057b8] px-5 py-3 text-white">
+          <Button type="button" disabled={!canCreateDrafts} onClick={() => { setCreateDirty(false); setShowCreate(true); }} className="mt-6 w-full rounded-xl bg-dtsc-action px-5 py-3 text-dtsc-action-text">
             <Edit3 className="h-4 w-4" />
-            Rédiger une publication
+            {tr("Rédiger une publication")}
           </Button>
         </div>
 
         <div className="space-y-3">
           <div>
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">Catalogue public</p>
-            <h3 className="mt-2 text-xl font-black text-dtsc-ink">Articles publiés et brouillons</h3>
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-600">{tr("Catalogue public")}</p>
+            <h3 className="mt-2 text-xl font-black text-dtsc-ink">{tr("Articles publiés et brouillons")}</h3>
             <p className="mt-2 text-sm leading-6 text-dtsc-muted">
-              Recherchez instantanément par titre, statut, catégorie ou slug, puis parcourez la liste paginée.
+              {tr("Recherchez instantanément par titre, statut, catégorie ou slug, puis parcourez la liste paginée.")}
             </p>
           </div>
           {items.length > 0 && (
@@ -263,7 +264,7 @@ export function PublicPublicationsManager({
               pageCount={publicationList.pageCount}
               totalCount={publicationList.totalCount}
               filteredCount={publicationList.filteredCount}
-              placeholder="Rechercher un article, brouillon, statut ou slug..."
+              placeholder={tr("Rechercher un article, brouillon, statut ou slug...")}
               onPageChange={publicationList.setPage}
             />
           )}
@@ -271,15 +272,15 @@ export function PublicPublicationsManager({
             <article key={publication.id} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{formatEnumLabel(publication.category)} · {publication.archivedAt ? "Archivé" : publication.published ? "Publié" : "Brouillon"}</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{trStatus(publication.category)} · {publication.archivedAt ? tr("Archivé") : publication.published ? tr("Publié") : tr("Brouillon")}</p>
                   <h3 className="mt-1 font-black text-dtsc-ink">{publication.title}</h3>
                   <p className="mt-1 text-xs text-dtsc-muted">/{publication.slug}</p>
                   <p className="mt-2 text-xs font-semibold leading-5 text-dtsc-muted">
-                    {publication.archivedAt ? "Archivé" : publication.published ? "Publié" : "Mis en brouillon"} par {publication.author?.name || "DTSC"} · {formatPublicationDate(publication.updatedAt || publication.createdAt)}
+                    {publication.archivedAt ? tr("Archivé") : publication.published ? tr("Publié") : tr("Mis en brouillon")} {tr("par")} {publication.author?.name || "DTSC"} · {formatPublicationDate(publication.updatedAt || publication.createdAt, dateLocale)}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => window.open(`/admin/content/preview/${publication.id}`, "_blank", "noopener,noreferrer")} className="rounded-xl" aria-label="Prévisualiser"><Eye className="h-4 w-4" /></Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => window.open(`/admin/content/preview/${publication.id}`, "_blank", "noopener,noreferrer")} className="rounded-xl" aria-label={tr("Prévisualiser")}><Eye className="h-4 w-4" /></Button>
                   <Button type="button" variant="outline" size="sm" disabled={!canEditPublication(publication)} onClick={() => {
                     setEditing(publication);
                     setEditingDirty(false);
@@ -311,17 +312,17 @@ export function PublicPublicationsManager({
           ))}
           {items.length > 0 && publicationList.filteredCount === 0 && (
             <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5 text-sm text-dtsc-muted">
-              Aucun contenu ne correspond à cette recherche.
+              {tr("Aucun contenu ne correspond à cette recherche.")}
             </p>
           )}
-          {!items.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5 text-sm text-dtsc-muted">Aucune publication publique enregistrée.</p>}
+          {!items.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5 text-sm text-dtsc-muted">{tr("Aucune publication publique enregistrée.")}</p>}
         </div>
       </div>
 
       <Dialog
         open={showCreate}
-        title="Studio éditorial · nouvelle publication"
-        description="Préparez votre article, ajoutez des médias, vérifiez son aperçu et enregistrez selon vos autorisations."
+        title={tr("Studio éditorial · nouvelle publication")}
+        description={tr("Préparez votre article, ajoutez des médias, vérifiez son aperçu et enregistrez selon vos autorisations.")}
         presentation="editor"
         className="sm:max-w-[min(96vw,84rem)]"
         onClose={() => { void (async () => {
@@ -330,22 +331,22 @@ export function PublicPublicationsManager({
         })(); }}
       >
         <form onSubmit={(event) => submit(event)} onChangeCapture={() => setCreateDirty(true)} onInputCapture={() => setCreateDirty(true)} className="grid min-w-0 gap-4 px-1 pb-5 sm:px-2">
-            <Input name="title" placeholder="Titre de la publication" required disabled={!canCreateDrafts} />
-            <Input name="slug" placeholder="slug-url-sans-accents" pattern="[a-z0-9]+(-[a-z0-9]+)*" required disabled={!canCreateDrafts} />
+            <Input name="title" placeholder={tr("Titre de la publication")} required disabled={!canCreateDrafts} />
+            <Input name="slug" placeholder={tr("slug-url-sans-accents")} pattern="[a-z0-9]+(-[a-z0-9]+)*" required disabled={!canCreateDrafts} />
             <div className="grid gap-3 sm:grid-cols-2">
               <select name="category" disabled={!canCreateDrafts} className="h-10 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink">
                 {categories.map((category) => (
-                  <option key={category} value={category}>{formatEnumLabel(category)}</option>
+                  <option key={category} value={category}>{trStatus(category)}</option>
                 ))}
               </select>
-              <Input name="coverLabel" placeholder="Label visuel court" disabled={!canCreateDrafts} />
+              <Input name="coverLabel" placeholder={tr("Label visuel court")} disabled={!canCreateDrafts} />
             </div>
-            <textarea name="excerpt" placeholder="Résumé court pour le catalogue et les moteurs de recherche" disabled={!canCreateDrafts} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" required />
+            <textarea name="excerpt" placeholder={tr("Résumé court pour le catalogue et les moteurs de recherche")} disabled={!canCreateDrafts} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" required />
             <details className="rounded-xl border border-dtsc-border px-4 py-3">
-              <summary className="cursor-pointer text-sm font-semibold text-dtsc-blue">{seoLabels.section}</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-dtsc-blue">{tr(seoLabels.section)}</summary>
               <div className="mt-4 grid gap-3">
-                <Input name="seoTitle" placeholder={seoLabels.title} aria-label={seoLabels.title} maxLength={180} disabled={!canCreateDrafts} />
-                <textarea name="seoDescription" placeholder={seoLabels.description} aria-label={seoLabels.description} maxLength={500} disabled={!canCreateDrafts} className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
+                <Input name="seoTitle" placeholder={tr(seoLabels.title)} aria-label={tr(seoLabels.title)} maxLength={180} disabled={!canCreateDrafts} />
+                <textarea name="seoDescription" placeholder={tr(seoLabels.description)} aria-label={tr(seoLabels.description)} maxLength={500} disabled={!canCreateDrafts} className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
               </div>
             </details>
             <RichTextEditor
@@ -357,26 +358,26 @@ export function PublicPublicationsManager({
               disabled={!canCreateDrafts}
               allowImageUpload
               onContentChange={({ html }) => setCreatePreviewHtml(html)}
-              placeholder="Contenu long de la publication. Collez ici un texte déjà mis en forme ou rédigez avec la barre d'outils."
+              placeholder={tr("Contenu long de la publication. Collez ici un texte déjà mis en forme ou rédigez avec la barre d'outils.")}
             />
             <PublicationPreview html={createPreviewHtml} />
             <label className="flex items-center justify-between rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink">
-              Publier sur la page Ressources
+              {tr("Publier sur la page Ressources")}
               <input name="published" type="checkbox" disabled={!canPublish} className="h-4 w-4 accent-cyan-500" />
             </label>
             {!canPublish && (
               <p className="text-xs leading-5 text-dtsc-muted">
-                Votre contribution sera enregistrée en brouillon sous votre nom. Seul un administrateur peut la publier ou la supprimer.
+                {tr("Votre contribution sera enregistrée en brouillon sous votre nom. Seul un administrateur peut la publier ou la supprimer.")}
               </p>
             )}
-            <Button disabled={!canCreateDrafts} title={canCreateDrafts ? "Enregistrer un brouillon public." : "Création de brouillon désactivée par l'administrateur."} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+            <Button disabled={!canCreateDrafts} title={canCreateDrafts ? tr("Enregistrer un brouillon public.") : tr("Création de brouillon désactivée par l'administrateur.")} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
               <Globe2 className="h-4 w-4" />
-              {canPublish ? "Enregistrer la publication" : "Enregistrer en brouillon"}
+              {canPublish ? tr("Enregistrer la publication") : tr("Enregistrer en brouillon")}
             </Button>
           </form>
       </Dialog>
 
-      <Dialog open={Boolean(editing)} title="Modifier la publication" presentation="editor" className="sm:max-w-[min(96vw,84rem)]" onClose={() => { void (async () => {
+      <Dialog open={Boolean(editing)} title={tr("Modifier la publication")} presentation="editor" className="sm:max-w-[min(96vw,84rem)]" onClose={() => { void (async () => {
         if (!(await confirmDiscardIfDirty(editingDirty))) return;
         setEditingDirty(false);
         setEditing(null);
@@ -399,16 +400,16 @@ export function PublicPublicationsManager({
             <Input name="slug" value={editingDraft.slug} onChange={(event) => setEditingDraft((current) => current ? { ...current, slug: event.target.value } : current)} pattern="[a-z0-9]+(-[a-z0-9]+)*" required disabled={!canEditPublication(editing)} />
             <select name="category" value={editingDraft.category} onChange={(event) => setEditingDraft((current) => current ? { ...current, category: event.target.value } : current)} disabled={!canEditPublication(editing)} className="h-10 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink">
               {categories.map((category) => (
-                <option key={category} value={category}>{formatEnumLabel(category)}</option>
+                <option key={category} value={category}>{trStatus(category)}</option>
               ))}
             </select>
             <Input name="coverLabel" value={editingDraft.coverLabel || ""} onChange={(event) => setEditingDraft((current) => current ? { ...current, coverLabel: event.target.value } : current)} disabled={!canEditPublication(editing)} />
             <textarea name="excerpt" value={editingDraft.excerpt} onChange={(event) => setEditingDraft((current) => current ? { ...current, excerpt: event.target.value } : current)} disabled={!canEditPublication(editing)} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" required />
             <details className="rounded-xl border border-dtsc-border px-4 py-3">
-              <summary className="cursor-pointer text-sm font-semibold text-dtsc-blue">{seoLabels.section}</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-dtsc-blue">{tr(seoLabels.section)}</summary>
               <div className="mt-4 grid gap-3">
-                <Input name="seoTitle" maxLength={180} placeholder={seoLabels.title} aria-label={seoLabels.title} value={editingDraft.seoTitle} onChange={(event) => setEditingDraft((current) => current ? { ...current, seoTitle: event.target.value } : current)} disabled={!canEditPublication(editing)} />
-                <textarea name="seoDescription" maxLength={500} placeholder={seoLabels.description} aria-label={seoLabels.description} value={editingDraft.seoDescription} onChange={(event) => setEditingDraft((current) => current ? { ...current, seoDescription: event.target.value } : current)} disabled={!canEditPublication(editing)} className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
+                <Input name="seoTitle" maxLength={180} placeholder={tr(seoLabels.title)} aria-label={tr(seoLabels.title)} value={editingDraft.seoTitle} onChange={(event) => setEditingDraft((current) => current ? { ...current, seoTitle: event.target.value } : current)} disabled={!canEditPublication(editing)} />
+                <textarea name="seoDescription" maxLength={500} placeholder={tr(seoLabels.description)} aria-label={tr(seoLabels.description)} value={editingDraft.seoDescription} onChange={(event) => setEditingDraft((current) => current ? { ...current, seoDescription: event.target.value } : current)} disabled={!canEditPublication(editing)} className="min-h-24 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
               </div>
             </details>
             <RichTextEditor
@@ -425,15 +426,15 @@ export function PublicPublicationsManager({
                 setEditingDraft((current) => current ? { ...current, content: content.text, contentHtml: content.html } : current);
                 setEditingPreviewHtml(content.html);
               }}
-              placeholder="Contenu long de la publication"
+              placeholder={tr("Contenu long de la publication")}
             />
             <PublicationPreview html={editingPreviewHtml} />
             {canPublish ? (
               <details className="rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3">
-                <summary className="cursor-pointer font-semibold text-dtsc-blue">{versionCopy.section}</summary>
+                <summary className="cursor-pointer font-semibold text-dtsc-blue">{tr(versionCopy.section)}</summary>
                 <div className="mt-4">
                   <Button type="button" variant="outline" disabled={historyLoading} onClick={() => void loadVersionHistory(editing.id)}>
-                    {historyLoading ? versionCopy.loading : versionCopy.load}
+                    {historyLoading ? tr(versionCopy.loading) : tr(versionCopy.load)}
                   </Button>
                   {historyError ? <p role="alert" className="mt-3 text-sm text-red-600">{historyError}</p> : null}
                   {versionHistory ? (
@@ -443,46 +444,46 @@ export function PublicPublicationsManager({
                           <li key={version.version} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
                             <div className="min-w-0">
                               <p className="break-words text-sm font-semibold text-dtsc-ink">V{version.version} · {version.title}</p>
-                              <p className="mt-1 text-xs text-dtsc-muted">{formatPublicationDate(version.createdAt)} · {formatEnumLabel(version.category)}</p>
+                              <p className="mt-1 text-xs text-dtsc-muted">{formatPublicationDate(version.createdAt, dateLocale)} · {trStatus(version.category)}</p>
                             </div>
                             <Button type="button" variant="outline" size="sm"
                               disabled={restoringVersion !== null}
                               onClick={() => void restoreVersion(editing, version.version)}
-                              aria-label={versionCopy.restore + " " + version.version}>
-                              {versionCopy.restore}
+                              aria-label={tr(versionCopy.restore) + " " + version.version}>
+                              {tr(versionCopy.restore)}
                             </Button>
                           </li>
                         ))}
                       </ol>
-                    ) : <p className="mt-3 text-sm text-dtsc-muted">{versionCopy.empty}</p>
+                    ) : <p className="mt-3 text-sm text-dtsc-muted">{tr(versionCopy.empty)}</p>
                   ) : null}
                 </div>
               </details>
             ) : null}
 
-            <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">Vous modifiez une copie locale. La publication publique sera synchronisée uniquement après confirmation.</p>
+            <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">{tr("Vous modifiez une copie locale. La publication publique sera synchronisée uniquement après confirmation.")}</p>
             <label className="flex items-center justify-between rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink">
-              Publié
+              {tr("Publié")}
               <input name="published" type="checkbox" checked={editingDraft.published} onChange={(event) => setEditingDraft((current) => current ? { ...current, published: event.target.checked } : current)} disabled={!canPublish} className="h-4 w-4 accent-cyan-500" />
             </label>
-            <Button disabled={!canEditPublication(editing)} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+            <Button disabled={!canEditPublication(editing)} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">{tr("Enregistrer")}</Button>
           </form>
         )}
       </Dialog>
 
       <Dialog
         open={confirmEditSave}
-        title="Confirmer la modification"
-        description="Cette action modifiera le contenu public visible ou préparé pour la page Ressources."
+        title={tr("Confirmer la modification")}
+        description={tr("Cette action modifiera le contenu public visible ou préparé pour la page Ressources.")}
         onClose={() => setConfirmEditSave(false)}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setConfirmEditSave(false)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
-              Annuler
+              {tr("Annuler")}
             </Button>
             <Button
               type="button"
-              className="rounded-xl bg-[#002b5b] text-white"
+              className="rounded-xl bg-dtsc-action text-dtsc-action-text"
               onClick={() => {
                 if (editing && editingFormRef.current) {
                   const submitEvent = { preventDefault() {}, currentTarget: editingFormRef.current } as FormEvent<HTMLFormElement>;
@@ -491,40 +492,40 @@ export function PublicPublicationsManager({
                 }
               }}
             >
-              Confirmer la modification
+              {tr("Confirmer la modification")}
             </Button>
           </>
         }
       >
-        <p className="text-sm leading-7 text-dtsc-muted">Vérifiez le titre, le statut publié/brouillon et le contenu avant de confirmer.</p>
+        <p className="text-sm leading-7 text-dtsc-muted">{tr("Vérifiez le titre, le statut publié/brouillon et le contenu avant de confirmer.")}</p>
       </Dialog>
 
       <Dialog
         open={Boolean(pendingDelete)}
-        title="Confirmer la suppression"
-        description="Cette action supprimera définitivement la publication publique sélectionnée."
+        title={tr("Confirmer la suppression")}
+        description={tr("Cette action supprimera définitivement la publication publique sélectionnée.")}
         onClose={() => setPendingDelete(null)}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setPendingDelete(null)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
-              Annuler
+              {tr("Annuler")}
             </Button>
             <Button type="button" variant="destructive" onClick={() => pendingDelete && remove(pendingDelete)} className="rounded-xl">
-              Supprimer définitivement
+              {tr("Supprimer définitivement")}
             </Button>
           </>
         }
       >
         <p className="text-sm leading-7 text-dtsc-muted">
-          {pendingDelete ? `Vous allez supprimer "${pendingDelete.title}". Cette publication ne sera plus disponible dans les ressources publiques.` : ""}
+          {pendingDelete ? tr("Vous allez supprimer \"{0}\". Cette publication ne sera plus disponible dans les ressources publiques.", [pendingDelete.title]) : ""}
         </p>
       </Dialog>
     </section>
   );
 }
 
-function formatPublicationDate(value: string) {
-  return new Date(value).toLocaleString("fr-FR", {
+function formatPublicationDate(value: string, dateLocale: string) {
+  return new Date(value).toLocaleString(dateLocale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -534,12 +535,13 @@ function formatPublicationDate(value: string) {
 }
 
 function PublicationPreview({ html }: { html: string }) {
+  const { tr } = useConsoleCopy();
   const cleanHtml = sanitizeRichHtml(html);
 
   if (!cleanHtml) {
     return (
       <div className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">
-        L&apos;aperçu public apparaîtra ici dès que le contenu sera rédigé ou qu&apos;une image sera ajoutée.
+        {tr("L'aperçu public apparaîtra ici dès que le contenu sera rédigé ou qu'une image sera ajoutée.")}
       </div>
     );
   }
@@ -547,8 +549,8 @@ function PublicationPreview({ html }: { html: string }) {
   return (
     <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Aperçu public</p>
-        <span className="rounded-full bg-dtsc-soft px-3 py-1 text-xs font-black text-dtsc-blue">Avant publication</span>
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Aperçu public")}</p>
+        <span className="rounded-full bg-dtsc-soft px-3 py-1 text-xs font-black text-dtsc-blue">{tr("Avant publication")}</span>
       </div>
       <div
         className="dtsc-publication-content max-h-[420px] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-4 text-sm"

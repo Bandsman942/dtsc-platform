@@ -1,10 +1,12 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Building2, CreditCard, Edit3, Layers3, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { RetailSectorPacksPanel } from "@/components/admin/retail-sector-packs-panel";
+import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -93,6 +95,7 @@ export function ClientOrganizationsPanel({
   plans: PlanOption[];
   sectors: BusinessSectorOption[];
 }) {
+  const { tr, trStatus } = useConsoleCopy();
   const router = useRouter();
   const appLocale = useAppLocale();
   const locale: ClientOrganizationsLocale = appLocale === "en" ? "en" : "fr";
@@ -247,7 +250,7 @@ export function ClientOrganizationsPanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).catch(() => null);
-    if (!response) return { ok: false, message: "Connexion interrompue. Réessayez." };
+    if (!response) return { ok: false, message: tr("Connexion interrompue. Réessayez.") };
     const body = (await response.json().catch(() => null)) as OrganizationUpdateBody | null;
     return response.ok
       ? { ok: true, message: t("actionSaved") }
@@ -331,32 +334,32 @@ export function ClientOrganizationsPanel({
   return (
     <section className="space-y-5">
       <div className="rounded-2xl border border-cyan-300/35 bg-cyan-400/10 p-4 text-sm font-bold leading-6 text-dtsc-ink">
-        DTSC gère l&apos;abonnement et l&apos;activation de l&apos;espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.
+        {tr("DTSC gère l'abonnement et l'activation de l'espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.")}
       </div>
 
       {canManage && <>
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-black text-dtsc-ink">Nouvelle entreprise cliente</h3>
-            <p className="mt-1 text-sm text-dtsc-muted">Créez l&apos;organisation, son secteur, son administrateur initial et son plan.</p>
+            <h3 className="font-black text-dtsc-ink">{tr("Nouvelle entreprise cliente")}</h3>
+            <p className="mt-1 text-sm text-dtsc-muted">{tr("Créez l'organisation, son secteur, son administrateur initial et son plan.")}</p>
           </div>
-          <Button type="button" onClick={() => { resetCreateAdminInvitation(); resetCreateClassification(); setCreateOpen(true); }} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button type="button" onClick={() => { resetCreateAdminInvitation(); resetCreateClassification(); setCreateOpen(true); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
             <Building2 className="h-4 w-4" />
-            Créer l&apos;entreprise cliente
+            {tr("Créer l'entreprise cliente")}
           </Button>
         </div>
       </div>
 
-      <Dialog open={createOpen} title="Créer une entreprise cliente" description="DTSC crée l'espace client, sélectionne le secteur et peut appliquer un modèle sectoriel sans accéder aux données privées futures." onClose={closeCreateDialog} className="h-[92dvh] max-w-6xl">
+      <Dialog open={createOpen} title={tr("Créer une entreprise cliente")} description={tr("DTSC crée l'espace client, sélectionne le secteur et peut appliquer un modèle sectoriel sans accéder aux données privées futures.")} onClose={closeCreateDialog} className="h-[92dvh] max-w-6xl">
       <form onSubmit={createOrganization} className="grid min-w-0 max-w-full gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <FormField label="Nom de l'entreprise" hint="Nom officiel ou commercial qui apparaîtra dans le sélecteur d'espace.">
-          <Input name="name" placeholder="Nom de l'entreprise" required />
+        <FormField label={tr("Nom de l'entreprise")} hint={tr("Nom officiel ou commercial qui apparaîtra dans le sélecteur d'espace.")}>
+          <Input name="name" placeholder={tr("Nom de l'entreprise")} required />
         </FormField>
-        <FormField label="Slug" hint="Identifiant court en minuscules, utilisé pour les URLs et références.">
-          <Input name="slug" placeholder="slug-entreprise" pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+        <FormField label={tr("Slug")} hint={tr("Identifiant court en minuscules, utilisé pour les URLs et références.")}>
+          <Input name="slug" placeholder={tr("slug-entreprise")} pattern="[a-z0-9]+(-[a-z0-9]+)*" />
         </FormField>
-        <FormField label="Secteur d'activité" hint="Choisissez un secteur pour prévisualiser et appliquer le template adapté." className="md:col-span-2 xl:col-span-1">
+        <FormField label={tr("Secteur d'activité")} hint={tr("Choisissez un secteur pour prévisualiser et appliquer le template adapté.")} className="md:col-span-2 xl:col-span-1">
           <div className="relative min-w-0 max-w-full">
             <input type="hidden" name="sectorId" value={selectedSectorId} />
             <Input
@@ -367,8 +370,8 @@ export function ClientOrganizationsPanel({
                 setSelectedBusinessSubtypeCode("");
                 setBusinessSubtypeOptions([]);
               }}
-              placeholder="Choisir un secteur d'activité"
-              aria-label="Secteur d'activité"
+              placeholder={tr("Choisir un secteur d'activité")}
+              aria-label={tr("Secteur d'activité")}
             />
             {filteredSectors.length > 0 && (
               <div className="mt-2 max-h-56 max-w-full overflow-y-auto rounded-2xl border border-dtsc-border bg-[color-mix(in_srgb,var(--dtsc-surface)_88%,transparent)] p-2 shadow-[0_18px_55px_rgba(0,23,54,0.14)] backdrop-blur-xl">
@@ -419,17 +422,17 @@ export function ClientOrganizationsPanel({
           </section>
         ) : null}
 
-        <FormField label="Pays" hint="Pays principal de l'entreprise."><Input name="country" placeholder="Pays" /></FormField>
-        <FormField label="Ville" hint="Ville ou zone principale."><Input name="city" placeholder="Ville" /></FormField>
-        <FormField label="Email principal" hint="Adresse administrative de contact."><Input name="email" type="email" placeholder="Email principal" /></FormField>
-        <FormField label="Téléphone" hint="Numéro administratif de contact."><Input name="phone" placeholder="Téléphone" /></FormField>
-        <FormField label="Adresse" hint="Adresse physique ou administrative."><Input name="address" placeholder="Adresse" /></FormField>
-        <FormField label="Statut" hint="État administratif de l'espace client.">
+        <FormField label={tr("Pays")} hint={tr("Pays principal de l'entreprise.")}><Input name="country" placeholder={tr("Pays")} /></FormField>
+        <FormField label={tr("Ville")} hint={tr("Ville ou zone principale.")}><Input name="city" placeholder={tr("Ville")} /></FormField>
+        <FormField label={tr("Email principal")} hint={tr("Adresse administrative de contact.")}><Input name="email" type="email" placeholder={tr("Email principal")} /></FormField>
+        <FormField label={tr("Téléphone")} hint={tr("Numéro administratif de contact.")}><Input name="phone" placeholder={tr("Téléphone")} /></FormField>
+        <FormField label={tr("Adresse")} hint={tr("Adresse physique ou administrative.")}><Input name="address" placeholder={tr("Adresse")} /></FormField>
+        <FormField label={tr("Statut")} hint={tr("État administratif de l'espace client.")}>
           <select name="status" defaultValue="DRAFT" className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-            <option value="DRAFT">Brouillon</option>
-            <option value="ACTIVE">Actif</option>
-            <option value="SUSPENDED">Suspendu</option>
-            <option value="ARCHIVED">Archivé</option>
+            <option value="DRAFT">{tr("Brouillon")}</option>
+            <option value="ACTIVE">{tr("Actif")}</option>
+            <option value="SUSPENDED">{tr("Suspendu")}</option>
+            <option value="ARCHIVED">{tr("Archivé")}</option>
           </select>
         </FormField>
 
@@ -462,22 +465,22 @@ export function ClientOrganizationsPanel({
           ) : null}
         </section>
 
-        <FormField label="Plan initial" hint="Plan d'abonnement à rattacher maintenant ou plus tard.">
+        <FormField label={tr("Plan initial")} hint={tr("Plan d'abonnement à rattacher maintenant ou plus tard.")}>
           <select name="planId" className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-            <option value="">Plan à lier plus tard</option>
+            <option value="">{tr("Plan à lier plus tard")}</option>
             {plans.map((plan) => (
               <option key={plan.id} value={plan.id}>{plan.name}</option>
             ))}
           </select>
         </FormField>
-        <FormField label="Notes internes DTSC" hint="Notes administratives visibles uniquement côté DTSC." className="xl:col-span-3">
-          <textarea name="notes" placeholder="Notes internes DTSC" className="min-h-24 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
+        <FormField label={tr("Notes internes DTSC")} hint={tr("Notes administratives visibles uniquement côté DTSC.")} className="xl:col-span-3">
+          <textarea name="notes" placeholder={tr("Notes internes DTSC")} className="min-h-24 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
         </FormField>
         {templatePreview && (
           <div className="min-w-0 max-w-full rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 xl:col-span-3">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">Aperçu du modèle sectoriel</p>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Aperçu du modèle sectoriel")}</p>
                 <h3 className="mt-1 break-words text-lg font-black text-dtsc-ink">
                   {locale === "en" ? templatePreview.sector.labelEn : templatePreview.sector.labelFr}
                   {templatePreview.businessSubtype ? ` · ${locale === "en" ? templatePreview.businessSubtype.labelEn : templatePreview.businessSubtype.labelFr}` : ""}
@@ -490,21 +493,21 @@ export function ClientOrganizationsPanel({
               </div>
               <label className="flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs font-black text-dtsc-ink">
                 <input type="checkbox" name="applySectorTemplate" value="true" className="h-4 w-4 accent-cyan-500" />
-                Appliquer après création
+                {tr("Appliquer après création")}
               </label>
             </div>
             <div className="mt-4 grid min-w-0 gap-3 md:grid-cols-4">
-              <PreviewColumn title="Modules" items={templatePreview.modules.slice(0, 8).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.modules.length - 8)} />
-              <PreviewColumn title="Postes" items={templatePreview.positions.slice(0, 6).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.positions.length - 6)} />
-              <PreviewColumn title="Départements" items={templatePreview.departments.slice(0, 5).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.departments.length - 5)} />
-              <PreviewColumn title="Activités" items={templatePreview.activityBlocks.slice(0, 6).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.activityBlocks.length - 6)} />
+              <PreviewColumn title={tr("Modules")} items={templatePreview.modules.slice(0, 8).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.modules.length - 8)} />
+              <PreviewColumn title={tr("Postes")} items={templatePreview.positions.slice(0, 6).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.positions.length - 6)} />
+              <PreviewColumn title={tr("Départements")} items={templatePreview.departments.slice(0, 5).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.departments.length - 5)} />
+              <PreviewColumn title={tr("Activités")} items={templatePreview.activityBlocks.slice(0, 6).map((item) => item.labelFr)} moreCount={Math.max(0, templatePreview.activityBlocks.length - 6)} />
             </div>
           </div>
         )}
         <div className="flex min-w-0 justify-end xl:col-span-3" data-responsive-actions>
-          <Button disabled={creating || (Boolean(createAdminUserId) && createAdminReason.trim().length < 3)} className="w-full rounded-xl bg-[#002b5b] text-white hover:bg-[#001736] sm:w-auto">
+          <Button disabled={creating || (Boolean(createAdminUserId) && createAdminReason.trim().length < 3)} className="w-full rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover sm:w-auto">
             <Building2 className="h-4 w-4" />
-            {creating ? t("creatingCompany") : "Créer l’entreprise cliente"}
+            {creating ? t("creatingCompany") : tr("Créer l’entreprise cliente")}
           </Button>
         </div>
       </form>
@@ -520,36 +523,36 @@ export function ClientOrganizationsPanel({
             <article key={organization.id} className="dtsc-glass-list-item min-w-0 max-w-full rounded-2xl p-4">
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{organization.status}</p>
+                  <StatusBadge tone={organizationTone(organization.status)}>{trStatus(organization.status)}</StatusBadge>
                   <h3 className="mt-1 break-words text-xl font-black text-dtsc-ink">{organization.name}</h3>
-                  <p className="mt-1 break-words text-sm text-dtsc-muted">{[organization.industry, organization.city, organization.country].filter(Boolean).join(" · ") || "Informations générales à compléter."}</p>
-                  <p className="mt-2 break-words text-xs font-bold text-cyan-600">Secteur: {organization.businessSector?.labelFr || organization.industry || "Non défini"}</p>
+                  <p className="mt-1 break-words text-sm text-dtsc-muted">{[organization.industry, organization.city, organization.country].filter(Boolean).join(" · ") || tr("Informations générales à compléter.")}</p>
+                  <p className="mt-2 break-words text-xs font-bold text-cyan-600">{tr("Secteur:")} {(locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry || tr("Non défini")}</p>
                   <p className="mt-2 break-words text-xs font-bold text-dtsc-muted">{t("currentAdmin")}: {adminMembers.map((member) => member.user.name).join(", ") || t("noActiveAdmin")}</p>
                   {pendingAdminMembers.length > 0 ? (
                     <p className="mt-1 break-words text-xs font-bold text-amber-600 dark:text-amber-300">
                       {t("pendingInvitation")}: {pendingAdminMembers.map((member) => member.user.name).join(", ")}
                     </p>
                   ) : null}
-                  <p className="break-words text-xs font-bold text-dtsc-muted">Abonnement: {organization.subscriptions[0]?.plan.name || "Aucun plan actif"}</p>
+                  <p className="break-words text-xs font-bold text-dtsc-muted">{tr("Abonnement:")} {organization.subscriptions[0]?.plan.name || tr("Aucun plan actif")}</p>
                 </div>
                 {canManage && <ActionMenu
-                  label="Actions entreprise"
+                  label={tr("Actions entreprise")}
                   items={[
-                    { key: "activate", label: "Activer", icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "ACTIVE" }); } },
-                    { key: "edit", label: "Modifier l'entreprise", icon: Edit3, onSelect: () => setEditingOrganization(organization) },
-                    ...(canBill ? [{ key: "subscription", label: "Gérer l'abonnement", icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) }] : []),
+                    { key: "activate", label: tr("Activer"), icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "ACTIVE" }); } },
+                    { key: "edit", label: tr("Modifier l'entreprise"), icon: Edit3, onSelect: () => setEditingOrganization(organization) },
+                    ...(canBill ? [{ key: "subscription", label: tr("Gérer l'abonnement"), icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) }] : []),
                     ...(organization.sectorCode === "COMMERCE_RETAIL" ? [{ key: "retail-packs", label: locale === "en" ? "Retail extensions" : "Modules spécialisés RETAIL", icon: Layers3, onSelect: () => setRetailOrganization(organization) }] : []),
-                    { key: "suspend", label: "Suspendre", icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "SUSPENDED" }); } },
-                    ...(organization.sectorId ? [{ key: "apply-template", label: "Appliquer le modèle sectoriel", icon: Layers3, onSelect: () => updateOrganization(organization.id, { action: "apply_sector_template", sectorId: organization.sectorId || "" }) }] : []),
-                    { key: "archive", label: "Archiver", icon: ShieldCheck, destructive: true, onSelect: () => { setReason(""); setTransition({ organization, status: "ARCHIVED" }); } },
-                    { key: "delete", label: "Supprimer", icon: Trash2, destructive: true, onSelect: () => { setReason(""); setOrganizationToDelete(organization); } },
+                    { key: "suspend", label: tr("Suspendre"), icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "SUSPENDED" }); } },
+                    ...(organization.sectorId ? [{ key: "apply-template", label: tr("Appliquer le modèle sectoriel"), icon: Layers3, onSelect: () => updateOrganization(organization.id, { action: "apply_sector_template", sectorId: organization.sectorId || "" }) }] : []),
+                    { key: "archive", label: tr("Archiver"), icon: ShieldCheck, destructive: true, onSelect: () => { setReason(""); setTransition({ organization, status: "ARCHIVED" }); } },
+                    { key: "delete", label: tr("Supprimer"), icon: Trash2, destructive: true, onSelect: () => { setReason(""); setOrganizationToDelete(organization); } },
                   ]}
                 />}
               </div>
             </article>
           );
         })}
-        {!organizations.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">Aucune entreprise cliente trouvée.</p>}
+        {!organizations.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">{tr("Aucune entreprise cliente trouvée.")}</p>}
       </div>
       <Dialog open={Boolean(transition)} title={transition?.organization.name || ""} onClose={() => setTransition(null)}>
         <form className="space-y-4" onSubmit={async event => {
@@ -560,7 +563,7 @@ export function ClientOrganizationsPanel({
             if (await updateOrganization(transition.organization.id, { action: "set_status", status: transition.status, expectedStatus: transition.organization.status, reason: reason.trim() })) setTransition(null);
           } finally { setSaving(false); }
         }}>
-          <p>{transition?.organization.status} → {transition?.status}</p>
+          <p>{transition ? `${trStatus(transition.organization.status)} → ${trStatus(transition.status)}` : null}</p>
           <label className="grid gap-2">{locale === "en" ? "Reason" : "Motif de la décision"}
             <textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} className="rounded-lg border border-dtsc-border bg-dtsc-page p-3" />
           </label>
@@ -589,28 +592,32 @@ export function ClientOrganizationsPanel({
       /> : null}
       <Dialog
         open={Boolean(organizationToDelete)}
-        title="Supprimer l'entreprise"
+        title={tr("Supprimer l'entreprise")}
         description={organizationToDelete?.name}
         onClose={() => setOrganizationToDelete(null)}
         className="max-w-lg"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setOrganizationToDelete(null)} className="rounded-xl">
-              Annuler
+              {tr("Annuler")}
             </Button>
             <Button type="button" disabled={saving || reason.trim().length < 3} onClick={() => { setSaving(true); void confirmDeleteOrganization().finally(() => setSaving(false)); }} className="rounded-xl bg-red-600 text-white hover:bg-red-700">
-              Supprimer
+              {tr("Supprimer")}
             </Button>
           </>
         }
       >
-        <textarea aria-label="Motif" placeholder="Motif obligatoire" value={reason} onChange={e => setReason(e.target.value)} maxLength={500} className="mb-3 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-3" />
+        <textarea aria-label={tr("Motif")} placeholder={tr("Motif obligatoire")} value={reason} onChange={e => setReason(e.target.value)} maxLength={500} className="mb-3 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-3" />
         <p className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm font-semibold leading-6 text-red-800 dark:bg-red-950/30 dark:text-red-200">
-          Cette action archive l&apos;entreprise, la retire des listes actives et annule ses abonnements actifs. Les données internes ne sont pas supprimées brutalement afin de préserver l&apos;audit et la traçabilité.
+          {tr("Cette action archive l'entreprise, la retire des listes actives et annule ses abonnements actifs. Les données internes ne sont pas supprimées brutalement afin de préserver l'audit et la traçabilité.")}
         </p>
       </Dialog>
     </section>
   );
+}
+
+function organizationTone(status: string): StatusBadgeTone {
+  return status === "ACTIVE" ? "success" : status === "SUSPENDED" ? "danger" : status === "PENDING" ? "warning" : "neutral";
 }
 
 function formatDateInput(value: string | null | undefined) {
@@ -639,6 +646,7 @@ function OrganizationEditDialog({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onInviteAdmin: (organizationId: string, userId: string, reason: string) => Promise<boolean>;
 }) {
+  const { tr } = useConsoleCopy();
   const [selectedAdminUserId, setSelectedAdminUserId] = useState("");
   const [adminReason, setAdminReason] = useState("");
   const [isInvitingAdmin, setIsInvitingAdmin] = useState(false);
@@ -671,25 +679,25 @@ function OrganizationEditDialog({
   }
 
   return (
-    <Dialog open title="Modifier l'entreprise" description={organization.name} onClose={onClose} className="h-[92dvh] max-w-6xl">
+    <Dialog open title={tr("Modifier l'entreprise")} description={organization.name} onClose={onClose} className="h-[92dvh] max-w-6xl">
       <form onSubmit={onSubmit} className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
-        <FormField label="Nom de l'entreprise" hint="Nom affiché dans l'espace client."><Input name="name" defaultValue={organization.name} placeholder="Nom de l'entreprise" required /></FormField>
-        <FormField label="Slug" hint="Identifiant URL en minuscules."><Input name="slug" defaultValue={organization.slug || ""} placeholder="slug-entreprise" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
-        <FormField label="Secteur normalisé" hint="Sélectionnez un secteur pour adapter les modules.">
+        <FormField label={tr("Nom de l'entreprise")} hint={tr("Nom affiché dans l'espace client.")}><Input name="name" defaultValue={organization.name} placeholder={tr("Nom de l'entreprise")} required /></FormField>
+        <FormField label={tr("Slug")} hint={tr("Identifiant URL en minuscules.")}><Input name="slug" defaultValue={organization.slug || ""} placeholder={tr("slug-entreprise")} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
+        <FormField label={tr("Secteur normalisé")} hint={tr("Sélectionnez un secteur pour adapter les modules.")}>
           <select name="sectorId" defaultValue={organization.sectorId || ""} className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-            <option value="">Conserver le secteur actuel</option>
+            <option value="">{tr("Conserver le secteur actuel")}</option>
             {sectors.map((sector) => (
-              <option key={sector.id} value={sector.id}>{sector.labelFr}</option>
+              <option key={sector.id} value={sector.id}>{locale === "en" ? sector.labelEn : sector.labelFr}</option>
             ))}
           </select>
         </FormField>
-        <FormField label="Secteur libre" hint="Complément métier administratif si nécessaire."><Input name="industry" defaultValue={organization.industry || ""} placeholder="Secteur libre / industrie" /></FormField>
-        <FormField label="Pays" hint="Pays principal."><Input name="country" defaultValue={organization.country || ""} placeholder="Pays" /></FormField>
-        <FormField label="Ville" hint="Ville ou zone principale."><Input name="city" defaultValue={organization.city || ""} placeholder="Ville" /></FormField>
-        <FormField label="Email principal" hint="Email administratif de l'entreprise."><Input name="email" type="email" defaultValue={organization.email || ""} placeholder="Email principal" /></FormField>
-        <FormField label="Téléphone" hint="Numéro administratif de l'entreprise."><Input name="phone" defaultValue={organization.phone || ""} placeholder="Téléphone" /></FormField>
-        <FormField label="Adresse" hint="Adresse administrative ou physique."><Input name="address" defaultValue={organization.address || ""} placeholder="Adresse" /></FormField>
-        <FormField label="Fuseau horaire" hint="Fuseau utilisé pour dates, réunions et notifications."><Input name="timezone" defaultValue={organization.timezone || "Africa/Kinshasa"} placeholder="Fuseau horaire" /></FormField>
+        <FormField label={tr("Secteur libre")} hint={tr("Complément métier administratif si nécessaire.")}><Input name="industry" defaultValue={organization.industry || ""} placeholder={tr("Secteur libre / industrie")} /></FormField>
+        <FormField label={tr("Pays")} hint={tr("Pays principal.")}><Input name="country" defaultValue={organization.country || ""} placeholder={tr("Pays")} /></FormField>
+        <FormField label={tr("Ville")} hint={tr("Ville ou zone principale.")}><Input name="city" defaultValue={organization.city || ""} placeholder={tr("Ville")} /></FormField>
+        <FormField label={tr("Email principal")} hint={tr("Email administratif de l'entreprise.")}><Input name="email" type="email" defaultValue={organization.email || ""} placeholder={tr("Email principal")} /></FormField>
+        <FormField label={tr("Téléphone")} hint={tr("Numéro administratif de l'entreprise.")}><Input name="phone" defaultValue={organization.phone || ""} placeholder={tr("Téléphone")} /></FormField>
+        <FormField label={tr("Adresse")} hint={tr("Adresse administrative ou physique.")}><Input name="address" defaultValue={organization.address || ""} placeholder={tr("Adresse")} /></FormField>
+        <FormField label={tr("Fuseau horaire")} hint={tr("Fuseau utilisé pour dates, réunions et notifications.")}><Input name="timezone" defaultValue={organization.timezone || "Africa/Kinshasa"} placeholder={tr("Fuseau horaire")} /></FormField>
 
         <section className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 md:col-span-2">
           <div className="min-w-0">
@@ -740,12 +748,12 @@ function OrganizationEditDialog({
           ) : null}
         </section>
 
-        <FormField label="Notes internes DTSC" hint="Notes administratives non visibles par l'entreprise cliente." className="md:col-span-2">
-          <textarea name="notes" defaultValue={organization.notes || ""} placeholder="Notes internes DTSC" className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
+        <FormField label={tr("Notes internes DTSC")} hint={tr("Notes administratives non visibles par l'entreprise cliente.")} className="md:col-span-2">
+          <textarea name="notes" defaultValue={organization.notes || ""} placeholder={tr("Notes internes DTSC")} className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
         </FormField>
         <div className="flex flex-wrap justify-end gap-3 md:col-span-2" data-responsive-actions>
-          <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Annuler</Button>
-          <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+          <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">{tr("Annuler")}</Button>
+          <Button className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">{tr("Enregistrer")}</Button>
         </div>
       </form>
     </Dialog>
@@ -763,36 +771,37 @@ function SubscriptionDialog({
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
+  const { tr } = useConsoleCopy();
   const subscription = organization?.subscriptions[0];
   return (
-    <Dialog open={Boolean(organization)} title="Gérer l'abonnement" description={organization?.name} onClose={onClose} className="h-[92dvh] max-w-4xl">
+    <Dialog open={Boolean(organization)} title={tr("Gérer l'abonnement")} description={organization?.name} onClose={onClose} className="h-[92dvh] max-w-4xl">
       {organization && (
         <form onSubmit={onSubmit} className="grid min-w-0 max-w-full gap-4 md:grid-cols-2">
-          <FormField label="Plan" hint="Choisissez le plan que DTSC active pour cette entreprise.">
+          <FormField label={tr("Plan")} hint={tr("Choisissez le plan que DTSC active pour cette entreprise.")}>
             <select name="planId" defaultValue={subscription?.plan.id || ""} required className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-              <option value="">Choisir un plan</option>
+              <option value="">{tr("Choisir un plan")}</option>
               {plans.map((plan) => (
                 <option key={plan.id} value={plan.id}>{plan.name}</option>
               ))}
             </select>
           </FormField>
-          <FormField label="Statut" hint="Contrôle l'accès aux modules dépendants de l'abonnement.">
+          <FormField label={tr("Statut")} hint={tr("Contrôle l'accès aux modules dépendants de l'abonnement.")}>
             <select name="subscriptionStatus" defaultValue={subscription?.status || "ACTIVE"} className="h-11 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink">
-              <option value="ACTIVE">Actif</option>
-              <option value="PENDING_PAYMENT">Paiement en attente</option>
-              <option value="PAST_DUE">En retard</option>
-              <option value="TRIAL">Essai</option>
-              <option value="SUSPENDED">Suspendu</option>
-              <option value="EXPIRED">Expiré</option>
-              <option value="CANCELED">Annulé</option>
+              <option value="ACTIVE">{tr("Actif")}</option>
+              <option value="PENDING_PAYMENT">{tr("Paiement en attente")}</option>
+              <option value="PAST_DUE">{tr("En retard")}</option>
+              <option value="TRIAL">{tr("Essai")}</option>
+              <option value="SUSPENDED">{tr("Suspendu")}</option>
+              <option value="EXPIRED">{tr("Expiré")}</option>
+              <option value="CANCELED">{tr("Annulé")}</option>
             </select>
           </FormField>
-          <FormField label="Date de début" hint="Début de la période active."><Input name="startedAt" type="date" defaultValue={formatDateInput(subscription?.startedAt)} /></FormField>
-          <FormField label="Date d'expiration" hint="Fin de période ou renouvellement attendu."><Input name="expiresAt" type="date" defaultValue={formatDateInput(subscription?.expiresAt)} /></FormField>
-          <FormField label="Fin d'essai" hint="Optionnel: date de fin de l'essai."><Input name="trialEndsAt" type="date" defaultValue={formatDateInput(subscription?.trialEndsAt)} /></FormField>
+          <FormField label={tr("Date de début")} hint={tr("Début de la période active.")}><Input name="startedAt" type="date" defaultValue={formatDateInput(subscription?.startedAt)} /></FormField>
+          <FormField label={tr("Date d'expiration")} hint={tr("Fin de période ou renouvellement attendu.")}><Input name="expiresAt" type="date" defaultValue={formatDateInput(subscription?.expiresAt)} /></FormField>
+          <FormField label={tr("Fin d'essai")} hint={tr("Optionnel: date de fin de l'essai.")}><Input name="trialEndsAt" type="date" defaultValue={formatDateInput(subscription?.trialEndsAt)} /></FormField>
           <div className="flex flex-wrap justify-end gap-3 md:col-span-2" data-responsive-actions>
-            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">Annuler</Button>
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer l&apos;abonnement</Button>
+            <Button type="button" variant="outline" onClick={onClose} className="rounded-xl">{tr("Annuler")}</Button>
+            <Button className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">{tr("Enregistrer l'abonnement")}</Button>
           </div>
         </form>
       )}

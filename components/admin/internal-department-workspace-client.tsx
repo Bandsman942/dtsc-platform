@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Layers3, SlidersHorizontal } from "lucide-react";
 import { InternalFullScreenSurface } from "@/components/admin/internal-full-screen-surface";
 import { ListControls } from "@/components/ui/list-controls";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
+import { isTopmostModal } from "@/lib/client-focus-management";
 import { translateInternalAdmin, type InternalAdminKey } from "@/lib/i18n";
 
 type Section = { id: string; title: string; content: ReactNode };
@@ -32,23 +33,48 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
   const getSearchText = useCallback((item: Section) => `${item.title} ${item.id} ${groupOf(item.id)}`, []);
   const list = useSmartList({ items: visible, pageSize: 8, getSearchText });
   const availableGroups = groups.filter((item) => sections.some((section) => groupOf(section.id) === item.value));
+  /** Address of the open panel, kept only when this workspace added it to the history. */
+  const pushedPanel = useRef<string | null>(null);
   useEffect(() => {
     function readPanel() {
       const current = new URLSearchParams(window.location.search).get("panel");
-      setActiveSection(sections.find(item => item.id === current)?.id ?? null);
+      const next = sections.find(item => item.id === current)?.id ?? null;
+      const surface = document.querySelector<HTMLElement>('[data-dtsc-internal-fullscreen][data-dtsc-fullscreen-level="1"]');
+      if (!next && pushedPanel.current && surface && !isTopmostModal(surface)) {
+        // Back was pressed under an open dialog: keep the panel and the input in progress.
+        window.history.pushState(null, "", pushedPanel.current);
+        return;
+      }
+      pushedPanel.current = null;
+      setActiveSection(next);
     }
-    readPanel();
-    window.addEventListener("popstate", readPanel);
-    return () => window.removeEventListener("popstate", readPanel);
+    const onPopState = () => {
+      if (pushedPanel.current === window.location.href) return;
+      readPanel();
+    };
+    if (!pushedPanel.current) readPanel();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, [sections]);
-  const changePanel = useCallback((id: string | null) => {
+  const open = useCallback((id: string) => {
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set("panel", id);
-    else { url.searchParams.delete("panel"); url.searchParams.delete("decision"); }
-    window.history.replaceState(null, "", url);
+    url.searchParams.set("panel", id);
+    window.history.pushState(null, "", url);
+    pushedPanel.current = url.href;
     setActiveSection(id);
   }, []);
-  const close = useCallback(() => changePanel(null), [changePanel]);
+  const close = useCallback(() => {
+    if (pushedPanel.current === window.location.href) {
+      window.history.back();
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("panel");
+    url.searchParams.delete("decision");
+    window.history.replaceState(null, "", url);
+    pushedPanel.current = null;
+    setActiveSection(null);
+  }, []);
   if (sections.length === 1) return <div data-console-internal-workspace>{sections[0].content}</div>;
 
   return (
@@ -65,7 +91,7 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
       {list.paginatedItems.length ? (
         <div className="divide-y divide-dtsc-border border-y border-dtsc-border">
           {list.paginatedItems.map((item) => (
-            <button key={item.id} type="button" onClick={() => changePanel(item.id)} aria-label={`${t("openFullScreen")}: ${item.title}`} className="group flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+            <button key={item.id} type="button" onClick={() => open(item.id)} aria-label={`${t("openFullScreen")}: ${item.title}`} className="group flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-600"><Layers3 className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{item.title}</span><span className="block text-[0.7rem] text-dtsc-muted">{t(groups.find((entry) => entry.value === groupOf(item.id))?.translationKey || "operations")}</span></span>
               <span className="shrink-0 text-xs font-bold text-dtsc-blue">{t("openSection")}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" />
@@ -74,7 +100,7 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
         </div>
       ) : <p className="py-5 text-sm text-dtsc-muted">{t("noSection")}</p>}
       {sections.map((item) => (
-        <InternalFullScreenSurface key={item.id} open={activeSection === item.id} onClose={close} title={item.title} subtitle="Console DTSC · Design 2.0" level={1}>
+        <InternalFullScreenSurface key={item.id} open={activeSection === item.id} onClose={close} title={item.title} subtitle={navigationLabel} level={1} ownsHistory={false}>
           <section id={`department-${item.id}`} data-console-department-section aria-labelledby={`department-${item.id}-title`} className="min-w-0 max-w-full">
             <h3 id={`department-${item.id}-title`} className="sr-only">{item.title}</h3>
             {item.content}

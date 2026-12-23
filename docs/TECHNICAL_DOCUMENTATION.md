@@ -1,3 +1,5 @@
+> **Administration DTSC · #1320** — [Libellés, anglais, comptes sur mobile et historique des surfaces](ADMINISTRATION_DTSC_2.md). `useConsoleCopy` (client) et `consoleCopy` (serveur) lisent `locales/console-admin-copy.en.json`. `useSurfaceHistory` garde une entrée d’historique par surface plein écran.
+
 > **Administration DTSC · #1318** — [Totaux serveur des registres, garde des envois et période active](ADMINISTRATION_DTSC_2.md). `POST /api/admin/newsletter-broadcast` : rôle ADMIN, même origine, 409 `NEWSLETTER_REPEAT_BLOCKED` pour un contenu identique pendant dix minutes.
 
 > **Activités DTSC 2.0 · #1314** — [Sources internes, migration, autorisations, exports et retour applicatif](DTSC_ACTIVITIES_2.md).

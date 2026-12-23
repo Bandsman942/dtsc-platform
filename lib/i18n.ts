@@ -37,6 +37,7 @@ import internalAdminStatusEn from "@/locales/internal-admin-status.en.json";
 import internalAdminDatasetsEn from "@/locales/internal-admin-datasets.en.json";
 import internalAdminFieldCopyEn from "@/locales/internal-admin-field-copy.en.json";
 import internalAdminSystemCopyEn from "@/locales/internal-admin-system-copy.en.json";
+import consoleAdminCopyEn from "@/locales/console-admin-copy.en.json";
 import { clientFacingCopy } from "@/lib/client-facing-copy";
 
 type Dictionary = typeof fr;
@@ -114,6 +115,17 @@ export function translateInternalAdminFieldCopy(locale: string | null | undefine
 export function translateInternalAdminSystemCopy(locale: string | null | undefined, sourceCopy: string) {
   const dictionary: Record<string, string> = internalAdminSystemCopyEn;
   return locale === "en" ? dictionary[sourceCopy] || translateInternalAdminFieldCopy(locale, sourceCopy) : sourceCopy;
+}
+export type ConsoleCopyValue = string | number;
+/** Console interface copy keyed by its French source. `{0}` placeholders receive record values, which stay untouched. */
+export function translateConsoleAdmin(locale: string | null | undefined, source: string, values: ConsoleCopyValue[] = []) {
+  const dictionary: Record<string, string> = consoleAdminCopyEn;
+  const text = locale === "en" ? dictionary[source] || source : source;
+  return text.replace(/\{(\d+)\}/g, (match, index: string) => String(values[Number(index)] ?? match));
+}
+/** Same copy for server components, bound to the account language. */
+export function consoleCopy(locale: string | null | undefined) {
+  return (source: string, values?: ConsoleCopyValue[]) => translateConsoleAdmin(locale, source, values);
 }
 const internalAccountTypes = {
   fr: { CASH: "Caisse", BANK: "Banque", MOBILE_MONEY: "Mobile Money", PROJECT: "Compte projet", OPERATIONS: "Compte opérationnel" },

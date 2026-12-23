@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock3, Eye, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,7 @@ type Submission = {
 type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REJECTED";
 
 export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = false }: { reviewerRole: "COO" | "CEO"; locale?: string | null; embedded?: boolean }) {
+  const { tr } = useConsoleCopy();
   const t = useCallback((key: string) => translate(locale, `workPrestations.${key}`), [locale]);
   const endpoint = reviewerRole === "COO" ? "/api/admin/coo/work-submissions" : "/api/admin/ceo/work-submissions";
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -204,14 +206,14 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
     <ModuleWorkspace>
       {!embedded ? (
       <ModuleHeader
-        eyebrow={reviewerRole === "COO" ? "COO" : "CEO"}
+        eyebrow={reviewerRole === "COO" ? tr("COO") : tr("CEO")}
         title={t("reviewTitle")}
         count={`${pagination.total}/${all}`}
         description={reviewerRole === "COO" ? t("reviewDescriptionCoo") : t("reviewDescriptionCeo")}
       />
       ) : null}
       <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("queueSubmitted"), pendingCount], [t("queueChanges"), changesCount], [t("queueApproved"), approvedCount], [t("queueRejected"), rejectedCount]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}</div>
-      <div className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border py-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Période du<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Au<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" size="sm" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>Effacer</Button> : null}</div>
+      <div className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border py-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Période du")}<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Au")}<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" size="sm" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>{tr("Effacer")}</Button> : null}</div>
       <nav aria-label={t("reviewFilters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? all : (counts[value] || 0)}</button>)}</nav>
       <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={all} filteredCount={pagination.total} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
       <section className="min-w-0 space-y-2" aria-label={t("reviewQueue")}>
@@ -248,7 +250,7 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
         {selected?.status === "SUBMITTED" && !detailLoading ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
             <Button type="button" variant="outline" onClick={() => setDecision("CHANGES_REQUESTED")} className="rounded-xl border-amber-500/40 text-amber-700 dark:text-amber-300"><RotateCcw className="h-4 w-4" /> {t("requestChanges")}</Button>
             <Button type="button" variant="outline" onClick={() => setDecision("REJECTED")} className="rounded-xl border-red-500/40 text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" /> {t("reject")}</Button>
-            <Button type="button" onClick={() => setDecision("APPROVED")} className="rounded-xl bg-[#0057b8] text-white"><CheckCircle2 className="h-4 w-4" /> {t("approve")}</Button>
+            <Button type="button" onClick={() => setDecision("APPROVED")} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><CheckCircle2 className="h-4 w-4" /> {t("approve")}</Button>
         </div> : null}
       </InternalFullScreenSurface>
 
@@ -260,7 +262,7 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
         footer={(
           <>
             <Button type="button" variant="outline" onClick={() => { setDecision(null); setComment(""); }} disabled={saving} className="rounded-xl">{t("cancel")}</Button>
-            <Button type="button" onClick={() => void review()} disabled={saving || ((decision === "CHANGES_REQUESTED" || decision === "REJECTED") && !comment.trim())} className="rounded-xl bg-[#0057b8] text-white">
+            <Button type="button" onClick={() => void review()} disabled={saving || ((decision === "CHANGES_REQUESTED" || decision === "REJECTED") && !comment.trim())} className="rounded-xl bg-dtsc-action text-dtsc-action-text">
               {decision === "APPROVED" ? t("approve") : decision === "CHANGES_REQUESTED" ? t("requestChanges") : t("reject")}
             </Button>
           </>

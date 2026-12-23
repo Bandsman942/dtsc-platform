@@ -1,3 +1,7 @@
+## Administration DTSC · #1320
+
+- [ ] [Recette](ADMINISTRATION_DTSC_2.md) : filtres sans code, comptes à 390 px, retour fiche → registre → panneau, saisie conservée, actions en mode sombre, écrans anglais et permission accordée puis révoquée.
+
 ## Administration DTSC · #1318
 
 - [ ] [Recette](ADMINISTRATION_DTSC_2.md) : registre de plus de 60 lignes, devises séparées, période retirée, coupure réseau, diffusion annulée et newsletter répétée.

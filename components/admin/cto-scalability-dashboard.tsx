@@ -98,7 +98,7 @@ function WindowRail({ locale, active }: { locale: string; active: number }) {
             key={option.hours}
             href={`/admin/cto/scalability?windowHours=${option.hours}`}
             aria-current={active === option.hours ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active === option.hours ? "border-cyan-400 bg-[#002b5b] text-white" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
+            className={`rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active === option.hours ? "border-cyan-400 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
           >
             {option.label}
           </Link>

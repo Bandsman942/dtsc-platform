@@ -1,3 +1,9 @@
+## 2026-12-23 — v1.44.0 candidate — Lisibilité de l’Administration DTSC (#1320)
+
+- Libellés métier à la place des codes dans les filtres, les cartes et les droits. Écrans de la Console traduits en anglais, avec un contrôle automatique.
+- Comptes utilisateurs en liste puis fiche plein écran sous 768 px. Le bouton Retour ferme la fiche, puis le registre, puis le panneau, sans perdre une saisie ouverte.
+- Boutons d’action lisibles en mode sombre. Permission individuelle : la liste se recharge après l’enregistrement et la révocation passe par une confirmation. [Détails et recette](ADMINISTRATION_DTSC_2.md). Aucune migration.
+
 ## 2026-12-23 — v1.43.1 candidate — Fiabilité de l’Administration DTSC (#1318)
 
 - Compteurs et montants des directions agrégés par le serveur sur toutes les lignes, par devise. Paie validée renseignée.

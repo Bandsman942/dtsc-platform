@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Banknote, CheckCircle2, Clock3, Eye, FileCheck2, Plus, RefreshCw, Send, UploadCloud, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ const emptyForm: FormState = {
 };
 
 export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: string | null; embedded?: boolean }) {
+  const { tr } = useConsoleCopy();
   const t = useCallback((key: string) => translate(locale, `payrollWorkflow.${key}`), [locale]);
   const [employees, setEmployees] = useState<PayrollEmployeeOption[]>([]);
   const [budgets, setBudgets] = useState<PayrollBudgetOption[]>([]);
@@ -249,8 +251,8 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
       {!embedded ? (
       <ModuleHeader eyebrow="HR & CFO" title={t("hrTitle")} count={`${filtered.length}/${payrolls.length}`} description={t("hrDescription")} />
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("metricDraft"), metrics.draft], [t("metricPending"), metrics.pending], [t("metricValidated"), metrics.validated], [t("metricPaid"), metrics.paid]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}<Button type="button" onClick={openCreate} size="sm" className="ml-auto rounded-lg bg-[#0057b8] text-white"><Plus className="h-4 w-4" />{t("prepare")}</Button></div>
-      <div className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Période du<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">Au<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" size="sm" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>Effacer</Button> : null}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("metricDraft"), metrics.draft], [t("metricPending"), metrics.pending], [t("metricValidated"), metrics.validated], [t("metricPaid"), metrics.paid]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}<Button type="button" onClick={openCreate} size="sm" className="ml-auto rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" />{t("prepare")}</Button></div>
+      <div className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Période du")}<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Au")}<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-10 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" size="sm" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>{tr("Effacer")}</Button> : null}</div>
       <nav aria-label={t("filters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "DRAFT", "PENDING_APPROVAL", "CHANGES_REQUESTED", "VALIDATED", "REJECTED", "PAID", "CANCELLED"].map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? payrolls.length : payrolls.filter((item) => item.status === value).length}</button>)}</nav>
       <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={payrolls.length} filteredCount={filtered.length} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
       <section className="min-w-0 space-y-2" aria-label={t("payrollList")}>
@@ -315,7 +317,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
             </label>
           </FieldLabel>
           <FieldLabel label={t("notes")}><textarea rows={4} value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm" /></FieldLabel>
-          <Button type="submit" disabled={saving || (!editTarget && (!form.employeeId || !form.periodStart || !form.periodEnd)) || !form.budgetId} className="rounded-xl bg-[#0057b8] text-white">{saving ? t("saving") : editTarget ? t("save") : t("prepare")}</Button>
+          <Button type="submit" disabled={saving || (!editTarget && (!form.employeeId || !form.periodStart || !form.periodEnd)) || !form.budgetId} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{saving ? t("saving") : editTarget ? t("save") : t("prepare")}</Button>
         </form>
       </Dialog>
 
@@ -328,7 +330,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
       >
         {selected ? <PayrollDetail payroll={selected} locale={locale} t={t} /> : null}
         {selected && !selected.isLegacy ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
-          {(selected.status === "DRAFT" || selected.status === "CHANGES_REQUESTED") ? <Button type="button" disabled={selected.submissionReadiness?.ready === false} title={selected.submissionReadiness?.blockers[0]?.message} onClick={() => { setActionError(""); setConfirmAction("SUBMIT"); }} className="rounded-xl bg-[#0057b8] text-white"><Send className="h-4 w-4" />{t("submit")}</Button> : null}
+          {(selected.status === "DRAFT" || selected.status === "CHANGES_REQUESTED") ? <Button type="button" disabled={selected.submissionReadiness?.ready === false} title={selected.submissionReadiness?.blockers[0]?.message} onClick={() => { setActionError(""); setConfirmAction("SUBMIT"); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><Send className="h-4 w-4" />{t("submit")}</Button> : null}
           {selected.status === "DRAFT" ? <Button type="button" variant="outline" onClick={() => { setActionError(""); setConfirmAction("CANCEL"); }} className="rounded-xl border-red-500/40 text-red-700"><XCircle className="h-4 w-4" />{t("cancelPayroll")}</Button> : null}
           {selected.status === "VALIDATED" ? <Button type="button" onClick={() => { setActionError(""); setConfirmAction("PAID"); }} className="rounded-xl bg-emerald-700 text-white"><CheckCircle2 className="h-4 w-4" />{t("markPaid")}</Button> : null}
         </div> : null}
@@ -336,7 +338,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
 
       <Dialog open={Boolean(confirmAction)} title={confirmAction === "SUBMIT" ? t("submitTitle") : confirmAction === "PAID" ? t("paidTitle") : t("cancelTitle")} description={confirmAction === "SUBMIT" ? t("submitConfirm") : confirmAction === "PAID" ? t("paidConfirm") : t("cancelConfirm")} onClose={() => { setConfirmAction(null); setActionText(""); setActionError(""); setPaymentSecurityPassword(""); setPaymentSecurityCode(""); }} footer={<>
         <Button type="button" variant="outline" onClick={() => { setConfirmAction(null); setActionText(""); }} className="rounded-xl">{t("close")}</Button>
-        <Button type="button" onClick={() => void executeAction()} disabled={saving || (confirmAction === "PAID" && !paymentSecurityPassword) || (confirmAction === "CANCEL" && actionText.trim().length < 3)} className="rounded-xl bg-[#0057b8] text-white">{t("confirm")}</Button>
+        <Button type="button" onClick={() => void executeAction()} disabled={saving || (confirmAction === "PAID" && !paymentSecurityPassword) || (confirmAction === "CANCEL" && actionText.trim().length < 3)} className="rounded-xl bg-dtsc-action text-dtsc-action-text">{t("confirm")}</Button>
       </>}>
         {actionError ? <div role="alert" className="rounded-xl border border-red-500/35 bg-red-500/10 p-3 text-sm font-semibold text-red-700">{actionError}</div> : null}
         {confirmAction === "CANCEL" || confirmAction === "PAID" ? <FieldLabel label={confirmAction === "CANCEL" ? t("cancelReason") : t("paymentReference")}><Input value={actionText} onChange={(event) => setActionText(event.target.value)} /></FieldLabel> : <div className="flex gap-3 rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 text-sm"><FileCheck2 className="h-5 w-5 shrink-0" />{t("submitEvidenceFrozen")}</div>}

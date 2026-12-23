@@ -1,5 +1,6 @@
 "use client";
 
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Building2, CheckCircle2, CreditCard, Eye, RefreshCw, UserRound, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ function paymentStatusTone(status: string): StatusBadgeTone {
 }
 
 export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focusId }: { canManage: boolean; currentUserId: string; focusId?: string }) {
+  const { tr } = useConsoleCopy();
   const [dataset, setDataset] = useState<Dataset>(emptyDataset);
   const [createOpen, setCreateOpen] = useState(false);
   const [decision, setDecision] = useState<{ request: RequestItem; action: "APPROVE" | "REJECT" } | null>(null);
@@ -116,10 +118,10 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     const formData = new FormData(event.currentTarget);
     const payload = Object.fromEntries(formData.entries());
     const response = await fetch("/api/admin/manual-subscription-payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, scope, requestId: createRequestIdRef.current }) }).catch(() => null);
-    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
+    if (!response) { setBusy(false); setMessage(tr("Connexion interrompue. Réessayez.")); return; }
     const body = await response.json().catch(() => null) as { message?: string } | null;
     setBusy(false);
-    setMessage(response.ok ? "Paiement manuel soumis au validateur désigné." : body?.message || "Impossible de soumettre le paiement manuel.");
+    setMessage(response.ok ? tr("Paiement manuel soumis au validateur désigné.") : body?.message || tr("Impossible de soumettre le paiement manuel."));
     if (response.ok) { createRequestIdRef.current = crypto.randomUUID(); setCreateOpen(false); await load(); }
   }
 
@@ -134,14 +136,14 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     try { await performFinanceCriticalStepUp(form, "APPROVE"); }
     catch (securityError) {
       setBusy(false);
-      setMessage(securityError instanceof Error ? securityError.message : "Vérification de sécurité refusée.");
+      setMessage(securityError instanceof Error ? securityError.message : tr("Vérification de sécurité refusée."));
       return;
     }
     const response = await fetch(`/api/admin/manual-subscription-payments/${decision.request.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: decision.action, validationComment, settlementAccountId, fundsVerified }) }).catch(() => null);
-    if (!response) { setBusy(false); setMessage("Connexion interrompue. Réessayez."); return; }
+    if (!response) { setBusy(false); setMessage(tr("Connexion interrompue. Réessayez.")); return; }
     const body = await response.json().catch(() => null) as { message?: string; result?: { mail?: { sent: boolean } } } | null;
     setBusy(false);
-    setMessage(response.ok ? (decision.action === "APPROVE" ? (body?.result?.mail?.sent ? "Paiement approuvé et comptabilisé. Facture envoyée." : "Paiement approuvé et comptabilisé. Facture créée ; envoi e-mail à vérifier.") : "Paiement manuel rejeté.") : body?.message || "Décision impossible.");
+    setMessage(response.ok ? (decision.action === "APPROVE" ? (body?.result?.mail?.sent ? tr("Paiement approuvé et comptabilisé. Facture envoyée.") : tr("Paiement approuvé et comptabilisé. Facture créée ; envoi e-mail à vérifier.")) : tr("Paiement manuel rejeté.")) : body?.message || tr("Décision impossible."));
     if (response.ok) { setDecision(null); setSelectedRequest(null); await load(); }
   }
 
@@ -257,28 +259,28 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
         </BusinessDetail> : null}
       </FullscreenEntityDetail>
 
-      <Dialog open={createOpen} title="Enregistrer un paiement manuel" description="Renseignez le bénéficiaire, l’offre et les informations du paiement. Les références financières sont sélectionnées dans des listes contrôlées afin d’éviter les variantes manuelles." onClose={() => setCreateOpen(false)} className="h-[92dvh] max-w-3xl">
+      <Dialog open={createOpen} title={tr("Enregistrer un paiement manuel")} description={tr("Renseignez le bénéficiaire, l’offre et les informations du paiement. Les références financières sont sélectionnées dans des listes contrôlées afin d’éviter les variantes manuelles.")} onClose={() => setCreateOpen(false)} className="h-[92dvh] max-w-3xl">
         <form onSubmit={createPayment} className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Type d’abonnement" hint="Choisissez si le paiement active une offre personnelle ou l’abonnement d’une entreprise cliente."><select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setPlanId(""); }} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="PERSONAL">Personnel</option><option value="ORGANIZATION">Entreprise</option></select></FormField>
-          <FormField label="Bénéficiaire" hint="Sélectionnez le compte ou l’entreprise qui recevra l’abonnement après validation."><select name="targetId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner…</option>{(scope === "PERSONAL" ? dataset.users : dataset.organizations).map((item) => <option key={item.id} value={item.id}>{item.name}{item.email ? ` · ${item.email}` : ""}</option>)}</select></FormField>
-          <FormField label="Offre" hint="Choisissez une offre compatible avec le type d’abonnement sélectionné."><select name="planId" value={planId || selectedPlan?.id || ""} onChange={(event) => setPlanId(event.target.value)} required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner…</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.priceUsd.toFixed(2)} USD</option>)}</select></FormField>
-          <FormField label="Montant" hint="Saisissez le montant effectivement reçu. Le montant proposé reprend le tarif de l’offre sélectionnée."><Input name="amount" type="number" min="0.01" step="0.01" defaultValue={selectedPlan?.priceUsd || ""} key={selectedPlan?.id || scope} required /></FormField>
-          <FormField label="Devise"><select name="currency" defaultValue="USD" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3">{["USD", "CDF", "EUR"].map((code) => <option key={code} value={code}>{code}</option>)}</select></FormField>
-          <FormField label="Mode de paiement"><select name="paymentMethod" required defaultValue="" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner…</option>{PAYMENT_METHOD_CODES.map((code) => <option key={code} value={code}>{referenceChoiceLabel("paymentMethod", code, "fr")}</option>)}</select></FormField>
-          <FormField label="Référence externe" hint="Référence obligatoire du reçu, du virement ou de la transaction. Une même référence ne peut pas être enregistrée deux fois."><Input name="externalReference" minLength={3} required placeholder="Référence du paiement" /></FormField>
-          <FormField label="Validateur requis" hint="Choisissez un collaborateur habilité distinct du demandeur afin de respecter la séparation des tâches."><select name="validatorUserId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner…</option>{dataset.validators.filter((item) => item.id !== currentUserId).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></FormField>
-          <FormField label="Motif" hint="Expliquez brièvement pourquoi ce paiement est enregistré manuellement et à quoi il correspond." className="sm:col-span-2"><Input name="reason" minLength={3} maxLength={500} required /></FormField>
-          <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Annuler</Button><Button disabled={busy}>Soumettre au validateur</Button></div>
+          <FormField label={tr("Type d’abonnement")} hint={tr("Choisissez si le paiement active une offre personnelle ou l’abonnement d’une entreprise cliente.")}><select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setPlanId(""); }} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="PERSONAL">{tr("Personnel")}</option><option value="ORGANIZATION">{tr("Entreprise")}</option></select></FormField>
+          <FormField label={tr("Bénéficiaire")} hint={tr("Sélectionnez le compte ou l’entreprise qui recevra l’abonnement après validation.")}><select name="targetId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{(scope === "PERSONAL" ? dataset.users : dataset.organizations).map((item) => <option key={item.id} value={item.id}>{item.name}{item.email ? ` · ${item.email}` : ""}</option>)}</select></FormField>
+          <FormField label={tr("Offre")} hint={tr("Choisissez une offre compatible avec le type d’abonnement sélectionné.")}><select name="planId" value={planId || selectedPlan?.id || ""} onChange={(event) => setPlanId(event.target.value)} required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.priceUsd.toFixed(2)} USD</option>)}</select></FormField>
+          <FormField label={tr("Montant")} hint={tr("Saisissez le montant effectivement reçu. Le montant proposé reprend le tarif de l’offre sélectionnée.")}><Input name="amount" type="number" min="0.01" step="0.01" defaultValue={selectedPlan?.priceUsd || ""} key={selectedPlan?.id || scope} required /></FormField>
+          <FormField label={tr("Devise")}><select name="currency" defaultValue="USD" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3">{["USD", "CDF", "EUR"].map((code) => <option key={code} value={code}>{code}</option>)}</select></FormField>
+          <FormField label={tr("Mode de paiement")}><select name="paymentMethod" required defaultValue="" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{PAYMENT_METHOD_CODES.map((code) => <option key={code} value={code}>{referenceChoiceLabel("paymentMethod", code, "fr")}</option>)}</select></FormField>
+          <FormField label={tr("Référence externe")} hint={tr("Référence obligatoire du reçu, du virement ou de la transaction. Une même référence ne peut pas être enregistrée deux fois.")}><Input name="externalReference" minLength={3} required placeholder={tr("Référence du paiement")} /></FormField>
+          <FormField label={tr("Validateur requis")} hint={tr("Choisissez un collaborateur habilité distinct du demandeur afin de respecter la séparation des tâches.")}><select name="validatorUserId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{dataset.validators.filter((item) => item.id !== currentUserId).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></FormField>
+          <FormField label={tr("Motif")} hint={tr("Expliquez brièvement pourquoi ce paiement est enregistré manuellement et à quoi il correspond.")} className="sm:col-span-2"><Input name="reason" minLength={3} maxLength={500} required /></FormField>
+          <div className="flex justify-end gap-2 sm:col-span-2"><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>{tr("Annuler")}</Button><Button disabled={busy}>{tr("Soumettre au validateur")}</Button></div>
         </form>
       </Dialog>
-      <Dialog open={Boolean(decision)} title={decision?.action === "APPROVE" ? "Valider le paiement manuel" : "Refuser le paiement manuel"} onClose={() => { if (!busy) setDecision(null); }}>
+      <Dialog open={Boolean(decision)} title={decision?.action === "APPROVE" ? tr("Valider le paiement manuel") : tr("Refuser le paiement manuel")} onClose={() => { if (!busy) setDecision(null); }}>
         {decision ? <form onSubmit={applyDecision} className="grid min-w-0 gap-4">
           <div className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/50 p-3">
             <p className="break-words text-base font-extrabold text-dtsc-ink">{beneficiaryName(decision.request)}</p>
             <p className="mt-1 text-sm font-bold text-dtsc-ink">{decision.request.plan.name} · {Number(decision.request.amount).toFixed(2)} {decision.request.currency}</p>
             <p className="mt-1 break-all text-xs text-dtsc-muted">{referenceChoiceLabel("paymentMethod", decision.request.paymentMethod, "fr")} · {decision.request.externalReference || "—"}</p>
           </div>
-          <p className="text-sm leading-6 text-dtsc-muted">{decision.action === "APPROVE" ? "Cette action active ou prolonge l’abonnement et comptabilise atomiquement le paiement avec sa facture. L’envoi e-mail intervient ensuite." : "Le paiement restera sans impact sur l’abonnement et le chiffre d’affaires."}</p>
+          <p className="text-sm leading-6 text-dtsc-muted">{decision.action === "APPROVE" ? tr("Cette action active ou prolonge l’abonnement et comptabilise atomiquement le paiement avec sa facture. L’envoi e-mail intervient ensuite.") : tr("Le paiement restera sans impact sur l’abonnement et le chiffre d’affaires.")}</p>
           {decision.action === "APPROVE" ? <>
             <FormField label={english ? "Actual receiving account" : "Compte réel de réception"} hint={english ? "Select the DTSC account that actually received this payment; legacy automatic accounts are excluded." : "Choisissez le compte DTSC qui a réellement reçu les fonds. Les comptes automatiques historiques sont exclus."}>
               <select name="settlementAccountId" defaultValue="" required className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
@@ -289,9 +291,9 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
             {!validAccounts(decision.request).length ? <p role="alert" className="text-sm text-amber-700">{english ? "No matching account: ask HR & CFO to configure a real one before approval." : "Aucun compte réel compatible : configurez-le dans RH & CFO avant validation."}</p> : null}
             <label className="flex items-start gap-2 text-xs text-dtsc-muted"><input type="checkbox" name="fundsVerified" required className="mt-1" /><span>{english ? "I verified the external payment evidence and confirmed that funds arrived in the selected account." : "J’ai vérifié la preuve externe du versement et constaté que les fonds sont réellement arrivés sur le compte choisi."}</span></label>
           </> : null}
-          <FormField label="Commentaire de validation" hint="Le refus doit être motivé pour l’audit."><Input name="validationComment" maxLength={500} required={decision.action === "REJECT"} /></FormField>
+          <FormField label={tr("Commentaire de validation")} hint={tr("Le refus doit être motivé pour l’audit.")}><Input name="validationComment" maxLength={500} required={decision.action === "REJECT"} /></FormField>
           <FinanceCriticalStepUpFields action="APPROVE" locale={english ? "en" : "fr"} />
-          <div className="flex min-w-0 flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setDecision(null)}>Annuler</Button><Button disabled={busy || (decision.action === "APPROVE" && validAccounts(decision.request).length === 0)} className={decision.action === "REJECT" ? "bg-red-700 text-white hover:bg-red-800" : ""}>{decision.action === "APPROVE" ? "Confirmer la validation" : "Confirmer le refus"}</Button></div>
+          <div className="flex min-w-0 flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setDecision(null)}>{tr("Annuler")}</Button><Button disabled={busy || (decision.action === "APPROVE" && validAccounts(decision.request).length === 0)} className={decision.action === "REJECT" ? "bg-red-700 text-white hover:bg-red-800" : ""}>{decision.action === "APPROVE" ? tr("Confirmer la validation") : tr("Confirmer le refus")}</Button></div>
         </form> : null}
       </Dialog>
     </section>

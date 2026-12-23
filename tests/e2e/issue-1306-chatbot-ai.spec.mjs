@@ -400,6 +400,10 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
     await expect(drawer.getByRole("status")).toHaveCount(0);
 
     const accessibility = async selector => {
+      // Colours are measured once the finite transitions are over, never halfway through one.
+      await page.locator(selector).first().evaluate(element => Promise.all(element.getAnimations({ subtree: true })
+        .filter(animation => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map(animation => animation.finished.catch(() => null))));
       const result = await new AxeBuilder({ page }).include(selector)
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
       expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
