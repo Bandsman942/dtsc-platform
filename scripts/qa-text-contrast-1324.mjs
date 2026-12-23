@@ -32,6 +32,8 @@ const files = ["app", "components"].flatMap((root) => readdirSync(root, { recurs
 assert.ok(files.length > 500);
 assert.deepEqual(files.flatMap(scanTextContrast), [], "coloured text under 4.5: use text-<hue>-700 dark:text-<hue>-300, or -800 on a tinted background");
 assert.match(readFileSync("components/workspace/status-badge.tsx", "utf8"), /warning: "[^"]*text-amber-800 dark:text-amber-300"/);
+// Styles applied to the links of an assistant answer are written on their container, out of reach of the scan.
+assert.match(readFileSync("components/chat/assistant-markdown.tsx", "utf8"), /\[&_a\]:text-cyan-700 .*dark:\[&_a\]:text-cyan-300/);
 // This panel keeps white text in both themes, so its background must not turn light with the theme.
 assert.doesNotMatch(readFileSync("components/auth/account-product-shell.tsx", "utf8"), /bg-\[var\(--dtsc-brand-primary\)\][^"]*text-white/);
 console.log(`QA1324 · coloured text readable in both themes across ${files.length} files`);

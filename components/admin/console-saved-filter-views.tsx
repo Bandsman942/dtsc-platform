@@ -82,7 +82,7 @@ export function ConsoleSavedFilterViews({ locale = "fr", userId }: { locale?: "f
           <button type="button" onClick={() => store(saved.filter(entry=>entry.name!==view.name))}
             title={en ? "Delete view" : "Supprimer la vue"}
             aria-label={en ? `Delete view ${view.name}` : `Supprimer la vue ${view.name}`}
-            className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-r-full text-dtsc-muted hover:bg-rose-500/10 hover:text-rose-600 focus-visible:ring-2">
+            className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-r-full text-dtsc-muted hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-300 focus-visible:ring-2">
             <Trash2 size={13} aria-hidden="true"/>
           </button>
         </span>)}

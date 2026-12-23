@@ -245,7 +245,7 @@ export function CorporatePage({ page }: { page: PublicLongPage }) {
             <div className="border-t border-dtsc-border pt-6">
               <h2 className="font-semibold text-dtsc-ink"><span className="text-dtsc-blue">Sources vérifiables</span> utilisées pour enrichir cette page</h2>
               <div className="mt-4 grid gap-2 md:grid-cols-2">
-                {page.sources.map((source) => <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4 hover:text-cyan-500">{source.label}<ArrowRight className="h-3.5 w-3.5" /></Link>)}
+                {page.sources.map((source) => <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">{source.label}<ArrowRight className="h-3.5 w-3.5" /></Link>)}
               </div>
             </div>
           </div>

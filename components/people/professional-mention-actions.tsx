@@ -16,7 +16,7 @@ export function ProfessionalMentionActions({ userId, name }: { userId: string; n
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="font-black text-cyan-700 dark:text-cyan-300 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-300" title={`Actions professionnelles pour ${name}`}>
+      <button type="button" onClick={() => setOpen(true)} className="font-black text-cyan-700 dark:text-cyan-300 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-700 dark:hover:text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300" title={`Actions professionnelles pour ${name}`}>
         @{name}
       </button>
       <Dialog open={open} title={name} description="Actions professionnelles disponibles pour ce collaborateur mentionné." onClose={() => setOpen(false)} className="max-w-lg">

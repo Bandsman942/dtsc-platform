@@ -22,7 +22,7 @@ need(conversationUi.includes("resolveAssistantModuleDeeplinks"), "AssistantMessa
 need(conversationUi.includes("role === \"assistant\""), "La réécriture des deeplinks doit rester limitée aux réponses de l’assistant.");
 need(conversationUi.includes("cloneElement"), "La réponse Streamdown existante doit être conservée et recevoir uniquement le contenu deeplink résolu.");
 need(conversationUi.includes("ASSISTANT_LINK_STYLES"), "Les liens IA doivent utiliser le style partagé accessible.");
-need(resolver.includes("text-cyan-600") && resolver.includes("underline") && resolver.includes("focus-visible"), "Les liens doivent être cyan, soulignés et disposer d’un focus visible.");
+need(resolver.includes("[&_a]:text-cyan-700") && resolver.includes("dark:[&_a]:text-cyan-300") && resolver.includes("underline") && resolver.includes("focus-visible"), "Les liens doivent être cyan, soulignés et disposer d’un focus visible.");
 
 need(chatbot.includes("AssistantMessage") && chatbot.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "Le Chatbot V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");
 need(enterpriseAssistant.includes("AssistantMessage") && enterpriseAssistant.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "L’Assistant IA Entreprise V2 doit continuer à rendre les réponses via AssistantMessage + Streamdown.");

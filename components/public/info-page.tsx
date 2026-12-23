@@ -126,7 +126,7 @@ export function InfoPage({
             <h2 className="font-black text-dtsc-ink">Sources vérifiables</h2>
             <div className="mt-4 grid gap-2">
               {sourceList.map((source) => (
-                <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-black text-dtsc-blue underline underline-offset-4 hover:text-cyan-500">
+                <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-black text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">
                   {source.label}<ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               ))}

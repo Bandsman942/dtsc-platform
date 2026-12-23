@@ -674,7 +674,7 @@ function FieldInput({
         {selectedFile && (
           <div className="flex min-w-0 items-center justify-between gap-3 border-y border-dtsc-border px-1 py-2">
             <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{selectedFile.name}</span><span className="shrink-0 text-xs text-dtsc-muted">{formatFileSize(selectedFile.size)}</span></span>
-            <Button type="button" size="icon" variant="ghost" onClick={() => { setSelectedFile(null); setFileError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-11 w-11 rounded-xl text-dtsc-muted hover:text-red-500" aria-label={`${t("removeFile")} ${selectedFile.name}`}><X className="h-4 w-4" /></Button>
+            <Button type="button" size="icon" variant="ghost" onClick={() => { setSelectedFile(null); setFileError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-11 w-11 rounded-xl text-dtsc-muted hover:text-red-700 dark:hover:text-red-300" aria-label={`${t("removeFile")} ${selectedFile.name}`}><X className="h-4 w-4" /></Button>
           </div>
         )}
         {fileError && <span className="text-xs font-bold text-red-700 dark:text-red-300">{fileError}</span>}

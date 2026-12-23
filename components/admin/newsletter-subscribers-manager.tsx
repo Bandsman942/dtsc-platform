@@ -123,7 +123,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             {(list.state === "ready" ? list.result?.subscribers ?? [] : []).map((subscriber) => (
               <tr key={subscriber.id}>
                 <td className="py-3">
-                  <button type="button" onClick={() => setSelected(subscriber)} className="inline-flex min-h-11 items-center text-left font-bold text-dtsc-ink hover:text-cyan-600">
+                  <button type="button" onClick={() => setSelected(subscriber)} className="inline-flex min-h-11 items-center text-left font-bold text-dtsc-ink hover:text-cyan-700 dark:hover:text-cyan-300">
                     {subscriber.name}
                     <span className="block text-xs font-medium text-dtsc-muted">{subscriber.email}</span>
                   </button>

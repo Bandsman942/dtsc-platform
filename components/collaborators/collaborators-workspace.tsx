@@ -2356,7 +2356,7 @@ function MentionText({
             <button
               type="button"
               onClick={() => setOpenUserId((current) => current === user.id ? null : user.id)}
-              className="font-black text-cyan-700 dark:text-cyan-300 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-300"
+              className="font-black text-cyan-700 dark:text-cyan-300 underline decoration-cyan-300 underline-offset-4 transition hover:text-cyan-700 dark:hover:text-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300"
             >
               @{user.name}
             </button>
