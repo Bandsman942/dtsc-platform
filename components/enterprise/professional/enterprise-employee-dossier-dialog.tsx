@@ -77,7 +77,7 @@ function Entry({ label, value }: { label: string; value: string | number | null 
 
 function Section({ title, icon: Icon, children, defaultOpen = false }: { title: string; icon: typeof UserRound; children: ReactNode; defaultOpen?: boolean }) {
   return <details className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-dtsc-ink sm:p-4" open={defaultOpen ? true : undefined}>
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue [&::-webkit-details-marker]:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
       <Icon className="h-5 w-5 shrink-0 text-dtsc-blue" aria-hidden="true" /><span className="min-w-0 flex-1">{title}</span><ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
     </summary>
     <div className="grid min-w-0 gap-3 pt-3">{children}</div>
@@ -232,7 +232,7 @@ export function EnterpriseEmployeeDossierDialog({
             </dl>
           </Section>
           <Section title={copy.contracts} icon={FileText}>
-            {employee.contracts.length ? employee.contracts.map((contract) => <Link key={contract.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-sm hover:border-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-blue" href={"/enterprise-modules/HUMAN_RESOURCES?tab=CONTRACTS&recordId=" + encodeURIComponent(contract.id)}>
+            {employee.contracts.length ? employee.contracts.map((contract) => <Link key={contract.id} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-sm hover:border-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus" href={"/enterprise-modules/HUMAN_RESOURCES?tab=CONTRACTS&recordId=" + encodeURIComponent(contract.id)}>
               <span className="min-w-0 break-words">{contract.reference} · v{contract.versionNumber} · {professionalErpEnumLabel(locale, "employmentContractStatus", contract.status)}</span><ChevronRight className="h-4 w-4 shrink-0" />
             </Link>) : <p className="text-sm text-dtsc-muted">{copy.noContract}</p>}
           </Section>

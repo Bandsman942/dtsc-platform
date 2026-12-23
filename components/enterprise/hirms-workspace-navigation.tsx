@@ -29,7 +29,7 @@ export function HirmsWorkspaceNavigation({active,environment}:{
           const selected=item.key===active;
           return <Link key={item.key} href={`/enterprise-insurance/${item.path}?environment=${environment}`}
             aria-current={selected?"page":undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:text-sm ${selected
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus sm:text-sm ${selected
               ?"border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
               :"border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-page"}`}>
             <Icon aria-hidden="true" className="h-4 w-4 shrink-0"/>{en?item.en:item.fr}

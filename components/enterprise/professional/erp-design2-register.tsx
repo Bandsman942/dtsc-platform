@@ -99,7 +99,7 @@ export function ErpDesign2RegisterTools({
       className="flex min-w-0 max-w-full touch-pan-x gap-1.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {statuses.map((option) => <button type="button" key={option.id || "all"} aria-pressed={status === option.id}
         onClick={() => onStatusChange(option.id)}
-        className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${status === option.id ? "border-sky-500 bg-sky-500/15 text-dtsc-blue" : "border-dtsc-border bg-dtsc-page text-dtsc-muted hover:border-cyan-500/50 hover:text-dtsc-ink"}`}>
+        className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${status === option.id ? "border-sky-500 bg-sky-500/15 text-dtsc-blue" : "border-dtsc-border bg-dtsc-page text-dtsc-muted hover:border-cyan-500/50 hover:text-dtsc-ink"}`}>
         {option.label}
       </button>)}
     </div> : null}

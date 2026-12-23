@@ -9,12 +9,24 @@
   --color-dtsc-page: var(--dtsc-page);
   --color-dtsc-surface: var(--dtsc-surface);
   --color-dtsc-soft: var(--dtsc-soft);
+  --color-dtsc-selected: var(--dtsc-selected);
   --color-dtsc-navy: var(--dtsc-navy);
   --color-dtsc-ink: var(--dtsc-ink);
   --color-dtsc-muted: var(--dtsc-muted);
   --color-dtsc-blue: var(--dtsc-blue);
+  --color-dtsc-accent: var(--dtsc-accent);
+  --color-dtsc-accent-text: var(--dtsc-accent-text);
   --color-dtsc-border: var(--dtsc-border);
-  --color-dtsc-on-accent: #001736;
+  --color-dtsc-focus: var(--dtsc-focus);
+  --color-dtsc-success: var(--dtsc-success);
+  --color-dtsc-success-soft: var(--dtsc-success-soft);
+  --color-dtsc-warning: var(--dtsc-warning);
+  --color-dtsc-warning-soft: var(--dtsc-warning-soft);
+  --color-dtsc-danger: var(--dtsc-danger);
+  --color-dtsc-danger-soft: var(--dtsc-danger-soft);
+  --color-dtsc-info: var(--dtsc-info);
+  --color-dtsc-info-soft: var(--dtsc-info-soft);
+  --color-dtsc-on-accent: var(--dtsc-on-accent);
   --color-dtsc-action: var(--dtsc-action);
   --color-dtsc-action-hover: var(--dtsc-action-hover);
   --color-dtsc-action-text: var(--dtsc-action-text);
@@ -54,7 +66,35 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--dtsc-control-radius);
+  /* Named roles: a component says what it is, not how many pixels it takes. */
+  --radius-control: var(--dtsc-control-radius);
+  --radius-group: var(--dtsc-card-radius);
+  --radius-sheet: var(--dtsc-modal-radius);
+  --shadow-floating: var(--dtsc-shadow-floating);
+  --shadow-sheet: var(--dtsc-shadow-sheet);
+  --transition-duration-control: var(--dtsc-motion-fast);
+  --transition-duration-sheet: var(--dtsc-motion-normal);
+  /* The seven text styles of the connected spaces: size, line height and weight together. */
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.625rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.0625rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  --text-lead: 1rem;
+  --text-lead--line-height: 1.5625rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.4375rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
 }
 
 @keyframes dtsc-toast-in {
@@ -302,93 +342,49 @@
   }
 }
 
+/* The names of the shared primitives point to the DTSC roles of design-system.css, which holds
+ * the only values. Both themes follow, so .dark repeats none of these lines. */
 :root {
   --radius: 0.6rem;
-  --dtsc-page: #f6f8fb;
-  --dtsc-surface: #ffffff;
-  --dtsc-surface-strong: #ffffff;
-  --dtsc-ink: #071427;
-  --dtsc-muted: #60708a;
-  --dtsc-border: #dbe4ef;
-  --dtsc-navy: #001736;
-  --dtsc-blue: #0057b8;
-  --dtsc-cyan: #00c2ff;
-  --dtsc-soft: #e8f3ff;
-  --background: oklch(0.986 0.006 286);
-  --foreground: oklch(0.18 0.025 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0.025 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.18 0.025 255);
-  --primary: oklch(0.22 0.075 255);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.91 0.04 255);
-  --secondary-foreground: oklch(0.28 0.055 255);
-  --muted: oklch(0.95 0.01 286);
-  --muted-foreground: oklch(0.48 0.024 255);
-  --accent: oklch(0.82 0.145 210);
-  --accent-foreground: oklch(0.18 0.025 255);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.82 0.015 255);
-  --input: oklch(0.93 0.012 255);
-  --ring: oklch(0.82 0.145 210);
+  --background: var(--dtsc-page);
+  --foreground: var(--dtsc-ink);
+  --card: var(--dtsc-surface);
+  --card-foreground: var(--dtsc-ink);
+  --popover: var(--dtsc-surface);
+  --popover-foreground: var(--dtsc-ink);
+  --primary: var(--dtsc-action);
+  --primary-foreground: var(--dtsc-action-text);
+  --secondary: var(--dtsc-soft);
+  --secondary-foreground: var(--dtsc-ink);
+  --muted: var(--dtsc-soft);
+  --muted-foreground: var(--dtsc-muted);
+  --accent: var(--dtsc-soft);
+  --accent-foreground: var(--dtsc-ink);
+  --destructive: var(--dtsc-danger-fill);
+  --border: var(--dtsc-border);
+  --input: var(--dtsc-control-border);
+  --ring: var(--dtsc-focus);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.22 0.075 255);
-  --sidebar-primary: oklch(0.22 0.075 255);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.95 0.02 255);
-  --sidebar-accent-foreground: oklch(0.22 0.075 255);
-  --sidebar-border: oklch(0.84 0.015 255);
-  --sidebar-ring: oklch(0.82 0.145 210);
+  --sidebar: var(--dtsc-surface);
+  --sidebar-foreground: var(--dtsc-ink);
+  --sidebar-primary: var(--dtsc-action);
+  --sidebar-primary-foreground: var(--dtsc-action-text);
+  --sidebar-accent: var(--dtsc-soft);
+  --sidebar-accent-foreground: var(--dtsc-ink);
+  --sidebar-border: var(--dtsc-border);
+  --sidebar-ring: var(--dtsc-focus);
 }
 
 .dark {
-  --dtsc-page: #06111f;
-  --dtsc-surface: #0b1728;
-  --dtsc-surface-strong: #101f33;
-  --dtsc-ink: #edf6ff;
-  --dtsc-muted: #9fb1c8;
-  --dtsc-border: #203450;
-  --dtsc-navy: #071427;
-  --dtsc-blue: #4da3ff;
-  --dtsc-cyan: #43d9ff;
-  --dtsc-soft: #0f2741;
-  --background: oklch(0.08 0 0);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.12 0 0);
-  --card-foreground: oklch(0.95 0 0);
-  --popover: oklch(0.12 0 0);
-  --popover-foreground: oklch(0.95 0 0);
-  --primary: oklch(0.88 0 0);
-  --primary-foreground: oklch(0.08 0 0);
-  --secondary: oklch(0.18 0 0);
-  --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.18 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.18 0 0);
-  --accent-foreground: oklch(0.95 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.95 0 0 / 12%);
-  --input: oklch(0.95 0 0 / 8%);
-  --ring: oklch(0.88 0 0);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.12 0 0);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.88 0 0);
-  --sidebar-primary-foreground: oklch(0.08 0 0);
-  --sidebar-accent: oklch(0.18 0 0);
-  --sidebar-accent-foreground: oklch(0.95 0 0);
-  --sidebar-border: oklch(0.95 0 0 / 12%);
-  --sidebar-ring: oklch(0.88 0 0);
 }
 
 @layer base {
@@ -523,36 +519,6 @@
     background:
       linear-gradient(160deg, color-mix(in srgb, var(--dtsc-soft) 50%, var(--dtsc-surface) 50%), var(--dtsc-surface));
     box-shadow: 0 1px 2px rgba(7, 20, 39, 0.04), 0 6px 16px rgba(0, 43, 91, 0.05);
-  }
-
-  .dtsc-public-band-light {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    background: var(--dtsc-surface);
-  }
-
-  .dtsc-public-band-soft {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    background:
-      linear-gradient(180deg, var(--dtsc-page), color-mix(in srgb, var(--dtsc-soft) 45%, var(--dtsc-page) 55%));
-  }
-
-  .dtsc-public-band-cyan {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--dtsc-soft) 60%, var(--dtsc-surface) 40%), var(--dtsc-page));
-  }
-
-  .dtsc-card-hover {
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease, border-color 220ms ease;
-  }
-
-  .dtsc-card-hover:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--dtsc-cyan) 50%, var(--dtsc-border));
-    box-shadow: 0 2px 4px rgba(7, 20, 39, 0.04), 0 16px 36px rgba(0, 43, 91, 0.1);
   }
 
   /* Reusable public design helpers */
@@ -713,25 +679,6 @@
     color: #ffffff;
   }
 
-  .dtsc-premium-reveal {
-    animation: premium-reveal 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .dtsc-premium-reveal-delay {
-    animation: premium-reveal 760ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
-  }
-
-  .dtsc-text-shimmer {
-    background: linear-gradient(90deg, #ffffff 0%, #bff4ff 38%, #ffffff 72%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    animation: text-shimmer 5.8s ease-in-out infinite;
-    color-scheme: only dark;
-  }
-
   .dtsc-ink-shimmer {
     background: linear-gradient(90deg, var(--dtsc-ink) 0%, var(--dtsc-blue) 42%, var(--dtsc-ink) 78%);
     background-size: 220% 100%;
@@ -808,7 +755,7 @@
   }
 
   .dtsc-assistant-markdown em {
-    color: color-mix(in oklch, var(--dtsc-muted) 82%, var(--dtsc-blue));
+    color: color-mix(in srgb, var(--dtsc-muted) 82%, var(--dtsc-blue));
     font-style: italic;
   }
 
@@ -962,7 +909,6 @@
     font-size: 0.82rem;
     font-weight: 800;
   }
-
 
   .dtsc-publication-content blockquote {
     border-left: 4px solid var(--dtsc-cyan);
@@ -1177,19 +1123,6 @@
     }
   }
 
-  @keyframes premium-reveal {
-    from {
-      opacity: 0;
-      transform: translateY(26px);
-      filter: blur(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-      filter: blur(0);
-    }
-  }
-
   @keyframes text-shimmer {
     0%,
     48% {
@@ -1263,13 +1196,6 @@
     }
   }
 
-  .dtsc-mobile-mesh {
-    background:
-      radial-gradient(ellipse 82% 46% at 48% -12%, color-mix(in oklch, var(--dtsc-cyan) 18%, transparent), transparent 64%),
-      radial-gradient(ellipse 54% 36% at 100% 34%, rgba(16, 185, 129, 0.10), transparent 68%),
-      var(--dtsc-page);
-  }
-
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -1282,8 +1208,8 @@
   @media (max-width: 1023px) {
     .dtsc-panel,
     .dtsc-card {
-      border-color: color-mix(in oklch, var(--dtsc-border) 68%, transparent);
-      background: color-mix(in oklch, var(--dtsc-surface) 84%, transparent);
+      border-color: color-mix(in srgb, var(--dtsc-border) 68%, transparent);
+      background: color-mix(in srgb, var(--dtsc-surface) 84%, transparent);
       border-radius: 1.75rem;
       box-shadow: 0 18px 60px rgba(0, 23, 54, 0.10);
       backdrop-filter: blur(22px);

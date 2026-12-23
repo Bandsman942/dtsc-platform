@@ -28,7 +28,7 @@ export default async function EnterpriseHelpPage({ searchParams }: { searchParam
             <ModuleSection title={t("related")}>
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
                 {guide.relatedModules.map((related) => (
-                  <Link key={related.code} href={`/enterprise-modules/${encodeURIComponent(related.code)}`} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                  <Link key={related.code} href={`/enterprise-modules/${encodeURIComponent(related.code)}`} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
                     <strong className="block break-words text-sm text-dtsc-ink">{related.label}</strong>
                     <span className="mt-1 block break-words text-sm leading-6 text-dtsc-muted">{related.reason}</span>
                   </Link>

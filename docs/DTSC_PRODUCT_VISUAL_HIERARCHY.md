@@ -1,22 +1,22 @@
 # Hiérarchie visuelle des produits DTSC
 
-| Produit | Rôle | Accent | PWA | Indexation |
-|---|---|---|---|---|
-| Public | Découverte et confiance | Bleu | Activée | Oui |
-| Account | Sécurité et identité | Cyan | Désactivée | Non |
-| App | Productivité et travail | Bleu | Activée | Non |
-| Console | Gouvernance et pilotage | Indigo | Désactivée | Non |
-| Support | Assistance et résolution | Vert | Limitée | Tickets non indexables |
+| Produit | Rôle | PWA | Indexation |
+|---|---|---|---|
+| Public | Découverte et confiance | Activée | Oui |
+| Account | Sécurité et identité | Désactivée | Non |
+| App | Productivité et travail | Activée | Non |
+| Console | Gouvernance et pilotage | Désactivée | Non |
+| Support | Assistance et résolution | Limitée | Tickets non indexables |
 
-L’accent est la variable `--dtsc-product-accent`, déclarée par produit dans `app/design-system.css`. Il reste léger et ne colore jamais un état. Les valeurs et les règles de couleur sont dans le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
+Les cinq produits ont le même accent DTSC, `dtsc-accent`. Le nom du produit suffit à situer. L’accent reste léger et ne colore jamais un état ni une action. Les valeurs et les règles de couleur sont dans le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
 ## Accent d’une entreprise cliente
 
-Dans le contexte d’une organisation, la couleur choisie dans l’administration d’entreprise remplace l’accent du produit. Elle est lue seulement si elle est au format `#rrggbb`. Elle s’applique au logo de remplacement et à l’administration d’entreprise : barres, survols et boutons pleins. Écart connu : ces boutons portent un texte blanc sans contrôle de contraste.
+Dans le contexte d’une organisation, la couleur choisie dans l’administration d’entreprise remplace l’accent DTSC. Elle est lue seulement si elle est au format `#rrggbb`. Elle s’applique au logo de remplacement, aux barres de progression et aux survols. Le texte posé dessus est blanc ou noir, selon le contraste. Les boutons gardent la couleur d’action DTSC.
 
 ## Décision adoptée, non livrée
 
-Un seul accent DTSC remplacera les cinq accents. Chaque entreprise cliente pourra définir le sien, avec validation, aperçu et contraste garanti dans les deux thèmes. Suivi : [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329). Jusqu’à cette livraison, le tableau ci-dessus reste en vigueur.
+La couleur d’une entreprise sera validée par le serveur, affichée en aperçu et adaptée au mode sombre. Suivi : [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329).
 
 ## Éléments communs
 

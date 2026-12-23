@@ -495,7 +495,7 @@ export function VoiceConversationComposer({
         ) : (
           <form
             onSubmit={(event) => { event.preventDefault(); if (value.trim() && !textTooLong && !disabled && !sending && !aiBusy) void onSendText(); }}
-            className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-cyan-400/60 focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
+            className="min-w-0 rounded-[1.55rem] border border-dtsc-border bg-dtsc-page p-2 shadow-[0_8px_28px_rgba(0,43,91,0.08)] focus-within:border-dtsc-focus focus-within:shadow-[0_10px_34px_rgba(6,182,212,0.10)]"
           >
             {formatOpen ? <div data-horizontal-rail data-no-group-swipe data-collaboration-format-rail className="flex min-w-0 max-w-full flex-nowrap items-center gap-1 overflow-x-auto px-1 pb-1 [&>button]:shrink-0">
                 <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={disabled || sending || aiBusy || history.current !== value || !history.past.length} aria-label={aiT("formatUndo")} title={aiT("formatUndo")} onMouseDown={event => event.preventDefault()} onClick={() => moveHistory("undo")}>↶</Button>
@@ -672,7 +672,7 @@ export function VoiceConversationComposer({
               rows={3}
               maxLength={6000}
               placeholder={aiT("aiReceivedMessage")}
-              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-cyan-400"
+              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus"
               disabled={aiBusy}
             />
             <Button type="button" className="mt-3 w-full" disabled={aiBusy || (!activeAiGroupId && !replyContext.trim())} onClick={() => void runAiAction("PROPOSE_REPLY")}>
@@ -696,7 +696,7 @@ export function VoiceConversationComposer({
               maxLength={4000}
               placeholder={aiT("aiAgentPlaceholder")}
               disabled={aiBusy || !activeAiGroupId}
-              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-cyan-400 disabled:opacity-60"
+              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus disabled:opacity-60"
             />
             <Button type="button" className="mt-3 w-full" disabled={aiBusy || !activeAiGroupId || !agentInstruction.trim()} onClick={() => void runAgent()}>
               <Bot className="mr-2 h-4 w-4" />

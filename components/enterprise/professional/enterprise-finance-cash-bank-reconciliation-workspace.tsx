@@ -170,7 +170,7 @@ export function EnterpriseFinanceCashBankReconciliationWorkspace(props: Props) {
             {["COMPLETED", "DEAD"].includes(showJob.status) ? <Button type="button" variant="outline" onClick={() => { setJob(null); persist(null); }}>{tx(locale, "Masquer", "Dismiss")}</Button> : null}
           </div>
         </div>
-        {showJob.expectedLineCount ? <div className="mt-3 h-2 overflow-hidden rounded-full bg-dtsc-page" aria-label={`${showJob.progressPercent || 0}%`}><div className="h-full rounded-full bg-[var(--dtsc-product-accent)] transition-[width]" style={{ width: `${showJob.progressPercent || 0}%` }} /></div> : null}
+        {showJob.expectedLineCount ? <div className="mt-3 h-2 overflow-hidden rounded-full bg-dtsc-page" aria-label={`${showJob.progressPercent || 0}%`}><div className="h-full rounded-full bg-dtsc-accent transition-[width]" style={{ width: `${showJob.progressPercent || 0}%` }} /></div> : null}
       </section> : null}
       <EnterpriseFinanceCashBankReconciliationBase key={workspaceKey} {...props} />
     </div>

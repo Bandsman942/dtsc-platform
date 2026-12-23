@@ -125,7 +125,7 @@ export function AdminFloatingNav({
             key={section.id}
             href={section.href}
             aria-current={activeSection === section.id ? "page" : undefined}
-            className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${compactInternal ? "min-h-10 px-3 py-1.5 text-xs" : "min-h-11 px-4 py-2 text-sm"} ${activeSection === section.id ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400 hover:bg-dtsc-soft"}`}
+            className={`inline-flex shrink-0 items-center justify-center rounded-full border font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${compactInternal ? "min-h-10 px-3 py-1.5 text-xs" : "min-h-11 px-4 py-2 text-sm"} ${activeSection === section.id ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400 hover:bg-dtsc-soft"}`}
           >
             {section.label}
           </Link>

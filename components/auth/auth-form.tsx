@@ -321,7 +321,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
               type="email"
               autoComplete="email"
               required
-              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-cyan-400"
+              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"
               placeholder={uiLocale === "en" ? "name@company.com" : "nom@entreprise.com"}
               value={emailValue}
               onChange={(event) => {
@@ -337,7 +337,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
               autoComplete={isSignUp ? "new-password" : "current-password"}
               required
               minLength={isSignUp ? 12 : undefined}
-              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-cyan-400"
+              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"
               showPasswordLabel={uiLocale === "en" ? "Show password" : "Afficher le mot de passe"}
               hidePasswordLabel={uiLocale === "en" ? "Hide password" : "Masquer le mot de passe"}
               value={passwordValue}
@@ -395,7 +395,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
                       name="organizationId"
                       value={selectedOrganizationId}
                       onChange={(event) => setSelectedOrganizationId(event.target.value)}
-                      className="min-h-12 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink outline-none focus:border-cyan-400"
+                      className="min-h-12 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-ink outline-none focus:border-dtsc-focus"
                       required
                     >
                       <option value={UNSELECTED_WORKSPACE} disabled>
@@ -432,7 +432,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
 
       <Button
         type="submit"
-        className="min-h-12 w-full rounded-xl bg-dtsc-action text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue"
+        className="min-h-12 w-full rounded-xl bg-dtsc-action text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus"
         disabled={isPending || (!isSignUp && !pendingRegistration && !signInReady)}
       >
         {isPending ? "Connexion…" : pendingRegistration ? "Vérifier et créer le compte" : isSignUp ? "Créer mon compte" : "Se connecter"}

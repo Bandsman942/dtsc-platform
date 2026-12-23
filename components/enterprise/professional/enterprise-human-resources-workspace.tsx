@@ -541,12 +541,12 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
         </ErpDesign2RegisterSection> : <ModuleSection title={t("hr.orgSection")} description={locale === "en" ? "Department grouping uses canonical HR department identifiers." : "Le regroupement par département utilise les identifiants RH canoniques."}>
           {grouped.length ? <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             {grouped.map(([departmentId, employees], index) => <details key={departmentId} open={index === 0} className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
                 <UsersRound className="h-5 w-5 shrink-0 text-dtsc-blue" />
                 <span className="min-w-0 flex-1 break-words">{departmentId === "NONE" ? (locale === "en" ? "No department" : "Sans département") : label(lookups.departments.find((item) => item.id === departmentId))}</span>
                 <StatusBadge>{employees.length}</StatusBadge><ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
               </summary>
-              <div className="mt-3 grid min-w-0 gap-2">{employees.map((employee) => <button key={employee.id} type="button" onClick={() => setFocusedEmployeeId(employee.id)} className="flex min-h-12 min-w-0 items-center gap-3 rounded-lg border border-dtsc-border/60 bg-dtsc-surface px-3 py-2 text-left text-sm transition hover:border-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+              <div className="mt-3 grid min-w-0 gap-2">{employees.map((employee) => <button key={employee.id} type="button" onClick={() => setFocusedEmployeeId(employee.id)} className="flex min-h-12 min-w-0 items-center gap-3 rounded-lg border border-dtsc-border/60 bg-dtsc-surface px-3 py-2 text-left text-sm transition hover:border-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                 <UsersRound className="h-4 w-4 shrink-0 text-dtsc-blue" />
                 <span className="min-w-0 flex-1"><span className="block break-words font-semibold">{employee.displayName}</span><span className="block break-words text-xs text-dtsc-muted">{label(lookups.positions.find((item) => item.id === employee.positionId), employee.employeeNumber)}</span></span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-dtsc-blue" />
@@ -554,7 +554,7 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
             </details>)}
           </div> : <EmptyState compact title={locale === "en" ? "No initialized HR record" : "Aucun dossier RH initialisé"} description={locale === "en" ? "Create an HR record or submit a contract for an active collaborator." : "Créez un dossier RH ou soumettez un contrat pour un collaborateur actif."} />}
           {lookups.canManageOrganization ? <details open className="group mt-5 min-w-0 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-3 sm:p-4">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
               <UsersRound className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
               <span className="min-w-0 flex-1 break-words">{locale === "en" ? "Departments and official positions" : "Départements et postes officiels"}</span>
               <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
@@ -649,7 +649,7 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
           </div>
           {detail.archivedAt ? <p className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm">{locale === "en" ? "Archived on" : "Archivé le"} {professionalErpDate(detail.archivedAt, locale)}</p> : null}
           <details open className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-4">
-            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue">{locale === "en" ? "Employee, contract and assignment" : "Collaborateur, contrat et affectation"}</summary>
+            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{locale === "en" ? "Employee, contract and assignment" : "Collaborateur, contrat et affectation"}</summary>
             <dl className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "Employee" : "Collaborateur"}</dt><dd className="mt-1 text-sm font-semibold">{detail.employee.displayName} · {detail.employee.employeeNumber}</dd></div>
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "Official position" : "Poste officiel"}</dt><dd className="mt-1 text-sm">{label(positionFor(detail), "—")}</dd></div>
@@ -659,7 +659,7 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
             <Button size="sm" variant="outline" className="mt-3" onClick={() => { setFocusedEmployeeId(detail.employeeId); setDetail(null); }}><UsersRound className="h-4 w-4" />{locale === "en" ? "Open employee record" : "Ouvrir le dossier collaborateur"}</Button>
           </details>
           <details open className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-4">
-            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue">{locale === "en" ? "Duration and contractual terms" : "Durée et conditions contractuelles"}</summary>
+            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{locale === "en" ? "Duration and contractual terms" : "Durée et conditions contractuelles"}</summary>
             <dl className="mt-3 grid gap-4 sm:grid-cols-2">
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "Start" : "Début"}</dt><dd className="mt-1 text-sm">{professionalErpDate(detail.startDate, locale)}</dd></div>
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "End" : "Fin"}</dt><dd className="mt-1 text-sm">{detail.endDate ? professionalErpDate(detail.endDate, locale) : "∞"}</dd></div>
@@ -669,18 +669,18 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
             {detail.terms ? <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-dtsc-surface p-3 text-sm">{detail.terms}</p> : null}
           </details>
           <details className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-4">
-            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue">{locale === "en" ? "Restricted compensation" : "Rémunération confidentielle"}</summary>
+            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{locale === "en" ? "Restricted compensation" : "Rémunération confidentielle"}</summary>
             {detail.baseCompensation != null ? <dl className="mt-3 grid gap-4 sm:grid-cols-2">
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "Base compensation" : "Rémunération de base"}</dt><dd className="mt-1 text-sm font-semibold">{professionalErpMoney(detail.baseCompensation, detail.compensationCurrency, locale)}</dd></div>
               <div><dt className="text-xs text-dtsc-muted">{locale === "en" ? "Pay frequency" : "Fréquence de paie"}</dt><dd className="mt-1 text-sm">{professionalErpEnumLabel(locale, "payFrequency", detail.payFrequency)}</dd></div>
             </dl> : <p className="mt-3 text-sm text-dtsc-muted">{locale === "en" ? "Restricted HR access." : "Accès RH restreint."}</p>}
           </details>
           {detail.canViewHistory ? <details open className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-4">
-            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-blue">{locale === "en" ? "Immutable revision history" : "Historique immuable des révisions"} · {contractHistory.length}</summary>
+            <summary className="min-h-10 cursor-pointer font-bold text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{locale === "en" ? "Immutable revision history" : "Historique immuable des révisions"} · {contractHistory.length}</summary>
             {historyLoading ? <ProfessionalLoading rows={2} /> : null}
             {historyError ? <ProfessionalError message={historyError} /> : null}
             <div className="mt-3 grid gap-2">
-              {contractHistory.map((revision) => <button key={revision.id} type="button" onClick={() => setHistorySelected((current) => current?.id === revision.id ? null : revision)} className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-left text-sm hover:border-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+              {contractHistory.map((revision) => <button key={revision.id} type="button" onClick={() => setHistorySelected((current) => current?.id === revision.id ? null : revision)} className="flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border border-dtsc-border px-3 py-2 text-left text-sm hover:border-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                 <span className="min-w-0 break-words">{locale === "en" ? "Revision" : "Révision"} {revision.revisionNumber} · {professionalErpDate(revision.savedAt, locale)}</span>
                 <Eye className="h-4 w-4 shrink-0" />
               </button>)}

@@ -358,7 +358,7 @@ export function ModuleSection({
       >
         <div data-workspace-section-return-dock className="sticky bottom-0 z-20 order-last shrink-0 border-t border-dtsc-border bg-dtsc-surface px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] shadow-sm sm:px-6 lg:top-0 lg:bottom-auto lg:order-first lg:border-t-0 lg:border-b lg:px-8 lg:py-2.5">
           <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
-            <button type="button" data-workspace-section-back onClick={closeWorkspace} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:translate-y-px">
+            <button type="button" data-workspace-section-back onClick={closeWorkspace} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               {copy.backToModule}
             </button>
@@ -395,7 +395,7 @@ export function ModuleSection({
         aria-expanded="false"
         data-workspace-section-header
         className={cn(
-          "group flex min-h-11 w-full min-w-0 max-w-full flex-wrap items-center justify-between text-left transition hover:bg-dtsc-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 sm:flex-nowrap",
+          "group flex min-h-11 w-full min-w-0 max-w-full flex-wrap items-center justify-between text-left transition hover:bg-dtsc-soft/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus sm:flex-nowrap",
           density === "compact" ? "gap-2 px-3 py-3 sm:px-4 sm:py-3" : "gap-4 px-4 py-4 sm:px-5 sm:py-5",
         )}
       >

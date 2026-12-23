@@ -628,7 +628,7 @@ export function ChatWorkspace({
           <select
             name="projectId"
             defaultValue={activeConversation?.projectId || activeConversation?.project?.id || ""}
-            className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold text-dtsc-ink outline-none focus:border-cyan-400"
+            className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold text-dtsc-ink outline-none focus:border-dtsc-focus"
           >
             <option value="">Sans dossier</option>
             {projects.map((project) => (

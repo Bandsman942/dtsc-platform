@@ -77,7 +77,7 @@ export function BusinessListItem({
       type="button"
       onClick={onOpen}
       aria-label={openLabel}
-      className="-m-1 flex w-[calc(100%+0.5rem)] min-w-0 items-start gap-3 rounded-xl p-1.5 text-left outline-none transition-colors hover:bg-dtsc-page/75 focus-visible:ring-2 focus-visible:ring-cyan-300"
+      className="-m-1 flex w-[calc(100%+0.5rem)] min-w-0 items-start gap-3 rounded-xl p-1.5 text-left outline-none transition-colors hover:bg-dtsc-page/75 focus-visible:ring-2 focus-visible:ring-dtsc-focus"
     >
       {content}
     </button>

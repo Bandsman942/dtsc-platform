@@ -150,7 +150,7 @@ export function TailoringCommercialReadiness({ organizationId, locale: localePro
       <div className="grid gap-2">
         {state.readiness.items.map((item) => {
           const copy = STEP_COPY[item.code] || { fr: item.code, en: item.code, frHint: "", enHint: "" };
-          return <Link key={item.code} href={item.deepLink} className="group flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-cyan-400/40">
+          return <Link key={item.code} href={item.deepLink} className="group flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
             {item.complete ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> : <CircleDashed className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
             <span className="min-w-0 flex-1"><span className="block break-words text-sm font-black text-dtsc-ink">{locale === "en" ? copy.en : copy.fr}</span><span className="mt-1 block break-words text-xs leading-5 text-dtsc-muted">{locale === "en" ? copy.enHint : copy.frHint}</span></span>
             <ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />

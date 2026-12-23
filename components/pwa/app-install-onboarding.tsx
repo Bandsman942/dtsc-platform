@@ -217,7 +217,7 @@ export function AppInstallOnboarding({ locale }: { locale: "fr" | "en" }) {
               type="button"
               disabled={busy || installed}
               onClick={() => void installApp()}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-dtsc-on-accent transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 disabled:cursor-default disabled:opacity-75"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-cyan-300 px-5 py-3 text-sm font-black text-dtsc-on-accent transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus disabled:cursor-default disabled:opacity-75"
             >
               {installed ? <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> : <Download className="h-5 w-5" aria-hidden="true" />}
               {installed ? t.installed : busy ? t.installing : installPrompt ? t.auto : t.manual}
@@ -250,7 +250,7 @@ export function AppInstallOnboarding({ locale }: { locale: "fr" | "en" }) {
                 aria-pressed={platform === value}
                 aria-controls="dtsc-install-selected-steps"
                 onClick={() => setPlatform(value)}
-                className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-dtsc-blue ${platform === value ? "border-dtsc-action bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"}`}
+                className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-dtsc-focus ${platform === value ? "border-dtsc-action bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"}`}
               >
                 {t.platformLabels[value]}
               </button>

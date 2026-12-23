@@ -22,7 +22,7 @@ export function CalendarMiniNavigation({ anchor, today, locale, onChange }: { an
     </div>
     <div className="grid grid-cols-7 gap-0.5 text-center">
       {days.slice(0,7).map(day=><span key={"weekday-"+day} aria-hidden="true" className="py-1 text-xs text-dtsc-muted">{weekdayFormat.format(date(day))}</span>)}
-      {days.map(day=><button key={day} type="button" disabled={!isCalendarCivilDate(day)} aria-label={dateFormat.format(date(day))} aria-current={day===today?"date":undefined} aria-pressed={day===anchor} onClick={()=>onChange(day)} className={cn("min-h-9 min-w-0 rounded-md text-xs tabular-nums text-dtsc-ink hover:bg-dtsc-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",day.slice(0,7)!==anchor.slice(0,7)&&"text-dtsc-muted",day===today&&"ring-1 ring-dtsc-blue",day===anchor&&"bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover")}>{Number(day.slice(-2))}</button>)}
+      {days.map(day=><button key={day} type="button" disabled={!isCalendarCivilDate(day)} aria-label={dateFormat.format(date(day))} aria-current={day===today?"date":undefined} aria-pressed={day===anchor} onClick={()=>onChange(day)} className={cn("min-h-9 min-w-0 rounded-md text-xs tabular-nums text-dtsc-ink hover:bg-dtsc-blue/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-40",day.slice(0,7)!==anchor.slice(0,7)&&"text-dtsc-muted",day===today&&"ring-1 ring-dtsc-blue",day===anchor&&"bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover")}>{Number(day.slice(-2))}</button>)}
     </div>
   </div>;
 }

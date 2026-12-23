@@ -85,7 +85,7 @@ export function DesktopSidebarToggle({ locale }: { locale?: string | null }) {
       aria-label={label}
       title={label}
       onClick={context.toggle}
-      className="flex min-h-11 w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-2 py-2.5 text-sm font-bold text-dtsc-muted transition-colors hover:border-cyan-400/50 hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+      className="flex min-h-11 w-full min-w-0 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-2 py-2.5 text-sm font-bold text-dtsc-muted transition-colors hover:border-cyan-400/50 hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
     >
       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="dtsc-sidebar-optional-text truncate">{label}</span>

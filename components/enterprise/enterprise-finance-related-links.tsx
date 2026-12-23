@@ -36,7 +36,7 @@ export async function EnterpriseFinanceRelatedLinks({
         </span>
         <div className="flex min-w-0 flex-1 touch-pan-x gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {links.map((item) => (
-            <Link key={item.code} href={`/enterprise-modules/${encodeURIComponent(item.code)}`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink transition hover:border-cyan-500/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+            <Link key={item.code} href={`/enterprise-modules/${encodeURIComponent(item.code)}`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink transition hover:border-cyan-500/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               {item.label}<ArrowUpRight className="h-3.5 w-3.5 text-dtsc-blue" aria-hidden="true" />
             </Link>
           ))}

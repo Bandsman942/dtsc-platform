@@ -187,7 +187,7 @@ export function ModuleNavigationGrid({
             aria-label={`${english ? "Open" : "Ouvrir"} ${item.label}`}
             aria-busy={pending}
             onClick={(event) => onNavigate(event, item.code)}
-            className="group flex min-h-11 min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:bg-dtsc-soft motion-reduce:transition-none"
+            className="group flex min-h-11 min-w-0 max-w-full flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:bg-dtsc-soft motion-reduce:transition-none"
           >
             <span data-module-launcher-icon className={cn("relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border sm:h-14 sm:w-14", launcherTone(item.code))}>
               {pending ? <LoaderCircle className="h-6 w-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Icon className="h-6 w-6" aria-hidden="true" />}
@@ -210,7 +210,7 @@ export function ModuleNavigationGrid({
             aria-label={`${english ? "Open" : "Ouvrir"} ${item.label}`}
             aria-busy={pending}
             onClick={(event) => onNavigate(event, item.code)}
-            className="group flex min-h-28 min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-left shadow-[0_6px_24px_rgba(0,23,54,0.045)] transition duration-150 hover:-translate-y-0.5 hover:border-cyan-500/60 hover:bg-dtsc-soft/55 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 active:translate-y-0"
+            className="group flex min-h-28 min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-left shadow-[0_6px_24px_rgba(0,23,54,0.045)] transition duration-150 hover:-translate-y-0.5 hover:border-cyan-500/60 hover:bg-dtsc-soft/55 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-0"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/20 bg-cyan-500/10 text-dtsc-blue dark:text-cyan-300">
               <Icon className="h-5 w-5" aria-hidden="true" />

@@ -569,7 +569,7 @@ export function EnterpriseWorkflowsWorkspace({ organizationId, organizationName 
         <header className="z-10 shrink-0 border-b border-dtsc-border bg-dtsc-surface px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
           <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-wrap items-center gap-3">
             <button ref={backFromDetailsRef} type="button" onClick={() => void closeDefinition()}
-              className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:translate-y-px">
+              className="inline-flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-black text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px">
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               {en ? "Back to workflows" : "Retour aux workflows"}
             </button>

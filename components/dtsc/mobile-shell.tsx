@@ -97,7 +97,7 @@ export function MobilePwaHeader({
           <ThemeToggle />
           <Link
             href="/notifications"
-            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:scale-[0.98]"
+            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.98]"
             aria-label={translate(locale, "navigation.notifications")}
           >
             <Bell className="h-4 w-4" />
@@ -127,7 +127,7 @@ export function MobilePwaHeader({
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border/70 bg-dtsc-page/72 px-3 py-2 text-xs font-black text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:scale-[0.98]"
+          className="flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border/70 bg-dtsc-page/72 px-3 py-2 text-xs font-black text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.98]"
         >
           <LogOut className="h-3.5 w-3.5" />
           {translate(locale, "common.signOut")}
@@ -195,7 +195,7 @@ export function MobileBottomNavigation({
               href={getModuleNavigationGroupHref(group.code)}
               title={title}
               className={cn(
-                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[0.61rem] font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 active:scale-[0.97]",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[0.61rem] font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.97]",
                 active ? "bg-cyan-400/14 text-cyan-800 dark:text-cyan-200" : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-blue",
               )}
               aria-current={active ? "page" : undefined}

@@ -117,7 +117,7 @@ export function RetailHistoricalReturnRecovery({ organizationId, locale, siteId 
               : copy ? "Aucun mouvement physique de stock requis." : "No physical stock movement required."}
             {item.hasExternalPayout ? copy ? " Paiement externe : confirmation Finance indépendante exigée." : " External payout requires independent Finance confirmation." : ""}</p>
           {item.legacyStandard ? <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{copy ? "Ancienne politique STANDARD : aucune auto-approbation express rétroactive." : "Original STANDARD policy: no retroactive express self-approval."}</p> : null}
-          <div className="mt-2 flex justify-end"><a href={href} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyan-500/40 px-3 text-xs font-bold text-dtsc-blue focus-visible:ring-2 focus-visible:ring-cyan-500">{copy ? "Ouvrir le dossier et poursuivre" : "Open return and continue"}<ArrowRight className="h-4 w-4" /></a></div>
+          <div className="mt-2 flex justify-end"><a href={href} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyan-500/40 px-3 text-xs font-bold text-dtsc-blue focus-visible:ring-2 focus-visible:ring-dtsc-focus">{copy ? "Ouvrir le dossier et poursuivre" : "Open return and continue"}<ArrowRight className="h-4 w-4" /></a></div>
         </article>;
       })}</div>
       {data && data.pagination.pageCount > 1 ? <div className="flex items-center justify-between gap-2 text-xs">

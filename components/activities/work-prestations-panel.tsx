@@ -332,7 +332,7 @@ function EntryDialog({
         </Field>
         <Field label={t("summary")} wide><Input value={form.summary} onChange={(event) => set("summary", event.target.value)} minLength={3} maxLength={240} required className="w-full" /></Field>
         <Field label={t("details")} wide>
-          <textarea value={form.details} onChange={(event) => set("details", event.target.value)} rows={5} maxLength={2500} className="min-h-28 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-300/30" />
+          <textarea value={form.details} onChange={(event) => set("details", event.target.value)} rows={5} maxLength={2500} className="min-h-28 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus:border-dtsc-focus focus:ring-2 focus:ring-dtsc-focus" />
         </Field>
         {error ? <p className="sm:col-span-2 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p> : null}
       </form>

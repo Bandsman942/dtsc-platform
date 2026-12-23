@@ -584,7 +584,7 @@ function EventFormDialog({
           </FieldShell>
         </div>
         <FieldShell label={translate(locale, "calendar.fields.description")} hint="Contexte, ordre du jour, consignes ou détails utiles pour les participants.">
-          <textarea name="description" defaultValue={event?.description || ""} placeholder={translate(locale, "calendar.fields.description")} className="min-h-28 w-full min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink outline-none focus:ring-2 focus:ring-cyan-300" />
+          <textarea name="description" defaultValue={event?.description || ""} placeholder={translate(locale, "calendar.fields.description")} className="min-h-28 w-full min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink outline-none focus:ring-2 focus:ring-dtsc-focus" />
         </FieldShell>
         <div className="min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
           <p className="mb-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">{translate(locale, "calendar.participants")}</p>
@@ -811,7 +811,7 @@ function AvailabilityFormDialog({
           </FormField>
         </div>
         <FormField label="Notes" hint="Ajoutez une précision utile pour comprendre cette disponibilité.">
-          <textarea name="notes" defaultValue={availability?.notes || ""} placeholder={translate(locale, "calendar.fields.notes")} className="min-h-24 w-full min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink outline-none focus:ring-2 focus:ring-cyan-300" />
+          <textarea name="notes" defaultValue={availability?.notes || ""} placeholder={translate(locale, "calendar.fields.notes")} className="min-h-24 w-full min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink outline-none focus:ring-2 focus:ring-dtsc-focus" />
         </FormField>
         <div className="flex flex-col justify-end gap-2 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{translate(locale, "common.cancel")}</Button>
@@ -1000,7 +1000,7 @@ function ConflictList({
 function MetricCard({ label, value, tone = "default", onClick }: { label: string; value: number; tone?: "default" | "warning" | "success"; onClick?: () => void }) {
   const toneClass = tone === "warning" ? "text-amber-700 dark:text-amber-300" : tone === "success" ? "text-emerald-700 dark:text-emerald-300" : "text-cyan-700 dark:text-cyan-300";
   return (
-    <button type="button" onClick={onClick} className="dtsc-card min-w-0 overflow-hidden p-4 text-left transition hover:-translate-y-0.5 hover:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-300 sm:p-5">
+    <button type="button" onClick={onClick} className="dtsc-card min-w-0 overflow-hidden p-4 text-left transition hover:-translate-y-0.5 hover:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-dtsc-focus sm:p-5">
       <p className="break-words text-xs font-black uppercase tracking-[0.14em] text-dtsc-muted">{label}</p>
       <p className={`mt-3 text-3xl font-black ${toneClass}`}>{value}</p>
     </button>

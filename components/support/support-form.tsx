@@ -113,7 +113,7 @@ export function SupportForm({ id = "new-ticket", locale = "fr", create = false }
           <label className="grid min-w-0 gap-1 text-sm font-medium">{en?"Topic":"Rubrique"}<select value={category} onChange={e=>setCategory(e.target.value)} className={control}>{categories.map(x=><option key={x} value={x}>{label(x,en?"en":"fr")}</option>)}</select></label>
           <FormField label={en ? "Subject" : "Objet de la demande"} hint={en ? "Keep the title specific." : "Résumez précisément le sujet."}><Input value={subject} onChange={(event) => setSubject(event.target.value)} minLength={3} maxLength={160} required /></FormField>
           <FormField label={en ? "Detailed description" : "Description détaillée"} hint={en ? "Explain the context, impact and steps taken." : "Précisez le contexte, les conséquences et les étapes déjà testées."}>
-            <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} maxLength={2500} className="min-h-36 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300" required />
+            <textarea value={description} onChange={(event) => setDescription(event.target.value)} minLength={10} maxLength={2500} className="min-h-36 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" required />
           </FormField>
           <section aria-label={en ? "AI writing assistant" : "Assistant IA de rédaction"} className="rounded-xl border border-violet-400/25 bg-violet-500/5 p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-bold text-dtsc-ink"><Sparkles className="h-4 w-4 text-violet-500" />{en ? "AI writing assistant" : "Rédaction assistée par IA"}</div>
@@ -127,7 +127,7 @@ export function SupportForm({ id = "new-ticket", locale = "fr", create = false }
             <p className="mt-1 text-xs text-dtsc-muted">{en ? "JPEG, PNG, WebP — max 8 MB. Private, visible only to authorized support agents." : "JPEG, PNG, WebP — 8 Mo maximum. Photo privée, visible uniquement par le support autorisé."}</p>
             {photo && previewUrl ? <div className="mt-3 flex items-start gap-3"><Image src={previewUrl} alt={en ? "Selected photo preview" : "Aperçu de la photo sélectionnée"} width={128} height={96} unoptimized className="h-24 w-32 rounded-xl border border-dtsc-border object-cover" /><span className="min-w-0 flex-1 break-all text-xs text-dtsc-muted">{photo.name}</span><Button size="icon" variant="outline" type="button" onClick={() => setPhoto(null)} aria-label={en ? "Remove photo" : "Retirer la photo"}><X className="h-4 w-4" /></Button></div> : null}
           </div>
-          <Button className="w-full rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] text-white sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
+          <Button className="w-full rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-fit" disabled={isPending || Boolean(aiPending)}><Send className="h-4 w-4" />{isPending ? (en ? "Sending…" : "Envoi…") : (en ? "Approve and send ticket" : "Approuver et envoyer le ticket")}</Button>
         </form>
     </ModuleSection>
   );

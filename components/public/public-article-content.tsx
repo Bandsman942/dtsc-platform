@@ -19,7 +19,7 @@ export function PublicArticleContent({ html }: { html: string }) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.dtscArticleZoom = "true";
-      button.className = "inline-flex max-w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-dtsc-blue";
+      button.className = "inline-flex max-w-full items-center justify-center rounded-xl focus-visible:outline-2 focus-visible:outline-dtsc-focus";
       button.setAttribute("aria-label", "Agrandir l’image : " + (element.alt || "illustration"));
       const handler = () => setImage({
         src: element.currentSrc || element.src,

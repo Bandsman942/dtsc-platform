@@ -228,7 +228,7 @@ export default async function SupportPage({ searchParams }: PageProps) {
                 className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"
                 placeholder={en ? "What can we help with?" : "Comment pouvons-nous vous aider ?"}
               />
-              <button className="rounded-xl bg-[var(--dtsc-brand-secondary)] hover:bg-[var(--dtsc-brand-secondary-hover)] dark:text-[#001736] px-4 py-3 text-white">
+              <button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-dtsc-action-text">
                 {en ? "Search" : "Rechercher"}
               </button>
             </form>

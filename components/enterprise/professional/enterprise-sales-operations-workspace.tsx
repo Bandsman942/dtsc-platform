@@ -505,7 +505,7 @@ export function EnterpriseSalesOperationsWorkspace({
         activeFilters={<div className="grid min-w-0 gap-3">
           <div data-horizontal-rail className="-mx-1 flex min-w-0 max-w-full touch-pan-x gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("sales.statusRail")}>
             {[{ id: "", label: t("sales.allStatuses") }, ...statusItems].map((option) => <button key={option.id || "all"} type="button" aria-pressed={status === option.id} onClick={() => { setStatus(option.id); setPage(1); }}
-              className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${status === option.id ? "border-sky-500 bg-sky-500/15 text-dtsc-blue shadow-sm" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-sky-500/40 hover:text-dtsc-ink"}`}>{option.label}</button>)}
+              className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${status === option.id ? "border-sky-500 bg-sky-500/15 text-dtsc-blue shadow-sm" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-sky-500/40 hover:text-dtsc-ink"}`}>{option.label}</button>)}
           </div>
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
             <FinanceDateFilter locale={locale} from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} />
@@ -520,7 +520,7 @@ export function EnterpriseSalesOperationsWorkspace({
         {!activeCollection.loading && !activeCollection.error ? <FinanceAmountScopes totals={activeCollection.extra} locale={locale} /> : null}
         <nav aria-label={t("sales.connectedModules")} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-xs">
           <span className="font-black text-dtsc-ink">{t("sales.connectedModules")}</span>
-          {([["CRM_CUSTOMERS", "sales.linkCustomers"], ["CATALOG", "sales.linkCatalog"], ["INVENTORY_LOGISTICS", "sales.linkInventory"], ["FINANCE_RECEIVABLES", "sales.linkFinance"]] as const).map(([code, label]) => <Link key={code} href={`/enterprise-modules/${code}`} className="rounded-lg border border-dtsc-border bg-dtsc-surface px-2.5 py-1.5 font-semibold text-dtsc-blue transition hover:border-cyan-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{t(label)}</Link>)}
+          {([["CRM_CUSTOMERS", "sales.linkCustomers"], ["CATALOG", "sales.linkCatalog"], ["INVENTORY_LOGISTICS", "sales.linkInventory"], ["FINANCE_RECEIVABLES", "sales.linkFinance"]] as const).map(([code, label]) => <Link key={code} href={`/enterprise-modules/${code}`} className="rounded-lg border border-dtsc-border bg-dtsc-surface px-2.5 py-1.5 font-semibold text-dtsc-blue transition hover:border-cyan-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t(label)}</Link>)}
         </nav>
         {message && !createOpen && !fulfillTarget && !quoteActionTarget ? <ProfessionalError message={message} /> : null}
         <section data-sales-register aria-label={tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm sm:p-5">
@@ -606,7 +606,7 @@ export function EnterpriseSalesOperationsWorkspace({
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm">
             <FileText className="h-4 w-4 shrink-0 text-sky-600" /><span className="min-w-0 flex-1 text-dtsc-muted">{t("sales.financeHandoffHelp")}</span>
-            <Link href="/enterprise-modules/FINANCE_RECEIVABLES" className="rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 font-bold text-dtsc-blue transition hover:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400">{t("sales.openCustomerInvoices")}</Link>
+            <Link href="/enterprise-modules/FINANCE_RECEIVABLES" className="rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 font-bold text-dtsc-blue transition hover:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t("sales.openCustomerInvoices")}</Link>
           </div>
           {["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"].includes(orderDetail.status) ? <Button onClick={() => openFulfillment(orderDetail)}><PackageCheck className="h-4 w-4" />{t("sales.recordDelivery")}</Button> : null}</div> : null}
       </Dialog>

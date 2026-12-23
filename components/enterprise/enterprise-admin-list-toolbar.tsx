@@ -28,7 +28,7 @@ export function EnterpriseAdminListToolbar({
         <label className="relative min-w-0 flex-1" aria-label={searchPlaceholder}>
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" />
           <input type="search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={searchPlaceholder}
-            className="min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface pl-10 pr-10 text-sm text-dtsc-ink outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
+            className="min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface pl-10 pr-10 text-sm text-dtsc-ink outline-none transition focus:border-dtsc-focus focus:ring-2 focus:ring-dtsc-focus" />
           {search ? <button type="button" onClick={() => onSearchChange("")} aria-label={english ? "Clear search" : "Effacer la recherche"} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-dtsc-muted hover:bg-dtsc-page"><X className="h-4 w-4" /></button> : null}
         </label>
         {children}

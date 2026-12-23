@@ -358,7 +358,7 @@ function DiagnosticRow({ diagnostic, en, copy }: { diagnostic: Diagnostic; en: b
       {!diagnostic.ready && href ? <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue" /> : null}
     </div>
   );
-  if (!diagnostic.ready && href) return <Link href={href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60">{content}</Link>;
+  if (!diagnostic.ready && href) return <Link href={href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{content}</Link>;
   return content;
 }
 

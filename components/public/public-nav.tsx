@@ -22,7 +22,7 @@ function isActive(pathname: string, href: string) {
 }
 
 const mobileRowClass = (current: boolean) => cn(
-  "flex min-h-14 w-full items-center gap-3 border-b border-white/15 px-2 text-left text-base font-medium transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-cyan-300",
+  "flex min-h-14 w-full items-center gap-3 border-b border-white/15 px-2 text-left text-base font-medium transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-dtsc-focus",
   current ? "text-cyan-200" : "text-white",
 );
 
@@ -92,7 +92,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                 ref={closeRef}
                 type="button"
                 onClick={() => setOpen(false)}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-cyan-300"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-dtsc-focus"
                 aria-label={copy.closeMenu}
               >
                 <X className="h-6 w-6" />
@@ -125,7 +125,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                               const active = isActive(pathname, link.href);
                               return (
                                 <li key={link.href}>
-                                  <Link href={link.href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center rounded-lg pl-10 pr-2 text-base transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-cyan-300", active ? "bg-white/10 font-semibold text-cyan-200" : "text-slate-100")}>
+                                  <Link href={link.href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center rounded-lg pl-10 pr-2 text-base transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-dtsc-focus", active ? "bg-white/10 font-semibold text-cyan-200" : "text-slate-100")}>
                                     {copy.links[link.key]}
                                   </Link>
                                 </li>
@@ -184,7 +184,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                   aria-controls={popupId}
                   onClick={() => press(group.key)}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue",
+                    "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus",
                     active || expanded ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-ink hover:bg-dtsc-soft hover:text-dtsc-blue",
                   )}
                 >
@@ -208,7 +208,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                           onClick={dismiss}
                           aria-current={isActive(pathname, link.href) ? "page" : undefined}
                           className={cn(
-                            "flex min-h-11 items-center rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-blue",
+                            "flex min-h-11 items-center rounded-xl px-3 py-3 text-sm font-medium transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-focus",
                             isActive(pathname, link.href) ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-ink",
                           )}
                         >
@@ -245,7 +245,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
           setMobileGroup(publicNavigationGroups.find((group) => group.links.some((link) => isActive(pathname, link.href)))?.key ?? null);
           setOpen(true);
         }}
-        className="inline-flex h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3.5 text-sm font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-blue xl:hidden"
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3.5 text-sm font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus xl:hidden"
         aria-expanded={open}
         aria-controls="public-mobile-navigation"
       >

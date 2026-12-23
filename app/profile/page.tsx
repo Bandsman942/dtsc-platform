@@ -178,12 +178,12 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
             <p className="mt-1 flex min-w-0 items-center gap-2 text-sm text-dtsc-muted"><Building2 className="size-4 shrink-0 text-dtsc-blue" aria-hidden="true" /><span className="break-words">{contextLabel}{roleLabel ? " · " + roleLabel : ""}</span></p>
             {user.bio && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-dtsc-ink [overflow-wrap:anywhere]">{user.bio}</p>}
             <div className="mt-3 grid grid-cols-3 divide-x divide-dtsc-border border-y border-dtsc-border py-2 text-center">
-              {[[contactPage.total, t("Contacts", "Contacts"), "contacts"], [postCount, t("Publications", "Posts"), "posts"], [reactionCount, t("J’aime reçus", "Likes received"), "posts"]].map(([count,label,target]) => <Link key={String(label)} href={"/profile?tab=" + target} className="flex min-h-11 min-w-0 flex-col justify-center rounded-md px-1 focus-visible:ring-2 focus-visible:ring-cyan-400"><span className="text-xl font-semibold tabular-nums text-dtsc-ink">{Number(count).toLocaleString(user.locale)}</span><span className="break-words text-xs text-dtsc-muted">{label}</span></Link>)}
+              {[[contactPage.total, t("Contacts", "Contacts"), "contacts"], [postCount, t("Publications", "Posts"), "posts"], [reactionCount, t("J’aime reçus", "Likes received"), "posts"]].map(([count,label,target]) => <Link key={String(label)} href={"/profile?tab=" + target} className="flex min-h-11 min-w-0 flex-col justify-center rounded-md px-1 focus-visible:ring-2 focus-visible:ring-dtsc-focus"><span className="text-xl font-semibold tabular-nums text-dtsc-ink">{Number(count).toLocaleString(user.locale)}</span><span className="break-words text-xs text-dtsc-muted">{label}</span></Link>)}
             </div>
             <p className="mt-1 text-xs text-dtsc-muted">{t("Contacts du compte · publications et réactions de l’espace actif", "Account contacts · posts and likes in the active workspace")}</p>
           </div>
           <nav aria-label={t("Sections du profil", "Profile sections")} className="flex overflow-x-auto border-t border-dtsc-border px-2">
-            {tabs.map(([id,label,Icon]) => <Link key={id} href={"/profile?tab=" + id} aria-current={tab === id ? "page" : undefined} className={"flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400 " + (tab === id ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted")}><Icon className="size-4" aria-hidden="true" />{label}</Link>)}
+            {tabs.map(([id,label,Icon]) => <Link key={id} href={"/profile?tab=" + id} aria-current={tab === id ? "page" : undefined} className={"flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus " + (tab === id ? "border-dtsc-blue text-dtsc-blue" : "border-transparent text-dtsc-muted")}><Icon className="size-4" aria-hidden="true" />{label}</Link>)}
           </nav>
         </div>
         <ModuleContent density="compact">
@@ -235,7 +235,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
           {tab === "contacts" && <ModuleSection title={t("Mes contacts", "My contacts")} presentation="inline" density="compact" className="!rounded-none !border-x-0 !bg-transparent">
             <form action="/profile" className="mb-3 flex min-w-0 flex-wrap gap-2">
               <input type="hidden" name="tab" value="contacts" />
-              <input name="q" defaultValue={query} maxLength={120} aria-label={t("Rechercher un contact", "Search contacts")} placeholder={t("Nom ou fonction", "Name or job title")} className="min-h-11 min-w-0 flex-1 rounded-md border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-cyan-400" />
+              <input name="q" defaultValue={query} maxLength={120} aria-label={t("Rechercher un contact", "Search contacts")} placeholder={t("Nom ou fonction", "Name or job title")} className="min-h-11 min-w-0 flex-1 rounded-md border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
               <Button type="submit" variant="outline">{t("Rechercher", "Search")}</Button>
               {query && <Button asChild variant="ghost"><Link href="/profile?tab=contacts">{t("Effacer", "Clear")}</Link></Button>}
             </form>

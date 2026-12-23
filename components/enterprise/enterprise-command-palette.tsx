@@ -27,8 +27,8 @@ export function EnterpriseCommandTrigger({
       aria-label={english ? "Find an authorized ERP module" : "Rechercher un module ERP autorisé"}
       aria-keyshortcuts="Control+K Meta+K"
       className={variant === "rail"
-        ? "flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-page/72 px-3 text-xs font-black text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-        : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-xs font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"}
+        ? "flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-page/72 px-3 text-xs font-black text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+        : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-xs font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"}
     >
       <Search className="h-4 w-4" aria-hidden="true" />
       <span>{english ? "Find a module" : "Modules"}</span>

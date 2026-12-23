@@ -62,7 +62,7 @@ export function NavigationProgress({ locale }: { locale?: string | null }) {
           ? english ? "Loading is taking longer than expected." : "Le chargement prend plus de temps que prévu."
           : english ? "Opening workspace…" : "Ouverture de l’espace de travail…"}</span>
         {slow ? (
-          <a href={target} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-dtsc-blue underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400">
+          <a href={target} className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-dtsc-blue underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             {english ? "Retry" : "Réessayer"}
           </a>

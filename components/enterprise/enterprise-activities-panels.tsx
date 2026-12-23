@@ -193,7 +193,7 @@ export function EnterpriseActivityBlocksPanel({ sectorCode, businessSubtypeCode,
   const canonicalHandoff = selectedBlock ? canonicalActionHandoffs[selectedBlock.blockCode] : null;
   return (
     <div className="w-full min-w-0 space-y-4">
-      <div data-horizontal-rail tabIndex={0} aria-label={english ? "Business activity actions" : "Actions métier disponibles"} className="flex w-full min-w-0 max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+      <div data-horizontal-rail tabIndex={0} aria-label={english ? "Business activity actions" : "Actions métier disponibles"} className="flex w-full min-w-0 max-w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
         {blocks.map((item) => {
           const active = selectedBlockCode === item.blockCode;
           return (
@@ -202,7 +202,7 @@ export function EnterpriseActivityBlocksPanel({ sectorCode, businessSubtypeCode,
               type="button"
               aria-pressed={active}
               onClick={() => onSelectBlock(item.blockCode)}
-              className={`w-[min(80vw,16rem)] min-w-0 shrink-0 snap-start rounded-xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-blue ${active ? "border-cyan-400 bg-cyan-400/10 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-page"}`}
+              className={`w-[min(80vw,16rem)] min-w-0 shrink-0 snap-start rounded-xl border px-4 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus ${active ? "border-cyan-400 bg-cyan-400/10 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-page"}`}
             >
               <span className="block break-words text-sm font-bold">{english ? item.labelEn : item.labelFr}</span>
               <span className="mt-1 block line-clamp-2 break-words text-xs text-dtsc-muted">{english ? "Business activity" : item.descriptionFr || "Activité sectorielle"}</span>
@@ -219,7 +219,7 @@ export function EnterpriseActivityBlocksPanel({ sectorCode, businessSubtypeCode,
         </div>
         <div data-responsive-actions className="shrink-0">
           {canonicalHandoff && !isReady ? (
-            <Link href={canonicalHandoff.href} className="inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue">
+            <Link href={canonicalHandoff.href} className="inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus">
               <FileText className="h-4 w-4 shrink-0" />
               <span className="break-words">{english ? `Open ${canonicalHandoff.labelEn}` : `Ouvrir ${canonicalHandoff.labelFr}`}</span>
             </Link>

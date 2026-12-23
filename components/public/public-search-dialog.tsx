@@ -58,7 +58,7 @@ export function PublicSearchDialog({ locale, compact = false }: { locale: "fr" |
           aria-labelledby="public-search-title"
           onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
         >
-          <div className="mx-auto mt-[8vh] max-w-3xl rounded-[var(--dtsc-modal-radius)] border border-white/15 bg-dtsc-surface p-4 shadow-[var(--dtsc-shadow-floating)] sm:p-6">
+          <div className="mx-auto mt-[8vh] max-w-3xl rounded-sheet border border-white/15 bg-dtsc-surface p-4 shadow-floating sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div><p className="dtsc-label text-dtsc-blue">{copy.eyebrow}</p><h2 id="public-search-title" className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-dtsc-ink">{copy.title}</h2></div>
               <button type="button" onClick={() => setOpen(false)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-dtsc-border text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue" aria-label={copy.close}><X className="h-5 w-5" aria-hidden="true" /></button>

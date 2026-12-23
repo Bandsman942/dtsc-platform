@@ -801,7 +801,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
   return (
     <div data-retail-commercial-workspace role="region" aria-label={copy.title} className={`${styles.workspace} mx-auto w-full min-w-0 max-w-7xl space-y-5 px-1 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-2 text-dtsc-ink sm:px-4 sm:pt-4 lg:px-6`}>
       <header className="dtsc-card-alt space-y-3 p-4 sm:p-6">
-        <Link href="/enterprise-modules/RETAIL_POS" className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+        <Link href="/enterprise-modules/RETAIL_POS" className="inline-flex min-h-10 w-fit items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {copy.back}
         </Link>
         <div className="flex min-w-0 items-start gap-3">
@@ -821,7 +821,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
             type="button"
             onClick={() => setTab(item)}
             aria-current={tab === item ? "page" : undefined}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${tab === item ? "border-cyan-500/50 bg-dtsc-soft text-dtsc-blue shadow-sm" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink"}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${tab === item ? "border-cyan-500/50 bg-dtsc-soft text-dtsc-blue shadow-sm" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink"}`}
           >
             {item === "PRICING" ? <Tags className="h-4 w-4" aria-hidden="true" /> : item === "PROMOTIONS" ? <BadgePercent className="h-4 w-4" aria-hidden="true" /> : <RotateCcw className="h-4 w-4" aria-hidden="true" />}
             {item === "PRICING" ? copy.pricing : item === "PROMOTIONS" ? copy.promotions : copy.returns}

@@ -17,7 +17,7 @@ export function SearchBar({
   className?: string;
 }) {
   return (
-    <label className={cn("flex h-11 min-w-0 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-page px-3 text-dtsc-muted transition focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-300/30", className)}>
+    <label className={cn("flex h-11 min-w-0 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-page px-3 text-dtsc-muted transition focus-within:border-dtsc-focus focus-within:ring-2 focus-within:ring-dtsc-focus", className)}>
       <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
       <input
         value={value}

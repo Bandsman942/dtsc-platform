@@ -136,7 +136,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
           <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 border-b border-dtsc-border pb-9 md:grid-cols-3">
             {featured.map((publication) => (
               <Link key={publication.id} href={"/ressources/" + publication.slug}
-                className="group block min-w-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-dtsc-blue">
+                className="group block min-w-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                 <p className="text-xs font-semibold uppercase tracking-wider text-dtsc-blue">{copy.categories[publication.category as keyof typeof copy.categories] || publication.category}</p>
                 <h3 className="mt-3 break-words text-xl font-semibold leading-snug tracking-tight group-hover:text-dtsc-blue">{publication.title}</h3>
                 <p className="mt-3 line-clamp-3 text-sm leading-6 text-dtsc-muted">{publication.excerpt}</p>
@@ -178,7 +178,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
             <label htmlFor="resource-query" className="sr-only">{copy.searchLabel}</label>
             <input id="resource-query" name="q" type="search" maxLength={80}
               defaultValue={q} placeholder={copy.searchPlaceholder}
-              className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm text-dtsc-ink outline-offset-2 focus-visible:outline-dtsc-blue" />
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm text-dtsc-ink outline-offset-2 focus-visible:outline-dtsc-focus" />
             <button type="submit" aria-label={copy.searchLabel}
               className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-action px-4 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
               <Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{copy.search}</span>
@@ -203,7 +203,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
           <div className="mt-2 divide-y divide-dtsc-border">
             {publications.map((publication) => (
               <Link key={publication.id} href={"/ressources/" + publication.slug}
-                className="group flex min-w-0 flex-col gap-3 py-6 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-dtsc-blue sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+                className="group flex min-w-0 flex-col gap-3 py-6 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-dtsc-focus sm:flex-row sm:items-start sm:justify-between sm:gap-8">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-dtsc-blue">
                     {copy.categories[publication.category as keyof typeof copy.categories] || publication.category}

@@ -198,7 +198,7 @@ export function EnterpriseAdministrationModule(
       </label>
       <nav aria-label={tx(locale, "Sections administration entreprise", "Company administration sections")} className="hidden snap-x gap-2 overflow-x-auto pb-1 sm:flex">
         {ADMIN_SECTIONS.map((item) => (
-          <Link key={item.code} href={`/enterprise-admin?section=${item.code}`} aria-current={(initialSection || "overview") === item.code ? "page" : undefined} className={`min-h-10 shrink-0 snap-start rounded-xl border px-3 py-2.5 text-xs font-black transition-colors motion-reduce:transition-none ${(initialSection || "overview") === item.code ? "border-cyan-500 bg-cyan-500/15 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-[var(--dtsc-product-accent)] hover:text-dtsc-ink"}`}>
+          <Link key={item.code} href={`/enterprise-admin?section=${item.code}`} aria-current={(initialSection || "overview") === item.code ? "page" : undefined} className={`min-h-10 shrink-0 snap-start rounded-xl border px-3 py-2.5 text-xs font-black transition-colors motion-reduce:transition-none ${(initialSection || "overview") === item.code ? "border-cyan-500 bg-cyan-500/15 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-dtsc-accent hover:text-dtsc-ink"}`}>
             {locale === "en" ? item.en : item.fr}
           </Link>
         ))}
@@ -206,7 +206,7 @@ export function EnterpriseAdministrationModule(
           <Link
             href={relationshipBenefitsEntry.href}
             title={relationshipBenefitsEntry.description}
-            className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2.5 text-xs font-black text-cyan-700 transition hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 dark:text-cyan-300"
+            className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-3 py-2.5 text-xs font-black text-cyan-700 transition hover:bg-cyan-400/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus dark:text-cyan-300"
           >
             <BadgeDollarSign className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{relationshipBenefitsEntry.label}</span>

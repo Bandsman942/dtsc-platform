@@ -183,8 +183,8 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
       data-contextual-module-back
       aria-label={english ? "Return to the previous page" : "Revenir à la page précédente"}
       className={compact
-        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dtsc-border/60 bg-dtsc-surface/75 text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"
-        : "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-50"}
+        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dtsc-border/60 bg-dtsc-surface/75 text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"
+        : "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"}
     >
       <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
       {!compact ? <span>{english ? "Back" : "Retour"}</span> : null}

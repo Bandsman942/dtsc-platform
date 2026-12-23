@@ -54,7 +54,7 @@ export function ConversationHeader({
           </Button>
         ) : null}
         {onTitleClick ? (
-          <button type="button" onClick={onTitleClick} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-cyan-300">
+          <button type="button" onClick={onTitleClick} className="min-w-0 flex-1 rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
             {content}
           </button>
         ) : (

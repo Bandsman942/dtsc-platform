@@ -24,7 +24,7 @@ export function ConsoleActivePeriod({ from, until, label, locale, timezone }: {
       <CalendarRange className="h-4 w-4 shrink-0 text-dtsc-blue" aria-hidden="true" />
       <p className="min-w-0 flex-1 break-words"><strong className="font-bold">{label}</strong> · {date(from)} – {date(until)}</p>
       <Link href={query.size ? `${pathname}?${query}` : pathname}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-bold text-dtsc-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 font-bold text-dtsc-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
         <X className="h-4 w-4" aria-hidden="true" />{clear}
       </Link>
     </div>

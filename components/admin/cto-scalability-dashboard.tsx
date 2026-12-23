@@ -94,7 +94,7 @@ function WindowRail({ locale, active }: { locale: string; active: number }) {
             key={option.hours}
             href={`/admin/cto/scalability?windowHours=${option.hours}`}
             aria-current={active === option.hours ? "page" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${active === option.hours ? "border-cyan-400 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${active === option.hours ? "border-cyan-400 bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-300 hover:bg-dtsc-soft"}`}
           >
             {option.label}
           </Link>
@@ -147,7 +147,7 @@ export function CtoScalabilityDashboard({ snapshot, locale }: { snapshot: Snapsh
             <h1 className="mt-2 break-words text-3xl font-black tracking-tight text-dtsc-ink sm:text-4xl">{t("title")}</h1>
             <p className="mt-3 max-w-3xl break-words leading-7 text-dtsc-muted">{t("description")}</p>
           </div>
-          <Link href="/admin/cto" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-2 font-black text-dtsc-blue transition hover:border-cyan-300 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+          <Link href="/admin/cto" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 py-2 font-black text-dtsc-blue transition hover:border-cyan-300 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t("backToCto")}
           </Link>

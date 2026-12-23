@@ -15,7 +15,7 @@ export function HirmsEnvironmentSwitch({ value, onChange, disabled = false }: {
             key={environment} type="button" disabled={disabled}
             aria-pressed={value === environment}
             onClick={() => onChange(environment)}
-            className={`min-h-11 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:opacity-50 sm:text-sm ${value === environment
+            className={`min-h-11 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50 sm:text-sm ${value === environment
               ? environment === "PRODUCTION" ? "bg-amber-600 text-white" : "bg-cyan-600 text-white"
               : "text-dtsc-ink hover:bg-dtsc-page"}`}
           >

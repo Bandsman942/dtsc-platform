@@ -102,7 +102,7 @@ export default async function NotificationsPage({searchParams}: {
           {!range.valid?<p role="alert" className="mt-2 text-sm text-dtsc-muted">{copy.invalidDateRange}</p>:null}
           <nav aria-label={copy.filters} data-horizontal-rail className="mt-3 flex min-w-0 max-w-full touch-pan-x gap-2 overflow-x-auto overscroll-x-contain pb-2">
             {notificationFilterIds.map(id=><Link key={id} href={href(id)} prefetch={false} aria-current={filter===id?"page":undefined}
-              className={"inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 "+(filter===id?"border-dtsc-blue bg-dtsc-soft text-dtsc-blue":"border-dtsc-border text-dtsc-muted hover:bg-dtsc-soft")}>
+              className={"inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus "+(filter===id?"border-dtsc-blue bg-dtsc-soft text-dtsc-blue":"border-dtsc-border text-dtsc-muted hover:bg-dtsc-soft")}>
               {copy.categories[id]}{id==="all"?" · "+number.format(totalCount):id==="unread"?" · "+number.format(unreadCount):id==="read"?" · "+number.format(totalCount-unreadCount):""}
             </Link>)}
           </nav>

@@ -39,7 +39,7 @@ export function CommercialDesign2Controls({
       className="-mx-1 flex max-w-full touch-pan-x gap-1.5 overflow-x-auto overscroll-x-contain px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {choices.map((choice) => <button type="button" key={choice.id || "all"} aria-pressed={(status || "") === choice.id}
         onClick={() => onStatusChange(choice.id)}
-        className={`min-h-10 shrink-0 rounded-full border px-3 py-2 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${(status || "") === choice.id
+        className={`min-h-10 shrink-0 rounded-full border px-3 py-2 text-xs font-extrabold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${(status || "") === choice.id
           ? "border-cyan-500 bg-cyan-500/15 text-dtsc-blue shadow-sm"
           : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-cyan-500/50 hover:text-dtsc-ink"}`}>{choice.label}</button>)}
     </div> : null}
@@ -64,7 +64,7 @@ export function CommercialDesign2Connections({ locale, items }: { locale: "fr" |
     <span className="mr-1 text-xs font-black uppercase tracking-wider text-dtsc-muted">{locale === "en" ? "Connected" : "Connecté à"}</span>
     {items.map(({ module, labelFr, labelEn }) => <Link
       key={module} href={`/enterprise-modules/${encodeURIComponent(module)}`}
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs font-bold text-dtsc-blue transition hover:border-cyan-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs font-bold text-dtsc-blue transition hover:border-cyan-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
       {locale === "en" ? labelEn : labelFr}<ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
     </Link>)}
   </nav>;

@@ -98,7 +98,7 @@ export function AssistantEmptyState({
       <p className="mt-2 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</p>
       <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
         {suggestions.map((suggestion) => (
-          <button key={suggestion} type="button" onClick={() => onSuggestion(suggestion)} className="rounded-2xl border border-dtsc-border bg-dtsc-surface px-4 py-3 text-left text-sm font-semibold leading-5 text-dtsc-ink transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-cyan-400/40">
+          <button key={suggestion} type="button" onClick={() => onSuggestion(suggestion)} className="rounded-2xl border border-dtsc-border bg-dtsc-surface px-4 py-3 text-left text-sm font-semibold leading-5 text-dtsc-ink transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
             {suggestion}
           </button>
         ))}
@@ -266,7 +266,7 @@ export function AssistantConversationSettingsDialog({
           <span><strong className="block text-sm text-dtsc-ink">{en ? "Connected applications" : "Applications connectées"}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{en ? "See which MCP applications are certified and available for DTSC AI." : "Voir quelles applications MCP sont certifiées et disponibles pour l’IA DTSC."}</span></span>
         </button>
         <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Conversation instructions" : "Instructions de conversation"}
-          <textarea value={preference.customInstructions || ""} onChange={(event) => onChange({ ...preference, customInstructions: event.target.value })} maxLength={4000} rows={5} placeholder={en ? "Example: Always start with an executive summary…" : "Ex. : commence toujours par une synthèse exécutive…"} className="resize-y rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-medium leading-6 outline-none focus:border-cyan-400" />
+          <textarea value={preference.customInstructions || ""} onChange={(event) => onChange({ ...preference, customInstructions: event.target.value })} maxLength={4000} rows={5} placeholder={en ? "Example: Always start with an executive summary…" : "Ex. : commence toujours par une synthèse exécutive…"} className="resize-y rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-medium leading-6 outline-none focus:border-dtsc-focus" />
           <span className="text-xs font-semibold text-dtsc-muted">{en ? "These instructions never bypass DTSC permissions or safety rules." : "Ces instructions ne contournent jamais les permissions ni les règles de sécurité DTSC."}</span>
         </label>
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{en ? "Cancel" : "Annuler"}</Button><Button type="button" onClick={onSave}>{en ? "Save" : "Enregistrer"}</Button></div>

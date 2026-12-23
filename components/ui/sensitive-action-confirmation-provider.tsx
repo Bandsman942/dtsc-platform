@@ -83,7 +83,7 @@ export function SensitiveActionConfirmationProvider() {
                 rows={3}
                 autoFocus
                 placeholder={request.reason.placeholder}
-                className="min-h-24 resize-y rounded-2xl border border-dtsc-border bg-dtsc-page px-3 py-2.5 text-base font-medium leading-6 text-dtsc-ink outline-none focus:border-cyan-400 sm:text-sm"
+                className="min-h-24 resize-y rounded-2xl border border-dtsc-border bg-dtsc-page px-3 py-2.5 text-base font-medium leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus sm:text-sm"
               />
               <span className="text-xs font-semibold text-dtsc-muted">
                 {reasonValid ? "Motif renseigné." : `Saisissez au moins ${minimumReasonLength} caractères.`}

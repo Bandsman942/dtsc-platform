@@ -182,7 +182,7 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
                       action.onSelect();
                     }}
                     className={cn(
-                      "group inline-flex min-h-12 max-w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-[#001736]/96 px-3 py-2 text-left text-white shadow-[0_14px_38px_rgba(0,23,54,0.3)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300",
+                      "group inline-flex min-h-12 max-w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-[#001736]/96 px-3 py-2 text-left text-white shadow-[0_14px_38px_rgba(0,23,54,0.3)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus",
                       Icon === MoreHorizontal ? "border-0" : "border border-cyan-300/45",
                       action.mobileOnly && "lg:hidden",
                     )}

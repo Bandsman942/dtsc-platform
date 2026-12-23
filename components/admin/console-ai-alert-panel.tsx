@@ -85,7 +85,7 @@ export function ConsoleAiAlertPanel({
       <p className="mt-1 break-words text-xs text-dtsc-muted">{alert.source}</p>
       <p className="mt-2 text-lg font-black text-dtsc-ink">{alert.total === null ? "—" : alert.total.toLocaleString(en ? "en-US" : "fr-FR")}</p>
       <p className="text-xs text-dtsc-muted">{stateLabel(alert.state)} · {t("Seuil", "Threshold")}: {alert.threshold ?? "—"} · {t("Priorité", "Severity")}: {alert.severity ?? "—"}</p>
-      {canManage && alert.state !== "UNAVAILABLE" ? <button type="button" onClick={() => open(alert.code)} className="mt-3 min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-cyan-500">{t("Configurer", "Configure")}</button> : null}
+      {canManage && alert.state !== "UNAVAILABLE" ? <button type="button" onClick={() => open(alert.code)} className="mt-3 min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">{t("Configurer", "Configure")}</button> : null}
     </article>)}</div>
     {selected && canManage ? <form onSubmit={save} className="space-y-3 rounded-xl border border-dtsc-border p-3">
       <h4 className="text-sm font-bold text-dtsc-ink">{TITLES[selected.code][en ? "en" : "fr"]} — {t("révision", "revision")} {selected.revision}</h4>

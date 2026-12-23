@@ -276,7 +276,7 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
           ) : (
             <label className="grid gap-2 text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">
               <span>{t("comment")}</span>
-              <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1200} rows={6} className="min-h-32 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm normal-case tracking-normal text-dtsc-ink outline-none focus:border-cyan-300 focus:ring-2 focus:ring-cyan-300/30" />
+              <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1200} rows={6} className="min-h-32 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm normal-case tracking-normal text-dtsc-ink outline-none focus:border-dtsc-focus focus:ring-2 focus:ring-dtsc-focus" />
             </label>
           )}
         </div>

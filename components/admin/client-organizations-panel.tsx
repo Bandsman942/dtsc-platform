@@ -459,7 +459,7 @@ export function ClientOrganizationsPanel({
                   required
                   minLength={3}
                   maxLength={500}
-                  className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                  className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
                 />
               </FormField>
               <p className="min-w-0 break-words text-sm leading-6 text-dtsc-muted">{t("acceptanceHint")}</p>
@@ -728,7 +728,7 @@ function OrganizationEditDialog({
                   minLength={3}
                   maxLength={500}
                   disabled={isInvitingAdmin}
-                  className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60"
+                  className="min-h-28 w-full min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60"
                 />
               </FormField>
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-responsive-actions>

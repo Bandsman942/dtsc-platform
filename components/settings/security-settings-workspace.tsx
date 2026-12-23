@@ -76,7 +76,7 @@ export function SecuritySettingsWorkspace({
               aria-pressed={selected}
               aria-controls={"security-panel-" + key}
               onClick={() => {setActive(key);setVisited(old=>old.includes(key)?old:[...old,key]);}}
-              className={`flex min-h-14 min-w-0 items-start gap-2 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 sm:gap-2.5 ${selected
+              className={`flex min-h-14 min-w-0 items-start gap-2 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus sm:gap-2.5 ${selected
                 ? "border-cyan-500/60 bg-cyan-500/10 text-dtsc-blue"
                 : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:border-cyan-400/50 hover:bg-dtsc-soft"}`}
             >

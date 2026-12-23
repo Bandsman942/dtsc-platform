@@ -1203,7 +1203,7 @@ function MobileMoneyHistory({
             minLength={3}
             maxLength={500}
             disabled={Boolean(reverseTarget && busyAction === `reverse-${reverseTarget.id}`)}
-            className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
           />
         </Field>
         {reverseError ? <p role="alert" className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm font-bold text-rose-700 dark:text-rose-200">{reverseError}</p> : null}

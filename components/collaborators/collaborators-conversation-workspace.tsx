@@ -1321,9 +1321,9 @@ function ProfessionalMessageContent({ message, currentUserId, mine, onMention }:
         const all = /^@(tous|all)$/iu.test(token);
         const user = mentionByLabel.get(token.toLocaleLowerCase());
         if (all) {
-          parts.push(<button key={`${match.index}-all`} type="button" onClick={() => onMention({ kind: "ALL", memberCount: mentionedUsers.length })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>@tous</button>);
+          parts.push(<button key={`${match.index}-all`} type="button" onClick={() => onMention({ kind: "ALL", memberCount: mentionedUsers.length })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus", mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>@tous</button>);
         } else if (user) {
-          parts.push(<button key={`${match.index}-${user.id}`} type="button" onClick={() => onMention({ kind: "USER", user })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400", user.id === currentUserId ? "bg-amber-300/25 text-amber-900 dark:text-amber-200" : mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>{token}</button>);
+          parts.push(<button key={`${match.index}-${user.id}`} type="button" onClick={() => onMention({ kind: "USER", user })} className={cn("inline rounded px-1 font-black underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus", user.id === currentUserId ? "bg-amber-300/25 text-amber-900 dark:text-amber-200" : mine ? "bg-white/15 text-white" : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-200")}>{token}</button>);
         } else parts.push(token);
       } else {
         if (match.index > 0 && content[match.index - 1] === "@") {

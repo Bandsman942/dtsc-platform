@@ -78,14 +78,14 @@ export function SubscriptionRenewalActions({ scope, expiresAt, status, paidPlan,
               <p className="flex flex-wrap items-center gap-2 font-bold"><MailCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" />{copy.historyTitle} · {statusLabel}</p>
               <p className="text-xs text-dtsc-muted">{fillExperienceTemplate(copy.requestDate, { date: new Date(shownRequest.createdAt).toLocaleDateString(intlLocale) })} · {fillExperienceTemplate(copy.requestUpdated, { date: new Date(shownRequest.updatedAt).toLocaleDateString(intlLocale) })}</p>
               {shownRequest.resolution ? <p className="break-words text-xs text-dtsc-muted">{fillExperienceTemplate(copy.resolution, { resolution: shownRequest.resolution })}</p> : null}
-              {shownRequest.canViewInSupport ? <Link href={getSupportUrl(`/support?ticketId=${encodeURIComponent(shownRequest.id)}#tickets`)} className="inline-flex min-h-11 items-center text-sm font-bold text-dtsc-blue underline underline-offset-2 hover:text-cyan-700 dark:hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60">{copy.viewRequest}</Link> : <p className="text-xs text-dtsc-muted">{copy.otherRequester}</p>}
+              {shownRequest.canViewInSupport ? <Link href={getSupportUrl(`/support?ticketId=${encodeURIComponent(shownRequest.id)}#tickets`)} className="inline-flex min-h-11 items-center text-sm font-bold text-dtsc-blue underline underline-offset-2 hover:text-cyan-700 dark:hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{copy.viewRequest}</Link> : <p className="text-xs text-dtsc-muted">{copy.otherRequester}</p>}
             </div>
           ) : null}
           {!canManage && scope === "ORGANIZATION" ? <p className="text-sm font-semibold text-dtsc-muted">{copy.noManage}</p> : null}
           {!paymentAvailable && paidPlan ? <p className="text-xs font-semibold text-dtsc-muted">{copy.onlineUnavailable}</p> : null}
           <div data-responsive-actions className="flex min-w-0 flex-wrap gap-2 pt-1">
             {canManage && paidPlan && !openStatus ? <Button type="button" size="sm" disabled={pending} onClick={() => void requestManualRenewal()} className="h-auto min-h-11 whitespace-normal text-left">{pending ? copy.sending : copy.manualAction}</Button> : null}
-            {paymentAvailable && canManage ? <a href={`#${onlineOffersId}`} className="inline-flex min-h-11 max-w-full items-center rounded-xl border border-dtsc-border px-3 text-sm font-bold text-dtsc-ink transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60">{copy.onlineAction}</a> : null}
+            {paymentAvailable && canManage ? <a href={`#${onlineOffersId}`} className="inline-flex min-h-11 max-w-full items-center rounded-xl border border-dtsc-border px-3 text-sm font-bold text-dtsc-ink transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{copy.onlineAction}</a> : null}
             <Button asChild type="button" variant="outline" size="sm" className="min-h-11"><Link href={getSupportUrl("/support")}>{copy.contact}</Link></Button>
           </div>
         </div>

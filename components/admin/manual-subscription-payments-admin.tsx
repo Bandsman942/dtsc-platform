@@ -186,7 +186,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           key={filter.value}
           aria-pressed={statusFilter === filter.value}
           onClick={() => { setStatusFilter(filter.value); setPage(1); }}
-          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${statusFilter === filter.value ? "border-cyan-500 bg-cyan-500/12 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${statusFilter === filter.value ? "border-cyan-500 bg-cyan-500/12 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}
         >{filter.label}<span className="tabular-nums text-[0.68rem] opacity-80">{filter.count}</span></button>)}
       </nav>
       <div className="grid w-full min-w-0 gap-2 sm:grid-cols-2">

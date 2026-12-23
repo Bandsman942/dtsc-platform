@@ -48,7 +48,7 @@ export function EnterpriseIdentityLinkChoice({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`min-w-0 max-w-full rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`min-w-0 max-w-full rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${
                 selected
                   ? "border-cyan-400 bg-cyan-400/10"
                   : "border-dtsc-border bg-dtsc-surface hover:border-cyan-300"

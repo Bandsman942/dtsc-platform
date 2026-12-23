@@ -190,7 +190,7 @@ export function RetailGlobalReadiness({ organizationId, locale }: Props) {
               <span className={`rounded-full px-2 py-1 text-xs font-black ${activation ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-amber-500/10 text-amber-800 dark:text-amber-200"}`}>{customerFacingStatusLabel(activation?.status || "INACTIVE", locale)}</span>
             </div>
             {pack ? <div className="mt-3 grid gap-2">{Object.entries(pack.capabilities).map(([code, capability]) => (
-              <Link key={code} href={getRetailCountryCapabilityDeepLink(code)} className="group flex min-w-0 items-start justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-2.5 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-cyan-400/40">
+              <Link key={code} href={getRetailCountryCapabilityDeepLink(code)} className="group flex min-w-0 items-start justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-2.5 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
                 <span className="min-w-0"><span className="block text-xs font-black text-dtsc-ink">{customerFacingCapabilityLabel(code, locale)}</span><span className="mt-1 block text-xs leading-5 text-dtsc-muted">{capabilityNote(capability.status, locale)}</span></span>
                 <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold text-dtsc-blue"><span className="hidden sm:inline">{customerFacingStatusLabel(capability.status, locale)}</span><ArrowUpRight className="h-3.5 w-3.5" /></span>
               </Link>
@@ -219,7 +219,7 @@ export function RetailGlobalReadiness({ organizationId, locale }: Props) {
             const label = LABELS[item.code]?.[locale] || (locale === "en" ? "Retail setup" : "Configuration du commerce de détail");
             const href = item.deepLink || getRetailReadinessDeepLink(item.code);
             return (
-              <Link key={item.code} href={href} className="group flex min-w-0 items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-cyan-400/40">
+              <Link key={item.code} href={href} className="group flex min-w-0 items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
                 {item.complete ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-amber-500" />}
                 <span className="min-w-0 flex-1"><span className="block text-sm font-black text-dtsc-ink">{label}</span><span className="mt-0.5 block break-words text-xs leading-5 text-dtsc-muted">{customerFacingReadinessDetail(item.code, item.detail, item.complete, locale)}</span></span>
                 <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 text-dtsc-blue" />
