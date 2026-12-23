@@ -105,7 +105,7 @@ export function ContactNewsletterSection({ contactEmail = "contact@dtsc-platform
               <input name="consent" type="checkbox" required className="mt-1 h-4 w-4 accent-cyan-500" />
               <span>{newsletter.consent}</span>
             </label>
-            <Button disabled={isNewsletterPending} className="w-full rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+            <Button disabled={isNewsletterPending} className="w-full">
               {isNewsletterPending ? newsletter.pending : newsletter.submit}
             </Button>
           </form>

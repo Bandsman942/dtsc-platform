@@ -114,7 +114,7 @@ for (const file of files) for (const [key, count] of Object.entries(deviations(f
 
 /** Component classes repeated in a test: each one is a failure waiting for the next design change. */
 const VISUAL_CLASS = /(?<![\w-])(?:font-(?:black|extrabold|bold)|rounded-(?:lg|xl|2xl|3xl|\\?\[)|shadow-(?:sm|md|lg|xl|2xl|\\?\[)|text-\\?\[[\d.\\]+(?:rem|px)|border-l-\\?\[|tracking-\\?\[|ring-cyan-|border-cyan-)|\brgb\(\d/;
-const SCANNERS = /qa-(design-drift-1328|design-foundation-1336|design-tokens-1322|text-contrast-1324)\.mjs$|\/lib\//;
+const SCANNERS = /qa-(design-drift-1328|design-foundation-1336|design-tokens-1322|shared-components-1340|text-contrast-1324)\.mjs$|\/lib\//;
 totals.visualClassesInTests = 0;
 for (const file of ["scripts", "tests"].flatMap((root) => list(root, ".mjs")).filter((name) => !SCANNERS.test(name))) {
   const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);

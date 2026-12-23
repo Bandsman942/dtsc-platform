@@ -295,7 +295,7 @@ export function HealthPatientsWorkspace({
           <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{t("patient.description")}</p>
         </div>
         {permissions.canCreate && (
-          <Button className="w-full bg-[#002b5b] text-white sm:w-auto" onClick={openCreate}>
+          <Button className="w-full sm:w-auto" onClick={openCreate}>
             <Plus className="h-4 w-4" />{t("patient.new")}
           </Button>
         )}
@@ -541,7 +541,7 @@ function PatientForm({
         </Section>
 
         <div className="grid gap-2 sm:flex">
-          <Button className="w-full bg-[#002b5b] text-white sm:w-auto">{t("patient.action.save")}</Button>
+          <Button className="w-full sm:w-auto">{t("patient.action.save")}</Button>
           <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={close}>{t("patient.action.cancel")}</Button>
         </div>
       </form>
@@ -687,7 +687,7 @@ function Filter({ label, help, helpAria, children }: { label: string; help: stri
 function F({ l, h, children }: { l: string; h: string; children: ReactNode }) {
   return (
     <label className="grid min-w-0 gap-1">
-      <span className="flex items-center gap-1 text-xs font-black uppercase text-dtsc-muted">{l}<span title={h} aria-label={`${l} : ${h}`}><CircleHelp className="h-3.5 w-3.5" /></span></span>
+      <span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{l}<span title={h} aria-label={`${l} : ${h}`}><CircleHelp className="h-3.5 w-3.5" /></span></span>
       {children}
     </label>
   );

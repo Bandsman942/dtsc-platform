@@ -5,26 +5,26 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex h-auto min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal rounded-md text-center text-sm font-medium leading-snug transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 outline-none focus-visible:border-dtsc-focus focus-visible:ring-dtsc-focus focus-visible:ring-[3px] active:translate-y-px active:scale-[0.99] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-dtsc-danger",
+  "inline-flex h-auto min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal rounded-control text-center text-sm font-medium leading-snug transition-all duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 outline-none focus-visible:border-dtsc-focus focus-visible:ring-dtsc-focus focus-visible:ring-[3px] active:translate-y-px active:scale-[0.99] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-dtsc-danger",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+          "bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover",
         destructive:
-          "bg-destructive text-white shadow-xs hover:bg-destructive/90",
+          "bg-destructive text-white hover:bg-destructive/90",
         outline:
-          "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+          "border border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+          "bg-dtsc-soft text-dtsc-ink hover:bg-dtsc-selected",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
+          "hover:bg-dtsc-soft hover:text-dtsc-ink",
+        link: "text-dtsc-blue underline-offset-4 hover:underline",
       },
       size: {
         default: "min-h-11 px-4 py-2 has-[>svg]:px-3",
-        sm: "min-h-10 rounded-md gap-1.5 px-3 py-1.5 has-[>svg]:px-2.5",
-        lg: "min-h-11 rounded-md px-6 py-2.5 has-[>svg]:px-4",
+        sm: "min-h-10 gap-1.5 px-3 py-1.5 has-[>svg]:px-2.5",
+        lg: "min-h-11 px-6 py-2.5 has-[>svg]:px-4",
         icon: "min-h-11 min-w-11 aspect-square p-2",
       },
     },

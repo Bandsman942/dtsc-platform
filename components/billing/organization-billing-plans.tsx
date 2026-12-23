@@ -121,7 +121,7 @@ export function OrganizationBillingPlans({
                   <span>{number.format(plan.dailyTokenLimit)} · {t("tokensDaily")}</span>
                   <span>{number.format(plan.maxDocuments)} · {t("sources")}</span>
                 </div>
-                <Button type="button" onClick={() => checkout(plan.id)} disabled={(active && renewablePlanId !== plan.id) || !canManage || Boolean(pendingPlanId) || !paymentAvailable} className="mt-3 h-auto min-h-11 whitespace-normal bg-[#002b5b] text-white hover:bg-[#001736]">
+                <Button type="button" onClick={() => checkout(plan.id)} disabled={(active && renewablePlanId !== plan.id) || !canManage || Boolean(pendingPlanId) || !paymentAvailable} className="mt-3 h-auto min-h-11 whitespace-normal">
                   <CreditCard className="h-4 w-4" />
                   {active && renewablePlanId !== plan.id ? t("currentOffer") : pendingPlanId === plan.id ? t("processing") : !canManage ? t("adminOnly") : paymentAvailable ? renewablePlanId === plan.id ? t("renewOnline") : t("payOnline") : t("checkoutUnavailable")}
                 </Button>

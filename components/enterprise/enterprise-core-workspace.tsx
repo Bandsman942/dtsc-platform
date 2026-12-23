@@ -245,7 +245,7 @@ function statusTone(status: string): StatusBadgeTone {
 }
 
 function Field({ label, help, children }: { label: string; help: string; children: ReactNode }) {
-  return <label className="grid min-w-0 gap-1"><span className="flex min-w-0 items-center gap-1 text-xs font-black uppercase text-dtsc-muted"><span className="min-w-0 break-words">{label}</span><span title={help} aria-label={`${label} : ${help}`} className="shrink-0 cursor-help"><CircleHelp className="h-3.5 w-3.5" /></span></span>{children}</label>;
+  return <label className="grid min-w-0 gap-1"><span className="flex min-w-0 items-center gap-1 text-meta font-medium text-dtsc-ink"><span className="min-w-0 break-words">{label}</span><span title={help} aria-label={`${label} : ${help}`} className="shrink-0 cursor-help"><CircleHelp className="h-3.5 w-3.5" /></span></span>{children}</label>;
 }
 function Select({ name, items, required }: { name: string; items: ChoiceItem[]; required?: boolean }) {
   return <select name={name} required={required} className="h-11 w-full min-w-0 truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink"><option value="">Sélectionner...</option>{items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>;

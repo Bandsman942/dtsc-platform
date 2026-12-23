@@ -281,7 +281,7 @@ export function SessionTimeoutGuard() {
       description="Votre période d'inactivité arrive à son terme. Le serveur vérifiera votre session avant toute déconnexion."
       onClose={() => setShowWarning(false)}
       footer={
-        <Button type="button" onClick={() => void keepConnected()} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => void keepConnected()}>
           Rester connecté
         </Button>
       }

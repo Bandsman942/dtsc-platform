@@ -488,7 +488,7 @@ export function VoiceConversationComposer({
             <Button type="button" variant="outline" size="icon" onClick={() => finishRecording(true)} className="h-11 w-11 shrink-0 rounded-full" aria-label={labels?.cancel || "Annuler"}>
               <Trash2 className="h-4 w-4" />
             </Button>
-            <Button type="button" size="icon" onClick={() => finishRecording(false)} className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white" aria-label={labels?.send || "Envoyer"}>
+            <Button type="button" size="icon" onClick={() => finishRecording(false)} className="h-11 w-11 shrink-0 rounded-full" aria-label={labels?.send || "Envoyer"}>
               <Square className="h-4 w-4 fill-current" />
             </Button>
           </div>
@@ -573,14 +573,13 @@ export function VoiceConversationComposer({
               </Button>
               <div className="ml-auto flex min-w-0 items-center gap-1">
                 {value.trim() ? (
-                  <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
+                  <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full" disabled={disabled || sending || aiBusy || textTooLong} aria-label={labels?.send || "Envoyer"}>
                     <Send className="h-4 w-4" />
                   </Button>
                 ) : (
                   <Button
                     type="button"
-                    size="icon"
-                    className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white"
+                    size="icon" className="h-11 w-11 shrink-0 rounded-full"
                     disabled={disabled || sending || !voiceCapabilities.enabled}
                     onClick={() => void startRecording()}
                     aria-label={labels?.record || "Enregistrer un vocal"}

@@ -524,7 +524,7 @@ export function EnterpriseSalesOperationsWorkspace({
         </nav>
         {message && !createOpen && !fulfillTarget && !quoteActionTarget ? <ProfessionalError message={message} /> : null}
         <section data-sales-register aria-label={tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm sm:p-5">
-          <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3 border-l-[3px] border-cyan-500 pl-3">
+          <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-black tracking-tight text-dtsc-ink">{tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")}</h2>
               <p className="mt-1 text-sm text-dtsc-muted">{tab === "QUOTES" ? t("sales.quotesDescription") : t("sales.ordersDescription")}</p>

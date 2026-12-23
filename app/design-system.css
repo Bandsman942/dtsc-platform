@@ -5,7 +5,8 @@
   --dtsc-soft: #efefec;
   --dtsc-selected: #e3e3e0;
   --dtsc-border: #e6e6e2;
-  --dtsc-control-border: #c9cac5;
+  /* Edge of a field: at least 3 against the page, the surface and the quiet background. */
+  --dtsc-control-border: #868983;
   --dtsc-ink: #0e1116;
   --dtsc-muted: #5c6169;
   --dtsc-blue: #0057b8;
@@ -72,7 +73,7 @@
   --dtsc-soft: #20242a;
   --dtsc-selected: #2c3138;
   --dtsc-border: #262b31;
-  --dtsc-control-border: #454c56;
+  --dtsc-control-border: #707885;
   --dtsc-ink: #f2f3f5;
   --dtsc-muted: #a4aab3;
   --dtsc-blue: #6fb1ff;

@@ -391,6 +391,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+
+  /* A field is recognised by its edge. Its separator role becomes the field role, whatever class draws the line. */
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, [data-slot="select-trigger"]) {
+    --dtsc-border: var(--dtsc-control-border);
+    --border: var(--dtsc-control-border);
+  }
+
   html,
   body {
     width: 100%;

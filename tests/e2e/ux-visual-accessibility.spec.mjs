@@ -145,6 +145,17 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
       const shell = page.locator(".dtsc-mobile-mesh").first();
       await expect(shell).toHaveCSS("background-color", designRgb("page", colorScheme));
       await expect(shell).toHaveCSS("background-image", "none");
+      // Same class, two roles: a separator stays quiet, a field keeps a visible edge.
+      const edges = await shell.evaluate((root) => ["div", "input", "select", "textarea"].map((tag) => {
+        const probe = document.createElement(tag);
+        probe.className = "border border-dtsc-border";
+        root.append(probe);
+        const colour = getComputedStyle(probe).borderTopColor;
+        probe.remove();
+        return colour;
+      }));
+      const field = designRgb("control-border", colorScheme);
+      expect(edges).toEqual([designRgb("border", colorScheme), field, field, field]);
       const refresh = page.locator("[data-workspace-refresh-action] button").first();
       await expect(refresh).toBeVisible();
       await page.keyboard.press("Tab");

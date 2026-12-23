@@ -142,7 +142,7 @@ export function CorporatePage({ page, contentLocale = "fr" }: { page: PublicLong
                             {link.label}<ArrowRight className="h-4 w-4" />
                           </Link>
                         ))}
-                        <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-[#002b5b] px-4 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#001736]">
+                        <Link href="/contact" className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
                           {copy.details.consultation} <ArrowRight className="h-4 w-4" />
                         </Link>
                       </div>

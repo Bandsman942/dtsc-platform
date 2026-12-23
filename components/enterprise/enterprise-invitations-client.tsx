@@ -91,7 +91,7 @@ export function EnterpriseInvitationsClient({ invitations, timezone }: { invitat
   return (
     <div className="space-y-5">
       {acceptedOrganizationId && (
-        <Button type="button" onClick={() => void switchToOrganization(acceptedOrganizationId)} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => void switchToOrganization(acceptedOrganizationId)}>
           <ExternalLink className="h-4 w-4" />
           {locale === "en" ? "Open workspace" : <>Accéder à l&apos;entreprise</>}
         </Button>
@@ -122,7 +122,7 @@ export function EnterpriseInvitationsClient({ invitations, timezone }: { invitat
                 </div>
               </div>
               <div className="flex shrink-0 flex-col gap-2 sm:min-w-40">
-                <Button type="button" onClick={() => void respond(invitation, "ACCEPT")} disabled={pendingId !== null} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+                <Button type="button" onClick={() => void respond(invitation, "ACCEPT")} disabled={pendingId !== null}>
                   {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                   {t("Accepter", "Accept")}
                 </Button>

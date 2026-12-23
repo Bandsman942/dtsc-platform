@@ -1,7 +1,7 @@
 import "./qa-build-warning-debt-closure.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { DESIGN } from "./lib/design-contract.mjs";
+import { DESIGN, RETIRED_RAIL, hasClasses } from "./lib/design-contract.mjs";
 
 const root = process.cwd();
 const failures = [];
@@ -63,13 +63,13 @@ const moduleWorkspace = read("components/workspace/module-workspace.tsx");
 includesAll(moduleWorkspace, [
   "getExperienceCopy",
   "data-workspace-module-header",
-  DESIGN.accentRail,
   "MoreHorizontal",
   "ModuleRefreshButton compact",
   "copy.openSection",
   "copy.backToModule",
   'translate(locale, "common.actions")',
 ], "module-workspace");
+ok(hasClasses(moduleWorkspace, DESIGN.headerTitle) && hasClasses(moduleWorkspace, DESIGN.sectionTitle) && !RETIRED_RAIL.test(moduleWorkspace), "module-workspace: titles carry the hierarchy, without a coloured rail");
 ok(!moduleWorkspace.includes("copy.signature"), "Compact ERP header must not reintroduce the permanent marketing signature.");
 ok(!moduleWorkspace.includes('>DTSC · Workspace<'), "Module workspace must not hardcode the English signature in JSX.");
 ok(!moduleWorkspace.includes('Ouvrir le workspace'), "Module section controls must come from the experience dictionary.");

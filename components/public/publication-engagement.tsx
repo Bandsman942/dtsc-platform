@@ -258,7 +258,7 @@ export function PublicationEngagement({
           {currentUser ? (
             <form onSubmit={(event) => createComment(event)} className="mt-5 flex flex-col gap-2 sm:flex-row">
               <Input name="content" placeholder="Ajouter un commentaire professionnel..." required />
-              <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Commenter</Button>
+              <Button>Commenter</Button>
             </form>
           ) : (
             <p className="mt-5 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm font-bold text-dtsc-muted">
@@ -273,7 +273,7 @@ export function PublicationEngagement({
           <form onSubmit={(event) => createComment(event, replyingTo.id)} className="space-y-3">
             <p className="rounded-xl bg-dtsc-page p-3 text-sm leading-6 text-dtsc-muted">{replyingTo.content}</p>
             <textarea name="content" className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" placeholder="Votre réponse..." required />
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Répondre</Button>
+            <Button>Répondre</Button>
           </form>
         )}
       </Dialog>
@@ -282,7 +282,7 @@ export function PublicationEngagement({
         {editingComment && (
           <form onSubmit={updateComment} className="space-y-3">
             <textarea name="content" defaultValue={editingComment.content} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" required />
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+            <Button>Enregistrer</Button>
           </form>
         )}
       </Dialog>

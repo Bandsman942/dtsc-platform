@@ -757,7 +757,7 @@ function TelcoHistory({
         { module: "FINANCE_CASH", labelFr: "Caisses", labelEn: "Cash" },
       ]} />
       <section data-telco-history-design2 className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm sm:p-4">
-        <h2 className="border-l-[3px] border-cyan-500 pl-3 text-lg font-black text-dtsc-ink">{copy.history}
+        <h2 className="text-heading text-dtsc-ink">{copy.history}
           {ready ? <span className="ml-2 rounded-full bg-cyan-500/10 px-2 py-1 text-xs text-dtsc-blue">{collection.pagination.total}</span> : null}
         </h2>
         <ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }}

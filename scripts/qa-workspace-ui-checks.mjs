@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
+import { DESIGN, RETIRED_RAIL, hasClasses } from "./lib/design-contract.mjs";
 
 const checks = [];
 
@@ -35,18 +35,18 @@ expect(
     workspace.includes("w-full min-w-0 max-w-full") &&
     workspace.includes("safe-area-inset-bottom"),
 );
-expect("workspace sections have explicit semantic hierarchy", workspace.includes("data-workspace-section") && workspace.includes("data-workspace-section-header") && hasClasses(workspace, DESIGN.accentRail) && hasClasses(workspace, DESIGN.sectionTitle));
+expect("workspace sections have explicit semantic hierarchy", workspace.includes("data-workspace-section") && workspace.includes("data-workspace-section-header") && hasClasses(workspace, DESIGN.headerTitle) && hasClasses(workspace, DESIGN.sectionTitle) && !RETIRED_RAIL.test(workspace));
 expect("module content keeps a compact but distinct section rhythm", hasClasses(workspace, DESIGN.contentRhythm));
 expect("toolbar is visually distinct from business content", workspace.includes("data-workspace-toolbar") && hasClasses(workspace, DESIGN.toolbarSurface));
 expect("metrics preserve a compact mobile horizontal rail", metrics.includes("overflow-x-auto") && metrics.includes("flex-nowrap") && metrics.includes("touch-pan-x") && metrics.includes("snap-mandatory") && metrics.includes("lg:grid") && metrics.includes("data-workspace-metric") && !metrics.includes("dtsc-card"));
 expect("business list is row/separator based", businessList.includes("divide-y") && businessList.includes("BusinessListItem") && businessList.includes("data-business-list-item") && !businessList.includes("dtsc-card"));
 expect("business list titles stay subordinate to section titles", hasClasses(businessList, DESIGN.listTitle) && businessList.includes("data-business-list-title"));
 expect("detail primitives expose header section grid and field hierarchy", businessDetail.includes("BusinessDetailHeader") && businessDetail.includes("BusinessDetailSection") && businessDetail.includes("BusinessDetailGrid") && businessDetail.includes("BusinessDetailField") && businessDetail.includes("data-business-detail"));
-expect("detail sections use a different typographic level than module sections", hasClasses(businessDetail, DESIGN.detailEyebrow));
+expect("detail sections use a different typographic level than module sections", hasClasses(businessDetail, DESIGN.detailTitle) && DESIGN.detailTitle !== DESIGN.sectionTitle);
 expect("status badges remain compact secondary information", statusBadge.includes("data-workspace-status-badge") && hasClasses(statusBadge, DESIGN.statusBadge));
 expect("empty states remain visually secondary", emptyState.includes("data-workspace-empty-state") && hasClasses(emptyState, DESIGN.emptyState));
 expect("list controls have their own compact control surface", listControls.includes("data-workspace-list-controls") && hasClasses(listControls, DESIGN.listControls));
-expect("dialogs establish a distinct detail or form layer", dialog.includes("data-dtsc-dialog-panel") && hasClasses(dialog, DESIGN.dialogHeader) && hasClasses(dialog, DESIGN.accentRail));
+expect("dialogs establish a distinct detail or form layer", dialog.includes("data-dtsc-dialog-panel") && hasClasses(dialog, DESIGN.dialogHeader) && hasClasses(dialog, DESIGN.dialogPanel) && !RETIRED_RAIL.test(dialog));
 expect("context actions reuse shared ActionMenu", actions.includes("ActionMenu") && actions.includes("hidden") && actions.includes("separatorBefore"));
 expect("ActionMenu keeps Sprint 1 visualViewport hardening", actionMenu.includes("window.visualViewport") && actionMenu.includes("zIndex: 1200") && actionMenu.includes('className="fixed z-[1000]'));
 expect("Activities uses reusable workspace primitives", dashboard.includes("ModuleWorkspace") && dashboard.includes("ModuleHeader") && dashboard.includes("ModuleToolbar") && dashboard.includes("ModuleMetrics") && dashboard.includes("BusinessList"));

@@ -44,7 +44,7 @@ export function ListControls({
         />
       </div>
       <div className="flex w-full min-w-0 items-center justify-between gap-2 md:w-auto md:justify-end">
-        <span className="min-w-0 flex-1 truncate text-[0.68rem] font-bold text-dtsc-muted md:flex-none md:text-xs">
+        <span className="min-w-0 flex-1 truncate text-meta text-dtsc-muted md:flex-none">
           {filteredCount.toLocaleString(english ? "en-US" : "fr-FR")}/{totalCount.toLocaleString(english ? "en-US" : "fr-FR")} {english ? "items" : "éléments"} · {english ? "page" : "page"} {page}/{pageCount}
         </span>
         <div className="flex shrink-0 items-center gap-2">

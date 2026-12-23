@@ -217,8 +217,8 @@ export function ProfessionalTabs<T extends string>({
           aria-pressed={value === item.id}
           onClick={() => onChange(item.id)}
           className={cn(
-            "min-h-10 shrink-0 snap-center whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-dtsc-focus",
-            value === item.id ? "border-primary bg-primary text-primary-foreground" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft",
+            "min-h-10 shrink-0 snap-center whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-dtsc-focus",
+            value === item.id ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft",
           )}
         >
           {item.label}{item.count !== undefined ? ` · ${item.count}` : ""}

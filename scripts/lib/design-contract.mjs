@@ -6,32 +6,38 @@ import { readFileSync } from "node:fs";
  * no other test repeats these classes, and none is removed or loosened.
  */
 export const DESIGN = Object.freeze({
-  accentRail: "border-l-[3px] border-cyan-500",
   focusRing: "focus-visible:ring-2 focus-visible:ring-dtsc-focus",
   headerSurface: "bg-dtsc-surface px-3.5 py-3",
-  headerTitle: "sm:text-[1.45rem]",
+  headerTitle: "text-title text-dtsc-ink",
   workspaceRhythm: "space-y-6 sm:space-y-7",
   workspaceRhythmCompact: "space-y-3 sm:space-y-4",
   contentRhythm: "space-y-6 sm:space-y-8",
   contentRhythmCompact: "space-y-4 sm:space-y-5",
-  sectionTitle: "text-lg font-black sm:text-xl",
+  sectionTitle: "text-heading text-dtsc-ink",
   sectionPadding: "gap-4 px-4 py-4 sm:px-5 sm:py-5",
   sectionPaddingCompact: "gap-2 px-3 py-3 sm:px-4 sm:py-3",
   toolbarSurface: "rounded-2xl bg-dtsc-page/70",
   toolbarPadding: "p-3.5 sm:p-4",
   toolbarPaddingCompact: "p-2.5 sm:p-3",
-  listTitle: "text-[0.95rem] font-extrabold",
-  detailEyebrow: "uppercase tracking-[0.14em] text-dtsc-blue",
-  statusBadge: "text-[0.66rem] uppercase",
+  listTitle: "text-body font-semibold text-dtsc-ink",
+  detailTitle: "text-body font-semibold text-dtsc-ink",
+  metricValue: "text-title tabular-nums text-dtsc-ink",
+  statusBadge: "rounded-full border text-caption font-semibold",
   emptyState: "border-dashed bg-dtsc-page/35",
   listControls: "rounded-xl bg-dtsc-page/55",
-  dialogHeader: "border-b-2",
+  dialogHeader: "border-b border-dtsc-border bg-dtsc-surface",
+  dialogPanel: "rounded-sheet shadow-sheet",
+  mainAction: "bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover",
+  field: "rounded-control border bg-dtsc-surface",
   panel: "rounded-2xl border border-dtsc-border bg-dtsc-surface",
   compactTable: "text-[12px] sm:text-[13px]",
   fieldHelp: "break-words text-sm leading-6 text-dtsc-muted",
   requiredMark: "text-red-700 dark:text-red-300",
   mobileNavigation: "bg-dtsc-surface border-dtsc-border",
 });
+
+/** The vertical coloured rail of Design 2.0. Size and space carry the hierarchy instead. */
+export const RETIRED_RAIL = /border-l-\[3px\]/;
 
 /** True when one class string of the source holds every expected class, in any order. */
 export function hasClasses(source, classes) {

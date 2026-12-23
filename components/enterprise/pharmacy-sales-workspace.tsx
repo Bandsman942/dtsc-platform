@@ -196,7 +196,7 @@ export function PharmacySalesWorkspace({ organizationId }: { organizationId: str
         <Link href="/enterprise-insurance/invoices" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-dtsc-border px-3 text-sm font-bold text-dtsc-ink hover:bg-dtsc-page">
           {locale === "en" ? "HIRMS invoices" : "Factures HIRMS"}
         </Link>
-        <Button disabled={!data?.currency} onClick={() => { setForm(emptyForm(data)); setOpen(true); }} className="w-full bg-[#002b5b] text-white sm:w-auto"><Plus />Nouvelle vente</Button>
+        <Button disabled={!data?.currency} onClick={() => { setForm(emptyForm(data)); setOpen(true); }} className="w-full sm:w-auto"><Plus />Nouvelle vente</Button>
       </div>
     </div>
     {data && !data.currency && <p role="alert" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Configurez la devise principale de la pharmacie avant de créer une vente.</p>}
@@ -323,7 +323,7 @@ function SaleForm({ organizationId, open, close, form, setForm, data, updateLine
         <p className="text-sm text-dtsc-muted">La vente est créée non payée. Enregistrez ensuite chaque encaissement dans le module Caisse, factures & paiements afin de conserver la session, le mode et l&apos;audit.</p>
       </Section>
       <div className="grid gap-2 sm:flex">
-        <Button className="bg-[#002b5b] text-white">Enregistrer brouillon</Button>
+        <Button>Enregistrer brouillon</Button>
         <Button type="button" variant="outline" onClick={close}>Retour</Button>
       </div>
     </form>
@@ -414,7 +414,7 @@ function Card({ title, text }: { title: string; text: string }) {
 }
 function Field({ name, labelText, children }: { name: string; labelText: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1">
-    <span className="flex items-center gap-1 text-xs font-black uppercase text-dtsc-muted">{labelText}{HELP[name] && <span title={HELP[name]} aria-label={HELP[name]}><CircleHelp className="h-3.5 w-3.5" /></span>}</span>
+    <span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{labelText}{HELP[name] && <span title={HELP[name]} aria-label={HELP[name]}><CircleHelp className="h-3.5 w-3.5" /></span>}</span>
     {children}
   </label>;
 }

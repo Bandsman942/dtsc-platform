@@ -31,7 +31,7 @@ export function ProfileAccountInfo({ account }: { account: AccountInfo }) {
         <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">Informations du compte</p>
         <h3 className="mt-1 text-xl font-black text-dtsc-ink">{account.name}</h3>
         <p className="mt-2 text-sm font-semibold text-dtsc-muted">{account.email} · {account.role}</p>
-        <Button type="button" onClick={() => setOpen(true)} className="mt-5 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => setOpen(true)} className="mt-5">
           <BadgeCheck className="h-4 w-4" />
           Voir les informations du compte
         </Button>

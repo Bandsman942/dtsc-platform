@@ -37,7 +37,7 @@ export function SessionExpiredCard({ reconnectUrl }: { reconnectUrl: string }) {
         <Clock3 className="h-4 w-4 text-cyan-500" />
         Redirection vers la connexion dans {seconds}s
       </div>
-      <Button asChild className="mt-7 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+      <Button asChild className="mt-7">
         <Link href={reconnectUrl}>Se reconnecter maintenant</Link>
       </Button>
     </div>

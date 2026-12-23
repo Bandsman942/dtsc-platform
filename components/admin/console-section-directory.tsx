@@ -44,7 +44,7 @@ export function ConsoleSectionDirectory({
   return (
     <section data-console-section-directory aria-label={locale === "en" ? "Console section directory" : "Répertoire des sections de la console"}
       className="min-w-0 max-w-full space-y-4">
-      <header className="min-w-0 border-l-[3px] border-cyan-500 pl-4">
+      <header className="min-w-0">
         <p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">
           {locale === "en" ? "Workspaces" : "Espaces de travail"}
         </p>

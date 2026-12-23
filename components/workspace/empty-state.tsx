@@ -35,8 +35,8 @@ export function EmptyState({
       )}
     >
       {renderedIcon}
-      <div className={cn("text-sm font-extrabold text-dtsc-ink sm:text-base", renderedIcon ? "mt-2.5" : "")}>{title}</div>
-      {description ? <div className="mx-auto mt-1.5 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</div> : null}
+      <div className={cn("text-body font-semibold text-dtsc-ink", renderedIcon ? "mt-2.5" : "")}>{title}</div>
+      {description ? <div className="mx-auto mt-1 max-w-xl text-meta text-dtsc-muted">{description}</div> : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   );

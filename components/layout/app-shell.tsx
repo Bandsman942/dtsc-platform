@@ -246,9 +246,9 @@ export async function AppShell({
             href="/chat"
             title={copy.dashboard.newChat}
             aria-label={copy.dashboard.newChat}
-            className="dtsc-sidebar-new-chat mt-8 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#001736] px-4 py-3 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(0,43,91,0.12)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#002b5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px"
+            className="dtsc-sidebar-new-chat mt-8 flex min-h-11 w-full items-center justify-center gap-2 rounded-control bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px"
           >
-            <Sparkles className="h-4 w-4 text-cyan-300" />
+            <Sparkles className="h-4 w-4" />
             <span className="dtsc-sidebar-optional-text">{copy.dashboard.newChat}</span>
           </Link>
 

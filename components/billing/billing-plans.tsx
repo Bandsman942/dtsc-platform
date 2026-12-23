@@ -124,7 +124,7 @@ export function BillingPlans({
                 <li>{number.format(plan.maxDocuments)} · {t("sources")}</li>
               </ul>
               <Button
-                className={`mt-auto h-auto min-h-11 whitespace-normal rounded-xl ${active ? "bg-cyan-300 text-dtsc-on-accent hover:bg-cyan-200" : "bg-[#002b5b] text-white hover:bg-[#001736]"}`}
+                className={`mt-auto h-auto min-h-11 whitespace-normal ${active ? "bg-cyan-300 text-dtsc-on-accent hover:bg-cyan-200" : ""}`}
                 disabled={isPending || (active && renewablePlanId !== plan.id) || (plan.priceUsd > 0 && !paymentAvailable)}
                 onClick={() => checkout(plan.id, plan.priceUsd)}
               >

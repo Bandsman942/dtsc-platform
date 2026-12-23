@@ -125,10 +125,10 @@ export function ProductSectionNavigation({
           <section key={group.id} className="min-w-0" aria-labelledby={`product-navigation-${group.id}`}>
             <div className="mb-2 flex min-w-0 items-end justify-between gap-3">
               <div className="min-w-0">
-                <h2 id={`product-navigation-${group.id}`} className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">
+                <h2 id={`product-navigation-${group.id}`} className="text-heading text-dtsc-ink">
                   {group.label}
                 </h2>
-                {group.description ? <p className="mt-1 text-xs font-semibold text-dtsc-muted">{group.description}</p> : null}
+                {group.description ? <p className="mt-1 text-meta text-dtsc-muted">{group.description}</p> : null}
               </div>
             </div>
             <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
@@ -145,7 +145,7 @@ export function ProductSectionNavigation({
     <div className={cn("dtsc-product-section-navigation min-w-0", className)}>
       {compactDesktop ? (
         <details className="hidden min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/60 lg:block">
-          <summary className="flex min-h-11 cursor-pointer list-item px-4 py-3 text-sm font-bold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+          <summary className="flex min-h-11 cursor-pointer list-item px-4 py-3 text-sm font-semibold text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             {desktopDisclosureLabel || title}
           </summary>
           <div className="min-w-0 p-3 pt-0">{desktopNavigation}</div>
@@ -153,9 +153,9 @@ export function ProductSectionNavigation({
       ) : desktopNavigation}
 
       {open ? (
-        <div className="fixed inset-0 z-50 bg-[#001736]/55 p-3 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-50 bg-black/45 p-3 dark:bg-black/65 lg:hidden" onClick={() => setOpen(false)}>
           <div
-            className="dtsc-glass-card ml-auto flex h-[min(88dvh,46rem)] w-full max-w-md flex-col overflow-hidden rounded-[1.75rem]"
+            className="dtsc-glass-card ml-auto flex h-[min(88dvh,46rem)] w-full max-w-md flex-col overflow-hidden rounded-sheet"
             role="dialog"
             aria-modal="true"
             aria-label={`${productLabel} — ${title}`}
@@ -163,8 +163,8 @@ export function ProductSectionNavigation({
           >
             <div className="flex shrink-0 items-center justify-between border-b border-dtsc-border bg-[color-mix(in_srgb,var(--dtsc-surface)_72%,transparent)] px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue">{productLabel}</p>
-                <h2 className="truncate text-lg font-black text-dtsc-ink">{title}</h2>
+                <p className="truncate text-meta text-dtsc-muted">{productLabel}</p>
+                <h2 className="truncate text-title text-dtsc-ink">{title}</h2>
               </div>
               <button
                 type="button"
@@ -179,8 +179,8 @@ export function ProductSectionNavigation({
               {visibleGroups.map((group) => (
                 <section key={group.id} className="space-y-2">
                   <div className="px-1">
-                    <h3 className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-300">{group.label}</h3>
-                    {group.description ? <p className="mt-1 text-xs font-semibold leading-5 text-dtsc-muted">{group.description}</p> : null}
+                    <h3 className="text-heading text-dtsc-ink">{group.label}</h3>
+                    {group.description ? <p className="mt-1 text-meta text-dtsc-muted">{group.description}</p> : null}
                   </div>
                   {group.sections.map((section) => (
                     <ProductSectionLink key={section.id} section={section} active={activeSection === section.id} mobile onSelect={() => setOpen(false)} />
@@ -216,18 +216,18 @@ function ProductSectionLink({
         "group flex min-w-0 items-center gap-3 rounded-2xl border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus",
         mobile ? "min-h-[5.25rem]" : "min-h-[6.5rem]",
         active
-          ? "border-cyan-300 bg-[#002b5b] text-white shadow-[0_14px_34px_rgba(0,43,91,0.16)]"
-          : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-soft"
+          ? "border-dtsc-accent bg-dtsc-selected text-dtsc-ink"
+          : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"
       )}
     >
-      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", active ? "bg-white/10 text-cyan-200" : "bg-[#001736] text-cyan-300")}>
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", active ? "bg-dtsc-surface text-dtsc-blue" : "bg-dtsc-soft text-dtsc-blue")}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-sm font-black leading-5">{section.label}</span>
-        <span className={cn("mt-1 line-clamp-2 block text-xs font-semibold leading-5", active ? "text-slate-200" : "text-dtsc-muted")}>{section.description}</span>
+        <span className="block break-words text-body font-semibold">{section.label}</span>
+        <span className={cn("mt-1 line-clamp-2 block text-meta text-dtsc-muted")}>{section.description}</span>
       </span>
-      <ChevronRight className={cn("h-4 w-4 shrink-0 transition group-hover:translate-x-0.5", active ? "text-cyan-200" : "text-dtsc-muted")} aria-hidden="true" />
+      <ChevronRight className={cn("h-4 w-4 shrink-0 transition group-hover:translate-x-0.5", active ? "text-dtsc-blue" : "text-dtsc-muted")} aria-hidden="true" />
     </Link>
   );
 }

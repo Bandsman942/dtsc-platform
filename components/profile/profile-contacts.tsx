@@ -148,7 +148,7 @@ export function ProfileContacts({ contacts, locale, timezone = "UTC", initialSel
             </section>
 
             <div className="grid grid-cols-2 gap-3" data-responsive-actions>
-              <Button type="button" disabled={openingConversationId === selected.id} onClick={() => void openConversation(selected)} className="min-h-12 rounded-2xl bg-[#002b5b] text-white">
+              <Button type="button" disabled={openingConversationId === selected.id} onClick={() => void openConversation(selected)} className="min-h-12 rounded-2xl">
                 <MessageCircle className="h-5 w-5" />{openingConversationId === selected.id ? "…" : english ? "Message" : "Message"}
               </Button>
               <Button type="button" variant="outline" onClick={() => emailContact(selected)} className="min-h-12 rounded-2xl">

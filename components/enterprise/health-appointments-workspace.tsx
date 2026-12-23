@@ -290,7 +290,7 @@ export function HealthAppointmentsWorkspace({
         </div>
         <div className="grid w-full gap-2 sm:flex sm:w-auto">
           <Button variant="outline" onClick={() => setView(view === "list" ? "planning" : "list")}>{view === "list" ? <CalendarDays /> : <List />}{view === "list" ? t("appointment.viewPlanning") : t("appointment.viewList")}</Button>
-          {permissions.canCreate && <Button className="bg-[#002b5b] text-white" onClick={openCreate}><Plus />{t("appointment.new")}</Button>}
+          {permissions.canCreate && <Button onClick={openCreate}><Plus />{t("appointment.new")}</Button>}
         </div>
       </div>
 
@@ -391,7 +391,7 @@ export function HealthAppointmentsWorkspace({
           </Section>
 
           <div className="grid gap-2 sm:flex">
-            <Button className="w-full bg-[#002b5b] text-white sm:w-auto">{t("common.save")}</Button>
+            <Button className="w-full sm:w-auto">{t("common.save")}</Button>
             <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setFormOpen(false)}>{t("common.cancel")}</Button>
           </div>
         </form>
@@ -538,7 +538,7 @@ function Filter({ label, help, ariaHelp, children }: { label: string; help: stri
 }
 
 function F({ label, help, children }: { label: string; help: string; children: ReactNode }) {
-  return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-xs font-black uppercase text-dtsc-muted">{label}<span title={help} aria-label={`${label} : ${help}`}><CircleHelp className="h-3.5 w-3.5" /></span></span>{children}</label>;
+  return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{label}<span title={help} aria-label={`${label} : ${help}`}><CircleHelp className="h-3.5 w-3.5" /></span></span>{children}</label>;
 }
 
 function Choice({ value, set, options, all }: { value: string; set: (value: string) => void; options: Record<string, string>; all?: string }) {

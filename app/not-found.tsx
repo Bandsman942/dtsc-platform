@@ -12,7 +12,7 @@ export default function NotFound() {
         <p className="mt-4 text-dtsc-muted">
           La ressource demandée n&apos;existe pas ou n&apos;est plus disponible.
         </p>
-        <Button asChild className="mt-6 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button asChild className="mt-6">
           <Link href={getDashboardUrl()}>Retour au dashboard</Link>
         </Button>
       </div>

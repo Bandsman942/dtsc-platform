@@ -53,7 +53,7 @@ export function ConversationComposer({
           disabled={disabled}
           aria-label={placeholder}
         />
-        <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" disabled={disabled || sending || !value.trim()} aria-label="Envoyer">
+        <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-full" disabled={disabled || sending || !value.trim()} aria-label="Envoyer">
           <Send className="h-4 w-4" />
         </Button>
       </div>
