@@ -1,5 +1,8 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -108,19 +111,6 @@ function formatDateInput(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
-function statusClassName(status: string) {
-  if (status === "ACTIVE" || status === "PAID" || status === "ACCEPTED") {
-    return "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300";
-  }
-  if (status === "TRIAL" || status === "PENDING_PAYMENT" || status === "PENDING") {
-    return "bg-amber-400/18 text-amber-700 dark:text-amber-300";
-  }
-  if (status === "CANCELED" || status === "EXPIRED") {
-    return "bg-slate-400/16 text-slate-700 dark:text-slate-300";
-  }
-  return "bg-red-500/12 text-red-700 dark:text-red-300";
-}
-
 export function AdminBillingSubscriptions({
   subscriptions, canManage,
   plans,
@@ -213,13 +203,13 @@ export function AdminBillingSubscriptions({
       <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Centre de contrôle SaaS")}</p>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Centre de contrôle SaaS")}</p>
             <h2 className="mt-1 text-xl font-black text-dtsc-ink">{tr("Abonnements des organisations")}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
               {tr("Un abonnement relie une entreprise cliente à une offre commerciale. L’offre détermine ensuite un niveau de capacité distinct — Essentiel, Professionnel ou Entreprise — utilisé par les entitlements serveur.")}
             </p>
           </div>
-          <CreditCard className="h-5 w-5 text-cyan-600" />
+          <CreditCard className="h-5 w-5 text-cyan-700 dark:text-cyan-300" />
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
@@ -227,7 +217,7 @@ export function AdminBillingSubscriptions({
             const Icon = card.icon;
             return (
               <div key={card.label} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-3">
-                <Icon className="h-4 w-4 text-cyan-600" />
+                <Icon className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />
                 <p className="mt-3 break-words text-xl font-black text-dtsc-ink">{card.value}</p>
                 <p className="mt-1 text-xs font-bold text-dtsc-muted">{card.label}</p>
               </div>
@@ -243,7 +233,7 @@ export function AdminBillingSubscriptions({
               <article key={organization.organizationId} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{organization.organizationSlug}</p>
+                    <p className="truncate text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{organization.organizationSlug}</p>
                     <h3 className="mt-1 break-words font-black text-dtsc-ink">{organization.organizationName}</h3>
                     {subscription ? (
                       <div className="mt-2 space-y-1 text-sm font-semibold text-dtsc-muted">
@@ -253,9 +243,9 @@ export function AdminBillingSubscriptions({
                     ) : <p className="mt-1 text-sm font-semibold text-dtsc-muted">{tr("Aucun abonnement d’organisation configuré")}</p>}
                   </div>
                   <div className="flex shrink-0 items-start gap-2">
-                    <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(subscription?.status || "NONE")}`}>
+                    <StatusBadge tone={consoleStatusTone(subscription?.status || "NONE")}>
                       {subscription ? trStatus(subscription.status) : tr("Sans abonnement")}
-                    </span>
+                    </StatusBadge>
                     <ActionMenu
                       label={tr("Actions abonnement {0}", [organization.organizationName])}
                       items={[
@@ -292,7 +282,7 @@ export function AdminBillingSubscriptions({
               </article>
             );
           })}
-          {!subscriptions.length && <p className="rounded-lg border border-dtsc-border bg-dtsc-page p-4 text-sm font-semibold text-dtsc-muted">{tr("Aucune entreprise cliente à afficher.")}</p>}
+          {!subscriptions.length && <EmptyState compact title={tr("Aucune entreprise cliente à afficher.")} />}
         </div>
       </section>
 
@@ -396,7 +386,7 @@ function HistoryDialog({ organization, onClose }: { organization: OrganizationBi
       {organization ? (
         <div className="space-y-3">
           <p className="text-sm text-dtsc-muted">{en ? "Prices use the plan version in effect at the start of each term. When it is missing, only the current plan name is available." : "Le tarif correspond à la version disponible au début de la période. Sans version, seul le nom du forfait actuel peut être indiqué."}</p>
-          {history.state === "error" && <button type="button" onClick={history.retry}>{en ? "History unavailable · Retry" : "Historique indisponible · Réessayer"}</button>}
+          {history.state === "error" && <Button type="button" variant="outline" onClick={history.retry}>{en ? "History unavailable · Retry" : "Historique indisponible · Réessayer"}</Button>}
           {history.state === "loading" && <p role="status">{en ? "Loading…" : "Chargement…"}</p>}
           {history.state === "ready" && history.result?.items.map((item) => (
             <article key={item.id} className="rounded-lg border border-dtsc-border bg-dtsc-page p-4">
@@ -405,7 +395,7 @@ function HistoryDialog({ organization, onClose }: { organization: OrganizationBi
                   <p className="font-black text-dtsc-ink">{item.planName}</p>
                   <p className="mt-1 text-xs font-bold text-dtsc-muted">{en ? "Capacity tier" : "Niveau de capacité"} · {item.capabilityLabel || item.planCode} · {item.priceUsd === null ? (en ? "Historical price unavailable" : "Tarif historique indisponible") : item.priceUsd.toFixed(2) + " USD"}</p>
                 </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${statusClassName(item.status)}`}>{formatEnumLabelForLocale(item.status, en ? "en" : "fr")}</span>
+                <StatusBadge tone={consoleStatusTone(item.status)}>{formatEnumLabelForLocale(item.status, en ? "en" : "fr")}</StatusBadge>
               </div>
               <div className="mt-3 grid gap-2 text-xs font-semibold text-dtsc-muted sm:grid-cols-2 xl:grid-cols-4">
                 <span>{en ? "Start" : "Début"} · {date(item.startedAt)}</span>
@@ -415,7 +405,7 @@ function HistoryDialog({ organization, onClose }: { organization: OrganizationBi
               </div>
             </article>
           ))}
-          {history.state === "ready" && !history.filteredCount && <p>{en ? "No subscription history." : "Aucun historique disponible."}</p>}
+          {history.state === "ready" && !history.filteredCount && <EmptyState compact title={en ? "No subscription history." : "Aucun historique disponible."} />}
           {history.pageCount > 1 && <nav aria-label={en ? "History" : "Historique"} className="flex items-center justify-between gap-2 text-sm">
             <button type="button" className="min-h-11 disabled:opacity-50" disabled={history.state !== "ready" || history.page <= 1} onClick={() => history.setPage(history.page - 1)}>{en ? "Previous" : "Précédent"}</button>
             <span>{history.page} / {history.pageCount}</span>

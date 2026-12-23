@@ -236,7 +236,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
             onChange={(event) => setMfaCode(mfaMode === "totp" ? event.target.value.replace(/\D/g, "").slice(0, 6) : event.target.value.slice(0, 30))}
           />
         </label>
-        <Button type="submit" className="min-h-11 w-full rounded-xl bg-dtsc-blue text-white" disabled={isPending || (mfaMode === "totp" ? mfaCode.length !== 6 : mfaCode.length < 20)}>
+        <Button type="submit" className="min-h-11 w-full rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" disabled={isPending || (mfaMode === "totp" ? mfaCode.length !== 6 : mfaCode.length < 20)}>
           {isPending ? mfaCopy.loading : mfaCopy.submit} <ArrowRight className="h-4 w-4" />
         </Button>
         <div className="grid gap-2 text-sm">
@@ -432,7 +432,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
 
       <Button
         type="submit"
-        className="min-h-12 w-full rounded-xl bg-dtsc-blue text-white shadow-[var(--dtsc-shadow-md)] transition hover:bg-[var(--dtsc-brand-secondary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue"
+        className="min-h-12 w-full rounded-xl bg-dtsc-action text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-blue"
         disabled={isPending || (!isSignUp && !pendingRegistration && !signInReady)}
       >
         {isPending ? "Connexion…" : pendingRegistration ? "Vérifier et créer le compte" : isSignUp ? "Créer mon compte" : "Se connecter"}

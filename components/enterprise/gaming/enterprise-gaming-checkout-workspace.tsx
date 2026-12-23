@@ -350,7 +350,7 @@ export function EnterpriseGamingCheckoutWorkspace({ organizationId, organization
         <form className="grid gap-4 p-1" onSubmit={(event) => void paymentSubmit(event, modal === "refund")}>
           <Field label={copy.method} required><NativeSelect name="methodType" required value={paymentMethod} onChange={(value) => setPaymentMethod(value as PaymentMethod)} items={methods.map((method) => ({ id: method, label: labels[method] }))} /></Field>
           <Field label={copy.account} required><NativeSelect key={paymentMethod} name="financialAccountId" required items={paymentAccounts.map((account) => ({ id: account.id, label: `${account.code} · ${account.name} · ${account.currencyCode}` }))} /></Field>
-          {!cashReady ? <p role="alert" className="text-sm font-semibold text-dtsc-danger">{cashReadinessMessage}</p> : null}
+          {!cashReady ? <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{cashReadinessMessage}</p> : null}
           {modal === "payment" ? <Field label={copy.amount} required><Input name="amount" type="number" min="0.01" step="0.01" required defaultValue={detail?.invoice?.outstandingAmount || ""} /></Field> : null}
           <Field label={modal === "refund" ? copy.refundApprover : copy.paymentApprover} required><NativeSelect name="approverUserId" required items={(lookups?.paymentApprovers || []).map((item) => ({ id: item.userId, label: `${item.name}${item.positionTitle ? ` · ${item.positionTitle}` : ""}` }))} /></Field>
           {modal === "refund" ? <Field label={copy.reason} required><Input name="reason" required minLength={8} /></Field> : null}

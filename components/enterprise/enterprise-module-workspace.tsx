@@ -119,7 +119,7 @@ export function EnterpriseModuleWorkspace({
           </div>
         )}
         primaryAction={(
-          <Link href="/enterprise-activities" className="inline-flex h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-3 text-sm font-black text-white">
+          <Link href="/enterprise-activities" className="inline-flex h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-3 text-sm font-black text-dtsc-action-text">
             <ArrowRight className="h-4 w-4" />
             {tw("openActivities")}
           </Link>

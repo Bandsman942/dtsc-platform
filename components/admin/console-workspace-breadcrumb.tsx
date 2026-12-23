@@ -45,7 +45,7 @@ export function ConsoleWorkspaceBreadcrumb({
   return (
     <nav data-console-breadcrumb aria-label={locale === "en" ? "Breadcrumb" : "Fil d’Ariane"}
       className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-xs font-semibold text-dtsc-muted">
-      <Link href={overviewHref} data-console-depth-back={section === "overview" && group ? "" : undefined} className="inline-flex min-h-9 items-center gap-1 text-dtsc-blue hover:underline focus-visible:ring-2" title={locale === "en" ? "Console home" : "Accueil Console"}>
+      <Link href={overviewHref} data-console-depth-back={section === "overview" && group ? "" : undefined} className="inline-flex min-h-11 items-center gap-1 text-dtsc-blue hover:underline focus-visible:ring-2" title={locale === "en" ? "Console home" : "Accueil Console"}>
         <Home size={15} aria-hidden="true"/>{locale === "en" ? "Administration" : "Administration DTSC"}
       </Link>
       {sector && groupLabel ? (

@@ -1,3 +1,4 @@
+import { StatusBadge } from "@/components/workspace/status-badge";
 import Link from "next/link";
 import {
   BarChart3, Building2, CreditCard, Users, ShieldCheck, Sparkles,
@@ -44,7 +45,7 @@ export function ConsoleSectionDirectory({
     <section data-console-section-directory aria-label={locale === "en" ? "Console section directory" : "Répertoire des sections de la console"}
       className="min-w-0 max-w-full space-y-4">
       <header className="min-w-0 border-l-[3px] border-cyan-500 pl-4">
-        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-600">
+        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">
           {locale === "en" ? "Workspaces" : "Espaces de travail"}
         </p>
         <h2 className="mt-1 text-lg font-black text-dtsc-ink sm:text-xl">
@@ -64,7 +65,7 @@ export function ConsoleSectionDirectory({
               return <Link key={section.id} href={section.href} data-console-section-card={section.id}
                 className="group flex min-h-32 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
                 <div className="flex min-w-0 items-start justify-between gap-2">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600"><Icon size={19} aria-hidden="true"/></span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Icon size={19} aria-hidden="true"/></span>
                   <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-dtsc-muted transition group-hover:translate-x-1"/>
                 </div>
                 <div className="min-w-0">
@@ -79,8 +80,8 @@ export function ConsoleSectionDirectory({
                 data-console-domain-card={group.id}
                 className="group flex min-h-36 min-w-0 flex-col justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600"><Icon size={20} aria-hidden="true"/></span>
-                  <span className="inline-flex shrink-0 rounded-full bg-dtsc-page px-2 py-1 text-[11px] font-bold text-dtsc-muted">{group.sections.length} {locale === "en" ? "sections" : "sections"}</span>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Icon size={20} aria-hidden="true"/></span>
+                  <StatusBadge>{group.sections.length} {locale === "en" ? "sections" : "sections"}</StatusBadge>
                 </div>
                 <div className="min-w-0">
                   <strong className="block break-words text-sm font-black text-dtsc-ink">{locale === "en" ? group.labelEn : group.labelFr}</strong>

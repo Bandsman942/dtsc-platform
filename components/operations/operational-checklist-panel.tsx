@@ -190,7 +190,7 @@ export function OperationalChecklistPanel({
       {state.canManage ? (
         <form onSubmit={addItem} className="mt-4 flex min-w-0 flex-col gap-2 sm:flex-row">
           <Input name="label" required minLength={2} maxLength={300} placeholder={translateActivities(locale,"activityForm.addAnExpectedResult")} className="h-11 min-w-0 rounded-xl bg-dtsc-surface" />
-          <Button type="submit" disabled={saving} className="h-11 shrink-0 rounded-xl bg-dtsc-blue text-white">
+          <Button type="submit" disabled={saving} className="h-11 shrink-0 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">
             <Plus className="h-4 w-4" /> {translateActivities(locale,"activityForm.add")}
           </Button>
         </form>

@@ -147,7 +147,7 @@ export function EventFormDialog({ event, template, collaborators, context, local
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-amber-900 dark:text-amber-100"><input type="checkbox" checked={allowConflicts} onChange={(inputEvent) => setAllowConflicts(inputEvent.target.checked)} className="mt-1 h-4 w-4 accent-amber-600" />{text.allowWarnings}</label>
           </section>
         ) : null}
-        <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{text.cancel}</Button><Button type="submit" disabled={saving} aria-busy={saving} className="rounded-xl bg-dtsc-blue text-white">{saving ? text.periodSaving : text.saveAndNotify}</Button></div>
+        <div className="flex flex-col justify-end gap-2 sm:flex-row"><Button type="button" variant="outline" onClick={onClose} disabled={saving} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">{text.cancel}</Button><Button type="submit" disabled={saving} aria-busy={saving} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{saving ? text.periodSaving : text.saveAndNotify}</Button></div>
       </form>
     </Dialog>
   );

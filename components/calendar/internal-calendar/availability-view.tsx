@@ -133,4 +133,4 @@ function AvailabilityCard({ record, collaborator, locale, timezone, onInvite }: 
   );
 }
 
-function railClass(active: boolean) { return `shrink-0 rounded-xl px-3 py-2 text-sm font-black ${active ? "bg-cyan-400 text-[#001736]" : "border border-dtsc-border bg-dtsc-page text-dtsc-muted"}`; }
+function railClass(active: boolean) { return `shrink-0 rounded-xl px-3 py-2 text-sm font-black ${active ? "bg-cyan-400 text-dtsc-on-accent" : "border border-dtsc-border bg-dtsc-page text-dtsc-muted"}`; }

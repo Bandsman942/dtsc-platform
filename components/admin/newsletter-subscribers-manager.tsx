@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRef, useState, type FormEvent } from "react";
 import { MailCheck } from "lucide-react";
@@ -82,7 +83,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
     <section className="dtsc-card p-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
-          <p className="text-sm font-bold text-cyan-600">{tr("Prospects")}</p>
+          <p className="text-sm font-bold text-cyan-700 dark:text-cyan-300">{tr("Prospects")}</p>
           <h2 className="mt-1 font-black text-dtsc-ink">{tr("Inscrits newsletter")}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-dtsc-muted">{tr("Visualisez, qualifiez et convertissez explicitement les visiteurs inscrits à la newsletter.")}</p>
         </div>
@@ -122,7 +123,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
             {(list.state === "ready" ? list.result?.subscribers ?? [] : []).map((subscriber) => (
               <tr key={subscriber.id}>
                 <td className="py-3">
-                  <button type="button" onClick={() => setSelected(subscriber)} className="text-left font-bold text-dtsc-ink hover:text-cyan-600">
+                  <button type="button" onClick={() => setSelected(subscriber)} className="inline-flex min-h-11 items-center text-left font-bold text-dtsc-ink hover:text-cyan-600">
                     {subscriber.name}
                     <span className="block text-xs font-medium text-dtsc-muted">{subscriber.email}</span>
                   </button>
@@ -138,7 +139,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
         </table>
         {list.state === "loading" && <p role="status">{tr("Chargement des inscriptions…")}</p>}
         {list.state === "error" && <div role="alert">{tr("Liste des inscriptions indisponible.")} <button type="button" className="min-h-11 text-dtsc-blue" onClick={list.retry}>{tr("Réessayer")}</button></div>}
-        {list.state === "ready" && !list.filteredCount && <p className="py-6 text-sm text-dtsc-muted">{tr("Aucun inscrit newsletter.")}</p>}
+        {list.state === "ready" && !list.filteredCount && <EmptyState compact title={tr("Aucun inscrit newsletter.")} />}
       </div>
 
       {selected && (
@@ -170,7 +171,7 @@ export function NewsletterSubscribersManager({ canManage }: { canManage: boolean
               )}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <select name="status" defaultValue={selected.status === "ACTIVE" ? "NEW" : selected.status} disabled={!canManage} className="rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink">
+              <select name="status" defaultValue={selected.status === "ACTIVE" ? "NEW" : selected.status} disabled={!canManage} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink">
                 {statuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}
               </select>
               <ConsoleUserPicker key={selected.id} name="convertedUserId" initialId={selected.convertedUserId || ""} disabled={!canManage} />

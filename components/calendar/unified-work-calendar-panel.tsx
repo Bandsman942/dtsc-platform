@@ -168,7 +168,7 @@ export function sourceLabel(locale: string | null | undefined, sourceType: strin
 }
 
 function filterClass(active: boolean) {
-  return `inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-black transition ${active ? "bg-cyan-400 text-[#001736]" : "border border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-cyan-400/10"}`;
+  return `inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-black transition ${active ? "bg-cyan-400 text-dtsc-on-accent" : "border border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-cyan-400/10"}`;
 }
 
 function formatRange(event: UnifiedWorkCalendarItem, locale?: string | null) {

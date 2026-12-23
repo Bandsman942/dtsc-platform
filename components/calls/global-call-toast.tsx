@@ -170,7 +170,7 @@ export function GlobalCallToast() {
                   <p className="text-sm font-black">{event.message}</p>
                   <p className="mt-1 truncate text-xs text-dtsc-muted">{event.groupName}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {event.canJoin && <Link href={event.actionUrl} className="rounded-xl bg-cyan-400 px-3 py-2 text-xs font-black text-[#001736] transition hover:bg-cyan-300">Rejoindre</Link>}
+                    {event.canJoin && <Link href={event.actionUrl} className="rounded-xl bg-cyan-400 px-3 py-2 text-xs font-black text-dtsc-on-accent transition hover:bg-cyan-300">Rejoindre</Link>}
                     <Link href={event.actionUrl} className="rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-xs font-black text-dtsc-blue transition hover:border-cyan-300">Voir le groupe</Link>
                   </div>
                 </div>

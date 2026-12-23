@@ -144,7 +144,7 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
           count={session.activeOrganizationName || (dtscInternalContext ? "DTSC" : isEnglish ? "Personal space" : "Espace personnel")}
           description={getModuleNavigationGroupDescription(group, user.locale)}
           primaryAction={requestedGroup === "AI_COLLABORATION" ? (
-            <Link href="/chat" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-4 text-sm font-black text-white hover:bg-[#001736]">
+            <Link href="/chat" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 text-sm font-black text-dtsc-action-text hover:bg-dtsc-action-hover">
               <Bot className="h-4 w-4" />
               {isEnglish ? "New AI chat" : "Nouveau chat IA"}
             </Link>

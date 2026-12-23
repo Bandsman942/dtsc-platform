@@ -283,7 +283,7 @@ export function SessionAndPushSettings({
               <p className="mt-3 text-sm font-bold text-dtsc-ink">{stateLabel(pushState, labels)}</p>
               {showAppleGuidance ? <p className="mt-2 text-xs leading-5 text-dtsc-muted">{labels.apple}</p> : null}
               <div className="mt-4 flex flex-wrap gap-2">
-                {pushState === "subscribed" ? <Button type="button" variant="outline" disabled={pushBusy} onClick={() => void disablePush()} className="rounded-xl border-dtsc-border">{labels.disable}</Button> : canEnablePush ? <Button type="button" disabled={pushBusy} onClick={() => void enablePush()} className="rounded-xl bg-dtsc-blue text-white">{pushState === "permission-granted" ? labels.renew : labels.enable}</Button> : null}
+                {pushState === "subscribed" ? <Button type="button" variant="outline" disabled={pushBusy} onClick={() => void disablePush()} className="rounded-xl border-dtsc-border">{labels.disable}</Button> : canEnablePush ? <Button type="button" disabled={pushBusy} onClick={() => void enablePush()} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{pushState === "permission-granted" ? labels.renew : labels.enable}</Button> : null}
               </div>
             </div>
           </div>

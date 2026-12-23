@@ -1,3 +1,6 @@
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { consoleCopy } from "@/lib/i18n";
 import Link from "next/link";
 import { ArrowUpRight, ChevronRight, AlertTriangle, Building2, Clock3, CreditCard, Database, Gauge, Layers3, ShieldCheck, Ticket, Users } from "lucide-react";
@@ -127,10 +130,10 @@ function PlatformHealth({ locale, signals, formatDateTime }: { locale: "fr" | "e
     <article className="dtsc-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-600">{tr("Santé plateforme")}</p>
+          <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{tr("Santé plateforme")}</p>
           <h2 className="mt-1 break-words text-lg font-black text-dtsc-ink">{tr("Signaux observables")}</h2>
         </div>
-        <Database className="h-5 w-5 shrink-0 text-cyan-600" />
+        <Database className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" />
       </div>
       <div className="mt-4 max-w-full overflow-x-auto rounded-2xl border border-dtsc-border">
         <table className="w-full min-w-[42rem] text-left text-sm">
@@ -139,7 +142,7 @@ function PlatformHealth({ locale, signals, formatDateTime }: { locale: "fr" | "e
             {signals.map((signal) => (
               <tr key={signal.code}>
                 <td className="px-3 py-3 font-black text-dtsc-ink">{signal.label}</td>
-                <td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-black ${healthClassName(signal.status)}`}>{formatEnumLabelForLocale(signal.status, locale)}</span></td>
+                <td className="px-3 py-3"><StatusBadge tone={consoleStatusTone(signal.status)}>{formatEnumLabelForLocale(signal.status, locale)}</StatusBadge></td>
                 <td className="max-w-md px-3 py-3"><p className="break-words text-dtsc-muted">{signal.detail}</p><p className="mt-1 break-words text-[0.68rem] font-semibold text-dtsc-muted">{signal.source}</p></td>
                 <td className="whitespace-nowrap px-3 py-3 text-xs text-dtsc-muted">{formatDateTime(signal.checkedAt)}</td>
               </tr>
@@ -157,28 +160,18 @@ function ConsoleEventPanel({ title, description, events, href, formatDateTime, l
     <article className="dtsc-card min-w-0 max-w-full overflow-hidden p-4 sm:p-5">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0"><h2 className="break-words font-black text-dtsc-ink">{title}</h2><p className="mt-1 break-words text-xs leading-5 text-dtsc-muted">{description}</p></div>
-        <ShieldCheck className="h-5 w-5 shrink-0 text-cyan-600" />
+        <ShieldCheck className="h-5 w-5 shrink-0 text-cyan-700 dark:text-cyan-300" />
       </div>
       <div className="mt-4 space-y-2">
         {events.map((event) => (
           <div key={`${event.id}-${event.createdAt}`} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><p className="min-w-0 break-words text-sm font-black text-dtsc-ink">{event.title}</p><span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-black ${severityClassName(event.severity)}`}>{formatEnumLabelForLocale(event.severity, locale)}</span></div>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><p className="min-w-0 break-words text-sm font-black text-dtsc-ink">{event.title}</p><StatusBadge tone={consoleStatusTone(event.severity)}>{formatEnumLabelForLocale(event.severity, locale)}</StatusBadge></div>
             <p className="mt-1 break-words text-xs leading-5 text-dtsc-muted">{event.detail}</p><p className="mt-1 text-[0.68rem] text-dtsc-muted">{formatDateTime(event.createdAt)}</p>
           </div>
         ))}
-        {!events.length ? <p className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">{tr("Aucun événement correspondant.")}</p> : null}
+        {!events.length ? <EmptyState compact title={tr("Aucun événement correspondant.")} /> : null}
       </div>
-      <Link href={href} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-dtsc-border px-4 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">{tr("Ouvrir la section")}</Link>
+      <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-4 text-sm font-black text-dtsc-blue hover:bg-dtsc-soft">{tr("Ouvrir la section")}</Link>
     </article>
   );
 }
-
-function severityClassName(value: string) {
-  if (/CRITICAL|MAJOR/i.test(value)) return "bg-red-900 text-white";
-  if (/ERROR|FAILED|HIGH/i.test(value)) return "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-200";
-  if (/WARNING|MEDIUM|DEGRADED/i.test(value)) return "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200";
-  if (/SUCCESS|OPERATIONAL|LOW/i.test(value)) return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200";
-  return "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-200";
-}
-
-function healthClassName(value: ConsoleHealthSignal["status"]) { return severityClassName(value); }

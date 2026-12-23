@@ -1,5 +1,8 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import type { UserRole } from "@prisma/client";
 import { Archive, Eye, Pencil, Plus, Shield, Trash2 } from "lucide-react";
@@ -96,7 +99,7 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
     <section className="space-y-4">
       <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Messages ciblés DTSC")}</p>
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Messages ciblés DTSC")}</p>
           <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Bannières promotionnelles")}</h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{tr("Gérez les messages courts affichés dans Chatbot, IA Assistant Entreprise, Mes collaborateurs et Annonces.")}</p>
         </div>
@@ -121,14 +124,14 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={banner.status === "ACTIVE" ? "green" : banner.status === "ARCHIVED" ? "red" : "cyan"}>{trStatus(banner.status)}</Badge>
-                <Badge>{banner.priority} {tr("priorité")}</Badge>
-                <Badge>{banner._count?.dismissals || 0} {tr("fermeture(s)")}</Badge>
+                <StatusBadge tone={consoleStatusTone(banner.status)}>{trStatus(banner.status)}</StatusBadge>
+                <StatusBadge>{banner.priority} {tr("priorité")}</StatusBadge>
+                <StatusBadge>{banner._count?.dismissals || 0} {tr("fermeture(s)")}</StatusBadge>
               </div>
               <h3 className="mt-3 break-words text-lg font-black text-dtsc-ink">{banner.title}</h3>
               <p className="mt-1 break-words text-sm leading-6 text-dtsc-muted">{banner.description}</p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {surfaces.map((surface) => <Badge key={surface}>{tr(surfaceLabel(surface))}</Badge>)}
+                {surfaces.map((surface) => <StatusBadge key={surface}>{tr(surfaceLabel(surface))}</StatusBadge>)}
               </div>
               <div className="mt-3 grid gap-2 text-xs font-bold text-dtsc-muted sm:grid-cols-2">
                 <p className="rounded-xl bg-dtsc-page p-2">{tr("Inclus:")} {includeRoles.length ? includeRoles.map(trStatus).join(", ") : tr("Tous les rôles")}</p>
@@ -144,7 +147,7 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
           );
         })}
         {!banners.length && (
-          <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 text-sm text-dtsc-muted">{tr("Aucune bannière promotionnelle configurée.")}</p>
+          <EmptyState compact title={tr("Aucune bannière promotionnelle configurée.")} />
         )}
       </div>
 
@@ -259,10 +262,6 @@ function CheckOption({ name, value, label, defaultChecked, disabled }: { name: s
   );
 }
 
-function Badge({ children, tone = "cyan" }: { children: ReactNode; tone?: "cyan" | "green" | "red" }) {
-  const toneClass = tone === "green" ? "bg-emerald-400/15 text-emerald-700" : tone === "red" ? "bg-red-400/15 text-red-700" : "bg-cyan-400/15 text-cyan-700";
-  return <span className={`inline-flex rounded-full px-2 py-1 text-[0.68rem] font-black uppercase ${toneClass}`}>{children}</span>;
-}
 
 function surfaceLabel(surface: PromotionalBannerSurface) {
   return promotionalBannerSurfaces.find((item) => item.id === surface)?.label || surface;

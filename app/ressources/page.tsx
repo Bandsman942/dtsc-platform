@@ -119,7 +119,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
           <p className="mt-4 max-w-2xl text-base leading-8 text-dtsc-muted sm:text-lg">{copy.intro}</p>
           <div className="mt-6 flex w-full min-w-0 flex-wrap items-center gap-3 rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-4 sm:gap-4">
             <p className="min-w-0 flex-1 text-sm leading-6 text-dtsc-muted">{copy.documentationCallout}</p>
-            <Link href="/documentation" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white hover:opacity-90">
+            <Link href="/documentation" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
               {copy.documentationLink}<ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -155,7 +155,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
         <nav className="mt-6 flex w-full max-w-full gap-2 overflow-x-auto pb-3" data-horizontal-rail aria-label={copy.filterByCategory}>
           <Link href={resourceUrl({ q, order })} aria-current={!category ? "page" : undefined}
             className={!category
-              ? "shrink-0 rounded-full bg-dtsc-blue px-4 py-2 text-sm font-semibold text-white"
+              ? "shrink-0 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
               : "shrink-0 rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
             {copy.all} <span className="ml-1 opacity-70">{totalPublished}</span>
           </Link>
@@ -163,7 +163,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
             <Link key={code} href={resourceUrl({ q, category: code === category ? "" : code, order })}
               aria-current={category === code ? "page" : undefined}
               className={category === code
-                ? "shrink-0 rounded-full bg-dtsc-blue px-4 py-2 text-sm font-semibold text-white"
+                ? "shrink-0 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
                 : "shrink-0 rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
               {copy.categories[code]} <span className="ml-1 opacity-70">{totals.get(code) || 0}</span>
             </Link>
@@ -179,7 +179,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
               defaultValue={q} placeholder={copy.searchPlaceholder}
               className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm text-dtsc-ink outline-offset-2 focus-visible:outline-dtsc-blue" />
             <button type="submit" aria-label={copy.searchLabel}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-blue px-4 text-sm font-semibold text-white hover:opacity-90">
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-action px-4 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
               <Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{copy.search}</span>
             </button>
           </form>

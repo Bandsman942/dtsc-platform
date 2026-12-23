@@ -112,7 +112,7 @@ export function DtscWorkSchedulePanel({
           title={text.weeklyTitle}
           description={text.weeklyDescription}
           count={weekly.length}
-          action={<Button type="button" onClick={() => setWeeklyDraft("new")} className="rounded-xl bg-dtsc-navy text-white"><Plus className="h-4 w-4" />{text.addSlot}</Button>}
+          action={<Button type="button" onClick={() => setWeeklyDraft("new")} className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" />{text.addSlot}</Button>}
         >
           {weekly.length ? (
             <BusinessList ariaLabel={text.weeklyTitle}>

@@ -152,7 +152,7 @@ export function WorkflowPublishReview({ organizationId, definitionId, versionId,
 
           <div className="sticky bottom-0 flex flex-col gap-2 border-t border-dtsc-border bg-dtsc-surface/95 py-3 backdrop-blur sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" disabled={publishing} onClick={() => setOpen(false)}>{en ? "Return to draft" : "Retour au brouillon"}</Button>
-            <Button type="button" disabled={!review.readiness.ready || publishing} onClick={() => void publish()} className="bg-dtsc-blue text-white">{publishing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{en ? "Publish reviewed version" : "Publier la version revue"}</Button>
+            <Button type="button" disabled={!review.readiness.ready || publishing} onClick={() => void publish()} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{publishing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{en ? "Publish reviewed version" : "Publier la version revue"}</Button>
           </div>
         </> : null}
       </div>

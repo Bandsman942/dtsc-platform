@@ -1,5 +1,8 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { StatusBadge } from "@/components/workspace/status-badge";
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Clock3, KeyRound, RefreshCcw, ShieldMinus, UserRoundCheck } from "lucide-react";
@@ -163,11 +166,11 @@ export function DtscIndividualPermissionsPanel() {
     <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-600">
+          <span className="rounded-2xl bg-cyan-400/10 p-3 text-cyan-700 dark:text-cyan-300">
             <KeyRound className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Permissions individuelles DTSC")}</p>
+            <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Permissions individuelles DTSC")}</p>
             <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Accorder un acte précis sans changer le rôle global")}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
               {tr("Chaque dérogation est nominative, limitée au catalogue autorisé, justifiée, révocable et journalisée. Un refus individuel prévaut sur une autorisation du même acte.")}
@@ -209,7 +212,7 @@ export function DtscIndividualPermissionsPanel() {
               <p className="text-sm font-bold text-dtsc-ink">{tr("Catégorie")}</p>
               <div className="mt-2 flex min-w-0 gap-2 overflow-x-auto pb-2" aria-label={tr("Catégories de permissions")}>
                 {categories.map((category) => (
-                  <button key={category} type="button" onClick={() => setSelectedCategory(category)} className={`shrink-0 rounded-xl px-3 py-2 text-xs font-black ${selectedCategory === category ? "bg-cyan-400 text-[#001736]" : "border border-dtsc-border bg-dtsc-surface text-dtsc-muted"}`}>
+                  <button key={category} type="button" onClick={() => setSelectedCategory(category)} className={`inline-flex min-h-11 items-center shrink-0 rounded-xl px-3 py-2 text-xs font-black ${selectedCategory === category ? "bg-cyan-400 text-dtsc-on-accent" : "border border-dtsc-border bg-dtsc-surface text-dtsc-muted"}`}>
                     {category === "ALL" ? tr("Toutes") : tr(category)}
                   </button>
                 ))}
@@ -252,7 +255,7 @@ export function DtscIndividualPermissionsPanel() {
                 <h3 className="font-black text-dtsc-ink">{tr("Permissions actives")}</h3>
                 <p className="mt-1 text-xs text-dtsc-muted">{activeGrants.length} {tr("permission(s) nominative(s) active(s)")}</p>
               </div>
-              <Clock3 className="h-5 w-5 text-cyan-600" />
+              <Clock3 className="h-5 w-5 text-cyan-700 dark:text-cyan-300" />
             </div>
             <div className="mt-4 max-h-[70dvh] min-w-0 space-y-3 overflow-y-auto pr-1">
               {activeGrants.map((grant) => {
@@ -263,8 +266,8 @@ export function DtscIndividualPermissionsPanel() {
                     <div className="flex min-w-0 items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-black ${grant.effect === "DENY" ? "bg-red-500/10 text-red-700" : "bg-emerald-500/10 text-emerald-700"}`}>{trStatus(grant.effect)}</span>
-                          <span className="rounded-full bg-cyan-400/10 px-2.5 py-1 text-xs font-black text-cyan-700">{permission ? tr(permission.category) : trStatus(grant.scopeType)}</span>
+                          <StatusBadge tone={consoleStatusTone(grant.effect)}>{trStatus(grant.effect)}</StatusBadge>
+                          <StatusBadge>{permission ? tr(permission.category) : trStatus(grant.scopeType)}</StatusBadge>
                         </div>
                         <h4 className="mt-3 break-words font-black text-dtsc-ink">{permission ? tr(permission.label) : grant.permissionCode}</h4>
                         <p className="mt-1 break-words text-sm font-bold text-dtsc-muted">{collaborator?.fullName || tr("Collaborateur introuvable")}</p>
@@ -278,7 +281,7 @@ export function DtscIndividualPermissionsPanel() {
                   </article>
                 );
               })}
-              {!activeGrants.length ? <p className="rounded-xl border border-dashed border-dtsc-border p-5 text-center text-sm text-dtsc-muted">{tr("Aucune permission individuelle active.")}</p> : null}
+              {!activeGrants.length ? <EmptyState compact title={tr("Aucune permission individuelle active.")} /> : null}
             </div>
           </div>
         </div>

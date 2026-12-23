@@ -92,6 +92,22 @@ Le scénario Chromium isolé ne reproduit ni la charge de production ni toutes l
 6. Passer le compte en anglais. Parcourir l’accueil, Utilisateurs, Abonnements, Contenus, Accès et Paramètres.
 7. Dans Accès, accorder une permission à un compte de test, vérifier la liste, puis la révoquer avec un motif.
 
+## Composants communs et couleurs · #1322 · v1.44.1
+
+- **États.** Toute pastille passe par `StatusBadge`. `consoleStatusTone` donne la même couleur au même statut sur tous les écrans : un compte inactif n’est plus vert, un abonnement ou un contrat expiré est ambre partout.
+- **Écrans vides.** Les listes sans résultat utilisent `EmptyState`.
+- **Contrôles.** Boutons, champs, listes et filtres mesurent au moins 44 px. Les liens placés dans une phrase suivent le texte.
+- **Couleurs.** Les survols et le focus de la Console s’affichent. Les intitulés cyan atteignent un contraste de 4,5.
+
+### Recette propriétaire #1322
+
+1. En mode clair et déconnecté, ouvrir Ressources et Documentation. Les boutons Consultation, Rechercher et Accéder à l’application sont visibles.
+2. Ouvrir Calendrier et Activités. Les boutons de création sont visibles en clair et en sombre.
+3. Ouvrir la page d’accueil publique. L’assistant et le menu « … » sont séparés et répondent tous les deux.
+4. Dans Administration, passer la souris sur les filtres et les listes : le survol est visible.
+5. Comparer les pastilles dans Utilisateurs, Entreprises, Abonnements, Incidents et Fonctionnalités.
+6. Sur téléphone, parcourir Utilisateurs, Abonnements et Sécurité : aucun bouton trop petit ni débordement.
+
 ## Livraison et retour arrière
 
 Aucune migration, réécriture d’historique, nouvelle dépendance ou variable de production. En cas de régression, annuler le changement applicatif via une PR de retour arrière. Les décisions métier déjà enregistrées restent conservées. Seule la fusion validée dans `main` peut déclencher la production.

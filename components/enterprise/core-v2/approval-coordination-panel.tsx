@@ -134,7 +134,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
     </section>:null}
     {(data.capabilities.canApprove || data.capabilities.canReject || data.capabilities.canRequestCorrection) && !latestVersion ? <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
       <div><h4 className="font-black text-dtsc-ink">{approvalReviewLabel(locale, "prepare")}</h4><p className="mt-1 text-sm text-dtsc-muted">{approvalReviewLabel(locale, "prepareHelp")}</p></div>
-      <Button type="button" disabled={submitting} onClick={() => void act("PREPARE_REVIEW")} className="w-full bg-dtsc-blue text-white sm:w-fit"><FileCheck2 className="h-4 w-4" />{approvalReviewLabel(locale, "prepare")}</Button>
+      <Button type="button" disabled={submitting} onClick={() => void act("PREPARE_REVIEW")} className="w-full bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-fit"><FileCheck2 className="h-4 w-4" />{approvalReviewLabel(locale, "prepare")}</Button>
     </section> : null}
 
     {latestVersion ? <section className="grid gap-3 rounded-2xl border border-dtsc-border p-4">
@@ -155,7 +155,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
       {data.capabilities.canApprove && canFinalDecision ? <Button type="button" disabled={submitting} onClick={() => void act("APPROVE")} className="bg-emerald-600 text-white"><CheckCircle2 className="h-4 w-4" />{enterpriseCoreT(locale, "approval.decision.APPROVE")}</Button> : null}
       {data.capabilities.canRequestCorrection ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REQUEST_CORRECTION")}><RefreshCcw className="h-4 w-4" />{enterpriseCoreT(locale, "approval.action.REQUEST_CORRECTION")}</Button> : null}
       {data.capabilities.canReject && canFinalDecision ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REJECT")} className="text-red-700"><XCircle className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.reject")}</Button> : null}
-      {data.capabilities.canResubmit ? <Button type="button" disabled={submitting} onClick={() => void act("RESUBMIT")} className="bg-dtsc-blue text-white"><Send className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.resubmit.correction")}</Button> : null}
+      {data.capabilities.canResubmit ? <Button type="button" disabled={submitting} onClick={() => void act("RESUBMIT")} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Send className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.resubmit.correction")}</Button> : null}
     </div>
 
     {data.capabilities.canDelegate ? <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><select value={delegateUserId} onChange={(event) => setDelegateUserId(event.target.value)} disabled={submitting} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm"><option value="">{enterpriseCoreT(locale, "approvals.coordination.select.delegate")}</option>{data.delegates.map((delegate) => <option key={delegate.id} value={delegate.id}>{delegate.label}</option>)}</select><Button type="button" variant="outline" disabled={submitting} onClick={() => void act("DELEGATE")}><UserRoundCog className="h-4 w-4" />{enterpriseCoreT(locale, "approval.action.DELEGATE")}</Button></div> : null}

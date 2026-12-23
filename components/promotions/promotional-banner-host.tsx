@@ -40,7 +40,7 @@ export function PromotionalBannerHost({ banners }: { banners: PromotionalBannerF
             <p className="break-words font-mono text-[0.78rem] font-black leading-5 text-white">{currentBanner.title}</p>
             <p className="mt-1 break-words font-mono text-[0.74rem] font-semibold leading-5 text-cyan-50/90">{currentBanner.description}</p>
             {currentBanner.ctaUrl && currentBanner.ctaLabel ? (
-              <a href={currentBanner.ctaUrl} className="mt-2 inline-flex rounded-full bg-cyan-300 px-3 py-1 text-xs font-black text-[#001736] transition hover:bg-white">
+              <a href={currentBanner.ctaUrl} className="mt-2 inline-flex rounded-full bg-cyan-300 px-3 py-1 text-xs font-black text-dtsc-on-accent transition hover:bg-white">
                 {currentBanner.ctaLabel}
               </a>
             ) : null}

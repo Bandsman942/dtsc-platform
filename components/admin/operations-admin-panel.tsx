@@ -1,5 +1,6 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -15,7 +16,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
-import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import type { OperationDataset, OperationField, OperationRecord } from "@/lib/admin-operations-types";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -224,13 +225,13 @@ export function OperationsAdminPanel({
       </div>
       {finance ? <details data-register-finance className="border-b border-dtsc-border pb-2 text-xs"><summary className="min-h-11 cursor-pointer py-3 font-black text-dtsc-blue">{t("financialDetails")}</summary><dl className="grid min-w-0 gap-x-5 gap-y-2 pb-3 sm:grid-cols-2 lg:grid-cols-3">{financialDetails.map(([label, value]) => <div key={label} className="min-w-0 border-b border-dtsc-border/50 py-2"><dt className="text-dtsc-muted">{label}</dt><dd className="break-words font-black tabular-nums text-dtsc-ink">{value}</dd></div>)}</dl></details> : null}
       <ol className="flex max-w-full gap-1 overflow-x-auto py-2 [scrollbar-width:none]" aria-label={`${t("recommendedFlow")} ${title}`}>
-        {playbook.map((step, index) => <li key={step} className="shrink-0 border-r border-dtsc-border px-2 text-[0.7rem] font-bold text-dtsc-muted last:border-0"><span className="mr-1 text-cyan-600">{index + 1}.</span>{step}</li>)}
+        {playbook.map((step, index) => <li key={step} className="shrink-0 border-r border-dtsc-border px-2 text-[0.7rem] font-bold text-dtsc-muted last:border-0"><span className="mr-1 text-cyan-700 dark:text-cyan-300">{index + 1}.</span>{step}</li>)}
       </ol>
       <ListControls query={datasetList.query} onQueryChange={datasetList.setQuery} page={datasetList.page} pageCount={datasetList.pageCount} totalCount={datasetList.totalCount} filteredCount={datasetList.filteredCount} onPageChange={datasetList.setPage} placeholder={t("searchRegister")} />
       <div className="divide-y divide-dtsc-border border-y border-dtsc-border" aria-label={`${t("registers")} ${title}`}>
         {datasetList.paginatedItems.map((dataset) => <button type="button" key={dataset.id} onClick={() => setActiveDatasetId(dataset.id)} className="flex min-h-14 w-full min-w-0 items-center gap-3 px-2 py-2 text-left hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-dtsc-ink">{dataset.label}</span><span className="block truncate text-xs text-dtsc-muted">{dataset.description}</span></span><span data-register-count={dataset.id} className="shrink-0 text-xs font-black tabular-nums text-dtsc-muted">{totals.registers[dataset.id]?.total ?? "—"}</span><ArrowUpRight className="h-4 w-4 shrink-0 text-dtsc-blue" /></button>)}
       </div>
-      {!datasetList.paginatedItems.length ? <p className="py-4 text-sm text-dtsc-muted">{t("noRegister")}</p> : null}
+      {!datasetList.paginatedItems.length ? <EmptyState compact title={t("noRegister")} /> : null}
       {datasets.map((dataset) => (
         <InternalFullScreenSurface key={dataset.id} open={activeDataset?.id === dataset.id} title={dataset.label} subtitle={dataset.description} onClose={closeDataset} level={2}>
           <DatasetSection dataset={dataset} canEdit={canEdit} onCreate={createRecord} onUpdate={updateRecord} onRemove={removeRecord} dateStart={dateStart} dateEnd={dateEnd} setDateStart={setDateStart} setDateEnd={setDateEnd} hasDateFilter={hasDateFilter} revision={registerRevision[dataset.id] || 0} />
@@ -238,14 +239,6 @@ export function OperationsAdminPanel({
       ))}
     </ModuleWorkspace>
   );
-}
-
-function statusTone(status: string): StatusBadgeTone {
-  if (/REJECTED|BLOCKED|LATE|OVERDUE|CRITICAL|EXPIRED|OUT_OF_STOCK|CANCELED|CANCELLED/i.test(status)) return "danger";
-  if (/WAITING|PENDING|SUBMITTED|OPEN|LOW_STOCK|TO_CORRECT/i.test(status)) return "warning";
-  if (/VALIDATED|APPROVED|PAID|COMPLETED|RESOLVED|DELIVERED|RECEIVED|SIGNED|DONE|ACTIVE/i.test(status)) return "success";
-  if (/IN_PROGRESS|PROCESSING|REVIEW/i.test(status)) return "info";
-  return "neutral";
 }
 
 function DatasetSection({
@@ -337,16 +330,16 @@ function DatasetSection({
     <section id={`operations-${dataset.id}`} data-dtsc-register-fullscreen className="min-w-0 space-y-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-dtsc-border pb-2">
         <p className="text-xs font-bold text-dtsc-muted" aria-live="polite">{isLoading ? locale === "en" ? "Loading results…" : "Chargement des résultats…" : `${filteredCount} ${t("result")} · ${allCount} ${t("inPeriod")}`}</p>
-        {canEdit ? <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
+        {canEdit ? <Button type="button" onClick={() => setCreateOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" /> {t("new")}</Button> : null}
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-2" aria-label={`${t("from")} ${dataset.label}`}>
-        <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("from")}<Input type="date" value={dateStart} onChange={(event) => updateDateStart(event.target.value)} className="h-10 min-w-0 rounded-lg bg-dtsc-surface" /></label>
-        <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("to")}<Input type="date" value={dateEnd} onChange={(event) => updateDateEnd(event.target.value)} className="h-10 min-w-0 rounded-lg bg-dtsc-surface" /></label>
-        {hasDateFilter ? <Button type="button" size="sm" variant="outline" onClick={() => { setPage(1); setDateStart(""); setDateEnd(""); }} className="h-10 rounded-lg border-dtsc-border">{t("clearDates")}</Button> : null}
+        <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("from")}<Input type="date" value={dateStart} onChange={(event) => updateDateStart(event.target.value)} className="h-11 min-w-0 rounded-lg bg-dtsc-surface" /></label>
+        <label className="grid min-w-0 flex-1 gap-1 text-[0.7rem] font-black text-dtsc-muted sm:max-w-48">{t("to")}<Input type="date" value={dateEnd} onChange={(event) => updateDateEnd(event.target.value)} className="h-11 min-w-0 rounded-lg bg-dtsc-surface" /></label>
+        {hasDateFilter ? <Button type="button" variant="outline" onClick={() => { setPage(1); setDateStart(""); setDateEnd(""); }} className="h-11 rounded-lg border-dtsc-border">{t("clearDates")}</Button> : null}
       </div>
       <nav aria-label={`${t("filterStatus")} ${dataset.label}`} className="flex min-w-0 gap-1.5 overflow-x-auto py-1 [scrollbar-width:thin]">
-        <button type="button" aria-pressed={status === "ALL"} onClick={() => { updateStatus("ALL"); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === "ALL" ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{t("all")} · {allCount}</button>
-        {statuses.map((item) => <button key={item} type="button" aria-pressed={status === item} onClick={() => { updateStatus(item); }} className={`min-h-10 shrink-0 rounded-full border px-3 text-xs font-bold ${status === item ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{translateInternalAdminStatus(locale, item)} · {result?.statusCounts[item] || 0}</button>)}
+        <button type="button" aria-pressed={status === "ALL"} onClick={() => { updateStatus("ALL"); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === "ALL" ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{t("all")} · {allCount}</button>
+        {statuses.map((item) => <button key={item} type="button" aria-pressed={status === item} onClick={() => { updateStatus(item); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === item ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{translateInternalAdminStatus(locale, item)} · {result?.statusCounts[item] || 0}</button>)}
       </nav>
       <ListControls
         query={query}
@@ -359,7 +352,7 @@ function DatasetSection({
         onPageChange={setPage}
       />
 
-      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-600">{loadError} <button type="button" className="ml-2 underline" onClick={() => setRetry((current) => current + 1)}>{tr("Réessayer")}</button></p> : null}
+      {loadError ? <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-red-600">{loadError} <button type="button" className="inline-flex min-h-11 items-center ml-2 underline" onClick={() => setRetry((current) => current + 1)}>{tr("Réessayer")}</button></p> : null}
       {isLoading ? <p className="py-4 text-sm text-dtsc-muted" role="status">{tr("Chargement des données serveur…")}</p> : records.length ? (
         <BusinessList ariaLabel={dataset.label}>
           {records.map((record) => (
@@ -412,7 +405,7 @@ function RecordRow({
     <>
       <BusinessListItem
         title={record.title}
-        status={<StatusBadge tone={statusTone(record.status)}>{translateInternalAdminStatus(locale, record.status)}</StatusBadge>}
+        status={<StatusBadge tone={consoleStatusTone(record.status)}>{translateInternalAdminStatus(locale, record.status)}</StatusBadge>}
         meta={meta || undefined}
         onOpen={() => setDetailOpen(true)}
         openLabel={`${t("openDetails")} ${record.title}`}
@@ -444,7 +437,7 @@ function RecordRow({
       >
         <div data-dtsc-record-detail className="min-w-0 space-y-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-dtsc-border pb-3 text-xs text-dtsc-muted">
-            <StatusBadge tone={statusTone(record.status)}>{translateInternalAdminStatus(locale, record.status)}</StatusBadge>
+            <StatusBadge tone={consoleStatusTone(record.status)}>{translateInternalAdminStatus(locale, record.status)}</StatusBadge>
             <span>{t("createdOn")} {Number.isNaN(Date.parse(record.createdAt)) ? "—" : new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(record.createdAt))}</span>
             {record.amount != null ? <span className="font-black text-dtsc-ink">{record.amount.toFixed(2)} {record.currency || "USD"}</span> : null}
           </div>
@@ -460,7 +453,7 @@ function RecordRow({
           {checklistType ? <OperationalChecklistPanel objectType={checklistType} objectId={record.id} title={t("tasksProgress")} /> : null}
           <div data-responsive-actions className="flex flex-wrap gap-2 border-t border-dtsc-border pt-3">
             {canEdit ? <Button type="button" onClick={() => setEditOpen(true)} className="rounded-lg bg-dtsc-action text-dtsc-action-text"><Save className="h-4 w-4" /> {t("edit")}</Button> : null}
-            {attachmentHref ? <a href={attachmentHref} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue"><Download className="h-4 w-4" /> {t("download")}</a> : null}
+            {attachmentHref ? <a href={attachmentHref} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-dtsc-border px-3 text-xs font-black text-dtsc-blue"><Download className="h-4 w-4" /> {t("download")}</a> : null}
             {canEdit ? <Button type="button" variant="outline" onClick={() => setConfirmDelete(true)} className="rounded-lg border-red-400/50 text-red-600"><Trash2 className="h-4 w-4" /> {t("delete")}</Button> : null}
           </div>
         </div>
@@ -681,7 +674,7 @@ function FieldInput({
         {selectedFile && (
           <div className="flex min-w-0 items-center justify-between gap-3 border-y border-dtsc-border px-1 py-2">
             <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{selectedFile.name}</span><span className="shrink-0 text-xs text-dtsc-muted">{formatFileSize(selectedFile.size)}</span></span>
-            <Button type="button" size="icon" variant="ghost" onClick={() => { setSelectedFile(null); setFileError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-8 w-8 rounded-xl text-dtsc-muted hover:text-red-500" aria-label={`${t("removeFile")} ${selectedFile.name}`}><X className="h-4 w-4" /></Button>
+            <Button type="button" size="icon" variant="ghost" onClick={() => { setSelectedFile(null); setFileError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-11 w-11 rounded-xl text-dtsc-muted hover:text-red-500" aria-label={`${t("removeFile")} ${selectedFile.name}`}><X className="h-4 w-4" /></Button>
           </div>
         )}
         {fileError && <span className="text-xs font-bold text-red-500">{fileError}</span>}
@@ -758,8 +751,8 @@ function FileAttachmentPreview({ href, label, compact = false }: { href: string;
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-dtsc-ink"><FileText className="h-4 w-4 shrink-0 text-cyan-500" /><span className="truncate">{label}</span></span>
         <div className="flex flex-wrap gap-2">
-          {(canPreviewImage || canPreviewPdf) && <Button type="button" size="sm" variant="outline" onClick={() => setPreviewOpen(true)} className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue"><Eye className="h-4 w-4" />{t("preview")}</Button>}
-          <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-3 py-2 text-xs font-black text-dtsc-action-text"><Download className="h-4 w-4" />{t("download")}</a>
+          {(canPreviewImage || canPreviewPdf) && <Button type="button" variant="outline" onClick={() => setPreviewOpen(true)} className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue"><Eye className="h-4 w-4" />{t("preview")}</Button>}
+          <a href={href} target="_blank" rel="noreferrer" className="min-h-11 items-center inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-3 py-2 text-xs font-black text-dtsc-action-text"><Download className="h-4 w-4" />{t("download")}</a>
         </div>
       </div>
       <Dialog open={previewOpen} title={tr("Aperçu: {0}", [label])} onClose={() => setPreviewOpen(false)} className="max-w-5xl">

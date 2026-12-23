@@ -171,7 +171,7 @@ export function CreateUserForm() {
               name="role"
               required
               onChange={() => clearFieldError("role")}
-              className="h-10 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink"
+              className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink"
             >
               <option value="CLIENT">{t("roleClient")}</option>
               <option value="SUPPORT">{t("roleSupport")}</option>

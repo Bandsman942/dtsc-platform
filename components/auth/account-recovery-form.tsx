@@ -54,7 +54,7 @@ export function ForgotPasswordForm() {
       </label>
       <p id="forgot-email-help" className="text-xs leading-5 text-dtsc-muted">Utilisez l’adresse associée à votre compte DTSC.</p>
       {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-blue text-white hover:bg-[var(--dtsc-brand-secondary-hover)]">
+      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
         {pending ? "Traitement…" : "Envoyer le lien sécurisé"}<ArrowRight className="h-4 w-4" />
       </Button>
       <Link href={getSignInUrl()} className="inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
@@ -124,7 +124,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       </label>
       <p className="text-xs leading-5 text-dtsc-muted">12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.</p>
       {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-blue text-white hover:bg-[var(--dtsc-brand-secondary-hover)]">
+      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
         {pending ? "Sécurisation…" : "Enregistrer le nouveau mot de passe"}<ArrowRight className="h-4 w-4" />
       </Button>
     </form>

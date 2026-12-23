@@ -489,7 +489,7 @@ export function EnterpriseSalesOperationsWorkspace({
         title={t("sales.title")}
         description={`${locale === "en" ? definition.descriptionEn : definition.descriptionFr} ${t("sales.descriptionSuffix")}`}
         count={t("sales.count", { quotes: quotes.pagination.total, orders: orders.pagination.total })}
-        primaryAction={quotes.canWrite ? <Button onClick={openCreate} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{t("sales.newQuote")}</Button> : undefined}
+        primaryAction={quotes.canWrite ? <Button onClick={openCreate} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" />{t("sales.newQuote")}</Button> : undefined}
       />
       <ModuleMetrics label={t("sales.metrics")} className="lg:[&>div]:grid-cols-5">
         <ModuleMetric icon={<FilePenLine className="h-4 w-4 text-slate-500" />} className="border-l-slate-400" label={t("sales.metricDraftQuotes")} value={quotes.loading || quotes.error ? "—" : quotes.metrics.draft ?? 0} />

@@ -211,7 +211,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                     <Link
                       href="/contact"
                       onClick={() => setOpen(false)}
-                      className="rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-[#001736] transition-colors hover:bg-cyan-200"
+                      className="rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-dtsc-on-accent transition-colors hover:bg-cyan-200"
                     >
                       Demander une consultation
                     </Link>
@@ -291,7 +291,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
           <Download className="h-4 w-4" aria-hidden="true" />
           {locale === "en" ? "Install" : "Installer"}
         </Link>
-        <Link href="/contact" className="rounded-lg bg-dtsc-blue px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--dtsc-brand-secondary-hover)]">
+        <Link href="/contact" className="rounded-lg bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover">
           Consultation
         </Link>
       </div>

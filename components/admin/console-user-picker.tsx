@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState, type ReactNode } from "react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { ListControls } from "@/components/ui/list-controls";
@@ -30,7 +31,7 @@ export function ConsoleUserPicker({ name, initialId = "", onChange, exclude, dis
   return <div className="min-w-0">
     <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount}
       totalCount={list.filteredCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder={en ? "Name or email" : "Nom ou adresse e-mail"} />
-    {list.state === "error" && <button type="button" onClick={list.retry}>{en ? "Try again" : "Réessayer"}</button>}
+    {list.state === "error" && <Button type="button" variant="outline" onClick={list.retry}>{en ? "Try again" : "Réessayer"}</Button>}
     {children ? children(options.map(user => ({ id: user.id, label: user.name + " · " + user.email })), choose) : (
     <select name={name} aria-label={en ? "User" : "Utilisateur"} value={selected?.id ?? ""} disabled={disabled}
       className="h-11 w-full min-w-0 truncate rounded-lg border border-dtsc-border bg-dtsc-page px-2 text-sm"

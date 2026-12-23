@@ -49,7 +49,7 @@ export function ConversationComposer({
           onChange={(event) => onChange(event.target.value)}
           placeholder={placeholder}
           rows={1}
-          className="max-h-36 min-h-11 min-w-0 flex-1 resize-none overflow-y-hidden break-words bg-transparent px-3 py-2.5 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted/75 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="max-h-36 min-h-11 min-w-0 flex-1 resize-none overflow-y-hidden break-words bg-transparent px-3 py-2.5 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           disabled={disabled}
           aria-label={placeholder}
         />

@@ -102,11 +102,11 @@ export function ProductNavigationMenu({
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((current) => !current)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-2xl border border-dtsc-primary/15 bg-white/90 px-3 py-3 text-left shadow-sm transition hover:border-dtsc-primary/35 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:hover:border-dtsc-accent/50",
+          "flex w-full items-center gap-3 rounded-2xl border border-dtsc-blue/15 bg-white/90 px-3 py-3 text-left shadow-sm transition hover:border-dtsc-blue/35 hover:bg-white dark:border-slate-700 dark:bg-slate-900 dark:hover:border-dtsc-blue/50",
           compact && "px-2 py-2"
         )}
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-dtsc-primary/10 text-dtsc-primary dark:bg-dtsc-accent/15 dark:text-dtsc-accent">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-dtsc-blue/10 text-dtsc-blue dark:bg-dtsc-blue/15 dark:text-dtsc-blue">
           <ActiveIcon className="size-4" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
@@ -142,8 +142,8 @@ export function ProductNavigationMenu({
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className={cn(
-                  "flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-dtsc-ink transition hover:bg-dtsc-primary/10 dark:text-slate-100 dark:hover:bg-slate-800",
-                  isActive && "bg-dtsc-primary/10 text-dtsc-primary dark:bg-dtsc-accent/15 dark:text-dtsc-accent"
+                  "flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-dtsc-ink transition hover:bg-dtsc-blue/10 dark:text-slate-100 dark:hover:bg-slate-800",
+                  isActive && "bg-dtsc-blue/10 text-dtsc-blue dark:bg-dtsc-blue/15 dark:text-dtsc-blue"
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />

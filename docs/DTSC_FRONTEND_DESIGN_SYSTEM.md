@@ -10,6 +10,8 @@ Les tokens sont définis dans `app/design-system.css`. Les composants doivent ut
 
 Une action principale utilise `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text`. Ces trois tokens changent ensemble avec le thème : contraste d’au moins 3 avec la surface et 4,5 avec le texte.
 
+Chaque couleur est déclarée une seule fois dans `@theme inline` de `app/globals.css`, sous la forme `--color-dtsc-*`. Tailwind produit alors ses formes de survol, de focus, de transparence et de largeur d’écran. Une classe écrite à la main dans la feuille de styles n’en produit aucune, sans erreur visible. `bg-dtsc-blue` sert aux barres et aux repères, jamais de fond à un texte blanc. Un texte posé sur un accent cyan, émeraude ou ambre vif utilise `text-dtsc-on-accent`.
+
 Les accents produits restent légers : Public bleu, Account cyan, App bleu, Console indigo, Support vert. La marque mère conserve DTSC Navy, DTSC Blue et DTSC Cyan.
 
 ## Hiérarchie des modules RH

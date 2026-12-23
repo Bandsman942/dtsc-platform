@@ -55,7 +55,7 @@ export default function OfflinePage() {
             Certaines fonctionnalités de DTSC Platform nécessitent une connexion Internet. Les contenus ci-dessous restent disponibles pour garder les informations DTSC essentielles à portée de main.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Link href="/" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-dtsc-navy px-4 py-3 text-sm font-black text-white transition hover:bg-dtsc-blue">
+            <Link href="/" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-dtsc-action px-4 py-3 text-sm font-black text-dtsc-action-text transition hover:bg-dtsc-action-hover">
               <RefreshCw className="h-4 w-4" />
               Réessayer
             </Link>
@@ -114,7 +114,7 @@ export default function OfflinePage() {
               </p>
               <p className="mt-1 text-xs font-bold text-dtsc-blue">Dernière mise à jour du cache: 02/06/2026</p>
             </div>
-            <Link href="/" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-dtsc-navy px-5 py-3 text-sm font-black text-white transition hover:bg-dtsc-blue">
+            <Link href="/" className="inline-flex items-center justify-center gap-2 rounded-2xl bg-dtsc-action px-5 py-3 text-sm font-black text-dtsc-action-text transition hover:bg-dtsc-action-hover">
               Réouvrir DTSC
               <ArrowRight className="h-4 w-4" />
             </Link>

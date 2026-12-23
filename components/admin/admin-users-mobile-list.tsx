@@ -1,5 +1,6 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
 import { useState } from "react";
 import { InternalFullScreenSurface } from "@/components/admin/internal-full-screen-surface";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
@@ -26,7 +27,7 @@ export function AdminUsersMobileList({ users, canManage, formatDate }: { users: 
             key={user.id}
             title={user.name}
             meta={`${user.email} · ${trStatus(user.role)}`}
-            status={<StatusBadge tone={user.status === "ACTIVE" ? "success" : user.status === "SUSPENDED" ? "danger" : "warning"}>{trStatus(user.status)}</StatusBadge>}
+            status={<StatusBadge tone={consoleStatusTone(user.status)}>{trStatus(user.status)}</StatusBadge>}
             onOpen={() => setSelectedId(user.id)}
             openLabel={tr("Ouvrir le compte {0}", [user.name])}
           />

@@ -136,12 +136,12 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
       <header className="border-b border-dtsc-border bg-dtsc-surface">
         <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link href={link({ lang })} className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-blue" aria-label={t.home}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-blue text-white"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
             <span className="min-w-0 break-words text-base tracking-tight sm:text-lg">{t.label}</span>
           </Link>
           <nav aria-label={t.label} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
             <Link href={getPublicBaseUrl() || "https://dtsc-platform.com"} className="min-h-11 rounded-xl px-3 py-3 text-dtsc-muted hover:text-dtsc-blue">{t.website}</Link>
-            <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className="min-h-11 rounded-xl bg-dtsc-blue px-4 py-3 font-semibold text-white hover:opacity-90">{t.app}</Link>
+            <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className="min-h-11 rounded-xl bg-dtsc-action px-4 py-3 font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">{t.app}</Link>
             <Link href={link({ lang: lang === "fr" ? "en" : "fr", ...(article ? { guide: article.slug } : { audience, q }) })} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-3 font-semibold text-dtsc-ink" lang={lang === "fr" ? "en" : "fr"} aria-label={t.language}>
               {lang === "fr" ? "EN" : "FR"}
             </Link>
@@ -169,7 +169,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
               <ol className="mt-4 space-y-4">
                 {article[lang].steps.map((step, index) => (
                   <li key={index} className="flex min-w-0 items-start gap-4 rounded-xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-7">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-dtsc-blue font-bold text-white">{index + 1}</span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover font-bold text-dtsc-action-text">{index + 1}</span>
                     <span className="min-w-0 break-words">{step}</span>
                   </li>
                 ))}
@@ -180,9 +180,9 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
               </aside>
               <div className="mt-8 flex flex-wrap gap-3" data-responsive-actions>
                 {article.audience === "users" ? (
-                  <Link href={getAppBaseUrl() + (article.group === "erp" ? "/help/enterprise" : "/help/standard")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white hover:opacity-90">{t.openHelp}<ExternalLink className="h-4 w-4" aria-hidden="true" /></Link>
+                  <Link href={getAppBaseUrl() + (article.group === "erp" ? "/help/enterprise" : "/help/standard")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">{t.openHelp}<ExternalLink className="h-4 w-4" aria-hidden="true" /></Link>
                 ) : (
-                  <Link href={link({ lang, guide: "api-feuille-de-route" })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white">{t.developers}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                  <Link href={link({ lang, guide: "api-feuille-de-route" })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text">{t.developers}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
                 )}
                 <Link href={getSupportBaseUrl() + "/support"} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold">{t.support}</Link>
               </div>
@@ -196,7 +196,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
                 ["users", t.users, BookOpen],
                 ["developers", t.developers, Code2],
               ] as const).map(([value, label, Icon]) => (
-                <Link key={value} href={link({ lang, audience: value, q })} aria-current={audience === value ? "page" : undefined} className={audience === value ? "inline-flex min-h-11 items-center gap-2 rounded-full bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white" : "inline-flex min-h-11 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-surface px-4 py-3 text-sm font-semibold hover:bg-dtsc-soft"}>
+                <Link key={value} href={link({ lang, audience: value, q })} aria-current={audience === value ? "page" : undefined} className={audience === value ? "inline-flex min-h-11 items-center gap-2 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text" : "inline-flex min-h-11 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-surface px-4 py-3 text-sm font-semibold hover:bg-dtsc-soft"}>
                   <Icon className="h-4 w-4" aria-hidden="true" />{label}
                 </Link>
               ))}
@@ -206,7 +206,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
               {audience !== "all" ? <input type="hidden" name="audience" value={audience} /> : null}
               <label htmlFor="documentation-search" className="sr-only">{t.searchLabel}</label>
               <input id="documentation-search" type="search" name="q" defaultValue={q} maxLength={80} placeholder={t.searchPlaceholder} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm focus-visible:outline-2 focus-visible:outline-dtsc-blue" />
-              <button type="submit" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-blue px-4 py-3 text-sm font-semibold text-white"><Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t.search}</span></button>
+              <button type="submit" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text"><Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t.search}</span></button>
             </form>
 
             <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">

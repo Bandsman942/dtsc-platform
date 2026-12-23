@@ -1,12 +1,14 @@
 "use client";
 
+import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Building2, CreditCard, Edit3, Layers3, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { RetailSectorPacksPanel } from "@/components/admin/retail-sector-packs-panel";
-import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -387,7 +389,7 @@ export function ClientOrganizationsPanel({
                         setSelectedBusinessSubtypeCode("");
                         setBusinessSubtypeOptions([]);
                       }}
-                      className={`flex w-full min-w-0 items-start gap-3 rounded-xl px-3 py-2 text-left transition ${active ? "bg-cyan-400/18 text-cyan-600" : "text-dtsc-ink hover:bg-dtsc-soft"}`}
+                      className={`flex w-full min-w-0 items-start gap-3 rounded-xl px-3 py-2 text-left transition ${active ? "bg-cyan-400/18 text-cyan-700 dark:text-cyan-300" : "text-dtsc-ink hover:bg-dtsc-soft"}`}
                     >
                       <span className="mt-0.5 h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: sector.color || "#22d3ee" }} />
                       <span className="min-w-0">
@@ -480,7 +482,7 @@ export function ClientOrganizationsPanel({
           <div className="min-w-0 max-w-full rounded-2xl border border-cyan-300/30 bg-cyan-400/10 p-4 xl:col-span-3">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-600">{tr("Aperçu du modèle sectoriel")}</p>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Aperçu du modèle sectoriel")}</p>
                 <h3 className="mt-1 break-words text-lg font-black text-dtsc-ink">
                   {locale === "en" ? templatePreview.sector.labelEn : templatePreview.sector.labelFr}
                   {templatePreview.businessSubtype ? ` · ${locale === "en" ? templatePreview.businessSubtype.labelEn : templatePreview.businessSubtype.labelFr}` : ""}
@@ -523,10 +525,10 @@ export function ClientOrganizationsPanel({
             <article key={organization.id} className="dtsc-glass-list-item min-w-0 max-w-full rounded-2xl p-4">
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <StatusBadge tone={organizationTone(organization.status)}>{trStatus(organization.status)}</StatusBadge>
+                  <StatusBadge tone={consoleStatusTone(organization.status)}>{trStatus(organization.status)}</StatusBadge>
                   <h3 className="mt-1 break-words text-xl font-black text-dtsc-ink">{organization.name}</h3>
                   <p className="mt-1 break-words text-sm text-dtsc-muted">{[organization.industry, organization.city, organization.country].filter(Boolean).join(" · ") || tr("Informations générales à compléter.")}</p>
-                  <p className="mt-2 break-words text-xs font-bold text-cyan-600">{tr("Secteur:")} {(locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry || tr("Non défini")}</p>
+                  <p className="mt-2 break-words text-xs font-bold text-cyan-700 dark:text-cyan-300">{tr("Secteur:")} {(locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry || tr("Non défini")}</p>
                   <p className="mt-2 break-words text-xs font-bold text-dtsc-muted">{t("currentAdmin")}: {adminMembers.map((member) => member.user.name).join(", ") || t("noActiveAdmin")}</p>
                   {pendingAdminMembers.length > 0 ? (
                     <p className="mt-1 break-words text-xs font-bold text-amber-600 dark:text-amber-300">
@@ -552,7 +554,7 @@ export function ClientOrganizationsPanel({
             </article>
           );
         })}
-        {!organizations.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-muted">{tr("Aucune entreprise cliente trouvée.")}</p>}
+        {!organizations.length && <EmptyState compact title={tr("Aucune entreprise cliente trouvée.")} />}
       </div>
       <Dialog open={Boolean(transition)} title={transition?.organization.name || ""} onClose={() => setTransition(null)}>
         <form className="space-y-4" onSubmit={async event => {
@@ -614,10 +616,6 @@ export function ClientOrganizationsPanel({
       </Dialog>
     </section>
   );
-}
-
-function organizationTone(status: string): StatusBadgeTone {
-  return status === "ACTIVE" ? "success" : status === "SUSPENDED" ? "danger" : status === "PENDING" ? "warning" : "neutral";
 }
 
 function formatDateInput(value: string | null | undefined) {
@@ -739,7 +737,7 @@ function OrganizationEditDialog({
                   type="button"
                   onClick={() => void handleAdminInvitation()}
                   disabled={adminReason.trim().length < 3 || isInvitingAdmin}
-                  className="w-full rounded-xl bg-cyan-600 text-white hover:bg-cyan-700 sm:w-auto"
+                  className="w-full rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-auto"
                 >
                   {isInvitingAdmin ? t("sendingInvitation") : t("sendInvitation")}
                 </Button>
@@ -819,7 +817,7 @@ function PreviewColumn({ title, items, moreCount }: { title: string; items: stri
             {item}
           </span>
         ))}
-        {moreCount > 0 && <span className="rounded-full bg-cyan-400/14 px-2 py-1 text-[0.68rem] font-black text-cyan-600">+{moreCount}</span>}
+        {moreCount > 0 && <StatusBadge tone="info">+{moreCount}</StatusBadge>}
       </div>
     </div>
   );

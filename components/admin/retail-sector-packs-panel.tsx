@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useCallback, useEffect, useState } from "react";
 import { Building2, CheckCircle2, Clock3, CreditCard, Layers3, LoaderCircle, LockKeyhole, RadioTower, ShieldCheck, SmartphoneNfc } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -111,7 +112,7 @@ export function RetailSectorPacksPanel({
           <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-cyan-400/20 bg-cyan-500/10 text-cyan-500"><Building2 size={22} aria-hidden="true" /></span>
             <div className="min-w-0">
-              <p className="text-xs font-black uppercase tracking-wider text-cyan-600 dark:text-cyan-300">RETAIL CORE</p>
+              <p className="text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300">RETAIL CORE</p>
               <p className="text-sm font-semibold text-dtsc-ink">{en ? "General retail · point of sale, inventory and daily close" : "Commerce général · point de vente, stock et clôture"}</p>
             </div>
           </div>
@@ -150,17 +151,17 @@ export function RetailSectorPacksPanel({
                   <article key={pack.moduleCode} data-retail-extension={pack.moduleCode}
                     className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm transition hover:border-cyan-500/50">
                     <div className="flex min-w-0 items-start gap-3">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"><Icon size={20}/></span>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Icon size={20}/></span>
                       <div className="min-w-0 flex-1">
                         <h3 className="break-words text-sm font-black text-dtsc-ink">{en ? pack.labelEn : pack.labelFr}</h3>
                         <p className="mt-1 text-xs leading-5 text-dtsc-muted">{en ? pack.descriptionEn : pack.descriptionFr}</p>
                       </div>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-                      <span className={pack.configured ? "rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-600" : "rounded-full bg-dtsc-soft px-2 py-1 text-dtsc-muted"}>
+                      <StatusBadge tone={pack.configured ? "success" : "neutral"}>
                         {pack.configured ? (en ? "Enabled" : "Activé") : (en ? "Disabled" : "Désactivé")}
-                      </span>
-                      <span className="rounded-full bg-dtsc-soft px-2 py-1 text-dtsc-muted">{en ? "Minimum plan" : "Plan minimum"} · {pack.minimumPlan}</span>
+                      </StatusBadge>
+                      <StatusBadge>{en ? "Minimum plan" : "Plan minimum"} · {pack.minimumPlan}</StatusBadge>
                     </div>
                     {pack.reason ? <p className="mt-3 text-xs font-semibold text-amber-700 dark:text-amber-300">{pack.reason}</p> : null}
                     <Button type="button" className="mt-4 min-h-11 w-full"
@@ -182,7 +183,7 @@ export function RetailSectorPacksPanel({
                   <div key={item.code} className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3">
                     <p className="break-words text-xs font-black text-dtsc-ink">{en ? item.labelEn : item.labelFr}</p>
                     <p className="mt-1 line-clamp-3 text-xs text-dtsc-muted">{en ? item.descriptionEn : item.descriptionFr}</p>
-                    <span className="mt-2 inline-flex rounded-full bg-dtsc-soft px-2 py-0.5 text-[10px] font-black text-dtsc-muted">{en ? "Planned" : "Prévu"}</span>
+                    <StatusBadge>{en ? "Planned" : "Prévu"}</StatusBadge>
                   </div>
                 ))}
               </div>

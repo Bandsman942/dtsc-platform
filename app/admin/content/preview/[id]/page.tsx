@@ -23,7 +23,7 @@ export default async function PublicationPreviewPage({ params }: { params: Promi
   return (
     <AppShell user={user}>
       <article className="mx-auto w-full max-w-4xl space-y-5 rounded-3xl border border-dtsc-border bg-dtsc-surface p-5 sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-black uppercase tracking-[0.14em] text-cyan-600">Prévisualisation protégée · {publication.locale}</p><h1 className="mt-2 text-3xl font-black text-dtsc-ink">{publication.title}</h1></div><Link href="/admin/content" className="rounded-xl border border-dtsc-border px-4 py-2 text-sm font-black">Retour au contenu</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">Prévisualisation protégée · {publication.locale}</p><h1 className="mt-2 text-3xl font-black text-dtsc-ink">{publication.title}</h1></div><Link href="/admin/content" className="rounded-xl border border-dtsc-border px-4 py-2 text-sm font-black">Retour au contenu</Link></div>
         <p className="text-lg leading-8 text-dtsc-muted">{publication.excerpt}</p>
         <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm font-bold text-dtsc-muted">{publication.status} · {publication.author?.name || publication.author?.email || "DTSC"} · /{publication.slug}</div>
         <div className="prose max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(publication.content) }} />

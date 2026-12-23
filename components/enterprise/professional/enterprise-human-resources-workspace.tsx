@@ -486,7 +486,7 @@ export function EnterpriseHumanResourcesWorkspace({ organizationId, organization
         title={locale === "en" ? "Contracts & organization" : "Contrats & organisation"}
         description={locale === "en" ? "Official positions, controlled assignments, contract versions and independent approval." : "Postes officiels, affectations contrôlées, versions contractuelles et validation indépendante."}
         count={`${collection.pagination.total}`}
-        primaryAction={collection.canManage && tab === "CONTRACTS" ? <Button onClick={openCreate} className="bg-dtsc-blue text-white"><Plus className="h-4 w-4" />{locale === "en" ? "New contract" : "Nouveau contrat"}</Button> : undefined}
+        primaryAction={collection.canManage && tab === "CONTRACTS" ? <Button onClick={openCreate} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" />{locale === "en" ? "New contract" : "Nouveau contrat"}</Button> : undefined}
       />
       <ModuleMetrics label="RH">
         <ErpDesign2Metric tone="sky" label={locale === "en" ? "Active contracts" : "Contrats actifs"} value={collection.metrics.active || 0} />

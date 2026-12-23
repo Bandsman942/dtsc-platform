@@ -614,7 +614,7 @@ export function CollaboratorsWorkspace({
                 <>
                   {activeCall ? (
                     <div className="hidden items-center gap-2 sm:flex">
-                      <Button type="button" onClick={() => joinGroupCall(activeCall)} disabled={callJoining} className="rounded-full bg-cyan-500 text-[#001736] hover:bg-cyan-300"><PhoneCall className="h-4 w-4" />Rejoindre</Button>
+                      <Button type="button" onClick={() => joinGroupCall(activeCall)} disabled={callJoining} className="rounded-full bg-cyan-500 text-dtsc-on-accent hover:bg-cyan-300"><PhoneCall className="h-4 w-4" />Rejoindre</Button>
                       {activeCall.startedById !== currentUserId ? <Button type="button" variant="outline" onClick={() => rejectGroupCall(activeCall)} className="rounded-full"><PhoneOff className="h-4 w-4" />Refuser</Button> : null}
                     </div>
                   ) : (
@@ -662,7 +662,7 @@ export function CollaboratorsWorkspace({
             {activeCall && (
               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-cyan-300/30 bg-cyan-400/10 px-3 py-1.5 text-xs font-black text-cyan-700 dark:text-cyan-200 sm:px-4">
                 <span className="min-w-0 truncate">Appel {activeCall.callType === "VIDEO" ? "vidéo" : "audio"} · {formatCallDurationFromStart(activeCall.startedAt)} · {activeCall.participants?.filter((participant) => participant.status === "JOINED").length || 0} connecté(s)</span>
-                <Button type="button" size="sm" onClick={() => joinGroupCall(activeCall)} className="h-7 shrink-0 rounded-full bg-cyan-500 px-3 text-[0.68rem] font-black text-[#001736] hover:bg-cyan-300">
+                <Button type="button" size="sm" onClick={() => joinGroupCall(activeCall)} className="h-7 shrink-0 rounded-full bg-cyan-500 px-3 text-[0.68rem] font-black text-dtsc-on-accent hover:bg-cyan-300">
                   Rejoindre
                 </Button>
               </div>
@@ -680,7 +680,7 @@ export function CollaboratorsWorkspace({
                 <div className="mt-2 rounded-2xl border border-cyan-200 bg-cyan-50 p-3 text-sm text-[#001736] dark:border-cyan-400/40 dark:bg-[#08223a] dark:text-cyan-50">
                   <p className="text-xs opacity-80">Préparation, discussion, appel, compte rendu et décisions restent attachés à ce groupe de réunion.</p>
                   {activeCall ? (
-                    <Button type="button" size="sm" onClick={() => joinGroupCall(activeCall)} className="mt-2 rounded-xl bg-cyan-500 text-[#001736] hover:bg-cyan-300">
+                    <Button type="button" size="sm" onClick={() => joinGroupCall(activeCall)} className="mt-2 rounded-xl bg-cyan-500 text-dtsc-on-accent hover:bg-cyan-300">
                       <PhoneCall className="h-4 w-4" />
                       Rejoindre l&apos;appel
                     </Button>
@@ -1846,14 +1846,14 @@ function CallFullscreenFocusControls({
         <button
           type="button"
           onClick={() => onFocusChange("auto")}
-          className={cn("shrink-0 rounded-full px-3 py-1.5 text-xs font-black transition", focus === "auto" ? "bg-cyan-300 text-[#001736]" : "bg-white/10 text-slate-100 hover:bg-white/15")}
+          className={cn("shrink-0 rounded-full px-3 py-1.5 text-xs font-black transition", focus === "auto" ? "bg-cyan-300 text-dtsc-on-accent" : "bg-white/10 text-slate-100 hover:bg-white/15")}
         >
           {t("calls.autoView")}
         </button>
         <button
           type="button"
           onClick={() => onFocusChange("screen")}
-          className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black transition", focus === "screen" ? "bg-cyan-300 text-[#001736]" : "bg-white/10 text-slate-100 hover:bg-white/15")}
+          className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black transition", focus === "screen" ? "bg-cyan-300 text-dtsc-on-accent" : "bg-white/10 text-slate-100 hover:bg-white/15")}
         >
           <MonitorUp className="h-3.5 w-3.5" />
           {t("calls.screenShareView")}
@@ -1866,7 +1866,7 @@ function CallFullscreenFocusControls({
               key={participant.userId}
               type="button"
               onClick={() => onFocusChange(target)}
-              className={cn("inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-black transition", focus === target ? "bg-cyan-300 text-[#001736]" : "bg-white/10 text-slate-100 hover:bg-white/15")}
+              className={cn("inline-flex shrink-0 items-center gap-2 rounded-full px-2.5 py-1.5 text-xs font-black transition", focus === target ? "bg-cyan-300 text-dtsc-on-accent" : "bg-white/10 text-slate-100 hover:bg-white/15")}
               title={`${t("calls.focusParticipant")} ${member?.user.name || "DTSC"}`}
             >
               <CallMemberAvatar member={member} className="h-6 w-6 border-white/20 text-[0.58rem]" />
@@ -2180,7 +2180,7 @@ function CallChatPanel({
           const receiptStatus = getMessageReadReceiptStatus(message, group, currentUserId);
           return (
             <div key={`${callId}-${message.id}`} className={cn("flex", isCurrentUser ? "justify-end" : "justify-start")}>
-              <div className={cn("max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-5", isCurrentUser ? "bg-cyan-400 text-[#001736]" : "bg-white/10 text-slate-100")}>
+              <div className={cn("max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-5", isCurrentUser ? "bg-cyan-400 text-dtsc-on-accent" : "bg-white/10 text-slate-100")}>
                 <p className={cn("mb-1 font-black", isCurrentUser ? "text-[#002b5b]" : "text-cyan-200")}>{isCurrentUser ? t("calls.you") : message.author.name}</p>
                 <p className="whitespace-pre-wrap">{message.deletedAt ? "Message supprimé." : message.content}</p>
                 <p className={cn("mt-1 text-[0.62rem] font-semibold", isCurrentUser ? "text-[#002b5b]/70" : "text-slate-400")}>
@@ -2206,7 +2206,7 @@ function CallChatPanel({
           <div className="absolute bottom-[4.5rem] left-2 right-2 z-20 rounded-2xl border border-white/10 bg-[#0b1f35] p-2 shadow-[0_18px_60px_rgba(0,0,0,0.35)]">
             {mentionSuggestions.map((member) => (
               <button key={member.id} type="button" onClick={() => insertMention(member)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs hover:bg-white/10">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-300 text-[0.62rem] font-black text-[#001736]">{member.user.name.slice(0, 2).toUpperCase()}</span>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cyan-300 text-[0.62rem] font-black text-dtsc-on-accent">{member.user.name.slice(0, 2).toUpperCase()}</span>
                 <span className="min-w-0">
                   <span className="block truncate font-black">{member.user.name}</span>
                   <span className="block truncate text-slate-400">{member.user.jobTitle || member.user.email}</span>
@@ -2225,7 +2225,7 @@ function CallChatPanel({
             placeholder={t("calls.callChatPlaceholder")}
             className="h-10 border-0 bg-transparent text-white placeholder:text-slate-400 focus-visible:ring-0"
           />
-          <Button type="submit" size="icon" disabled={!content.trim() || sending} className="h-10 w-10 shrink-0 rounded-xl bg-cyan-400 text-[#001736] hover:bg-cyan-300">
+          <Button type="submit" size="icon" disabled={!content.trim() || sending} className="h-10 w-10 shrink-0 rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300">
             <Send className="h-4 w-4" />
           </Button>
         </div>

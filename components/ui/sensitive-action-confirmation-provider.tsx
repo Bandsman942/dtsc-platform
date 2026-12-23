@@ -57,7 +57,7 @@ export function SensitiveActionConfirmationProvider() {
             type="button"
             disabled={!reasonValid}
             onClick={() => close(true)}
-            className={danger ? "bg-red-700 text-white hover:bg-red-800" : warning ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-dtsc-blue text-white hover:bg-[#001736]"}
+            className={danger ? "bg-red-700 text-white hover:bg-red-800" : warning ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover"}
           >
             {request.confirmLabel || "Confirmer"}
           </Button>

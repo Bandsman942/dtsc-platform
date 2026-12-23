@@ -100,7 +100,7 @@ export function WeeklyAvailabilityDialog({
         <FormField label={text.notes}><textarea name="notes" defaultValue={record?.notes || ""} maxLength={800} className="min-h-24 w-full rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" /></FormField>
         <div className="flex flex-col justify-end gap-2 border-t border-dtsc-border pt-4 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose}>{text.cancel}</Button>
-          <Button type="submit" className="bg-dtsc-navy text-white">{text.save}</Button>
+          <Button type="submit" className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{text.save}</Button>
         </div>
       </form>
     </Dialog>
@@ -190,7 +190,7 @@ export function ScheduleExceptionDialog({
         <FormField label={text.reason} hint={text.reasonHint}><textarea name="reason" defaultValue={record?.reason || ""} maxLength={800} className="min-h-24 w-full rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink" /></FormField>
         <div className="flex flex-col justify-end gap-2 border-t border-dtsc-border pt-4 sm:flex-row">
           <Button type="button" variant="outline" onClick={onClose}>{text.cancel}</Button>
-          <Button type="submit" className="bg-dtsc-navy text-white">{text.save}</Button>
+          <Button type="submit" className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{text.save}</Button>
         </div>
       </form>
     </Dialog>
