@@ -2,6 +2,8 @@
 
 ## 1. Structure obligatoire
 
+Règles visuelles : [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md). Un secteur ne définit ni palette ni échelle propre.
+
 Toute extension Health ou Pharmacy active utilise les primitives DTSC :
 
 ```text
@@ -38,7 +40,7 @@ Les listes proposent recherche, filtres, pagination et états vides. Les détail
 
 ## 5. Mobile
 
-Points de contrôle : 320, 360, 390, 412 px, tablette et desktop.
+Largeurs de référence : [contrat responsive](RESPONSIVE_UI_CONTRACT.md#largeurs-de-référence).
 
 - aucun débordement global ;
 - KPI et navigation secondaire en rail horizontal tactile ;

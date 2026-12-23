@@ -4,7 +4,7 @@
 
 DTSC Platform adopte une architecture d'interface métier réutilisable pour les modules ERP et les espaces opérationnels. Le principe est de privilégier l'information et les actions utiles plutôt que l'empilement de conteneurs décoratifs.
 
-Le Sprint 2 introduit cette architecture avec `Activités DTSC` comme module pilote. Les autres modules ne sont pas migrés automatiquement : ils doivent réutiliser ces primitives seulement après validation du pilote et en conservant leurs règles métier propres.
+Ce document décrit le rôle des primitives. Les couleurs, tailles, graisses, rayons et ombres sont définis par le [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md). Les primitives sont utilisées par les modules standards, l'ERP et la Console ; tout nouveau module les réutilise en conservant ses règles métier.
 
 ## Hiérarchie de page
 
@@ -47,23 +47,13 @@ Règles de contraste :
 
 - `text-dtsc-ink` est réservé en priorité aux titres et valeurs métier principales ;
 - `text-dtsc-muted` sert aux descriptions, métadonnées et aides ;
-- `text-dtsc-blue` / cyan servent de repères sémantiques et non de couleur de texte généralisée ;
+- `text-dtsc-blue` sert de repère et non de couleur de texte généralisée ; le cyan est limité au filet des primitives, au focus et à l’information ;
 - les compteurs et statuts restent compacts et ne doivent pas devenir des titres concurrents ;
 - un séparateur de section est plus espacé qu'un séparateur de ligne ;
 - une liste ne doit pas créer une nouvelle carte par élément ; la séparation se fait par ligne, rythme, contraste et whitespace ;
 - les détails peuvent utiliser une surface légèrement teintée lorsqu'elle représente un vrai niveau sémantique, mais pas une cascade de cartes imbriquées.
 
-Échelle de référence mobile :
-
-```text
-Module title      ≈ 24–32 px / black
-Section title     ≈ 18–20 px / black
-List item title   ≈ 15–16 px / extra-bold
-Detail field      ≈ 14 px / semibold
-Meta / labels     ≈ 10–12 px / bold ou uppercase
-```
-
-Cette échelle reste relative : elle doit préserver les préférences d'accessibilité et ne pas dépendre d'une taille fixe en pixels dans tous les cas.
+Les tailles et graisses livrées par niveau sont dans la section [Texte](DTSC_FRONTEND_DESIGN_SYSTEM.md#texte) du design system. Un module ne les redéfinit pas et préserve les préférences d’accessibilité.
 
 ## Primitives partagées
 
@@ -195,7 +185,7 @@ Aucune action fictive `Dupliquer`, `Archiver`, `Historique`, `Partager` ou `Supp
 
 ## Mobile
 
-Références de contrôle : 320, 375, 390, 414 et 768 px.
+Largeurs de contrôle : [contrat responsive](RESPONSIVE_UI_CONTRACT.md#largeurs-de-référence).
 
 Règles :
 

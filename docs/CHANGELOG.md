@@ -1,3 +1,9 @@
+## 2026-12-23 — v1.44.5 candidate — Largeurs respectées et design system de référence (#1328)
+
+- Dialogues, filtres et formulaires reprennent la largeur prévue. Un dialogue sans largeur déclarée mesure 672 px sur ordinateur au lieu de tout l’écran. Boutons d’icône d’au moins 44 px de large.
+- Sur mobile, les menus d’actions Retail s’ouvrent sous leur bouton, avec des libellés lisibles, et la barre de mise en forme des notes défile.
+- Une seule [référence de design](DTSC_FRONTEND_DESIGN_SYSTEM.md), alignée sur le code. Un contrôle automatique refuse toute nouvelle dérive. Décisions Design 3.0 suivies dans #1329. Aucune migration.
+
 ## 2026-12-23 — v1.44.4 candidate — Navigation et recherche du site public (#1330)
 
 - Menus du site : le premier clic, le premier appui et Entrée ouvrent toujours. Le survol donne un aperçu, le clic le fixe. La tabulation n’ouvre plus rien et Échap revient au bouton.

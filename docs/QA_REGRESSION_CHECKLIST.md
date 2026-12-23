@@ -1,3 +1,10 @@
+## Largeurs et dialogues · #1328
+
+- [ ] Ordinateur : ouvrir une confirmation, un formulaire court et un formulaire long dans Finance, RH et Administration. Largeur adaptée, contenu complet, boutons visibles.
+- [ ] Téléphone à 320 et 390 px : menus « … » de Retail (prix, promotions, retours, commandes), barre de mise en forme des notes, carte de réunion dans une conversation, saisie d’une écriture comptable. Rien ne sort de l’écran.
+- [ ] Ordinateur à 1024 px : en-tête, sélecteur d’entreprise et listes à plusieurs actions lisibles.
+- [ ] Site public et connexion sur un écran large : contenu centré et borné. FR et EN, clair et sombre.
+
 ## Navigation du site public · #1330
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md) : menus de l’ordinateur à la souris, au doigt et au clavier, en-tête à 1280 et 1440 px, menu mobile, pied de page, recherche, filtres des Ressources et liste des guides, en français et en anglais.

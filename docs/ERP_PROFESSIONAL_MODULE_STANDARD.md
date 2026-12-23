@@ -21,7 +21,7 @@ Un module ERP professionnel possède, lorsque son métier l’exige :
 5. une fiche de détail avec relations, montants, dates, documents, commentaires, historique et lien profond ;
 6. des transitions métier limitées par le rôle, le statut, la séparation des responsabilités et la concurrence ;
 7. des libellés contrôlés en français et en anglais, sans enum ou erreur brute ;
-8. une expérience mobile utilisable à 320, 360, 390, 412 px, tablette et desktop ;
+8. une expérience utilisable aux largeurs du [contrat responsive](RESPONSIVE_UI_CONTRACT.md#largeurs-de-référence) et conforme au [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md) ;
 9. l’isolation `organizationId`, les permissions serveur, l’entitlement, l’abonnement, la validation, l’audit et le rate limiting pertinent ;
 10. des notifications ciblant l’objet et l’action utile ;
 11. un contrat QA couvrant accès, lecture, écriture, cycle de vie, rôles, erreurs, deep links, langue et responsive.

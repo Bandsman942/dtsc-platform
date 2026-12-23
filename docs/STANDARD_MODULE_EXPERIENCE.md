@@ -9,6 +9,8 @@ Ce chantier homogénéise les modules privés courants sans modifier leurs modè
 3. les notifications liées à une entité ouvrent directement cette entité ;
 4. les commentaires sont repliables et les images d'annonces disposent d'une visionneuse plein écran.
 
+Règles visuelles : [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
+
 ## Modules standardisés
 
 Les pages suivantes utilisent désormais `ModuleWorkspace`, `ModuleHeader`, `ModuleMetrics`, `ModuleContent` et `ModuleSection` :

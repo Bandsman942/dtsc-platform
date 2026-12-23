@@ -2,7 +2,7 @@
 
 ## Largeurs de validation
 
-320, 360, 375, 390, 414, 768, 1024, 1280 et 1440 px.
+Largeurs de référence : [contrat responsive](RESPONSIVE_UI_CONTRACT.md#largeurs-de-référence), avec 1280 px en complément pour les modules standards. Règles visuelles : [design system](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
 ## Invariants
 

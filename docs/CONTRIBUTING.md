@@ -396,7 +396,7 @@ Le changement de langue doit produire une interface cohérente après le mécani
 
 Toute modification UI matérielle respecte `docs/RESPONSIVE_UI_CONTRACT.md` et les `AGENTS.md` scoped.
 
-Les largeurs minimales de recette sont : **320, 360, 375, 390, 414, 768 et 1024 px**.
+Les largeurs minimales de recette sont : **320, 360, 375, 390, 414, 768, 1024 et 1440 px**.
 
 Vérifier lorsque la surface est concernée :
 
