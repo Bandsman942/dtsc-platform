@@ -5,6 +5,7 @@
 - Badges et messages : succès, attention, danger et information ont chacun leur couleur, lisible dans les deux thèmes. Bords des champs plus visibles.
 - La couleur d’une entreprise marque ses repères et ne colore plus ses boutons. Un seul accent pour les cinq produits DTSC.
 - [Rôles, styles de texte, rayons et ombres](DTSC_FRONTEND_DESIGN_SYSTEM.md) disponibles comme classes, avec contrastes calculés à chaque contrôle. Aucune migration.
+- Contrepassation d’une écriture : la date proposée est celle du jour local, et non la veille après minuit.
 
 ## 2026-12-23 — v1.44.6 candidate — Menus d’actions de l’espace connecté (#1331)
 
