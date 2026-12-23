@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { settled } from "./support/settled.mjs";
 const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
 const headers={origin:base,referer:base+"/notifications"};
@@ -265,6 +266,7 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
 async function auditNotifications(page,label,dialog=false){
   const builder=new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]);
   if(dialog)builder.include('[role="dialog"]');
+  await settled(page);
   const result=await builder.analyze();
   expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})),label).toEqual([]);
 }

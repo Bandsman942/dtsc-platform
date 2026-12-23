@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { designRgb } from "../../scripts/lib/design-contract.mjs";
+import { settled } from "./support/settled.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const organizationId = process.env.E2E_ORGANIZATION_ID || "e2e-erp-professional-org";
@@ -49,6 +50,7 @@ async function auditPage(page, testInfo, screen) {
     }, { message: `${screen}: floating actions must leave the mobile navigation fully clickable` }).toBeGreaterThanOrEqual(4);
   }
 
+  await settled(page);
   const accessibility = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -149,6 +151,7 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
       await refresh.focus();
       const ring = designRgb("focus", colorScheme);
       await expect.poll(() => refresh.evaluate((element) => { const style = getComputedStyle(element); return `${style.boxShadow} ${style.outlineColor}`; }), { message: "the keyboard focus uses the shared ring" }).toContain(ring);
+      await settled(page);
       const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
       expect(violations.flatMap(({ nodes }) => nodes.map(({ target, any }) => `${target} ${any[0]?.data?.contrastRatio}`))).toEqual([]);
     });

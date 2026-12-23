@@ -5,6 +5,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import { settled } from "./support/settled.mjs";
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const org = process.env.E2E_ORGANIZATION_ID;
 const headers = { origin: base, referer: base + "/profile" };
@@ -113,6 +114,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
       await page.reload();
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+scheme+"\\b"));
       await expect(page.locator("[data-profile-identity]")).toBeVisible();
+      await settled(page);
       const audit=await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]).analyze();
       expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})), "Profile WCAG "+scheme).toEqual([]);
       await page.screenshot({path:testInfo.outputPath("profile-"+scheme+"-390.png")});
