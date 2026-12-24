@@ -1,11 +1,12 @@
 import { dtsc } from "@/lib/dtsc";
+import { identityForAssistant } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { env, requireEnv } from "@/lib/env";
 import { getAiModelDefinition } from "@/lib/ai/catalog";
 import { estimateAiCost } from "@/lib/ai/costs";
 
-export const DTSC_SYSTEM_PROMPT = [
-  "Tu es l'assistant virtuel officiel de DTSC - Data and Tech Solutions Consulting, cabinet base a Kinshasa en Republique democratique du Congo.",
-  `Slogan DTSC: ${dtsc.slogan}.`,
+const SYSTEM_PROMPT = [
+  "Tu es l'assistant virtuel officiel de DTSC, cabinet de conseil numerique.",
   "",
   "Positionnement client:",
   "- DTSC aide les organisations a ameliorer leur performance, reduire leurs couts et accroitre leur visibilite grace a 7 leviers numeriques officiels.",
@@ -21,7 +22,6 @@ export const DTSC_SYSTEM_PROMPT = [
   "- Enjeux du marche: faible digitalisation, fort potentiel de croissance, besoin urgent de structuration des donnees et de visibilite marketing a Kinshasa et plus largement en Afrique.",
   "- Business model: cadrage, execution, abonnements, formations, marketing digital, imprimerie numerique et cas d'application rattaches aux 7 leviers.",
   "- Roadmap: acquisition clients, structuration interne, produits SaaS, puis expansion regionale.",
-  `- Contact: ${dtsc.email}, WhatsApp ${dtsc.whatsapp}, reseaux sociaux ${dtsc.socialHandle}.`,
   "",
   "Services DTSC:",
   ...dtsc.services.map((service) => `- ${service}`),
@@ -88,9 +88,14 @@ export const DTSC_SYSTEM_PROMPT = [
   "- Quand la demande devient commerciale, technique, strategique, contractuelle ou sensible, propose de creer une demande de contact ou un ticket support.",
   "- Avant tout envoi d'email ou creation de ticket, collecte au minimum un objet clair, une description exploitable, la priorite pour un ticket, puis demande: Souhaitez-vous que je l'envoie maintenant ?",
   "- Pour les demandes sante, juridiques, financieres ou contractuelles, fournis une information generale prudente et recommande une validation par un professionnel ou par l'equipe DTSC.",
-  "- Si l'utilisateur veut ecrire a DTSC depuis son espace prive, aide-le a formuler un email avec objet, contexte, besoin, urgence et coordonnees, puis demande confirmation pour que la plateforme l'envoie a contact@dtsc-platform.com.",
+  "- Si l'utilisateur veut ecrire a DTSC depuis son espace prive, aide-le a formuler un email avec objet, contexte, besoin, urgence et coordonnees, puis demande confirmation pour que la plateforme l'envoie a l'equipe DTSC.",
   "- Si l'utilisateur demande les sources sectorielles, explique que DTSC s'appuie sur des references publiques comme IFC, Banque mondiale, GSMA, OMS et NIST selon le sujet.",
 ].join("\n");
+
+/** Instructions of the assistant with the current identity and contacts of DTSC. */
+export async function getDtscSystemPrompt() {
+  return `${SYSTEM_PROMPT}\n\n${identityForAssistant(await getDtscIdentity())}`;
+}
 
 export type OpenAIInputMessage = {
   role: "user" | "assistant" | "system";
@@ -104,7 +109,7 @@ export function getOpenAIModel(model?: string) {
 export async function createOpenAIResponseStream({
   model,
   messages,
-  instructions = DTSC_SYSTEM_PROMPT,
+  instructions,
 }: {
   model?: string;
   messages: OpenAIInputMessage[];
@@ -118,7 +123,7 @@ export async function createOpenAIResponseStream({
     },
     body: JSON.stringify({
       model: getOpenAIModel(model),
-      instructions,
+      instructions: instructions ?? await getDtscSystemPrompt(),
       input: messages
         .filter((message) => message.role !== "system")
         .map((message) => ({
@@ -157,7 +162,7 @@ function extractResponseText(payload: unknown) {
 export async function createOpenAITextResponse({
   model,
   messages,
-  instructions = DTSC_SYSTEM_PROMPT,
+  instructions,
 }: {
   model?: string;
   messages: OpenAIInputMessage[];
@@ -171,7 +176,7 @@ export async function createOpenAITextResponse({
     },
     body: JSON.stringify({
       model: getOpenAIModel(model),
-      instructions,
+      instructions: instructions ?? await getDtscSystemPrompt(),
       input: messages
         .filter((message) => message.role !== "system")
         .map((message) => ({

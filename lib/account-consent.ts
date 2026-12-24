@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 export const ACCOUNT_CONSENT_TYPE = "ACCOUNT_TERMS_AND_PRIVACY";
-export const ACCOUNT_LEGAL_DOCUMENT_VERSION = "2026-08-06";
+export const ACCOUNT_LEGAL_DOCUMENT_VERSION = "2026-12-24";
 
 export function resolveAccountConsentLocale(acceptLanguage: string | null | undefined) {
   return acceptLanguage?.toLowerCase().startsWith("en") ? "en" : "fr";

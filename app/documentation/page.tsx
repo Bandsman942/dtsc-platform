@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Code2, ExternalLink, Search, ShieldCheck } from "lucide-react";
 import { getAppBaseUrl, getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl, getPublicUrl, getSupportBaseUrl } from "@/lib/domains";
+import { identityCopyright } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { publicHref } from "@/lib/public-urls";
 import { getPublicDocumentation, PUBLIC_DOCUMENTATION, type DocumentationLanguage } from "@/lib/public-documentation";
 
@@ -119,6 +121,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
   const basePath = getCurrentHostType(requestHeaders.get("host")) === "docs" ? "/" : "/documentation";
   const link = (filters: Filters = {}) => buildLink(filters, basePath);
   const localeHint = first(params.lang) || cookieStore.get("dtsc_locale")?.value || requestHeaders.get("accept-language")?.toLowerCase().slice(0, 2);
+  const identity = await getDtscIdentity();
   const lang: DocumentationLanguage = localeHint === "en" ? "en" : "fr";
   const t = translations[lang];
   const requestedAudience = first(params.audience);
@@ -276,7 +279,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
 
       <footer className="mt-8 border-t border-dtsc-border bg-dtsc-surface">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-7 text-sm text-dtsc-muted sm:px-6">
-          <span>© DTSC — Data and Tech Solutions Consulting</span>
+          <span>{identityCopyright(identity, lang)}</span>
           <div className="flex flex-wrap gap-4"><Link href={link({ lang })} className="inline-flex min-h-11 items-center hover:text-dtsc-blue">{t.home}</Link><Link href={getSupportBaseUrl() + "/support"} className="inline-flex min-h-11 items-center hover:text-dtsc-blue">{t.support}</Link></div>
         </div>
       </footer>

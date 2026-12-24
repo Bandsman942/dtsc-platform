@@ -5,9 +5,9 @@ export const PUBLIC_LOCALE_HEADER = "x-dtsc-public-locale";
 export const PUBLIC_PATH_HEADER = "x-dtsc-public-path";
 
 /** Pages with a full English version. Search engines get both addresses, linked to each other. */
-export const translatedPublicPaths = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique"] as const;
+export const translatedPublicPaths = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"] as const;
 /** Pages whose English address only changes the menus: search engines keep the French address. */
-export const partlyTranslatedPublicPaths = ["/ressources", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"] as const;
+export const partlyTranslatedPublicPaths = ["/ressources"] as const;
 
 export type TranslatedPublicPath = (typeof translatedPublicPaths)[number];
 

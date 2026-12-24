@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { dtscIdentityFields, dtscIdentitySchema, resolveDtscIdentity } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentityRecord } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
+import { isSameOriginRequest } from "@/lib/request-security";
 import { adminSettingsSchema } from "@/lib/validators";
 import { writeAuditLog } from "@/lib/audit";
 import { requireConsoleCapability } from "@/lib/admin-api";
@@ -64,4 +68,64 @@ export async function PATCH(req: Request) {
   });
 
   return NextResponse.json({ ok: true, settings, reasonCode: access.reasonCode });
+}
+
+const identityRequestSchema = z.object({
+  revision: z.number().int().min(0),
+  reason: z.string().trim().min(3).max(500),
+  identity: dtscIdentitySchema,
+}).strict();
+
+const conflict = () => NextResponse.json({ reasonCode: "REVISION_CONFLICT" }, { status: 409 });
+
+/** Identity and contacts of DTSC. Same route as the other settings: the number of routes is capped. */
+export async function PUT(req: Request) {
+  if (!isSameOriginRequest(req)) return NextResponse.json({ reasonCode: "ORIGIN_DENIED" }, { status: 403 });
+  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.SETTINGS_MANAGE);
+  if (access.response) return access.response;
+  const parsed = identityRequestSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    const fields = Object.fromEntries(parsed.error.issues.filter(({ path }) => path[0] === "identity" && path[1]).map(({ path, message }) => [path[1], message]));
+    return NextResponse.json({ reasonCode: "VALIDATION_ERROR", fields }, { status: 400 });
+  }
+
+  const { identity, reason, revision } = parsed.data;
+  const record = await getDtscIdentityRecord();
+  if ((record?.revision ?? 0) !== revision) return conflict();
+  const before = resolveDtscIdentity(record?.valuesJson);
+  const changed = dtscIdentityFields.filter((field) => before[field] !== identity[field]);
+  if (!changed.length) return NextResponse.json({ ok: true, revision, changed });
+
+  const requestId = req.headers.get("x-request-id") || req.headers.get("x-vercel-id") || null;
+  const previousValue = Object.fromEntries(changed.map((field) => [field, before[field]]));
+  const nextValue = Object.fromEntries(changed.map((field) => [field, identity[field]]));
+  const userId = access.session.userId;
+  try {
+    const saved = await prisma.$transaction(async (tx) => {
+      if (record) {
+        const { count } = await tx.dtscPublicIdentity.updateMany({ where: { id: "global", revision }, data: { valuesJson: identity, revision: { increment: 1 }, updatedById: userId } });
+        if (!count) return false;
+      } else {
+        await tx.dtscPublicIdentity.create({ data: { valuesJson: identity, updatedById: userId } });
+      }
+      await tx.platformSettingHistory.create({
+        data: {
+          settingCode: "DTSC_PUBLIC_IDENTITY", category: "IDENTITY", valueType: "OBJECT", previousValue, nextValue,
+          environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "PRODUCTION",
+          effect: "PUBLIC_IDENTITY_UPDATED", reason, actorUserId: userId, requestId,
+        },
+      });
+      return true;
+    });
+    if (!saved) return conflict();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return conflict();
+    throw error;
+  }
+
+  await writeAuditLog({
+    userId, requestId, action: "CONSOLE_PUBLIC_IDENTITY_UPDATED", entity: "DtscPublicIdentity", entityId: "global",
+    before: previousValue, after: nextValue, reasonCode: access.reasonCode, riskLevel: "HIGH", metadata: { reason, changed }, request: req,
+  });
+  return NextResponse.json({ ok: true, revision: revision + 1, changed });
 }

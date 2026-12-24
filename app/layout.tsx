@@ -8,6 +8,8 @@ import { FloatingActionHubProvider } from "@/components/floating-actions/floatin
 import { SensitiveActionConfirmationProvider } from "@/components/ui/sensitive-action-confirmation-provider";
 import { ToastProvider } from "@/components/ui/toast-provider";
 import { dtsc } from "@/lib/dtsc";
+import { identityStructuredData, jsonLd } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { getCurrentHostType } from "@/lib/domains";
 import { getProductBaseUrl, getProductDefinition } from "@/lib/product-registry";
 import { publicSiteMetadata } from "@/lib/public-i18n/site-metadata";
@@ -22,7 +24,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [requestHeaders, locale] = await Promise.all([headers(), getPublicLocale()]);
+  const [requestHeaders, locale, identity] = await Promise.all([headers(), getPublicLocale(), getDtscIdentity()]);
   const siteCopy = publicSiteMetadata[locale];
   const hostType = getCurrentHostType(requestHeaders.get("host"));
   const product = getProductDefinition(hostType);
@@ -39,10 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: title, template: isPublic ? siteCopy.template : `%s | ${product.label.fr}` },
     description,
     keywords: isPublic ? siteCopy.keywords : undefined,
-    authors: isPublic ? [{ name: dtsc.fullName, url: baseUrl }] : undefined,
-    creator: dtsc.fullName,
-    publisher: dtsc.fullName,
-    openGraph: isPublic ? { type: "website", locale: siteCopy.openGraphLocale, url: baseUrl, siteName: "DTSC", title, description, images: [{ url: "/dtsc-logo.png", width: 1536, height: 864, alt: siteCopy.logo }] } : undefined,
+    authors: isPublic ? [{ name: identity.fullName, url: baseUrl }] : undefined,
+    creator: identity.fullName,
+    publisher: identity.fullName,
+    openGraph: isPublic ? { type: "website", locale: siteCopy.openGraphLocale, url: baseUrl, siteName: identity.name, title, description, images: [{ url: "/dtsc-logo.png", width: 1536, height: 864, alt: siteCopy.logo }] } : undefined,
     twitter: isPublic ? { card: "summary_large_image", title, description, images: ["/dtsc-logo.png"] } : undefined,
     robots: isIndexable ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } } : { index: false, follow: false, nocache: true },
     icons: { icon: [{ url: "/favicon.ico" }, { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" }, { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" }], apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }] },
@@ -53,7 +55,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f9f9f7" }, { media: "(prefers-color-scheme: dark)", color: "#0d0f12" }] };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [requestHeaders, locale] = await Promise.all([headers(), getPublicLocale()]);
+  const [requestHeaders, locale, identity] = await Promise.all([headers(), getPublicLocale(), getDtscIdentity()]);
   const hostType = getCurrentHostType(requestHeaders.get("host"));
   const product = getProductDefinition(hostType);
   const isPublic = product.code === "PUBLIC";
@@ -61,7 +63,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable}`} data-dtsc-product={product.code.toLowerCase()} suppressHydrationWarning>
       <body data-dtsc-responsive-root className="min-w-0 max-w-full overflow-x-clip antialiased">
-        {isPublic ? <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": ["Organization", "ProfessionalService"], name: dtsc.fullName, alternateName: dtsc.name, slogan: dtsc.slogan, url: publicUrl, email: dtsc.email, telephone: dtsc.whatsapp, areaServed: ["RDC", "Afrique"], address: { "@type": "PostalAddress", addressLocality: "Kinshasa", addressCountry: "CD" }, sameAs: ["https://www.facebook.com/dtsc-platform", "https://www.instagram.com/dtsc.platform", "https://x.com/dtscplatform"], serviceType: dtsc.services }) }} /> : null}
+        {isPublic ? <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={jsonLd({ "@context": "https://schema.org", "@type": ["Organization", "ProfessionalService"], ...identityStructuredData(identity, locale), url: publicUrl, areaServed: ["RDC", "Afrique"], serviceType: dtsc.services })} /> : null}
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PWARegister enabled={product.pwa !== "disabled"} />
           <ToastProvider />

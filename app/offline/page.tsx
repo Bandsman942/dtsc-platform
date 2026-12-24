@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, HelpCircle, Mail, RefreshCw, ShieldCheck, WifiOff } from "lucide-react";
 import { dtsc } from "@/lib/dtsc";
+import { withIdentity } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 
 export const metadata: Metadata = {
   title: "Hors ligne | DTSC Platform",
@@ -21,7 +23,7 @@ const offlineFaq = [
   },
   {
     question: "Comment contacter DTSC ?",
-    answer: `Vous pouvez préparer votre message hors ligne, puis écrire à ${dtsc.email} lorsque la connexion revient.`,
+    answer: "Vous pouvez préparer votre message hors ligne, puis écrire à contact@dtsc-platform.com lorsque la connexion revient.",
   },
   {
     question: "Que fait DTSC ?",
@@ -29,7 +31,8 @@ const offlineFaq = [
   },
 ];
 
-export default function OfflinePage() {
+export default async function OfflinePage() {
+  const identity = await getDtscIdentity();
   return (
     <main className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] text-dtsc-ink">
       <section className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-6xl min-w-0 flex-col gap-5">
@@ -69,9 +72,9 @@ export default function OfflinePage() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <section className="dtsc-card p-5 sm:p-6">
             <p className="text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue">À propos</p>
-            <h2 className="mt-2 text-2xl font-black text-dtsc-ink">{dtsc.fullName}</h2>
-            <p className="mt-1 text-sm font-bold text-dtsc-blue">{dtsc.slogan}</p>
-            <p className="mt-4 text-sm leading-7 text-dtsc-muted">{dtsc.summary}</p>
+            <h2 className="mt-2 text-2xl font-black text-dtsc-ink">{identity.fullName}</h2>
+            <p className="mt-1 text-sm font-bold text-dtsc-blue">{identity.sloganFr}</p>
+            <p className="mt-4 text-sm leading-7 text-dtsc-muted">{withIdentity(dtsc.summary, identity)}</p>
             <div className="mt-5 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
               <p className="flex items-center gap-2 font-black text-dtsc-ink"><ShieldCheck className="h-4 w-4 text-dtsc-blue" /> Mission</p>
               <p className="mt-2 text-sm leading-7 text-dtsc-muted">{dtsc.mission}</p>
@@ -96,7 +99,7 @@ export default function OfflinePage() {
             <h2 className="text-2xl font-black text-dtsc-ink">FAQ disponible hors ligne</h2>
           </div>
           <div className="mt-5 grid gap-3 md:grid-cols-2">
-            {offlineFaq.map((item) => (
+            {withIdentity(offlineFaq, identity).map((item) => (
               <article key={item.question} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
                 <h3 className="font-black text-dtsc-ink">{item.question}</h3>
                 <p className="mt-2 text-sm leading-7 text-dtsc-muted">{item.answer}</p>
@@ -110,7 +113,7 @@ export default function OfflinePage() {
             <div>
               <p className="text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue">Contact essentiel</p>
               <p className="mt-2 text-sm leading-7 text-dtsc-muted">
-                Email: {dtsc.email} · Site: {dtsc.website}. L&apos;envoi de message et les formulaires nécessitent une connexion.
+                Email: {identity.email} · WhatsApp: {identity.whatsapp} · Site: {identity.website}. L&apos;envoi de message et les formulaires nécessitent une connexion.
               </p>
               <p className="mt-1 text-xs font-bold text-dtsc-blue">Dernière mise à jour du cache: 02/06/2026</p>
             </div>

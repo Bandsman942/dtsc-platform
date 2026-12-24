@@ -44,6 +44,7 @@ const SAME_IN_BOTH = {
   "console-ai-policy-manager.tsx": ["READ_ERROR"],
   "console-mfa-policy-panel.tsx": ["Unavailable"],
   "cto-scalability-dashboard.tsx": ["VU"],
+  "dtsc-identity-panel.tsx": ["Facebook", "Instagram", "LinkedIn"],
   "erp-commercial-readiness-dashboard.tsx": ["STANDARD-05", "SHA", "PR #", "PR —", "SHA —"],
   "feature-flag-manager.tsx": ["FEATURE_CODE"],
   "internal-finance-controls.tsx": ["Paiements confirmés", "Revenus abonnements comptabilisés", "Soldes des comptes sans anomalie", "Paiements manuels en attente", "Factures payées sans écriture", "Comptes à rapprocher"],
@@ -74,6 +75,8 @@ for (const name of ["versionCopy", "seoLabels"]) {
 }
 const lifecycle = read("components/admin/admin-billing-subscriptions.tsx").match(/const LIFECYCLE_LABELS[^{]*\{([\s\S]*?)\};/)[1];
 for (const [, text] of lifecycle.matchAll(/: "([^"]+)"/g)) used.add(text);
+const identityPanel = read("components/admin/dtsc-identity-panel.tsx");
+for (const [, text] of [...identityPanel.match(/const ERRORS[^{]*\{([\s\S]*?)\};/)[1].matchAll(/: "([^"]+)"/g), ...identityPanel.matchAll(/\?\? "([^"]+)"\)/g)]) used.add(text);
 assert.deepEqual([...used].filter((source) => !(source in english)), [], "French sources without English");
 assert.deepEqual(Object.keys(english).filter((source) => !used.has(source)), [], "English entries no longer used");
 

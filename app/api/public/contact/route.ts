@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
 import { publicContactSchema } from "@/lib/validators";
 import { sendZohoMailWebhook } from "@/lib/zoho-mail";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+
+export const dynamic = "force-dynamic";
+
+/** Contacts for the offline page of the installed app. Everything here is already on the public site. */
+export async function GET() {
+  const { fullName, sloganFr, email, whatsapp, website } = await getDtscIdentity();
+  return NextResponse.json({ fullName, slogan: sloganFr, email, whatsapp, website }, { headers: { "Cache-Control": "public, max-age=300" } });
+}
 
 export async function POST(req: Request) {
   const limiter = await rateLimit(getRateLimitKey(req, "public:contact"), 6, 60 * 60 * 1000);

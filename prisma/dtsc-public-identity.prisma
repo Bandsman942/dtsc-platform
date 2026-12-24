@@ -1,0 +1,10 @@
+/// Identity and contacts of DTSC shown to the public. One row, edited in the Console.
+/// The fields and their checks live in lib/identity/dtsc-identity.ts.
+model DtscPublicIdentity {
+  id          String   @id @default("global")
+  valuesJson  Json
+  revision    Int      @default(1)
+  updatedById String
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}

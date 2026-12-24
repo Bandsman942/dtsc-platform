@@ -10,6 +10,7 @@ import { PublicArticleContent } from "@/components/public/public-article-content
 import { ShareActionButton } from "@/components/ui/share-action-button";
 import { getCurrentUser } from "@/lib/auth";
 import { getPublicBaseUrl } from "@/lib/domains";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { getAppSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { formatEnumLabel } from "@/lib/labels";
@@ -107,6 +108,7 @@ export default async function PublicationPage({ params, searchParams }: Params) 
   });
   const readingMinutes = estimateReadingMinutes(publication.content);
   const articleUrl = new URL(`/ressources/${publication.slug}`, getPublicBaseUrl() || "https://dtsc-platform.com").toString();
+  const identity = await getDtscIdentity();
   const articleStructuredData = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -116,8 +118,8 @@ export default async function PublicationPage({ params, searchParams }: Params) 
     url: articleUrl,
     datePublished: (publication.publishedAt || publication.createdAt).toISOString(),
     dateModified: publication.updatedAt.toISOString(),
-    publisher: { "@type": "Organization", name: "Data and Tech Solutions Consulting" },
-    author: { "@type": publication.author?.publicProfileConsent ? "Person" : "Organization", name: publication.author?.publicProfileConsent ? publication.author.name : "Data and Tech Solutions Consulting" },
+    publisher: { "@type": "Organization", name: identity.fullName },
+    author: { "@type": publication.author?.publicProfileConsent ? "Person" : "Organization", name: publication.author?.publicProfileConsent ? publication.author.name : identity.fullName },
     inLanguage: publication.locale || "fr",
   };
 

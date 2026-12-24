@@ -8,7 +8,7 @@ import type { ConsoleSectionId } from "@/lib/console/console-routes";
 export const CONSOLE_SUBSECTION_REGISTRY: Partial<Record<ConsoleSectionId, readonly string[]>> = {
   overview: ["platform-indicators"],
   "ai-control-center": ["ai-models", "ai-connectors", "ai-safety"],
-  "platform-settings": ["platform-preferences", "platform-flags"],
+  "platform-settings": ["platform-identity", "platform-preferences", "platform-flags"],
   users: ["users-create", "users-newsletter", "users-list"],
   subscriptions: ["billing-plans", "billing-manual", "billing-subscriptions"],
   "security-audit": ["security-incidents", "security-traces"],
