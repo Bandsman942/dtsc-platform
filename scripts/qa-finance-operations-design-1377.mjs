@@ -151,6 +151,9 @@ assert.match(route("approvals/[id]/actions"), /current\.targetEntityType === "En
 const targets = read("lib/enterprise/approval-targets.ts");
 assert.match(targets, /EnterprisePurchase/);
 
+const link = slice(read("lib/enterprise/procurement/shared.ts"), "export async function createEnterpriseLink(", "\n}\n");
+assert.match(link, /enterpriseEntityLink\.createMany\(\{[^\n]*skipDuplicates: true \}\)/, "a link that already exists never cancels the transaction that saves the purchase");
+assert.doesNotMatch(link, /P2002|enterpriseEntityLink\.create\(/);
 assert.match(purchases, /disabled=\{formSubmitting \|\| !choicesRead\}/, "nothing is saved before the items and their units are read");
 
 // 10. Words, in both languages, and figures read by a screen reader as pairs.

@@ -10,6 +10,7 @@
 - Correction : une personne limitée à certains magasins ne voit plus de totaux calculés sur tous les magasins dans ces écrans.
 - Facture : lignes et totaux dans la fiche, motif du refus en haut, total avant taxes pendant la saisie. Une facture client refusée peut être soumise de nouveau.
 - Achats : un achat refusé se corrige. L’enregistrer en fait un brouillon, à soumettre à une nouvelle validation. L’avis de refus ouvre l’achat.
+- Correction : modifier un achat qui a un fournisseur ou une ligne budgétaire renvoyait une erreur interne et n’enregistrait rien. Le lien déjà connu annulait l’enregistrement.
 - Achats : « Enregistrer » attend que les articles et leurs unités soient lus. Avant, un enregistrement trop rapide restait sans effet ou parlait à tort de la quantité.
 - Exports : les colonnes d’avant sont inchangées ; s’ajoutent le client ou le fournisseur, et le reste à régler ou à affecter.
 - Les règles comptables et les données envoyées ne changent pas. Aucune migration.

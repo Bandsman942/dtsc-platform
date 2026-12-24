@@ -100,12 +100,10 @@ export async function createEnterpriseLink(
   }
   if (!(await enterpriseSourceEntityExists(tx, data.organizationId, data.sourceEntityType, data.sourceEntityId))) throw new EnterpriseCoreV2Error("La source du lien n’appartient pas à cette entreprise.", 400, "CROSS_TENANT_LINK_DENIED");
   if (!(await enterpriseSourceEntityExists(tx, data.organizationId, data.targetEntityType, data.targetEntityId))) throw new EnterpriseCoreV2Error("La cible du lien n’appartient pas à cette entreprise.", 400, "CROSS_TENANT_LINK_DENIED");
-  try {
-    return await tx.enterpriseEntityLink.create({ data: { ...data, label: nullable(data.label) } });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null;
-    throw error;
-  }
+  // The link may already exist, when a purchase keeps its supplier for instance. PostgreSQL cancels the whole transaction
+  // on a unique violation, even caught here: the duplicate is skipped by the database, never raised.
+  await tx.enterpriseEntityLink.createMany({ data: [{ ...data, label: nullable(data.label) }], skipDuplicates: true });
+  return tx.enterpriseEntityLink.findFirst({ where: { organizationId: data.organizationId, sourceEntityType: data.sourceEntityType, sourceEntityId: data.sourceEntityId, targetEntityType: data.targetEntityType, targetEntityId: data.targetEntityId, linkType: data.linkType } });
 }
 
 export async function addEnterpriseOperationalEvent(

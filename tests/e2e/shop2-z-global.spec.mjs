@@ -1174,6 +1174,11 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       const order = await apiPost(page, `${endpoint}/${purchase.id}/actions`, { action: "ORDER", revision: saved.revision });
       expect(order.response.status(), JSON.stringify(order.body)).toBe(409);
 
+      // The draft can be saved again with the same supplier: its link already exists.
+      const again = await page.context().request.patch(`${endpoint}/${purchase.id}`, { data: { title: `${key} corrigé`, supplierId: supplier.id, revision: saved.revision }, headers: { origin: baseUrl, referer: `${baseUrl}/enterprise-modules/SUPPLIERS_PURCHASES` } });
+      expect(again.status(), await again.text()).toBe(200);
+      expect(await prisma.enterpriseEntityLink.count({ where: { organizationId, targetEntityId: purchase.id, linkType: "SUPPLIER" } })).toBe(1);
+
       // Once it is approved, a purchase is no longer editable.
       const approved = await prisma.enterprisePurchase.update({ where: { id: purchase.id }, data: { status: "APPROVED" } });
       const late = await page.context().request.patch(`${endpoint}/${purchase.id}`, { data: { title: "Trop tard", revision: approved.revision }, headers: { origin: baseUrl, referer: `${baseUrl}/enterprise-modules/SUPPLIERS_PURCHASES` } });
