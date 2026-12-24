@@ -2,21 +2,16 @@ import { dtsc } from "@/lib/dtsc";
 import {
   BarChart3,
   Bot,
-  BrainCircuit,
   BriefcaseBusiness,
   Building2,
   ClipboardCheck,
-  Database,
-  FileText,
   GraduationCap,
   Landmark,
   Layers3,
   Lightbulb,
-  Network,
   Rocket,
   ShieldCheck,
   Stethoscope,
-  UploadCloud,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -95,25 +90,6 @@ export const trustedSources: PublicSource[] = [
   },
 ];
 
-export const serviceCards: PublicCard[] = [
-  { title: "Data & BI", text: "Dashboards, KPI, reporting et pilotage clair par les données.", icon: Database },
-  { title: "Intelligence artificielle", text: "Chatbots, assistants documentaires, modèles prédictifs et automatisation intelligente.", icon: BrainCircuit },
-  { title: "Solutions digitales", text: "Applications web, ERP, CRM, portails clients et workflows numériques utiles.", icon: Layers3 },
-  { title: "Audit & optimisation", text: "Analyse des coûts, anomalies, pertes et processus à améliorer.", icon: ShieldCheck },
-  { title: "Formations", text: "Formation data, IA, lecture des KPI et adoption des outils numériques.", icon: GraduationCap },
-  { title: "Marketing digital", text: "Visibilité, acquisition clients, branding et campagnes digitales.", icon: Network },
-  { title: "Imprimerie numérique", text: "Brochures, flyers, cartes et supports commerciaux professionnels.", icon: FileText },
-];
-
-export const solutionsCards: PublicCard[] = [
-  { title: "Chatbot intelligent", text: "Exemple du levier Intelligence artificielle pour qualifier et orienter les besoins.", icon: Bot },
-  { title: "Dashboards Power BI", text: "Exemple du levier Data & BI pour suivre KPI, reporting et décisions.", icon: BarChart3 },
-  { title: "Applications web", text: "Exemple du levier Solutions digitales pour structurer les opérations internes.", icon: Layers3 },
-  { title: "Workflows numériques", text: "Exemple des leviers Solutions digitales et IA pour réduire les doubles saisies.", icon: Workflow },
-  { title: "Portails clients, ERP & CRM", text: "Exemples du levier Solutions digitales pour centraliser les parcours clients.", icon: Building2 },
-  { title: "Assistant documentaire", text: "Exemple du levier Intelligence artificielle pour interroger des documents validés.", icon: UploadCloud },
-];
-
 export const sectorCards: PublicCard[] = [
   { title: "Santé", text: "7 leviers adaptés aux cliniques, pharmacies, données sanitaires et supports patients.", icon: Stethoscope },
   { title: "Assurances", text: "7 leviers appliqués au portefeuille, aux sinistres, anomalies et campagnes clients.", icon: ShieldCheck },
@@ -122,187 +98,6 @@ export const sectorCards: PublicCard[] = [
   { title: "Éducation", text: "7 leviers pour suivre les apprenants, former les équipes et digitaliser les parcours.", icon: GraduationCap },
   { title: "Finance", text: "7 leviers pour piloter performance, contrôle, conformité et qualité des données.", icon: Landmark },
   { title: "Administration", text: "7 leviers pour clarifier les processus, demandes, indicateurs et services aux usagers.", icon: ClipboardCheck },
-];
-
-const serviceDeepDives: PublicDeepDive[] = [
-  {
-    id: "data-bi",
-    title: "Data & BI",
-    eyebrow: "Piloter avec des chiffres fiables",
-    problem: "Les décisions sont lentes lorsque les ventes, stocks, finances, projets et opérations restent dispersés dans plusieurs fichiers ou conversations.",
-    dtscAction: "DTSC structure les sources prioritaires, clarifie les définitions métier, construit des dashboards et accompagne la lecture régulière des KPI.",
-    deliverables: ["Tableau de bord dirigeant", "Dictionnaire KPI", "Rapport automatisé", "Atelier de lecture des indicateurs"],
-    benefits: ["Visibilité fiable", "Décisions plus rapides", "Moins de débats sur les chiffres", "Suivi régulier des priorités"],
-    examples: ["Dashboard exécutif", "Reporting commercial", "Suivi des stocks", "Power BI comme exemple Data & BI"],
-    links: [
-      { label: "Approfondir BI & KPI", href: "/bi-kpi" },
-      { label: "Comprendre la data en Afrique", href: "/data-afrique" },
-    ],
-  },
-  {
-    id: "intelligence-artificielle",
-    title: "Intelligence artificielle",
-    eyebrow: "Gagner du temps sans perdre le contrôle humain",
-    problem: "Les équipes perdent du temps sur les questions répétitives, la recherche documentaire, les synthèses et les tâches de qualification.",
-    dtscAction: "DTSC cadre des cas d'usage IA réalistes: chatbot, assistant documentaire, automatisation intelligente et analyse prédictive avec validation humaine.",
-    deliverables: ["Assistant IA", "Base documentaire contrôlée", "Workflow IA", "Rapport d'usage et limites"],
-    benefits: ["Réponse client plus rapide", "Productivité renforcée", "Documents mieux exploités", "Décisions sensibles validées"],
-    examples: ["Chatbot client", "Assistant documentaire", "Synthèse de demandes", "Détection d'anomalies"],
-    links: [
-      { label: "Explorer IA en entreprise", href: "/ia-entreprise" },
-      { label: "Voir les solutions IA", href: "/solutions" },
-    ],
-  },
-  {
-    id: "solutions-digitales",
-    title: "Solutions digitales",
-    eyebrow: "Centraliser les processus utiles",
-    problem: "Les processus manuels, formulaires isolés, fichiers non partagés et outils dispersés réduisent la traçabilité et la productivité.",
-    dtscAction: "DTSC conçoit des applications web, ERP, CRM, portails et outils internes seulement quand ils répondent à un problème prioritaire.",
-    deliverables: ["Application métier", "Portail client", "Module interne", "Formulaire digital et workflow"],
-    benefits: ["Centralisation", "Traçabilité", "Moins de doubles saisies", "Expérience client plus fluide"],
-    examples: ["CRM comme solution digitale", "Portail client", "ERP léger", "Workflow de validation"],
-    links: [
-      { label: "Voir les solutions", href: "/solutions" },
-      { label: "Cadrer un projet", href: "/projets" },
-    ],
-  },
-  {
-    id: "audit-optimisation",
-    title: "Audit & optimisation",
-    eyebrow: "Réduire les pertes invisibles",
-    problem: "Les coûts, retards, anomalies, ruptures et pertes de qualité restent difficiles à corriger lorsqu'ils ne sont pas mesurés.",
-    dtscAction: "DTSC analyse les flux, observe les points de friction, identifie les causes et transforme le diagnostic en plan d'amélioration priorisé.",
-    deliverables: ["Rapport d'audit", "Cartographie processus", "Plan d'amélioration", "Indicateurs de suivi"],
-    benefits: ["Réduction des coûts", "Meilleure organisation", "Priorités claires", "Actions plus rapides"],
-    examples: ["Analyse des pertes", "Audit de stock", "Diagnostic commercial", "Optimisation d'un parcours client"],
-    links: [
-      { label: "Voir les secteurs", href: "/secteurs" },
-      { label: "Demander un audit", href: "/contact" },
-    ],
-  },
-  {
-    id: "formations",
-    title: "Formations",
-    eyebrow: "Rendre les équipes autonomes",
-    problem: "Un outil ne crée pas de valeur si les équipes ne comprennent pas les données, l'IA, les KPI ou les nouveaux processus.",
-    dtscAction: "DTSC anime des formations pratiques, ateliers et supports d'adoption adaptés aux profils techniques comme non techniques.",
-    deliverables: ["Module de formation", "Support participant", "Exercices pratiques", "Attestation interne si prévue"],
-    benefits: ["Adoption réelle", "Autonomie", "Moins de dépendance externe", "Meilleure culture numérique"],
-    examples: ["Lecture KPI", "Culture data", "Usage responsable de l'IA", "Adoption d'un dashboard"],
-    links: [
-      { label: "Préparer une formation", href: "/contact" },
-      { label: "Lire les ressources", href: "/ressources" },
-    ],
-  },
-  {
-    id: "marketing-digital",
-    title: "Marketing digital",
-    eyebrow: "Créer une visibilité régulière",
-    problem: "Une entreprise peut avoir une bonne offre mais manquer de visibilité, de cohérence de marque, de prospects ou de contenus réguliers.",
-    dtscAction: "DTSC structure la communication, les campagnes, les messages, les visuels et les parcours d'acquisition selon les objectifs commerciaux.",
-    deliverables: ["Calendrier éditorial", "Kit de contenus", "Campagne digitale", "Indicateurs de visibilité"],
-    benefits: ["Plus de crédibilité", "Prospects mieux qualifiés", "Communication régulière", "Marque plus lisible"],
-    examples: ["Campagne réseaux sociaux", "Refonte de messages", "Acquisition PME", "Branding commercial"],
-    links: [
-      { label: "Voir les cas d'usage", href: "/projets" },
-      { label: "Contacter DTSC", href: "/contact" },
-    ],
-  },
-  {
-    id: "imprimerie-numerique",
-    title: "Imprimerie numérique",
-    eyebrow: "Professionnaliser les supports commerciaux",
-    problem: "Des supports faibles ou incohérents réduisent la crédibilité lors des rendez-vous, événements, formations et démarches commerciales.",
-    dtscAction: "DTSC conçoit et produit des supports imprimés cohérents avec le message, l'offre, la marque et les campagnes digitales.",
-    deliverables: ["Flyers", "Brochures", "Cartes", "Affiches et supports institutionnels"],
-    benefits: ["Image plus professionnelle", "Supports de vente crédibles", "Communication terrain renforcée", "Cohérence print et digital"],
-    examples: ["Kit commercial PME", "Brochure institutionnelle", "Support formation", "Affiche événement"],
-    links: [
-      { label: "Demander un kit", href: "/contact" },
-      { label: "Voir les projets types", href: "/projets" },
-    ],
-  },
-];
-
-const solutionDeepDives: PublicDeepDive[] = [
-  {
-    id: "chatbot",
-    title: "Chatbot intelligent",
-    eyebrow: "Levier Intelligence artificielle",
-    problem: "Les visiteurs et clients posent souvent les mêmes questions, mais les équipes n'ont pas toujours le temps de répondre vite et clairement.",
-    dtscAction: "DTSC cadre un chatbot utile pour support client, qualification prospect, FAQ, demandes commerciales et escalade vers un humain.",
-    deliverables: ["Scénarios de conversation", "Base de réponses validées", "Interface chatbot", "Règles d'escalade"],
-    benefits: ["Réponses plus rapides", "Demandes mieux qualifiées", "Support plus fluide", "Temps gagné"],
-    examples: ["FAQ commerciale", "Préqualification prospect", "Support de premier niveau", "Demande de consultation"],
-    links: [{ label: "Comprendre l'IA utile", href: "/ia-entreprise" }],
-  },
-  {
-    id: "dashboard",
-    title: "Dashboard exécutif",
-    eyebrow: "Levier Data & BI",
-    problem: "La direction manque d'une vision synthétique pour suivre finances, opérations, ventes, projets ou risques.",
-    dtscAction: "DTSC transforme les données clés en vues dirigeantes et opérationnelles, avec indicateurs lisibles et seuils d'alerte.",
-    deliverables: ["Dashboard direction", "Vues opérationnelles", "Définitions KPI", "Rituel de revue"],
-    benefits: ["Pilotage plus clair", "Priorisation rapide", "Alertes visibles", "Meilleure responsabilisation"],
-    examples: ["Direction générale", "Finance", "Opérations", "Ventes et projets"],
-    links: [{ label: "Voir BI & KPI", href: "/bi-kpi" }],
-  },
-  {
-    id: "application-web",
-    title: "Application web, ERP ou CRM",
-    eyebrow: "Levier Solutions digitales",
-    problem: "Les équipes travaillent avec des fichiers éparpillés, des validations informelles et une faible traçabilité client ou interne.",
-    dtscAction: "DTSC conçoit une solution digitale ciblée: gestion interne, portail client, CRM, ERP léger ou workflow métier.",
-    deliverables: ["Prototype", "Parcours utilisateur", "Modules utiles", "Formation de prise en main"],
-    benefits: ["Information centralisée", "Traçabilité", "Productivité", "Expérience plus professionnelle"],
-    examples: ["Gestion interne", "Portail client", "Suivi commercial", "Workflow administratif"],
-    links: [{ label: "Cadrer un projet", href: "/projets" }],
-  },
-  {
-    id: "assistant-documentaire",
-    title: "Assistant documentaire",
-    eyebrow: "Levier Intelligence artificielle",
-    problem: "Les procédures, contrats, offres et documents validés sont difficiles à retrouver ou à exploiter rapidement.",
-    dtscAction: "DTSC structure une base documentaire et un assistant qui aide à rechercher, synthétiser et orienter sans contourner les permissions.",
-    deliverables: ["Corpus documentaire", "Assistant de recherche", "Réponses contextualisées", "Règles de confidentialité"],
-    benefits: ["Recherche plus rapide", "Moins d'erreurs", "Capitalisation interne", "Meilleure qualité de réponse"],
-    examples: ["Procédures", "Contrats", "Offres commerciales", "Documents validés"],
-    links: [{ label: "Explorer IA en entreprise", href: "/ia-entreprise" }],
-  },
-  {
-    id: "workflow",
-    title: "Workflow automatisé",
-    eyebrow: "Solutions digitales + Intelligence artificielle",
-    problem: "Les relances, validations, rapports et notifications sont souvent manuels, oubliés ou trop dépendants d'une seule personne.",
-    dtscAction: "DTSC cartographie le processus, supprime les étapes inutiles et automatise les relances ou synthèses quand cela crée un gain mesurable.",
-    deliverables: ["Cartographie workflow", "Règles de validation", "Notifications", "Rapport de suivi"],
-    benefits: ["Moins d'oublis", "Délais réduits", "Traçabilité", "Responsabilités claires"],
-    examples: ["Relances", "Validation", "Rapports", "Notifications"],
-    links: [{ label: "Voir les services", href: "/services" }],
-  },
-  {
-    id: "kit-marketing",
-    title: "Kit marketing digital",
-    eyebrow: "Levier Marketing digital",
-    problem: "La communication manque parfois de rythme, de cohérence et de messages assez clairs pour transformer l'attention en prospects.",
-    dtscAction: "DTSC prépare les messages, visuels, contenus et campagnes alignés sur les objectifs commerciaux.",
-    deliverables: ["Positionnement", "Calendrier éditorial", "Visuels", "Campagne et suivi"],
-    benefits: ["Visibilité", "Crédibilité", "Prospects", "Communication régulière"],
-    examples: ["Campagne PME", "Contenus réseaux sociaux", "Branding", "Page de conversion"],
-    links: [{ label: "Nous contacter", href: "/contact" }],
-  },
-  {
-    id: "supports-imprimes",
-    title: "Supports imprimés professionnels",
-    eyebrow: "Levier Imprimerie numérique",
-    problem: "Les actions terrain perdent en impact si les brochures, cartes, flyers ou affiches ne traduisent pas clairement l'offre.",
-    dtscAction: "DTSC relie le message commercial, le design et l'impression pour produire des supports cohérents avec la présence digitale.",
-    deliverables: ["Maquette", "Fichiers prêts impression", "Supports imprimés", "Déclinaisons commerciales"],
-    benefits: ["Image premium", "Vente terrain plus crédible", "Message mémorisable", "Cohérence marque"],
-    examples: ["Flyers", "Brochures", "Cartes", "Affiches"],
-    links: [{ label: "Demander un support", href: "/contact" }],
-  },
 ];
 
 const sectorDeepDives: PublicDeepDive[] = [
@@ -314,7 +109,7 @@ const sectorDeepDives: PublicDeepDive[] = [
     deliverables: ["Dashboard médical", "Suivi stocks", "Audit des files d'attente", "Formation équipes"],
     benefits: ["Moins de ruptures", "Meilleur suivi", "Décisions médicales et opérationnelles mieux éclairées", "Qualité de service renforcée"],
     examples: ["Premier projet: tableau de bord activité et stock pharmacie"],
-    links: [{ label: "Voir les solutions", href: "/solutions" }],
+    links: [{ label: "Voir DTSC Platform", href: "/dtsc-platform" }],
   },
   {
     title: "Assurances",
@@ -364,7 +159,7 @@ const sectorDeepDives: PublicDeepDive[] = [
     deliverables: ["KPI risques", "Tableau de conformité", "Audit processus", "Parcours client digital"],
     benefits: ["Risques mieux suivis", "Conformité plus lisible", "Anomalies visibles", "Pilotage renforcé"],
     examples: ["Premier projet: tableau de bord risques et conformité"],
-    links: [{ label: "Approfondir BI & KPI", href: "/bi-kpi" }],
+    links: [{ label: "Voir les tableaux de bord", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "Administration",
@@ -387,7 +182,7 @@ const projectDeepDives: PublicDeepDive[] = [
     deliverables: ["Dashboard", "Dictionnaire KPI", "Vues direction et opérations"],
     benefits: ["Décisions plus rapides", "Vision consolidée", "Alertes plus visibles"],
     examples: ["Cible: dirigeants, finances, opérations", "Durée indicative: cadrage court puis itérations"],
-    links: [{ label: "Voir BI & KPI", href: "/bi-kpi" }],
+    links: [{ label: "Voir les tableaux de bord", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "Chatbot IA pour PME",
@@ -397,7 +192,7 @@ const projectDeepDives: PublicDeepDive[] = [
     deliverables: ["Scénarios", "Base FAQ", "Assistant", "Suivi des demandes"],
     benefits: ["Temps gagné", "Prospects mieux qualifiés", "Réponse plus régulière"],
     examples: ["Cible: PME et startups", "Levier secondaire: Marketing digital"],
-    links: [{ label: "Voir IA en entreprise", href: "/ia-entreprise" }],
+    links: [{ label: "Voir le service d’IA", href: "/services/intelligence-artificielle" }],
   },
   {
     title: "Digitalisation d'une clinique",
@@ -427,7 +222,7 @@ const projectDeepDives: PublicDeepDive[] = [
     deliverables: ["Prototype portail", "Parcours client", "Dashboard demandes"],
     benefits: ["Relation client plus fluide", "Suivi renouvellements", "Meilleure traçabilité"],
     examples: ["Cible: assurances", "Levier secondaire: Marketing digital"],
-    links: [{ label: "Voir solutions", href: "/solutions" }],
+    links: [{ label: "Voir DTSC Platform", href: "/dtsc-platform" }],
   },
   {
     title: "Système de reporting ONG",
@@ -467,7 +262,7 @@ const projectDeepDives: PublicDeepDive[] = [
     deliverables: ["Support", "Exercices", "Cas métier", "Synthèse d'adoption"],
     benefits: ["Autonomie", "Décisions plus cohérentes", "Adoption des dashboards"],
     examples: ["Cible: managers et responsables", "Levier secondaire: Data & BI"],
-    links: [{ label: "Lire BI & KPI", href: "/bi-kpi" }],
+    links: [{ label: "Voir les tableaux de bord", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "Kit de supports commerciaux imprimés",
@@ -482,149 +277,6 @@ const projectDeepDives: PublicDeepDive[] = [
 ];
 
 export const publicLongPages: Record<string, PublicLongPage> = {
-  services: {
-    eyebrow: "Services DTSC",
-    title: "7 leviers numériques pour booster la performance des entreprises.",
-    intro:
-      "DTSC accompagne les organisations avec 7 leviers officiels: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
-    tone: "blue",
-    heroLabel: "Conseil + Exécution",
-    heroImage: "/hero-images/dtscplatform5.jpg",
-    heroImages: [
-      "/hero-images/dtscplatform5.jpg",
-      "/hero-images/dtscplatform6.jpg",
-      "/hero-images/dtscplatform7.jpg",
-      "/hero-images/dtscplatform8.jpg",
-    ],
-    cards: serviceCards,
-    deepDives: serviceDeepDives,
-    journey: {
-      heading: "Comment choisir le bon levier",
-      text:
-        "DTSC part du problème client, pas de la technologie. Le cadrage permet de choisir le levier prioritaire, de définir un premier livrable utile et de mesurer rapidement si l'action produit un gain.",
-      steps: ["Diagnostic du besoin", "Choix du levier prioritaire", "Livrable initial", "Formation ou accompagnement", "Suivi des résultats"],
-    },
-    faqs: [
-      {
-        question: "Quel levier choisir selon votre problème ?",
-        answer:
-          "Si le problème porte sur les chiffres et indicateurs, commencez par Data & BI. Si le problème porte sur des tâches répétitives ou documents difficiles à exploiter, explorez l'Intelligence artificielle. Si le problème vient d'un processus manuel, une Solution digitale ou un Audit & optimisation peut être prioritaire.",
-      },
-      {
-        question: "Quels livrables pouvez-vous recevoir ?",
-        answer:
-          "Selon le levier, DTSC peut livrer un dashboard, un prototype, un rapport d'audit, un support de formation, une campagne digitale, un assistant IA ou des supports imprimés professionnels.",
-      },
-      {
-        question: "Comment DTSC mesure les résultats ?",
-        answer:
-          "Chaque action est reliée à des indicateurs simples: temps gagné, qualité des données, réduction des erreurs, visibilité commerciale, adoption par les équipes ou coûts évités.",
-      },
-      {
-        question: "Comment démarrer ?",
-        answer:
-          "Le plus simple est de décrire votre contexte sur la page Contact. DTSC identifie ensuite le levier prioritaire et propose une première action réaliste.",
-      },
-    ],
-    ctaLinks: [
-      { label: "Voir les solutions", href: "/solutions" },
-      { label: "Explorer les secteurs", href: "/secteurs" },
-      { label: "Demander une consultation", href: "/contact" },
-    ],
-    sources: trustedSources,
-    sections: [
-      {
-        heading: "Avancer avec les 7 leviers DTSC",
-        text:
-          "Beaucoup d'organisations veulent progresser sans se disperser dans des offres difficiles à comparer. DTSC structure l'accompagnement autour de 7 leviers numériques, puis choisit avec vous les actions prioritaires selon vos objectifs, vos équipes et vos indicateurs.",
-        bullets: ["Diagnostic initial", "Choix des leviers prioritaires", "Livrables mesurables", "Formation et adoption"],
-      },
-      {
-        heading: "Relier les exemples aux bons leviers",
-        text:
-          "Les dashboards, chatbots, ERP, CRM, portails clients, assistants documentaires et workflows numériques ne sont pas des services séparés. Ce sont des exemples concrets rattachés aux leviers Data & BI, Intelligence artificielle et Solutions digitales selon le besoin.",
-        bullets: ["Dashboards KPI dans Data & BI", "Chatbots dans Intelligence artificielle", "ERP, CRM et portails dans Solutions digitales", "Audit des processus dans Audit & optimisation"],
-      },
-      {
-        heading: "Un même objectif: la performance mesurable",
-        text:
-          "Chaque levier DTSC doit produire un gain lisible: temps gagné, meilleur suivi, coûts réduits, visibilité accrue, adoption des outils ou décisions plus fiables. L'accompagnement reste progressif et adapté à votre réalité métier.",
-        bullets: ["Performance opérationnelle", "Réduction des coûts", "Visibilité commerciale", "Adoption par les équipes"],
-      },
-    ],
-  },
-  solutions: {
-    eyebrow: "Solutions",
-    title: "Des exemples concrets rattachés aux 7 leviers numériques DTSC.",
-    intro:
-      "Les solutions DTSC illustrent les 7 leviers numériques: elles montrent comment un chatbot, un dashboard, un portail ou un assistant documentaire peut devenir un cas d'usage utile, sans créer une liste de services parallèle.",
-    tone: "cyan",
-    heroLabel: "Solutions métier",
-    heroImage: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80",
-    heroImages: [
-      "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80",
-      "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1400&q=80",
-      "https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&w=1400&q=80",
-      "https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?auto=format&fit=crop&w=1400&q=80",
-    ],
-    cards: solutionsCards,
-    deepDives: solutionDeepDives,
-    journey: {
-      heading: "De l'idée à la solution",
-      text:
-        "Une solution DTSC n'est pas forcément un logiciel complet dès le départ. DTSC sécurise le parcours avec un cadrage progressif, un prototype ou un premier livrable, puis une validation par les utilisateurs.",
-      steps: ["Cadrage", "Prototype", "Test", "Formation", "Déploiement", "Suivi"],
-    },
-    faqs: [
-      {
-        question: "Une solution est-elle toujours un logiciel ?",
-        answer:
-          "Non. Une solution peut être un dashboard, un assistant IA, un workflow, un kit marketing, une formation ou un support imprimé. Elle doit surtout résoudre un problème réel.",
-      },
-      {
-        question: "Peut-on commencer par un prototype ?",
-        answer:
-          "Oui. Le prototype permet de tester l'usage, réduire le risque et décider ensuite si un déploiement plus complet est pertinent.",
-      },
-      {
-        question: "Comment éviter de créer un outil inutile ?",
-        answer:
-          "DTSC commence par le problème, les utilisateurs, les données disponibles et les résultats attendus. Un outil n'est proposé que s'il apporte un gain mesurable.",
-      },
-      {
-        question: "Comment rattacher chaque solution aux 7 leviers ?",
-        answer:
-          "Le chatbot et l'assistant documentaire relèvent de l'IA, les dashboards relèvent de Data & BI, les ERP/CRM/portails relèvent des Solutions digitales, et les kits de communication relèvent du Marketing digital ou de l'Imprimerie numérique.",
-      },
-    ],
-    ctaLinks: [
-      { label: "Voir les services", href: "/services" },
-      { label: "Voir les projets types", href: "/projets" },
-      { label: "Explorer IA", href: "/ia-entreprise" },
-      { label: "Cadrer une solution", href: "/contact" },
-    ],
-    sources: trustedSources,
-    sections: [
-      {
-        heading: "Intelligence artificielle: chatbot et assistant documentaire",
-        text:
-          "Un chatbot ou un assistant documentaire est présenté comme une application du levier Intelligence artificielle. Il peut orienter les visiteurs, qualifier les besoins, rechercher dans des documents validés et préparer une suite logique, avec validation humaine pour les décisions importantes.",
-        bullets: ["Qualification des besoins", "Réponses claires", "Escalade humaine", "Recherche documentaire contrôlée"],
-      },
-      {
-        heading: "Data & BI et Solutions digitales",
-        text:
-          "Les dashboards, KPI, reporting et tableaux de bord relèvent du levier Data & BI. Les applications web, ERP, CRM, portails clients et outils internes relèvent du levier Solutions digitales. Le but reste de centraliser l'information, réduire les pertes de temps et donner aux managers une lecture fiable de l'activité.",
-        bullets: ["Power BI et reporting dans Data & BI", "Applications web dans Solutions digitales", "ERP, CRM et portails clients", "Workflows numériques utiles"],
-      },
-      {
-        heading: "Audit & optimisation avant le déploiement",
-        text:
-          "Avant de multiplier les outils, DTSC peut analyser les processus, les pertes de temps, les anomalies et les coûts. Cet audit rattache chaque solution au levier le plus pertinent et permet de prioriser ce qui produit un impact mesurable.",
-        bullets: ["Processus observés", "Anomalies identifiées", "Coûts à réduire", "Priorités de mise en œuvre"],
-      },
-    ],
-  },
   secteurs: {
     eyebrow: "Secteurs",
     title: "Les 7 leviers DTSC adaptés à chaque réalité métier.",
@@ -666,7 +318,7 @@ export const publicLongPages: Record<string, PublicLongPage> = {
     ],
     ctaLinks: [
       { label: "Voir les services", href: "/services" },
-      { label: "Voir les solutions", href: "/solutions" },
+      { label: "Voir DTSC Platform", href: "/dtsc-platform" },
       { label: "Voir les projets", href: "/projets" },
       { label: "Parler de votre secteur", href: "/contact" },
     ],

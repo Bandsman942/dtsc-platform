@@ -6,14 +6,15 @@ Les bannières conservent audience, surfaces, période, priorité, CTA, dismissa
 
 ## Site public (#1379)
 
-Administration DTSC → Contenus et engagement → « Site public ». Quatre sections, chacune avec son adresse, son historique et sa publication.
+Administration DTSC → Contenus et engagement → « Site public ». Cinq sections, chacune avec son adresse, son historique et sa publication.
 
 | Section | Contenu | Où | Limites |
 | --- | --- | --- | --- |
 | Registres défilants | onglet, titre, colonnes, 3 à 6 lignes, signalements, dates | haut de l’accueil | 5 affichés ; un au moins, sans dates |
 | Clients et partenaires | nom, logo, lien, date de l’accord | sous le haut de l’accueil, une rangée par type | défilement avec Pause à partir de 6, ligne fixe en dessous |
 | Témoignages | texte, personne, fonction, entreprise, portrait, date de l’accord | bas de l’accueil | 3 affichés |
-| Questions fréquentes | question, réponse, page | accueil ou Tarifs | 40 |
+| Questions fréquentes | question, réponse, page | accueil, DTSC Platform ou Tarifs | 40 |
+| Repères des services (#1383) | délai habituel, prix de départ, exemple réel | page du service choisi, « En pratique » | un élément par service |
 
 | Élément | Où |
 | --- | --- |
@@ -29,6 +30,7 @@ Administration DTSC → Contenus et engagement → « Site public ». Quatre sec
 - Un logo ou un témoignage affiché porte la date d’un accord écrit, dans le formulaire comme sur le serveur. Sans elle, il se garde masqué.
 - Un partenaire a signé un accord avec DTSC. Un outil que DTSC utilise n’est pas un partenaire.
 - `publicSiteContent()` est la seule sortie vers une page : ni élément masqué, ni date d’accord, ni élément hors dates. L’aperçu l’utilise aussi, avec les composants du site.
+- Un service affiché porte au moins un repère. Un champ vide ne laisse rien sur la page. DTSC n’écrit que ce qu’elle peut tenir ; un client nommé dans un exemple a donné son accord écrit.
 - Un registre reste un exemple : le site écrit toujours « Exemple, données fictives ». Jamais les chiffres d’un client.
 - Les nombres d’un registre se saisissent une fois, à la française. La page en anglais écrit « 1,180 » pour « 1 180 ».
 - Anglais incomplet : l’élément est signalé, et la page en anglais montre tout l’élément en français, avec `lang="fr"`.

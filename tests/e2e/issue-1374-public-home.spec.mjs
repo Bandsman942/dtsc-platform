@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
-const pages = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique", "/ressources", "/conditions-utilisation"];
+const pages = ["/", "/services", "/services/donnees-et-tableaux-de-bord", "/dtsc-platform", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/data-afrique", "/ressources", "/conditions-utilisation"];
 /** Notes written for DTSC, not for a client. They were visible on ten pages. */
 const INTERNAL = /preuve autorisée|authorized proof|ne créent pas de nouveaux services|do not create new DTSC services|Prolongeable dans|Can be extended in|Conçu pour rester lisible|Designed to stay readable|Sources vérifiables|Verifiable sources/i;
 const PLACEHOLDER = /logo client|témoignage réel|chiffre réel|photo ?:|capture réelle|client logo|lorem ipsum/i;
@@ -54,7 +54,7 @@ test.describe("French visitor", () => {
     await expect(page.getByRole("slider")).toHaveValue("6");
     await page.waitForTimeout(3500);
     await expect(page.getByRole("slider")).toHaveValue("6");
-    await page.goto(base + "/services", { waitUntil: "load" });
+    await page.goto(base + "/secteurs", { waitUntil: "load" });
     await expect(page.getByRole("button", { name: "Lancer le défilement" })).toBeVisible();
   });
 
@@ -70,7 +70,7 @@ test.describe("French visitor", () => {
       const [question, reply] = [await need.boundingBox(), await answer.boundingBox()];
       if (width === 1440) expect(reply.x).toBeGreaterThanOrEqual(question.x + question.width - 1);
       else expect(reply.y).toBeGreaterThanOrEqual(question.y + question.height - 1);
-      await expect(answer.getByRole("link")).toHaveAttribute("href", "/services#audit-optimisation");
+      await expect(answer.getByRole("link")).toHaveAttribute("href", "/services/audit-et-organisation");
       await noOverflow(page);
     }
   });
@@ -108,7 +108,7 @@ for (const locale of ["fr", "en"]) {
         // The last row of a list of cards is as wide as the others.
         const holes = await page.locator(".dtsc-filled-rows").evaluateAll((lists) => lists.map((list) => Math.round(list.getBoundingClientRect().right - Math.max(...[...list.children].slice(-1).map((card) => card.getBoundingClientRect().right)))));
         for (const hole of holes) expect(Math.abs(hole), path).toBeLessThanOrEqual(2);
-        if (["/services", "/solutions", "/secteurs", "/projets", "/a-propos", "/contact"].includes(path)) expect(holes, path).toHaveLength(1);
+        if (["/secteurs", "/projets", "/a-propos", "/contact"].includes(path)) expect(holes, path).toHaveLength(1);
       }
       expect(missing).toEqual([]);
     } finally {
@@ -121,7 +121,7 @@ test("the image carousel keeps its text and controls off the picture", async ({ 
   const context = await browser.newContext({ locale: "fr-FR", serviceWorkers: "block" });
   try {
     const page = await context.newPage();
-    for (const [path, width] of [["/services", 1440], ["/services", 390], ["/bi-kpi", 390]]) {
+    for (const [path, width] of [["/secteurs", 1440], ["/secteurs", 390], ["/data-afrique", 390]]) {
       await page.setViewportSize({ width, height: 850 });
       await page.goto(base + path, { waitUntil: "load" });
       const figure = page.locator("figure").filter({ has: page.getByRole("button", { name: "Afficher l'image suivante" }) });

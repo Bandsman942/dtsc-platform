@@ -1,12 +1,13 @@
 import { z } from "zod";
 import type { LedgerPage } from "@/lib/public-i18n/home";
 import type { PublicLocale } from "@/lib/public-locale";
+import { serviceIds, type ServiceId } from "@/lib/public-urls";
 
 /**
  * Sections of the public site that the Console edits. This file holds the checks, shared by the form and the server,
  * and what a page may show: a hidden item, an agreement date or a scheduled date never reaches a visitor.
  */
-export const siteSections = ["registers", "logos", "testimonials", "questions"] as const;
+export const siteSections = ["registers", "logos", "testimonials", "questions", "services"] as const;
 export type SiteSection = (typeof siteSections)[number];
 
 export const siteLimits = {
@@ -14,6 +15,7 @@ export const siteLimits = {
   logos: { stored: 60, visible: 60 },
   testimonials: { stored: 30, visible: 3 },
   questions: { stored: 40, visible: 40 },
+  services: { stored: serviceIds.length, visible: serviceIds.length },
 } as const satisfies Record<SiteSection, { stored: number; visible: number }>;
 
 /** Day in Kinshasa (UTC+1, no daylight saving time). */
@@ -79,7 +81,7 @@ const testimonialItem = z.object({
   agreedOn: agreement,
 }).strict().superRefine(requiredWhenVisible({ agreedOn: "AGREEMENT" }));
 
-export const questionPages = ["home", "pricing"] as const;
+export const questionPages = ["home", "platform", "pricing"] as const;
 export type QuestionPage = (typeof questionPages)[number];
 const questionItem = z.object({
   ...base,
@@ -88,7 +90,18 @@ const questionItem = z.object({
   answerFr: paragraph(900), answerEn: optional(paragraph(900)),
 }).strict();
 
-export const siteItemSchemas = { registers: registerItem, logos: logoItem, testimonials: testimonialItem, questions: questionItem } as const;
+/** What only DTSC can say of a service: how long it usually takes, from which price, and one job really done. */
+const serviceItem = z.object({
+  ...base,
+  service: z.enum(serviceIds),
+  delayFr: optional(text(60)), delayEn: optional(text(60)),
+  priceFr: optional(text(60)), priceEn: optional(text(60)),
+  exampleFr: optional(paragraph(600)), exampleEn: optional(paragraph(600)),
+}).strict().superRefine((item, context) => {
+  if (item.visible && !item.delayFr && !item.priceFr && !item.exampleFr) context.addIssue({ code: "custom", path: ["delayFr"], message: "ONE_FACT" });
+});
+
+export const siteItemSchemas = { registers: registerItem, logos: logoItem, testimonials: testimonialItem, questions: questionItem, services: serviceItem } as const;
 export type SiteItems = { [S in SiteSection]: Array<z.infer<(typeof siteItemSchemas)[S]>> };
 export type SiteItem<S extends SiteSection = SiteSection> = SiteItems[S][number];
 
@@ -98,10 +111,13 @@ const sectionSchema = <S extends SiteSection>(section: S) => z.array(siteItemSch
   const items = value as Array<{ id: string; visible: boolean }>;
   if (new Set(items.map(({ id }) => id)).size !== items.length) context.addIssue({ code: "custom", message: "ID" });
   if (items.filter(({ visible }) => visible).length > siteLimits[section].visible) context.addIssue({ code: "custom", message: "TOO_MANY_VISIBLE" });
+  if (section === "services") (value as Array<{ service: ServiceId }>).forEach(({ service }, index, all) => {
+    if (all.findIndex((other) => other.service === service) < index) context.addIssue({ code: "custom", path: [index, "service"], message: "SERVICE_TWICE" });
+  });
   if (section === "registers" && !items.some(always)) context.addIssue({ code: "custom", message: "ONE_REGISTER" });
 });
 export const siteSectionSchemas = {
-  registers: sectionSchema("registers"), logos: sectionSchema("logos"), testimonials: sectionSchema("testimonials"), questions: sectionSchema("questions"),
+  registers: sectionSchema("registers"), logos: sectionSchema("logos"), testimonials: sectionSchema("testimonials"), questions: sectionSchema("questions"), services: sectionSchema("services"),
 } as const;
 
 /** `{ "2.agreedOn": "AGREEMENT", "": "TOO_MANY_VISIBLE" }`: the form finds the item and the field again. */
@@ -131,7 +147,8 @@ type Shown = { id: string; /** Set when the page is in English and the text is n
 export type LogoView = Shown & { name: string; image: string; link: string | null };
 export type TestimonialView = Shown & { quote: string; person: string; role: string; company: string; photo: string | null };
 export type QuestionView = Shown & { question: string; answer: string[] };
-export type SiteContent = { registers: LedgerPage[]; clients: LogoView[]; partners: LogoView[]; testimonials: TestimonialView[]; questions: Record<QuestionPage, QuestionView[]> };
+export type ServiceFactsView = Shown & { delay: string | null; price: string | null; example: string[] };
+export type SiteContent = { registers: LedgerPage[]; clients: LogoView[]; partners: LogoView[]; testimonials: TestimonialView[]; questions: Record<QuestionPage, QuestionView[]>; services: Partial<Record<ServiceId, ServiceFactsView>> };
 
 /** « 1 180 » is written « 1,180 » in English, « 12,50 » is « 12.50 ». Anything else is a word: unchanged. */
 const englishFigure = (value: string) => /^-?\d{1,3}(?:[ \u00a0\u202f]?\d{3})*(?:,\d+)?$/.test(value) ? value.replace(",", ".").replace(/[ \u00a0\u202f]/g, ",") : value;
@@ -168,6 +185,12 @@ export function toQuestion(item: SiteItem<"questions">, locale: PublicLocale): Q
   return { id: item.id, ...lang, question: pick(item.questionFr, item.questionEn), answer: pick(item.answerFr, item.answerEn).split(/\n+/) };
 }
 
+export function toServiceFacts(item: SiteItem<"services">, locale: PublicLocale): ServiceFactsView {
+  const { pick, lang } = wording(item, locale);
+  const fact = (french: string | null, translated: string | null) => (french ? pick(french, translated) : null);
+  return { id: item.id, ...lang, delay: fact(item.delayFr, item.delayEn), price: fact(item.priceFr, item.priceEn), example: fact(item.exampleFr, item.exampleEn)?.split(/\n+/) ?? [] };
+}
+
 export const toLogo = ({ id, name, image: file, link: href }: SiteItem<"logos">): LogoView[] => (file ? [{ id, name, image: file, link: href }] : []);
 
 /** Exactly what the site shows today. The preview of the Console uses it too. */
@@ -180,5 +203,6 @@ export function publicSiteContent(items: SiteItems, locale: PublicLocale, today 
     partners: logos.filter(({ kind }) => kind === "partner").flatMap(toLogo),
     testimonials: visible(items.testimonials).slice(0, siteLimits.testimonials.visible).map((item) => toTestimonial(item, locale)),
     questions: Object.fromEntries(questionPages.map((page) => [page, visible(items.questions).filter((item) => item.page === page).map((item) => toQuestion(item, locale))])) as SiteContent["questions"],
+    services: Object.fromEntries(visible(items.services).map((item) => [item.service, toServiceFacts(item, locale)])),
   };
 }

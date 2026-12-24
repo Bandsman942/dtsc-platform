@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Bot, Building2, CheckCircle2, Database, HardDrive, MessageSquareText, PhoneCall, Users } from "lucide-react";
+import { PublicLink } from "@/components/public/public-link";
+import { publicAction, publicColumn, PublicPageHeader, PublicSection } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
+import { OfferTabs } from "@/components/public/site/offer-tabs";
 import { PublicQuestions } from "@/components/public/site/public-questions";
 import { getPublishedBillingCatalog, type PublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
-import { getSignInUrl } from "@/lib/domains";
-import { formatPublicNumber, formatStorage, pricingCopy } from "@/lib/public-i18n/pricing";
+import { buildUrlForHostType, getSignInUrl } from "@/lib/domains";
 import { getSiteContent } from "@/lib/public-content/get-site-content";
-import { siteSectionsCopy } from "@/lib/public-i18n/site-sections";
+import { formatPublicNumber, formatStorage, pricingCopy } from "@/lib/public-i18n/pricing";
 import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
-import { PublicLink } from "@/components/public/public-link";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -29,117 +30,106 @@ function offerWording(offer: Offer, locale: PublicLocale) {
   };
 }
 
+/** The limits really applied to the account, in the words of the client. */
+function offerLimits(offer: Offer, locale: PublicLocale): Array<[label: string, value: string]> {
+  const { limits: copy, support } = pricingCopy[locale];
+  const number = (value: number) => formatPublicNumber(value, locale);
+  const { organizationLimits: limits } = offer;
+  if (!limits) return [
+    [copy.messages, `${number(offer.dailyMessageLimit)} ${copy.perDay}`],
+    [copy.text, `${number(offer.dailyTokenLimit)} ${copy.tokens}`],
+    [copy.sources, number(offer.maxKnowledgeSources)],
+  ];
+  return [
+    [copy.users, number(limits.maxUsers)],
+    [copy.storage, formatStorage(limits.maxStorageMb, locale)],
+    [copy.calls, `${number(limits.maxMonthlyCallMinutes)} ${copy.minutes}`],
+    [copy.documents, number(limits.maxDocuments)],
+    [copy.sources, number(offer.maxKnowledgeSources)],
+    [copy.support, support[limits.supportLevel]],
+  ];
+}
+
 export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/tarifs", { fr: pricingCopy.fr.metadata, en: pricingCopy.en.metadata });
+
+/** Side by side on a wide screen, with their lines level; one under the other on a phone. */
+function OfferSheet({ offers, locale }: { offers: Offer[]; locale: PublicLocale }) {
+  const copy = pricingCopy[locale];
+  return (
+    <div className={cn("grid gap-4 lg:gap-0 lg:divide-x lg:divide-dtsc-ledger lg:rounded-label lg:bg-dtsc-surface lg:shadow-floating", offers.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
+      {offers.map((offer) => {
+        const wording = offerWording(offer, locale);
+        const limits = offerLimits(offer, locale);
+        return (
+          <article key={offer.id} className="grid content-start gap-y-0 border-t-2 border-t-dtsc-bordeaux bg-dtsc-surface px-5 py-7 max-lg:rounded-label max-lg:shadow-control sm:px-7 lg:row-span-6 lg:grid-rows-subgrid">
+            <h2 className="text-xl font-semibold leading-7" lang={wording.nameLang}>{wording.name}</h2>
+            <p className="mt-2 text-dtsc-muted">
+              <span className="block text-5xl font-semibold leading-tight tracking-tight text-dtsc-ink lg:text-6xl lg:leading-tight">{offer.priceUsd === 0 ? copy.free : `${formatPublicNumber(offer.priceUsd, locale)} USD`}</span>
+              <span className={cn("text-base", offer.priceUsd === 0 && "invisible")} aria-hidden={offer.priceUsd === 0 || undefined}>{copy.perMonth}</span>
+            </p>
+            <p className="mt-3 leading-7" lang={wording.descriptionLang}>{wording.description}</p>
+            <dl className="mt-6">
+              {limits.map(([label, value]) => (
+                <div key={label} className="flex items-baseline justify-between gap-5 border-t border-dtsc-ledger py-2.5 text-base leading-6">
+                  <dt className="text-dtsc-muted">{label}</dt>
+                  <dd className="text-right font-semibold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="border-t border-dtsc-ledger pt-4 text-base leading-6">
+              <h3 className="font-semibold">{copy.includes}</h3>
+              <ul className="mt-2 space-y-2 text-dtsc-muted">{wording.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>
+              <h3 className="mt-4 font-semibold">{copy.assistant}</h3>
+              <p className="mt-1 text-dtsc-muted">{wording.aiMode}</p>
+            </div>
+            <Link href={offer.priceUsd === 0 ? buildUrlForHostType("account", "/auth/sign-up") : getSignInUrl("/billing")} className={cn(publicAction.navy, "mt-7 self-end")}>
+              {offer.priceUsd === 0 ? copy.createAccount : copy.choosePlan}<span className="sr-only">{` : ${wording.name}`}</span>
+            </Link>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
 
 export default async function PricingPage() {
   const [catalog, locale] = await Promise.all([getPublishedBillingCatalog(), getPublicLocale()]);
   const copy = pricingCopy[locale];
   const { questions } = await getSiteContent(locale);
-  const number = (value: number) => formatPublicNumber(value, locale);
-  const priceLabel = (priceUsd: number) => (priceUsd === 0 ? copy.free : `${priceUsd.toFixed(0)} USD`);
-  const sourcesLabel = (count: number) => `${number(count)} ${count === 1 ? copy.knowledgeSource : copy.knowledgeSources}`;
-  const offers = catalog.offers.map((offer) => ({ ...offer, wording: offerWording(offer, locale) }));
-  const personal = offers.filter((offer) => offer.audience === "PERSONAL");
-  const organizations = offers.filter((offer) => offer.audience === "ORGANIZATION");
+  const own = copy.questions.items.map(({ question, answer }, index) => ({ id: `pricing-${index}`, question, answer: [answer] }));
+  const tabs = (["ORGANIZATION", "PERSONAL"] as const).map((audience) => ({
+    id: audience, label: copy.audiences[audience], content: <>
+      <OfferSheet offers={catalog.offers.filter((offer) => offer.audience === audience)} locale={locale} />
+      <p className="mt-6 max-w-[52rem] text-base leading-6 text-dtsc-muted">{copy.notes[audience]}</p>
+    </>,
+  }));
 
   return (
-    <main lang={locale} className="min-h-screen overflow-x-clip bg-dtsc-page text-dtsc-ink">
+    <main lang={locale} className="min-h-screen overflow-x-clip bg-dtsc-page text-lg leading-7 text-dtsc-ink">
       <PublicHeader />
-
-      <section className="border-b border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-          <p className="dtsc-label text-dtsc-blue">{copy.hero.label}</p>
-          <h1 className="dtsc-display mt-5 max-w-5xl">{copy.hero.title}</h1>
-          <p className="dtsc-body-lg mt-6 max-w-3xl text-dtsc-muted">
-            {copy.hero.text}
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3 text-sm font-bold text-dtsc-muted">
-            <span className="rounded-full border border-dtsc-border bg-dtsc-page px-3 py-2">{copy.hero.catalogue} {catalog.release}</span>
-            <span className="rounded-full border border-dtsc-border bg-dtsc-page px-3 py-2">{copy.hero.billing}</span>
+      <div>
+        <PublicPageHeader title={copy.title} lead={copy.lead} overlap />
+        <div className="flow-root bg-dtsc-mist">
+          <div className={cn(publicColumn, "pb-14 sm:pb-20")}>
+            <OfferTabs label={copy.choose} tabs={tabs} />
           </div>
         </div>
-      </section>
 
-      <section className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-        <div className="max-w-3xl">
-          <p className="dtsc-label text-cyan-700 dark:text-cyan-300">{copy.personal.label}</p>
-          <h2 className="dtsc-h2 mt-4">{copy.personal.title}</h2>
-          <p className="mt-4 leading-7 text-dtsc-muted">{copy.personal.text}</p>
-        </div>
-        <div className="mt-9 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {personal.map((offer) => (
-            <article key={offer.id} className="dtsc-card flex min-h-full flex-col p-5 sm:p-6">
-              <p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300" lang={offer.wording.nameLang}>{offer.wording.name}</p>
-              <div className="mt-4 flex items-end gap-2">
-                <span className="text-4xl font-black tracking-[-0.04em]">{priceLabel(offer.priceUsd)}</span>
-                {offer.priceUsd > 0 ? <span className="pb-1 text-sm font-bold text-dtsc-muted">{copy.perMonth}</span> : null}
-              </div>
-              <p className="mt-4 text-sm leading-6 text-dtsc-muted" lang={offer.wording.descriptionLang}>{offer.wording.description}</p>
-              <div className="mt-5 grid gap-2 text-sm font-semibold text-dtsc-ink">
-                <span className="flex gap-2"><MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" />{number(offer.dailyMessageLimit)} {copy.personal.messages}</span>
-                <span className="flex gap-2"><Bot className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" />{number(offer.dailyTokenLimit)} {copy.personal.tokens}</span>
-                <span className="flex gap-2"><Database className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" />{sourcesLabel(offer.maxKnowledgeSources)}</span>
-              </div>
-              <div className="mt-5 border-t border-dtsc-border pt-4">
-                {offer.wording.highlights.map((highlight) => <p key={highlight} className="mt-2 flex gap-2 text-sm text-dtsc-muted"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{highlight}</p>)}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="max-w-4xl">
-            <p className="dtsc-label text-violet-600 dark:text-violet-300">{copy.organizations.label}</p>
-            <h2 className="dtsc-h2 mt-4">{copy.organizations.title}</h2>
-            <p className="mt-4 leading-7 text-dtsc-muted">{copy.organizations.text}</p>
+        <PublicSection ground="paper" titleId="pricing-project" className="flex flex-wrap items-center justify-between gap-x-16 gap-y-7">
+          <div className="min-w-0 basis-full lg:basis-[40rem]">
+            <h2 id="pricing-project" className="dtsc-h2 max-w-[14em]">{copy.project.title}</h2>
+            <p className="mt-5 max-w-[34rem] text-xl leading-8">{copy.project.text}</p>
           </div>
-          <div className="mt-9 grid gap-5 xl:grid-cols-3">
-            {organizations.map((offer) => {
-              const limits = offer.organizationLimits;
-              if (!limits) return null;
-              return (
-                <article key={offer.id} className="dtsc-product-surface flex min-h-full flex-col p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-black uppercase tracking-[0.14em] text-violet-600 dark:text-violet-300" lang={offer.wording.nameLang}>{offer.wording.name}</p>
-                      <div className="mt-3 flex items-end gap-2"><span className="text-4xl font-black tracking-[-0.04em]">{priceLabel(offer.priceUsd)}</span><span className="pb-1 text-sm font-bold text-dtsc-muted">{copy.perMonth}</span></div>
-                    </div>
-                    <Building2 className="h-6 w-6 text-violet-600" />
-                  </div>
-                  <p className="mt-4 text-sm leading-6 text-dtsc-muted" lang={offer.wording.descriptionLang}>{offer.wording.description}</p>
-                  <div className="mt-5 grid gap-2 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm font-semibold text-dtsc-ink">
-                    <span className="flex gap-2"><Users className="h-4 w-4 text-violet-600" />{number(limits.maxUsers)} {copy.organizations.users}</span>
-                    <span className="flex gap-2"><HardDrive className="h-4 w-4 text-violet-600" />{formatStorage(limits.maxStorageMb, locale)} {copy.organizations.storage}</span>
-                    <span className="flex gap-2"><PhoneCall className="h-4 w-4 text-violet-600" />{number(limits.maxMonthlyCallMinutes)} {copy.organizations.calls}</span>
-                    <span className="flex gap-2"><Database className="h-4 w-4 text-violet-600" />{number(limits.maxDocuments)} {copy.organizations.documents}</span>
-                    <span className="flex gap-2"><Bot className="h-4 w-4 text-violet-600" />{sourcesLabel(offer.maxKnowledgeSources)}</span>
-                  </div>
-                  <div className="mt-5 flex-1 border-t border-dtsc-border pt-4">
-                    {offer.wording.highlights.map((highlight) => <p key={highlight} className="mt-2 flex gap-2 text-sm leading-6 text-dtsc-muted"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />{highlight}</p>)}
-                  </div>
-                  <p className="mt-5 rounded-xl bg-dtsc-soft p-3 text-xs font-bold leading-5 text-dtsc-blue">{copy.organizations.ai} {offer.wording.aiMode}</p>
-                </article>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <PublicLink locale={locale} href="/contact#contact" className={publicAction.navy}>{copy.project.action}</PublicLink>
+            <Link href={getSignInUrl("/billing")} className={publicAction.link}>{copy.project.subscription}</Link>
           </div>
-        </div>
-      </section>
+        </PublicSection>
 
-      <PublicQuestions title={siteSectionsCopy[locale].questions.pricing} items={questions.pricing} />
-
-      <section className="mx-auto grid max-w-[92rem] gap-6 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-center lg:px-8 lg:py-20">
-        <div>
-          <h2 className="dtsc-h2">{copy.action.title}</h2>
-          <p className="mt-3 max-w-2xl leading-7 text-dtsc-muted">{copy.action.text}</p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link href={getSignInUrl("/billing")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-5 py-3 font-black text-dtsc-action-text">{copy.action.subscription} <ArrowRight className="h-4 w-4" /></Link>
-          <PublicLink locale={locale} href="/contact" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-black text-dtsc-blue">{copy.action.contact}</PublicLink>
-        </div>
-      </section>
-
+        <PublicQuestions title={copy.questions.title} items={[...own, ...questions.pricing]}>
+          <PublicLink locale={locale} href="/conditions-utilisation" className={cn(publicAction.link, "mt-4")}>{copy.questions.terms}</PublicLink>
+        </PublicQuestions>
+      </div>
       <PublicFooter />
     </main>
   );

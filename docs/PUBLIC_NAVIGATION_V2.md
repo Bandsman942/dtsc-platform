@@ -18,8 +18,8 @@ Rollback sans migration: revert des commits propres à #968, déploiement unique
 Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à ouvrir : souris, doigt et clavier font la même chose.
 
 - Ordre : Services, DTSC Platform, Secteurs, Réalisations, Tarifs, Ressources, À propos.
-- « DTSC Platform » mène à sa section de l’accueil, en attendant sa page (lot 3 de la refonte).
-- `aria-current="page"` marque la page ouverte. Une page rattachée marque son entrée avec `aria-current="true"` : Solutions, BI et KPI et IA en entreprise pour Services ; Documentation et Data en Afrique pour Ressources.
+- « DTSC Platform » mène à sa page depuis #1383. L’accueil en garde un résumé.
+- `aria-current="page"` marque la page ouverte. Une page rattachée marque son entrée avec `aria-current="true"` : les sept pages de service pour Services ; Documentation et Data en Afrique pour Ressources.
 - Sous 1280 px, le bouton « Menu » ouvre toutes les pages d’un coup, avec la documentation, le contact, la connexion, l’installation, la recherche, la langue et le thème.
 - Pied de page : les mêmes sept pages, puis documentation, contact et textes légaux.
 
@@ -40,10 +40,39 @@ Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à 
 ## Recette propriétaire (#1374)
 
 1. Ordinateur : les sept pages sont visibles, un clic ouvre la page et la marque dans le menu.
-2. Cliquer sur « DTSC Platform » depuis une autre page : l’accueil s’ouvre sur sa section.
+2. Cliquer sur « DTSC Platform » depuis une autre page : sa page s’ouvre.
 3. Cliquer sur la loupe, taper « tarifs », ouvrir le résultat. Passer en anglais, puis en sombre.
 4. Téléphone : ouvrir Menu, choisir une page, rouvrir Menu : la page courante est marquée. Ouvrir puis fermer la recherche : le menu est toujours là.
 5. Accueil : arrêter le défilement, déplacer la règle, changer de registre. Toucher une phrase de client, ouvrir le service.
 6. Téléphone : aucun bouton ne couvre la page. L’assistant s’ouvre en bas de l’accueil.
-7. Secteurs, À propos, Contact, BI et KPI : titres entiers, rangées de cartes complètes, commandes sous l’image.
+7. Secteurs, À propos, Contact, Data en Afrique : titres entiers, rangées de cartes complètes, commandes sous l’image.
 8. Ressources : changer de catégorie, la page ne remonte pas. Documentation : ouvrir un guide, puis un autre depuis la liste.
+
+## Pages de l’offre (#1383)
+
+| Page | Adresse | Textes |
+| --- | --- | --- |
+| Services | `/services` | `lib/public-i18n/services.ts` |
+| Un service | `/services/<nom>`, sept noms dans `serviceSlugs` (`lib/public-urls.ts`) | `lib/public-i18n/services.ts` |
+| DTSC Platform | `/dtsc-platform` | `lib/public-i18n/platform.ts` |
+| Tarifs | `/tarifs` | `lib/public-i18n/pricing.ts`, offres dans `lib/billing/commercial-catalog.ts` |
+
+- Un service se décrit une fois : son nom et sa phrase servent à l’accueil, à Services, à sa page, à la recherche et à la Console.
+- Le délai habituel, le prix de départ et l’exemple réel viennent de la Console seulement ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
+- `/contact?service=<nom>#contact` écrit le sujet de la demande. Un nom inconnu est ignoré.
+- Une page retirée s’ajoute à `retiredPublicPaths` : redirection 308, langue et paramètres gardés. Les liens vers une section de l’ancienne page Services arrivent sur la bonne ligne.
+- Un prix ou une limite ne s’écrit jamais dans les textes de la page Tarifs.
+- Refaire `public/brand/dtsc-platform-dashboard-*.webp` et `dtsc-platform-stock-*.webp` quand ces écrans changent, avec des données fictives.
+
+`scripts/qa-public-offer-1383.mjs` et `tests/e2e/issue-1383-public-offer.spec.mjs` contrôlent ces règles.
+
+### Recette propriétaire (#1383)
+
+1. Services : toucher « Je perds de l’argent sans savoir où ». La page « Audit et organisation » s’ouvre. Lire les sept pages : rien de faux sur DTSC.
+2. « Demander une proposition » : le sujet est déjà écrit dans le formulaire.
+3. DTSC Platform : les deux écrans, la journée, les modules. « Créer un compte gratuit » ouvre l’inscription.
+4. Tarifs : passer de « Pour une entreprise » à « Pour moi seul ». Les prix et les limites sont ceux d’Administration DTSC → Offres et plans.
+5. Administration DTSC → Contenus et engagement → Site public → « Repères des services » : ajouter un délai et un exemple à un service, voir l’aperçu, publier. La page du service les montre, les six autres ne changent pas.
+6. Masquer ces repères, publier : la section disparaît de la page.
+7. Ouvrir `/solutions`, `/bi-kpi` et `/ia-entreprise` : la nouvelle page s’ouvre.
+8. Français et anglais, clair et sombre, téléphone et ordinateur.

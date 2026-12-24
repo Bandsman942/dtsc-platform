@@ -1,3 +1,6 @@
+import { servicesCopy } from "@/lib/public-i18n/services";
+import { servicePath } from "@/lib/public-urls";
+
 export type PublicSearchItem = {
   title: string;
   description: string;
@@ -8,25 +11,25 @@ export type PublicSearchItem = {
 export const publicSearchIndex: PublicSearchItem[] = [
   {
     title: "Accueil DTSC Platform",
-    description: "Présentation de DTSC et de ses 7 leviers numériques de performance.",
+    description: "De votre cahier à des chiffres à jour, avec DTSC à Kinshasa.",
     href: "/",
     category: "Accueil",
   },
   {
     title: "Services DTSC",
-    description: "Les 7 leviers DTSC: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
+    description: "Données, IA, applications, audit, formations, marketing et impression : partez de ce qui vous bloque.",
     href: "/services",
     category: "Services",
   },
   {
-    title: "Solutions entreprises",
-    description: "Chatbot, dashboards, portails, ERP, CRM et assistant documentaire comme exemples rattachés aux 7 leviers.",
-    href: "/solutions",
-    category: "Solutions",
+    title: "DTSC Platform",
+    description: "Ventes, stocks, factures, équipe et messages dans une seule application, sur téléphone et ordinateur.",
+    href: "/dtsc-platform",
+    category: "Produit",
   },
   {
     title: "Offres et tarifs",
-    description: "Formules, essai et tarifs de DTSC Platform.",
+    description: "Prix par mois et limites de chaque offre de DTSC Platform.",
     href: "/tarifs",
     category: "Tarifs",
   },
@@ -73,18 +76,6 @@ export const publicSearchIndex: PublicSearchItem[] = [
     category: "Ressources",
   },
   {
-    title: "BI et KPI",
-    description: "Levier Data & BI: indicateurs utiles, tableaux de bord, reporting et pilotage par la donnée.",
-    href: "/bi-kpi",
-    category: "Ressources",
-  },
-  {
-    title: "IA en entreprise",
-    description: "Levier Intelligence artificielle: assistants, modèles prédictifs, automatisation intelligente et validation humaine.",
-    href: "/ia-entreprise",
-    category: "Ressources",
-  },
-  {
     title: "Conditions d'utilisation",
     description: "Compte, offres, paiement, rétractation, intelligence artificielle et responsabilités.",
     href: "/conditions-utilisation",
@@ -104,12 +95,18 @@ export const publicSearchIndex: PublicSearchItem[] = [
   },
 ];
 
+/** Each service is found by its name, by what it gives and by the sentence of the client. */
+const serviceResults = (locale: "fr" | "en"): PublicSearchItem[] =>
+  servicesCopy[locale].items.map(({ id, name, quote, description }) => ({ href: servicePath(id), title: name, description: `${quote} ${description}`, category: "Service" }));
+publicSearchIndex.push(...serviceResults("fr"));
+
 /** English wording of the same pages, by address. */
 const englishPages: Record<string, Omit<PublicSearchItem, "href">> = {
-  "/": { title: "DTSC Platform home", description: "About DTSC and its 7 digital services for performance.", category: "Home" },
-  "/services": { title: "DTSC services", description: "The 7 DTSC services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing.", category: "Services" },
-  "/solutions": { title: "Business solutions", description: "Chatbots, dashboards, portals, ERP, CRM and document assistants.", category: "Solutions" },
-  "/tarifs": { title: "Plans and pricing", description: "DTSC Platform plans, trial and prices.", category: "Pricing" },
+  ...Object.fromEntries(serviceResults("en").map(({ href, title, description, category }) => [href, { title, description, category }])),
+  "/": { title: "DTSC Platform home", description: "From your notebook to up-to-date figures, with DTSC in Kinshasa.", category: "Home" },
+  "/services": { title: "DTSC services", description: "Data, AI, applications, audit, training, marketing and printing: start from what is holding you back.", category: "Services" },
+  "/dtsc-platform": { title: "DTSC Platform, the application", description: "Sales, stock, invoices, team and messages in one application, on phones and computers.", category: "Product" },
+  "/tarifs": { title: "Plans and pricing", description: "Monthly prices and limits of each DTSC Platform plan.", category: "Pricing" },
   "/secteurs": { title: "Industries", description: "Health, insurance, small businesses, NGOs, institutions, education, finance and public administration.", category: "Industries" },
   "/projets": { title: "Projects and demos", description: "Examples of the 7 DTSC digital services in use.", category: "Projects" },
   "/ressources": { title: "DTSC resources", description: "Articles, guides, announcements, data and AI news and case studies published by DTSC.", category: "Resources" },
@@ -117,8 +114,6 @@ const englishPages: Record<string, Omit<PublicSearchItem, "href">> = {
   "/a-propos": { title: "About DTSC", description: "DTSC vision, mission, method and positioning.", category: "Company" },
   "/contact": { title: "Contact DTSC", description: "Contact us, book a consultation or describe your need.", category: "Contact" },
   "/data-afrique": { title: "Data in Africa", description: "Data structuring, governance, digital maturity and decision-making in the African context.", category: "Resources" },
-  "/bi-kpi": { title: "BI and KPIs", description: "Useful indicators, dashboards, reporting and data-driven management.", category: "Resources" },
-  "/ia-entreprise": { title: "AI for business", description: "Assistants, predictive models, smart automation and human validation.", category: "Resources" },
   "/conditions-utilisation": { title: "Terms of use", description: "Account, plans, payment, withdrawal, artificial intelligence and responsibilities.", category: "Terms" },
   "/politique-confidentialite": { title: "Privacy policy", description: "Data processed, providers, hosting, retention periods and rights, under the DRC Digital Code.", category: "Privacy" },
   "/politique-cookies": { title: "Cookie policy", description: "Name, purpose and duration of each cookie, and how to clear them.", category: "Cookies" },

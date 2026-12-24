@@ -31,6 +31,14 @@ body:has(.dtsc-public-header) {
     letter-spacing: -0.038em;
     line-height: 1;
   }
+
+  /* Inner pages: the title stays shorter than the one of the home page. */
+  .dtsc-page-title {
+    font-size: clamp(2.375rem, 5.2vw, 4.5rem);
+    font-weight: 600;
+    letter-spacing: -0.034em;
+    line-height: 1.04;
+  }
 }
 
 /* The logo keeps its white paper in both themes: `bg-white` turns dark with the page. */

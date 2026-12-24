@@ -85,7 +85,7 @@ test("a logo needs its written agreement, then shows on the home page", async ({
   await signIn(context, "admin");
   await page.goto(base + "/admin/public-site", { waitUntil: "load" });
   const index = page.locator("[data-site-content-index]");
-  await expect(index.getByText("Section masquée")).toHaveCount(3);
+  await expect(index.getByText("Section masquée")).toHaveCount(4);
   await expect(index.getByText("3 affichés")).toBeVisible();
   await index.getByRole("link", { name: "Clients et partenaires" }).click();
   await expect(page.getByText("Aucun logo affiché : cette rangée n’apparaît pas sur le site.")).toHaveCount(2);
@@ -197,7 +197,7 @@ test("a full site shows every section, in both languages, and can be stopped", a
   await expect(page.getByText("QA delay?")).toBeVisible();
   await expect(page.getByRole("figure").filter({ hasText: "QA Personne" })).toHaveAttribute("lang", "fr");
   await page.goto(base + "/tarifs", { waitUntil: "load" });
-  await expect(page.getByRole("heading", { name: "Questions sur les tarifs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Les questions d’argent" })).toBeVisible();
   await expect(page.getByText("QA prix ?")).toBeVisible();
   await site.close();
 
@@ -268,13 +268,49 @@ test("a register is changed, previewed on two screens, published, then restored"
   await site.close();
 });
 
+test("the usual time, starting price and real example of a service are entered in the Console", async ({ page, context, browser }) => {
+  test.setTimeout(180000);
+  const site = await visitor(browser);
+  const service = await site.newPage();
+  const facts = service.locator("[data-service-facts]");
+  await service.goto(base + "/services/formations", { waitUntil: "load" });
+  await expect(facts, "nothing is invented while DTSC has said nothing").toHaveCount(0);
+
+  await signIn(context, "admin");
+  await page.goto(editor("services"), { waitUntil: "load" });
+  await page.getByRole("button", { name: "Ajouter les repères d’un service" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter les repères d’un service" });
+  await dialog.getByText("Formations", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Garder dans la liste" }).click();
+  await expect(dialog.getByText(/^Écrivez au moins un délai/)).toBeVisible();
+  await dialog.getByLabel("Délai habituel en français").fill("QA deux semaines");
+  await dialog.getByLabel("Exemple réel en français").fill("QA première phrase.\n\nQA seconde phrase.");
+  await dialog.getByRole("button", { name: "Garder dans la liste" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Aperçu" }).click();
+  await expect(page.frameLocator("[data-site-preview]").getByText("QA deux semaines")).toBeVisible();
+  await page.getByRole("dialog", { name: "Aperçu" }).getByRole("button", { name: "Fermer" }).click();
+  expect(await publish(page)).toContain("Formations");
+
+  await service.reload({ waitUntil: "load" });
+  await expect(facts.getByText("QA deux semaines")).toBeVisible();
+  await expect(facts.getByText("QA seconde phrase.")).toBeVisible();
+  await expect(facts.getByText("Prix de départ"), "a missing fact leaves no trace").toHaveCount(0);
+  await audit(service, "[data-service-facts]");
+  await service.goto(base + "/en/services/formations", { waitUntil: "load" });
+  await expect(facts.locator('[lang="fr"]').getByText("QA deux semaines")).toBeVisible();
+  await service.goto(base + "/services/marketing-digital", { waitUntil: "load" });
+  await expect(facts, "each service shows its own facts").toHaveCount(0);
+  await site.close();
+});
+
 test("the editor is readable in English, on every width and in both themes", async ({ page, context }) => {
   test.setTimeout(240000);
   await signIn(context, "other");
   for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"], [1440, "dark"]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const section of ["registers", "logos", "testimonials", "questions"]) {
+    for (const section of ["registers", "logos", "testimonials", "questions", "services"]) {
       await page.goto(editor(section), { waitUntil: "load" });
       const form = page.locator("[data-site-content-form]");
       await expect(form.getByRole("button", { name: "Publish", exact: true })).toBeVisible();

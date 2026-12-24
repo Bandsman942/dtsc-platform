@@ -7,12 +7,14 @@ import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { LedgerCarousel } from "@/components/public/home/ledger-carousel";
 import { publicColumn } from "@/components/public/public-section";
 import { LogoStrip } from "@/components/public/site/logo-strip";
+import { ServiceFacts } from "@/components/public/site/service-facts";
 import { PublicQuestions } from "@/components/public/site/public-questions";
 import { Testimonials } from "@/components/public/site/testimonials";
 import { Dialog } from "@/components/ui/dialog";
 import { ViewSwitch } from "@/components/workspace/view-switch";
 import { publicSiteContent, type SiteItems, type SiteSection } from "@/lib/public-content/site-content";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
+import { servicesCopy } from "@/lib/public-i18n/services";
 import { siteSectionsCopy } from "@/lib/public-i18n/site-sections";
 import type { PublicLocale } from "@/lib/public-locale";
 import { cn } from "@/lib/utils";
@@ -52,9 +54,9 @@ export function SitePreview({ section, items, onClose }: { section: SiteSection;
     setBody(page.body);
   }
 
-  const content = publicSiteContent({ registers: [], logos: [], testimonials: [], questions: [], [section]: items } as unknown as SiteItems, locale);
+  const content = publicSiteContent({ registers: [], logos: [], testimonials: [], questions: [], services: [], [section]: items } as unknown as SiteItems, locale);
   const copy = siteSectionsCopy[locale];
-  const shown = content.registers.length + content.clients.length + content.partners.length + content.testimonials.length + content.questions.home.length + content.questions.pricing.length;
+  const shown = content.registers.length + content.clients.length + content.partners.length + content.testimonials.length + Object.values(content.questions).flat().length + Object.keys(content.services).length;
 
   return (
     <Dialog open title={tr("Aperçu")} onClose={onClose} className="max-w-6xl">
@@ -76,7 +78,9 @@ export function SitePreview({ section, items, onClose }: { section: SiteSection;
           <LogoStrip title={copy.partners} titleId="preview-partners" logos={content.partners} copy={copy} />
           <Testimonials items={content.testimonials} copy={copy} locale={locale} />
           <PublicQuestions title={copy.questions.home} items={content.questions.home} />
+          <PublicQuestions title={copy.questions.platform} items={content.questions.platform} />
           <PublicQuestions title={copy.questions.pricing} items={content.questions.pricing} />
+          {servicesCopy[locale].items.map(({ id, name }) => { const facts = content.services[id]; return facts ? <ServiceFacts key={id} id={id} facts={facts} copy={{ ...servicesCopy[locale].page.facts, title: name }} /> : null; })}
         </div>, body) : null}
     </Dialog>
   );

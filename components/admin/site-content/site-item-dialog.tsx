@@ -3,7 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { SiteImageField } from "@/components/admin/site-content/site-image-field";
-import { blankRow, siteErrors, siteWording } from "@/components/admin/site-content/site-wording";
+import { blankRow, freeServices, serviceName, siteErrors, siteWording } from "@/components/admin/site-content/site-wording";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,8 +26,10 @@ function write<T>(source: T, path: string, value: unknown): T {
 }
 
 /** One item of the public site. Nothing leaves this dialog before its checks pass, the same as those of the server. */
-export function SiteItemDialog({ section, item, isNew, canEdit, initialErrors, onClose, onSave }: {
+export function SiteItemDialog({ section, others, item, isNew, canEdit, initialErrors, onClose, onSave }: {
   section: SiteSection;
+  /** The rest of the list: a service has its facts once. */
+  others: SiteItem[];
   item: SiteItem;
   isNew: boolean;
   canEdit: boolean;
@@ -35,7 +37,7 @@ export function SiteItemDialog({ section, item, isNew, canEdit, initialErrors, o
   onClose: () => void;
   onSave: (item: SiteItem) => void;
 }) {
-  const { tr } = useConsoleCopy();
+  const { tr, locale } = useConsoleCopy();
   const formRef = useRef<HTMLFormElement>(null);
   const [draft, setDraft] = useState<SiteItem>(item);
   const [errors, setErrors] = useState(initialErrors);
@@ -129,8 +131,17 @@ export function SiteItemDialog({ section, item, isNew, canEdit, initialErrors, o
             </div>
             <SiteImageField label={tr("Portrait")} hint={tr("Facultatif. Photo en hauteur, avec l’accord de la personne. Jamais une image créée par IA.")} shape="portrait" value={draft.photo} alt={draft.person} error={message("photo")} onChange={(url) => set("photo", url)} onBusy={setBusy} />
           </> : null}
+          {"service" in draft ? <>
+            {choice("service", tr("Service"), freeServices(others).map((id) => [id, serviceName(id, locale)]))}
+            <p className="rounded-control bg-dtsc-soft p-3 text-sm leading-6 text-dtsc-ink">{tr("Écrivez seulement ce que DTSC peut tenir. Un champ vide n’apparaît pas sur le site.")}</p>
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {pair("delay", tr("Délai habituel"), { max: 60, hint: tr("Par exemple : deux à quatre semaines.") })}
+              {pair("price", tr("Prix de départ"), { max: 60, hint: tr("Par exemple : à partir de 200 USD.") })}
+              {pair("example", tr("Exemple réel"), { max: 600, rows: 6, hint: tr("Un travail déjà livré : le problème, ce que vous avez fait, le résultat. Ne nommez le client qu’avec son accord écrit.") })}
+            </div>
+          </> : null}
           {"questionFr" in draft ? <>
-            {choice("page", tr("Page"), [["home", tr("Page d’accueil")], ["pricing", tr("Page Tarifs")]])}
+            {choice("page", tr("Page"), [["home", tr("Page d’accueil")], ["platform", tr("Page DTSC Platform")], ["pricing", tr("Page Tarifs")]])}
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
               {pair("question", tr("Question"), { required: true, max: 140 })}
               {pair("answer", tr("Réponse"), { required: true, max: 900, rows: 7 })}

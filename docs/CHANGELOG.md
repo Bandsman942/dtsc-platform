@@ -1,3 +1,14 @@
+## 2026-12-24 — v1.62.0 candidate — Refonte du site public, lot 3 : services, DTSC Platform et tarifs (#1383)
+
+- Services : une page courte, sept phrases de clients, chacune mène à son service.
+- Sept pages de service, une par service : ce qui change dans la semaine du client, ce qu’il reçoit, un exemple marqué « données fictives », les questions avant d’appeler. « Demander une proposition » ouvre le formulaire avec le sujet déjà écrit.
+- DTSC Platform a sa page : écrans réels avec des données d’exemple, une journée d’utilisation, les modules, les données, trois étapes pour commencer.
+- Tarifs : une entrée pour l’entreprise, une pour une personne, les mêmes lignes côte à côte. Les prix et les limites viennent toujours du catalogue. Les textes des offres perdent leur jargon.
+- Administration DTSC → Site public → « Repères des services » : délai habituel, prix de départ et exemple réel de chaque service, avec aperçu, motif et versions. Un repère vide n’apparaît pas sur le site.
+- Les questions fréquentes peuvent aussi aller sur la page DTSC Platform.
+- « Solutions », « BI et KPI » et « IA en entreprise » n’existent plus : leur adresse mène pour de bon à la page qui les remplace, en français et en anglais.
+- Aucune migration. [Règles et recette](PUBLIC_NAVIGATION_V2.md#pages-de-loffre-1383).
+
 ## 2026-12-24 — v1.61.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
 
 - Factures clients, Factures fournisseurs et Paiements affichent leur liste à l’ouverture. Chaque ligne nomme le client ou le fournisseur, avec le montant, l’échéance et le reste à régler.

@@ -25,8 +25,8 @@ export async function getSiteRecords() {
 
 const getSiteItems = cache(lastKnown<SiteItems>("site-content", async () => {
   const records = await getSiteRecords();
-  return { registers: records.registers.items, logos: records.logos.items, testimonials: records.testimonials.items, questions: records.questions.items };
-}, () => ({ registers: defaultRegisters, logos: [], testimonials: [], questions: [] })));
+  return { registers: records.registers.items, logos: records.logos.items, testimonials: records.testimonials.items, questions: records.questions.items, services: records.services.items };
+}, () => ({ registers: defaultRegisters, logos: [], testimonials: [], questions: [], services: [] })));
 
 /** The sections edited in the Console, ready for a page. An empty list means that its section is not shown. */
 export async function getSiteContent(locale: PublicLocale): Promise<SiteContent> {

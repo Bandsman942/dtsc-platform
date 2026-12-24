@@ -25,7 +25,7 @@ export async function SiteContentWorkspace({ focus, user, canManage }: { focus: 
     const shown = publicSiteContent(Object.fromEntries(siteSections.map((id) => [id, records[id].items])) as SiteItems, locale);
     const counts: Record<SiteSection, number> = {
       registers: shown.registers.length, logos: shown.clients.length + shown.partners.length,
-      testimonials: shown.testimonials.length, questions: shown.questions.home.length + shown.questions.pricing.length,
+      testimonials: shown.testimonials.length, questions: Object.values(shown.questions).flat().length, services: Object.keys(shown.services).length,
     };
     return <SiteContentIndex sections={siteSections.map((id) => ({
       id, href: getConsoleSectionHref("public-site", { focus: focusOf(id) }), title: t(labelOf(id)), meta: t(`${labelOf(id)}Text`),
@@ -53,7 +53,7 @@ export async function SiteContentWorkspace({ focus, user, canManage }: { focus: 
         lastChange={record.updatedAt ? { date: formatUserDateTime(record.updatedAt, user), author: nameOf(record.updatedById) } : null}
         versions={versions}
         original={section === "registers" && record.revision ? originalSiteItems("registers") : null}
-        siteHref={getPublicUrl(publicHref("/", locale))}
+        siteHref={getPublicUrl(publicHref(section === "services" ? "/services" : "/", locale))}
         canEdit={canManage}
       />
     </ConsoleSubsection>

@@ -1,3 +1,7 @@
+## Refonte du site public, lot 3 · #1383
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1383) : Services, les sept pages, DTSC Platform, Tarifs, repères des services dans la Console, anciennes adresses.
+
 ## Factures et paiements au nouveau design, achat refusé · #1377
 
 - [ ] Sur téléphone, ouvrir Factures clients, Factures fournisseurs et Paiements : la liste est là, avec au moins trois lignes entières et le nom des tiers.
@@ -511,8 +515,8 @@ La commande effectue des controles source-level sans dependance externe: middlew
 
 ## 2. Sous-domaines et auth
 
-- Domaine public `dtsc-platform.com`: ouvrir `/`, `/services`, `/solutions`, `/secteurs`, `/projets`, `/a-propos`, `/ressources`, `/contact`, `/data-afrique`, `/bi-kpi` et `/ia-entreprise`.
-- Domaine public: verifier que les liens internes visibles pointent uniquement vers des routes existantes et que les CTA principaux renvoient vers `/contact`, `/services`, `/solutions`, `/ressources`, `/projets` ou les pages pedagogiques.
+- Domaine public `dtsc-platform.com`: ouvrir `/`, `/services`, une page de service, `/dtsc-platform`, `/tarifs`, `/secteurs`, `/projets`, `/a-propos`, `/ressources`, `/contact` et `/data-afrique`. `/solutions`, `/bi-kpi` et `/ia-entreprise` menent a leur nouvelle page.
+- Domaine public: verifier que les liens internes visibles pointent uniquement vers des routes existantes et que les CTA principaux renvoient vers `/contact`, `/services`, `/dtsc-platform`, `/ressources`, `/projets` ou les pages pedagogiques.
 - Domaine public: verifier sur mobile 360, 375, 390 et 414 px que les blocs de cartes, accordions, carrousels hero, CTA, header, menu mobile, recherche publique et watermarks decoratifs ne creent pas de debordement horizontal ni d'espace vide a droite.
 - Domaine public: ouvrir `/dashboard` et confirmer la redirection vers `app.dtsc-platform.com/dashboard`.
 - Domaine public: ouvrir `/admin` et confirmer la redirection vers `console.dtsc-platform.com/admin`.

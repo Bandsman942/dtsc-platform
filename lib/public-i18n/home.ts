@@ -1,6 +1,9 @@
 // Homepage wording. French and English keep the same keys, links and number of items (qa-public-english-content).
 // The three registers are an example: the page says so next to them. Never replace them with a client's figures.
 // The Console can publish others (lib/public-content): these ones are shown until then.
+import { servicesCopy, type PublicService } from "@/lib/public-i18n/services";
+import { servicePath } from "@/lib/public-urls";
+
 type LedgerRow = { label: string; first?: string; second?: string; result: string; signal?: string; tone?: "danger" | "warning" | "success"; firstWritten?: string; resultWritten?: string };
 export type LedgerPage = { id: string; /** Set on an English page when the register is not translated yet. */ lang?: "fr"; tab: string; title: string; columns: [string, string, string, string]; rows: LedgerRow[] };
 export type ClientNeed = { id: string; quote: string; name: string; answer: string; receive: string[]; href: string; link: string };
@@ -59,43 +62,19 @@ const enPages: LedgerPage[] = [
   ] },
 ];
 
-const frNeeds: ClientNeed[] = [
-  { id: "data", quote: "« Je découvre mes chiffres en fin de mois. »", name: "Données et tableaux de bord", answer: "Vos ventes, vos stocks et vos dépenses dans un tableau de bord, mis à jour chaque jour.",
-    receive: ["Un tableau de bord pour le dirigeant", "La définition de chaque chiffre, écrite avec vous", "Un rapport qui se prépare tout seul", "Une séance pour apprendre à le lire"], href: "/bi-kpi", link: "Voir ce service" },
-  { id: "ai", quote: "« On répond dix fois à la même question. »", name: "Intelligence artificielle", answer: "Un assistant répond aux demandes simples. Votre équipe garde les cas importants.",
-    receive: ["Un assistant nourri par vos documents", "Un relais vers votre équipe", "Un relevé de ce qu’il sait et ne sait pas faire", "Des règles claires sur vos données"], href: "/ia-entreprise", link: "Voir ce service" },
-  { id: "applications", quote: "« Tout est dans des fichiers Excel. »", name: "Applications sur mesure", answer: "Une application faite pour votre façon de travailler, sur téléphone et sur ordinateur.",
-    receive: ["Une application pour votre métier", "Un espace pour vos clients", "Des formulaires à la place du papier", "Une prise en main avec vos équipes"], href: "/solutions", link: "Voir ce service" },
-  { id: "audit", quote: "« Je perds de l’argent sans savoir où. »", name: "Audit et organisation", answer: "Nous suivons une opération du début à la fin et vous montrons où ça coince.",
-    receive: ["Un rapport court et clair", "Le parcours réel de vos opérations", "Un plan d’action, du plus urgent au moins urgent", "Les chiffres à surveiller ensuite"], href: "/services#audit-optimisation", link: "Voir ce service" },
-  { id: "training", quote: "« L’équipe n’utilise pas nos outils. »", name: "Formations", answer: "Des séances courtes, sur vos propres dossiers, jusqu’à ce que chacun soit à l’aise.",
-    receive: ["Une formation adaptée à votre équipe", "Un support à garder", "Des exercices sur vos vrais dossiers", "Un point quelques semaines après"], href: "/services#formations", link: "Voir ce service" },
-  { id: "marketing", quote: "« Personne ne nous trouve sur internet. »", name: "Marketing digital", answer: "Un site, des publications et des campagnes qui amènent de vraies demandes.",
-    receive: ["Un calendrier de publications", "Les textes et les visuels", "Une campagne quand elle est utile", "Un point sur les demandes reçues"], href: "/services#marketing-digital", link: "Voir ce service" },
-  { id: "printing", quote: "« Nos supports ne nous ressemblent pas. »", name: "Imprimerie numérique", answer: "Cartes, brochures et affiches imprimées avec la même image que votre site.",
-    receive: ["Cartes et flyers", "Brochures", "Affiches et supports institutionnels", "Les fichiers prêts pour la prochaine impression"], href: "/services#imprimerie-numerique", link: "Voir ce service" },
-  { id: "expert", quote: "« Je ne sais pas par où commencer. »", name: "Parler à un expert", answer: "Racontez-nous une journée de travail. Nous repérons avec vous le premier point à régler.",
-    receive: ["Un premier échange", "Une réponse claire, même si vous n’avez pas besoin de nous", "Une proposition écrite"], href: "/contact", link: "Nous écrire" },
+/** The seven services, then the way out for a client who fits none of them. */
+const needs = (services: PublicService[], link: string, expert: ClientNeed): ClientNeed[] => [
+  ...services.map(({ id, quote, name, answer, receive }) => ({ id, quote, name, answer, receive, href: servicePath(id), link })),
+  expert,
 ];
-
-const enNeeds: ClientNeed[] = [
-  { id: "data", quote: "“I only see my figures at the end of the month.”", name: "Data and dashboards", answer: "Your sales, stock and expenses in one dashboard, updated every day.",
-    receive: ["A dashboard for the manager", "A definition of every figure, written with you", "A report that prepares itself", "A session to learn how to read it"], href: "/bi-kpi", link: "See this service" },
-  { id: "ai", quote: "“We answer the same question ten times.”", name: "Artificial intelligence", answer: "An assistant answers the simple requests. Your team keeps the cases that matter.",
-    receive: ["An assistant that works from your documents", "A handover to your team", "A record of what it can and cannot do", "Clear rules for your data"], href: "/ia-entreprise", link: "See this service" },
-  { id: "applications", quote: "“Everything is in Excel files.”", name: "Custom applications", answer: "An application built around the way you work, on phones and computers.",
-    receive: ["An application for your trade", "A space for your customers", "Forms instead of paper", "Hands-on training with your teams"], href: "/solutions", link: "See this service" },
-  { id: "audit", quote: "“I am losing money and I cannot see where.”", name: "Audit and organization", answer: "We follow one operation from start to finish and show you where it gets stuck.",
-    receive: ["A short, clear report", "The path your operations really take", "An action plan, most urgent first", "The figures to watch afterwards"], href: "/services#audit-optimisation", link: "See this service" },
-  { id: "training", quote: "“The team does not use our tools.”", name: "Training", answer: "Short sessions, on your own files, until everyone is comfortable.",
-    receive: ["Training suited to your team", "A guide to keep", "Exercises on your real files", "A check-in a few weeks later"], href: "/services#formations", link: "See this service" },
-  { id: "marketing", quote: "“Nobody finds us online.”", name: "Digital marketing", answer: "A website, posts and campaigns that bring real enquiries.",
-    receive: ["A publishing calendar", "The texts and the visuals", "A campaign when it is useful", "A review of the enquiries received"], href: "/services#marketing-digital", link: "See this service" },
-  { id: "printing", quote: "“Our printed materials do not look like us.”", name: "Digital printing", answer: "Cards, brochures and posters printed with the same look as your website.",
-    receive: ["Cards and flyers", "Brochures", "Posters and corporate materials", "Files ready for the next print run"], href: "/services#imprimerie-numerique", link: "See this service" },
-  { id: "expert", quote: "“I do not know where to start.”", name: "Talk to an expert", answer: "Tell us about a day at work. Together we find the first thing to fix.",
-    receive: ["A first conversation", "A clear answer, even if you do not need us", "A written proposal"], href: "/contact", link: "Write to us" },
-];
+const frNeeds = needs(servicesCopy.fr.items, servicesCopy.fr.see, {
+  id: "expert", quote: "« Je ne sais pas par où commencer. »", name: "Parler à un expert", answer: "Racontez-nous une journée de travail. Nous repérons avec vous le premier point à régler.",
+  receive: ["Un premier échange", "Une réponse claire, même si vous n’avez pas besoin de nous", "Une proposition écrite"], href: "/contact", link: "Nous écrire",
+});
+const enNeeds = needs(servicesCopy.en.items, servicesCopy.en.see, {
+  id: "expert", quote: "“I do not know where to start.”", name: "Talk to an expert", answer: "Tell us about a day at work. Together we find the first thing to fix.",
+  receive: ["A first conversation", "A clear answer, even if you do not need us", "A written proposal"], href: "/contact", link: "Write to us",
+});
 
 const fr = {
   metadata: {
@@ -129,6 +108,7 @@ const fr = {
     ],
     screen: "L’écran Stock de DTSC Platform : articles, quantités disponibles et alertes.",
     caption: "Écran réel de DTSC Platform, avec des données d’exemple.",
+    discover: "Découvrir DTSC Platform",
     prices: "Voir les prix",
     open: "Ouvrir DTSC Platform",
     help: "Vous l’utilisez déjà ?",
@@ -189,6 +169,7 @@ const en: typeof fr = {
     ],
     screen: "The Inventory screen of DTSC Platform: items, available quantities and alerts.",
     caption: "Actual DTSC Platform screen, with sample data.",
+    discover: "Discover DTSC Platform",
     prices: "See the prices",
     open: "Open DTSC Platform",
     help: "Already using it?",

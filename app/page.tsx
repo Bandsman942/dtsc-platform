@@ -79,7 +79,8 @@ export default async function HomePage() {
               </figure>
               <PublicPWAInstallCard locale={lang} />
               <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
-                <PublicLink locale={lang} href="/tarifs" className={publicAction.gold}>{copy.platform.prices}</PublicLink>
+                <PublicLink locale={lang} href="/dtsc-platform" className={publicAction.gold}>{copy.platform.discover}</PublicLink>
+                <PublicLink locale={lang} href="/tarifs" className={publicAction.clothLink}>{copy.platform.prices}</PublicLink>
                 <Link href={getDashboardUrl()} className={publicAction.clothLink}>{copy.platform.open}</Link>
               </p>
             </div>

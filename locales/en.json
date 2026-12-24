@@ -1193,7 +1193,9 @@
       "siteTestimonials": "Testimonials",
       "siteTestimonialsText": "What clients say, at the bottom of the home page. Three at most.",
       "siteQuestions": "Frequently asked questions",
-      "siteQuestionsText": "The questions and answers of the home page and the pricing page.",
+      "siteQuestionsText": "The questions and answers of the home, DTSC Platform and pricing pages.",
+      "siteServices": "Service facts",
+      "siteServicesText": "The usual time, the starting price and a real example, on the page of each service.",
       "siteShown": "{0} shown",
       "siteShownOne": "1 shown",
       "siteHidden": "Section hidden",
@@ -1262,7 +1264,7 @@
       },
       "public-site": {
         "label": "Public site",
-        "description": "Home page, clients, testimonials and questions"
+        "description": "Home page, clients, testimonials, questions and services"
       },
       "users": {
         "label": "Users & access",

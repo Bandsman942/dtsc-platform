@@ -12,7 +12,7 @@ const sectorDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Medical dashboard", "Stock monitoring", "Waiting-line audit", "Team training"],
     benefits: ["Fewer stockouts", "Better follow-up", "Better-informed medical and operational decisions", "Higher service quality"],
     examples: ["First project: activity and pharmacy stock dashboard"],
-    links: [{ label: "See the solutions", href: "/solutions" }],
+    links: [{ label: "See DTSC Platform", href: "/dtsc-platform" }],
   },
   {
     title: "Insurance",
@@ -62,7 +62,7 @@ const sectorDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Risk KPIs", "Compliance dashboard", "Process audit", "Digital customer journey"],
     benefits: ["Better-tracked risks", "Clearer compliance", "Visible anomalies", "Stronger management"],
     examples: ["First project: risk and compliance dashboard"],
-    links: [{ label: "Learn more about BI & KPIs", href: "/bi-kpi" }],
+    links: [{ label: "See dashboards", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "Government",
@@ -85,7 +85,7 @@ const projectDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Dashboard", "KPI dictionary", "Management and operations views"],
     benefits: ["Faster decisions", "Consolidated view", "More visible alerts"],
     examples: ["Target: executives, finance, operations", "Indicative timeline: short scoping, then iterations"],
-    links: [{ label: "See BI & KPIs", href: "/bi-kpi" }],
+    links: [{ label: "See dashboards", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "AI chatbot for SMEs",
@@ -95,7 +95,7 @@ const projectDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Scenarios", "FAQ base", "Assistant", "Request tracking"],
     benefits: ["Time saved", "Better-qualified prospects", "More consistent answers"],
     examples: ["Target: SMEs and startups", "Secondary service: Digital marketing"],
-    links: [{ label: "See AI for business", href: "/ia-entreprise" }],
+    links: [{ label: "See the AI service", href: "/services/intelligence-artificielle" }],
   },
   {
     title: "Digital transformation of a clinic",
@@ -125,7 +125,7 @@ const projectDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Portal prototype", "Customer journey", "Request dashboard"],
     benefits: ["Smoother customer relations", "Renewal tracking", "Better traceability"],
     examples: ["Target: insurers", "Secondary service: Digital marketing"],
-    links: [{ label: "See the solutions", href: "/solutions" }],
+    links: [{ label: "See DTSC Platform", href: "/dtsc-platform" }],
   },
   {
     title: "NGO reporting system",
@@ -165,7 +165,7 @@ const projectDeepDivesEn: PublicDeepDive[] = [
     deliverables: ["Course materials", "Exercises", "Business cases", "Adoption summary"],
     benefits: ["Self-sufficiency", "More consistent decisions", "Dashboard adoption"],
     examples: ["Target: managers and team leaders", "Secondary service: Data & BI"],
-    links: [{ label: "Read about BI & KPIs", href: "/bi-kpi" }],
+    links: [{ label: "See dashboards", href: "/services/donnees-et-tableaux-de-bord" }],
   },
   {
     title: "Printed sales materials kit",
@@ -217,7 +217,7 @@ export const publicCompanyPagesEn: Record<"secteurs" | "projets" | "about", Publ
     ],
     ctaLinks: [
       { label: "See the services", href: "/services" },
-      { label: "See the solutions", href: "/solutions" },
+      { label: "See DTSC Platform", href: "/dtsc-platform" },
       { label: "See the projects", href: "/projets" },
       { label: "Talk about your industry", href: "/contact" },
     ],
@@ -305,8 +305,13 @@ export const publicCompanyPagesEn: Record<"secteurs" | "projets" | "about", Publ
     title: "DTSC, a digital performance firm based in Kinshasa.",
     intro: "Data and Tech Solutions Consulting helps organizations improve their performance through 7 digital services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing.",
     // The DTSC visuals of the French page contain French text: English readers get photos already used on the site.
-    heroImage: publicLongPages.solutions.heroImage,
-    heroImages: publicLongPages.solutions.heroImages,
+    heroImage: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80",
+    heroImages: [
+      "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80",
+      "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1400&q=80",
+      "https://images.unsplash.com/photo-1556761175-4b46a572b786?auto=format&fit=crop&w=1400&q=80",
+      "https://images.unsplash.com/photo-1520607162513-77705c0f0d4a?auto=format&fit=crop&w=1400&q=80",
+    ],
     cards: withWording(publicLongPages.about.cards, [
       ["Vision", "Become an African leader in measurable performance through the 7 DTSC digital services."],
       ["Mission", "Help businesses improve their performance, reduce their costs and increase their visibility with the 7 services."],

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { contactNewsletterCopy } from "@/lib/public-i18n/contact-newsletter";
 import type { PublicLocale } from "@/lib/public-locale";
 
-export function ContactNewsletterSection({ contactEmail, locale }: { contactEmail: string; locale: PublicLocale }) {
+export function ContactNewsletterSection({ contactEmail, subject, locale }: { contactEmail: string; subject?: string; locale: PublicLocale }) {
   const { contact, newsletter } = contactNewsletterCopy[locale];
   const [contactMessage, setContactMessage] = useState("");
   const [newsletterMessage, setNewsletterMessage] = useState("");
@@ -73,7 +73,7 @@ export function ContactNewsletterSection({ contactEmail, locale }: { contactEmai
             <Input name="email" type="email" placeholder={contact.email} required className="min-w-0 bg-white/10 text-white placeholder:text-slate-300" />
             <Input name="phone" placeholder={contact.phone} className="min-w-0 bg-white/10 text-white placeholder:text-slate-300" />
             <Input name="companyName" placeholder={contact.company} className="min-w-0 bg-white/10 text-white placeholder:text-slate-300" />
-            <Input name="subject" placeholder={contact.subject} required className="min-w-0 bg-white/10 text-white placeholder:text-slate-300 md:col-span-2" />
+            <Input name="subject" defaultValue={subject} placeholder={contact.subject} aria-label={contact.subject} required className="min-w-0 bg-white/10 text-white placeholder:text-slate-300 md:col-span-2" />
             <textarea
               name="message"
               placeholder={contact.message}

@@ -4,12 +4,35 @@ import type { PublicLocale } from "@/lib/public-locale";
 export const PUBLIC_LOCALE_HEADER = "x-dtsc-public-locale";
 export const PUBLIC_PATH_HEADER = "x-dtsc-public-path";
 
+/** Address of each service, under /services. The identifier is the one of lib/public-i18n/services.ts. */
+export const serviceSlugs = {
+  data: "donnees-et-tableaux-de-bord",
+  ai: "intelligence-artificielle",
+  applications: "applications-sur-mesure",
+  audit: "audit-et-organisation",
+  training: "formations",
+  marketing: "marketing-digital",
+  printing: "imprimerie-numerique",
+} as const;
+export type ServiceId = keyof typeof serviceSlugs;
+export const serviceIds = Object.keys(serviceSlugs) as ServiceId[];
+export const servicePath = (id: ServiceId) => `/services/${serviceSlugs[id]}` as const;
+
+/** Pages that no longer exist. Their address leads for good to the page that took over. */
+const retiredPublicPaths: Record<string, string> = {
+  "/solutions": "/dtsc-platform",
+  "/bi-kpi": servicePath("data"),
+  "/ia-entreprise": servicePath("ai"),
+};
+export const replacedPublicPath = (path: string): string | undefined => (Object.hasOwn(retiredPublicPaths, path) ? retiredPublicPaths[path] : undefined);
+
+/** `/services/anything`: the page would answer 200 before knowing it, because its loading state is already sent. */
+export const isUnknownService = (path: string) => path.startsWith("/services/") && !isTranslatedPublicPath(path);
+
 /** Pages with a full English version. Search engines get both addresses, linked to each other. */
-export const translatedPublicPaths = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"] as const;
+export const translatedPublicPaths: readonly string[] = ["/", "/services", ...serviceIds.map(servicePath), "/dtsc-platform", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"];
 /** Pages whose English address only changes the menus: search engines keep the French address. */
 export const partlyTranslatedPublicPaths = ["/ressources"] as const;
-
-export type TranslatedPublicPath = (typeof translatedPublicPaths)[number];
 
 const normalize = (pathname: string) => pathname.replace(/\/+$/, "") || "/";
 
@@ -20,8 +43,8 @@ export function splitPublicPath(pathname: string): { locale: PublicLocale; path:
   return path.startsWith("/en/") ? { locale: "en", path: path.slice(3) } : { locale: "fr", path };
 }
 
-export function isTranslatedPublicPath(path: string): path is TranslatedPublicPath {
-  return (translatedPublicPaths as readonly string[]).includes(path);
+export function isTranslatedPublicPath(path: string) {
+  return translatedPublicPaths.includes(path);
 }
 
 export function isPublicPath(path: string) {

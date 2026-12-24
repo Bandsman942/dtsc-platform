@@ -149,6 +149,7 @@
   font-weight: 600;
   letter-spacing: -0.028em;
   line-height: 1.06;
+  text-wrap: balance;
 }
 
 .dtsc-h3 {

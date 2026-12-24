@@ -4,12 +4,13 @@ import { headers } from "next/headers";
 import { getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl } from "@/lib/domains";
 import { PUBLIC_DOCUMENTATION } from "@/lib/public-documentation";
 import { publicAbsoluteUrl, publicLanguageAlternates } from "@/lib/public-page-metadata";
-import { isTranslatedPublicPath } from "@/lib/public-urls";
+import { isTranslatedPublicPath, serviceIds, servicePath } from "@/lib/public-urls";
 
-const publicRoutes = [
+const publicRoutes: Array<{ path: string; priority: number }> = [
   { path: "/", priority: 1 },
   { path: "/services", priority: 0.92 },
-  { path: "/solutions", priority: 0.92 },
+  { path: "/dtsc-platform", priority: 0.94 },
+  ...serviceIds.map((id) => ({ path: servicePath(id) as string, priority: 0.9 })),
   { path: "/tarifs", priority: 0.9 },
   { path: "/secteurs", priority: 0.9 },
   { path: "/projets", priority: 0.84 },
@@ -18,8 +19,6 @@ const publicRoutes = [
   { path: "/a-propos", priority: 0.84 },
   { path: "/contact", priority: 0.9 },
   { path: "/data-afrique", priority: 0.86 },
-  { path: "/bi-kpi", priority: 0.86 },
-  { path: "/ia-entreprise", priority: 0.86 },
   { path: "/conditions-utilisation", priority: 0.45 },
   { path: "/politique-confidentialite", priority: 0.45 },
   { path: "/politique-cookies", priority: 0.45 },

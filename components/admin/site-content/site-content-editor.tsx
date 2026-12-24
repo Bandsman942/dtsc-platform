@@ -37,7 +37,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
   siteHref: string;
   canEdit: boolean;
 }) {
-  const { tr } = useConsoleCopy();
+  const { tr, locale } = useConsoleCopy();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const [items, setItems] = useState(published);
@@ -102,7 +102,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
     const answer = await confirmSensitiveAction({
       title: tr("Publier cette section ?"),
       description: [
-        shown.length ? tr("Le site montrera tout de suite : {0}.", [shown.map(nameOf).join(", ")]) : tr("Aucun élément affiché : la section disparaît du site tout de suite."),
+        shown.length ? tr("Le site montrera tout de suite : {0}.", [shown.map((item) => nameOf(item, locale)).join(", ")]) : tr("Aucun élément affiché : la section disparaît du site tout de suite."),
         untranslated ? tr("Version anglaise manquante pour {0} : la page en anglais montrera le texte français.", [untranslated]) : "",
       ].filter(Boolean).join(" "),
       confirmLabel: tr("Publier"), cancelLabel: tr("Annuler"), reason: { label: tr("Motif"), minLength: 3 },
@@ -130,10 +130,11 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
     const picture = pictureOf(item);
     const before = published.find(({ id }) => id === item.id);
     const scheduled = "from" in item && item.visible && ((item.from && item.from > today) || (item.until && item.until < today));
-    const name = nameOf(item);
+    const name = nameOf(item, locale);
     const meta = "tabFr" in item ? [item.titleFr, item.from ? tr("à partir du {0}", [shortDate(item.from)]) : "", item.until ? tr("jusqu’au {0}", [shortDate(item.until)]) : ""]
       : "kind" in item ? [item.link?.replace(/^https:\/\//, ""), item.agreedOn ? tr("accord du {0}", [shortDate(item.agreedOn)]) : tr("sans accord écrit")]
-      : "person" in item ? [`${item.roleFr}, ${item.company}`, item.agreedOn ? tr("accord du {0}", [shortDate(item.agreedOn)]) : tr("sans accord écrit")] : [];
+      : "person" in item ? [`${item.roleFr}, ${item.company}`, item.agreedOn ? tr("accord du {0}", [shortDate(item.agreedOn)]) : tr("sans accord écrit")]
+      : "service" in item ? [item.delayFr, item.priceFr] : [];
     return (
       <BusinessListItem
         key={item.id}
@@ -147,7 +148,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
         openLabel={tr("Ouvrir {0}", [name])}
         onOpen={() => setEditing({ item, isNew: false, errors: {} })}
         meta={meta.filter(Boolean).join(" · ")}
-        description={"quoteFr" in item ? item.quoteFr : "answerFr" in item ? item.answerFr : undefined}
+        description={"quoteFr" in item ? item.quoteFr : "answerFr" in item ? item.answerFr : "exampleFr" in item ? item.exampleFr ?? undefined : undefined}
         status={<span className="flex flex-wrap gap-1.5">
           <StatusBadge tone={item.visible && !scheduled ? "success" : "neutral"}>{scheduled ? tr("Hors dates") : item.visible ? tr("Affiché") : tr("Masqué")}</StatusBadge>
           {same(item, before) ? null : <StatusBadge tone="warning">{before ? tr("Modifié, non publié") : tr("Nouveau, non publié")}</StatusBadge>}
@@ -192,12 +193,12 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
         );
       })}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4 sm:px-6">
-        {canEdit ? <Button type="button" variant="outline" disabled={items.length >= siteLimits[section].stored} onClick={() => setEditing({ item: blankItem(section), isNew: true, errors: {} })}><Plus aria-hidden="true" />{tr(wording.add)}</Button>
+        {canEdit ? <Button type="button" variant="outline" disabled={items.length >= siteLimits[section].stored} onClick={() => setEditing({ item: blankItem(section, items), isNew: true, errors: {} })}><Plus aria-hidden="true" />{tr(wording.add)}</Button>
           : <p className="text-sm text-dtsc-muted">{tr("Vous pouvez consulter ces informations, pas les modifier.")}</p>}
       </div>
     </form>
 
-      {editing ? <SiteItemDialog key={editing.item.id} section={section} item={editing.item} isNew={editing.isNew} canEdit={canEdit} initialErrors={editing.errors} onClose={() => setEditing(null)} onSave={(item) => { replace(item); setEditing(null); }} /> : null}
+      {editing ? <SiteItemDialog key={editing.item.id} section={section} others={items.filter(({ id }) => id !== editing.item.id)} item={editing.item} isNew={editing.isNew} canEdit={canEdit} initialErrors={editing.errors} onClose={() => setEditing(null)} onSave={(item) => { replace(item); setEditing(null); }} /> : null}
       {panel === "preview" ? <SitePreview section={section} items={items as SiteItems[SiteSection]} onClose={() => setPanel(null)} /> : null}
       <Dialog open={panel === "versions"} title={tr("Versions précédentes")} description={tr("Reprendre une version la remet dans la liste. Le site ne change qu’après « Publier ».")} onClose={() => setPanel(null)}>
         {versions.length || original ? (

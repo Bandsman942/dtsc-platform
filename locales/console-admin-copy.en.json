@@ -975,5 +975,18 @@
   "Événements de sécurité": "Security events",
   "Événements à examiner ou à relancer.": "Events to review or retry.",
   "à partir du {0}": "from {0}",
-  "événements": "events"
+  "événements": "events",
+  "Page DTSC Platform": "DTSC Platform page",
+  "Délai habituel": "Usual time",
+  "Prix de départ": "Starting price",
+  "Exemple réel": "Real example",
+  "Par exemple : deux à quatre semaines.": "For example: two to four weeks.",
+  "Par exemple : à partir de 200 USD.": "For example: from 200 USD.",
+  "Écrivez seulement ce que DTSC peut tenir. Un champ vide n’apparaît pas sur le site.": "Only write what DTSC can keep to. An empty field does not appear on the site.",
+  "Un travail déjà livré : le problème, ce que vous avez fait, le résultat. Ne nommez le client qu’avec son accord écrit.": "A job already delivered: the problem, what you did, the result. Only name the client with their written agreement.",
+  "Écrivez au moins un délai, un prix ou un exemple, ou masquez cet élément.": "Write at least a time, a price or an example, or hide this item.",
+  "Ce service a déjà ses repères dans la liste.": "This service already has its facts in the list.",
+  "Ajouter les repères d’un service": "Add the facts of a service",
+  "Modifier les repères": "Edit the facts",
+  "Aucun repère affiché : les pages de service ne montrent ni délai, ni prix, ni exemple.": "No facts shown: the service pages show no time, price or example."
 }
