@@ -43,10 +43,14 @@ test.afterAll(async () => {
 /** The file storage is an outside service: the browser receives a real image in its place. */
 const withImages = (context) => context.route("**/api/public/publication-images/**", (route) => route.fulfill({ body: picture, contentType: "image/webp" }));
 
+/** One sign-in per account for the whole file: the server limits how many come from one address. */
+const sessions = new Map();
 async function signIn(context, suffix) {
   await withImages(context);
+  if (sessions.has(suffix)) { await context.addCookies(sessions.get(suffix)); return; }
   const response = await context.request.post(base + "/api/auth/sign-in", { headers, timeout: 100000, data: { email: `${prefix}-${suffix}@example.test`, password: process.env.E2E_ADMIN_PASSWORD, organizationId: org, next: "/admin" } });
   expect(response.ok(), `sign-in HTTP ${response.status()}`).toBeTruthy();
+  sessions.set(suffix, await context.cookies());
 }
 const put = (context, section, revision, items, extra = {}) => context.request.put(base + "/api/admin/publications", { headers, data: { section, revision, reason: "Essai automatique", items, ...extra } });
 
