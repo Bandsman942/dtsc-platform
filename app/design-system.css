@@ -31,6 +31,19 @@
   --dtsc-danger-fill: #b3261e;
   --dtsc-info: var(--dtsc-blue);
   --dtsc-info-soft: #e6effa;
+  /* Public website, « Le registre »: the cloth of the cover is dtsc-navy, the rest of a bound ledger is here. */
+  --dtsc-cloth-rule: #2b4568;
+  --dtsc-cloth-muted: #c8d3e2;
+  --dtsc-gold: #c9a961;
+  --dtsc-gold-action: #dcc692;
+  --dtsc-gold-action-hover: #ebdcb6;
+  --dtsc-gold-text: #75591b;
+  --dtsc-bordeaux: #7a1f2b;
+  --dtsc-bordeaux-cover: #6e1c27;
+  --dtsc-mist: #e6ebf2;
+  --dtsc-mist-strong: #d3dce8;
+  --dtsc-ledger: #ccd6e2;
+  --dtsc-handwriting: #1f3a7a;
   --dtsc-surface-elevated: #ffffff;
   /* Former names, kept as references. */
   --dtsc-background: var(--dtsc-page);
@@ -92,6 +105,12 @@
   --dtsc-danger-soft: #351b19;
   --dtsc-danger-fill: #b3261e;
   --dtsc-info-soft: #16263a;
+  --dtsc-gold-text: #dcc692;
+  --dtsc-bordeaux: #ef9aa4;
+  --dtsc-mist: #121a26;
+  --dtsc-mist-strong: #1b2636;
+  --dtsc-ledger: #2b3647;
+  --dtsc-handwriting: #a9c1f2;
   --dtsc-surface-elevated: #20242a;
   --dtsc-brand-primary: #edf6ff;
   --dtsc-brand-accent-subtle: #16263a;
@@ -113,30 +132,30 @@
 
 .dtsc-display {
   font-size: clamp(2.6rem, 7vw, 5.7rem);
-  font-weight: 680;
-  letter-spacing: -0.055em;
-  line-height: 0.98;
+  font-weight: 600;
+  letter-spacing: -0.038em;
+  line-height: 1;
 }
 
 .dtsc-h1 {
   font-size: clamp(2.15rem, 5vw, 4.2rem);
-  font-weight: 680;
-  letter-spacing: -0.045em;
-  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.034em;
+  line-height: 1.04;
 }
 
 .dtsc-h2 {
-  font-size: clamp(1.75rem, 3.8vw, 3rem);
-  font-weight: 660;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-size: clamp(1.9rem, 4.1vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.06;
 }
 
 .dtsc-h3 {
   font-size: clamp(1.35rem, 2.4vw, 2rem);
-  font-weight: 640;
-  letter-spacing: -0.025em;
-  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  line-height: 1.2;
 }
 
 .dtsc-body-lg { font-size: 1.125rem; line-height: 1.75; }
@@ -200,22 +219,6 @@
   background: linear-gradient(115deg, #67e8f9, #38bdf8, #a78bfa, #f9a8d4, #fbbf24, #67e8f9);
   background-size: 280% 280%;
   animation: dtsc-gradient-flow 8s ease infinite;
-}
-
-.dtsc-public-header {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--dtsc-surface) 92%, #67e8f9 8%), color-mix(in srgb, var(--dtsc-surface) 92%, #a78bfa 8%));
-  box-shadow: 0 8px 28px rgba(0, 23, 54, 0.08);
-}
-
-.dtsc-public-header::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, #38bdf8, #22d3ee, #8b5cf6, #ec4899, #f59e0b, #22c55e);
-  background-size: 200% 100%;
-  animation: dtsc-gradient-flow 9s linear infinite;
 }
 
 .dtsc-mobile-menu {
@@ -324,25 +327,10 @@
   overflow-wrap: anywhere;
 }
 
-.dtsc-public-band-light {
-  background:
-    radial-gradient(circle at 8% 12%, color-mix(in srgb, var(--dtsc-brand-accent) 10%, transparent), transparent 32%),
-    linear-gradient(180deg, var(--dtsc-surface), var(--dtsc-background));
-}
-
-.dtsc-public-band-soft {
-  background:
-    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--dtsc-violet) 11%, transparent), transparent 34%),
-    radial-gradient(circle at 12% 88%, color-mix(in srgb, var(--dtsc-pink) 8%, transparent), transparent 31%),
-    var(--dtsc-background);
-}
-
-.dtsc-public-band-cyan {
-  background:
-    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--dtsc-brand-accent) 16%, transparent), transparent 31%),
-    radial-gradient(circle at 84% 70%, color-mix(in srgb, var(--dtsc-violet) 10%, transparent), transparent 35%),
-    color-mix(in srgb, var(--dtsc-surface) 82%, var(--dtsc-brand-accent-subtle) 18%);
-}
+/* Flat grounds of the pages still waiting for their own lot (#1374). */
+.dtsc-public-band-light { background: var(--dtsc-surface); }
+.dtsc-public-band-soft { background: var(--dtsc-page); }
+.dtsc-public-band-cyan { background: var(--dtsc-mist); }
 
 .dtsc-floating-visual {
   animation: dtsc-float-soft 7s ease-in-out infinite;

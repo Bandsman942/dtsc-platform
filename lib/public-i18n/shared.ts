@@ -1,10 +1,10 @@
 // Small wording shared by public components.
 export const publicSharedCopy = {
   fr: {
-    carousel: { next: "Afficher l'image suivante", previous: "Afficher l'image précédente", show: "Afficher l'image" },
+    carousel: { next: "Afficher l'image suivante", previous: "Afficher l'image précédente", pause: "Arrêter le défilement", play: "Lancer le défilement" },
   },
   en: {
-    carousel: { next: "Show next image", previous: "Show previous image", show: "Show image" },
+    carousel: { next: "Show next image", previous: "Show previous image", pause: "Stop the slideshow", play: "Start the slideshow" },
   },
 };
 

@@ -50,7 +50,8 @@ assert.match(read("app/api/enterprise/[organizationId]/retail/offline/sync/route
 assert.match(read("components/enterprise/professional/retail-offline-continuity.tsx"), /tenders: snapshot\.policy\.draftOnly \? \[\]/);
 assert.match(read("components/enterprise/professional/retail-offline-continuity.tsx"), /validation en ligne/);
 assert.match(read("app/api/enterprise/[organizationId]/retail/payments/invoices/route.ts"), /EnterpriseRetailInvoicePaymentProposal/);
-assert.match(read("components/public/public-nav.tsx"), /onPointerEnter=/);
+// #1374: the public menu shows its pages directly, there is no panel left to open on hover.
+assert.match(read("components/public/public-nav.tsx"), /publicNavigationLinks\.map\(\(link\) => \{[\s\S]*?<Link href=\{publicHref\(link\.href, locale\)\}/);
 assert.match(read("lib/enterprise/retail/offline-client.ts"), /function offlineLocalScope/);
 assert.match(read("lib/enterprise/retail/offline-client.ts"), /if \(!organizationId \|\| !actorUserId\.trim\(\)\)/);
 assert.match(read("lib/enterprise/retail/offline-client.ts"), /RETAIL_OFFLINE_UNRESOLVED_LOCAL_OPERATIONS/);

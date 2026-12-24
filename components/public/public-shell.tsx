@@ -1,31 +1,45 @@
-import { Mail, MapPin, MessageCircleMore, Sparkles } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { VisitTracker } from "@/components/analytics/visit-tracker";
-import { DtscLogo } from "@/components/brand/dtsc-logo";
+import { publicFontStyles } from "@/components/public/public-fonts";
+import { PublicLink } from "@/components/public/public-link";
+import { publicFooterLinks, publicNavigationLinks } from "@/components/public/public-links";
 import { EnglishVersionNotice } from "@/components/public/public-language-notice";
 import { PublicNav } from "@/components/public/public-nav";
-import { PublicLink } from "@/components/public/public-link";
 import { PublicScrollAnimator } from "@/components/public/public-scroll-animator";
+import { publicAction, publicColumn } from "@/components/public/public-section";
 import { PublicSectionTarget } from "@/components/public/public-section-target";
-import { publicLegalGroup, publicNavigationGroups } from "@/components/public/public-links";
-import { dtsc } from "@/lib/dtsc";
-import { identityCopyright, identityLocation, identitySlogan, identityWhatsappHref, withIdentity } from "@/lib/identity/dtsc-identity";
+import { identityCopyright, identityLocation, identitySlogan, identityWhatsappHref } from "@/lib/identity/dtsc-identity";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { getPublicLocale } from "@/lib/public-locale";
-import { publicHref } from "@/lib/public-urls";
 import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
+import { publicHref } from "@/lib/public-urls";
+import { cn } from "@/lib/utils";
+
+/** The logo on its paper label: its colours need a white ground, in both themes. */
+function LogoLabel({ name, priority = false }: { name: string; priority?: boolean }) {
+  return (
+    <span className="dtsc-logo-label">
+      <span className="block border border-dtsc-gold px-2.5 py-1">
+        <Image src="/brand/dtsc-logo-label.webp" alt={name} width={380} height={120} sizes="111px" priority={priority} className="h-[2.1875rem] w-auto" />
+      </span>
+    </span>
+  );
+}
 
 export async function PublicHeader() {
-  const locale = await getPublicLocale();
+  const [locale, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
   return (
     <>
-      <header lang={locale} className="dtsc-public-header sticky top-0 z-[90] border-b border-dtsc-border/80 backdrop-blur-2xl">
+      <style dangerouslySetInnerHTML={{ __html: publicFontStyles }} />
+      <header lang={locale} className="dtsc-public-header dtsc-cloth sticky top-0 z-[90] border-b border-dtsc-gold">
         <PublicScrollAnimator />
         <PublicSectionTarget />
         <VisitTracker />
-        <div className="mx-auto flex min-h-[4.125rem] max-w-[92rem] items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
-          <div className="min-w-0 max-w-[min(68vw,19rem)] sm:max-w-sm">
-            <DtscLogo href={publicHref("/", locale)} compactOnDesktop />
-          </div>
+        <div className={cn(publicColumn, "flex items-center justify-between gap-4 py-2.5")}>
+          <Link href={publicHref("/", locale)} className="shrink-0 rounded-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus">
+            <LogoLabel name={identity.name} priority />
+          </Link>
           <PublicNav locale={locale} />
         </div>
       </header>
@@ -34,62 +48,48 @@ export async function PublicHeader() {
   );
 }
 
-export async function PublicFooter() {
+/** `call` ends the page with an invitation to talk. The contact page, which is that conversation, turns it off. */
+export async function PublicFooter({ call = true }: { call?: boolean }) {
   const [locale, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
   const copy = publicNavigationCopy[locale];
+  const contact = "inline-flex min-h-11 items-center break-all text-dtsc-cloth-muted transition-colors hover:text-white";
   return (
-    <footer lang={locale} className="relative overflow-hidden border-t border-dtsc-border bg-dtsc-surface">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-cyan-400 via-violet-500 to-amber-400" aria-hidden="true" />
-      <div className="pointer-events-none absolute -left-28 top-16 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-28 bottom-8 h-80 w-80 rounded-full bg-violet-500/10 blur-3xl" aria-hidden="true" />
-
-      <div className="relative mx-auto grid max-w-[92rem] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:px-8 lg:py-16">
-        <div>
-          <DtscLogo href={publicHref("/", locale)} />
-          <p className="mt-5 max-w-md text-sm leading-7 text-dtsc-muted">{withIdentity(locale === "en" ? dtsc.summaryEn : dtsc.summary, identity)}</p>
-          <p className="mt-3 max-w-md text-sm leading-7 text-dtsc-muted">{copy.footer.platform}</p>
-          <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-page px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-dtsc-blue">
-            <Sparkles className="h-4 w-4 text-cyan-500" />
-            {identitySlogan(identity, locale)}
-          </div>
-          <div className="mt-6 grid gap-3 text-sm text-dtsc-muted">
-            <a href={`mailto:${identity.email}`} className="group flex min-h-11 items-center gap-3 transition hover:text-dtsc-blue">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-400/10 text-cyan-700 dark:text-cyan-300"><Mail className="h-4 w-4" /></span>
-              <span className="min-w-0 break-all font-semibold">{identity.email}</span>
-            </a>
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-300"><MapPin className="h-4 w-4" /></span>
-              <span className="font-semibold">{identityLocation(identity, locale)}</span>
+    <footer lang={locale}>
+      {call ? (
+        <div className="border-t border-dtsc-border bg-dtsc-surface">
+          <div className={cn(publicColumn, "flex flex-wrap items-center justify-between gap-x-12 gap-y-7 py-14 sm:py-16")}>
+            <div className="min-w-0 basis-full lg:basis-[44rem]">
+              <p className="dtsc-hand dtsc-ruled text-xl sm:text-3xl">{copy.footer.call}</p>
+              <p className="mt-4 text-lg leading-7 text-dtsc-muted">{copy.footer.callText}</p>
             </div>
-            <a href={identityWhatsappHref(identity)} className="flex min-h-11 items-center gap-3 transition hover:text-dtsc-blue">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><MessageCircleMore className="h-4 w-4" /></span>
-              <span className="font-semibold">{identity.whatsapp}</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <PublicLink locale={locale} href="/contact" className={publicAction.navy}>{copy.footer.expert}</PublicLink>
+              <a href={identityWhatsappHref(identity)} className={publicAction.link}>{copy.footer.whatsapp}</a>
+            </div>
           </div>
         </div>
-
-        <nav aria-label={copy.footer.navigation} className="grid grid-cols-2 content-start gap-x-6 gap-y-8 sm:grid-cols-3">
-          {[...publicNavigationGroups, publicLegalGroup].map((group) => (
-            <div key={group.key} className="min-w-0">
-              <p className="dtsc-label text-dtsc-ink">{copy.groups[group.key]}</p>
-              <ul className="mt-2">
-                {group.links.map((link) => (
-                  <li key={link.href}>
-                    <PublicLink locale={locale} href={link.href} className="inline-flex min-h-11 items-center py-1 text-sm font-semibold text-dtsc-muted transition-colors hover:text-dtsc-blue">
-                      {copy.links[link.key]}
-                    </PublicLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-      </div>
-
-      <div className="relative border-t border-dtsc-border px-4 py-5">
-        <div className="mx-auto flex max-w-[92rem] flex-col justify-between gap-3 text-xs font-semibold text-dtsc-muted sm:flex-row">
-          <span>{identityCopyright(identity, locale)}</span>
-          <span>{copy.footer.design}</span>
+      ) : null}
+      <div className="dtsc-cloth border-t-[3px] border-double border-dtsc-gold">
+        <div className={cn(publicColumn, "grid gap-x-16 gap-y-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]")}>
+          <div className="min-w-0">
+            <span className="inline-block"><LogoLabel name={identity.name} /></span>
+            <p className="mt-4 text-lg leading-7">{identitySlogan(identity, locale)}</p>
+            <ul className="mt-3">
+              <li><a href={identityWhatsappHref(identity)} className={contact}>{identity.whatsapp}</a></li>
+              <li><a href={`mailto:${identity.email}`} className={contact}>{identity.email}</a></li>
+              <li className="py-2.5 text-dtsc-cloth-muted">{identityLocation(identity, locale)}</li>
+            </ul>
+          </div>
+          <nav aria-label={copy.footer.navigation}>
+            <ul className="grid gap-x-8 min-[22rem]:grid-cols-2 sm:grid-cols-3">
+              {[...publicNavigationLinks, ...publicFooterLinks].map((link) => (
+                <li key={link.key} className="border-b border-dtsc-cloth-rule">
+                  <PublicLink locale={locale} href={link.href} className="flex min-h-12 items-center py-2 transition-colors hover:text-dtsc-gold-action">{copy.links[link.key]}</PublicLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <p className="text-sm leading-6 text-dtsc-cloth-muted lg:col-span-2">{identityCopyright(identity, locale)}</p>
         </div>
       </div>
     </footer>

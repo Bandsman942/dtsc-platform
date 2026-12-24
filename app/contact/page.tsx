@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
 import { PublicLink } from "@/components/public/public-link";
+import { filledRows } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { contactPageCopy } from "@/lib/public-i18n/contact-page";
 import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
 import { getPublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
+import { cn } from "@/lib/utils";
 
 export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/contact", { fr: publicPagesMetadata.fr.contact, en: publicPagesMetadata.en.contact });
 
@@ -48,6 +50,7 @@ export default async function ContactPage() {
   const [locale, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
   const copy = contactPageCopy[locale];
   const qualificationCards = needs.map((need) => ({ ...need, ...copy.needs[need.key] }));
+  const cards = filledRows(qualificationCards.length);
   return (
     <main lang={locale} className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
@@ -65,14 +68,14 @@ export default async function ContactPage() {
               {copy.hero.badge}
             </p>
             <h1 className="dtsc-display mt-7 max-w-5xl text-white">
-              {copy.hero.title} <span className="dtsc-text-shimmer">{copy.hero.titleHighlight}</span>
+              {copy.hero.title} <span className="text-dtsc-gold-action">{copy.hero.titleHighlight}</span>
             </h1>
             <p className="dtsc-premium-reveal-delay dtsc-body-lg mt-7 max-w-3xl text-slate-200">
               {copy.hero.lead}
             </p>
 
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button asChild size="lg" className="dtsc-animated-gradient min-h-12 rounded-2xl border-0 px-6 font-black text-[#001736] shadow-[0_20px_60px_rgba(34,211,238,.24)] hover:-translate-y-0.5">
+              <Button asChild size="lg" className="min-h-12 rounded-label border-0 bg-dtsc-gold-action px-6 font-semibold text-dtsc-on-accent hover:bg-dtsc-gold-action-hover">
                 <Link href="#contact-form">
                   {copy.hero.expert}
                   <ArrowRight className="h-4 w-4" />
@@ -109,7 +112,7 @@ export default async function ContactPage() {
                   <Link
                     key={item.key}
                     href="#contact-form"
-                    className="dtsc-premium-reveal group relative overflow-hidden rounded-2xl border border-white/10 bg-[#071427]/55 p-4 transition hover:-translate-y-1 hover:border-white/25 hover:bg-[#071427]/75"
+                    className="dtsc-premium-reveal group relative overflow-hidden rounded-2xl border border-white/10 bg-[#071427]/55 p-4 sm:last:col-span-2 transition hover:-translate-y-1 hover:border-white/25 hover:bg-[#071427]/75"
                     style={{ animationDelay: `${index * 65}ms` }}
                   >
                     <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${item.accent}`} />
@@ -128,7 +131,7 @@ export default async function ContactPage() {
         <div className="mx-auto w-full max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,.75fr)_minmax(0,1.25fr)] lg:items-end">
             <div>
-              <p className="dtsc-label text-cyan-700 dark:text-cyan-300">{copy.priority.label}</p>
+              <p className="dtsc-label text-dtsc-blue">{copy.priority.label}</p>
               <h2 className="dtsc-h2 mt-3 text-dtsc-ink">{copy.priority.title}</h2>
             </div>
             <p className="max-w-3xl text-base leading-8 text-dtsc-muted">
@@ -136,7 +139,7 @@ export default async function ContactPage() {
             </p>
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className={cn(cards.className, "mt-10 gap-y-4")} style={cards.style}>
             {qualificationCards.map((item, index) => (
               <Link
                 key={item.key}
@@ -164,7 +167,7 @@ export default async function ContactPage() {
       <section className="dtsc-public-band-cyan border-b border-dtsc-border">
         <div className="mx-auto grid w-full max-w-[92rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:px-8 lg:py-20">
           <div>
-            <p className="dtsc-label text-violet-600 dark:text-violet-300">{copy.method.label}</p>
+            <p className="dtsc-label text-dtsc-blue">{copy.method.label}</p>
             <h2 className="dtsc-h2 mt-3 text-dtsc-ink">{copy.method.title}</h2>
             <p className="mt-5 max-w-xl leading-8 text-dtsc-muted">
               {copy.method.text}
@@ -187,7 +190,7 @@ export default async function ContactPage() {
 
       <section id="contact-form" className="dtsc-public-band-light pt-16 lg:pt-20">
         <div className="mx-auto mb-9 max-w-4xl px-4 text-center sm:px-6">
-          <p className="dtsc-label text-pink-700 dark:text-pink-300">{copy.form.label}</p>
+          <p className="dtsc-label text-dtsc-blue">{copy.form.label}</p>
           <h2 className="dtsc-h2 mt-3 text-dtsc-ink">{copy.form.title}</h2>
           <p className="mx-auto mt-4 max-w-2xl leading-7 text-dtsc-muted">
             {copy.form.text}
@@ -199,7 +202,7 @@ export default async function ContactPage() {
       <section className="dtsc-public-band-soft border-t border-dtsc-border">
         <div className="mx-auto grid w-full max-w-[92rem] gap-9 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.72fr)_minmax(0,1.28fr)] lg:px-8 lg:py-20">
           <div>
-            <p className="dtsc-label text-emerald-700 dark:text-emerald-300">{copy.faq.label}</p>
+            <p className="dtsc-label text-dtsc-blue">{copy.faq.label}</p>
             <h2 className="dtsc-h2 mt-3 text-dtsc-ink">{copy.faq.title}</h2>
             <p className="mt-4 max-w-xl leading-7 text-dtsc-muted">
               {copy.faq.text}
@@ -215,7 +218,7 @@ export default async function ContactPage() {
         </div>
       </section>
 
-      <PublicFooter />
+      <PublicFooter call={false} />
     </main>
   );
 }

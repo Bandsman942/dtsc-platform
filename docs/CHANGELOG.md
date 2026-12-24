@@ -1,4 +1,4 @@
-## 2026-12-24 — v1.59.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
+## 2026-12-24 — v1.60.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
 
 - Factures clients, Factures fournisseurs et Paiements affichent leur liste à l’ouverture. Chaque ligne nomme le client ou le fournisseur, avec le montant, l’échéance et le reste à régler.
 - « À valider », « En retard », « À émettre », « À comptabiliser », « À confirmer », « À affecter » et « Brouillons » comptent ce que leur liste contient. La recherche trouve le nom du client ou du fournisseur.
@@ -12,6 +12,17 @@
 - Achats : un achat refusé se corrige. L’enregistrer en fait un brouillon, à soumettre à une nouvelle validation. L’avis de refus ouvre l’achat.
 - Exports : les colonnes d’avant sont inchangées ; s’ajoutent le client ou le fournisseur, et le reste à régler ou à affecter.
 - Les règles comptables et les données envoyées ne changent pas. Aucune migration.
+
+## 2026-12-24 — v1.59.0 candidate — Refonte du site public, lot 1 : accueil, menu et pied de page (#1374)
+
+- Nouvel accueil « Le registre » : trois registres d’exemple qui défilent, avec pause et réglage à la main, puis huit phrases de clients reliées au bon service.
+- Une seule action principale dans le premier écran, contre cinq boutons avant. DTSC Platform a sa section, avec un écran réel et des données d’exemple.
+- Menu : sept pages visibles tout de suite, sans rubrique à ouvrir. Même liste sur téléphone et dans le pied de page. Les pages de service se lisent depuis l’accueil et Services, « Data en Afrique » depuis Ressources.
+- Chaque page se termine par une invitation à parler à DTSC, par écrit ou sur WhatsApp. Le formulaire est sur la page Contact.
+- Les consignes internes affichées aux clients sont retirées de toutes les pages.
+- Corrections : titres rognés, flèches posées sur le texte des images, défilement sans pause, bouton de l’assistant qui couvrait la page sur téléphone, rangées de cartes incomplètes, filigrane introuvable.
+- Couleurs institutionnelles, polices et modèles de section décrits dans le design system, en clair et en sombre. L’application, la connexion et Support ne changent pas.
+- Logos de clients, témoignages et photos arrivent avec leur édition dans la Console (lot 2). Aucune migration, aucune nouvelle page.
 
 ## 2026-12-24 — v1.58.0 candidate — Achats au nouveau design, renouvellement d’un contrat actif (#1373)
 

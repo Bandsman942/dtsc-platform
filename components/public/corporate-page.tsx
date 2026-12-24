@@ -8,7 +8,7 @@ import { corporateFrameCopy } from "@/lib/public-i18n/corporate-frame";
 import type { PublicLocale } from "@/lib/public-locale";
 import type { PublicLongPage } from "@/lib/public-site";
 import { PublicLink } from "@/components/public/public-link";
-import { PublicSectionWatermark } from "@/components/public/public-section-watermark";
+import { filledRows, publicAction } from "@/components/public/public-section";
 
 /** `contentLocale` is the language of `page`. */
 export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; contentLocale: PublicLocale }) {
@@ -52,9 +52,8 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
           </div>
 
           <div className="group relative min-w-0 max-w-full overflow-hidden rounded-2xl">
-            <div className="hidden" />
             <div className="relative overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page">
-              <HeroImageCarousel images={page.heroImages || [page.heroImage]} label={page.heroLabel} eyebrow="DTSC Platform" priority locale={contentLocale} />
+              <HeroImageCarousel images={page.heroImages || [page.heroImage]} label={page.heroLabel} priority locale={contentLocale} />
               <div className="grid min-w-0 gap-3 p-5 sm:grid-cols-3">
                 {copy.summary.map(({ title, text }) => (
                   <div key={title} className="min-w-0 border-t border-dtsc-border pt-4 text-dtsc-ink">
@@ -69,11 +68,10 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
       </section>
 
       <section className="relative overflow-hidden border-b border-dtsc-border dtsc-public-band-light">
-        <PublicSectionWatermark position="right" />
         <div className="relative z-10 mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mb-8 grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.overview.label}</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.overview.label}</p>
               <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.overview.title}</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
@@ -81,14 +79,13 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
             </p>
           </div>
 
-          <div className="grid min-w-0 gap-x-8 md:grid-cols-2 xl:grid-cols-4">
+          <div {...filledRows(page.cards.length)}>
             {page.cards.map((card, index) => (
               <article key={card.title} className="group min-w-0 border-t border-dtsc-border py-6" style={{ animationDelay: `${index * 70}ms` }}>
 
                 {card.icon && <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-dtsc-soft text-dtsc-blue shadow-[0_10px_30px_rgba(0,43,91,.08)]"><card.icon className="h-6 w-6" /></div>}
                 <h2 className="mt-5 text-xl font-semibold text-dtsc-ink">{card.title}</h2>
                 <p className="mt-3 text-sm leading-6 text-dtsc-muted">{card.text}</p>
-                <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue">{copy.overview.card}</p>
               </article>
             ))}
           </div>
@@ -100,7 +97,7 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="mb-9 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">{copy.details.label}</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.details.label}</p>
                 <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.details.title}</h2>
               </div>
               <p className="leading-7 text-dtsc-muted">
@@ -123,7 +120,7 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
 
                     <div className="grid min-w-0 gap-6">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.details.action}</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.details.action}</p>
                         <p className="mt-2 text-base leading-8 text-dtsc-muted">{item.dtscAction}</p>
                       </div>
                       <div className="border-l-2 border-dtsc-border pl-4 text-sm leading-7 text-dtsc-muted">
@@ -159,14 +156,14 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
           <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-center">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.method.label}</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.method.label}</p>
                 <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{page.journey.heading}</h2>
                 <p className="mt-4 leading-7 text-dtsc-muted">{page.journey.text}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {page.journey.steps.map((step, index) => (
-                  <div key={step} className="border-t border-dtsc-border py-4" style={{ animationDelay: `${index * 70}ms` }}>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.method.step} {String(index + 1).padStart(2, "0")}</p>
+                  <div key={step} className="border-t border-dtsc-border py-4 sm:last:odd:col-span-2" style={{ animationDelay: `${index * 70}ms` }}>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.method.step} {String(index + 1).padStart(2, "0")}</p>
                     <p className="mt-2 text-base font-semibold text-dtsc-ink">{step}</p>
                   </div>
                 ))}
@@ -205,7 +202,7 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
         <section className="border-b border-dtsc-border dtsc-public-band-light">
           <div className="mx-auto grid w-full max-w-[92rem] min-w-0 gap-8 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:px-8">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.faq.label}</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-dtsc-blue">{copy.faq.label}</p>
               <h2 className="mt-2 text-3xl font-semibold text-dtsc-ink">{copy.faq.title}</h2>
               <p className="mt-4 leading-7 text-dtsc-muted">{copy.faq.text}</p>
             </div>
@@ -217,16 +214,14 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
       {page.ctaLinks && (
         <section className="border-b border-dtsc-border dtsc-public-band-soft">
           <div className="mx-auto max-w-[92rem] px-4 py-12 sm:px-6 lg:px-8">
-            <div className="relative overflow-hidden rounded-[1.75rem] bg-[#001736] p-6 text-white shadow-[0_26px_90px_rgba(0,23,54,.24)] sm:p-8">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_12%_15%,rgba(34,211,238,.22),transparent_28%),radial-gradient(circle_at_90%_85%,rgba(139,92,246,.22),transparent_30%)]" />
-              <div className="relative grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+            <div className="dtsc-cloth rounded-label border border-dtsc-gold p-6 sm:p-8">
+              <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                 <div>
-                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-cyan-200">{copy.next.label}</p>
-                  <h2 className="mt-2 text-3xl font-semibold">{copy.next.title}</h2>
-                  <p className="mt-3 max-w-3xl leading-7 text-blue-100">{copy.next.text}</p>
+                  <h2 className="text-3xl font-semibold">{copy.next.title}</h2>
+                  <p className="mt-3 max-w-3xl leading-7 text-dtsc-cloth-muted">{copy.next.text}</p>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300"><PublicLink locale={contentLocale} href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></PublicLink></Button>)}
+                <div className="flex flex-wrap gap-x-6 gap-y-1">
+                  {page.ctaLinks.filter((link) => link.href !== "/contact").map((link) => <PublicLink key={link.href} locale={contentLocale} href={link.href} className={publicAction.clothLink}>{link.label}</PublicLink>)}
                 </div>
               </div>
             </div>
@@ -238,9 +233,9 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
         <section className="dtsc-public-band-light">
           <div className="mx-auto max-w-[92rem] px-4 py-12 sm:px-6 lg:px-8">
             <div className="border-t border-dtsc-border pt-6">
-              <h2 className="font-semibold text-dtsc-ink"><span className="text-dtsc-blue">{copy.sources.lead}</span> {copy.sources.rest}</h2>
+              <h2 className="font-semibold text-dtsc-ink">{copy.sources}</h2>
               <div className="mt-4 grid gap-2 md:grid-cols-2">
-                {page.sources.map((source) => <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">{source.label}<ArrowRight className="h-3.5 w-3.5" /></Link>)}
+                {page.sources.map((source) => <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4 hover:text-dtsc-ink">{source.label}<ArrowRight className="h-3.5 w-3.5" /></Link>)}
               </div>
             </div>
           </div>

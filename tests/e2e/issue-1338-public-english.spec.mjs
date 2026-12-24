@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const pages = [
-  { path: "/", en: "Turn your data and processes into concrete results.", fr: "Transformez vos données et vos processus en résultats concrets.", title: "Consulting, data, AI and digital transformation" },
+  { path: "/", en: "Your notebook records. DTSC warns you.", fr: "Votre cahier note. DTSC vous prévient.", title: "From paper and Excel to up-to-date figures" },
   { path: "/services", en: "7 digital services to improve business performance.", fr: "7 leviers numériques pour booster la performance des entreprises.", title: "DTSC services — 7 digital services to grow your business | DTSC" },
   { path: "/solutions", en: "Concrete examples attached to the 7 DTSC digital services.", fr: "Des exemples concrets rattachés aux 7 leviers numériques DTSC.", title: "DTSC solutions — AI, Data & BI and digital use cases | DTSC" },
   { path: "/tarifs", en: "Clear plans, with the same prices and limits everywhere.", fr: "Une offre lisible, avec les mêmes prix et limites partout.", title: "DTSC Platform pricing — personal and organization plans | DTSC" },
@@ -83,8 +83,11 @@ test.describe("English visitor", () => {
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [name, id] of [["Audit & optimization", "audit-optimisation"], ["Digital printing", "imprimerie-numerique"]]) {
+        const quote = id === "audit-optimisation" ? /I am losing money/ : /printed materials/;
         await page.goto(english("/"), { waitUntil: "load" });
-        await page.getByRole("link", { name: new RegExp(name) }).click();
+        const need = page.getByRole("button", { name: quote });
+        await expect(async () => { await need.click(); await expect(need).toHaveAttribute("aria-expanded", "true", { timeout: 1000 }); }).toPass();
+        await page.locator(`#${await need.getAttribute("aria-controls")}`).getByRole("link", { name: /^See this service/ }).click();
         await expect(page).toHaveURL(new RegExp(`/en/services#${id}$`));
         await expect(page.locator(`#${id}`).getByRole("heading", { name, exact: true })).toBeInViewport();
       }
@@ -93,7 +96,7 @@ test.describe("English visitor", () => {
 
   test("forms and assistant answer in English", async ({ page }) => {
     await page.route("**/api/public/contact", (route) => route.fulfill({ status: 503, json: {} }));
-    for (const [path, message] of [["/contact", "A test message from the contact page."], ["/", "A test message."]]) {
+    for (const [path, message] of [["/contact", "A test message from the contact page."]]) {
       await page.goto(english(path), { waitUntil: "load" });
       await page.getByPlaceholder("Full name").first().fill("Test Visitor");
       await page.getByPlaceholder("Work email").first().fill("visitor@example.test");
@@ -104,6 +107,9 @@ test.describe("English visitor", () => {
       await page.keyboard.press("Escape");
     }
 
+    // The home page leads to that form.
+    await page.goto(english("/"), { waitUntil: "load" });
+    await expect(page.locator("main").getByRole("link", { name: "Talk to an expert" }).first()).toHaveAttribute("href", "/en/contact");
     await page.getByRole("button", { name: "Open the DTSC AI assistant" }).click();
     const assistant = page.getByRole("region", { name: "DTSC AI assistant" });
     await expect(assistant).toContainText("I am the DTSC AI assistant");

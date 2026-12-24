@@ -16,7 +16,7 @@ const fr = {
     title: "Passer de la compréhension à l’action.",
     text: "Les réponses relient le sujet au bon levier DTSC, au premier résultat à mesurer et au rôle éventuel de DTSC Platform.",
   },
-  sources: "Sources vérifiables",
+  sources: "Pour aller plus loin",
   steps: [
     { title: "Diagnostic", text: "Comprendre les données, les utilisateurs et les contraintes." },
     { title: "Architecture", text: "Définir le modèle, les responsabilités et le premier livrable." },
@@ -41,7 +41,7 @@ const en: typeof fr = {
     title: "Move from understanding to action.",
     text: "The answers connect the topic to the right DTSC service, the first result to measure and the possible role of DTSC Platform.",
   },
-  sources: "Verifiable sources",
+  sources: "Further reading",
   steps: [
     { title: "Diagnosis", text: "Understand the data, the users and the constraints." },
     { title: "Architecture", text: "Define the model, the responsibilities and the first deliverable." },

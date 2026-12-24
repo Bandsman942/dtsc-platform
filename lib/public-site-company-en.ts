@@ -184,7 +184,7 @@ export const publicCompanyPagesEn: Record<"secteurs" | "projets" | "about", Publ
     ...publicLongPages.secteurs,
     eyebrow: "Industries",
     title: "The 7 DTSC services, adapted to each industry.",
-    intro: "Industries do not create new DTSC services: they show how the 7 digital services can be adapted to insurers, clinics, pharmacies, SMEs, NGOs, institutions, schools, finance and public administrations.",
+    intro: "Insurers, clinics, pharmacies, SMEs, NGOs, schools, finance and public administrations: the same service is not used the same way everywhere. Here is what we do in your industry.",
     heroLabel: "Target markets",
     cards: withWording(publicLongPages.secteurs.cards, [
       ["Healthcare", "7 services adapted to clinics, pharmacies, health data and patient materials."],

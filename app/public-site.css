@@ -1,0 +1,136 @@
+/*
+ * Public website, « Le registre »: a bound ledger. Cloth cover, gold label, ruled paper.
+ * Handwriting is what a client says or writes; print is what DTSC answers.
+ * Colours live in design-system.css, rules in docs/DTSC_FRONTEND_DESIGN_SYSTEM.md.
+ */
+
+/* public-shell.tsx gives the two typefaces: dialogs opened from the page inherit them too. */
+body:has(.dtsc-public-header) {
+  font-family: var(--font-public-print, var(--font-geist-sans, sans-serif)), sans-serif;
+}
+
+@layer components {
+  .dtsc-hand {
+    color: var(--dtsc-handwriting);
+    font-family: var(--font-public-hand, cursive), cursive;
+    font-weight: 400;
+  }
+
+  /* Cover cloth: a fine weave over the fixed navy, the same in both themes. */
+  .dtsc-cloth {
+    background-color: var(--dtsc-navy);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px);
+    color: #ffffff;
+  }
+
+  .dtsc-hero-title {
+    font-size: clamp(2.75rem, 7.4vw, 6.5rem);
+    font-weight: 600;
+    letter-spacing: -0.038em;
+    line-height: 1;
+  }
+}
+
+/* The logo keeps its white paper in both themes: `bg-white` turns dark with the page. */
+.dtsc-logo-label {
+  display: block;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  background: #ffffff;
+}
+
+/* Ruled paper: handwriting of the size `text-xl` to `text-3xl` sits on its rule. */
+.dtsc-ruled {
+  line-height: 4rem;
+  background-image: repeating-linear-gradient(180deg, transparent 0 3.375rem, var(--dtsc-ledger) 3.375rem 3.4375rem, transparent 3.4375rem 4rem);
+}
+
+.dtsc-ledger {
+  --dtsc-ledger-row: 5rem;
+  position: relative;
+}
+
+.dtsc-ledger table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 2px solid var(--dtsc-bordeaux);
+}
+
+.dtsc-ledger :is(th, td) {
+  height: var(--dtsc-ledger-row);
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--dtsc-ledger);
+  border-left: 1px solid var(--dtsc-ledger);
+  text-align: right;
+}
+
+.dtsc-ledger :is(th[scope="row"], th:first-child) {
+  border-left: 0;
+  text-align: left;
+}
+
+.dtsc-ledger tbody tr {
+  background: var(--dtsc-page);
+}
+
+.dtsc-ledger tbody tr[data-read="true"] {
+  background: var(--dtsc-surface);
+}
+
+/* The brass ruler: what is above it has been read and set in print. */
+.dtsc-ledger-ruler {
+  position: absolute;
+  right: -0.375rem;
+  left: -0.375rem;
+  top: calc(var(--dtsc-ledger-row) * var(--dtsc-ruler, 1) - 0.5625rem);
+  height: 1.125rem;
+  background-color: var(--dtsc-gold);
+  background-image: repeating-linear-gradient(90deg, rgba(0, 23, 54, 0.8) 0 1px, transparent 1px 10px);
+  background-repeat: no-repeat;
+  background-size: 100% 0.4375rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 5px 12px rgba(0, 16, 40, 0.3);
+  pointer-events: none;
+  transition: top 700ms var(--dtsc-ease-emphasized);
+}
+
+@media (min-width: 48rem) {
+  .dtsc-ledger { --dtsc-ledger-row: 3.625rem; }
+  .dtsc-ledger :is(th, td) { padding: 0 1.125rem; }
+  .dtsc-ledger .dtsc-ledger-alert { border-left: 2px solid var(--dtsc-bordeaux); text-align: left; }
+}
+
+/* A bound notebook seen from the front: spine, cloth, glued label. */
+.dtsc-notebook {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 0.25rem 0.625rem 0.625rem 0.25rem;
+  background-image:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.28) 0 1.5rem, rgba(255, 255, 255, 0.14) 1.5rem calc(1.5rem + 1px), transparent calc(1.5rem + 1px)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0 1px, transparent 1px 3px);
+}
+
+/* A list of cards without a hole: the last row shares the whole width. */
+.dtsc-filled-rows {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2rem;
+}
+
+.dtsc-filled-rows > * {
+  min-width: 0;
+  flex: 1 1 100%;
+}
+
+@media (min-width: 48rem) {
+  .dtsc-filled-rows > * { flex-basis: calc(50% - 2rem); }
+}
+
+@media (min-width: 80rem) {
+  .dtsc-filled-rows > * { flex-basis: calc(100% / var(--dtsc-row-items, 4) - 2rem); }
+}
