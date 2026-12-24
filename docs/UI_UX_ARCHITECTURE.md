@@ -38,16 +38,16 @@ La hiérarchie visuelle repose d'abord sur la typographie, l'espacement, les sé
 
 Les composants workspace doivent exprimer quatre niveaux visuels distincts et stables :
 
-1. **Module** — le titre de page est le niveau le plus fort. `ModuleHeader` utilise une typographie large, un compteur secondaire et un séparateur structurel fort.
-2. **Section métier** — `ModuleSection` utilise un titre plus petit que le module mais nettement plus fort qu'une ligne métier, avec un repère vertical cyan, un compteur compact et un espace vertical généreux entre sections.
+1. **Module** — le titre de page est le niveau le plus fort. `ModuleHeader` utilise le plus grand style de texte de l’écran et un compteur secondaire.
+2. **Section métier** — `ModuleSection` utilise un titre plus petit que le module mais nettement plus fort qu'une ligne métier, avec un compteur compact et un espace vertical généreux entre sections.
 3. **Ligne métier** — `BusinessListItem` utilise un titre dense et moins massif, un statut secondaire, des métadonnées plus petites et des séparateurs de lignes. Une ligne ne doit jamais rivaliser visuellement avec le titre de sa section.
-4. **Détail** — `BusinessDetail*` et les dialogs utilisent une surface de détail dédiée. Le titre de l'objet peut redevenir fort, mais les sous-sections du détail utilisent des libellés courts, souvent en petites capitales, et des champs structurés par label/valeur.
+4. **Détail** — `BusinessDetail*` et les dialogs utilisent une surface de détail dédiée. Le titre de l'objet peut redevenir fort, mais les sous-sections du détail utilisent des libellés courts, sans capitales, et des champs structurés par label/valeur.
 
 Règles de contraste :
 
 - `text-dtsc-ink` est réservé en priorité aux titres et valeurs métier principales ;
 - `text-dtsc-muted` sert aux descriptions, métadonnées et aides ;
-- `text-dtsc-blue` sert de repère et non de couleur de texte généralisée ; le cyan est limité au filet des primitives, au focus et à l’information ;
+- `text-dtsc-blue` sert de repère et non de couleur de texte généralisée ; le cyan est limité à l’information ;
 - les compteurs et statuts restent compacts et ne doivent pas devenir des titres concurrents ;
 - un séparateur de section est plus espacé qu'un séparateur de ligne ;
 - une liste ne doit pas créer une nouvelle carte par élément ; la séparation se fait par ligne, rythme, contraste et whitespace ;

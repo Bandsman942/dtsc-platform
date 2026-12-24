@@ -714,7 +714,7 @@ export function AnnouncementWall({
                 </div>
                 {composerError ? <p role="alert" className="break-words rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{composerError}</p> : null}
                 <div data-responsive-actions className="flex flex-wrap gap-2">
-                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing} className="rounded-lg bg-[#002b5b] text-white hover:bg-[#001736]">{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : composerMode === "DRAFT" ? "common.save" : "announcements.publish")}</Button>
+                  <Button disabled={publishing || uploading || composerContent.text.length > 30_000 || composerContent.html.length > 180_000} aria-busy={publishing}>{t(publishing ? "announcements.publishing" : uploading ? "announcements.editor.uploading" : composerMode === "DRAFT" ? "common.save" : "announcements.publish")}</Button>
                   <Button type="button" variant="outline" onClick={() => setPreviewMode("mobile")} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue">
                     {t("announcements.previewMobile")}
                   </Button>
@@ -858,7 +858,7 @@ export function AnnouncementWall({
                   {announcement.commentsEnabled !== false ? (
                     <form onSubmit={(event) => comment(event, announcement.id)} className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                       <Input name="content" placeholder="Ajouter un commentaire..." required />
-                      <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Envoyer</Button>
+                      <Button>Envoyer</Button>
                     </form>
                   ) : (
                     <p className="mt-4 rounded-xl bg-dtsc-page p-3 text-sm font-semibold text-dtsc-muted">Les commentaires sont désactivés pour cette annonce.</p>
@@ -904,7 +904,7 @@ export function AnnouncementWall({
               onContentChange={(content) => setEditingDraft((current) => current ? { ...current, content: content.text, contentHtml: content.html } : current)}
             />
             <p className="rounded-2xl border border-cyan-300/30 bg-cyan-400/10 px-3 py-2 text-xs font-bold text-cyan-700 dark:text-cyan-100">{t("announcements.localDraftNotice")}</p>
-            <Button disabled={editSaving || editUploading} aria-busy={editSaving} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{t("common.save")}</Button>
+            <Button disabled={editSaving || editUploading} aria-busy={editSaving}>{t("common.save")}</Button>
           </form>
         )}
       </Dialog>
@@ -925,7 +925,7 @@ export function AnnouncementWall({
         {editingComment && (
           <form onSubmit={updateComment} className="space-y-3">
             <textarea name="content" defaultValue={editingComment.content} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" required />
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+            <Button>Enregistrer</Button>
           </form>
         )}
       </Dialog>
@@ -934,7 +934,7 @@ export function AnnouncementWall({
           <form onSubmit={(event) => comment(event, replyingTo.announcementId, replyingTo.comment.id)} className="space-y-3">
             <p className="rounded-xl bg-dtsc-page p-3 text-sm leading-6 text-dtsc-muted">{replyingTo.comment.content}</p>
             <textarea name="content" className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" placeholder="Votre réponse..." required />
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Répondre</Button>
+            <Button>Répondre</Button>
           </form>
         )}
       </Dialog>
@@ -1047,7 +1047,7 @@ export function AnnouncementWall({
             </div>
             <p className="text-xs font-bold text-dtsc-blue">{selectedTransferRecipientIds.length} destinataire(s) sélectionné(s).</p>
             <textarea name="message" placeholder="Message optionnel..." className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-            <Button disabled={!selectedTransferRecipientIds.length} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Transférer</Button>
+            <Button disabled={!selectedTransferRecipientIds.length}>Transférer</Button>
           </form>
         )}
       </Dialog>
@@ -1068,7 +1068,7 @@ export function AnnouncementWall({
               <option value="CRITICAL">Critique</option>
             </select>
             <textarea name="description" placeholder="Décrivez le problème..." className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-            <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Envoyer le signalement</Button>
+            <Button>Envoyer le signalement</Button>
           </form>
         )}
       </Dialog>

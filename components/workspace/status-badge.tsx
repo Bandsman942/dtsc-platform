@@ -16,7 +16,7 @@ export function StatusBadge({ children, tone = "neutral", className }: { childre
     <span
       data-workspace-status-badge
       className={cn(
-        "inline-flex max-w-full items-center rounded-full border px-2.5 py-1 text-[0.66rem] font-black uppercase tracking-[0.04em] leading-none sm:text-[0.7rem]",
+        "inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-caption font-semibold",
         toneClasses[tone],
         className,
       )}

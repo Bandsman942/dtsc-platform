@@ -45,7 +45,7 @@ export function BusinessListItem({
         <div className="grid w-full min-w-0 gap-1.5 sm:flex sm:items-start sm:gap-x-2.5">
           <div
             data-business-list-title
-            className="w-full min-w-0 break-words text-[0.95rem] font-extrabold leading-6 tracking-[-0.01em] text-dtsc-ink sm:flex-1 sm:text-base"
+            className="w-full min-w-0 break-words text-body font-semibold text-dtsc-ink sm:flex-1"
           >
             {title}
           </div>
@@ -55,7 +55,7 @@ export function BusinessListItem({
           <div
             data-business-list-meta
             data-responsive-long-token
-            className="mt-1 w-full min-w-0 break-words [overflow-wrap:anywhere] text-[0.72rem] font-bold leading-5 text-dtsc-muted sm:text-xs"
+            className="mt-1 w-full min-w-0 break-words [overflow-wrap:anywhere] text-meta text-dtsc-muted"
           >
             {meta}
           </div>
@@ -63,7 +63,7 @@ export function BusinessListItem({
         {description ? (
           <div
             data-business-list-description
-            className="mt-1.5 line-clamp-2 w-full min-w-0 break-words text-[0.82rem] leading-5 text-dtsc-muted sm:text-sm sm:leading-6"
+            className="mt-1 line-clamp-2 w-full min-w-0 break-words text-meta text-dtsc-muted"
           >
             {description}
           </div>

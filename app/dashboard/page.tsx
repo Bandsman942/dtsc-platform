@@ -304,7 +304,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
           {logo ? <Image src={logo} alt="" width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl bg-white object-contain p-1" /> : null}
           <div className="min-w-0 flex-1">
             <ModuleHeader eyebrow={fillExperienceTemplate(copy.welcome, { name: user.name })} title={heading} description={identity}
-              primaryAction={<Button asChild className="min-h-11 whitespace-normal bg-[#002b5b] text-white hover:bg-[#004078]"><Link href="/chat"><Bot aria-hidden="true" className="size-4" />{copy.newChat}</Link></Button>}
+              primaryAction={<Button asChild className="min-h-11 whitespace-normal"><Link href="/chat"><Bot aria-hidden="true" className="size-4" />{copy.newChat}</Link></Button>}
               secondaryActions={<><Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/help/standard?guide=dashboard">{copy.guide}</Link></Button>{assistant ? <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href={assistant.href}>{dashboard.enterpriseAssistant}</Link></Button> : null}</>} />
           </div>
         </div>

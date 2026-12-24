@@ -477,7 +477,9 @@ html:has([data-workspace-section-open="true"], [role="dialog"][aria-modal="true"
   }
 
   .dtsc-private-main:has([data-contextual-module-back]) {
-    padding-bottom: max(calc(9rem + env(safe-area-inset-bottom, 0px)), calc(var(--dtsc-mobile-nav-height, 6rem) + 5rem));
+    /* The dock is measured after hydration. A clearance that shrank then moved the end of the page
+       under the finger, and the tap was lost: it can only grow from its first value. */
+    padding-bottom: max(calc(9rem + env(safe-area-inset-bottom, 0px)), calc(max(var(--dtsc-mobile-nav-height, 6rem), 6rem) + 5rem));
   }
 
   [data-workspace-section-return-dock] {

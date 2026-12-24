@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
+import { DESIGN, RETIRED_RAIL, hasClasses } from "./lib/design-contract.mjs";
 
 const source = readFileSync("components/workspace/module-workspace.tsx", "utf8");
 const header = source.split("export function ModuleHeader(")[1]?.split("export function ModuleToolbar(")[0] || "";
@@ -8,7 +8,9 @@ const content = source.split("export function ModuleContent(")[1]?.split("export
 assert.match(header, /data-workspace-module-header/);
 assert.ok(hasClasses(header, DESIGN.headerSurface));
 assert.ok(hasClasses(header, DESIGN.headerTitle));
-assert.ok(hasClasses(header, DESIGN.accentRail));
+assert.doesNotMatch(header, RETIRED_RAIL);
+const surface = header.split("\"").find((text) => hasClasses(`"${text}"`, DESIGN.headerSurface));
+assert.doesNotMatch(surface, /shadow-/, "a header lies flat on the page");
 assert.match(header, /data-workspace-back-action/);
 assert.match(header, /data-workspace-refresh-action/);
 assert.match(header, /data-workspace-primary-action/);

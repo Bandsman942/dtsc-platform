@@ -113,7 +113,7 @@ export function InfoPage({
                 {relatedLinks && (
                   <div className="mt-6 flex flex-wrap gap-3">
                     {relatedLinks.map((link) => (
-                      <Link key={link.href} href={link.href} className="inline-flex items-center gap-2 rounded-xl bg-[#002b5b] px-4 py-2 text-sm font-black text-white transition hover:-translate-y-0.5 hover:bg-[#001736]">
+                      <Link key={link.href} href={link.href} className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
                         {link.label}<ArrowRight className="h-4 w-4" />
                       </Link>
                     ))}

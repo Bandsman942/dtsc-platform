@@ -635,7 +635,7 @@ export function ChatWorkspace({
               <option key={project.id} value={project.id}>{project.name}</option>
             ))}
           </select>
-          <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+          <Button>Enregistrer</Button>
         </form>
       </Dialog>
       <Dialog open={shareToGroupOpen} title="Partager dans Mes collaborateurs" onClose={() => setShareToGroupOpen(false)}>
@@ -650,7 +650,7 @@ export function ChatWorkspace({
             ))}
           </select>
           <textarea name="content" defaultValue={activeConversation ? `Conversation partagée: ${activeConversation.title} (${formatUserDateTime(activeConversation.updatedAt, userPreferences)})` : ""} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-          <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Partager</Button>
+          <Button>Partager</Button>
         </form>
       </Dialog>
       <Dialog
@@ -663,7 +663,7 @@ export function ChatWorkspace({
       >
         <form onSubmit={saveProject} className="space-y-3">
           <Input name="name" defaultValue={selectedProject?.name || ""} placeholder="Nom du dossier ou projet" required />
-          <Button className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">Enregistrer</Button>
+          <Button>Enregistrer</Button>
         </form>
       </Dialog>
       <Dialog

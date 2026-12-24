@@ -104,7 +104,7 @@ export function RequestDialog({
           <textarea name="message" required className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink" placeholder={translateActivities(locale,"activityForm.describeYourRequest")} />
         </FormField>
         <div className="flex justify-end">
-          <Button disabled={submitting} className="rounded-xl bg-[#002b5b] text-white"><Send className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sending") : translateActivities(locale,"activityForm.sendRequest")}</Button>
+          <Button disabled={submitting}><Send className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sending") : translateActivities(locale,"activityForm.sendRequest")}</Button>
         </div>
       </form>
     </Dialog>
@@ -151,7 +151,7 @@ export function BlockerDialog({ open, onClose, operations, onDone }: { open: boo
         <FormField label={translateActivities(locale,"activityForm.description")}><textarea name="description" required className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink" /></FormField>
         <FormField label={translateActivities(locale,"activityForm.observedImpact")}><textarea name="impact" className="min-h-20 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink" /></FormField>
         <FormField label={translateActivities(locale,"activityForm.actionNeeded")}><textarea name="correctiveAction" className="min-h-20 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink" /></FormField>
-        <div className="flex justify-end"><Button disabled={submitting} className="rounded-xl bg-[#002b5b] text-white"><CircleAlert className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.report")}</Button></div>
+        <div className="flex justify-end"><Button disabled={submitting}><CircleAlert className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.report")}</Button></div>
       </form>
     </Dialog>
   );
@@ -190,7 +190,7 @@ export function ReportDialog({ open, onClose, collaborators, operations, onDone 
           <FormField label={translateActivities(locale,"activityForm.relatedOperation")}><select name="operationId" className="w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink"><option value="">{translateActivities(locale,"activityForm.none")}</option>{operations.map((operation) => <option key={operation.id} value={operation.id}>{operation.label}</option>)}</select></FormField>
         </div>
         <FormField label={translateActivities(locale,"activityForm.content")}><textarea name="content" required className="min-h-40 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-dtsc-ink" /></FormField>
-        <div className="flex justify-end"><Button disabled={submitting} className="rounded-xl bg-[#002b5b] text-white"><FileText className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.sendReport")}</Button></div>
+        <div className="flex justify-end"><Button disabled={submitting}><FileText className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.sendReport")}</Button></div>
       </form>
     </Dialog>
   );
@@ -236,7 +236,7 @@ export function WorkflowDialog({ open, onClose, collaborators, operations, onDon
           </select>
         </FormField>
         {workflowType === "COO_MEETING" ? <MeetingFields collaborators={collaborators} operations={operations} /> : <LegalFields workflowType={workflowType} operations={operations} />}
-        <div className="flex justify-end"><Button disabled={submitting} className="rounded-xl bg-[#002b5b] text-white"><Send className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.sendReport")}</Button></div>
+        <div className="flex justify-end"><Button disabled={submitting}><Send className="h-4 w-4" />{submitting ? translateActivities(locale,"activityForm.sendingReport") : translateActivities(locale,"activityForm.sendReport")}</Button></div>
       </form>
     </Dialog>
   );

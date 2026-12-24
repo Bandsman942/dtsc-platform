@@ -1,3 +1,11 @@
+## Composants partagés · #1340
+
+- [ ] Pharmacie et Santé, en clair puis en sombre : bouton principal visible, formulaire, liste et fiche.
+- [ ] Finance, RH, Stock et Administration, sur téléphone et ordinateur : titres, indicateurs, sections, badges et longs montants lisibles.
+- [ ] Champs, listes déroulantes et zones de texte : bord visible, erreur en rouge et focus en bleu.
+- [ ] Dialogues : une confirmation courte, un formulaire long, un éditeur et un appel. Hauteur adaptée, boutons du bas visibles avec le clavier du téléphone ouvert.
+- [ ] Messagerie, Annonces, Abonnement et site public : boutons et bulle de l’assistant visibles dans les deux thèmes.
+
 ## Pages publiques en anglais · #1338
 
 - [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : Accueil, Services, Solutions et Tarifs en anglais puis en français, formulaires, assistant, liens vers les sections de Services et avis des pages encore en français.

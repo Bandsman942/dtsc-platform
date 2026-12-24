@@ -930,7 +930,7 @@ function HealthcareRecordForm({
 
       <div className="sticky bottom-0 flex flex-wrap justify-end gap-3 border-t border-dtsc-border bg-dtsc-surface/95 py-4 backdrop-blur-xl">
         <Button type="button" variant="outline" onClick={onCancel} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-ink">Annuler</Button>
-        <Button type="submit" disabled={isSaving} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">{isSaving ? "Enregistrement..." : "Enregistrer"}</Button>
+        <Button type="submit" disabled={isSaving}>{isSaving ? "Enregistrement..." : "Enregistrer"}</Button>
       </div>
     </form>
   );
@@ -1188,7 +1188,7 @@ function recordActions(
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid gap-1 text-sm font-black text-dtsc-ink">
-      <span className="text-xs uppercase tracking-[0.14em] text-dtsc-muted">{label}</span>
+      <span className="text-meta font-medium text-dtsc-ink">{label}</span>
       {children}
     </label>
   );

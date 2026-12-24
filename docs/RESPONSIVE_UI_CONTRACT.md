@@ -21,6 +21,8 @@ Les largeurs par défaut (`min-width: 0`, `max-width: 100%`) sont dans `@layer b
 
 Cette couche évite qu'un contenu dynamique agrandisse le viewport. Elle ne remplace pas la correction locale d'une mauvaise grille ou d'un groupe d'actions non responsive.
 
+Une valeur mesurée après le chargement, comme la hauteur de la barre du bas, peut agrandir une réserve d’espace mais jamais la réduire. Sinon la fin de la page bouge sous le doigt et l’appui est perdu.
+
 ## Primitives partagées
 
 Les primitives `ModuleWorkspace`, `ModuleHeader`, `ModuleToolbar`, `ModuleContent`, `ModuleSection`, `BusinessList` et `BusinessListItem` imposent :

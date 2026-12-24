@@ -135,7 +135,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
           <h3 className="mt-1 text-xl font-black text-dtsc-ink">{user.name}</h3>
           <p className="mt-2 text-sm font-semibold text-dtsc-muted">{user.jobTitle || t("Poste non renseigné","No job title")} · {user.companyName || t("Entreprise non renseignée","No company")}</p>
           <p className="mt-2 line-clamp-3 text-sm leading-6 text-dtsc-muted">{user.bio || t("Complétez votre profil pour améliorer vos échanges, vos publications et votre présence dans DTSC Platform.","Complete your profile for better collaboration and publishing in DTSC Platform.")}</p>
-          <Button type="button" onClick={() => setEditorOpen(true)} className="mt-5 rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button type="button" onClick={() => setEditorOpen(true)} className="mt-5">
             <Camera className="h-4 w-4" />
             {t("Modifier le profil","Edit profile")}
           </Button>
@@ -192,7 +192,7 @@ export function ProfileEditor({ user, compact = false, locale = "fr" }: { user: 
                   {selectedFile.name}
                 </p>
               )}
-              <Button type="button" onClick={uploadAvatar} disabled={uploading || saving || !selectedFile} className="mt-3 w-full rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+              <Button type="button" onClick={uploadAvatar} disabled={uploading || saving || !selectedFile} className="mt-3 w-full">
                 <Upload className="h-4 w-4" />
                 {uploading ? t("Envoi…", "Uploading…") : t("Envoyer la photo", "Upload photo")}
               </Button>

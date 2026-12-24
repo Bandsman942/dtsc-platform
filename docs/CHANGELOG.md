@@ -1,3 +1,11 @@
+## 2026-12-23 — v1.47.0 candidate — Composants partagés du nouveau design (#1340)
+
+- Boutons principaux identiques partout, y compris en Pharmacie et en Santé, où ils se voyaient mal en mode sombre.
+- Champs de saisie et listes déroulantes : bord bien visible en clair et en sombre, dans toute l’application.
+- Titres, indicateurs, lignes, fiches et badges plus calmes : sans capitales, sans filet coloré, avec un texte de 12 px au minimum. Un long montant tient sur une ligne.
+- Sur un téléphone lent, un appui sur le dernier lien d’une page n’est plus perdu pendant le chargement.
+- Boîtes de dialogue à la hauteur de leur contenu. [Règles](DTSC_FRONTEND_DESIGN_SYSTEM.md#boutons-et-champs). Aucune migration.
+
 ## 2026-12-23 — v1.46.0 candidate — Accueil, Services, Solutions et Tarifs en anglais (#1338)
 
 - Ces quatre pages, leurs titres, les formulaires de contact et de newsletter et l’assistant de l’accueil suivent la langue choisie.

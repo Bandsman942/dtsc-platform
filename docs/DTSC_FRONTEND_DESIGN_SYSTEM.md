@@ -79,14 +79,17 @@ Les conteneurs et sous-sections utilisent d'abord les surfaces et traits DTSC ne
 
 La police est Geist. Dans les espaces connectés, la hiérarchie vient des primitives : ne pas la recopier dans un module.
 
-| Niveau | Primitive | Taille livrée | Graisse |
+| Niveau | Primitive | Style | Graisse |
 | --- | --- | --- | --- |
-| Titre de module | `ModuleHeader` | 20 à 25 px | 800 |
-| Titre de section | `ModuleSection` | 18 à 24 px | 900 |
-| Indicateur | `ModuleMetric` | 24 px | 900 |
-| Titre de ligne | `BusinessListItem` | 15 à 16 px | 800 |
-| Texte courant | — | 14 à 16 px | 400 à 600 |
-| Métadonnée | `BusinessListItem` | 11,5 à 12 px | 700 |
+| Titre de module, de fiche ou de dialogue | `ModuleHeader`, `BusinessDetailHeader`, `Dialog` | `text-title` | 600 |
+| Indicateur | `ModuleMetric` | `text-title`, chiffres alignés | 600 |
+| Titre de section | `ModuleSection` | `text-heading` | 600 |
+| Titre de ligne, sous-titre de fiche | `BusinessListItem`, `BusinessDetailSection` | `text-body` | 600 |
+| Libellé de champ | `FormField`, `Field` | `text-meta` | 500 |
+| Surtitre, nombre, métadonnée, description | Toutes | `text-meta` | 400 |
+| Badge d’état | `StatusBadge` | `text-caption` | 600 |
+
+La hiérarchie vient de la taille et de l’espace. Les composants partagés n’emploient ni capitales, ni interlettrage, ni graisse supérieure à 600, ni filet coloré à gauche d’un titre. `scripts/qa-shared-components-1340.mjs` le vérifie.
 
 Les classes `dtsc-display`, `dtsc-h1`, `dtsc-h2`, `dtsc-h3`, `dtsc-body-lg`, `dtsc-body`, `dtsc-body-sm`, `dtsc-label` et `dtsc-caption` servent aux pages éditoriales et publiques.
 
@@ -102,7 +105,7 @@ Sept styles sont disponibles pour les espaces connectés. Chacun fixe la taille,
 | `text-meta` | 13 px | 18 px | 400 | Métadonnée |
 | `text-caption` | 12 px | 16 px | 400 | Légende, plancher |
 
-Un nouvel écran les utilise. Les primitives du tableau précédent les adoptent dans le lot 2 de #1329.
+Un nouvel écran les utilise. Les écrans existants les adoptent module par module.
 
 Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, pas de capitales ni d'interlettrage écrits à la main.
 
@@ -127,9 +130,16 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 - Hors couche, une règle cible un attribut ou une classe DTSC précise, et son intention est commentée.
 - Un composant obtient la largeur qu'il déclare. Si elle déborde à 320 px, corriger le composant, pas la feuille globale.
 
+## Boutons et champs
+
+- `Button` sans variante est l’action principale : une par vue. Les autres actions utilisent `outline`, `secondary` ou `ghost`. Ne pas lui donner de couleur ni de rayon à la main.
+- Un contrôle n’est jamais peint en marine directement : ce marine disparaît sur une surface sombre. Un élément qui n’est pas un `Button` utilise les trois classes `dtsc-action`.
+- Le bord d’un champ atteint un contraste de 3 sur la page, la surface et le fond discret : `#868983` en clair, `#707885` en sombre. `app/globals.css` l’applique à tout champ natif, même quand sa classe est `border-dtsc-border`. Les séparateurs gardent leur trait discret.
+- Un bouton secondaire garde un trait discret : son libellé suffit à le reconnaître.
+
 ## Dialogues
 
-Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une classe `max-w-*` passée par l'appelant la remplace. Les dialogues hauts et les éditeurs occupent la largeur disponible. Sur mobile, tous utilisent la largeur de l'écran, moins une marge.
+Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une classe `max-w-*` passée par l'appelant la remplace. Il prend la hauteur de son contenu, jusqu’à celle de l’écran. Les dialogues hauts et les éditeurs occupent la largeur disponible. Sur mobile, tous utilisent la largeur de l'écran, moins une marge.
 
 ## Mouvement
 
@@ -145,7 +155,6 @@ Décisions du propriétaire du 23 décembre 2026, suivies par [#1329](https://gi
 
 | Décision | Règle actuelle, valable jusqu'à la livraison |
 | --- | --- |
-| Une seule variante d'action principale | Rôle unique livré. Des boutons marine restent écrits à la main (lot 2) |
 | Retour dans l'en-tête, accessible sur iPhone | Retour flottant, D2-09 |
 | Accent choisi par chaque entreprise cliente | Accent DTSC unique livré. La couleur de l'entreprise s'applique aux repères, sans validation serveur ni adaptation au mode sombre |
 
@@ -173,7 +182,7 @@ Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais.
 
 ### Tests et changement de design
 
-`scripts/lib/design-contract.mjs` décrit une seule fois l’apparence des composants partagés : filet d’accent, titres, densités, badges, champs, focus. Les tests l’importent.
+`scripts/lib/design-contract.mjs` décrit une seule fois l’apparence des composants partagés : titres, densités, badges, champs, focus. Les tests l’importent.
 
 - Changer l’apparence : modifier le composant, ce fichier et le présent document dans la même PR.
 - Classe attendue : `hasClasses(source, DESIGN.<rôle>)`. L’ordre des classes ne compte pas.

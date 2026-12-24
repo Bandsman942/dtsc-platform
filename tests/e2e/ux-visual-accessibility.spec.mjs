@@ -135,6 +135,28 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
     expect(widths.fallback).toEqual({ maxWidth: "100%", minWidth: "0px" });
   });
 
+  test("the end of a page does not move once the dock is measured", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto(`${baseUrl}/notifications`, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("[data-contextual-module-back]:visible")).toHaveCount(1);
+    // A shrinking clearance moves the last links between press and release: the tap is lost on a slow phone.
+    const clearance = await page.locator(".dtsc-private-main").evaluate((main) => {
+      const root = document.documentElement;
+      const measured = root.style.getPropertyValue("--dtsc-mobile-nav-height");
+      const read = (height) => {
+        if (height) root.style.setProperty("--dtsc-mobile-nav-height", height);
+        else root.style.removeProperty("--dtsc-mobile-nav-height");
+        return Number.parseFloat(getComputedStyle(main).paddingBottom);
+      };
+      const result = { first: read(""), measured: read(measured || "73px"), taller: read("140px") };
+      read(measured);
+      return result;
+    });
+    expect(clearance.measured).toBe(clearance.first);
+    expect(clearance.taller, "a taller dock still gets its room").toBeGreaterThan(clearance.first);
+  });
+
   for (const colorScheme of ["light", "dark"]) {
     test(`the design roles reach the screen in the ${colorScheme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
@@ -145,6 +167,17 @@ test.describe("UX-06 visual and accessible ERP acceptance", () => {
       const shell = page.locator(".dtsc-mobile-mesh").first();
       await expect(shell).toHaveCSS("background-color", designRgb("page", colorScheme));
       await expect(shell).toHaveCSS("background-image", "none");
+      // Same class, two roles: a separator stays quiet, a field keeps a visible edge.
+      const edges = await shell.evaluate((root) => ["div", "input", "select", "textarea"].map((tag) => {
+        const probe = document.createElement(tag);
+        probe.className = "border border-dtsc-border";
+        root.append(probe);
+        const colour = getComputedStyle(probe).borderTopColor;
+        probe.remove();
+        return colour;
+      }));
+      const field = designRgb("control-border", colorScheme);
+      expect(edges).toEqual([designRgb("border", colorScheme), field, field, field]);
       const refresh = page.locator("[data-workspace-refresh-action] button").first();
       await expect(refresh).toBeVisible();
       await page.keyboard.press("Tab");

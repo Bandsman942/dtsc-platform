@@ -277,7 +277,6 @@ export function HealthInsuranceWorkspace({
           {d?.permissions?.canCreate && (
             <Button
               onClick={() => start("request")}
-              className="bg-[#002b5b] text-white"
             >
               <Plus />
               Prise en charge
@@ -417,8 +416,7 @@ export function HealthInsuranceWorkspace({
             />
           </F>
         )}
-        <Button
-          className="mt-4 bg-[#002b5b] text-white"
+        <Button className="mt-4"
           onClick={() => void run()}
         >
           Confirmer
@@ -808,7 +806,7 @@ function InsuranceForm({
           </Section>
         </>
       )}
-      <Button className="bg-[#002b5b] text-white">Enregistrer</Button>
+      <Button>Enregistrer</Button>
     </form>
   );
 }
@@ -885,7 +883,7 @@ function Detail({
 function F({ l, h, children }: { l: string; h: string; children: ReactNode }) {
   return (
     <label className="grid min-w-0 gap-1">
-      <span className="flex items-center gap-1 text-xs font-black uppercase text-dtsc-muted">
+      <span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">
         {l}
         <span title={h} aria-label={`${l} : ${h}`}>
           <CircleHelp className="h-3.5 w-3.5" />

@@ -406,7 +406,7 @@ export function EnterpriseCalendarPanel({
               <h2 className="mt-1 text-lg font-black text-dtsc-ink">{translate(locale, "enterpriseCalendar.eventsTitle")} {organizationName}</h2>
               <p className="mt-1 text-sm font-semibold leading-6 text-dtsc-muted">{translate(locale, "enterpriseCalendar.description")}</p>
             </div>
-            <Button asChild className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+            <Button asChild>
               <a href="/calendar">
                 <CalendarDays className="h-4 w-4" />
                 {translate(locale, "enterpriseCalendar.open")}
@@ -638,7 +638,7 @@ export function EnterpriseMembersPanel({
             {english ? "Invite team members, assign a position and inspect their permissions from one workspace." : "Invitez les membres, affectez un poste et gardez les permissions lisibles depuis un centre de contrôle unique."}
           </p>
         </div>
-        <Button type="button" onClick={() => setInviteOpen(true)} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => setInviteOpen(true)}>
           <MailPlus className="h-4 w-4" />
           {english ? "Invite / assign" : "Inviter / affecter"}
         </Button>
@@ -695,7 +695,7 @@ export function EnterpriseMembersPanel({
             <textarea name="message" maxLength={800} aria-invalid={Boolean(inviteFieldErrors.message)} className="min-h-28 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink" />
             {invitationFieldError("message") && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{invitationFieldError("message")}</p>}
           </FormField>
-          <Button disabled={inviting} aria-busy={inviting} className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button disabled={inviting} aria-busy={inviting} className="w-fit">
             <MailPlus className="h-4 w-4" />
             {inviting ? (locale === "en" ? "Sending..." : "Envoi en cours...") : (locale === "en" ? "Send invitation" : "Envoyer l'invitation")}
           </Button>
@@ -714,7 +714,7 @@ export function EnterpriseMembersPanel({
               <StatusSelect defaultValue={editingMember.status} />
             )}
             <PositionSelect positions={positions} defaultValue={editingMember.positionId || ""} />
-            <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+            <Button className="w-fit">
               <UserCog className="h-4 w-4" />
               {english ? "Save" : "Enregistrer"}
             </Button>
@@ -784,7 +784,7 @@ export function EnterprisePositionsPanel({
               Chaque poste porte ses permissions métier. Les collaborateurs affectés héritent de ces accès dans l&apos;administration et les activités entreprise.
             </p>
           </div>
-          <Button type="button" onClick={openCreateForm} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button type="button" onClick={openCreateForm}>
             <Plus className="h-4 w-4" />
             Nouveau poste
           </Button>
@@ -869,7 +869,7 @@ export function EnterprisePositionsPanel({
               ))}
             </div>
           </div>
-          <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button className="w-fit">
             <Save className="h-4 w-4" />
             Enregistrer le poste
           </Button>
@@ -906,7 +906,7 @@ export function EnterpriseDepartmentsPanel({
           <Input name="descriptionFr" placeholder="Description courte" />
           <input type="hidden" name="isActive" value="off" />
           <label className="flex items-center gap-2 text-sm font-bold text-dtsc-ink"><input name="isActive" type="checkbox" defaultChecked /> Département actif</label>
-          <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button className="w-fit">
             <Building2 className="h-4 w-4" />
             Enregistrer le département
           </Button>
@@ -975,7 +975,7 @@ export function EnterpriseWorkflowsPanel({
           <UserMultiSelect name="recipientUserIds" label="Collaborateurs destinataires" members={activeMembers} />
           <input type="hidden" name="isEnabled" value="off" />
           <label className="flex items-center gap-2 text-sm font-bold text-dtsc-ink"><input name="isEnabled" type="checkbox" defaultChecked /> Workflow actif</label>
-          <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button className="w-fit">
             <Route className="h-4 w-4" />
             Enregistrer le workflow
           </Button>
@@ -1068,7 +1068,7 @@ export function EnterpriseBrandingSettingsPanel({
             <h3 className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{settingsText.shopSettings}</h3>
             <p className="mt-2 text-sm font-semibold leading-6 text-dtsc-muted">{settingsText.shopSettingsDescription}</p>
           </section> : null}
-          <Button className="w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+          <Button className="w-fit">
             <SlidersHorizontal className="h-4 w-4" />
             Enregistrer les paramètres
           </Button>
@@ -1173,7 +1173,7 @@ function FormField({
 }) {
   return (
     <label className={`grid gap-1 text-sm font-black text-dtsc-ink ${className || ""}`}>
-      <span className="text-xs uppercase tracking-[0.14em] text-dtsc-muted">{label}</span>
+      <span className="text-meta font-medium text-dtsc-ink">{label}</span>
       {children}
       {hint && <span className="text-xs font-semibold leading-5 text-dtsc-muted">{hint}</span>}
     </label>
@@ -1253,7 +1253,7 @@ function EnterpriseFormDialogCard({
     <>
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
         <p className="text-sm font-semibold leading-6 text-dtsc-muted">{description}</p>
-        <Button type="button" onClick={() => setOpen(true)} className="mt-4 w-fit rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+        <Button type="button" onClick={() => setOpen(true)} className="mt-4 w-fit">
           {icon}
           {buttonLabel}
         </Button>

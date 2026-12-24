@@ -230,10 +230,10 @@ export function DtscAgentWidget({ locale }: { locale: PublicLocale }) {
         aria-expanded={open}
         aria-controls={open ? "dtsc-public-agent" : undefined}
         onClick={() => setOpen((current) => !current)}
-        className="group flex h-14 w-14 items-center justify-center rounded-2xl bg-[#002b5b] text-white shadow-[0_18px_50px_rgba(0,43,91,0.34)] ring-1 ring-cyan-300/35 transition hover:-translate-y-0.5 hover:bg-[#001736]"
+        className="group flex h-14 w-14 items-center justify-center rounded-2xl bg-dtsc-action text-dtsc-action-text shadow-floating transition hover:bg-dtsc-action-hover"
         aria-label={open ? copy.close : copy.open}
       >
-        {open ? <X className="h-6 w-6 text-cyan-300" aria-hidden="true" /> : <MessageCircle className="h-6 w-6 text-cyan-300 transition group-hover:scale-105" />}
+        {open ? <X className="h-6 w-6" aria-hidden="true" /> : <MessageCircle className="h-6 w-6" aria-hidden="true" />}
       </button>
     </div>
   );

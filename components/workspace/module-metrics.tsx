@@ -53,12 +53,12 @@ export function ModuleMetric({ label, value, hint, icon, className }: { label: R
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-1.5 text-[0.66rem] font-black uppercase tracking-[0.13em] text-dtsc-muted sm:text-[0.7rem]">
+      <div className="flex min-w-0 items-center gap-1.5 text-meta text-dtsc-muted">
         {icon ? <span className="shrink-0" aria-hidden="true">{icon}</span> : null}
         <span className="min-w-0">{label}</span>
       </div>
-      <div className="mt-1.5 break-words [overflow-wrap:anywhere] text-2xl font-black leading-none tracking-[-0.025em] text-dtsc-ink">{value}</div>
-      {hint ? <div className="mt-1.5 text-xs font-semibold leading-4 text-dtsc-muted">{hint}</div> : null}
+      <div className="mt-1 break-words [overflow-wrap:anywhere] text-title tabular-nums text-dtsc-ink">{value}</div>
+      {hint ? <div className="mt-1 text-caption text-dtsc-muted">{hint}</div> : null}
     </div>
   );
 }

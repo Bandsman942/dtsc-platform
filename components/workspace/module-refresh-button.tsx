@@ -26,7 +26,7 @@ export function ModuleRefreshButton({ compact = false, className }: { compact?: 
       aria-label={pending ? pendingLabel : label}
       title={pending ? pendingLabel : label}
       className={cn(
-        "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-black text-dtsc-blue transition-all duration-150 hover:-translate-y-0.5 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0",
+        "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-semibold text-dtsc-blue transition-all duration-150 hover:-translate-y-0.5 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:translate-y-px active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0",
         compact && "px-2.5",
         className,
       )}

@@ -58,7 +58,7 @@ export function ReferenceSelect({
       aria-label={ariaLabel}
       onChange={onChange ? (event) => onChange(event as unknown as React.ChangeEvent<HTMLInputElement>) : undefined}
       className={cn(
-        "border-input dark:bg-input/30 flex h-11 w-full min-w-0 max-w-full rounded-md border bg-transparent px-3 text-base shadow-xs outline-none transition-[color,box-shadow] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+        "border-input flex h-11 w-full min-w-0 max-w-full rounded-control border bg-dtsc-surface px-3 text-base outline-none transition-[color,box-shadow] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
         "focus-visible:border-dtsc-focus focus-visible:ring-dtsc-focus focus-visible:ring-[3px]",
         className,
       )}

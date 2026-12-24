@@ -191,7 +191,7 @@ export function AssistantComposer({
               <Square className="h-4 w-4 fill-current" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full bg-[#002b5b] text-white hover:bg-[#001736]" aria-label={locale === "en" ? "Send" : "Envoyer"}>
+            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full" aria-label={locale === "en" ? "Send" : "Envoyer"}>
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           )}

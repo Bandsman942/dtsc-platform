@@ -304,7 +304,7 @@ export function AdminSettingsPanel({
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1 text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">
+    <label className="grid gap-1 text-meta font-medium text-dtsc-ink">
       {label}
       {children}
     </label>

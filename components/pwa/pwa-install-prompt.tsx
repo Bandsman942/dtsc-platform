@@ -90,7 +90,7 @@ export function PWAInstallPrompt() {
                 </button>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button type="button" onClick={installApp} className="rounded-xl bg-[#002b5b] text-white hover:bg-[#001736]">
+                <Button type="button" onClick={installApp}>
                   Installer l&apos;application
                 </Button>
                 <Button type="button" variant="outline" onClick={dismissPrompt} className="rounded-xl">

@@ -232,7 +232,7 @@ export function Dialog({
     <div
       ref={overlayRef}
       className={cn(
-        "fixed inset-0 z-[1000] flex justify-center overflow-x-hidden bg-[#001736]/75 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-6 sm:backdrop-blur-sm",
+        "fixed inset-0 z-[1000] flex justify-center overflow-x-hidden bg-black/45 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-6 dark:bg-black/65",
         isTallDialog ? "items-start sm:items-center" : "items-end sm:items-center",
         isMobileFullscreenEditor && "px-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--dtsc-dialog-gap:calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))] sm:[--dtsc-dialog-gap:1rem]",
       )}
@@ -251,28 +251,28 @@ export function Dialog({
         data-dtsc-dialog-panel
         data-dtsc-dialog-presentation={presentation}
         className={cn(
-          "flex max-h-full w-full min-w-0 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface shadow-[0_24px_80px_rgba(0,23,54,0.35)] sm:min-h-[min(34rem,calc(100dvh-2rem))] sm:rounded-2xl",
+          "flex max-h-full w-full min-w-0 max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-sheet border border-dtsc-border bg-dtsc-surface shadow-sheet",
           !declaresWidth && "sm:max-w-2xl",
           className,
           isTallDialog && "max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-3rem)]",
-          isMobileFullscreenEditor && "max-w-full rounded-none border-0 sm:rounded-2xl sm:border",
+          isMobileFullscreenEditor && "max-w-full rounded-none border-0 sm:rounded-sheet sm:border",
         )}
         style={panelStyle}
       >
         <div
           className={cn(
-            "sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b-2 border-dtsc-border bg-dtsc-page px-4 py-3.5 sm:px-5 sm:py-4",
+            "sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-dtsc-border bg-dtsc-surface px-4 py-3.5 sm:px-5 sm:py-4",
             isEditorPresentation && "px-3 py-2.5 sm:px-5 sm:py-3.5",
           )}
         >
-          <div className="min-w-0 border-l-[3px] border-cyan-500 pl-3.5">
+          <div className="min-w-0">
             <h2
               id={titleId}
               ref={titleRef}
               tabIndex={-1}
               className={cn(
-                "break-words font-black tracking-[-0.02em] text-dtsc-ink",
-                isEditorPresentation ? "text-lg sm:text-2xl" : "text-xl sm:text-2xl",
+                "break-words text-dtsc-ink",
+                isEditorPresentation ? "text-heading sm:text-title" : "text-title",
               )}
             >
               {title}
@@ -281,7 +281,7 @@ export function Dialog({
               <p
                 id={descriptionId}
                 className={cn(
-                  "mt-1.5 break-words text-sm leading-6 text-dtsc-muted",
+                  "mt-1 break-words text-body text-dtsc-muted",
                   isEditorPresentation && "hidden sm:block",
                 )}
               >
@@ -333,7 +333,7 @@ export function Dialog({
         {footer && (
           <div
             className={cn(
-              "shrink-0 border-t border-dtsc-border bg-dtsc-page pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+              "shrink-0 border-t border-dtsc-border bg-dtsc-surface pb-[max(0.75rem,env(safe-area-inset-bottom))]",
               isEditorPresentation
                 ? "grid grid-cols-2 gap-2 px-2 py-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-3 sm:px-5 sm:py-3"
                 : "flex flex-wrap justify-end gap-3 px-4 py-3 sm:px-5 sm:py-4",

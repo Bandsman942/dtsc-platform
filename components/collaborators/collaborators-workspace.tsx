@@ -529,7 +529,7 @@ export function CollaboratorsWorkspace({
             <p className="text-[0.68rem] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">Mes collaborateurs</p>
             <h2 className="truncate text-lg font-black text-dtsc-ink">Groupes</h2>
           </div>
-          <Button type="button" size="icon" onClick={() => setGroupDialog("create")} className="h-10 w-10 rounded-full bg-[#002b5b] text-white" aria-label="Créer un groupe">
+          <Button type="button" size="icon" onClick={() => setGroupDialog("create")} className="h-10 w-10 rounded-full" aria-label="Créer un groupe">
             <Plus className="h-4 w-4" />
           </Button>
         </div>
@@ -542,7 +542,7 @@ export function CollaboratorsWorkspace({
                 <p className="mt-1 text-xs text-slate-600">Par {invitation.invitedBy.name} · {formatRelativeUserDateTime(invitation.createdAt, userPreferences)}</p>
                 {invitation.invitationMessage && <p className="mt-2 text-xs text-slate-600">{invitation.invitationMessage}</p>}
                 <div className="mt-2 flex gap-2">
-                  <Button type="button" size="sm" onClick={() => respondToInvitation(invitation.id, "ACCEPT")} className="rounded-lg bg-[#002b5b] text-white"><Check className="h-3.5 w-3.5" /> Accepter</Button>
+                  <Button type="button" size="sm" onClick={() => respondToInvitation(invitation.id, "ACCEPT")}><Check className="h-3.5 w-3.5" /> Accepter</Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => respondToInvitation(invitation.id, "DECLINE")} className="rounded-lg"><X className="h-3.5 w-3.5" /> Refuser</Button>
                 </div>
               </div>
@@ -734,7 +734,7 @@ export function CollaboratorsWorkspace({
           <p className="text-xs font-semibold leading-5 text-dtsc-muted">
             Les groupes internes restent liés au contexte actif. Les groupes transversaux permettent d&apos;inviter des utilisateurs de toute la plateforme, avec accès uniquement après acceptation.
           </p>
-          <Button className="rounded-xl bg-[#002b5b] text-white">Enregistrer</Button>
+          <Button>Enregistrer</Button>
         </form>
       </Dialog>
       <Dialog open={inviteDialog} title="Inviter des collaborateurs" onClose={closeInviteDialog}>
@@ -790,7 +790,7 @@ export function CollaboratorsWorkspace({
           <textarea name="invitedEmails" placeholder="Emails externes ou non inscrits, séparés par virgule ou ligne..." className="min-h-20 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
           <Input name="expiresAt" type="date" />
           <textarea name="invitationMessage" placeholder="Message d'invitation..." className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-          <Button className="rounded-xl bg-[#002b5b] text-white">Envoyer les invitations</Button>
+          <Button>Envoyer les invitations</Button>
         </form>
       </Dialog>
       <Dialog open={shareDialog} title="Partager une conversation chatbot" onClose={() => setShareDialog(false)}>
@@ -939,7 +939,7 @@ export function CollaboratorsWorkspace({
               {mentionedProfile.email && <p className="mt-1 text-sm text-dtsc-muted">{mentionedProfile.email}</p>}
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={() => { void createMentionGroup(mentionedProfile); }} className="rounded-xl bg-[#002b5b] text-white"><UserPlus className="h-4 w-4" /> Créer un groupe</Button>
+              <Button type="button" onClick={() => { void createMentionGroup(mentionedProfile); }}><UserPlus className="h-4 w-4" /> Créer un groupe</Button>
               <Button type="button" variant="outline" onClick={() => copyText(mentionedProfile.name)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><Copy className="h-4 w-4" /> Copier le nom</Button>
             </div>
           </div>
@@ -2459,7 +2459,7 @@ function MessageEditForm({ message, members, onDone }: { message: GroupMessage; 
   return (
     <form onSubmit={submit} className="space-y-3">
       <textarea value={content} onChange={(event) => setContent(event.target.value)} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-      <Button className="rounded-xl bg-[#002b5b] text-white">Enregistrer</Button>
+      <Button>Enregistrer</Button>
     </form>
   );
 }
@@ -2491,7 +2491,7 @@ function ShareConversationForm({ conversations, groupId, onDone }: { conversatio
         ))}
       </select>
       <textarea name="content" placeholder="Message d'accompagnement..." className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" />
-      <Button className="rounded-xl bg-[#002b5b] text-white">Partager</Button>
+      <Button>Partager</Button>
     </form>
   );
 }
