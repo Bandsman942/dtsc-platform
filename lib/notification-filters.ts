@@ -3,6 +3,23 @@ import type { Prisma } from "@prisma/client";
 export const notificationFilterIds = ["all","unread","read","favorites","archives","mentions","calls","groups","invitations","announcements","publications","support","calendar","activities","tasks","requests","approvals","meetings","crm","finance","stock","admin","workflows","legal","hr","system","critical"] as const;
 export type NotificationFilter = typeof notificationFilterIds[number];
 
+/** Always on screen, above the list. */
+export const notificationQuickFilterIds = ["all","unread","favorites","archives"] as const satisfies readonly NotificationFilter[];
+/** The two groups of the filter panel. Together they hold every filter once. */
+export const notificationStateFilterIds = ["all","unread","read","favorites","archives"] as const satisfies readonly NotificationFilter[];
+export const notificationCategoryFilterIds: readonly NotificationFilter[] = notificationFilterIds.filter(id => !notificationStateFilterIds.some(state => state === id));
+
+/** The one place that writes the address of a filtered list. */
+export function notificationHref({ filter = "all", query, from, to, page = 1 }: { filter?: NotificationFilter; query?: string; from?: string; to?: string; page?: number }) {
+  const search = new URLSearchParams();
+  if (filter !== "all") search.set("filter", filter);
+  if (query) search.set("q", query);
+  if (from) search.set("from", from);
+  if (to) search.set("to", to);
+  if (page > 1) search.set("page", String(page));
+  return "/notifications" + (search.size ? "?" + search.toString() : "");
+}
+
 export function parseNotificationFilter(value: unknown): NotificationFilter {
   return typeof value === "string" && notificationFilterIds.includes(value as NotificationFilter) ? value as NotificationFilter : "all";
 }

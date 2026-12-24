@@ -11,11 +11,13 @@ La recherche serveur filtre le titre, le contenu et le type avant le chargement.
 
 ## Filtres
 
-Dans le candidat 2.0, les filtres portent sur toutes les notifications accessibles dans la période conservée, avant pagination. Les types historiques non classifiables restent dans Toutes. Lire une notification ne valide jamais un objet métier.
+Les choix fréquents sont au-dessus de la liste : Toutes, Non lues, Favoris et Archives. Le bouton Filtres ouvre les catégories et la période. Un filtre appliqué s'affiche au-dessus de la liste ; touchez-le pour le retirer.
+
+Les filtres portent sur toutes les notifications accessibles dans la période conservée, avant pagination. Les types historiques non classifiables restent dans Toutes. Lire une notification ne valide jamais un objet métier.
 
 ## Lecture
 
-Ouvrir une notification la marque comme lue puis dirige vers sa cible autorisée.
+Ouvrir une notification la marque comme lue puis dirige vers sa cible autorisée. Le menu « … » de la liste marque comme lues toutes les notifications de la page affichée.
 
 ## Liens profonds
 
@@ -25,13 +27,15 @@ Une notification actionnable doit viser l’objet précis lorsqu’il est connu.
 
 Une invitation ou relation concernant une organisation non encore rejointe reste visible dans le compte personnel et ne dépend pas de l’activation préalable de cette organisation.
 
-## Classement (candidat 2.0)
+## Classement
+
+Touchez Sélectionner pour choisir des lignes, puis Marquer lu, Archiver ou une autre action. Terminer quitte la sélection.
 
 Les favoris conservent un repère personnel. Archiver masque la notification dans le fil courant et le compteur de non-lues ; la restauration remet l'élément dans le fil, avec son état de lecture et sa marque favorite conservés. Les sélections groupées concernent uniquement les lignes choisies sur la page affichée. Aucun de ces gestes ne change la décision métier.
 
 ## Suppression
 
-Supprimer une notification ne supprime jamais l’objet métier correspondant.
+Supprimer une notification ne supprime jamais l’objet métier correspondant. « Vider les notifications » se trouve dans le menu « … » de la liste et demande une confirmation.
 
 ## Accès et permissions
 

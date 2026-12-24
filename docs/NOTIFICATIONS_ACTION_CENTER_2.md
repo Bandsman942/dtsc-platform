@@ -58,3 +58,6 @@ Nouveau lecteur spécialisé : liste fermée des cibles dont les services de dé
 
 ## Ajustement mobile #1290
 Densité de la liste : grille stable, aperçu borné, métadonnées courtes, menu de détails à cible tactile 44 px et actions complètes dans le dialogue, sans changement de portée ni d'API. Correctif candidat v1.35.0, non livré ; recette #1288 adaptée aux actions réelles.
+
+## Composition au nouveau design #1359
+Remplace la composition décrite plus haut ; les périmètres, droits, API, bornes et cibles des tranches 1 à 9 restent en vigueur. En-tête compact commun aux deux vues, `ViewSwitch`, recherche et panneau Filtres sur une ligne, puces Toutes / Non lues / Favoris / Archives, puis le fil groupé par jour local. Les indicateurs sont retirés : leurs totaux figurent dans les puces, la durée de conservation en bas de liste. Sélection à la demande, 30 lignes de la page au plus, même API atomique. `notificationTypeLabel` remplace le code technique ; un type inconnu se lit « Notification ». Dans À traiter, une échéance et une catégorie se combinent, sauf pour les validations, qui n'ont pas d'échéance propre.

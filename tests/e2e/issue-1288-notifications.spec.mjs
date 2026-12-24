@@ -40,6 +40,12 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 32");
     await expect(page.getByText(hidden.title,{exact:true})).toHaveCount(0);
     await expect(page.getByText(otherUser.title,{exact:true})).toHaveCount(0);
+    // #1359: the list comes first. The technical type never reaches the page.
+    const wholeRows=await page.locator("[data-notification-id]").evaluateAll(rows=>{const dock=document.querySelector("[data-mobile-bottom-nav]").getBoundingClientRect().top;return rows.filter(row=>row.getBoundingClientRect().bottom<=dock).length;});
+    expect(wholeRows,"whole notifications on the first screen").toBeGreaterThanOrEqual(3);
+    await expect(page.locator("main [data-notification-feed]")).not.toContainText(/Enterprise|Coo |[A-Z]+_[A-Z]+/);
+    await expect(page.locator("[data-notification-id] input[type=checkbox]")).toHaveCount(0);
+    await verifyFilterPanel(page,location,exactLocalDay(old,owner.timezone));
     const newOnServer=await add({title:token+" refreshed from server",organizationId:org});
     const newRow=page.locator(`[data-notification-id="${newOnServer.id}"]`);
     await expect(newRow).toHaveCount(0);
@@ -52,9 +58,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await moduleRefresh.click();
     await expect(newRow).toHaveCount(0);
     await expect(page.locator("[data-notification-result-count]")).toHaveText("Résultats : 32");
-    const oldDay=new Intl.DateTimeFormat("en-CA",{timeZone:owner.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(old);
-    const field=type=>oldDay.find(p=>p.type===type).value;
-    const exactDay=field("year")+"-"+field("month")+"-"+field("day");
+    const exactDay=exactLocalDay(old,owner.timezone);
     await page.goto(location+"&from="+exactDay+"&to="+exactDay);
     await expect(page.locator("[data-notification-id]")).toHaveCount(1);
     await expect(page.locator("[data-notification-id='"+olderUnread.id+"']")).toBeVisible();
@@ -124,6 +128,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(detail).toBeFocused();
     await verifyNotificationZoom(ctx,location,testInfo);
+    await verifySelection(page,db,location);
     // Explicit batch state: a mixed unauthorized batch must change nothing.
     const batch=(action,ids)=>ctx.request.patch(base+"/api/notifications",{headers,data:{action,ids}});
     const forbidden=await batch("archive",[olderUnread.id,hidden.id]);
@@ -186,7 +191,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await page.screenshot({path:testInfo.outputPath("notification-action-inbox.png")});
     const invitation=page.locator('[data-action-kind="invitation"]').filter({hasText:token});
     await expect(invitation).toBeVisible();
-    await invitation.getByRole("link",{name:"Examiner",exact:true}).click();
+    await invitation.getByRole("link",{name:token,exact:true}).click();
     await expect(page).toHaveURL(/enterprise-invitations\?organizationId=/);
     await expect(page.getByRole("dialog",{name:"Invitations reçues",exact:true}).getByRole("heading",{name:token,exact:true})).toBeVisible();
     await page.goto(location);
@@ -237,14 +242,14 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
     await expect(task.getByText(assigned.title,{exact:true})).toBeVisible();
     await expect(page.getByText(unrelated.title,{exact:true})).toHaveCount(0);
     await expect(page.getByText(completed.title,{exact:true})).toHaveCount(0);
-    await task.getByRole("link",{name:"Examiner",exact:true}).click();
+    await task.getByRole("link",{name:assigned.title,exact:true}).click();
     await expect(page.getByRole("dialog",{name:assigned.title,exact:true})).toBeVisible();
     await page.goto(base+"/notifications?view=actions&internalKind=request");
     const request=page.locator('[data-internal-action-kind="request"]');
     await expect(request).toHaveCount(1);
     await expect(request.getByText(requested.title,{exact:true})).toBeVisible();
     await expect(page.getByText(requested.message,{exact:true})).toHaveCount(0);
-    await request.getByRole("link",{name:"Examiner",exact:true}).click();
+    await request.getByRole("link",{name:requested.title,exact:true}).click();
     await expect(page.getByRole("dialog",{name:requested.title,exact:true})).toBeVisible();
     await page.goto(base+"/activities?task="+unrelated.id);
     await expect(page.getByRole("dialog",{name:unrelated.title,exact:true})).toHaveCount(0);
@@ -269,6 +274,76 @@ async function auditNotifications(page,label,dialog=false){
   await settled(page);
   const result=await builder.analyze();
   expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>({target:n.target,failureSummary:n.failureSummary}))})),label).toEqual([]);
+}
+
+function exactLocalDay(at,timeZone){
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(at);
+  const field=type=>parts.find(p=>p.type===type).value;
+  return field("year")+"-"+field("month")+"-"+field("day");
+}
+
+// #1359: status, category and period behind one button; the address keeps them.
+async function verifyFilterPanel(page,location,day){
+  const open=page.locator("[data-notification-filters]");
+  const dialog=page.getByRole("dialog",{name:"Filtrer les notifications",exact:true});
+  await open.click();
+  await expect(dialog.getByRole("radio")).toHaveCount(27);
+  await expect(dialog.getByRole("radio",{name:"Toutes",exact:true})).toBeChecked();
+  await auditNotifications(page,"Filter panel",true);
+  await dialog.getByLabel("Du",{exact:true}).fill("2026-12-02");
+  await dialog.getByLabel("Au",{exact:true}).fill("2026-12-01");
+  await dialog.getByRole("button",{name:"Appliquer",exact:true}).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Choisissez des dates valides et une période chronologique.");
+  await dialog.getByLabel("Du",{exact:true}).fill(day);
+  await dialog.getByLabel("Au",{exact:true}).fill(day);
+  await dialog.getByRole("radio",{name:"Non lues",exact:true}).focus();
+  await page.keyboard.press("Space");
+  await dialog.getByRole("button",{name:"Appliquer",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(url=>url.searchParams.get("filter")==="unread"&&url.searchParams.get("from")===day&&url.searchParams.get("to")===day&&url.searchParams.get("q")===new URL(location).searchParams.get("q"));
+  await expect(page.locator("[data-notification-id]")).toHaveCount(1);
+  await expect(open).toHaveText(/Filtres.*1/);
+  // An applied filter is visible and leaves in one tap. The others stay.
+  await page.getByRole("link",{name:/^Retirer le filtre : /}).click();
+  await expect(page).toHaveURL(url=>url.searchParams.get("filter")==="unread"&&!url.searchParams.has("from")&&url.searchParams.has("q"));
+  await page.goto(location);
+  await expect(page.locator("[data-notification-id]")).toHaveCount(30);
+}
+
+// #1359: checkboxes on request, for the chosen rows only; the bar stays under the header.
+async function verifySelection(page,db,location){
+  await page.goto(location);
+  const rows=page.locator("[data-notification-id]");
+  const ids=await rows.evaluateAll(items=>items.slice(0,2).map(item=>item.dataset.notificationId));
+  const start=page.getByRole("button",{name:"Sélectionner",exact:true});
+  await start.click();
+  const bar=page.locator("[data-notification-selection]");
+  const all=bar.getByRole("checkbox",{name:"Sélectionner cette page",exact:true});
+  await expect(all).toBeFocused();
+  await expect(bar.getByRole("button",{name:"Archiver",exact:true})).toBeDisabled();
+  await expect(rows.getByRole("checkbox")).toHaveCount(30);
+  await all.check();
+  await expect(bar.getByRole("status")).toHaveText("30 sélectionnées");
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(start).toBeFocused();
+  await start.click();
+  // The whole row chooses: it opens nothing while selecting.
+  for(const id of ids)await page.locator(`[data-notification-id="${id}"] [data-notification-title]`).click();
+  await expect(bar.getByRole("status")).toHaveText("2 sélectionnées");
+  await auditNotifications(page,"Selection");
+  await rows.nth(12).scrollIntoViewIfNeeded();
+  const [head,actions]=await Promise.all([page.locator("[data-mobile-top-nav]").boundingBox(),bar.boundingBox()]);
+  expect(Math.abs(actions.y-(head.y+head.height)),"the bar follows the header").toBeLessThanOrEqual(2);
+  await bar.getByRole("button",{name:"Autres actions",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Marquer non lu",exact:true}).click();
+  await expect(bar).toHaveCount(0);
+  expect(await db.notification.count({where:{id:{in:ids},readAt:null}})).toBe(2);
+  await expect(page.getByRole("link",{name:"Non lues · 2",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Autres actions",exact:true}).last().click();
+  await page.getByRole("menuitem",{name:"Marquer cette page comme lue",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Non lues · 0",exact:true})).toBeVisible();
+  expect(await db.notification.count({where:{id:{in:ids},readAt:null}})).toBe(0);
 }
 
 async function verifyNotificationZoom(owner,location,testInfo){
@@ -348,6 +423,13 @@ test("Notifications 2.0: canonical ERP work, deadline and private meeting approv
     await page.goto(base+"/notifications?view=actions&action=task&deadline=soon");
     await expect(page.getByText(soon.title,{exact:true})).toBeVisible();
     await expect(page.getByText(overdue.title,{exact:true})).toHaveCount(0);
+    // #1359: a deadline keeps the kind of work, and the event reads in French.
+    await page.getByRole("button",{name:"Échéance : Dans les prochaines 24 h",exact:true}).click();
+    await page.getByRole("menuitem",{name:"En retard",exact:true}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get("action")==="task"&&url.searchParams.get("deadline")==="overdue");
+    await expect(page.getByRole("link",{name:overdue.title,exact:true})).toBeVisible();
+    await page.goto(base+"/notifications?q="+encodeURIComponent(event.title));
+    await expect(page.locator(`[data-notification-id="${event.id}"] [data-notification-type]`)).toHaveText("Tâche");
     expect((await ctx.request.patch(base+"/api/notifications/"+event.id+"/read",{headers})).status()).toBe(200);
     expect((await db.enterpriseTask.findUniqueOrThrow({where:{id:overdue.id}})).status).toBe("TODO");
     await page.goto(base+"/notifications?view=actions&action=approval");

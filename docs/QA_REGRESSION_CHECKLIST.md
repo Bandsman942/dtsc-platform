@@ -1,3 +1,12 @@
+## Notifications au nouveau design · #1359
+
+- [ ] Sur téléphone, ouvrir Notifications : au moins trois notifications entières, libellés en français, un point sur les non lues.
+- [ ] Filtres : choisir une catégorie et une période, appliquer, retirer une puce, puis Retour du téléphone. La liste suit à chaque fois.
+- [ ] Sélectionner : choisir deux lignes, archiver, retrouver les lignes dans Archives, les restaurer. La barre reste sous l’en-tête pendant le défilement.
+- [ ] Menu « … » : marquer la page comme lue. « Vider les notifications » demande une confirmation ; annuler.
+- [ ] À traiter : choisir Tâches puis une échéance, ouvrir une ligne n’importe où, revenir.
+- [ ] Mêmes écrans en sombre, en anglais, sur ordinateur (actions au survol) et avec la couleur d’une entreprise.
+
 ## Accent de couleur par entreprise · #1351
 
 - [ ] Administration entreprise, Paramètres, Configurer : choisir la couleur de la marque, comparer les deux aperçus, enregistrer. Menu, compteurs et onglets la prennent, en clair et en sombre.

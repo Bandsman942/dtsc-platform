@@ -1,10 +1,15 @@
 import Link from "next/link";
+import { ChevronDown, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
+import { ActionRow } from "@/components/notifications/action-row";
 import { InternalActionInbox } from "@/components/notifications/internal-action-inbox";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { ModuleSection } from "@/components/workspace/module-workspace";
+import { EmptyState } from "@/components/workspace/empty-state";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { getDashboardActions, readDashboardActionPage, type DashboardActionKind } from "@/lib/dashboard/actions";
 import { resolveDashboardContext } from "@/lib/dashboard/context";
 import { getPendingEnterpriseInvitationCount, getPendingEnterpriseInvitationsForUser } from "@/lib/enterprise-invitations";
@@ -33,50 +38,55 @@ export async function ActionInbox({session,locale,timezone,search}:{session:Sess
   let date:Intl.DateTimeFormat;
   try {date=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeZone:timezone});}
   catch {date=new Intl.DateTimeFormat(getIntlLocale(locale),{dateStyle:"medium",timeZone:"UTC"});}
-  const href=(kind?:WorkKind,page=1)=>"/notifications?"+new URLSearchParams({view:"actions",...(kind?{action:kind,actionPage:String(page)}:{}),...(deadline?{deadline}:{})});
-  const deadlineHref=(value?:string)=>"/notifications?"+new URLSearchParams({view:"actions",...(value?{deadline:value}:{})});
+  // A deadline and a kind of work combine. Approvals have no deadline of their own.
+  const selectedKind=selection.kind&&isWorkKind(selection.kind)?selection.kind:undefined;
+  const address=(kind?:WorkKind,due?:string,page=1)=>"/notifications?"+new URLSearchParams({view:"actions",...(kind?{action:kind,...(page>1?{actionPage:String(page)}:{})}:{}),...(due&&kind!=="approval"?{deadline:due}:{})});
+  const href=(kind?:WorkKind,page=1)=>address(kind,deadline,page);
+  const deadlineHref=(value?:string)=>address(value&&selectedKind==="approval"?undefined:selectedKind,value);
+  const deadlines=[[undefined,copy.deadlineAll],["overdue",copy.overdue],["soon",copy.dueSoon]] as const;
+  const deadlineLabel=deadline==="overdue"?copy.overdue:deadline==="soon"?copy.dueSoon:copy.deadlineAll;
   const number=new Intl.NumberFormat(getIntlLocale(locale));
   const items=work?.items.filter(item=>isWorkKind(item.kind))??[];
   return <ModuleSection title={copy.actions} presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0">
-    <p className="mb-4 text-sm text-dtsc-muted">{copy.actionsIntro}</p>
     <div data-notification-action-inbox className="min-w-0 space-y-6">
-      {internal?<InternalActionInbox session={session} locale={locale} timezone={timezone} search={search}/>:<section aria-label={copy.work} className="min-w-0">
-        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-dtsc-ink">{copy.work}{work?<StatusBadge>{number.format(work.total)}</StatusBadge>:null}</h2>
-        {org?<p className="mt-1 break-words text-sm text-dtsc-muted">{org.name} · {copy.actionScope}</p>:<p className="mt-2 text-sm text-dtsc-muted">{copy.accountOnly}</p>}
-        {work===undefined?<p role="alert" className="mt-3 text-sm text-dtsc-muted">{copy.actionsUnavailable}</p>:null}
-        {work?<><nav data-responsive-actions aria-label={copy.work} className="my-3 flex min-w-0 flex-wrap gap-2">
-          <Button asChild variant={!work.selectedKind?"default":"outline"}><Link href={href()} prefetch={false} aria-current={!work.selectedKind?"page":undefined}>{copy.overview}</Link></Button>
-          {work.kinds.filter(isWorkKind).filter(kind=>!deadline||kind!=="approval").map(kind=><Button key={kind} asChild variant={work.selectedKind===kind?"default":"outline"}><Link href={href(kind)} prefetch={false} aria-current={work.selectedKind===kind?"page":undefined}>{copy[kind]}</Link></Button>)}
-        </nav>
-        <nav aria-label={copy.due} data-responsive-actions className="mb-3 flex min-w-0 flex-wrap gap-2">
-          {([["",copy.deadlineAll],["overdue",copy.overdue],["soon",copy.dueSoon]] as const).map(([value,label])=><Button key={value} asChild variant={(deadline??"")===value?"default":"outline"}><Link href={deadlineHref(value)} prefetch={false} aria-current={(deadline??"")===value?"page":undefined}>{label}</Link></Button>)}
-        </nav>
-        <div className="divide-y divide-dtsc-border">
-          {items.map(item=>{if(!isWorkKind(item.kind))return null;return <article key={item.href} data-action-kind={item.kind} className="flex min-w-0 flex-wrap items-center gap-2 py-3">
-            <div className="min-w-0 flex-1 basis-40">
-              <p className="break-words [overflow-wrap:anywhere] font-semibold text-dtsc-ink">{item.title||(item.targetEntityType?enterpriseApprovalTargetLabel(item.targetEntityType,locale):copy[item.kind])}</p>
-              <p className="mt-1 flex flex-wrap gap-2 text-sm text-dtsc-muted">{copy[item.kind]} · {item.dueAt?copy.due+" : "+date.format(new Date(item.dueAt)):copy.noDeadline}</p>
-              {item.dueAt&&new Date(item.dueAt)<now?<StatusBadge tone="danger">{copy.overdue}</StatusBadge>:item.dueAt&&new Date(item.dueAt).getTime()<=now.getTime()+86400000?<StatusBadge tone="warning">{copy.dueSoon}</StatusBadge>:null}
-              {item.priority==="CRITICAL"?<StatusBadge tone="danger">{copy.priorityCritical}</StatusBadge>:item.priority==="HIGH"?<StatusBadge tone="warning">{copy.priorityHigh}</StatusBadge>:null}
-            </div>
-            <Button asChild variant="outline" className="min-h-11"><Link href={item.href} prefetch={false}>{copy.openAction}</Link></Button>
-          </article>;})}
+      {internal?<InternalActionInbox session={session} locale={locale} timezone={timezone} search={search}/>:<section aria-labelledby="notification-work" className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+          <h2 id="notification-work" className="flex min-w-0 max-w-full items-center gap-2 text-heading text-dtsc-ink">{copy.work}{work?<StatusBadge>{number.format(work.total)}</StatusBadge>:null}</h2>
+          {work?<ActionMenu label={copy.due+" : "+deadlineLabel} className="shrink-0" triggerClassName="border-transparent bg-transparent text-sm font-medium text-dtsc-blue"
+            trigger={<>{deadline?deadlineLabel:copy.due}<ChevronDown className="size-4" aria-hidden="true"/></>}
+            items={deadlines.map(([value,label])=>({key:value??"all",label,href:deadlineHref(value)}))}/>:null}
         </div>
-        {!items.length?<p className="py-4 text-sm text-dtsc-muted">{copy.actionsEmpty}</p>:null}
-        <p className="mt-2 text-xs text-dtsc-muted">{fillExperienceTemplate(copy.actionCount,{shown:number.format(items.length),total:number.format(work.total)})}</p>
-        {work.selectedKind&&isWorkKind(work.selectedKind)?<nav aria-label={copy.pagination} className="mt-2 flex flex-wrap gap-2">
-          {work.page>1?<Button asChild variant="outline"><Link href={href(work.selectedKind,Math.min(work.page-1,work.pageCount))} prefetch={false}>{copy.previous}</Link></Button>:null}
-          {work.page<work.pageCount?<Button asChild variant="outline"><Link href={href(work.selectedKind,work.page+1)} prefetch={false}>{copy.next}</Link></Button>:null}
-        </nav>:null}</>:null}
+        <p className="mt-0.5 break-words text-meta text-dtsc-muted">{org?copy.actionsIntro:copy.accountOnly}</p>
+        {work===undefined?<p role="alert" className="mt-3 text-body text-dtsc-danger">{copy.actionsUnavailable}</p>:null}
+        {work?<><FilterRail label={copy.actionKinds} className="my-2">
+          <FilterChip href={href()} active={!work.selectedKind}>{copy.overview}</FilterChip>
+          {work.kinds.filter(isWorkKind).filter(kind=>!deadline||kind!=="approval").map(kind=><FilterChip key={kind} href={href(kind)} active={work.selectedKind===kind}>{copy[kind]}</FilterChip>)}
+        </FilterRail>
+        {items.length?<div className="divide-y divide-dtsc-border border-y border-dtsc-border">
+          {items.map(item=>{
+            if(!isWorkKind(item.kind))return null;
+            const due=item.dueAt?new Date(item.dueAt):null;
+            return <ActionRow key={item.href} data-action-kind={item.kind} href={item.href}
+              title={item.title||(item.targetEntityType?enterpriseApprovalTargetLabel(item.targetEntityType,locale):copy[item.kind])}
+              meta={<>{copy[item.kind]} · {due?copy.due+" : "+date.format(due):copy.noDeadline}</>}
+              badges={<>{due&&due<now?<StatusBadge tone="danger">{copy.overdue}</StatusBadge>:due&&due.getTime()<=now.getTime()+86400000?<StatusBadge tone="warning">{copy.dueSoon}</StatusBadge>:null}
+                {item.priority==="CRITICAL"?<StatusBadge tone="danger">{copy.priorityCritical}</StatusBadge>:item.priority==="HIGH"?<StatusBadge tone="warning">{copy.priorityHigh}</StatusBadge>:null}</>}/>;
+          })}
+        </div>:<EmptyState compact icon={<ListChecks className="mx-auto size-6 text-dtsc-muted" aria-hidden="true"/>} title={deadline||work.selectedKind?copy.actionsEmptyFilter:copy.actionsEmpty}/>}
+        {work.total>items.length||work.pageCount>1?<div className="mt-3 flex min-w-0 items-center justify-between gap-2">
+          <p className="text-meta tabular-nums text-dtsc-muted">{fillExperienceTemplate(copy.actionCount,{shown:number.format(items.length),total:number.format(work.total)})}</p>
+          {work.selectedKind&&isWorkKind(work.selectedKind)?<nav aria-label={copy.pagination} className="flex gap-2">
+            {work.page>1?<Button asChild variant="outline" size="icon"><Link href={href(work.selectedKind,Math.min(work.page-1,work.pageCount))} prefetch={false} aria-label={copy.previous}><ChevronLeft aria-hidden="true"/></Link></Button>:null}
+            {work.page<work.pageCount?<Button asChild variant="outline" size="icon"><Link href={href(work.selectedKind,work.page+1)} prefetch={false} aria-label={copy.next}><ChevronRight aria-hidden="true"/></Link></Button>:null}
+          </nav>:null}
+        </div>:null}</>:null}
       </section>}
-      <section aria-label={copy.invitations} className="min-w-0 border-t border-dtsc-border pt-4">
-        <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-dtsc-ink">{copy.personalActions}<StatusBadge>{number.format(invitationCount)}</StatusBadge></h2>
-        <div className="divide-y divide-dtsc-border">{invitations.map(invitation=><article key={invitation.id} data-action-kind="invitation" className="flex min-w-0 flex-wrap items-center gap-2 py-3">
-          <div className="min-w-0 flex-1 basis-40"><p className="break-words [overflow-wrap:anywhere] font-semibold text-dtsc-ink">{invitation.organization.name}</p><p className="text-sm text-dtsc-muted">{copy.invitation} · {date.format(invitation.createdAt)}</p></div>
-          <Button asChild variant="outline"><Link href={"/enterprise-invitations?"+new URLSearchParams({organizationId:invitation.organizationId})} prefetch={false}>{copy.openAction}</Link></Button>
-        </article>)}</div>
-        {invitationCount>0?<Link className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue focus-visible:ring-2" href="/enterprise-invitations">{copy.more}</Link>:<p className="mt-3 text-sm text-dtsc-muted">{copy.empty}</p>}
-      </section>
+      {invitationCount>0?<section aria-labelledby="notification-invitations" className="min-w-0">
+        <h2 id="notification-invitations" className="mb-2 flex min-w-0 flex-wrap items-center gap-2 text-heading text-dtsc-ink">{copy.invitations}<StatusBadge>{number.format(invitationCount)}</StatusBadge></h2>
+        <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{invitations.map(invitation=><ActionRow key={invitation.id} data-action-kind="invitation"
+          href={"/enterprise-invitations?"+new URLSearchParams({organizationId:invitation.organizationId})} title={invitation.organization.name} meta={<>{copy.invitation} · {date.format(invitation.createdAt)}</>}/>)}</div>
+        {invitationCount>invitations.length?<Link className="mt-2 inline-flex min-h-11 items-center rounded-control text-sm font-medium text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href="/enterprise-invitations">{copy.more}</Link>:null}
+      </section>:null}
     </div>
   </ModuleSection>;
 }
