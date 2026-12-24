@@ -1,4 +1,4 @@
-## 2026-12-24 — v1.60.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
+## 2026-12-24 — v1.61.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
 
 - Factures clients, Factures fournisseurs et Paiements affichent leur liste à l’ouverture. Chaque ligne nomme le client ou le fournisseur, avec le montant, l’échéance et le reste à régler.
 - « À valider », « En retard », « À émettre », « À comptabiliser », « À confirmer », « À affecter » et « Brouillons » comptent ce que leur liste contient. La recherche trouve le nom du client ou du fournisseur.
@@ -14,6 +14,17 @@
 - Achats : « Enregistrer » attend que les articles et leurs unités soient lus. Avant, un enregistrement trop rapide restait sans effet ou parlait à tort de la quantité.
 - Exports : les colonnes d’avant sont inchangées ; s’ajoutent le client ou le fournisseur, et le reste à régler ou à affecter.
 - Les règles comptables et les données envoyées ne changent pas. Aucune migration.
+
+## 2026-12-24 — v1.60.0 candidate — Refonte du site public, lot 2 : édition depuis Administration DTSC (#1379)
+
+- Nouvel espace « Site public » dans Administration DTSC, Contenus et engagement : registres défilants, clients et partenaires, témoignages, questions fréquentes.
+- Aperçu sur téléphone et sur ordinateur, en français et en anglais, avant de publier. La publication demande un motif et se voit tout de suite.
+- Les dix dernières versions se reprennent depuis la même page, comme les registres d’origine. Deux personnes ne peuvent pas s’écraser.
+- Un logo ou un témoignage sans date d’accord écrit ne peut pas s’afficher. Cette date reste dans la Console.
+- Une section vide n’apparaît pas sur le site. Les logos défilent à partir de six, avec un bouton Pause.
+- Une version anglaise manquante est signalée ; la page en anglais montre alors le texte français.
+- Correction : une image envoyée depuis Safari, qui n’écrit pas le format WebP, n’est plus refusée. Vaut aussi pour les annonces.
+- Migration additive : table `DtscPublicSiteContent`. Aucune nouvelle route. [Règles et recette](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379).
 
 ## 2026-12-24 — v1.59.0 candidate — Refonte du site public, lot 1 : accueil, menu et pied de page (#1374)
 

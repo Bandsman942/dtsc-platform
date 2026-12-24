@@ -13,6 +13,10 @@
 - [ ] Export CSV, Excel et PDF de chaque vue : le numéro de facture des soldes, le tiers, le reste.
 - [ ] Sombre, anglais, 320 px et ordinateur.
 
+## Site public modifiable, lot 2 · #1379
+
+- [ ] [Recette](STANDARD_DTSC_CONTENT_CONSOLE.md#recette) : un logo, un témoignage et une question ajoutés dans la Console apparaissent sur le site ; une section vide reste masquée ; une version précédente se reprend.
+
 ## Refonte du site public, lot 1 · #1374
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1374) : accueil, menu, pied de page et défauts corrigés, sur téléphone et sur ordinateur.

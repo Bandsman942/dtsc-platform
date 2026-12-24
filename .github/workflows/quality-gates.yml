@@ -906,7 +906,7 @@ jobs:
       - name: Public Experience V2 isolated browser acceptance
         run: pnpm exec playwright test tests/e2e/public-experience-v2.spec.mjs
       - name: Public pages in English acceptance
-        run: pnpm exec playwright test tests/e2e/issue-1374-public-home.spec.mjs tests/e2e/issue-1338-public-english.spec.mjs tests/e2e/issue-1349-public-english-urls.spec.mjs tests/e2e/issue-1355-legal-pages.spec.mjs tests/e2e/issue-1365-dtsc-identity.spec.mjs --browser=chromium --workers=1
+        run: pnpm exec playwright test tests/e2e/issue-1379-public-site-content.spec.mjs tests/e2e/issue-1374-public-home.spec.mjs tests/e2e/issue-1338-public-english.spec.mjs tests/e2e/issue-1349-public-english-urls.spec.mjs tests/e2e/issue-1355-legal-pages.spec.mjs tests/e2e/issue-1365-dtsc-identity.spec.mjs --browser=chromium --workers=1
       - name: Stop application
         if: always()
         run: |

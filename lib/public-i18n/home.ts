@@ -1,7 +1,8 @@
 // Homepage wording. French and English keep the same keys, links and number of items (qa-public-english-content).
 // The three registers are an example: the page says so next to them. Never replace them with a client's figures.
+// The Console can publish others (lib/public-content): these ones are shown until then.
 type LedgerRow = { label: string; first?: string; second?: string; result: string; signal?: string; tone?: "danger" | "warning" | "success"; firstWritten?: string; resultWritten?: string };
-export type LedgerPage = { id: string; tab: string; title: string; columns: [string, string, string, string]; rows: LedgerRow[] };
+export type LedgerPage = { id: string; /** Set on an English page when the register is not translated yet. */ lang?: "fr"; tab: string; title: string; columns: [string, string, string, string]; rows: LedgerRow[] };
 export type ClientNeed = { id: string; quote: string; name: string; answer: string; receive: string[]; href: string; link: string };
 
 const frPages: LedgerPage[] = [
@@ -107,7 +108,7 @@ const fr = {
     action: "Parler à un expert",
   },
   ledger: {
-    label: "Trois registres d’exemple",
+    label: "Registres d’exemple",
     choose: "Registre à montrer",
     example: "Exemple, données fictives",
     signals: "Ce que DTSC vous signale",
@@ -167,7 +168,7 @@ const en: typeof fr = {
     action: "Talk to an expert",
   },
   ledger: {
-    label: "Three sample registers",
+    label: "Sample registers",
     choose: "Register to show",
     example: "Example with fictional data",
     signals: "What DTSC points out",

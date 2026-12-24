@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Bot, Building2, CheckCircle2, Database, HardDrive, MessageSquareText, PhoneCall, Users } from "lucide-react";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
+import { PublicQuestions } from "@/components/public/site/public-questions";
 import { getPublishedBillingCatalog, type PublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { getSignInUrl } from "@/lib/domains";
 import { formatPublicNumber, formatStorage, pricingCopy } from "@/lib/public-i18n/pricing";
+import { getSiteContent } from "@/lib/public-content/get-site-content";
+import { siteSectionsCopy } from "@/lib/public-i18n/site-sections";
 import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { PublicLink } from "@/components/public/public-link";
@@ -31,6 +34,7 @@ export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/ta
 export default async function PricingPage() {
   const [catalog, locale] = await Promise.all([getPublishedBillingCatalog(), getPublicLocale()]);
   const copy = pricingCopy[locale];
+  const { questions } = await getSiteContent(locale);
   const number = (value: number) => formatPublicNumber(value, locale);
   const priceLabel = (priceUsd: number) => (priceUsd === 0 ? copy.free : `${priceUsd.toFixed(0)} USD`);
   const sourcesLabel = (count: number) => `${number(count)} ${count === 1 ? copy.knowledgeSource : copy.knowledgeSources}`;
@@ -122,6 +126,8 @@ export default async function PricingPage() {
           </div>
         </div>
       </section>
+
+      <PublicQuestions title={siteSectionsCopy[locale].questions.pricing} items={questions.pricing} />
 
       <section className="mx-auto grid max-w-[92rem] gap-6 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-center lg:px-8 lg:py-20">
         <div>

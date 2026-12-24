@@ -30,7 +30,7 @@ for (const [source, target] of Object.entries(english)) {
   assert.ok(target.trim(), source);
   assert.equal(placeholders(target), placeholders(source), source);
 }
-const components = readdirSync("components/admin").filter((file) => file.endsWith(".tsx")).map((file) => `components/admin/${file}`);
+const components = readdirSync("components/admin", { recursive: true }).filter((file) => file.endsWith(".tsx")).map((file) => `components/admin/${file}`);
 const used = new Set();
 /** Names, codes and paths that read the same in both languages, or that the caller translates at render. */
 const SAME_IN_BOTH = {
@@ -50,6 +50,7 @@ const SAME_IN_BOTH = {
   "internal-finance-controls.tsx": ["Paiements confirmés", "Revenus abonnements comptabilisés", "Soldes des comptes sans anomalie", "Paiements manuels en attente", "Factures payées sans écriture", "Comptes à rapprocher"],
   "promotional-banner-manager.tsx": ["/billing"],
   "public-publications-manager.tsx": ["Titre SEO", "Description SEO", "History unavailable"],
+  "site-image-field.tsx": ["IMAGE_UPLOAD"],
   "retail-sector-packs-panel.tsx": ["RETAIL CORE", "SHOP", "RETAIL", "RETAIL_CORE"],
 };
 for (const file of components) {
@@ -77,6 +78,9 @@ const lifecycle = read("components/admin/admin-billing-subscriptions.tsx").match
 for (const [, text] of lifecycle.matchAll(/: "([^"]+)"/g)) used.add(text);
 const identityPanel = read("components/admin/dtsc-identity-panel.tsx");
 for (const [, text] of [...identityPanel.match(/const ERRORS[^{]*\{([\s\S]*?)\};/)[1].matchAll(/: "([^"]+)"/g), ...identityPanel.matchAll(/\?\? "([^"]+)"\)/g)]) used.add(text);
+const site = load("components/admin/site-content/site-wording.ts");
+for (const text of [...Object.values(site.siteErrors), ...Object.values(site.tooManyVisible)]) used.add(text);
+for (const { add, edit, empty, groups } of Object.values(site.siteWording)) for (const text of [add, edit, empty, ...groups.map(({ title }) => title)]) if (text) used.add(text);
 assert.deepEqual([...used].filter((source) => !(source in english)), [], "French sources without English");
 assert.deepEqual(Object.keys(english).filter((source) => !used.has(source)), [], "English entries no longer used");
 
