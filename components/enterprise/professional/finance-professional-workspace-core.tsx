@@ -7,6 +7,7 @@ import { ProfessionalWorkflowComments } from "@/components/enterprise/profession
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { financeDate, financeEnumLabel, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
 import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
@@ -89,6 +90,12 @@ export function useFinanceCollection<T extends FinanceRecord>({ endpoint, page, 
     } finally { setLoading(false); }
   }, [endpoint, query]);
   useEffect(() => { void load(); }, [load, refreshKey]);
+  // "Actualiser", in the header of the module, reads the list again.
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    window.addEventListener(MODULE_REFRESH_EVENT, refresh);
+    return () => window.removeEventListener(MODULE_REFRESH_EVENT, refresh);
+  }, [load]);
   return { items, pagination, metrics, loading, error, reload: load };
 }
 
@@ -145,10 +152,12 @@ export async function financeMutation(endpoint: string, payload: unknown, method
 }
 
 export function financeRecordTitle(item: FinanceRecord, locale: FinanceLocale) {
-  return String(item.number || item.reference || item.code || item.name || item.title || (locale === "fr" ? "Opération financière" : "Financial operation"));
+  // A balance has no number of its own: it is the one of its invoice.
+  const invoice = (item.salesInvoice || item.supplierInvoice) as { number?: string } | null | undefined;
+  return String(item.number || invoice?.number || item.reference || item.code || item.name || item.title || (locale === "fr" ? "Opération financière" : "Financial operation"));
 }
 export function financeRecordAmount(item: FinanceRecord, locale: FinanceLocale) {
-  const value = item.outstandingAmount ?? item.unallocatedAmount ?? item.grandTotal ?? item.amount ?? item.operationalBalance ?? item.availableBalance ?? item.openingAmount;
+  const value = item.outstandingAmount ?? item.grandTotal ?? item.amount ?? item.unallocatedAmount ?? item.operationalBalance ?? item.availableBalance ?? item.openingAmount;
   if (value === undefined || value === null) return null;
   const financialAccount = item.financialAccount as { currencyCode?: string } | undefined;
   const currencyCode = typeof item.currencyCode === "string" && item.currencyCode.trim()
@@ -186,7 +195,7 @@ export function FinancePaginationControls({ pagination, page, onPage, locale }: 
 }
 
 export function FinanceDetailGrid({ children }: { children: ReactNode }) { return <dl className="grid gap-3 rounded-xl border-y border-dtsc-border py-4 sm:grid-cols-2 lg:grid-cols-3">{children}</dl>; }
-export function FinanceDetailValue({ label, children, value }: { label: string; children?: ReactNode; value?: ReactNode }) { return <div className="min-w-0"><dt className="text-xs font-black uppercase text-dtsc-muted">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-dtsc-ink">{children ?? value ?? "—"}</dd></div>; }
+export function FinanceDetailValue({ label, children, value }: { label: string; children?: ReactNode; value?: ReactNode }) { return <div className="min-w-0"><dt className="text-meta text-dtsc-muted">{label}</dt><dd className="mt-0.5 break-words text-body text-dtsc-ink">{children ?? value ?? "—"}</dd></div>; }
 
 const ENTITY_TYPE_BY_MODULE: Record<string, string> = { FINANCE_PAYMENTS: "EnterprisePayment", FINANCE_TREASURY: "EnterpriseFinancialAccount", FINANCE_CASH: "EnterpriseCashSession", FINANCE_BANK: "EnterpriseBankStatement", FINANCE_RECONCILIATION: "EnterpriseReconciliationSession" };
 
@@ -216,30 +225,26 @@ export function FinanceCollaboration({ organizationId, moduleCode, record, local
   return (
     <section className="grid min-w-0 gap-3 border-t border-dtsc-border pt-5" aria-label={t("financeCollaborationTitle")}>
       <div className="min-w-0">
-        <h3 className="text-base font-black text-dtsc-ink sm:text-lg">{t("financeCollaborationTitle")}</h3>
+        <h3 className="text-heading text-dtsc-ink">{t("financeCollaborationTitle")}</h3>
       </div>
 
-      <details className="group min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface shadow-sm">
-        <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dtsc-blue/10 text-dtsc-blue">
-            <FolderOpen className="h-5 w-5" />
-          </span>
+      <details className="group min-w-0 rounded-control border border-dtsc-border">
+        <summary className="flex min-h-11 cursor-pointer list-none items-start gap-3 rounded-control p-3 transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">
+          <FolderOpen aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dtsc-muted" />
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-black text-dtsc-ink">{t("financialDocuments")}</span>
-            <span className="mt-1 block text-sm leading-6 text-dtsc-muted">{t("financialDocumentsDescription")}</span>
+            <span className="block text-body font-semibold text-dtsc-ink">{t("financialDocuments")}</span>
+            <span className="mt-0.5 block text-meta text-dtsc-muted">{t("financialDocumentsDescription")}</span>
           </span>
-          <ChevronDown className="mt-2 h-5 w-5 shrink-0 text-dtsc-muted transition-transform group-open:rotate-180" />
+          <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-dtsc-muted transition-transform group-open:rotate-180" />
         </summary>
         <div className="border-t border-dtsc-border px-3 pb-4 pt-3 sm:px-4">
-          <div className="mb-3 inline-flex min-h-8 items-center rounded-full bg-dtsc-soft px-3 text-xs font-black text-dtsc-muted">
-            {t("financialDocumentsPrivacy")}
-          </div>
+          <p className="mb-3 text-meta text-dtsc-muted">{t("financialDocumentsPrivacy")}</p>
           <div data-responsive-actions>
-            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border px-4 py-2 text-center text-sm font-black text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={documentsHref}>
+            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-dtsc-border px-4 py-2 text-center text-body font-semibold text-dtsc-blue transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={documentsHref}>
               <FolderOpen className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("viewLinkedDocuments")}</span>
             </Link>
-            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-center text-sm font-black text-dtsc-action-text transition-opacity hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={uploadHref}>
+            <Link className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-dtsc-action px-4 py-2 text-center text-body font-semibold text-dtsc-action-text transition-opacity hover:bg-dtsc-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href={uploadHref}>
               <FilePlus2 className="h-4 w-4 shrink-0" />
               <span className="break-words">{t("addLinkedDocument")}</span>
             </Link>

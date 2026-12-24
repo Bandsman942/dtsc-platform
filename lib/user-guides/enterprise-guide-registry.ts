@@ -74,7 +74,7 @@ const COMMON_ENTERPRISE_USER_GUIDES: Record<string, EnterpriseGuideSource> = {
     steps: ["Dans Fournisseurs, créez le fournisseur ou vérifiez qu’il est actif.", "Dans Commandes, touchez Nouvel achat. Le total estimé suit la saisie.", "Depuis la fiche, soumettez l’achat au validateur, puis marquez-le commandé une fois approuvé.", "Enregistrez la réception réelle, en une ou plusieurs fois. « En retard » montre ce qui aurait déjà dû arriver.", "Dans « … », Enregistrer la facture ouvre Finance avec le fournisseur et l’achat choisis."],
     workflow: ["Brouillon → Soumis → Approuvé ou Retourné → Commandé → Partiellement reçu → Reçu."],
     controls: ["Une réception renvoyée après une coupure du réseau ne compte le stock qu’une fois.", "La facture fournisseur reste une étape financière distincte.", "Suspendre ou archiver un fournisseur demande le droit de gestion et une confirmation."],
-    troubleshooting: ["Article absent : vérifiez le catalogue actif.", "Réception bloquée : la quantité ne peut dépasser le restant commandé.", "Achat refusé : le motif est en haut de sa fiche."],
+    troubleshooting: ["Article absent : vérifiez le catalogue actif.", "Réception bloquée : la quantité ne peut dépasser le restant commandé.", "Achat refusé : le motif est en haut de sa fiche. Touchez Corriger, enregistrez, puis soumettez de nouveau."],
   },
   INVENTORY_LOGISTICS: {
     title: "Stock, lots, transferts et inventaires",

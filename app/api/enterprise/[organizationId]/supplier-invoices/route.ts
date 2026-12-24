@@ -7,9 +7,14 @@ import { assertSupplierInvoiceSources } from "@/lib/enterprise/accounting/invoic
 import { createSupplierInvoice } from "@/lib/enterprise/accounting/payables-service";
 import { supplierInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
+import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate, supplierIdsNamed, supplierNames } from "@/lib/enterprise/accounting/finance-list-context";
 import { supplierReturnFinanceProjectionTx, supplierReturnPayableCapacity } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 type Params = { params: Promise<{ organizationId: string }> };
+
+function startOfUtcDay(value = new Date()) {
+  return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
+}
 
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -23,16 +28,33 @@ export async function GET(req: Request, { params }: Params) {
   const url = new URL(req.url);
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
   const workflowPending = url.searchParams.get("workflowPending") === "true";
-  const where: Prisma.EnterpriseSupplierInvoiceWhereInput = {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const canDecide = auth.access.capabilities.canApprove;
+  const [supplierIds, toReview, toApprove] = await Promise.all([
+    supplierIdsNamed(organizationId, search),
+    canDecide ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseSupplierInvoiceReview") : [],
+    canDecide ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseSupplierInvoiceApproval") : [],
+  ]);
+  const views: Record<string, Prisma.EnterpriseSupplierInvoiceWhereInput> = {
+    TO_DECIDE: { OR: [{ status: "PENDING_REVIEW", id: { in: toReview } }, { status: "PENDING_APPROVAL", id: { in: toApprove } }] },
+    LATE: invoiceIsLate(startOfUtcDay()),
+  };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseSupplierInvoiceWhereInput = {
     organizationId,
     ...((dates.from || dates.to) ? { invoiceDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(workflowPending ? { status: { in: ["PENDING_REVIEW", "PENDING_APPROVAL"] } } : status ? { status } : {}),
-    ...(search ? { number: { contains: search, mode: "insensitive" } } : {}),
+    ...(search ? { OR: [{ number: { contains: search, mode: "insensitive" } }, { supplierId: { in: supplierIds } }] } : {}),
   };
+  const where: Prisma.EnterpriseSupplierInvoiceWhereInput = { AND: [
+    searched,
+    workflowPending ? { status: { in: ["PENDING_REVIEW", "PENDING_APPROVAL"] } } : status ? { status } : {},
+    ...(scope ? [views[scope]] : []),
+  ] };
 
-  const {items,total,returns,filtered}=await prisma.$transaction(async tx=>{
-  const [items,total,filtered]=await Promise.all([
+  const {items,total,returns,filtered,statuses,viewCounts}=await prisma.$transaction(async tx=>{
+  const [items,total,filtered,statuses,...viewCounts]=await Promise.all([
     tx.enterpriseSupplierInvoice.findMany({
       where,
       orderBy: [{ invoiceDate: "desc" }, { createdAt: "desc" }],
@@ -42,9 +64,11 @@ export async function GET(req: Request, { params }: Params) {
     }),
     tx.enterpriseSupplierInvoice.count({ where }),
     tx.enterpriseSupplierInvoice.groupBy({ by: ["currencyCode", "status"], where, _sum: { grandTotal: true, taxTotal: true, amountPaid: true, amountCredited: true, outstandingAmount: true } }),
+    tx.enterpriseSupplierInvoice.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    ...Object.values(views).map((view) => tx.enterpriseSupplierInvoice.count({ where: { AND: [searched, view] } })),
   ]);
   const returns=await supplierReturnFinanceProjectionTx(tx,organizationId,items.map(row=>row.id));
-  return {items,total,returns,filtered};
+  return {items,total,returns,filtered,statuses,viewCounts};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
   const assignedApprovals = items.length ? await prisma.enterpriseApproval.findMany({
     where: {
@@ -59,12 +83,16 @@ export async function GET(req: Request, { params }: Params) {
   }) : [];
   const reviewIds = new Set(assignedApprovals.filter((approval) => approval.targetEntityType === "EnterpriseSupplierInvoiceReview").map((approval) => approval.targetEntityId));
   const approvalIds = new Set(assignedApprovals.filter((approval) => approval.targetEntityType === "EnterpriseSupplierInvoiceApproval").map((approval) => approval.targetEntityId));
+  const [names, facts] = await Promise.all([
+    supplierNames(organizationId, items.map((item) => item.supplierId)),
+    financeDecisionFacts(organizationId, ["EnterpriseSupplierInvoiceReview", "EnterpriseSupplierInvoiceApproval"], items),
+  ]);
   const capabilities = auth.access.capabilities;
   const resultItems=items.map(item=>{
     const supplierReturn=returns.get(item.id)||null;
     const capacity=supplierReturnPayableCapacity(item,supplierReturn?.status==="DISPATCHED"?[supplierReturn]:[]);
     return {
-    ...item,supplierReturn,supplierReturnReservedAmount:capacity.reserved.toFixed(),supplierReturnAllocatableAmount:capacity.available.toFixed(),
+    ...item,partyName:names.get(item.supplierId)||null,refusal:facts.refusal(item.id),pendingApproverName:facts.approverName(item.id),supplierReturn,supplierReturnReservedAmount:capacity.reserved.toFixed(),supplierReturnAllocatableAmount:capacity.available.toFixed(),
     capabilities: {
       canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.createdByUserId === auth.session.userId,
       canReview: capabilities.canApprove && item.status === "PENDING_REVIEW" && reviewIds.has(item.id),
@@ -82,7 +110,7 @@ export async function GET(req: Request, { params }: Params) {
       { currencyCode: row.currencyCode, status: row.status, metric: "paid", amount: row._sum.amountPaid?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "credited", amount: row._sum.amountCredited?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "outstanding", amount: row._sum.outstandingAmount?.toFixed() ?? "0" },
-    ]), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
+    ]), statusTotals: financeViewTotals(statuses, Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]]))), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -424,5 +424,9 @@
   "suppliers.archive.title": "Archive {{name}}?",
   "suppliers.archive.help": "It leaves the list and can no longer be chosen. Its purchases stay available.",
   "suppliers.detail.recentPurchases": "Latest purchases",
-  "suppliers.detail.purchasesUnavailable": "The purchases of this supplier could not be read."
+  "suppliers.detail.purchasesUnavailable": "The purchases of this supplier could not be read.",
+  "purchases.action.correct": "Correct",
+  "purchases.corrected": "Purchase corrected. Submit it again for approval.",
+  "purchases.detail.refusedBefore": "Refused earlier, reason:",
+  "purchases.event.corrected": "Purchase corrected after a refusal"
 }

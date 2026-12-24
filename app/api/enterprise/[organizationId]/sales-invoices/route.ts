@@ -7,9 +7,14 @@ import { assertSalesInvoiceSources } from "@/lib/enterprise/accounting/invoice-s
 import { createSalesInvoice } from "@/lib/enterprise/accounting/receivables-service";
 import { salesInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
+import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 
 type Params = { params: Promise<{ organizationId: string }> };
+
+function startOfUtcDay(value = new Date()) {
+  return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
+}
 
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -24,7 +29,18 @@ export async function GET(req: Request, { params }: Params) {
   const url = new URL(req.url);
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
   const workflowPending = url.searchParams.get("workflowPending") === "true";
-  const where: Prisma.EnterpriseSalesInvoiceWhereInput = {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const [partyIds, toDecide] = await Promise.all([
+    businessPartyIdsNamed(organizationId, search),
+    auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseSalesInvoice") : [],
+  ]);
+  const views: Record<string, Prisma.EnterpriseSalesInvoiceWhereInput> = {
+    TO_DECIDE: { status: "PENDING_APPROVAL", id: { in: toDecide } },
+    LATE: invoiceIsLate(startOfUtcDay()),
+  };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseSalesInvoiceWhereInput = {
     organizationId,
     ...((dates.from || dates.to) ? { invoiceDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     // Site staff with a Finance permission cannot bypass Retail store scope
@@ -34,14 +50,19 @@ export async function GET(req: Request, { params }: Params) {
       OR: [{ retailCheckout: { is: null } }, { retailCheckout: { is: { siteId: { in: retailScope } } } }],
     }] } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(workflowPending ? { status: "PENDING_APPROVAL" } : status ? { status } : {}),
     ...(search ? { OR: [
       { number: { contains: search, mode: "insensitive" } },
       { notes: { contains: search, mode: "insensitive" } },
+      { businessPartyId: { in: partyIds } },
     ] } : {}),
   };
+  const where: Prisma.EnterpriseSalesInvoiceWhereInput = { AND: [
+    searched,
+    workflowPending ? { status: "PENDING_APPROVAL" } : status ? { status } : {},
+    ...(scope ? [views[scope]] : []),
+  ] };
 
-  const [items, total, filtered] = await prisma.$transaction(async tx => {
+  const [items, total, filtered, statuses, ...viewCounts] = await prisma.$transaction(async tx => {
     const result = await Promise.all([
     tx.enterpriseSalesInvoice.findMany({
       where,
@@ -52,6 +73,8 @@ export async function GET(req: Request, { params }: Params) {
     }),
     tx.enterpriseSalesInvoice.count({ where }),
     tx.enterpriseSalesInvoice.groupBy({ by: ["currencyCode", "status"], where, _sum: { grandTotal: true, taxTotal: true, amountPaid: true, amountCredited: true, outstandingAmount: true } }),
+    tx.enterpriseSalesInvoice.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    ...Object.values(views).map((view) => tx.enterpriseSalesInvoice.count({ where: { AND: [searched, view] } })),
     ]);
     return result;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -72,12 +95,18 @@ export async function GET(req: Request, { params }: Params) {
   }) : [];
   const memberNames = new Map(approverMembers.map((member) => [member.userId, member.user.name || member.user.email]));
   const approvers = new Map(assignedApprovals.map((approval) => [approval.targetEntityId, memberNames.get(approval.approverUserId) || null]));
+  const [names, facts] = await Promise.all([
+    businessPartyNames(organizationId, items.map((item) => item.businessPartyId)),
+    financeDecisionFacts(organizationId, ["EnterpriseSalesInvoice"], items),
+  ]);
   const capabilities = auth.access.capabilities;
   const resultItems = items.map(({ retailCheckout, ...item }) => ({
     ...item,
+    partyName: names.get(item.businessPartyId) || null,
+    refusal: facts.refusal(item.id),
     pendingApproverName: item.status === "PENDING_APPROVAL" ? approvers.get(item.id) || null : null,
     capabilities: {
-      canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.createdByUserId === auth.session.userId,
+      canSubmit: capabilities.canSubmit && ["DRAFT", "REJECTED"].includes(item.status) && item.createdByUserId === auth.session.userId,
       canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canReject: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canPost: capabilities.canManage && item.status === "APPROVED",
@@ -92,7 +121,7 @@ export async function GET(req: Request, { params }: Params) {
       { currencyCode: row.currencyCode, status: row.status, metric: "paid", amount: row._sum.amountPaid?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "credited", amount: row._sum.amountCredited?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "outstanding", amount: row._sum.outstandingAmount?.toFixed() ?? "0" },
-    ]), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
+    ]), statusTotals: financeViewTotals(statuses, Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]]))), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -338,6 +338,9 @@ function financeServerErrorMessage(code: string) {
   return "L’opération financière n’a pas pu être terminée. Vérifiez les données et le statut de l’opération.";
 }
 
+/** Reading is part of the work: opening an invoice form alone reads seven lists. Every write keeps its own, lower limit. */
+const FINANCE_READS_PER_HOUR = 1200;
+
 export async function authorizeFinanceRequest(
   req: Request,
   organizationId: string,
@@ -348,7 +351,7 @@ export async function authorizeFinanceRequest(
   if (options?.mutation && !isSameOriginRequest(req)) return { ok: false as const, response: NextResponse.json({ error: "Forbidden", message: "Cette action doit être lancée depuis DTSC Platform." }, { status: 403 }) };
   const session = await getSession();
   if (!session) return { ok: false as const, response: NextResponse.json({ error: "Unauthorized", message: "Votre session a expiré. Reconnectez-vous pour continuer." }, { status: 401 }) };
-  const limited = await rateLimit(getRateLimitKey(req, `enterprise-finance:${moduleCode}:${action}:${session.userId}`), options?.limit || 120, options?.windowMs || 3600000);
+  const limited = await rateLimit(getRateLimitKey(req, `enterprise-finance:${moduleCode}:${action}:${session.userId}`), options?.limit || (action === "view" && !options?.mutation ? FINANCE_READS_PER_HOUR : 120), options?.windowMs || 3600000);
   if (!limited.ok) return { ok: false as const, response: NextResponse.json({ error: "Too many requests", message: "Trop de tentatives ont été effectuées. Réessayez plus tard." }, { status: 429 }) };
   const access = await getEnterpriseAccountingAccess({ session, organizationId, moduleCode, action });
   if (!access) return { ok: false as const, response: NextResponse.json({ error: "Forbidden", message: "Vous ne disposez pas de la permission Finance nécessaire pour cette action." }, { status: 403 }) };

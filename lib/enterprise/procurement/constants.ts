@@ -19,6 +19,8 @@ export const ENTERPRISE_PURCHASE_STATUSES = [
   "REJECTED",
   "CANCELLED",
 ] as const;
+/** What its author can still change. A refused purchase becomes a draft again when its correction is saved. */
+export const EDITABLE_PURCHASE_STATUSES: readonly string[] = ["DRAFT", "REJECTED"];
 export const ENTERPRISE_PURCHASE_ACTIONS = ["SUBMIT", "ORDER", "CLOSE", "CANCEL", "ARCHIVE"] as const;
 
 export const ENTERPRISE_PURCHASE_TRANSITIONS: Record<

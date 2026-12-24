@@ -117,6 +117,7 @@ const filteredMetricLabels = {
   assetDepreciation: { fr: "Amortissements comptabilisés", en: "Posted depreciation" },
   assetNetBookValue: { fr: "Valeur nette comptable", en: "Net book value" },
 } as const;
+export const financeMetricName = (metric: FinanceFilteredTotal["metric"], locale: Locale) => filteredMetricLabels[metric][locale];
 function filteredMetricLabel(row: FinanceFilteredTotal, locale: Locale, statusLabel?: (status: string) => string) {
   const status = row.status
     ? (statusLabel ? statusLabel(row.status) : row.metric === "projectIndicativeBudget" ? professionalErpEnumLabel(locale, "projectStatus", row.status)

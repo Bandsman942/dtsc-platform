@@ -94,48 +94,46 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
 
   const heading = (
     <div className="flex min-w-0 flex-1 items-start gap-3 text-left">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-dtsc-blue/10 text-dtsc-blue">
-        <MessageCircle className="h-5 w-5" />
-      </span>
+      <MessageCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-dtsc-muted" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span id={titleId} className="text-base font-black text-dtsc-ink sm:text-lg">{title ?? t("workflow.title")}</span>
-          {!loading ? <span className="rounded-full bg-dtsc-soft px-2 py-0.5 text-xs font-black text-dtsc-muted">{comments.length}</span> : null}
+          <span id={titleId} className={`${collapsible ? "text-body font-semibold" : "text-heading"} text-dtsc-ink`}>{title ?? t("workflow.title")}</span>
+          {!loading ? <span className="rounded-full bg-dtsc-soft px-2 py-0.5 text-meta tabular-nums text-dtsc-muted">{comments.length}</span> : null}
         </div>
-        <p className="mt-1 text-sm leading-6 text-dtsc-muted">{description ?? t("workflow.description")}</p>
+        <p className="mt-0.5 text-meta text-dtsc-muted">{description ?? t("workflow.description")}</p>
       </div>
     </div>
   );
 
   const body = (
     <>
-      {error ? <div role="alert" className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-700 dark:text-red-300">{error}</div> : null}
+      {error ? <div role="alert" className="mt-3 rounded-control bg-dtsc-danger-soft px-3 py-2 text-body text-dtsc-danger">{error}</div> : null}
 
       <div className="mt-4 max-h-[min(48dvh,28rem)] space-y-3 overflow-y-auto rounded-2xl border border-dtsc-border bg-dtsc-page p-3" data-no-group-swipe>
         {loading ? <p className="py-4 text-sm text-dtsc-muted">{t("workflow.loading")}</p> : comments.length ? comments.map((comment) => {
           const mine = comment.canEdit || comment.canDelete;
           return (
             <article key={comment.id} className={`flex min-w-0 gap-2 ${mine ? "justify-end" : "justify-start"}`}>
-              {!mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-dtsc-border bg-dtsc-surface text-xs font-black text-dtsc-blue">{initials(comment.author.name)}</span> : null}
+              {!mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-dtsc-border bg-dtsc-surface text-meta font-semibold text-dtsc-blue">{initials(comment.author.name)}</span> : null}
               <div className={`min-w-0 max-w-[88%] rounded-2xl border px-3 py-2.5 sm:max-w-[78%] ${mine ? "border-dtsc-blue/25 bg-dtsc-blue/10" : "border-dtsc-border bg-dtsc-surface"}`}>
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                   <strong className="break-words text-sm text-dtsc-ink">{comment.author.name}</strong>
-                  <span className="text-[11px] text-dtsc-muted">{professionalErpDateTime(comment.createdAt, locale)}{comment.updatedAt !== comment.createdAt ? t("workflow.edited") : ""}</span>
+                  <span className="text-meta text-dtsc-muted">{professionalErpDateTime(comment.createdAt, locale)}{comment.updatedAt !== comment.createdAt ? t("workflow.edited") : ""}</span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-dtsc-ink">{comment.content}</p>
                 {comment.canEdit || comment.canDelete ? <div className="mt-2 flex justify-end gap-1 border-t border-dtsc-border/60 pt-2">
-                  {comment.canEdit ? <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setEditing(comment)} aria-label={t("workflow.editAria")}><Pencil className="h-3.5 w-3.5" /></Button> : null}
-                  {comment.canDelete ? <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-red-700 dark:text-red-300" disabled={busy} onClick={() => void remove(comment)} aria-label={t("workflow.deleteAria")}><Trash2 className="h-3.5 w-3.5" /></Button> : null}
+                  {comment.canEdit ? <Button type="button" size="icon" variant="ghost" onClick={() => setEditing(comment)} aria-label={t("workflow.editAria")}><Pencil className="h-3.5 w-3.5" /></Button> : null}
+                  {comment.canDelete ? <Button type="button" size="icon" variant="ghost" className="text-dtsc-danger" disabled={busy} onClick={() => void remove(comment)} aria-label={t("workflow.deleteAria")}><Trash2 className="h-3.5 w-3.5" /></Button> : null}
                 </div> : null}
               </div>
-              {mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover text-xs font-black text-dtsc-action-text">{initials(comment.author.name)}</span> : null}
+              {mine ? <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover text-meta font-semibold text-dtsc-action-text">{initials(comment.author.name)}</span> : null}
             </article>
           );
         }) : <p className="py-5 text-center text-sm leading-6 text-dtsc-muted">{t("workflow.empty")}</p>}
       </div>
 
       <form key={editing?.id || "new"} onSubmit={submit} className="sticky bottom-0 mt-3 grid gap-2 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-sm">
-        {editing ? <div className="flex items-center justify-between rounded-xl bg-dtsc-soft px-3 py-2 text-xs font-black text-dtsc-ink"><span>{t("workflow.editing")}</span><button type="button" onClick={() => setEditing(null)} aria-label={t("workflow.cancelEditing")} className="rounded-lg p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><X className="h-4 w-4" /></button></div> : null}
+        {editing ? <div className="flex items-center justify-between rounded-xl bg-dtsc-soft pl-3 text-meta font-semibold text-dtsc-ink"><span>{t("workflow.editing")}</span><button type="button" onClick={() => setEditing(null)} aria-label={t("workflow.cancelEditing")} className="grid size-11 place-items-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><X className="h-4 w-4" /></button></div> : null}
         <label htmlFor={composerId} className="sr-only">{t("workflow.placeholder")}</label>
         <textarea
           id={composerId}
@@ -158,15 +156,15 @@ export function ProfessionalWorkflowComments({ endpoint, title, description, col
   }
 
   return (
-    <section className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface shadow-sm" aria-labelledby={titleId}>
+    <section className="min-w-0 rounded-control border border-dtsc-border" aria-labelledby={titleId}>
       <button
         type="button"
-        className="flex w-full min-w-0 items-start gap-3 rounded-2xl p-4 text-left transition-colors hover:bg-dtsc-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+        className="flex w-full min-w-0 items-start gap-3 rounded-control p-3 text-left transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
         {heading}
-        <ChevronDown className={`mt-2 h-5 w-5 shrink-0 text-dtsc-muted transition-transform ${expanded ? "rotate-180" : ""}`} />
+        <ChevronDown aria-hidden="true" className={`size-5 shrink-0 text-dtsc-muted transition-transform ${expanded ? "rotate-180" : ""}`} />
       </button>
       {expanded ? <div className="border-t border-dtsc-border px-3 pb-3 sm:px-4 sm:pb-4">{body}</div> : null}
     </section>

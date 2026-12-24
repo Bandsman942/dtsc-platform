@@ -5,6 +5,7 @@ import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse
 import { createEnterprisePayment, inspectEnterprisePaymentConfirmation, paymentCashSessionConfirmationBlocker, paymentCashSessionConfirmationNotice } from "@/lib/enterprise/accounting/payments-service";
 import { paymentCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
+import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
@@ -79,23 +80,38 @@ export async function GET(req: Request, { params }: Params) {
   const businessPartyId = url.searchParams.get("businessPartyId")?.trim() || undefined;
   const currencyCode = url.searchParams.get("currencyCode")?.trim().toUpperCase() || undefined;
 
-  const where: Prisma.EnterprisePaymentWhereInput = {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const [partyIds, toDecide] = await Promise.all([
+    businessPartyIdsNamed(organizationId, search),
+    auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterprisePayment") : [],
+  ]);
+  const unallocated: Prisma.EnterprisePaymentWhereInput = { status: { in: ["CONFIRMED", "RECONCILED"] }, unallocatedAmount: { gt: 0 } };
+  const views: Record<string, Prisma.EnterprisePaymentWhereInput> = { TO_DECIDE: { status: "PENDING_APPROVAL", id: { in: toDecide } }, UNALLOCATED: unallocated };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterprisePaymentWhereInput = {
     organizationId,
     ...((dates.from || dates.to) ? { paymentDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(sitePaymentScope ? { AND: [sitePaymentScope] } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(workflowPending ? { status: "PENDING_APPROVAL" } : status ? { status } : {}),
     ...(direction ? { direction } : {}),
-    ...(unallocatedOnly ? { status: { in: ["CONFIRMED", "RECONCILED"] }, unallocatedAmount: { gt: 0 } } : {}),
     ...(businessPartyId ? { businessPartyId } : {}),
     ...(currencyCode ? { currencyCode } : {}),
     ...(search ? { OR: [
       { number: { contains: search, mode: "insensitive" } },
       { reference: { contains: search, mode: "insensitive" } },
+      { businessPartyId: { in: partyIds } },
     ] } : {}),
   };
+  const where: Prisma.EnterprisePaymentWhereInput = { AND: [
+    searched,
+    workflowPending ? { status: "PENDING_APPROVAL" } : status ? { status } : {},
+    ...(unallocatedOnly ? [unallocated] : []),
+    ...(scope ? [views[scope]] : []),
+  ] };
 
-  const [items, total, inboundByCurrency, outboundByCurrency, unallocatedByCurrency, filtered] = await prisma.$transaction(async tx => {
+  const [items, total, inboundByCurrency, outboundByCurrency, unallocatedByCurrency, filtered, statuses, ...viewCounts] = await prisma.$transaction(async tx => {
     const result = await Promise.all([
     tx.enterprisePayment.findMany({
       where,
@@ -124,6 +140,8 @@ export async function GET(req: Request, { params }: Params) {
       _count: { _all: true },
     }),
     tx.enterprisePayment.groupBy({ by: ["currencyCode", "direction", "status"], where, _sum: { amount: true } }),
+    tx.enterprisePayment.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    ...Object.values(views).map((view) => tx.enterprisePayment.count({ where: { AND: [searched, view] } })),
     ]);
     return result;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -165,6 +183,14 @@ export async function GET(req: Request, { params }: Params) {
     select: { targetEntityId: true },
   }) : [];
   const assignedIds = new Set(assignedApprovals.map((approval) => approval.targetEntityId));
+  const [names, facts, accounts, employees] = await Promise.all([
+    businessPartyNames(organizationId, items.map((item) => item.businessPartyId)),
+    financeDecisionFacts(organizationId, ["EnterprisePayment"], items),
+    prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, id: { in: items.flatMap((item) => item.financialAccountId ? [item.financialAccountId] : []) } }, select: { id: true, name: true } }),
+    prisma.enterpriseEmployee.findMany({ where: { organizationId, id: { in: items.flatMap((item) => item.employeeId ? [item.employeeId] : []) } }, select: { id: true, displayName: true } }),
+  ]);
+  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const employeeNames = new Map(employees.map((employee) => [employee.id, employee.displayName]));
   const capabilities = auth.access.capabilities;
   const supplierRefundCandidates = items.filter(item => item.paymentType === "SUPPLIER_RETURN_REFUND" && item.status === "CONFIRMED" &&
     !item.reversedAt && !item.reconciledAt && item.confirmedByUserId && item.approvedByUserId &&
@@ -201,6 +227,9 @@ export async function GET(req: Request, { params }: Params) {
 
     return {
       ...item,
+      partyName: (item.businessPartyId ? names.get(item.businessPartyId) : item.employeeId ? employeeNames.get(item.employeeId) : null) || null,
+      accountName: item.financialAccountId ? accountNames.get(item.financialAccountId) || null : null,
+      pendingApproverName: facts.approverName(item.id),
       linkedSalesInvoiceId: invoiceByPayment.get(item.id) || null,
       capabilities: {
         canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.initiatedByUserId === auth.session.userId,
@@ -225,6 +254,7 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({
     items: resultItems,
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
+    statusTotals: financeViewTotals(statuses, Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]]))),
     metrics: { inboundByCurrency, outboundByCurrency, unallocatedByCurrency },
     filteredTotals: filtered.map(row => ({ currencyCode: row.currencyCode, metric: row.direction === "INBOUND" ? "inbound" : "outbound", status: row.status, amount: row._sum.amount?.toFixed() ?? "0" })),
   });

@@ -10,7 +10,7 @@ import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context
 import { createPurchaseBudgetCommitment, releasePurchaseBudgetCommitment } from "@/lib/enterprise/finance/commitments";
 import { assertSameCurrency } from "@/lib/enterprise/finance/money";
 import { postEnterprisePurchaseReceiptToInventoryTx } from "@/lib/enterprise/procurement/common-domain-adapter";
-import { ENTERPRISE_PURCHASE_TRANSITIONS } from "@/lib/enterprise/procurement/constants";
+import { EDITABLE_PURCHASE_STATUSES, ENTERPRISE_PURCHASE_TRANSITIONS } from "@/lib/enterprise/procurement/constants";
 import { prisma } from "@/lib/prisma";
 import {
   addEnterpriseOperationalEvent,
@@ -190,7 +190,9 @@ export async function updateEnterprisePurchase(organizationId: string, purchaseI
   return prisma.$transaction(async (tx) => {
     const existing = await tx.enterprisePurchase.findFirst({ where: { id: purchaseId, organizationId, archivedAt: null } });
     if (!existing) throw new EnterpriseCoreV2Error("Achat introuvable.", 404, "PURCHASE_NOT_FOUND");
-    if (existing.status !== "DRAFT") throw new EnterpriseCoreV2Error("Seul un achat en brouillon peut être modifié librement.", 409, "PURCHASE_NOT_EDITABLE");
+    // A refused purchase is corrected in place: saving it makes it a draft again, and it needs a new and complete approval.
+    if (!EDITABLE_PURCHASE_STATUSES.includes(existing.status)) throw new EnterpriseCoreV2Error("Seul un achat en brouillon ou refusé peut être modifié.", 409, "PURCHASE_NOT_EDITABLE");
+    const corrected = existing.status === "REJECTED";
     if (input.buyerUserId) await requireActiveEnterpriseMember(tx, organizationId, input.buyerUserId);
     if (input.departmentId) await requireEnterpriseDepartment(tx, organizationId, input.departmentId);
     const supplier = input.supplierId !== undefined ? await requireSupplier(tx, organizationId, input.supplierId, false) : null;
@@ -204,7 +206,7 @@ export async function updateEnterprisePurchase(organizationId: string, purchaseI
       input.destinationWarehouseId !== undefined ? input.destinationWarehouseId : currentOperationalLink?.destinationWarehouseId,
     );
     const calculated = input.items ? await preparePurchaseItems(tx, organizationId, input.items) : null;
-    const updated = await tx.enterprisePurchase.updateMany({ where: { id: purchaseId, organizationId, status: "DRAFT", revision: input.revision, archivedAt: null }, data: { ...(input.title !== undefined ? { title: input.title } : {}), ...(input.description !== undefined ? { description: nullable(input.description) } : {}), ...(input.priority !== undefined ? { priority: input.priority } : {}), ...(input.supplierId !== undefined ? { supplierId: supplier?.id || null } : {}), ...(input.buyerUserId !== undefined ? { buyerUserId: nullable(input.buyerUserId) } : {}), ...(input.departmentId !== undefined ? { departmentId: nullable(input.departmentId) } : {}), ...(input.budgetLineId !== undefined ? { budgetLineId: budgetLine?.id || null } : {}), ...(input.currency !== undefined ? { currency: input.currency } : {}), ...(input.expectedAt !== undefined ? { expectedAt: dateOrNull(input.expectedAt) } : {}), ...(calculated ? { subtotalAmount: calculated.subtotalAmount, taxAmount: calculated.taxAmount, totalAmount: calculated.totalAmount } : {}), updatedByUserId: actorUserId, revision: { increment: 1 } } });
+    const updated = await tx.enterprisePurchase.updateMany({ where: { id: purchaseId, organizationId, status: existing.status, revision: input.revision, archivedAt: null }, data: { status: "DRAFT", ...(input.title !== undefined ? { title: input.title } : {}), ...(input.description !== undefined ? { description: nullable(input.description) } : {}), ...(input.priority !== undefined ? { priority: input.priority } : {}), ...(input.supplierId !== undefined ? { supplierId: supplier?.id || null } : {}), ...(input.buyerUserId !== undefined ? { buyerUserId: nullable(input.buyerUserId) } : {}), ...(input.departmentId !== undefined ? { departmentId: nullable(input.departmentId) } : {}), ...(input.budgetLineId !== undefined ? { budgetLineId: budgetLine?.id || null } : {}), ...(input.currency !== undefined ? { currency: input.currency } : {}), ...(input.expectedAt !== undefined ? { expectedAt: dateOrNull(input.expectedAt) } : {}), ...(calculated ? { subtotalAmount: calculated.subtotalAmount, taxAmount: calculated.taxAmount, totalAmount: calculated.totalAmount } : {}), updatedByUserId: actorUserId, revision: { increment: 1 } } });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("L’achat a été modifié par un autre utilisateur.", 409, "REVISION_CONFLICT");
     if (calculated) {
       const currentItems = await tx.enterprisePurchaseItem.findMany({ where: { organizationId, purchaseId }, select: { id: true } });
@@ -219,7 +221,7 @@ export async function updateEnterprisePurchase(organizationId: string, purchaseI
     }
     if (input.supplierId !== undefined && supplier) await createEnterpriseLink(tx, { organizationId, sourceModule: "SUPPLIERS_PURCHASES", sourceEntityType: "EnterpriseSupplier", sourceEntityId: supplier.id, targetModule: "SUPPLIERS_PURCHASES", targetEntityType: "EnterprisePurchase", targetEntityId: purchaseId, linkType: "SUPPLIER", createdById: actorUserId });
     if (input.budgetLineId !== undefined && budgetLine) await createEnterpriseLink(tx, { organizationId, sourceModule: "FINANCE_BUDGETS", sourceEntityType: "EnterpriseBudget", sourceEntityId: budgetLine.budgetId, targetModule: "SUPPLIERS_PURCHASES", targetEntityType: "EnterprisePurchase", targetEntityId: purchaseId, linkType: "BUDGETED_PURCHASE", createdById: actorUserId, label: budgetLine.id });
-    await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterprisePurchase", entityId: purchaseId, eventType: "ENTERPRISE_PURCHASE_UPDATED", summary: "Achat mis à jour.", actorUserId, fromStatus: "DRAFT", toStatus: "DRAFT" });
+    await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterprisePurchase", entityId: purchaseId, eventType: corrected ? "ENTERPRISE_PURCHASE_CORRECTED" : "ENTERPRISE_PURCHASE_UPDATED", summary: corrected ? "Achat corrigé après un refus." : "Achat mis à jour.", actorUserId, fromStatus: existing.status, toStatus: "DRAFT" });
     return tx.enterprisePurchase.findUnique({ where: { id: purchaseId }, include: { items: true, supplier: true, budgetLine: { include: { budget: true } }, receipts: { include: { items: true } } } });
   });
 }

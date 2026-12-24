@@ -6,6 +6,7 @@ import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse
 import { createSalesCreditNote } from "@/lib/enterprise/accounting/receivables-service";
 import { creditNoteCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
+import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -20,20 +21,30 @@ export async function GET(req: Request, { params }: Params) {
 
   const { page, pageSize, search, status } = financeListParams(req);
   const retailScope = await retailFinanceReadSiteScope(organizationId, auth.session.userId, "VIEW_SALES");
-  const recordId = new URL(req.url).searchParams.get("recordId")?.trim() || undefined;
-  const where: Prisma.EnterpriseSalesCreditNoteWhereInput = {
+  const query = new URL(req.url).searchParams;
+  const recordId = query.get("recordId")?.trim() || undefined;
+  const scope = query.get("scope")?.trim() || "";
+  const [partyIds, toDecide] = await Promise.all([
+    businessPartyIdsNamed(organizationId, search),
+    auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseSalesCreditNoteApproval") : [],
+  ]);
+  const views: Record<string, Prisma.EnterpriseSalesCreditNoteWhereInput> = { TO_DECIDE: { status: "PENDING_APPROVAL", id: { in: toDecide } } };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseSalesCreditNoteWhereInput = {
     organizationId,
     ...(retailScope !== null ? { AND: [{ salesInvoice: { OR: [{ retailCheckout: { is: null } }, { retailCheckout: { is: { siteId: { in: retailScope } } } }] } }] } : {}),
     ...((dates.from || dates.to) ? { creditDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status ? { status } : {}),
     ...(search ? { OR: [
       { number: { contains: search, mode: "insensitive" } },
       { reason: { contains: search, mode: "insensitive" } },
       { salesInvoice: { number: { contains: search, mode: "insensitive" } } },
+      { salesInvoice: { businessPartyId: { in: partyIds } } },
     ] } : {}),
   };
-  const [items, total, filtered] = await prisma.$transaction(async tx => {
+  const where: Prisma.EnterpriseSalesCreditNoteWhereInput = { AND: [searched, status ? { status } : {}, ...(scope ? [views[scope]] : [])] };
+  const [items, total, filtered, statuses, toDecideCount] = await prisma.$transaction(async tx => {
     const result = await Promise.all([
     tx.enterpriseSalesCreditNote.findMany({
       where,
@@ -44,6 +55,8 @@ export async function GET(req: Request, { params }: Params) {
     }),
     tx.enterpriseSalesCreditNote.count({ where }),
     tx.enterpriseSalesCreditNote.groupBy({ by: ["currencyCode", "status"], where, _sum: { grandTotal: true, taxTotal: true } }),
+    tx.enterpriseSalesCreditNote.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    tx.enterpriseSalesCreditNote.count({ where: { AND: [searched, views.TO_DECIDE] } }),
     ]);
     return result;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -76,9 +89,16 @@ export async function GET(req: Request, { params }: Params) {
   ]);
   const retailByInvoice = new Map(retailCheckouts.map((checkout) => [checkout.salesInvoiceId, checkout]));
   const returnByCredit = new Map(linkedReturns.map((request) => [request.salesCreditNoteId, request]));
+  const [names, facts] = await Promise.all([
+    businessPartyNames(organizationId, items.map((item) => item.salesInvoice.businessPartyId)),
+    financeDecisionFacts(organizationId, ["EnterpriseSalesCreditNoteApproval"], items),
+  ]);
   const capabilities = auth.access.capabilities;
   const resultItems = items.map((item) => ({
     ...item,
+    partyName: names.get(item.salesInvoice.businessPartyId) || null,
+    refusal: facts.refusal(item.id),
+    pendingApproverName: facts.approverName(item.id),
     retailOrigin: retailByInvoice.has(item.salesInvoiceId) ? {
       invoiceId: item.salesInvoiceId,
       invoiceNumber: item.salesInvoice.number,
@@ -99,7 +119,7 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({ items: resultItems, filteredTotals: filtered.flatMap(row => [
       { currencyCode: row.currencyCode, status: row.status, metric: "creditTotal", amount: row._sum.grandTotal?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "tax", amount: row._sum.taxTotal?.toFixed() ?? "0" },
-    ]), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
+    ]), statusTotals: financeViewTotals(statuses, { TO_DECIDE: toDecideCount }), pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
 }
 
 export async function POST(req: Request, { params }: Params) {
