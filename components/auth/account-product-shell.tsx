@@ -6,6 +6,7 @@ import { DtscLogo } from "@/components/brand/dtsc-logo";
 import { ProductNavigation } from "@/components/layout/product-navigation";
 import { ProductPreferencesControls } from "@/components/layout/product-preferences-controls";
 import { getPublicUrl, getSupportUrl, type HostType } from "@/lib/domains";
+import { publicHref } from "@/lib/public-urls";
 
 type AccountProductShellProps = {
   eyebrow: string;
@@ -73,7 +74,7 @@ export function AccountProductShell({
     <main className="min-h-screen overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <header className="border-b border-dtsc-border bg-dtsc-surface/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
-          <div className="min-w-0"><DtscLogo href={getPublicUrl("/")} /></div>
+          <div className="min-w-0"><DtscLogo href={getPublicUrl(publicHref("/", locale))} /></div>
           <div className="flex items-center gap-2">
             <Link href={getSupportUrl("/support")} className="hidden min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue sm:inline-flex">
               <HelpCircle className="h-4 w-4" aria-hidden="true" /> {locale === "en" && premium ? "Help" : "Aide"}
@@ -128,7 +129,7 @@ export function AccountProductShell({
                 <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-blue">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {t.formEyebrow}
                 </p>
-                <Link href={getPublicUrl("/solutions")} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-dtsc-muted transition hover:text-dtsc-blue">
+                <Link href={getPublicUrl(publicHref("/solutions", locale))} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-dtsc-muted transition hover:text-dtsc-blue">
                   {t.link} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
@@ -191,9 +192,9 @@ export function AccountProductShell({
       <footer className="border-t border-dtsc-border bg-dtsc-surface px-4 py-5 text-center text-xs text-dtsc-muted">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
           <span>© 2026 DTSC</span>
-          <Link href={getPublicUrl("/conditions-utilisation")} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Terms" : "Conditions"}</Link>
-          <Link href={getPublicUrl("/politique-confidentialite")} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Privacy" : "Confidentialité"}</Link>
-          <Link href={getPublicUrl("/politique-cookies")} className="hover:text-dtsc-blue">Cookies</Link>
+          <Link href={getPublicUrl(publicHref("/conditions-utilisation", locale))} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Terms" : "Conditions"}</Link>
+          <Link href={getPublicUrl(publicHref("/politique-confidentialite", locale))} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Privacy" : "Confidentialité"}</Link>
+          <Link href={getPublicUrl(publicHref("/politique-cookies", locale))} className="hover:text-dtsc-blue">Cookies</Link>
         </div>
       </footer>
     </main>

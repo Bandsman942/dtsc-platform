@@ -5,6 +5,7 @@ import { SESSION_HEARTBEAT_THROTTLE_MS } from "@/lib/session-config";
 import { shouldUseSecureSessionCookie } from "@/lib/session-cookie-security";
 import { sessionCookieMaxAgeSeconds } from "@/lib/session-policy";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { isPublicPath, preferredPublicLocale, PUBLIC_LOCALE_HEADER, PUBLIC_PATH_HEADER, publicHref, splitPublicPath } from "@/lib/public-urls";
 
 const privateRoutes = ["/dashboard", "/chat", "/billing", "/company", "/calendar", "/documents", "/activities", "/enterprise-admin", "/enterprise-insurance", "/enterprise-activities", "/enterprise-invitations", "/enterprise-modules", "/collaborators", "/profile", "/settings", "/support", "/notifications", "/announcements"];
 const adminRoutes = ["/admin"];
@@ -163,6 +164,44 @@ function applyHostRouting(request: NextRequest, session: Awaited<ReturnType<type
   return null;
 }
 
+/**
+ * The address decides the language of a public page: /services is French, /en/services shows the same page in English.
+ * Runs before any session work and never touches a private, account or API address.
+ */
+function routePublicLanguage(request: NextRequest, hostType: HostType) {
+  const { pathname, search } = request.nextUrl;
+  const { locale, path } = splitPublicPath(pathname);
+  if (!isPublicPath(path)) return null;
+
+  const servesPublicSite = hostType === "public" || hostType === "local" || hostType === "unknown";
+  if (!servesPublicSite) {
+    if (locale === "en") return redirectToHost(request, "public", `${pathname}${search}`);
+    return path === "/" ? null : NextResponse.next();
+  }
+  // `next start` on a named address forwards a rewrite to itself, so this code sees the page a second time, under its
+  // French address. The language found the first time stands. A visitor who sends these headers only changes their own page.
+  if (locale === "fr" && request.headers.get(PUBLIC_LOCALE_HEADER) === "en" && request.headers.get(PUBLIC_PATH_HEADER) === path) {
+    return NextResponse.next();
+  }
+  if (path === "/" && locale === "fr" && request.headers.get("sec-fetch-site") !== "same-origin") {
+    // Arriving on the site. A link followed inside the French pages never changes the language.
+    const saved = request.cookies.get("dtsc_locale")?.value || request.cookies.get("NEXT_LOCALE")?.value;
+    if (preferredPublicLocale(saved, request.headers.get("accept-language")) === "en") {
+      const response = NextResponse.redirect(new URL(`${publicHref("/", "en")}${search}`, request.url));
+      response.headers.set("Vary", "Accept-Language, Cookie");
+      return response;
+    }
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set(PUBLIC_LOCALE_HEADER, locale);
+  headers.set(PUBLIC_PATH_HEADER, path);
+  if (locale === "fr") return NextResponse.next({ request: { headers } });
+  const target = new URL(path, request.url);
+  target.search = search;
+  return NextResponse.rewrite(target, { request: { headers } });
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (request.headers.has("x-middleware-subrequest")) {
@@ -178,6 +217,11 @@ export async function middleware(request: NextRequest) {
   // Docs is a public read-only surface: do not verify or renew sessions for its static assets.
   if (hostType === "docs" && isStaticAsset(pathname)) {
     return NextResponse.next();
+  }
+
+  if (hostType !== "docs") {
+    const publicResponse = routePublicLanguage(request, hostType);
+    if (publicResponse) return publicResponse;
   }
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -275,5 +319,7 @@ export const config = {
     "/",
     "/:surface(dashboard|chat|billing|company|calendar|documents|activities|enterprise-admin|enterprise-insurance|enterprise-activities|enterprise-invitations|enterprise-modules|collaborators|profile|settings|support|notifications|announcements|admin|api)/:path*",
     "/auth/:action(sign-in|sign-up)",
+    // Public website, English addresses included: one rule, see scripts/qa-hotfix-1132-route-budget.mjs.
+    "/:page(en|services|solutions|secteurs|projets|tarifs|a-propos|contact|bi-kpi|ia-entreprise|data-afrique|ressources|conditions-utilisation|politique-confidentialite|politique-cookies)/:path*",
   ],
 };

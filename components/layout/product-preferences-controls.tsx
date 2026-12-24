@@ -3,8 +3,10 @@
 import { Languages, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { publicHref } from "@/lib/public-urls";
 
-export function ProductPreferencesControls({ initialLocale = "fr" }: { initialLocale?: "fr" | "en" }) {
+/** `publicSite`: each language has its own address there, so the choice opens the same page in the other one. */
+export function ProductPreferencesControls({ initialLocale = "fr", publicSite = false }: { initialLocale?: "fr" | "en"; publicSite?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [locale, setLocale] = useState<"fr" | "en">(initialLocale);
@@ -17,7 +19,11 @@ export function ProductPreferencesControls({ initialLocale = "fr" }: { initialLo
   function changeLocale(nextLocale: "fr" | "en") {
     document.cookie = `dtsc_locale=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     setLocale(nextLocale);
-    window.location.reload();
+    const { pathname, search, hash } = window.location;
+    const target = publicSite ? publicHref(pathname + search + hash, nextLocale) : pathname + search + hash;
+    // A full load: the root layout, which declares the language of the document, stays mounted during a soft navigation.
+    if (target === pathname + search + hash) window.location.reload();
+    else window.location.assign(target);
   }
 
   return (

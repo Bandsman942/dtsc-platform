@@ -1,29 +1,34 @@
-import Link from "next/link";
 import { Mail, MapPin, MessageCircleMore, Sparkles } from "lucide-react";
 import { VisitTracker } from "@/components/analytics/visit-tracker";
 import { DtscLogo } from "@/components/brand/dtsc-logo";
+import { EnglishVersionNotice } from "@/components/public/public-language-notice";
 import { PublicNav } from "@/components/public/public-nav";
+import { PublicLink } from "@/components/public/public-link";
 import { PublicScrollAnimator } from "@/components/public/public-scroll-animator";
 import { PublicSectionTarget } from "@/components/public/public-section-target";
 import { publicLegalGroup, publicNavigationGroups } from "@/components/public/public-links";
 import { dtsc } from "@/lib/dtsc";
 import { getPublicLocale } from "@/lib/public-locale";
+import { publicHref } from "@/lib/public-urls";
 import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
 
 export async function PublicHeader() {
   const locale = await getPublicLocale();
   return (
-    <header lang={locale} className="dtsc-public-header sticky top-0 z-[90] border-b border-dtsc-border/80 backdrop-blur-2xl">
-      <PublicScrollAnimator />
-      <PublicSectionTarget />
-      <VisitTracker />
-      <div className="mx-auto flex min-h-[4.125rem] max-w-[92rem] items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
-        <div className="min-w-0 max-w-[min(68vw,19rem)] sm:max-w-sm">
-          <DtscLogo href="/" compactOnDesktop />
+    <>
+      <header lang={locale} className="dtsc-public-header sticky top-0 z-[90] border-b border-dtsc-border/80 backdrop-blur-2xl">
+        <PublicScrollAnimator />
+        <PublicSectionTarget />
+        <VisitTracker />
+        <div className="mx-auto flex min-h-[4.125rem] max-w-[92rem] items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="min-w-0 max-w-[min(68vw,19rem)] sm:max-w-sm">
+            <DtscLogo href={publicHref("/", locale)} compactOnDesktop />
+          </div>
+          <PublicNav locale={locale} />
         </div>
-        <PublicNav locale={locale} />
-      </div>
-    </header>
+      </header>
+      <EnglishVersionNotice />
+    </>
   );
 }
 
@@ -38,7 +43,7 @@ export async function PublicFooter() {
 
       <div className="relative mx-auto grid max-w-[92rem] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:px-8 lg:py-16">
         <div>
-          <DtscLogo href="/" />
+          <DtscLogo href={publicHref("/", locale)} />
           <p className="mt-5 max-w-md text-sm leading-7 text-dtsc-muted">{locale === "en" ? dtsc.summaryEn : dtsc.summary}</p>
           <p className="mt-3 max-w-md text-sm leading-7 text-dtsc-muted">{copy.footer.platform}</p>
           <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-page px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-dtsc-blue">
@@ -68,9 +73,9 @@ export async function PublicFooter() {
               <ul className="mt-2">
                 {group.links.map((link) => (
                   <li key={link.href}>
-                    <Link href={link.href} className="inline-flex min-h-11 items-center py-1 text-sm font-semibold text-dtsc-muted transition-colors hover:text-dtsc-blue">
+                    <PublicLink locale={locale} href={link.href} className="inline-flex min-h-11 items-center py-1 text-sm font-semibold text-dtsc-muted transition-colors hover:text-dtsc-blue">
                       {copy.links[link.key]}
-                    </Link>
+                    </PublicLink>
                   </li>
                 ))}
               </ul>

@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
-import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowLeft, Search, CalendarDays } from "lucide-react";
 import { HorizontalRail } from "@/components/public/horizontal-rail";
+import { PublicLink } from "@/components/public/public-link";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { prisma } from "@/lib/prisma";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
+import { publicPageMetadata } from "@/lib/public-page-metadata";
+import { publicHref } from "@/lib/public-urls";
 import { resourceCopy } from "@/lib/public-resources-i18n";
 
-export const metadata: Metadata = {
-  title: "Ressources DTSC — articles, guides et cas pratiques",
-  description: "Explorez les articles, guides, cas pratiques, démonstrations et réflexions DTSC sur la transformation digitale, la data, l'IA et les entreprises.",
-  alternates: { canonical: "/ressources" },
-};
+export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/ressources", { fr: publicPagesMetadata.fr.resources, en: publicPagesMetadata.en.resources });
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 12;
@@ -34,23 +34,18 @@ function first(value: string | string[] | undefined) {
   return typeof value === "string" ? value : Array.isArray(value) ? value[0] || "" : "";
 }
 
-function resourceUrl(filters: { q?: string; category?: string; order?: string; page?: number }) {
+function resourceUrl(filters: { q?: string; category?: string; order?: string; page?: number }, locale: PublicLocale) {
   const params = new URLSearchParams();
   if (filters.q) params.set("q", filters.q);
   if (filters.category) params.set("category", filters.category);
   if (filters.order === "oldest") params.set("order", "oldest");
   if (filters.page && filters.page > 1) params.set("page", String(filters.page));
   const query = params.toString();
-  return "/ressources" + (query ? "?" + query : "");
+  return publicHref("/ressources" + (query ? "?" + query : ""), locale);
 }
 
 export default async function RessourcesPage({ searchParams }: Props) {
-  const [queryParams, cookieStore, requestHeaders] = await Promise.all([
-    searchParams || Promise.resolve({} as Filters), cookies(), headers(),
-  ]);
-  const cookieLocale = cookieStore.get("dtsc_locale")?.value || cookieStore.get("NEXT_LOCALE")?.value;
-  const locale = cookieLocale === "en" || cookieLocale === "fr"
-    ? cookieLocale : requestHeaders.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "fr";
+  const [queryParams, locale] = await Promise.all([searchParams || Promise.resolve({} as Filters), getPublicLocale()]);
   const copy = resourceCopy[locale];
   const q = first(queryParams.q).trim().slice(0, 80);
   const rawCategory = first(queryParams.category);
@@ -120,9 +115,9 @@ export default async function RessourcesPage({ searchParams }: Props) {
           <p className="mt-4 max-w-2xl text-base leading-8 text-dtsc-muted sm:text-lg">{copy.intro}</p>
           <div className="mt-6 flex w-full min-w-0 flex-wrap items-center gap-3 rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-4 sm:gap-4">
             <p className="min-w-0 flex-1 text-sm leading-6 text-dtsc-muted">{copy.documentationCallout}</p>
-            <Link href="/documentation" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
+            <PublicLink locale={locale} href="/documentation" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
               {copy.documentationLink}<ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </PublicLink>
           </div>
         </div>
       </header>
@@ -135,7 +130,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
           </div>
           <div className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 border-b border-dtsc-border pb-9 md:grid-cols-3">
             {featured.map((publication) => (
-              <Link key={publication.id} href={"/ressources/" + publication.slug}
+              <Link key={publication.id} href={publicHref("/ressources/" + publication.slug, locale)}
                 className="group block min-w-0 focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                 <p className="text-xs font-semibold uppercase tracking-wider text-dtsc-blue">{copy.categories[publication.category as keyof typeof copy.categories] || publication.category}</p>
                 <h3 className="mt-3 break-words text-xl font-semibold leading-snug tracking-tight group-hover:text-dtsc-blue">{publication.title}</h3>
@@ -154,14 +149,14 @@ export default async function RessourcesPage({ searchParams }: Props) {
         </div>
 
         <HorizontalRail label={copy.filterByCategory}>
-          <Link scroll={false} href={resourceUrl({ q, order })} aria-current={!category ? "page" : undefined}
+          <Link scroll={false} href={resourceUrl({ q, order }, locale)} aria-current={!category ? "page" : undefined}
             className={!category
               ? "inline-flex min-h-11 shrink-0 items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
               : "inline-flex min-h-11 shrink-0 items-center rounded-full border border-dtsc-border px-4 py-2 text-sm font-medium text-dtsc-ink hover:bg-dtsc-soft"}>
             {copy.all} <span className="ml-1 opacity-70">{totalPublished}</span>
           </Link>
           {categories.map((code) => (
-            <Link key={code} scroll={false} href={resourceUrl({ q, category: code === category ? "" : code, order })}
+            <Link key={code} scroll={false} href={resourceUrl({ q, category: code === category ? "" : code, order }, locale)}
               aria-current={category === code ? "page" : undefined}
               className={category === code
                 ? "inline-flex min-h-11 shrink-0 items-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-2 text-sm font-semibold text-dtsc-action-text"
@@ -172,7 +167,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
         </HorizontalRail>
 
         <div className="mt-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
-          <form action="/ressources" method="get" role="search" className="flex min-w-0 w-full max-w-lg items-center gap-2">
+          <form action={publicHref("/ressources", locale)} method="get" role="search" className="flex min-w-0 w-full max-w-lg items-center gap-2">
             {category ? <input type="hidden" name="category" value={category} /> : null}
             {order === "oldest" ? <input type="hidden" name="order" value="oldest" /> : null}
             <label htmlFor="resource-query" className="sr-only">{copy.searchLabel}</label>
@@ -186,12 +181,12 @@ export default async function RessourcesPage({ searchParams }: Props) {
           </form>
           <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={copy.sortLabel}>
             <span className="text-dtsc-muted">{copy.sortLabel}</span>
-            <Link scroll={false} href={resourceUrl({ q, category })} aria-current={order === "recent" ? "page" : undefined}
+            <Link scroll={false} href={resourceUrl({ q, category }, locale)} aria-current={order === "recent" ? "page" : undefined}
               className={order === "recent" ? "inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline underline-offset-4" : "inline-flex min-h-11 items-center text-dtsc-muted hover:text-dtsc-blue"}>
               {copy.newest}
             </Link>
             <span aria-hidden="true" className="text-dtsc-muted">·</span>
-            <Link scroll={false} href={resourceUrl({ q, category, order: "oldest" })} aria-current={order === "oldest" ? "page" : undefined}
+            <Link scroll={false} href={resourceUrl({ q, category, order: "oldest" }, locale)} aria-current={order === "oldest" ? "page" : undefined}
               className={order === "oldest" ? "inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline underline-offset-4" : "inline-flex min-h-11 items-center text-dtsc-muted hover:text-dtsc-blue"}>
               {copy.oldest}
             </Link>
@@ -202,7 +197,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
         {publications.length ? (
           <div className="mt-2 divide-y divide-dtsc-border">
             {publications.map((publication) => (
-              <Link key={publication.id} href={"/ressources/" + publication.slug}
+              <Link key={publication.id} href={publicHref("/ressources/" + publication.slug, locale)}
                 className="group flex min-w-0 flex-col gap-3 py-6 focus-visible:rounded-xl focus-visible:outline-2 focus-visible:outline-dtsc-focus sm:flex-row sm:items-start sm:justify-between sm:gap-8">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-dtsc-blue">
@@ -229,22 +224,22 @@ export default async function RessourcesPage({ searchParams }: Props) {
           <div className="mt-8 border-t border-dtsc-border py-10">
             <h3 className="text-xl font-semibold">{copy.emptyTitle}</h3>
             <p className="mt-2 max-w-lg text-sm leading-7 text-dtsc-muted">{copy.emptyDescription}</p>
-            {hasFilters ? <Link href="/ressources" className="mt-4 inline-flex text-sm font-semibold text-dtsc-blue underline underline-offset-4">{copy.reset}</Link> : null}
-            <Link href="/services" className="mt-4 ml-4 inline-flex text-sm font-semibold text-dtsc-blue underline underline-offset-4">{copy.services}</Link>
+            {hasFilters ? <PublicLink locale={locale} href="/ressources" className="mt-4 inline-flex text-sm font-semibold text-dtsc-blue underline underline-offset-4">{copy.reset}</PublicLink> : null}
+            <PublicLink locale={locale} href="/services" className="mt-4 ml-4 inline-flex text-sm font-semibold text-dtsc-blue underline underline-offset-4">{copy.services}</PublicLink>
           </div>
         )}
 
         {totalPages > 1 ? (
           <nav aria-label={copy.pagination} className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-dtsc-border pt-6">
             {page > 1 ? (
-              <Link href={resourceUrl({ ...baseFilters, page: page - 1 }) + "#catalogue"} rel="prev"
+              <Link href={resourceUrl({ ...baseFilters, page: page - 1 }, locale) + "#catalogue"} rel="prev"
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />{copy.previous}
               </Link>
             ) : <span />}
             <span className="text-sm text-dtsc-muted">{copy.page} {page} / {totalPages}</span>
             {page < totalPages ? (
-              <Link href={resourceUrl({ ...baseFilters, page: page + 1 }) + "#catalogue"} rel="next"
+              <Link href={resourceUrl({ ...baseFilters, page: page + 1 }, locale) + "#catalogue"} rel="next"
                 className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
                 {copy.next}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>

@@ -48,6 +48,7 @@ const middleware = load("middleware.ts", {
     getSignInUrl,
   },
   "@/lib/request-security": { isSameOriginRequest: () => true },
+  "@/lib/public-urls": load("lib/public-urls.ts"),
   "@/lib/session-config": { SESSION_HEARTBEAT_THROTTLE_MS: 60_000 },
   "@/lib/session-cookie-security": { shouldUseSecureSessionCookie: () => true },
   "@/lib/session-policy": { sessionCookieMaxAgeSeconds: () => 1_800 },

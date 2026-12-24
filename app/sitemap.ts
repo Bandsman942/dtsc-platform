@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { headers } from "next/headers";
 import { getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl } from "@/lib/domains";
 import { PUBLIC_DOCUMENTATION } from "@/lib/public-documentation";
+import { publicAbsoluteUrl, publicLanguageAlternates } from "@/lib/public-page-metadata";
+import { isTranslatedPublicPath } from "@/lib/public-urls";
 
 const publicRoutes = [
   { path: "/", priority: 1 },
@@ -40,12 +42,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const publicBaseUrl = getPublicBaseUrl() || "https://dtsc-platform.com";
   const now = new Date();
-  const staticEntries = publicRoutes.map((route) => ({
-    url: new URL(route.path, publicBaseUrl).toString(),
-    lastModified: now,
-    changeFrequency: route.path === "/" ? ("weekly" as const) : ("monthly" as const),
-    priority: route.priority,
-  }));
+  const staticEntries = publicRoutes.flatMap((route) => {
+    const entry = {
+      lastModified: now,
+      changeFrequency: route.path === "/" ? ("weekly" as const) : ("monthly" as const),
+      priority: route.priority,
+    };
+    if (!isTranslatedPublicPath(route.path)) return [{ ...entry, url: new URL(route.path, publicBaseUrl).toString() }];
+    const alternates = { languages: publicLanguageAlternates(route.path) };
+    return (["fr", "en"] as const).map((locale) => ({ ...entry, url: publicAbsoluteUrl(route.path, locale), alternates }));
+  });
 
   try {
     const publications = await prisma.publicPublication.findMany({

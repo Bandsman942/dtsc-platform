@@ -36,6 +36,10 @@ const fr = {
     title: "Data en Afrique — structurer les données pour mieux décider",
     description: "Comprendre pourquoi la data devient stratégique en Afrique et comment DTSC relie Data & BI, audit et indicateurs pour PME, santé, assurances et ONG.",
   },
+  resources: {
+    title: "Ressources DTSC — articles, guides et cas pratiques",
+    description: "Explorez les articles, guides, cas pratiques, démonstrations et réflexions DTSC sur la transformation digitale, la data, l'IA et les entreprises.",
+  },
 };
 
 const en: typeof fr = {
@@ -75,6 +79,17 @@ const en: typeof fr = {
     title: "Data in Africa — structure your data to decide better",
     description: "Understand why data is becoming strategic in Africa and how DTSC connects Data & BI, audits and indicators for SMEs, healthcare, insurance and NGOs.",
   },
+  resources: {
+    title: "DTSC resources — articles, guides and case studies",
+    description: "Explore DTSC articles, guides, case studies, demonstrations and views on digital transformation, data, AI and business.",
+  },
 };
 
 export const publicPagesMetadata = { fr, en };
+
+/** French only until the owner approves an English version (#1333). */
+export const legalPagesMetadata = {
+  terms: { title: "Conditions d'utilisation de DTSC Platform", description: "Règles d'utilisation de DTSC Platform, responsabilités et conditions de service." },
+  privacy: { title: "Politique de confidentialité de DTSC", description: "Traitement des données, droits des utilisateurs, confidentialité et principes RGPD." },
+  cookies: { title: "Politique des cookies de DTSC", description: "Cookies essentiels, stockage local, PWA, statistiques publiques et gestion des préférences." },
+};

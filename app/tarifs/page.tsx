@@ -6,6 +6,8 @@ import { getPublishedBillingCatalog, type PublishedBillingCatalog } from "@/lib/
 import { getSignInUrl } from "@/lib/domains";
 import { formatPublicNumber, formatStorage, pricingCopy } from "@/lib/public-i18n/pricing";
 import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
+import { publicPageMetadata } from "@/lib/public-page-metadata";
+import { PublicLink } from "@/components/public/public-link";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +26,7 @@ function offerWording(offer: Offer, locale: PublicLocale) {
   };
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { ...pricingCopy[await getPublicLocale()].metadata, alternates: { canonical: "/tarifs" } };
-}
+export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/tarifs", { fr: pricingCopy.fr.metadata, en: pricingCopy.en.metadata });
 
 export default async function PricingPage() {
   const [catalog, locale] = await Promise.all([getPublishedBillingCatalog(), getPublicLocale()]);
@@ -130,7 +130,7 @@ export default async function PricingPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href={getSignInUrl("/billing")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-5 py-3 font-black text-dtsc-action-text">{copy.action.subscription} <ArrowRight className="h-4 w-4" /></Link>
-          <Link href="/contact" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-black text-dtsc-blue">{copy.action.contact}</Link>
+          <PublicLink locale={locale} href="/contact" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-black text-dtsc-blue">{copy.action.contact}</PublicLink>
         </div>
       </section>
 

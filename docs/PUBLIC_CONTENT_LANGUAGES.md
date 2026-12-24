@@ -1,6 +1,22 @@
-# Langues du site public (#1338, #1343, #1333)
+# Langues du site public (#1338, #1343, #1349, #1333)
 
-Une page publique est entièrement dans une langue. Le choix vient de `getPublicLocale()` : préférence enregistrée, puis langue du navigateur.
+Une page publique est entièrement dans une langue, et son adresse décide de laquelle : `/services` en français, `/en/services` en anglais.
+
+## Adresses
+
+| Situation | Comportement |
+| --- | --- |
+| `/services`, `/en/services` | Toujours français, toujours anglais |
+| Bouton FR / EN | Même page dans l’autre langue, choix gardé dans `dtsc_locale` |
+| `/` à l’arrivée sur le site | Redirection vers `/en` si le choix enregistré, sinon le navigateur, est l’anglais |
+| Autre page française, visiteur qui préfère l’anglais | Bandeau `EnglishVersionNotice`, sans redirection |
+| `/en/ressources`, `/en/politique-cookies`… | Menus en anglais, adresse canonique française |
+| `/documentation` | Garde son paramètre `lang` |
+
+- `lib/public-urls.ts` contient toutes les règles. Une nouvelle page publique s’ajoute à sa liste et à la règle `/:page(…)` du middleware.
+- Le middleware réécrit `/en/x` vers `/x` et transmet la langue. Aucun fichier sous `app/en`, une seule règle de routage de plus (limite Vercel, #1132).
+- Un lien du site passe par `PublicLink` ou `publicHref`, jamais par une adresse écrite en dur dans un `Link`.
+- `publicPageMetadata` donne à chaque page son titre, son adresse canonique, sa version dans l’autre langue et son aperçu de partage. Aucune adresse canonique dans `app/layout.tsx` : toutes les pages en hériteraient.
 
 ## Où écrire un texte
 
@@ -32,10 +48,15 @@ La traduction est retrouvée par le texte français exact. Une offre reformulée
 
 ## Référencement
 
-La même adresse sert les deux langues. Des adresses `/en` avec `hreflang` restent à décider après la traduction des pages commerciales (#1333).
+Après une mise en ligne qui ajoute des pages, envoyer `https://dtsc-platform.com/sitemap.xml` dans Google Search Console.
 
 ## Recette
 
+- [ ] Ouvrir `/en/services` puis `/services` : anglais, puis français, quel que soit le navigateur.
+- [ ] Depuis `/en`, parcourir le menu, le pied de page et la recherche : toutes les adresses commencent par `/en`, sauf la documentation.
+- [ ] Bouton FR / EN sur Tarifs et Contact : même page dans l’autre langue. Le choix reste après un retour sur l’accueil.
+- [ ] Partager `/en/tarifs` sur WhatsApp : l’aperçu porte le titre des tarifs en anglais.
+- [ ] Connexion, tableau de bord et Console : inchangés.
 - [ ] Choisir EN, puis ouvrir les onze pages commerciales depuis le menu : aucun texte français, titres d'onglet compris.
 - [ ] Tarifs en anglais : noms et descriptions des offres en anglais, « Free », « / month », « GB », milliers avec virgule.
 - [ ] Accueil en anglais : envoyer le formulaire de contact et poser une question à l'assistant.
@@ -46,4 +67,4 @@ La même adresse sert les deux langues. Des adresses `/en` avec `hreflang` reste
 - [ ] Choisir FR : mêmes textes qu'avant, sans avis.
 - [ ] Téléphone et ordinateur, clair et sombre.
 
-Contrôles : `scripts/qa-public-english-content-1338.mjs` et `tests/e2e/issue-1338-public-english.spec.mjs`.
+Contrôles : `scripts/qa-public-english-content-1338.mjs`, `scripts/qa-public-english-urls-1349.mjs`, `tests/e2e/issue-1338-public-english.spec.mjs` et `tests/e2e/issue-1349-public-english-urls.spec.mjs`.

@@ -34,6 +34,7 @@ const appProductPaths = [
 
 const publicProductPaths = [
   "/",
+  "/en",
   "/services",
   "/solutions",
   "/secteurs",

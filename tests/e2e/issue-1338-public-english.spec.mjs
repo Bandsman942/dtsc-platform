@@ -27,6 +27,8 @@ const contentTexts = (page) => page.evaluate(() => {
   for (const node of main.querySelectorAll("[aria-label],[placeholder],[alt]")) if (own(node)) texts.push(node.getAttribute("aria-label") || "", node.getAttribute("placeholder") || "", node.getAttribute("alt") || "");
   return texts.map((text) => text.replace(/\bLA\b/, "")).filter(Boolean);
 });
+/** The English version of a page has its own address (#1349). */
+const english = (path) => base + (path === "/" ? "/en" : `/en${path}`);
 const noOverflow = (page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
 test.use({ serviceWorkers: "block" });
@@ -40,12 +42,12 @@ test.describe("English visitor", () => {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(base + entry.path, { waitUntil: "load" });
+      await page.goto(english(entry.path), { waitUntil: "load" });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(entry.en);
       await expect(page).toHaveTitle(entry.title);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(page.locator("main")).toHaveAttribute("lang", "en");
-      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", entry.path === "/" ? /^https?:\/\/[^/]+\/?$/ : new RegExp(`${entry.path}$`));
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", entry.path === "/" ? /\/en$/ : new RegExp(`/en${entry.path}$`));
       if (entry.path === "/") await expect(page.getByRole("button", { name: "Open the DTSC AI assistant" })).toBeVisible();
       expect((await contentTexts(page)).filter((text) => FRENCH.test(text))).toEqual([]);
 
@@ -64,7 +66,7 @@ test.describe("English visitor", () => {
   }
 
   test("prices and limits use English formats", async ({ page }) => {
-    await page.goto(base + "/tarifs", { waitUntil: "load" });
+    await page.goto(english("/tarifs"), { waitUntil: "load" });
     const main = page.locator("main");
     await expect(main).toContainText("Free");
     await expect(main.locator('[lang="fr"]')).toHaveCount(0);
@@ -78,9 +80,9 @@ test.describe("English visitor", () => {
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
       for (const [name, id] of [["Audit & optimization", "audit-optimisation"], ["Digital printing", "imprimerie-numerique"]]) {
-        await page.goto(base + "/", { waitUntil: "load" });
+        await page.goto(english("/"), { waitUntil: "load" });
         await page.getByRole("link", { name: new RegExp(name) }).click();
-        await expect(page).toHaveURL(new RegExp(`/services#${id}$`));
+        await expect(page).toHaveURL(new RegExp(`/en/services#${id}$`));
         await expect(page.locator(`#${id}`).getByRole("heading", { name, exact: true })).toBeInViewport();
       }
     }
@@ -89,7 +91,7 @@ test.describe("English visitor", () => {
   test("forms and assistant answer in English", async ({ page }) => {
     await page.route("**/api/public/contact", (route) => route.fulfill({ status: 503, json: {} }));
     for (const [path, message] of [["/contact", "A test message from the contact page."], ["/", "A test message."]]) {
-      await page.goto(base + path, { waitUntil: "load" });
+      await page.goto(english(path), { waitUntil: "load" });
       await page.getByPlaceholder("Full name").first().fill("Test Visitor");
       await page.getByPlaceholder("Work email").first().fill("visitor@example.test");
       await page.getByPlaceholder("Subject").fill("Question");
@@ -109,7 +111,7 @@ test.describe("English visitor", () => {
 
   test("a page without an English version says so and declares French", async ({ page }) => {
     for (const path of ["/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"]) {
-      await page.goto(base + path, { waitUntil: "load" });
+      await page.goto(english(path), { waitUntil: "load" });
       const notice = page.getByText("This page is not available in English yet. The French version is shown below.");
       await expect(notice).toBeVisible();
       await expect(notice).toHaveAttribute("lang", "en");
