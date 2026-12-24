@@ -508,5 +508,16 @@
     },
     "selectedOne": "{count} sélectionnée",
     "selectedMany": "{count} sélectionnées"
+  },
+  "listTools": {
+    "filters": "Filtres",
+    "reset": "Réinitialiser",
+    "showResult": "Afficher {count} résultat",
+    "showResults": "Afficher {count} résultats",
+    "more": "Exporter et autres actions",
+    "export": "Exporter…",
+    "exportTitle": "Exporter la liste",
+    "removeFilter": "Retirer le filtre : {label}",
+    "status": "Statut"
   }
 }

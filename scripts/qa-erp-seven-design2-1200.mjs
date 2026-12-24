@@ -11,7 +11,9 @@ function check(name, path, ...needles) {
   console.log("PASS", name);
 }
 const common = "components/enterprise/professional/erp-design2-register.tsx";
-check("Shared semantic KPI accents and visible register", common, "ErpDesign2Metric", "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", 'role="group"', "aria-pressed", "FinanceExportControls", "FinanceDateFilter");
+check("Shared semantic KPI accents and visible register", common, "ErpDesign2Metric", "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", "<FilterRail inPage", "<FilterChip", "FinanceExportControls", "FinanceDateFilter");
+// #1366: the role and the pressed state of the status filters live in the shared chips.
+check("Shared status chips keep their group and pressed state", "components/workspace/view-switch.tsx", 'role={inPage ? "group" : undefined}', "aria-pressed={removeLabel ? undefined : active}", "min-h-11");
 const models = [
   ["Suppliers", "components/enterprise/core-v2/enterprise-suppliers-workspace.tsx", "/suppliers"],
   ["Sites", "components/enterprise/professional/enterprise-sites-workspace.tsx", "/sites"],
@@ -22,7 +24,9 @@ const models = [
   ["Assets", "components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", "/assets"],
 ];
 for (const [name, path, endpoint] of models) {
-  check(name + " register", path, "ErpDesign2Metric", "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", endpoint, "onDateChange", "onStatusChange");
+  // #1366: Stock shows its three scopes of totals in a dialog, instead of a band of indicators above the list.
+  const totals = name === "Inventory" ? ["InventoryQuantityTotalsDialog", "stock.extra", "folded={{", "lowStockCount"] : ["ErpDesign2Metric"];
+  check(name + " register", path, ...totals, "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", endpoint, "onDateChange", "onStatusChange");
 }
 check("Purchase lifecycle, premium filters and printable copy", "components/enterprise/core-v2/enterprise-purchases-workspace.tsx",
   "ErpDesign2Metric", "ErpDesign2RegisterSection", "FinanceDateFilter", "FinanceExportControls", "openPrintablePurchase");

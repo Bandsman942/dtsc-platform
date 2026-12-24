@@ -86,12 +86,12 @@ export function BusinessListItem({
   );
 
   return (
-    <article
+    <div
       role="listitem"
       data-business-list-item
       className={cn("group w-full min-w-0 max-w-full overflow-x-clip py-3.5 sm:py-4", className)}
     >
-      <div className="grid w-full min-w-0 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-3">
+      <div className="grid w-full min-w-0 gap-2.5 has-[>[data-business-list-actions]>[data-action-menu]:only-child]:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-3">
         <div className="w-full min-w-0">{main}</div>
         {actions ? (
           <div data-business-list-actions className="flex w-full min-w-0 justify-end gap-2 sm:w-auto sm:shrink-0 sm:pt-0.5">
@@ -99,6 +99,6 @@ export function BusinessListItem({
           </div>
         ) : null}
       </div>
-    </article>
+    </div>
   );
 }

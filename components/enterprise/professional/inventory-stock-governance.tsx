@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Boxes, PackagePlus, Settings2, ShieldCheck, TriangleAlert } from "lucide-react";
+import { createPortal } from "react-dom";
+import { BellRing, History, PackagePlus, PackageX, Settings2, ShieldCheck, Split, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,15 @@ import { InventoryHistoricalLotDialog, type HistoricalInventoryItem } from "@/co
 import { notifyToast } from "@/lib/client-toast";
 import { customerFacingError } from "@/lib/customer-facing-language";
 import { ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import { Field } from "@/components/enterprise/core-v2/erp-v2-ui";
+import { ProfessionalError, ProfessionalLoading, ProfessionalSearch } from "@/components/enterprise/professional/professional-erp-ui";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { ContextActions } from "@/components/workspace/context-actions";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
+import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
+import { FilterChip, ViewSwitch } from "@/components/workspace/view-switch";
+import { stockMovementLabel, stockMovementSourceLabel } from "@/lib/enterprise/inventory/movement-labels";
 import { localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 
@@ -25,11 +35,11 @@ const formatCivilDate = (value: string | null, en: boolean) => value ? new Intl.
 
 /** Product master data declares stockability; this workspace owns stock
  * policy and local batch identities. No lot creation changes stock quantity. */
-export function InventoryStockGovernance({ organizationId, organizationName, locale, warehouses }: { organizationId: string; organizationName:string; locale: "fr" | "en"; warehouses: Warehouse[] }) {
+export function InventoryStockGovernance({ organizationId, organizationName, locale, warehouses, mainActionSlot }: { organizationId: string; organizationName:string; locale: "fr" | "en"; warehouses: Warehouse[]; /** The place of the main action in the header of the page. */ mainActionSlot: HTMLElement | null }) {
   const en = locale === "en";
-  const t=(key:Parameters<typeof professionalErpT>[1])=>professionalErpT(locale,key);
+  const t=(key:Parameters<typeof professionalErpT>[1],values?:Record<string,string|number>)=>professionalErpT(locale,key,values);
   const statusOptions=[{id:"",label:t("inventory.batchAllStatuses")},{id:"AVAILABLE",label:t("inventory.batchAvailable")},{id:"BLOCKED",label:t("inventory.batchBlocked")},{id:"QUARANTINED",label:t("inventory.batchQuarantined")},{id:"RECALLED",label:t("inventory.batchRecalled")}];
-  const [open, setOpen] = useState(false);
+  const [pane, setPane] = useState<"LOTS" | "RULES">("LOTS");
   const [custodyOpen,setCustodyOpen]=useState(false);
   const [initialCustodyId,setInitialCustodyId]=useState("");
   const [disposalDrilldown,setDisposalDrilldown]=useState(false);
@@ -44,10 +54,10 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
     const lotId = query.get("lotId");
     if (lotId && lotId.length <= 191) {
       setFocusedLotId(lotId);
-      setOpen(true);
     }
   }, []);
   const [items, setItems] = useState<Item[]>([]);
+  const [itemsLoading, setItemsLoading] = useState(true);
   const [canAdminister, setCanAdminister] = useState(false);
   const [canRegisterLot, setCanRegisterLot] = useState(false);
   const [itemPage, setItemPage] = useState(1);
@@ -56,10 +66,10 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
   const [lots, setLots] = useState<Lot[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  const [lotTotal, setLotTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [lotStatus,setLotStatus]=useState("");
   const [expiryFilter,setExpiryFilter]=useState("");
-  const [expiryDraft,setExpiryDraft]=useState({from:"",to:""});
   const [expiryDates,setExpiryDates]=useState({from:"",to:""});
   const [lotMetrics,setLotMetrics]=useState<{expired:number;expiring:number;undated:number;isolated:number;recalled:number;pendingDisposal:number}|null>(null);
   const [lotsLoading,setLotsLoading]=useState(false);
@@ -93,32 +103,36 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
   const [reload, setReload] = useState(0);
   const [error, setError] = useState("");
   const refresh = useCallback(() => setReload((value) => value + 1), []);
+  useEffect(() => {
+    window.addEventListener(MODULE_REFRESH_EVENT, refresh);
+    return () => window.removeEventListener(MODULE_REFRESH_EVENT, refresh);
+  }, [refresh]);
 
   // Rules and lot monitoring have independent queries.
   useEffect(() => {
-    if(!open)return;
     const controller=new AbortController();
+    setItemsLoading(true);
     void fetch(`/api/enterprise/${organizationId}/inventory?${new URLSearchParams({page:String(itemPage),pageSize:"50",search:itemSearch})}`,{signal:controller.signal,cache:"no-store"}).then(async response=>{
       const inventory=await response.json().catch(()=>null) as {items?:Item[];pagination?:{pageCount:number};message?:string;canAdminister?:boolean}|null;
       if(!response.ok||!inventory?.items)throw new Error(inventory?.message||(en?"Stock rules unavailable":"Règles de stock indisponibles"));
       if(!controller.signal.aborted){setItems(inventory.items);setCanAdminister(Boolean(inventory.canAdminister));setItemPages(inventory.pagination?.pageCount||1);setError("");}
-    }).catch(caught=>{if(!controller.signal.aborted)setError(customerFacingError(caught,locale));});
+    }).catch(caught=>{if(!controller.signal.aborted)setError(customerFacingError(caught,locale));}).finally(()=>{if(!controller.signal.aborted)setItemsLoading(false);});
     return()=>controller.abort();
-  },[open,organizationId,itemPage,itemSearch,reload,en,locale]);
+  },[organizationId,itemPage,itemSearch,reload,en,locale]);
   useEffect(()=>{
-    if(!open)return;
-    const controller=new AbortController();setLotsLoading(true);setLotsError("");setLotMetrics(null);
+    if(expiryDates.from&&expiryDates.to&&expiryDates.from>expiryDates.to)return;
+    const controller=new AbortController();setLotsLoading(true);setLotsError("");
     const query=new URLSearchParams({page:String(page),search,status:lotStatus,warehouseId:lotWarehouse,expiry:expiryFilter,expiryFrom:expiryDates.from,expiryTo:expiryDates.to});
     if (focusedLotId) query.set("lotId", focusedLotId);
     const timer=setTimeout(()=>{
       void fetch(`/api/enterprise/${organizationId}/inventory/lots?${query}`,{signal:controller.signal,cache:"no-store"}).then(async response=>{
-        const batches=await response.json().catch(()=>null) as {items?:Lot[];pagination?:{pageCount:number};message?:string;canManage?:boolean;canRecall?:boolean;currentUserId?:string;metrics?:{expired:number;expiring:number;undated:number;isolated:number;recalled:number;pendingDisposal:number}}|null;
+        const batches=await response.json().catch(()=>null) as {items?:Lot[];pagination?:{pageCount:number;total?:number};message?:string;canManage?:boolean;canRecall?:boolean;currentUserId?:string;metrics?:{expired:number;expiring:number;undated:number;isolated:number;recalled:number;pendingDisposal:number}}|null;
         if(!response.ok||!batches?.items)throw new Error(batches?.message||(en?"Batch list unavailable":"Liste des lots indisponible"));
-        if(!controller.signal.aborted){setLots(batches.items);setPages(batches.pagination?.pageCount||1);setCanRegisterLot(Boolean(batches.canManage));setCanRecall(Boolean(batches.canRecall));setCurrentUserId(batches.currentUserId||"");setLotMetrics(batches.metrics||null);}
-      }).catch(caught=>{if(!controller.signal.aborted){setLots([]);setLotsError(customerFacingError(caught,locale));}}).finally(()=>{if(!controller.signal.aborted)setLotsLoading(false);});
+        if(!controller.signal.aborted){setLots(batches.items);setPages(batches.pagination?.pageCount||1);setLotTotal(batches.pagination?.total??batches.items.length);setCanRegisterLot(Boolean(batches.canManage));setCanRecall(Boolean(batches.canRecall));setCurrentUserId(batches.currentUserId||"");setLotMetrics(batches.metrics||null);}
+      }).catch(caught=>{if(!controller.signal.aborted){setLots([]);setLotTotal(0);setLotMetrics(null);setLotsError(customerFacingError(caught,locale));}}).finally(()=>{if(!controller.signal.aborted)setLotsLoading(false);});
     },200);
     return()=>{clearTimeout(timer);controller.abort();};
-  },[open,organizationId,page,search,lotStatus,lotWarehouse,expiryFilter,expiryDates,focusedLotId,reload,en,locale]);
+  },[organizationId,page,search,lotStatus,lotWarehouse,expiryFilter,expiryDates,focusedLotId,reload,en,locale]);
 
   useEffect(() => {
     if (!lotDialog || editLot || !batchWarehouse) return;
@@ -147,6 +161,7 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
     return()=>controller.abort();
   },[traceLot,tracePage,organizationId,en,locale]);
   function openEditLot(lot:Lot){setEditLot(lot);setNextStatus(lot.status);setRecall(false);setLotDialog(true);}
+  function openIsolatedReturns(){setDisposalDrilldown(false);setCustodyOpen(true);}
   function openBatchDialog() {
     setRecall(false);setNextStatus("");
     setEditLot(null); setBatchWarehouse(""); setBatchSearch(""); setBatchPage(1); setBatchPages(1); setBatchOptions([]); setBatchItem(""); setBatchError(""); setBatchLoading(false); setLotDialog(true);
@@ -223,50 +238,69 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
     }finally{setBusy(false);}
   }
 
-  return <section data-testid="inventory-stock-governance" className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 items-start gap-2"><ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-emerald-600" /><div className="min-w-0"><h3 className="break-words text-sm font-black text-dtsc-ink">{en ? "Stock rules, batches and expiry" : "Règles de stock, lots et péremptions"}</h3><p className="text-xs text-dtsc-muted">{en ? "Logistics is the owner of stock configuration and batch history; the product catalog only defines the item." : "La logistique pilote les règles de stock et les lots ; le catalogue définit uniquement l'article."}</p></div></div><Button variant="outline" type="button" onClick={() => setOpen((value) => !value)}><Boxes className="h-4 w-4" />{open ? en ? "Collapse" : "Réduire" : en ? "Manage" : "Gérer"}</Button></div>
-    {open ? <div className="mt-4 space-y-4">
-      {error ? <p role="alert" className="rounded-lg bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-200">{error}</p> : null}
-      <div className="flex flex-wrap gap-2"><Button type="button" disabled={!canRegisterLot} onClick={openBatchDialog}><PackagePlus className="h-4 w-4" />{en ? "Register batch" : "Enregistrer un lot"}</Button><Button type="button" variant="outline" onClick={()=>{setDisposalDrilldown(false);setCustodyOpen(true);}}>{en?"Isolated returns":"Retours isolés"}</Button><p className="self-center text-xs text-dtsc-muted">{en ? "A batch has zero stock until a receipt is approved." : "Un lot n'a aucun stock avant validation d'une entrée physique."}</p></div>
-      <div><h4 className="mb-2 text-xs font-black uppercase text-dtsc-muted">{en ? "Per-item controls" : "Contrôles par article"}</h4>{!canAdminister ? <p className="mb-2 text-xs text-dtsc-muted">{en ? "Company-wide stock rules require inventory administration rights." : "Les règles de stock communes à tous les dépôts exigent le droit d’administration du stock."}</p> : null}
-        <input className="mb-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm" value={itemSearch} onChange={(event) => { setItemSearch(event.target.value); setItemPage(1); }} placeholder={en ? "Search item by name or SKU" : "Rechercher un article ou SKU"} aria-label={en ? "Search items" : "Rechercher les articles"} />
-        {lastApproval ? <p role="status" className="mb-2 rounded-xl border border-dtsc-border p-3 text-sm"><strong>{lastApproval.reference}</strong> · <a className="font-semibold text-dtsc-blue underline" href={`/enterprise-modules/VALIDATIONS?approval=${encodeURIComponent(lastApproval.id)}`}>{en ? "Open approval" : "Ouvrir la validation"}</a></p> : null}
-        <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-3">{items.map((item) => <div key={item.id} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-3"><span className="min-w-0 break-words text-xs font-bold text-dtsc-ink">{item.catalogItem.code} · {item.catalogItem.name}</span>{item.sectorManaged?<p className="text-xs text-dtsc-muted">{en?"Managed in the dedicated sector module.":"Géré dans le module sectoriel dédié."}</p>:null}<div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!canAdminister || item.sectorManaged} onClick={() => setEditPolicy(item)}><Settings2 className="h-4 w-4" />{en ? "Rules" : "Règles"}</Button>{canAdminister && !item.sectorManaged && item.balances?.some((balance) => !balance.stockLotId && Number(balance.quantityOnHand) > 0) ? <Button variant="outline" size="sm" onClick={() => setHistoricalItem(item)}>{en ? "Allocate historical stock" : "Répartir le stock historique"}</Button> : null}</div></div>)}</div>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted"><span>{en ? "Items page" : "Articles · page"} {itemPage}/{itemPages}</span><div className="flex gap-2"><Button variant="outline" disabled={itemPage <= 1} onClick={() => setItemPage((value) => value - 1)}>{en ? "Previous" : "Précédent"}</Button><Button variant="outline" disabled={itemPage >= itemPages} onClick={() => setItemPage((value) => value + 1)}>{en ? "Next" : "Suivant"}</Button></div></div>
-      </div>
-      <div><h4 className="mb-2 text-xs font-black uppercase text-dtsc-muted">{en ? "Traceable batches by warehouse" : "Lots traçables par dépôt"}</h4>
-        <input className="mb-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={en ? "Search item or batch number" : "Rechercher un article ou un numéro de lot"} aria-label={en ? "Search batches" : "Rechercher des lots"} />
-        <p className="mb-2 text-xs text-dtsc-muted">{t("inventory.batchMetricScope")}</p>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-3">
-          {([{key:"EXPIRED",label:en?"Expired":"Périmés",value:lotMetrics?.expired,tone:"text-red-700 dark:text-red-200"},{key:"EXPIRING",label:en?"Expires ≤ 30 days":"Échéance ≤ 30 jours",value:lotMetrics?.expiring,tone:"text-amber-700 dark:text-amber-200"},{key:"UNDATED",label:en?"Missing expiry":"Date manquante",value:lotMetrics?.undated,tone:"text-orange-700 dark:text-orange-200"},{key:"ISOLATED",label:en?"Isolated":"Isolés",value:lotMetrics?.isolated,tone:"text-violet-700 dark:text-violet-200"},{key:"RECALLED",label:en?"Recalled":"Rappelés",value:lotMetrics?.recalled,tone:"text-red-700 dark:text-red-200"}]).map(metric=><button type="button" key={metric.key} aria-pressed={expiryFilter===metric.key} className={`min-w-0 rounded-xl border p-3 text-left transition-colors ${expiryFilter===metric.key?"border-dtsc-blue bg-dtsc-blue/5":"border-dtsc-border bg-dtsc-page"}`} onClick={()=>{setExpiryFilter(value=>value===metric.key?"":metric.key);setLotStatus("");setPage(1);}}><span className={"block text-lg font-bold "+metric.tone}>{metric.value??"—"}</span><span className="block break-words text-xs text-dtsc-muted">{metric.label}</span></button>)}
-          <button type="button" className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-left" onClick={()=>{setDisposalDrilldown(true);setCustodyOpen(true);}}><span className="block text-lg font-bold text-amber-700 dark:text-amber-200">{lotMetrics?.pendingDisposal??"—"}</span><span className="block break-words text-xs text-dtsc-muted">{en?"Disposal to attest (warehouse)":"Destructions à attester (dépôt)"}</span></button>
-        </div>
-        {expiryFilter?<Button type="button" variant="outline" size="sm" onClick={()=>{setExpiryFilter("");setPage(1);}}>{en?"Clear alert filter":"Effacer le filtre d’alerte"}</Button>:null}
-        {focusedLotId ? <Button type="button" variant="outline" size="sm" onClick={() => { setFocusedLotId(""); setPage(1); }}>{en ? "Show all batches" : "Voir tous les lots"}</Button> : null}
-        {lotsError?<p role="alert" className="mb-2 text-xs text-red-700 dark:text-red-200">{lotsError}</p>:null}
-        <div className="mb-3 grid min-w-0 max-w-full gap-2 grid-cols-[minmax(0,1fr)]">
-          <label className="grid gap-1 text-xs font-semibold">{en?"Warehouse":"Dépôt"}<select value={lotWarehouse} onChange={event=>{setLotWarehouse(event.target.value);setPage(1);}} className="min-h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en?"All authorized warehouses":"Tous les dépôts autorisés"}</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></label>
-          <form className="min-w-0 rounded-xl border border-dtsc-border p-3 space-y-2" aria-label={t("inventory.batchExpiryDateFilter")} onSubmit={event=>{
-            event.preventDefault();
-            if(expiryDraft.from&&expiryDraft.to&&expiryDraft.from>expiryDraft.to)return;
-            setExpiryDates({...expiryDraft});setPage(1);
-          }}>
-            <p className="text-xs font-semibold text-dtsc-ink">{t("inventory.batchExpiryDateFilter")}</p>
-            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
-              <label className="grid min-w-0 gap-1 text-xs font-semibold">{t("inventory.batchExpiryFrom")}<Input type="date" className="min-w-0 w-full" value={expiryDraft.from} max={expiryDraft.to||undefined} onChange={event=>setExpiryDraft(value=>({...value,from:event.target.value}))}/></label>
-              <label className="grid min-w-0 gap-1 text-xs font-semibold">{t("inventory.batchExpiryTo")}<Input type="date" className="min-w-0 w-full" value={expiryDraft.to} min={expiryDraft.from||undefined} onChange={event=>setExpiryDraft(value=>({...value,to:event.target.value}))}/></label>
-            </div>
-            <p className="text-xs text-dtsc-muted">{t("inventory.batchExpiryHelp")}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" type="submit" disabled={Boolean(expiryDraft.from&&expiryDraft.to&&expiryDraft.from>expiryDraft.to)}>{t("inventory.batchExpiryApply")}</Button>
-              <Button size="sm" type="button" variant="outline" onClick={()=>{setExpiryDraft({from:"",to:""});setExpiryDates({from:"",to:""});setPage(1);}}>{t("inventory.batchExpiryClear")}</Button>
-            </div>
-            {expiryDates.from||expiryDates.to?<p role="status" className="break-words text-xs font-semibold text-dtsc-blue">{t("inventory.batchExpiryActive")} · {expiryDates.from||"…"} → {expiryDates.to||"…"}</p>:null}
-          </form>
+  const lotState=(lot:Lot):{label:string;tone:StatusBadgeTone}=>{
+    if(lot.effectiveRecalled||lot.recallReference)return{label:t("inventory.batchRecalled"),tone:"danger"};
+    if(lot.expired)return{label:t("inventory.batchExpired"),tone:"danger"};
+    if(lot.expiresSoon&&lot.status==="AVAILABLE")return{label:t("inventory.batchExpiring"),tone:"warning"};
+    if(lot.status==="AVAILABLE")return{label:t("inventory.batchAvailable"),tone:"success"};
+    return{label:t(lot.status==="QUARANTINED"?"inventory.batchQuarantined":"inventory.batchBlocked"),tone:"warning"};
+  };
+  const lotQuantity=(value:string,lot:Lot)=>`${localizeInventoryQuantity(value,en?"en-GB":"fr-FR")} ${lot.stockUnit?.symbol||lot.stockUnit?.code||""}`.trim();
+  // An alert without any batch stays out of the way, unless it is the applied filter.
+  const alerts=([["EXPIRED","inventory.batchExpired",lotMetrics?.expired],["EXPIRING","inventory.batchExpiringSoon",lotMetrics?.expiring],["UNDATED","inventory.batchUndated",lotMetrics?.undated],["ISOLATED","inventory.batchIsolated",lotMetrics?.isolated],["RECALLED","inventory.batchRecalled",lotMetrics?.recalled]] as const)
+    .filter(([key,,value])=>Boolean(value)||expiryFilter===key);
+  const invertedDates=Boolean(expiryDates.from&&expiryDates.to&&expiryDates.from>expiryDates.to);
+  const resetLotFilters=()=>{setLotWarehouse("");setLotStatus("");setExpiryFilter("");setExpiryDates({from:"",to:""});setPage(1);};
+  const lotWarehouseLabel=warehouses.find(warehouse=>warehouse.id===lotWarehouse)?.name||t("inventory.selectedWarehouse");
+  const applied=[
+    ...(lotWarehouse?[{key:"warehouse",label:lotWarehouseLabel,onRemove:()=>{setLotWarehouse("");setPage(1);}}]:[]),
+    ...(lotStatus?[{key:"status",label:statusOptions.find(option=>option.id===lotStatus)?.label||lotStatus,onRemove:()=>{setLotStatus("");setPage(1);}}]:[]),
+    ...(expiryDates.from||expiryDates.to?[{key:"expiry",label:`${t("inventory.batchExpiryActive")} · ${expiryDates.from?formatCivilDate(expiryDates.from,en):"…"} → ${expiryDates.to?formatCivilDate(expiryDates.to,en):"…"}`,onRemove:()=>{setExpiryDates({from:"",to:""});setPage(1);}}]:[]),
+  ];
+  const pager=(label:string,current:number,total:number,onChange:(page:number)=>void)=>total>1?<nav aria-label={label} className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 text-meta text-dtsc-muted"><span>{t("common.page",{current,total})}</span><span className="flex gap-2"><Button type="button" variant="outline" disabled={current<=1} onClick={()=>onChange(current-1)}>{t("common.previous")}</Button><Button type="button" variant="outline" disabled={current>=total} onClick={()=>onChange(current+1)}>{t("common.next")}</Button></span></nav>:null;
+  const warehouseSelect=<select data-testid="inventory-lot-warehouse" value={lotWarehouse} onChange={event=>{setLotWarehouse(event.target.value);setPage(1);}} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink md:text-sm"><option value="">{t("inventory.allWarehouses")}</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select>;
+
+  return <section data-testid="inventory-stock-governance" className="min-w-0 space-y-3">
+    <h2 className="sr-only">{en ? "Stock rules, batches and expiry" : "Règles de stock, lots et péremptions"}</h2>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <ViewSwitch label={t("inventory.batchPanes")} items={[{label:t("inventory.batchPane"),active:pane==="LOTS",onSelect:()=>setPane("LOTS")},{label:t("inventory.rulesPane"),active:pane==="RULES",onSelect:()=>setPane("RULES")}]} />
+      {pane==="LOTS"?<Button type="button" variant="outline" className="max-sm:hidden" onClick={openIsolatedReturns}><PackageX aria-hidden="true" />{en?"Isolated returns":"Retours isolés"}</Button>:null}
+    </div>
+    {mainActionSlot?createPortal(<Button type="button" className="min-w-11" disabled={!canRegisterLot} onClick={openBatchDialog}><PackagePlus aria-hidden="true" /><span className="max-[374px]:sr-only">{en ? "Register batch" : "Enregistrer un lot"}</span></Button>,mainActionSlot):null}
+    {lastApproval ? <p role="status" className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-body text-dtsc-ink"><strong className="font-semibold">{lastApproval.reference}</strong> · <a className="font-semibold text-dtsc-blue underline" href={`/enterprise-modules/VALIDATIONS?approval=${encodeURIComponent(lastApproval.id)}`}>{en ? "Open approval" : "Ouvrir la validation"}</a></p> : null}
+    {pane==="LOTS"?<>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(16rem,1fr)_minmax(0,auto)]">
+        <ProfessionalSearch value={search} onChange={value=>{setSearch(value);setPage(1);}} label={en ? "Search batches" : "Rechercher des lots"} placeholder={en ? "Item or batch number…" : "Article ou numéro de lot…"} />
           <ErpDesign2RegisterTools locale={locale} title={t("inventory.batchRegister")} organizationName={organizationName}
             endpoint={`/api/enterprise/${organizationId}/inventory/lots`}
             filters={{search,warehouseId:lotWarehouse,status:lotStatus,expiry:expiryFilter,expiryFrom:expiryDates.from,expiryTo:expiryDates.to}}
+            reportFilters={[
+              ...(search.trim()?[{label:t("inventory.reportSearch"),value:search.trim()}]:[]),
+              {label:t("inventory.reportWarehouse"),value:lotWarehouse?lotWarehouseLabel:t("inventory.allWarehouses")},
+              ...(lotStatus?[{label:t("inventory.reportStatus"),value:statusOptions.find(option=>option.id===lotStatus)?.label||lotStatus}]:[]),
+              ...alerts.filter(([key])=>key===expiryFilter).map(([,label])=>({label:en?"Alert":"Alerte",value:t(label)})),
+              ...(expiryDates.from||expiryDates.to?[{label:t("inventory.batchExpiryDateFilter"),value:`${expiryDates.from||"…"} → ${expiryDates.to||"…"}`}]:[]),
+            ]}
             status={lotStatus} statuses={statusOptions} onStatusChange={value=>{setLotStatus(value);setPage(1);}}
+            folded={{applied,onReset:resetLotFilters,resultCount:lotTotal,
+              menu:[{key:"isolated",label:en?"Isolated returns":"Retours isolés",icon:PackageX,onSelect:openIsolatedReturns}],
+              quick:<>
+                {focusedLotId?<FilterChip removeLabel={en?"Show all batches":"Voir tous les lots"} onSelect={()=>{setFocusedLotId("");setPage(1);}}>{en?"Selected batch":"Lot sélectionné"}</FilterChip>:null}
+                {alerts.map(([key,label,value])=><FilterChip key={key} active={expiryFilter===key} onSelect={()=>{setExpiryFilter(current=>current===key?"":key);setLotStatus("");setPage(1);}}>{t(label)} · {value??0}</FilterChip>)}
+                {lotMetrics?.pendingDisposal?<FilterChip onSelect={()=>{setDisposalDrilldown(true);setCustodyOpen(true);}}>{t("inventory.batchDisposal")} · {lotMetrics.pendingDisposal}</FilterChip>:null}
+              </>,
+              filters:<>
+                <Field label={t("inventory.reportWarehouse")}>{warehouseSelect}</Field>
+                <fieldset className="min-w-0"><legend className="mb-2 text-heading text-dtsc-ink">{t("inventory.batchExpiryDateFilter")}</legend>
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+                    <Field label={t("inventory.batchExpiryFrom")}><Input type="date" className="min-w-0 w-full" value={expiryDates.from} aria-invalid={invertedDates||undefined} onChange={event=>{setExpiryDates(value=>({...value,from:event.target.value}));setPage(1);}}/></Field>
+                    <Field label={t("inventory.batchExpiryTo")}><Input type="date" className="min-w-0 w-full" value={expiryDates.to} aria-invalid={invertedDates||undefined} onChange={event=>{setExpiryDates(value=>({...value,to:event.target.value}));setPage(1);}}/></Field>
+                  </div>
+                  {invertedDates?<p role="alert" className="mt-2 text-meta font-medium text-dtsc-danger">{t("inventory.batchDateOrder")}</p>:null}
+                  <p className="mt-2 text-meta text-dtsc-muted">{t("inventory.batchExpiryHelp")}</p>
+                </fieldset>
+                <p className="text-meta text-dtsc-muted">{t("inventory.batchMetricScope")}</p>
+              </>}}
             columns={[
               {key:"lot",labelFr:"Lot",labelEn:"Batch",get:row=>String(row.lotNumber||"")},
               {key:"code",labelFr:"Code article",labelEn:"Item code",get:row=>String((row.inventoryItem as Lot["inventoryItem"]|undefined)?.catalogItem.code||"")},
@@ -284,58 +318,75 @@ export function InventoryStockGovernance({ organizationId, organizationName, loc
               {key:"recall",labelFr:"Référence rappel",labelEn:"Recall reference",get:row=>String(row.recallReference||"")},
               {key:"reason",labelFr:"Motif qualité",labelEn:"Quality reason",get:row=>String(row.qualityReason||"")},
             ]} />
-        </div>
-        <div className="grid gap-2" aria-busy={lotsLoading}>{lotsLoading?<p role="status" className="text-xs text-dtsc-muted">{en?"Loading batches…":"Chargement des lots…"}</p>:lots.length?lots.map(lot=><article key={lot.id} className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-3">
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-black text-dtsc-ink">{lot.inventoryItem.catalogItem.name} · {lot.lotNumber}</p><p className="text-xs text-dtsc-muted">{lot.warehouse?.name||warehouses.find(warehouse=>warehouse.id===lot.warehouseId)?.name||"—"} · {en?"Expires":"Péremption"} {formatCivilDate(lot.expiryDate,en)}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${lot.effectiveRecalled||lot.recallReference||lot.expired?"bg-red-500/15 text-red-700 dark:text-red-200":lot.expiresSoon&&lot.status==="AVAILABLE"?"bg-amber-500/15 text-amber-800 dark:text-amber-200":lot.status==="AVAILABLE"?"bg-emerald-500/15 text-emerald-700 dark:text-emerald-300":"bg-amber-500/15 text-amber-800 dark:text-amber-200"}`}>{lot.effectiveRecalled||lot.recallReference?(en?"Recalled":"Rappelé"):lot.expired?(en?"Expired":"Périmé"):lot.expiresSoon&&lot.status==="AVAILABLE"?(en?"Expires soon":"Péremption proche"):lot.status==="AVAILABLE"?(en?"Available":"Disponible"):lot.status==="QUARANTINED"?(en?"Quarantined":"En quarantaine"):(en?"Blocked":"Bloqué")}</span></div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs"><span>{en?"Physical stock":"Stock physique"} <strong>{localizeInventoryQuantity(lot.quantityOnHand,en?"en-GB":"fr-FR")} {lot.stockUnit?.symbol||lot.stockUnit?.code}</strong></span><span>{en?"Balance reservation":"Réservé au solde"} <strong>{localizeInventoryQuantity(lot.quantityReserved,en?"en-GB":"fr-FR")} {lot.stockUnit?.symbol||lot.stockUnit?.code}</strong></span></div>
-          {lot.inheritedRecall?<p className="rounded-lg bg-red-500/10 p-2 text-xs font-semibold text-red-700 dark:text-red-200">{en?"Blocked by a batch-family recall. The local record is not proof of availability.":"Bloqué par un rappel de famille de lots. Le statut local ne garantit pas la disponibilité."}</p>:null}
-          {lot.quantityPrecisionMismatch?<p className="text-xs font-semibold text-amber-700 dark:text-amber-200">{en?"Historical quantity kept at its exact precision. Check the stock unit.":"Quantité historique conservée sans arrondi. Vérifiez la précision de l’unité."}</p>:null}
-          {lot.recallReference?<p className="break-words font-semibold text-xs text-red-700 dark:text-red-200">{lot.recallReference}</p>:null}
-          {lot.qualityReason?<p className="break-words text-xs text-dtsc-muted">{lot.qualityReason}</p>:null}
-          {lot.sectorManaged?<p className="text-xs text-dtsc-muted">{en?"Read-only projection. Use the dedicated sector register.":"Projection en lecture seule. Utilisez le registre sectoriel dédié."}</p>:null}
-          <div data-responsive-actions className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={!canRegisterLot||Boolean(lot.effectiveRecalled||lot.recallReference)||Boolean(lot.sectorManaged)} onClick={()=>openEditLot(lot)}>{en?"Quality / edit":"Qualité / modifier"}</Button><Button type="button" variant="outline" size="sm" onClick={()=>{setTraceLot(lot);setTracePage(1);setTraceItems([]);}}>{en?"Trace movements":"Tracer les mouvements"}</Button>{lot.recallReference&&canRecall&&!lot.sectorManaged?<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void retryRecallAlerts(lot)}>{en?"Retry recall alerts":"Relancer les alertes"}</Button>:null}</div>
-        </article>):<p className="text-xs text-dtsc-muted">{en?"No batch for these filters.":"Aucun lot pour ces filtres."}</p>}</div>
-        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted"><span>{en ? "Page" : "Page"} {page}/{pages}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>{en ? "Previous" : "Précédent"}</Button><Button variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>{en ? "Next" : "Suivant"}</Button></div></div>
       </div>
-    </div> : null}
+      <div aria-busy={lotsLoading}>{lotsError?<ProfessionalError message={lotsError} notify={false} />:lotsLoading&&!lots.length?<ProfessionalLoading />:lots.length?<BusinessList ariaLabel={t("inventory.batchRegister")}>{lots.map(lot=>{const state=lotState(lot);const name=lot.inventoryItem.catalogItem.name;return <BusinessListItem key={lot.id} title={`${name} · ${lot.lotNumber}`}
+        status={<span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end"><span className="min-w-0 break-words text-body font-semibold tabular-nums text-dtsc-ink">{lotQuantity(lot.quantityOnHand,lot)}</span><StatusBadge tone={state.tone}>{state.label}</StatusBadge></span>}
+        meta={<>
+          <span className="block">{lot.warehouse?.name||warehouses.find(warehouse=>warehouse.id===lot.warehouseId)?.name||"—"} · {en?"Expires":"Péremption"} {formatCivilDate(lot.expiryDate,en)} · {en?"Balance reservation":"Réservé au solde"} {lotQuantity(lot.quantityReserved,lot)}</span>
+          {lot.inheritedRecall?<span className="mt-1 block font-semibold text-dtsc-danger">{en?"Blocked by a batch-family recall. The local record is not proof of availability.":"Bloqué par un rappel de famille de lots. Le statut local ne garantit pas la disponibilité."}</span>:null}
+          {lot.quantityPrecisionMismatch?<span className="mt-1 block font-semibold text-dtsc-warning">{en?"Historical quantity kept at its exact precision. Check the stock unit.":"Quantité historique conservée sans arrondi. Vérifiez la précision de l’unité."}</span>:null}
+          {lot.recallReference?<span className="mt-1 block font-semibold text-dtsc-danger">{lot.recallReference}</span>:null}
+          {lot.qualityReason?<span className="mt-1 block">{lot.qualityReason}</span>:null}
+          {lot.sectorManaged?<span className="mt-1 block">{en?"Read-only projection. Use the dedicated sector register.":"Projection en lecture seule. Utilisez le registre sectoriel dédié."}</span>:null}
+        </>}
+        onOpen={()=>{setTraceLot(lot);setTracePage(1);setTraceItems([]);}} openLabel={t("inventory.batchOpenTrace",{name,number:lot.lotNumber})}
+        actions={<ContextActions label={t("inventory.batchActions",{number:lot.lotNumber})} actions={[
+          {id:"trace",label:en?"Trace movements":"Tracer les mouvements",icon:History,onSelect:()=>{setTraceLot(lot);setTracePage(1);setTraceItems([]);}},
+          {id:"quality",label:en?"Quality / edit":"Qualité / modifier",icon:ShieldCheck,disabled:!canRegisterLot||Boolean(lot.effectiveRecalled||lot.recallReference)||Boolean(lot.sectorManaged),onSelect:()=>openEditLot(lot)},
+          ...(lot.recallReference&&canRecall&&!lot.sectorManaged?[{id:"alerts",label:en?"Retry recall alerts":"Relancer les alertes",icon:BellRing,disabled:busy,onSelect:()=>void retryRecallAlerts(lot)}]:[]),
+        ]} />} />;})}</BusinessList>:<EmptyState compact title={en?"No batch for these filters.":"Aucun lot pour ces filtres."} description={en ? "A batch has zero stock until a receipt is approved." : "Un lot n'a aucun stock avant validation d'une entrée physique."} />}</div>
+      {pager(t("inventory.batchRegister"),page,pages,setPage)}
+    </>:<>
+      <ProfessionalSearch value={itemSearch} onChange={value=>{setItemSearch(value);setItemPage(1);}} label={en ? "Search items" : "Rechercher les articles"} placeholder={en ? "Item name or SKU…" : "Article ou SKU…"} />
+      {!canAdminister&&!itemsLoading ? <p className="text-meta text-dtsc-muted">{en ? "Company-wide stock rules require inventory administration rights." : "Les règles de stock communes à tous les dépôts exigent le droit d’administration du stock."}</p> : null}
+      {error ? <ProfessionalError message={error} notify={false} /> : itemsLoading&&!items.length ? <ProfessionalLoading /> : items.length ? <BusinessList ariaLabel={t("inventory.rulesPane")}>{items.map((item) => {
+        const editable = canAdminister && !item.sectorManaged;
+        const rules = [item.minimumQuantity != null ? t("inventory.ruleMinimum", { value: localizeInventoryQuantity(String(item.minimumQuantity), en ? "en-GB" : "fr-FR") }) : "", item.reorderQuantity != null ? t("inventory.ruleReorder", { value: localizeInventoryQuantity(String(item.reorderQuantity), en ? "en-GB" : "fr-FR") }) : "", item.lotTracking ? t("inventory.ruleLots") : "", item.expiryTracking ? t("inventory.ruleExpiry") : ""].filter(Boolean).join(" · ");
+        const allocatable = editable && item.balances?.some((balance) => !balance.stockLotId && Number(balance.quantityOnHand) > 0);
+        return <BusinessListItem key={item.id} title={item.catalogItem.name} meta={`${item.catalogItem.code} · ${rules || t("inventory.ruleNone")}`} description={item.sectorManaged?(en?"Managed in the dedicated sector module.":"Géré dans le module sectoriel dédié."):undefined}
+          onOpen={editable?()=>setEditPolicy(item):undefined} openLabel={t("inventory.ruleEdit",{name:item.catalogItem.name})}
+          actions={editable?<ContextActions label={t("inventory.ruleActions",{name:item.catalogItem.name})} actions={[{id:"rules",label:en ? "Rules" : "Règles",icon:Settings2,onSelect:()=>setEditPolicy(item)},...(allocatable?[{id:"allocate",label:en ? "Allocate historical stock" : "Répartir le stock historique",icon:Split,onSelect:()=>setHistoricalItem(item)}]:[])]} />:undefined} />;
+      })}</BusinessList> : <EmptyState compact title={t("inventory.noMatch")} description={t("inventory.noMatchDescription")} />}
+      {pager(t("inventory.rulesPane"),itemPage,itemPages,setItemPage)}
+    </>}
     {custodyOpen?<InventoryReturnCustodyDialog organizationId={organizationId} locale={locale} warehouses={warehouses} initialCustodyId={initialCustodyId} initialWarehouse={disposalDrilldown?lotWarehouse:""} initialStatus={disposalDrilldown?"DISPOSAL_PENDING":""} onClose={()=>{setCustodyOpen(false);setInitialCustodyId("");setDisposalDrilldown(false);refresh();}} />:null}
     {historicalItem ? <InventoryHistoricalLotDialog key={historicalItem.id} organizationId={organizationId} locale={locale} item={historicalItem} onClose={() => setHistoricalItem(null)} onSubmitted={(result) => { setLastApproval(result); setHistoricalItem(null); refresh(); }} /> : null}
     <Dialog open={Boolean(editPolicy)} onClose={() => { if (!busy) setEditPolicy(null); }} title={en ? "Stock rules" : "Règles de stock"} presentation="editor"><form key={editPolicy?.id || "none"} onSubmit={savePolicy} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-2">
-      <p className="text-xs text-dtsc-muted">{editPolicy?.catalogItem.name}</p>
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Low-stock threshold (physical units)" : "Seuil d’alerte du stock physique"}<Input name="minimumQuantity" type="number" min="0" step="0.001" defaultValue={editPolicy?.minimumQuantity?.toString() || ""} /></label>
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Reorder quantity" : "Quantité de réapprovisionnement"}<Input name="reorderQuantity" type="number" min="0" step="0.001" defaultValue={editPolicy?.reorderQuantity?.toString() || ""} /></label>
+      <p className="text-meta text-dtsc-muted">{editPolicy?.catalogItem.name}</p>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Low-stock threshold (physical units)" : "Seuil d’alerte du stock physique"}<Input name="minimumQuantity" type="number" min="0" step="0.001" defaultValue={editPolicy?.minimumQuantity?.toString() || ""} /></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Reorder quantity" : "Quantité de réapprovisionnement"}<Input name="reorderQuantity" type="number" min="0" step="0.001" defaultValue={editPolicy?.reorderQuantity?.toString() || ""} /></label>
       <label className="flex min-h-11 items-center gap-2 text-sm text-dtsc-ink"><input name="lotTracking" type="checkbox" defaultChecked={editPolicy?.lotTracking} />{en ? "Require batch tracking for stock movements" : "Suivre les lots sur les mouvements"}</label>
       <label className="flex min-h-11 items-center gap-2 text-sm text-dtsc-ink"><input name="expiryTracking" type="checkbox" defaultChecked={editPolicy?.expiryTracking} />{en ? "Require expiry dates for batches" : "Exiger la date de péremption par lot"}</label>
-      <p className="flex gap-2 text-xs text-amber-800 dark:text-amber-200"><TriangleAlert className="h-4 w-4 shrink-0" />{en ? "Traceability cannot be turned off while active batches exist." : "La traçabilité ne peut être désactivée si des lots actifs existent."}</p>
+      <p className="flex gap-2 text-meta text-dtsc-warning"><TriangleAlert className="h-4 w-4 shrink-0" />{en ? "Traceability cannot be turned off while active batches exist." : "La traçabilité ne peut être désactivée si des lots actifs existent."}</p>
       <div className="flex min-w-0 flex-wrap justify-end gap-2"><Button variant="outline" type="button" disabled={busy} onClick={() => setEditPolicy(null)}>{en ? "Cancel" : "Annuler"}</Button><Button type="submit" disabled={busy}>{busy ? en ? "Saving…" : "Enregistrement…" : en ? "Save rules" : "Enregistrer les règles"}</Button></div>
     </form></Dialog>
     <Dialog open={lotDialog} onClose={() => { if (!busy) { setLotDialog(false); setEditLot(null); } }} title={editLot ? en ? "Update batch metadata" : "Modifier le lot" : en ? "Register a batch" : "Enregistrer un lot"} description={en ? "Batch identification and expiry are managed here. Quantity is recorded only by an approved stock operation." : "Identification et péremption du lot. La quantité se saisit exclusivement par une opération de stock approuvée."} presentation="editor"><form key={editLot?.id || "new"} onSubmit={saveLot} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 p-2">
       {editLot ? <p className="text-sm font-semibold text-dtsc-ink">{editLot.inventoryItem.catalogItem.code} · {editLot.inventoryItem.catalogItem.name}</p> : null}
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Warehouse" : "Dépôt"} *<select name="warehouseId" required disabled={Boolean(editLot)} value={editLot?.warehouseId || batchWarehouse} onChange={(event) => { setBatchWarehouse(event.target.value); setBatchSearch(""); setBatchPage(1); setBatchItem(""); setBatchOptions([]); setBatchError(""); setBatchLoading(Boolean(event.target.value)); }} className="min-h-11 min-w-0 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en ? "Choose" : "Choisir"}</option>{warehouses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Warehouse" : "Dépôt"} *<select name="warehouseId" required disabled={Boolean(editLot)} value={editLot?.warehouseId || batchWarehouse} onChange={(event) => { setBatchWarehouse(event.target.value); setBatchSearch(""); setBatchPage(1); setBatchItem(""); setBatchOptions([]); setBatchError(""); setBatchLoading(Boolean(event.target.value)); }} className="min-h-11 min-w-0 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en ? "Choose" : "Choisir"}</option>{warehouses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
       {!editLot ? <div className="grid gap-2">
-        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Search tracked items" : "Rechercher un article suivi"}<Input value={batchSearch} disabled={!batchWarehouse} onChange={(event) => { setBatchSearch(event.target.value); setBatchPage(1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }} placeholder={en ? "Name, code or SKU" : "Nom, code ou SKU"} /></label>
-        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Tracked item" : "Article suivi"} *<select name="inventoryItemId" required disabled={!batchWarehouse || batchLoading || Boolean(batchError)} value={batchItem} onChange={(event) => setBatchItem(event.target.value)} className="min-h-11 min-w-0 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en ? "Choose" : "Choisir"}</option>{batchOptions.map((item) => <option key={item.id} value={item.id}>{item.catalogItem.code} · {item.catalogItem.name}</option>)}</select></label>
-        {batchLoading ? <p role="status" className="text-xs text-dtsc-muted">{en ? "Loading items…" : "Chargement des articles…"}</p> : batchError ? <p role="alert" className="text-xs text-red-700 dark:text-red-300">{batchError}</p> : !batchWarehouse ? <p className="text-xs text-dtsc-muted">{en ? "Choose the warehouse first." : "Choisissez d’abord le dépôt."}</p> : !batchOptions.length ? <p className="text-xs text-dtsc-muted">{en ? "No eligible item. Clear the search or enable batch tracking in stock rules. Sector-managed batches use their dedicated register." : "Aucun article éligible. Effacez la recherche ou activez le suivi des lots dans les règles de stock. Les lots sectoriels relèvent de leur registre dédié."}</p> : null}
-        {batchPages > 1 ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-dtsc-muted"><span>{batchPage}/{batchPages}</span><div className="flex gap-2"><Button variant="outline" type="button" disabled={batchLoading || batchPage <= 1} onClick={() => { setBatchPage((v) => v - 1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }}>{en ? "Previous" : "Précédent"}</Button><Button variant="outline" type="button" disabled={batchLoading || batchPage >= batchPages} onClick={() => { setBatchPage((v) => v + 1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }}>{en ? "Next" : "Suivant"}</Button></div></div> : null}
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Search tracked items" : "Rechercher un article suivi"}<Input value={batchSearch} disabled={!batchWarehouse} onChange={(event) => { setBatchSearch(event.target.value); setBatchPage(1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }} placeholder={en ? "Name, code or SKU" : "Nom, code ou SKU"} /></label>
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Tracked item" : "Article suivi"} *<select name="inventoryItemId" required disabled={!batchWarehouse || batchLoading || Boolean(batchError)} value={batchItem} onChange={(event) => setBatchItem(event.target.value)} className="min-h-11 min-w-0 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm"><option value="">{en ? "Choose" : "Choisir"}</option>{batchOptions.map((item) => <option key={item.id} value={item.id}>{item.catalogItem.code} · {item.catalogItem.name}</option>)}</select></label>
+        {batchLoading ? <p role="status" className="text-meta text-dtsc-muted">{en ? "Loading items…" : "Chargement des articles…"}</p> : batchError ? <p role="alert" className="text-meta text-dtsc-danger">{batchError}</p> : !batchWarehouse ? <p className="text-meta text-dtsc-muted">{en ? "Choose the warehouse first." : "Choisissez d’abord le dépôt."}</p> : !batchOptions.length ? <p className="text-meta text-dtsc-muted">{en ? "No eligible item. Clear the search or enable batch tracking in stock rules. Sector-managed batches use their dedicated register." : "Aucun article éligible. Effacez la recherche ou activez le suivi des lots dans les règles de stock. Les lots sectoriels relèvent de leur registre dédié."}</p> : null}
+        {batchPages > 1 ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-meta text-dtsc-muted"><span>{batchPage}/{batchPages}</span><div className="flex gap-2"><Button variant="outline" type="button" disabled={batchLoading || batchPage <= 1} onClick={() => { setBatchPage((v) => v - 1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }}>{en ? "Previous" : "Précédent"}</Button><Button variant="outline" type="button" disabled={batchLoading || batchPage >= batchPages} onClick={() => { setBatchPage((v) => v + 1); setBatchItem(""); setBatchOptions([]); setBatchLoading(true); }}>{en ? "Next" : "Suivant"}</Button></div></div> : null}
       </div> : null}
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Batch number" : "Numéro de lot"} *<Input required name="lotNumber" maxLength={120} disabled={Boolean(editLot)} defaultValue={editLot?.lotNumber || ""} /></label>
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Manufactured on" : "Date de fabrication"}<Input className="min-w-0 w-full max-w-full" name="productionDate" type="date" defaultValue={dateInput(editLot?.productionDate || null)} /></label>
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Expiry date (required for expiry-tracked items)" : "Date de péremption (obligatoire si suivi activé)"}<Input className="min-w-0 w-full max-w-full" name="expiryDate" type="date" required={!editLot && Boolean(batchOptions.find((item) => item.id === batchItem)?.expiryTracking)} defaultValue={dateInput(editLot?.expiryDate || null)} /></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Batch number" : "Numéro de lot"} *<Input required name="lotNumber" maxLength={120} disabled={Boolean(editLot)} defaultValue={editLot?.lotNumber || ""} /></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Manufactured on" : "Date de fabrication"}<Input className="min-w-0 w-full max-w-full" name="productionDate" type="date" defaultValue={dateInput(editLot?.productionDate || null)} /></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Expiry date (required for expiry-tracked items)" : "Date de péremption (obligatoire si suivi activé)"}<Input className="min-w-0 w-full max-w-full" name="expiryDate" type="date" required={!editLot && Boolean(batchOptions.find((item) => item.id === batchItem)?.expiryTracking)} defaultValue={dateInput(editLot?.expiryDate || null)} /></label>
       {editLot ? <div className="grid gap-2 rounded-xl border border-dtsc-border p-3">
-        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en?"Batch quality status":"Statut qualité du lot"}<select name="status" value={nextStatus} disabled={recall} onChange={event=>setNextStatus(event.target.value)} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-page p-2"><option value="AVAILABLE" disabled={editLot.status!=="AVAILABLE"&&(!canAdminister||editLot.expired||editLot.qualityChangedByUserId===currentUserId)}>{en?"Available / release":"Disponible / libérer"}</option><option value="BLOCKED">{en?"Blocked":"Bloqué"}</option><option value="QUARANTINED">{en?"Quarantined":"En quarantaine"}</option></select></label>
-        {canRecall?<label className="flex items-start gap-2 text-sm font-semibold text-red-700 dark:text-red-200"><input className="mt-1" type="checkbox" checked={recall} onChange={event=>{setRecall(event.target.checked);setNextStatus(event.target.checked?"QUARANTINED":editLot.status);}} />{en?"Recall this batch in every warehouse (irreversible here)":"Rappeler ce lot dans tous les dépôts (irréversible ici)"}</label>:null}
-        {recall?<p role="alert" className="text-xs text-red-700 dark:text-red-200">{en?"The same item and batch number will be quarantined in all warehouses. No physical removal or credit note is generated.":"Le même article et numéro de lot seront mis en quarantaine dans tous les dépôts. Aucune sortie physique ni aucun avoir n’est généré."}</p>:null}
-        {recall||nextStatus!==editLot.status?<label className="grid gap-1 text-xs font-semibold">{en?"Quality findings / mandatory reason":"Constat qualité / motif obligatoire"}<textarea required name="qualityReason" minLength={8} maxLength={1000} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-page p-2 text-sm" /></label>:null}
-        <p className="text-xs text-dtsc-muted">{en?"Release requires another inventory administrator; existing physical history locks batch dates.":"La libération requiert un autre administrateur du stock ; l’historique physique verrouille les dates."}</p>
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en?"Batch quality status":"Statut qualité du lot"}<select name="status" value={nextStatus} disabled={recall} onChange={event=>setNextStatus(event.target.value)} className="min-h-11 rounded-xl border border-dtsc-border bg-dtsc-page p-2"><option value="AVAILABLE" disabled={editLot.status!=="AVAILABLE"&&(!canAdminister||editLot.expired||editLot.qualityChangedByUserId===currentUserId)}>{en?"Available / release":"Disponible / libérer"}</option><option value="BLOCKED">{en?"Blocked":"Bloqué"}</option><option value="QUARANTINED">{en?"Quarantined":"En quarantaine"}</option></select></label>
+        {canRecall?<label className="flex min-h-11 items-start gap-2 py-2 text-sm font-semibold text-dtsc-danger"><input className="mt-1" type="checkbox" checked={recall} onChange={event=>{setRecall(event.target.checked);setNextStatus(event.target.checked?"QUARANTINED":editLot.status);}} />{en?"Recall this batch in every warehouse (irreversible here)":"Rappeler ce lot dans tous les dépôts (irréversible ici)"}</label>:null}
+        {recall?<p role="alert" className="text-meta text-dtsc-danger">{en?"The same item and batch number will be quarantined in all warehouses. No physical removal or credit note is generated.":"Le même article et numéro de lot seront mis en quarantaine dans tous les dépôts. Aucune sortie physique ni aucun avoir n’est généré."}</p>:null}
+        {recall||nextStatus!==editLot.status?<label className="grid gap-1 text-meta font-semibold">{en?"Quality findings / mandatory reason":"Constat qualité / motif obligatoire"}<textarea required name="qualityReason" minLength={8} maxLength={1000} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-page p-2 text-sm" /></label>:null}
+        <p className="text-meta text-dtsc-muted">{en?"Release requires another inventory administrator; existing physical history locks batch dates.":"La libération requiert un autre administrateur du stock ; l’historique physique verrouille les dates."}</p>
       </div>:null}
-      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-xs font-bold text-dtsc-muted">{en ? "Traceability note" : "Observation de traçabilité"}<textarea name="notes" maxLength={1000} defaultValue={editLot?.notes || ""} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm" /></label>
+      <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-meta font-medium text-dtsc-ink">{en ? "Traceability note" : "Observation de traçabilité"}<textarea name="notes" maxLength={1000} defaultValue={editLot?.notes || ""} className="min-h-20 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm" /></label>
       <div className="flex min-w-0 flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => { setLotDialog(false); setEditLot(null); }}>{en ? "Cancel" : "Annuler"}</Button><Button type="submit" disabled={busy || (!editLot && (!batchWarehouse || !batchItem || batchLoading || Boolean(batchError)))}>{busy ? en ? "Saving…" : "Enregistrement…" : en ? "Save batch" : "Enregistrer le lot"}</Button></div>
     </form></Dialog>
     <Dialog open={Boolean(traceLot)} onClose={()=>setTraceLot(null)} title={en?"Batch traceability":"Traçabilité du lot"} description={traceLot?`${traceLot.inventoryItem.catalogItem.name} · ${traceLot.lotNumber}`:""} presentation="editor" className="max-w-3xl"><div className="grid min-w-0 gap-3 p-2">
-      {traceLot?.recallReference?<p className="rounded-xl bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-200">{traceLot.recallReference} · {traceLot.qualityReason}</p>:null}
-      <p className="text-xs text-dtsc-muted">{en?"Physical movements of this item and batch number in authorized warehouses. Source references identify the original documents.":"Mouvements physiques de cet article et numéro de lot dans les dépôts autorisés. Les références sources identifient les pièces d’origine."}</p>
-      {traceLoading?<p role="status" className="text-sm">{en?"Loading…":"Chargement…"}</p>:traceError?<p role="alert" className="text-sm text-red-700 dark:text-red-200">{traceError}</p>:traceItems.length?traceItems.map(row=><article key={row.id} className="grid min-w-0 gap-1 rounded-xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="break-words text-sm">{row.warehouse.code} · {row.warehouse.name}</strong><span className={row.direction==="IN"?"font-semibold text-emerald-700 dark:text-emerald-300":"font-semibold text-amber-700 dark:text-amber-300"}>{row.direction==="IN"?"+":"−"}{row.quantity}</span></div><p className="break-words text-xs">{row.movementType} · {formatDate(row.occurredAt,en)}</p>{row.sourceEntityId?<p className="break-all text-xs text-dtsc-muted">{row.sourceEntityType} · {row.sourceEntityId}</p>:null}</article>):<p className="text-sm text-dtsc-muted">{en?"No physical movements recorded.":"Aucun mouvement physique enregistré."}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span>{traceTotal} {en?"movements":"mouvements"} · {tracePage}/{tracePages}</span><div className="flex gap-2"><Button variant="outline" type="button" disabled={traceLoading||tracePage<=1} onClick={()=>setTracePage(page=>page-1)}>{en?"Previous":"Précédent"}</Button><Button variant="outline" type="button" disabled={traceLoading||tracePage>=tracePages} onClick={()=>setTracePage(page=>page+1)}>{en?"Next":"Suivant"}</Button></div></div>
+      {traceLot?.recallReference?<p className="rounded-xl bg-dtsc-danger-soft p-3 text-meta text-dtsc-danger">{traceLot.recallReference} · {traceLot.qualityReason}</p>:null}
+      <p className="text-meta text-dtsc-muted">{en?"Physical movements of this item and batch number in authorized warehouses. Source references identify the original documents.":"Mouvements physiques de cet article et numéro de lot dans les dépôts autorisés. Les références sources identifient les pièces d’origine."}</p>
+      {traceLoading?<p role="status" className="text-sm">{en?"Loading…":"Chargement…"}</p>:traceError?<p role="alert" className="text-sm text-dtsc-danger">{traceError}</p>:traceItems.length?traceItems.map(row=><article key={row.id} className="grid min-w-0 gap-1 rounded-xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="break-words text-sm">{row.warehouse.code} · {row.warehouse.name}</strong><span className={row.direction==="IN"?"font-semibold text-dtsc-success":"font-semibold text-dtsc-warning"}>{row.direction==="IN"?"+":"−"}{traceLot?lotQuantity(row.quantity,traceLot):row.quantity}</span></div><p className="break-words text-meta">{stockMovementLabel(row.movementType,locale)} · {formatDate(row.occurredAt,en)}</p>{row.sourceEntityId?<p className="break-all text-meta text-dtsc-muted">{stockMovementSourceLabel(row.sourceEntityType,locale)} · {row.sourceEntityId}</p>:null}</article>):<p className="text-sm text-dtsc-muted">{en?"No physical movements recorded.":"Aucun mouvement physique enregistré."}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-meta"><span>{traceTotal} {en?(traceTotal===1?"movement":"movements"):(traceTotal>1?"mouvements":"mouvement")} · {tracePage}/{tracePages}</span><div className="flex gap-2"><Button variant="outline" type="button" disabled={traceLoading||tracePage<=1} onClick={()=>setTracePage(page=>page-1)}>{en?"Previous":"Précédent"}</Button><Button variant="outline" type="button" disabled={traceLoading||tracePage>=tracePages} onClick={()=>setTracePage(page=>page+1)}>{en?"Next":"Suivant"}</Button></div></div>
     </div></Dialog>
   </section>;
 }

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { Activity, Banknote, Box, CalendarDays, ChevronRight, ClipboardList, FolderKanban, ShoppingBag, SlidersHorizontal, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
+import { ChoiceChip, FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { getDashboardCopy, type DashboardCopy } from "@/lib/dashboard/i18n";
 import { dashboardMetricAttention, dashboardPeriods, dashboardWidgets, type DashboardDomain, type DashboardMetrics, type DashboardPeriod, type DashboardWidget } from "@/lib/dashboard/registry";
 import { fillExperienceTemplate } from "@/lib/experience-i18n";
@@ -250,12 +250,4 @@ export function IndicatorFilters({ copy, locale, filters, defaults, sites, depar
       </Dialog>
     </div>
   );
-}
-
-/** A radio button that looks like the filter chips. */
-export function ChoiceChip({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) {
-  return <label className="relative inline-flex min-h-11 cursor-pointer items-center rounded-full border border-dtsc-border bg-dtsc-surface px-3.5 text-sm font-medium text-dtsc-muted transition-colors hover:bg-dtsc-soft has-[:checked]:border-dtsc-ink has-[:checked]:bg-dtsc-selected has-[:checked]:font-semibold has-[:checked]:text-dtsc-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-dtsc-focus">
-    <input type="radio" name={name} checked={checked} onChange={onChange} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-    {children}
-  </label>;
 }

@@ -77,13 +77,13 @@ const COMMON_ENTERPRISE_USER_GUIDES: Record<string, EnterpriseGuideSource> = {
     troubleshooting: ["Article absent : vérifiez le catalogue actif.", "Réception bloquée : la quantité ne peut dépasser le restant commandé."],
   },
   INVENTORY_LOGISTICS: {
-    title: "Stock, transferts et inventaires",
-    purpose: "Consulter les soldes, transférer des quantités, compter le stock et soumettre les ajustements à validation.",
+    title: "Stock, lots, transferts et inventaires",
+    purpose: "Consulter les quantités, suivre les lots et les péremptions, transférer, compter et soumettre les ajustements à validation.",
     prerequisites: ["Catalogue, sites, entrepôts et emplacements actifs."],
-    steps: ["Consultez Stock.", "Créez un transfert entre deux entrepôts distincts.", "Choisissez un approbateur indépendant.", "Créez une campagne d’inventaire et saisissez les quantités comptées.", "Soumettez les écarts ou ajustements."],
+    steps: ["Consultez Stock : la quantité disponible est sur chaque ligne, et « Stock faible » garde les articles à commander.", "Dans Lots, ouvrez une alerte de péremption ou de rappel, puis un lot pour voir ses mouvements. Les règles de chaque article sont dans Règles par article.", "Créez un transfert entre deux entrepôts distincts.", "Choisissez un approbateur indépendant.", "Créez une campagne d’inventaire et saisissez les quantités comptées.", "Soumettez les écarts ou ajustements.", "Le menu « … » de la liste donne les totaux par unité et les exports."],
     workflow: ["Transfert : En attente → Validé → En transit → Clôturé.", "Inventaire : Ouvert → Comptage → Validation → Clôturé."],
-    controls: ["Le stock négatif est bloqué.", "Tous les mouvements sont traçables et idempotents."],
-    troubleshooting: ["Onglets invisibles : faites glisser horizontalement le rail.", "Ajustement refusé : vérifiez le motif, la quantité et l’approbateur."],
+    controls: ["Le stock négatif est bloqué.", "Chaque mouvement est traçable et n’est enregistré qu’une fois."],
+    troubleshooting: ["Onglets invisibles : faites glisser horizontalement le rail.", "Quantités anciennes : touchez Actualiser.", "Ajustement refusé : vérifiez le motif, la quantité et l’approbateur."],
   },
   HUMAN_RESOURCES: {
     title: "Employés et collaborateurs",

@@ -167,7 +167,7 @@ export function ActionMenu({
   const workspaceOverlay = open ? triggerRef.current?.closest('[data-workspace-section-open="true"]') : null;
 
   return (
-    <div ref={rootRef} className={cn("relative inline-flex", className)}>
+    <div ref={rootRef} data-action-menu className={cn("relative inline-flex", className)}>
       <button
         ref={triggerRef}
         type="button"

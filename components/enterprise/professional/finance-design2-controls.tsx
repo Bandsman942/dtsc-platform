@@ -54,9 +54,9 @@ export function FinanceDateFilter({ locale, from, to, onChange, disabledReason, 
     if (next === "range") onChange(from || today, to || today);
   }
   return <div className="flex min-w-0 flex-wrap items-end gap-2" aria-label={en ? "Business date filters" : "Filtres de dates métier"}>
-    <label className="grid min-w-0 gap-1 text-xs font-bold text-dtsc-muted">
-      <span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />{en ? "Period" : "Période"}</span>
-      <select aria-label={en ? "Choose date filter" : "Choisir un filtre de date"} className="h-10 min-w-36 rounded-xl border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink" value={mode} disabled={Boolean(disabledReason)} onChange={(event) => choose(event.target.value as DateMode)}>
+    <label className="grid min-w-0 gap-1 text-meta font-medium text-dtsc-ink">
+      <span className="flex items-center gap-1"><CalendarDays className="size-3.5" aria-hidden="true" />{en ? "Period" : "Période"}</span>
+      <select aria-label={en ? "Choose date filter" : "Choisir un filtre de date"} className="h-11 min-w-36 rounded-xl border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink" value={mode} disabled={Boolean(disabledReason)} onChange={(event) => choose(event.target.value as DateMode)}>
         <option value="all">{en ? "All dates" : "Toutes les dates"}</option>
         <option value="today">{en ? "Today" : "Aujourd’hui"}</option>
         <option value="week">{en ? "This week" : "Cette semaine"}</option>
@@ -65,11 +65,11 @@ export function FinanceDateFilter({ locale, from, to, onChange, disabledReason, 
         <option value="range">{en ? "Custom range" : "Intervalle personnalisé"}</option>
       </select>
     </label>
-    {mode === "exact" || mode === "range" ? <label className="grid gap-1 text-xs font-bold text-dtsc-muted">{mode === "exact" ? (en ? "Date" : "Date") : (en ? "From" : "Du")}
-      <Input className="h-10 min-w-0 sm:w-40" aria-label={en ? "Start date calendar" : "Calendrier de la date de début"} type="date" value={from} max={mode === "range" && to ? to : undefined} onChange={(event) => onChange(event.target.value, mode === "exact" ? event.target.value : to)} />
+    {mode === "exact" || mode === "range" ? <label className="grid gap-1 text-meta font-medium text-dtsc-ink">{mode === "exact" ? (en ? "Date" : "Date") : (en ? "From" : "Du")}
+      <Input className="h-11 min-w-0 sm:w-40" aria-label={en ? "Start date calendar" : "Calendrier de la date de début"} type="date" value={from} max={mode === "range" && to ? to : undefined} onChange={(event) => onChange(event.target.value, mode === "exact" ? event.target.value : to)} />
     </label> : null}
-    {mode === "range" ? <label className="grid gap-1 text-xs font-bold text-dtsc-muted">{en ? "To" : "Au"}
-      <Input className="h-10 min-w-0 sm:w-40" aria-label={en ? "End date calendar" : "Calendrier de la date de fin"} type="date" value={to} min={from || undefined} onChange={(event) => onChange(from, event.target.value)} />
+    {mode === "range" ? <label className="grid gap-1 text-meta font-medium text-dtsc-ink">{en ? "To" : "Au"}
+      <Input className="h-11 min-w-0 sm:w-40" aria-label={en ? "End date calendar" : "Calendrier de la date de fin"} type="date" value={to} min={from || undefined} onChange={(event) => onChange(from, event.target.value)} />
     </label> : null}
     {disabledReason ? <span className="max-w-64 text-xs text-amber-700 dark:text-amber-300">{disabledReason}</span> : null}
   </div>;
@@ -273,9 +273,9 @@ export function FinanceExportControls({ endpoint, organizationName, title, local
       notifyToast(error instanceof Error ? error.message : tr("Export impossible.", "Export unavailable."), "error");
     } finally { setBusy(null); }
   }
-  return <div className="flex flex-wrap items-center gap-1.5" aria-label={tr("Exporter les données filtrées", "Export filtered data")}>
-    <Button type="button" size="sm" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("Excel")}><FileSpreadsheet className="mr-1 h-4 w-4 text-emerald-600" />{busy === "Excel" ? "…" : "Excel"}</Button>
-    <Button type="button" size="sm" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("CSV")}><Download className="mr-1 h-4 w-4 text-sky-600" />{busy === "CSV" ? "…" : "CSV"}</Button>
-    <Button type="button" size="sm" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("PDF")}><FileText className="mr-1 h-4 w-4 text-rose-600" />{busy === "PDF" ? "…" : "PDF"}</Button>
+  return <div role="group" className="flex flex-wrap items-center gap-2" aria-label={tr("Exporter les données filtrées", "Export filtered data")}>
+    <Button type="button" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("Excel")}><FileSpreadsheet aria-hidden="true" />{busy === "Excel" ? "…" : "Excel"}</Button>
+    <Button type="button" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("CSV")}><Download aria-hidden="true" />{busy === "CSV" ? "…" : "CSV"}</Button>
+    <Button type="button" variant="outline" disabled={disabled || Boolean(busy)} onClick={() => void exportFile("PDF")}><FileText aria-hidden="true" />{busy === "PDF" ? "…" : "PDF"}</Button>
   </div>;
 }

@@ -1,3 +1,16 @@
+## 2026-12-24 — v1.55.0 candidate — Stock et onglets de l’ERP au nouveau design (#1366)
+
+- Ouvrir Stock montre le stock : trois articles entiers à l’ouverture sur téléphone, contre aucun avant. La quantité disponible est en évidence, et seules les lignes à surveiller portent un badge.
+- Cinq vues avec leur adresse : Stock, Lots, Transferts, Inventaires, Ajustements. Une seule action principale, celle de la vue ouverte.
+- Les filtres sont juste au-dessus de la liste. Les exports et les totaux par unité s’ouvrent à la demande.
+- Lots : les alertes d’abord, puis les lots. Les règles de chaque article ont leur propre volet. La traçabilité est écrite en clair.
+- Correction : un lien de validation ouvre le transfert, l’inventaire ou l’ajustement concerné, prêt à être validé ou refusé.
+- Correction : « Actualiser » relit les listes de tous les écrans ERP qui utilisent la lecture commune.
+- Correction : une recherche ne fausse plus les totaux des autres onglets. Une lecture en échec n’affiche plus zéro. Un inventaire à valider ne s’appelle plus « Autre catégorie ».
+- Correction : les quantités des transferts, inventaires et ajustements affichent leur unité. Les fichiers exportés nomment leurs filtres.
+- Onglets et puces de statut de l’ERP : couleur de sélection et 44 px, plus jamais la couleur de l’action principale. Un menu « … » seul reste au bout de sa ligne sur téléphone.
+- Les calculs, les droits, les données envoyées et les colonnes exportées ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.54.0 candidate — Textes légaux enrichis et identité de DTSC modifiable (#1354, #1355, #1357, #1365)
 
 - Conditions d’utilisation, confidentialité et cookies réécrits à partir de ce que fait DTSC Platform et du Code du numérique de la RDC. Chaque article cite la loi appliquée.

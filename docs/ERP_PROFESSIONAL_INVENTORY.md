@@ -4,7 +4,19 @@
 
 Module canonique : `INVENTORY_LOGISTICS`.
 
-Vues : stock par article et emplacement, transferts, inventaires, ajustements et alertes.
+Vues, chacune avec son adresse :
+
+| Vue | Adresse | Contenu |
+| --- | --- | --- |
+| Stock | `/enterprise-modules/INVENTORY_LOGISTICS` | Quantité disponible par article, réservations et emplacements |
+| Lots | `?tab=LOTS`, `?lotId=…`, `?custodyId=…` | Alertes, lots, traçabilité, retours isolés et règles par article |
+| Transferts | `?tab=TRANSFERS`, `&transfer=…` | Demandes, validation, transit et réception |
+| Inventaires | `?tab=COUNTS`, `&count=…` | Comptages et écarts |
+| Ajustements | `?tab=ADJUSTMENTS`, `&adjustment=…` | Entrées, sorties et pertes |
+
+Les liens des validations utilisent ces adresses et ouvrent l’opération. Si elle ne figure pas dans les 25 plus récentes, seule sa vue s’ouvre.
+
+La recherche et les filtres ne concernent que la vue ouverte. Les totaux par unité et les exports sont dans le menu « … » de la liste.
 
 ## Invariants
 
@@ -30,6 +42,7 @@ Cycle prévu : Brouillon/Soumission → Validation → Transit → Réception �
 
 ## Mobile
 
+- Au moins trois articles entiers à l’ouverture sur 390 × 844.
 - Listes tactiles au lieu de tableaux débordants.
 - Recherche article/code/SKU.
 - Dialogues plein écran.
