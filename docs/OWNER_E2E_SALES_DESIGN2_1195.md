@@ -1,6 +1,8 @@
 # OWNER E2E — Issue #1195 · Devis, commandes et livraisons Design 2.0
 **Statut : CANDIDAT, validation propriétaire NON EXÉCUTÉE.** Ne pas fusionner tant que les Quality Gates finales ne sont pas vertes et que le propriétaire n'a pas confirmé `E2E final #PR BON`.
 
+> Depuis #1368, les cinq indicateurs sont des puces, et les exports et les montants s’ouvrent depuis « … ». Le reste de cette recette est inchangé.
+
 ## Environnement de recette
 - Entreprise A : « SHOP BCN MULTI TEST » avec un administrateur, un commercial, un préparateur de commande, un facturier Finance, un caissier, un client fictif (« Client Test A »), un article stockable et un service.
 - Entreprise B : autre organisation avec un client et un devis différents. Aucun document de B ne doit être accessible à A.

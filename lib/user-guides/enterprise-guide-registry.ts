@@ -60,12 +60,12 @@ const COMMON_ENTERPRISE_USER_GUIDES: Record<string, EnterpriseGuideSource> = {
   },
   SALES_QUOTES_ORDERS: {
     title: "Devis, commandes et livraisons",
-    purpose: "Préparer un devis chiffré côté serveur, le faire accepter, le convertir en commande et enregistrer les livraisons.",
+    purpose: "Préparer un devis, le faire accepter, le convertir en commande et suivre les livraisons.",
     prerequisites: ["Client actif, article ou service actif et prix configuré.", "Entrepôt requis pour une livraison de produit stocké."],
-    steps: ["Touchez Nouveau devis.", "Choisissez le client, la devise et les lignes.", "Enregistrez puis envoyez le devis.", "Marquez la décision client.", "Convertissez une seule fois le devis accepté.", "Enregistrez les livraisons partielles ou complètes."],
+    steps: ["Touchez Nouveau devis.", "Choisissez le client, la devise et les lignes.", "Enregistrez puis envoyez le devis.", "Marquez la décision du client. « Validité dépassée » signale un devis à relancer.", "Convertissez le devis accepté : la commande s’ouvre dans la vue Commandes.", "Enregistrez les livraisons partielles ou complètes. « En retard » signale une date prévue dépassée.", "Touchez … pour les montants par statut et les exports."],
     workflow: ["Devis : Brouillon → Envoyé → Accepté ou Refusé → Converti.", "Commande : Confirmée → Partiellement livrée → Livrée → Clôturée."],
-    controls: ["Totaux et taxes sont recalculés côté serveur.", "Une clé d’idempotence empêche les doubles livraisons."],
-    troubleshooting: ["Bouton Nouveau devis absent : vérifiez votre droit d’écriture.", "Livraison impossible : contrôlez les quantités restantes et l’entrepôt."],
+    controls: ["Les totaux et les taxes sont recalculés à l’enregistrement.", "Une livraison renvoyée après une coupure du réseau n’est comptée qu’une fois."],
+    troubleshooting: ["Bouton Nouveau devis ou action absente : vérifiez votre droit d’écriture.", "Livraison impossible : contrôlez les quantités restantes et l’entrepôt."],
   },
   SUPPLIERS_PURCHASES: {
     title: "Fournisseurs, achats et réceptions",

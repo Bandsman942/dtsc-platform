@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { readFile } from "node:fs/promises";
 import { expectMetricRailKeyboard } from "./support/metrics.mjs";
-import { expectTotalsFit, withStockExport, withStockFilters, withStockTotals } from "./support/stock.mjs";
+import { expectTotalsFit, withSalesAmounts, withStockExport, withStockFilters, withStockTotals } from "./support/stock.mjs";
 
 const prisma = new PrismaClient();
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -783,18 +783,26 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
           }
           const search=moduleCode==="SALES_QUOTES_ORDERS"?page.locator("[data-workspace-toolbar]").getByRole("textbox"):page.locator("[data-purchase-design2]").getByRole("textbox");
           await search.fill(key);
-          const scopes=page.locator("[data-commercial-amount-scopes]");await expect(scopes).toBeVisible();
-          await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");
-          await scopes.locator("summary").click();await expect(scopes).toContainText(locale==="fr"?"sans filtres":"without filters");await expect(scopes).toContainText(locale==="fr"?"page affichée":"Displayed page");
-          // The keyboard contract of the rail of indicators, formerly read on Stock (#1366): here it must overflow at 320 px.
-          if(width===320)await expectMetricRailKeyboard(page,scopes.getByRole("group").first());
-          const download=page.waitForEvent("download");const exportRoot=moduleCode==="SALES_QUOTES_ORDERS"?page.locator("[data-workspace-toolbar]"):page.locator("[data-purchase-design2]");await exportRoot.getByRole("button",{name:"CSV",exact:true}).click();const file=await download;expect(await file.failure()).toBeNull();
+          const scopes=page.locator("[data-commercial-amount-scopes]");
+          const sales=moduleCode==="SALES_QUOTES_ORDERS";
+          const expectScopes=async()=>{await expect(scopes).toBeVisible();await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");await expect(scopes).toContainText(locale==="fr"?"sans filtres":"without filters");await expect(scopes).toContainText(locale==="fr"?"page affichée":"Displayed page");};
+          // #1368: Sales opens its amounts from "…": the three scopes at once, one line per status and currency, nothing to scroll sideways.
+          const expectSalesAmounts=()=>withSalesAmounts(page,locale,async dialog=>{await expectScopes();await expect(scopes.locator("section")).toHaveCount(3);await expect(scopes.locator("section").first().getByRole("listitem")).toHaveCount(2);expect(await dialog.evaluate(root=>{const box=root.querySelector("[data-dtsc-dialog-scroll]");return box.scrollWidth-box.clientWidth;})).toBeLessThanOrEqual(2);await scopes.focus();await expect(scopes).toBeFocused();});
+          if(sales)await expectSalesAmounts();
+          else{await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");await scopes.locator("summary").click();await expectScopes();}
+          // The keyboard contract of the rail of indicators, formerly read on Stock (#1366) and Sales (#1368): in Purchases it must overflow at 320 px.
+          if(width===320&&!sales)await expectMetricRailKeyboard(page,scopes.getByRole("group").first());
+          const downloadCsv=async root=>{const download=page.waitForEvent("download");await root.getByRole("button",{name:"CSV",exact:true}).click();const file=await download;expect(await file.failure()).toBeNull();return file;};
+          const file=sales?await withStockExport(page,locale,downloadCsv):await downloadCsv(page.locator("[data-purchase-design2]"));
           const exportNotice=page.getByRole("status").filter({hasText:locale==="fr"?"téléchargées en CSV":"downloaded as CSV"});
           await expect(exportNotice.getByText(locale==="fr"?"Succès":"Success",{exact:true})).toBeVisible();
           await expect(exportNotice.getByRole("button",{name:locale==="fr"?"Fermer la notification":"Dismiss notification",exact:true})).toBeVisible();
           await expect(page.locator("footer")).toContainText(locale==="fr"?"Tous droits réservés":"All rights reserved");
           const csv=(await readFile(await file.path())).toString("utf8");expect(csv).toContain(locale==="fr"?"Sous-total filtré":"Filtered subtotal");expect(csv).toContain(locale==="fr"?"Total général autorisé sans filtres":"Authorized general total without filters");expect(csv).toContain(key);
-          if(moduleCode==="SALES_QUOTES_ORDERS"){await page.locator("[data-professional-tabs]").getByRole("button").nth(1).click();await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");}
+          if(sales){
+            // #1368: the search belongs to the open view, and the view has its address.
+            await page.locator("[data-professional-tabs]").getByRole("button").nth(1).click();await expect(page).toHaveURL(/\?tab=ORDERS$/);await expect(search).toHaveValue("");await search.fill(key);await expect(page.locator("[data-business-list-item]").first()).toContainText(key);await expectSalesAmounts();
+          }
           expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
           await page.evaluate(()=>window.scrollTo(0,0));
           await page.screenshot({path:testInfo.outputPath(`1228-${moduleCode}-${locale}-${theme}-${width}.png`),fullPage:true});

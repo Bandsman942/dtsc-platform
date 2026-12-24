@@ -3,13 +3,16 @@
 import { inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventoryQuantity, projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
 import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { BadgeCheck, Boxes, CheckCircle2, Eye, FilePenLine, FileText, PackageCheck, Plus, Printer, RefreshCcw, Send, ShoppingCart, Truck, XCircle } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Boxes, CheckCircle2, Coins, Eye, PackageCheck, Plus, Printer, Send, ShoppingCart, XCircle } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { OrderBatchReservationsDialog, orderBatchCopy } from "@/components/enterprise/professional/order-batch-reservations-dialog";
 import { commercialHotfixCopy } from "@/components/enterprise/professional/commercial-hotfix-copy";
-import { FinanceAmountScopes, FinanceDateFilter, FinanceExportControls, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { SalesAmountsDialog } from "@/components/enterprise/professional/sales-amounts-dialog";
 import {
   ProfessionalError,
   ProfessionalFormSection,
@@ -34,9 +37,10 @@ import { useToastMessage } from "@/components/ui/use-toast-message";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleContent, ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { FilterChip } from "@/components/workspace/view-switch";
+import { orderDeliveryIsLate, quoteValidityIsOver } from "@/lib/enterprise/crm-sales/deadlines";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 
 type SalesUnitOption = {
@@ -115,14 +119,27 @@ type CatalogItem = {
 type Warehouse = { id: string; code: string; name: string };
 type Lookups = { parties: Party[]; warehouses: Warehouse[]; currencies: string[] };
 
+type SalesAnalytics = MonetaryScopes & { generalMetrics?: Record<string, number> };
 type QuoteActionTarget = { quote: Quote; targetStatus: "REJECTED" | "CANCELLED" };
 
 const QUOTE_STATUSES = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED", "CANCELLED"] as const;
 const ORDER_STATUSES = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED", "FULFILLED", "CLOSED", "CANCELLED"] as const;
 
+const SALES_TABS = ["QUOTES", "ORDERS"] as const;
+type SalesTab = (typeof SALES_TABS)[number];
+/** The statuses that wait for someone here, the closest to a sale first, with the count of the whole register. */
+const QUICK_STATUSES: Record<SalesTab, Array<{ status: string; metric: string }>> = {
+  QUOTES: [{ status: "ACCEPTED", metric: "accepted" }, { status: "SENT", metric: "sent" }, { status: "DRAFT", metric: "draft" }],
+  ORDERS: [{ status: "CONFIRMED", metric: "confirmed" }, { status: "PARTIALLY_FULFILLED", metric: "partial" }],
+};
+const DELIVERABLE_STATUSES = ["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"];
+/** The next step of a document: the only main action of its detail. */
+const NEXT_STEPS = ["send", "accept", "convert", "fulfill"];
+
 function statusTone(status: string) {
   if (["ACCEPTED", "CONVERTED", "FULFILLED", "CLOSED"].includes(status)) return "success" as const;
-  if (["SENT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"].includes(status)) return "warning" as const;
+  if (["PENDING_APPROVAL", "CONFIRMED", "PARTIALLY_FULFILLED"].includes(status)) return "warning" as const;
+  if (["SENT", "IN_FULFILLMENT"].includes(status)) return "info" as const;
   if (["REJECTED", "EXPIRED", "CANCELLED"].includes(status)) return "danger" as const;
   return "neutral" as const;
 }
@@ -144,7 +161,10 @@ export function EnterpriseSalesOperationsWorkspace({
   const hotfix = commercialHotfixCopy(locale);
   const t = (key: Parameters<typeof professionalErpT>[1], values?: Record<string, string | number>) => professionalErpT(locale, key, values);
   const statusLabel = (value: string) => professionalErpEnumLabel(locale, "status", value);
-  const [tab, setTab] = useState("QUOTES");
+  // The address holds the view: a link leads to the orders, and a reload keeps them.
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab") as SalesTab | null;
+  const tab: SalesTab = requestedTab && SALES_TABS.includes(requestedTab) ? requestedTab : "QUOTES";
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -152,6 +172,7 @@ export function EnterpriseSalesOperationsWorkspace({
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [amountsOpen, setAmountsOpen] = useState(false);
   const [quoteDetail, setQuoteDetail] = useState<Quote | null>(null);
   const [orderDetail, setOrderDetail] = useState<SalesOrder | null>(null);
   const [batchOrder, setBatchOrder] = useState<SalesOrder | null>(null);
@@ -237,18 +258,29 @@ export function EnterpriseSalesOperationsWorkspace({
     };
   }, [catalogSearch, hotfix.catalogUnavailable, organizationId, refreshKey]);
 
-  const params = useMemo(() => {
-    const value = new URLSearchParams({ page: String(page), pageSize: "25" });
+  // The search and the filters belong to the open view: the other one keeps its real total, and never receives a status it does not know.
+  const paramsFor = (view: SalesTab) => {
+    const value = new URLSearchParams({ page: String(tab === view ? page : 1), pageSize: "25" });
+    if (tab !== view) return value;
     if (search.trim()) value.set("search", search.trim());
     if (status) value.set("status", status);
     if (dateFrom) value.set("dateFrom", dateFrom);
     if (dateTo) value.set("dateTo", dateTo);
     return value;
-  }, [page, search, status, dateFrom, dateTo]);
-  const quotes = useProfessionalCollection<Quote, MonetaryScopes>({ endpoint: `/api/enterprise/${organizationId}/quotes`, params, refreshKey });
-  const orders = useProfessionalCollection<SalesOrder, MonetaryScopes>({ endpoint: `/api/enterprise/${organizationId}/sales-orders`, params, refreshKey });
+  };
+  const quotes = useProfessionalCollection<Quote, SalesAnalytics>({ endpoint: `/api/enterprise/${organizationId}/quotes`, params: paramsFor("QUOTES"), refreshKey });
+  const orders = useProfessionalCollection<SalesOrder, SalesAnalytics>({ endpoint: `/api/enterprise/${organizationId}/sales-orders`, params: paramsFor("ORDERS"), refreshKey });
   const activeCollection = tab === "QUOTES" ? quotes : orders;
-  const activeFilters = { search, status, dateFrom, dateTo };
+
+  function resetFilters() { setStatus(""); setDateFrom(""); setDateTo(""); setPage(1); }
+  function openTab(next: SalesTab) {
+    if (next === tab) return;
+    resetFilters();
+    setSearch("");
+    // `null`: with the state of the router itself, Next.js would not pass the new address on to `useSearchParams`.
+    window.history.replaceState(null, "", next === "QUOTES" ? window.location.pathname : `${window.location.pathname}?tab=${next}`);
+  }
+
   const exportColumns: FinanceExportColumn[] = [
     { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
     { key: "customer", labelFr: "Client", labelEn: "Customer", get: (row) => {
@@ -386,7 +418,7 @@ export function EnterpriseSalesOperationsWorkspace({
     try {
       await professionalMutation(`/api/enterprise/${organizationId}/quotes/${quote.id}/convert`, { revision: quote.revision });
       setQuoteDetail(null);
-      setTab("ORDERS");
+      openTab("ORDERS");
       setRefreshKey((value) => value + 1);
       setSuccessMessage(hotfix.quoteConverted);
     } catch (error) {
@@ -461,6 +493,7 @@ export function EnterpriseSalesOperationsWorkspace({
     return [
       { id: "open", label: t("sales.open"), icon: Eye, onSelect: () => setQuoteDetail(quote) },
       { id: "print", label: t("sales.printPreview"), icon: Printer, onSelect: () => printCommercial("quote", quote.id) },
+      ...(!quotes.canWrite ? [] : [
       ...(quote.status === "DRAFT" ? [{ id: "send", label: t("sales.send"), icon: Send, onSelect: () => void transitionQuote(quote, "SENT") }] : []),
       ...(quote.status === "SENT" ? [
         { id: "accept", label: t("sales.markAccepted"), icon: CheckCircle2, onSelect: () => void transitionQuote(quote, "ACCEPTED") },
@@ -468,6 +501,7 @@ export function EnterpriseSalesOperationsWorkspace({
       ] : []),
       ...(quote.status === "ACCEPTED" ? [{ id: "convert", label: t("sales.convertOrder"), icon: ShoppingCart, onSelect: () => void convertQuote(quote) }] : []),
       ...(["DRAFT", "SENT", "ACCEPTED"].includes(quote.status) ? [{ id: "cancel", label: t("sales.cancel"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "CANCELLED" }) }] : []),
+      ]),
     ];
   }
 
@@ -475,69 +509,112 @@ export function EnterpriseSalesOperationsWorkspace({
     return [
       { id: "open", label: t("sales.open"), icon: Eye, onSelect: () => setOrderDetail(order) },
       { id: "print", label: t("sales.printPreview"), icon: Printer, onSelect: () => printCommercial("order", order.id) },
-      ...(["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"].includes(order.status) ? [{ id: "batch-reservations", label: orderBatchCopy(locale).linked, icon: Boxes, onSelect: () => setBatchOrder(order) }] : []),
-      ...(["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"].includes(order.status) ? [{ id: "fulfill", label: t("sales.recordDelivery"), icon: PackageCheck, onSelect: () => openFulfillment(order) }] : []),
+      ...(DELIVERABLE_STATUSES.includes(order.status) ? [{ id: "batch-reservations", label: orderBatchCopy(locale).linked, icon: Boxes, onSelect: () => setBatchOrder(order) }] : []),
+      ...(orders.canWrite && DELIVERABLE_STATUSES.includes(order.status) ? [{ id: "fulfill", label: t("sales.recordDelivery"), icon: PackageCheck, onSelect: () => openFulfillment(order) }] : []),
     ];
   }
 
-  const statusItems = (tab === "QUOTES" ? QUOTE_STATUSES : ORDER_STATUSES).map((id) => ({ id, label: statusLabel(id) }));
+  /** What the person does next, the printed copy beside it, and the rest behind "…". */
+  function detailFooter(label: string, actions: BusinessContextAction[], close: () => void) {
+    const next = actions.find((action) => NEXT_STEPS.includes(action.id));
+    const print = actions.find((action) => action.id === "print");
+    // A dialog opens in the place of this one, never above it.
+    const others = actions.filter((action) => action !== next && action !== print && action.id !== "open")
+      .map((action) => ({ ...action, disabled: busy, onSelect: () => { close(); action.onSelect(); } }));
+    return <>
+      {others.length ? <ContextActions label={label} orientation="horizontal" actions={others} /> : null}
+      {print ? <Button type="button" variant="outline" onClick={print.onSelect}><Printer aria-hidden="true" />{print.label}</Button> : null}
+      {next ? <Button type="button" disabled={busy} onClick={next.onSelect}>{busy ? hotfix.busy : next.label}</Button> : null}
+    </>;
+  }
+
+  const statusItems = [{ id: "", label: t("sales.allStatuses") }, ...(tab === "QUOTES" ? QUOTE_STATUSES : ORDER_STATUSES).map((id) => ({ id: id as string, label: statusLabel(id) }))];
+  const sectionTitle = tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle");
+  const quickStatuses = QUICK_STATUSES[tab];
+  const periodLabel = [dateFrom, dateTo].filter(Boolean).map((value) => professionalErpDate(value, locale)).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  // A total that has not been read is left out: a zero would be a false figure.
+  const known = <V,>(collection: { loading: boolean; error: string; items: unknown[] }, value: V) => collection.error || (collection.loading && !collection.items.length) ? undefined : value;
+  const applied = [
+    ...(status && !quickStatuses.some((entry) => entry.status === status) ? [{ key: "status", label: statusLabel(status), onRemove: () => { setStatus(""); setPage(1); } }] : []),
+    ...(dateFrom || dateTo ? [{ key: "period", label: periodLabel, onRemove: () => { setDateFrom(""); setDateTo(""); setPage(1); } }] : []),
+  ];
+  const filtered = Boolean(search.trim() || status || dateFrom || dateTo);
+  const toConvert = quotes.extra.generalMetrics?.accepted ?? 0;
+  const toDeliver = (orders.extra.generalMetrics?.confirmed ?? 0) + (orders.extra.generalMetrics?.partial ?? 0);
+  const customer = (document: { businessParty: BusinessPartySummary | null }) => document.businessParty?.displayName || document.businessParty?.legalName || t("common.thirdPartyToReview");
+  const plural = (count: number) => (locale === "en" ? count === 1 : count < 2) ? "" : "s";
+  const feedbackInDialog = createOpen || fulfillTarget || quoteActionTarget || quoteDetail || orderDetail;
+  /** The two figures looked for first, at the same place on every line: how much, and where it stands. */
+  const standing = (document: { status: string; totalAmount: string | number; currency: string }, alert?: string) => <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+    <span className="min-w-0 text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</span>
+    <StatusBadge tone={statusTone(document.status)}>{statusLabel(document.status)}</StatusBadge>
+    {alert ? <StatusBadge tone="danger">{alert}</StatusBadge> : null}
+  </span>;
+  const amounts = (document: { subtotalAmount: string | number; discountAmount: string | number; taxAmount: string | number; totalAmount: string | number; currency: string }) => <dl className="grid min-w-0 gap-1.5 text-meta text-dtsc-muted">
+    {([["sales.subtotal", document.subtotalAmount], ["sales.discountTotal", document.discountAmount], ["sales.taxTotal", document.taxAmount]] as const).map(([label, value]) => <div key={label} className="flex min-w-0 flex-wrap justify-between gap-x-4"><dt>{t(label)}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(value, document.currency, locale)}</dd></div>)}
+    <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><dt>{t("sales.documentTotal")}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</dd></div>
+  </dl>;
 
   return (
     <ModuleWorkspace density="compact">
-      <ModuleHeader
-        eyebrow={t("sales.eyebrow", { organization: organizationName })}
+      <ModuleHeader compact
         title={t("sales.title")}
-        description={`${locale === "en" ? definition.descriptionEn : definition.descriptionFr} ${t("sales.descriptionSuffix")}`}
-        count={t("sales.count", { quotes: quotes.pagination.total, orders: orders.pagination.total })}
-        primaryAction={quotes.canWrite ? <Button onClick={openCreate} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" />{t("sales.newQuote")}</Button> : undefined}
+        primaryAction={quotes.canWrite ? <Button onClick={openCreate} className="min-w-11"><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{t("sales.newQuote")}</span></Button> : undefined}
       />
-      <ModuleMetrics label={t("sales.metrics")} className="lg:[&>div]:grid-cols-5">
-        <ModuleMetric icon={<FilePenLine className="h-4 w-4 text-slate-500" />} className="border-l-slate-400" label={t("sales.metricDraftQuotes")} value={quotes.loading || quotes.error ? "—" : quotes.metrics.draft ?? 0} />
-        <ModuleMetric icon={<Send className="h-4 w-4 text-sky-500" />} className="border-l-sky-500" label={t("sales.metricSentQuotes")} value={quotes.loading || quotes.error ? "—" : quotes.metrics.sent ?? 0} />
-        <ModuleMetric icon={<BadgeCheck className="h-4 w-4 text-emerald-500" />} className="border-l-emerald-500" label={t("sales.metricAcceptedQuotes")} value={quotes.loading || quotes.error ? "—" : quotes.metrics.accepted ?? 0} />
-        <ModuleMetric icon={<Boxes className="h-4 w-4 text-indigo-500" />} className="border-l-indigo-500" label={t("sales.metricConfirmedOrders")} value={orders.loading || orders.error ? "—" : orders.metrics.confirmed ?? 0} />
-        <ModuleMetric icon={<Truck className="h-4 w-4 text-amber-500" />} className="border-l-amber-500" label={t("sales.metricPartial")} value={orders.loading || orders.error ? "—" : orders.metrics.partial ?? 0} />
-      </ModuleMetrics>
-      <ModuleToolbar
+      <ProfessionalTabs label={t("sales.views")} value={tab} onChange={openTab} items={[
+        { id: "QUOTES", label: t("sales.quotes"), count: known(quotes, quotes.pagination.total), attention: tab !== "QUOTES" && toConvert > 0 ? t("sales.toConvert", { count: toConvert }) : undefined },
+        { id: "ORDERS", label: t("sales.orders"), count: known(orders, orders.pagination.total), attention: tab !== "ORDERS" && toDeliver > 0 ? t("sales.toDeliver", { count: toDeliver }) : undefined },
+      ]} />
+      <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
         search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("sales.search")} />}
-        density="compact"
-        controls={<ProfessionalTabs value={tab} onChange={(value) => { setTab(value); setStatus(""); setPage(1); }} items={[{ id: "QUOTES", label: t("sales.quotes"), count: quotes.pagination.total }, { id: "ORDERS", label: t("sales.orders"), count: orders.pagination.total }]} />}
-        activeFilters={<div className="grid min-w-0 gap-3">
-          <div data-horizontal-rail className="-mx-1 flex min-w-0 max-w-full touch-pan-x gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("sales.statusRail")}>
-            {[{ id: "", label: t("sales.allStatuses") }, ...statusItems].map((option) => <button key={option.id || "all"} type="button" aria-pressed={status === option.id} onClick={() => { setStatus(option.id); setPage(1); }}
-              className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${status === option.id ? "border-sky-500 bg-sky-500/15 text-dtsc-blue shadow-sm" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-sky-500/40 hover:text-dtsc-ink"}`}>{option.label}</button>)}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-            <FinanceDateFilter locale={locale} from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} />
-            <FinanceExportControls endpoint={`/api/enterprise/${organizationId}/${tab === "QUOTES" ? "quotes" : "sales-orders"}`} organizationName={organizationName}
-              title={tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")} locale={locale} filters={activeFilters} columns={exportColumns}
-              subtitleFr="DTSC Platform · Chaîne commerciale, devis et livraisons" subtitleEn="DTSC Platform · Commercial quotes and fulfillment" />
-          </div>
-        </div>}
-        summary={t("sales.toolbarSummary")}
+        controls={<ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={sectionTitle}
+          subtitleFr="DTSC Platform · Chaîne commerciale, devis et livraisons" subtitleEn="DTSC Platform · Commercial quotes and fulfillment"
+          endpoint={`/api/enterprise/${organizationId}/${tab === "QUOTES" ? "quotes" : "sales-orders"}`}
+          filters={{ search, status, dateFrom, dateTo }}
+          reportFilters={[
+            ...(search.trim() ? [{ label: t("sales.reportSearch"), value: search.trim() }] : []),
+            ...(status ? [{ label: t("sales.reportStatus"), value: statusLabel(status) }] : []),
+            ...(periodLabel ? [{ label: t("sales.reportPeriod"), value: periodLabel }] : []),
+          ]}
+          status={status} statuses={statusItems} onStatusChange={(value) => { setStatus(value); setPage(1); }}
+          dateFrom={dateFrom} dateTo={dateTo} onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }}
+          columns={exportColumns}
+          folded={{
+            applied, onReset: resetFilters, resultCount: activeCollection.pagination.total,
+            quick: quickStatuses.map((entry) => {
+              const count = known(activeCollection, activeCollection.extra.generalMetrics?.[entry.metric]);
+              return <FilterChip key={entry.status} active={status === entry.status} onSelect={() => { setStatus(status === entry.status ? "" : entry.status); setPage(1); }}>{statusLabel(entry.status)}{count === undefined ? "" : ` · ${count}`}</FilterChip>;
+            }),
+            menu: [{ key: "amounts", label: t("sales.amounts"), icon: Coins, onSelect: () => setAmountsOpen(true) }],
+          }} />}
       />
-      <ModuleContent density="compact">
-        {!activeCollection.loading && !activeCollection.error ? <FinanceAmountScopes totals={activeCollection.extra} locale={locale} /> : null}
-        <nav aria-label={t("sales.connectedModules")} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-xs">
-          <span className="font-black text-dtsc-ink">{t("sales.connectedModules")}</span>
-          {([["CRM_CUSTOMERS", "sales.linkCustomers"], ["CATALOG", "sales.linkCatalog"], ["INVENTORY_LOGISTICS", "sales.linkInventory"], ["FINANCE_RECEIVABLES", "sales.linkFinance"]] as const).map(([code, label]) => <Link key={code} href={`/enterprise-modules/${code}`} className="rounded-lg border border-dtsc-border bg-dtsc-surface px-2.5 py-1.5 font-semibold text-dtsc-blue transition hover:border-cyan-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t(label)}</Link>)}
-        </nav>
-        {message && !createOpen && !fulfillTarget && !quoteActionTarget ? <ProfessionalError message={message} /> : null}
-        <section data-sales-register aria-label={tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")} className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm sm:p-5">
-          <div className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-lg font-black tracking-tight text-dtsc-ink">{tab === "QUOTES" ? t("sales.quotesTitle") : t("sales.ordersTitle")}</h2>
-              <p className="mt-1 text-sm text-dtsc-muted">{tab === "QUOTES" ? t("sales.quotesDescription") : t("sales.ordersDescription")}</p>
-            </div>
-            <span className="rounded-full border border-dtsc-border bg-dtsc-page px-3 py-1 text-xs font-extrabold text-dtsc-ink">{activeCollection.pagination.total}</span>
-          </div>
-          {activeCollection.error ? <ProfessionalError message={activeCollection.error} /> : activeCollection.loading ? <ProfessionalLoading /> : tab === "QUOTES" ? (
-            quotes.items.length ? <BusinessList ariaLabel={t("sales.quotesAria")}>{quotes.items.map((quote) => { const lineSuffix = locale === "en" ? (quote.items.length === 1 ? "" : "s") : (quote.items.length > 1 ? "s" : ""); return <BusinessListItem key={quote.id} title={`${quote.reference} · ${quote.title}`} status={<StatusBadge tone={statusTone(quote.status)}>{statusLabel(quote.status)}</StatusBadge>} meta={`${professionalErpMoney(quote.totalAmount, quote.currency, locale)}${quote.validUntil ? ` · ${t("sales.validUntil", { date: professionalErpDate(quote.validUntil, locale) })}` : ""}`} description={`${quote.businessParty?.displayName || quote.businessParty?.legalName || t("common.thirdPartyToReview")} · ${t("sales.lines", { count: quote.items.length, suffix: lineSuffix })}`} onOpen={() => setQuoteDetail(quote)} openLabel={t("sales.openQuote", { reference: quote.reference })} actions={<ContextActions label={t("sales.quoteActions")} actions={quoteActions(quote)} />} />; })}</BusinessList> : <EmptyState compact title={t("sales.noQuote")} description={t("sales.noQuoteHelp")} />
-          ) : orders.items.length ? <BusinessList ariaLabel={t("sales.ordersAria")}>{orders.items.map((order) => { const lineSuffix = locale === "en" ? (order.items.length === 1 ? "" : "s") : (order.items.length > 1 ? "s" : ""); const deliverySuffix = locale === "en" ? (order.fulfillments.length === 1 ? "y" : "ies") : (order.fulfillments.length > 1 ? "s" : ""); return <BusinessListItem key={order.id} title={`${order.reference} · ${order.title}`} status={<StatusBadge tone={statusTone(order.status)}>{statusLabel(order.status)}</StatusBadge>} meta={`${professionalErpMoney(order.totalAmount, order.currency, locale)} · ${t("sales.lines", { count: order.items.length, suffix: lineSuffix })}`} description={`${order.businessParty?.displayName || order.businessParty?.legalName || t("common.thirdPartyToReview")} · ${t("sales.deliveries", { count: order.fulfillments.length, suffix: deliverySuffix })}`} onOpen={() => setOrderDetail(order)} openLabel={t("sales.openOrder", { reference: order.reference })} actions={<ContextActions label={t("sales.orderActions")} actions={orderActions(order)} />} />; })}</BusinessList> : <EmptyState compact title={t("sales.noOrder")} description={t("sales.noOrderHelp")} />}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{t("sales.page", { page: activeCollection.pagination.page, pageCount: activeCollection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{t("common.previous")}</Button><Button variant="outline" disabled={page >= activeCollection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{t("common.next")}</Button></div></div>
-        </section>
-        <ProfessionalHelp moduleCode="SALES_QUOTES_ORDERS" />
-      </ModuleContent>
+      {message && !feedbackInDialog ? <ProfessionalError message={message} /> : null}
+      <ErpDesign2RegisterSection id="sales-register" hideHeading title={sectionTitle}>
+        {activeCollection.error ? <ProfessionalError message={activeCollection.error} /> : activeCollection.loading ? <ProfessionalLoading /> : !activeCollection.items.length ? (
+          <EmptyState compact title={filtered ? t("sales.noMatch") : tab === "QUOTES" ? t("sales.noQuote") : t("sales.noOrder")} description={filtered ? t("sales.noMatchHelp") : tab === "QUOTES" ? t("sales.noQuoteHelp") : t("sales.noOrderHelp")} />
+        ) : tab === "QUOTES" ? <BusinessList ariaLabel={t("sales.quotesAria")}>{quotes.items.map((quote) => <BusinessListItem key={quote.id}
+          title={quote.title}
+          status={standing(quote, quoteValidityIsOver(quote) ? t("sales.validityOver") : undefined)}
+          meta={`${customer(quote)} · ${quote.reference}`}
+          description={[t("sales.lines", { count: quote.items.length, suffix: plural(quote.items.length) }), quote.validUntil ? t("sales.validUntil", { date: professionalErpDate(quote.validUntil, locale) }) : ""].filter(Boolean).join(" · ")}
+          onOpen={() => setQuoteDetail(quote)} openLabel={t("sales.openQuote", { reference: quote.reference })}
+          actions={<ContextActions label={t("sales.quoteActions")} actions={quoteActions(quote)} />} />)}</BusinessList>
+        : <BusinessList ariaLabel={t("sales.ordersAria")}>{orders.items.map((order) => <BusinessListItem key={order.id}
+          title={order.title}
+          status={standing(order, orderDeliveryIsLate(order) ? t("sales.late") : undefined)}
+          meta={`${customer(order)} · ${order.reference}`}
+          description={[order.expectedFulfillmentAt ? t("sales.expectedOn", { date: professionalErpDate(order.expectedFulfillmentAt, locale) }) : "", !order.fulfillments.length ? "" : t("sales.deliveries", { count: order.fulfillments.length, suffix: locale === "en" ? (order.fulfillments.length === 1 ? "y" : "ies") : plural(order.fulfillments.length) })].filter(Boolean).join(" · ")}
+          onOpen={() => setOrderDetail(order)} openLabel={t("sales.openOrder", { reference: order.reference })}
+          actions={<ContextActions label={t("sales.orderActions")} actions={orderActions(order)} />} />)}</BusinessList>}
+      </ErpDesign2RegisterSection>
+      {activeCollection.pagination.pageCount > 1 ? <div className="flex items-center justify-between gap-2 text-meta text-dtsc-muted"><span>{t("sales.page", { page: activeCollection.pagination.page, pageCount: activeCollection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{t("common.previous")}</Button><Button variant="outline" disabled={page >= activeCollection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{t("common.next")}</Button></div></div> : null}
+      <p className="text-meta text-dtsc-muted">{`${locale === "en" ? definition.descriptionEn : definition.descriptionFr} ${t("sales.descriptionSuffix")}`}</p>
+      <nav aria-label={t("sales.connectedModules")} className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1">
+        {([["CRM_CUSTOMERS", "sales.linkCustomers"], ["CATALOG", "sales.linkCatalog"], ["INVENTORY_LOGISTICS", "sales.linkInventory"], ["FINANCE_RECEIVABLES", "sales.linkFinance"]] as const).map(([code, label]) => <Link key={code} href={`/enterprise-modules/${code}`} className="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t(label)}</Link>)}
+      </nav>
+      <ProfessionalHelp moduleCode="SALES_QUOTES_ORDERS" />
+
+      <SalesAmountsDialog open={amountsOpen} onClose={() => setAmountsOpen(false)} locale={locale} totals={activeCollection.extra} statuses={tab === "QUOTES" ? QUOTE_STATUSES : ORDER_STATUSES} statusLabel={statusLabel} />
 
       <Dialog
         open={createOpen}
@@ -580,35 +657,26 @@ export function EnterpriseSalesOperationsWorkspace({
         </form>
       </Dialog>
 
-      <Dialog open={Boolean(quoteDetail)} onClose={() => setQuoteDetail(null)} title={quoteDetail ? `${quoteDetail.reference} · ${quoteDetail.title}` : t("sales.quoteDetail")} className="h-[92dvh] max-w-4xl">
-        {quoteDetail ? <div className="grid gap-5"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><StatusBadge tone={statusTone(quoteDetail.status)}>{statusLabel(quoteDetail.status)}</StatusBadge><StatusBadge>{professionalErpMoney(quoteDetail.totalAmount, quoteDetail.currency, locale)}</StatusBadge></div>
-          <Button type="button" variant="outline" onClick={() => printCommercial("quote", quoteDetail.id)}><Printer className="h-4 w-4" />{t("sales.printPreview")}</Button></div>
-          <p className="text-sm font-bold text-dtsc-ink">{quoteDetail.businessParty?.displayName || quoteDetail.businessParty?.legalName || t("common.thirdPartyToReview")}</p><BusinessList ariaLabel={t("sales.quoteLines")}>{quoteDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={`${displayQuantity(item.quantity, item.unitConversionJson?.sourceCode)} × ${professionalErpMoney(item.unitPrice, quoteDetail.currency, locale)}`} status={<StatusBadge>{professionalErpMoney(item.lineTotal, quoteDetail.currency, locale)}</StatusBadge>} />)}</BusinessList>
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-dtsc-border bg-dtsc-soft p-3 text-sm sm:grid-cols-4">
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.subtotal")}</span><strong>{professionalErpMoney(quoteDetail.subtotalAmount, quoteDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.discountTotal")}</span><strong>{professionalErpMoney(quoteDetail.discountAmount, quoteDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.taxTotal")}</span><strong>{professionalErpMoney(quoteDetail.taxAmount, quoteDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.documentTotal")}</span><strong className="text-dtsc-blue">{professionalErpMoney(quoteDetail.totalAmount, quoteDetail.currency, locale)}</strong></div>
-          </div>
-          <p className="text-xs leading-5 text-dtsc-muted">{t("sales.printHelp")}</p>
-          <div data-responsive-actions>{quoteActions(quoteDetail).filter((action) => action.id !== "open").map((action) => <Button key={action.id} type="button" variant={action.destructive ? "outline" : "default"} disabled={busy} onClick={() => action.onSelect?.()}>{action.label}</Button>)}</div></div> : null}
+      <Dialog open={Boolean(quoteDetail)} onClose={() => { if (!busy) setQuoteDetail(null); }} title={quoteDetail?.title || t("sales.quoteDetail")} description={quoteDetail ? `${customer(quoteDetail)} · ${quoteDetail.reference}` : undefined} className="max-w-3xl"
+        footer={quoteDetail ? detailFooter(t("sales.quoteActions"), quoteActions(quoteDetail), () => setQuoteDetail(null)) : undefined}>
+        {quoteDetail ? <div role="group" aria-label={t("sales.quoteDetail")} tabIndex={0} className="grid min-w-0 gap-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+          {message ? <ProfessionalError message={message} /> : null}
+          <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>
+          <BusinessList ariaLabel={t("sales.quoteLines")}>{quoteDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={`${displayQuantity(item.quantity, item.unitConversionJson?.sourceCode)} × ${professionalErpMoney(item.unitPrice, quoteDetail.currency, locale)}`} status={<span className="text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(item.lineTotal, quoteDetail.currency, locale)}</span>} />)}</BusinessList>
+          {amounts(quoteDetail)}
+          <p className="text-meta text-dtsc-muted">{t("sales.printHelp")}</p>
+        </div> : null}
       </Dialog>
 
-      <Dialog open={Boolean(orderDetail)} onClose={() => setOrderDetail(null)} title={orderDetail ? `${orderDetail.reference} · ${orderDetail.title}` : t("sales.orderDetail")} className="h-[92dvh] max-w-4xl">
-        {orderDetail ? <div className="grid gap-5"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-2"><StatusBadge tone={statusTone(orderDetail.status)}>{statusLabel(orderDetail.status)}</StatusBadge><StatusBadge>{professionalErpMoney(orderDetail.totalAmount, orderDetail.currency, locale)}</StatusBadge></div>
-          <Button type="button" variant="outline" onClick={() => printCommercial("order", orderDetail.id)}><Printer className="h-4 w-4" />{t("sales.printPreview")}</Button></div>
-          <p className="text-sm font-bold text-dtsc-ink">{orderDetail.businessParty?.displayName || orderDetail.businessParty?.legalName || t("common.thirdPartyToReview")}</p><BusinessList ariaLabel={t("sales.orderQuantities")}>{orderDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={t("sales.orderedDelivered", { ordered: displayQuantity(item.quantityOrdered, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code), fulfilled: displayQuantity(item.quantityFulfilled, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })} status={<StatusBadge tone={Number(item.quantityRemaining) > 0 ? "warning" : "success"}>{t("sales.remaining", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })}</StatusBadge>} />)}</BusinessList>
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-dtsc-border bg-dtsc-soft p-3 text-sm sm:grid-cols-4">
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.subtotal")}</span><strong>{professionalErpMoney(orderDetail.subtotalAmount, orderDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.discountTotal")}</span><strong>{professionalErpMoney(orderDetail.discountAmount, orderDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.taxTotal")}</span><strong>{professionalErpMoney(orderDetail.taxAmount, orderDetail.currency, locale)}</strong></div>
-            <div><span className="block text-xs text-dtsc-muted">{t("sales.documentTotal")}</span><strong className="text-dtsc-blue">{professionalErpMoney(orderDetail.totalAmount, orderDetail.currency, locale)}</strong></div>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm">
-            <FileText className="h-4 w-4 shrink-0 text-sky-600" /><span className="min-w-0 flex-1 text-dtsc-muted">{t("sales.financeHandoffHelp")}</span>
-            <Link href="/enterprise-modules/FINANCE_RECEIVABLES" className="rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 font-bold text-dtsc-blue transition hover:border-sky-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t("sales.openCustomerInvoices")}</Link>
-          </div>
-          {["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"].includes(orderDetail.status) ? <Button onClick={() => openFulfillment(orderDetail)}><PackageCheck className="h-4 w-4" />{t("sales.recordDelivery")}</Button> : null}</div> : null}
+      <Dialog open={Boolean(orderDetail)} onClose={() => { if (!busy) setOrderDetail(null); }} title={orderDetail?.title || t("sales.orderDetail")} description={orderDetail ? `${customer(orderDetail)} · ${orderDetail.reference}` : undefined} className="max-w-3xl"
+        footer={orderDetail ? detailFooter(t("sales.orderActions"), orderActions(orderDetail), () => setOrderDetail(null)) : undefined}>
+        {orderDetail ? <div className="grid min-w-0 gap-4">
+          <div className="grid min-w-0 gap-1">{standing(orderDetail, orderDeliveryIsLate(orderDetail) ? t("sales.late") : undefined)}{orderDetail.expectedFulfillmentAt ? <p className="text-meta text-dtsc-muted">{t("sales.expectedOn", { date: professionalErpDate(orderDetail.expectedFulfillmentAt, locale) })}</p> : null}</div>
+          <BusinessList ariaLabel={t("sales.orderQuantities")}>{orderDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={t("sales.orderedDelivered", { ordered: displayQuantity(item.quantityOrdered, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code), fulfilled: displayQuantity(item.quantityFulfilled, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })} status={<StatusBadge tone={Number(item.quantityRemaining) > 0 ? "warning" : "success"}>{Number(item.quantityRemaining) > 0 ? t("sales.remaining", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) }) : statusLabel("FULFILLED")}</StatusBadge>} />)}</BusinessList>
+          {orderDetail.fulfillments.length ? <section className="min-w-0"><h3 className="mb-2 text-heading text-dtsc-ink">{t("sales.recordedDeliveries")}</h3><BusinessList ariaLabel={t("sales.recordedDeliveries")}>{orderDetail.fulfillments.map((delivery) => <BusinessListItem key={delivery.id} title={delivery.reference} meta={professionalErpDate(delivery.createdAt, locale)} />)}</BusinessList></section> : null}
+          {amounts(orderDetail)}
+          <p className="text-meta text-dtsc-muted">{t("sales.financeHandoffHelp")} <Link href="/enterprise-modules/FINANCE_RECEIVABLES" className="inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t("sales.openCustomerInvoices")}</Link></p>
+        </div> : null}
       </Dialog>
 
       {batchOrder ? <OrderBatchReservationsDialog key={batchOrder.id} organizationId={organizationId} orderId={batchOrder.id} reference={batchOrder.reference} locale={locale} onClose={() => setBatchOrder(null)} /> : null}
@@ -619,9 +687,9 @@ export function EnterpriseSalesOperationsWorkspace({
         description={t("sales.deliveryDescription")}
         className="h-[94dvh] max-w-4xl"
         presentation="editor"
-        footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => { setFulfillTarget(null); setFulfillmentKey(""); }}>{t("common.cancel")}</Button><Button type="submit" form="order-fulfillment-form" disabled={busy}><RefreshCcw className="h-4 w-4" />{busy ? t("common.saving") : t("sales.saveDelivery")}</Button></>}
+        footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => { setFulfillTarget(null); setFulfillmentKey(""); }}>{t("common.cancel")}</Button><Button type="submit" form="order-fulfillment-form" disabled={busy}>{busy ? t("common.saving") : t("sales.saveDelivery")}</Button></>}
       >
-        {fulfillTarget ? <form id="order-fulfillment-form" onSubmit={fulfillOrder} className="grid gap-5 p-4 sm:p-5">{message ? <ProfessionalError message={message} /> : null}<p className="rounded-xl border border-dtsc-border bg-dtsc-soft px-4 py-3 text-sm text-dtsc-muted">{hotfix.deliveryRetrySafe}</p><Button type="button" variant="outline" disabled={busy} onClick={() => { setBatchOrder(fulfillTarget); setFulfillTarget(null); }}><Boxes className="h-4 w-4" />{orderBatchCopy(locale).linked}</Button><ProfessionalFormSection title={t("sales.originReceipt")}><Field label={t("sales.fulfillmentType")} help={t("sales.fulfillmentTypeHelp")}><NativeSelect name="fulfillmentType" defaultValue="PRODUCT_DELIVERY" required items={[{ id: "PRODUCT_DELIVERY", label: t("sales.productDelivery") }, { id: "SERVICE_DELIVERY", label: t("sales.serviceDelivery") }]} /></Field><Field label={t("sales.warehouse")}><NativeSelect name="warehouseId" items={[{ id: "", label: t("sales.noWarehouseService") }, ...lookups.warehouses.map((warehouse) => ({ id: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }))]} /></Field><Field label={t("sales.idempotentReference")}><Input value={fulfillmentKey || t("sales.generatedAutomatically")} disabled /></Field></ProfessionalFormSection><ProfessionalFormSection title={t("sales.deliveredQuantities")}><div className="md:col-span-2 grid gap-3">{fulfillTarget.items.map((item) => <div key={item.id} className="grid gap-3 rounded-xl border border-dtsc-border p-3 md:grid-cols-3"><div className="md:col-span-2"><p className="font-black text-dtsc-ink">{item.description}</p><p className="text-sm text-dtsc-muted">{t("sales.remainder", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })}</p></div><Field label={t("sales.deliveredQuantity")}><Input name={`quantity_${item.id}`} type="number" min="0" max={item.quantityRemaining} step={inventoryQuantityStep(item.unitConversionJson?.sourceScale ?? item.catalogUnit?.decimalScale ?? 6)} defaultValue="0" /></Field></div>)}</div></ProfessionalFormSection><ProfessionalFormSection title={t("sales.proofConfirmation")}><Field label={t("sales.notes")}><textarea name="notes" rows={3} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field><Field label={t("sales.customerConfirmation")}><label className="mt-3 flex min-h-11 items-center gap-2"><input name="acceptedByCustomer" type="checkbox" />{t("sales.recipientConfirms")}</label></Field><Field label={t("sales.recipientNotes")}><Input name="acceptanceNotes" /></Field></ProfessionalFormSection></form> : null}
+        {fulfillTarget ? <form id="order-fulfillment-form" onSubmit={fulfillOrder} className="grid gap-5 p-4 sm:p-5">{message ? <ProfessionalError message={message} /> : null}<p className="rounded-xl border border-dtsc-border bg-dtsc-soft px-4 py-3 text-sm text-dtsc-muted">{hotfix.deliveryRetrySafe}</p><Button type="button" variant="outline" disabled={busy} onClick={() => { setBatchOrder(fulfillTarget); setFulfillTarget(null); }}><Boxes className="h-4 w-4" />{orderBatchCopy(locale).linked}</Button><ProfessionalFormSection title={t("sales.originReceipt")}><Field label={t("sales.fulfillmentType")} help={t("sales.fulfillmentTypeHelp")}><NativeSelect name="fulfillmentType" defaultValue="PRODUCT_DELIVERY" required items={[{ id: "PRODUCT_DELIVERY", label: t("sales.productDelivery") }, { id: "SERVICE_DELIVERY", label: t("sales.serviceDelivery") }]} /></Field><Field label={t("sales.warehouse")}><NativeSelect name="warehouseId" items={[{ id: "", label: t("sales.noWarehouseService") }, ...lookups.warehouses.map((warehouse) => ({ id: warehouse.id, label: `${warehouse.code} · ${warehouse.name}` }))]} /></Field></ProfessionalFormSection><ProfessionalFormSection title={t("sales.deliveredQuantities")}><div className="md:col-span-2 grid gap-3">{fulfillTarget.items.map((item) => <div key={item.id} className="grid gap-3 rounded-xl border border-dtsc-border p-3 md:grid-cols-3"><div className="md:col-span-2"><p className="font-semibold text-dtsc-ink">{item.description}</p><p className="text-sm text-dtsc-muted">{t("sales.remainder", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })}</p></div><Field label={t("sales.deliveredQuantity")}><Input name={`quantity_${item.id}`} type="number" min="0" max={item.quantityRemaining} step={inventoryQuantityStep(item.unitConversionJson?.sourceScale ?? item.catalogUnit?.decimalScale ?? 6)} defaultValue="0" /></Field></div>)}</div></ProfessionalFormSection><ProfessionalFormSection title={t("sales.proofConfirmation")}><Field label={t("sales.notes")}><textarea name="notes" rows={3} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base" /></Field><Field label={t("sales.customerConfirmation")}><label className="mt-3 flex min-h-11 items-center gap-2"><input name="acceptedByCustomer" type="checkbox" />{t("sales.recipientConfirms")}</label></Field><Field label={t("sales.recipientNotes")}><Input name="acceptanceNotes" /></Field></ProfessionalFormSection></form> : null}
       </Dialog>
 
       <Dialog open={Boolean(quoteActionTarget)} onClose={() => { if (!busy) setQuoteActionTarget(null); }} title={hotfix.confirmQuoteAction} description={hotfix.confirmQuoteActionHelp} className="max-w-xl">

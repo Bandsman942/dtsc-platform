@@ -40,6 +40,12 @@ Cycle prévu : Brouillon/Soumission → Validation → Transit → Réception �
 - Écart calculé côté serveur.
 - Validation des écarts avant ajustement.
 
+## Exports et droits
+
+- Inventaires : entrepôt, type, date de soumission et, par article, théorique, compté et écart avec l’unité (#1368).
+- Ajustements : article, entrepôt, sens, quantité, unité, motif et date (#1368).
+- Sans droit d’écriture, les boutons de création ne s’affichent pas. Un responsable limité à ses magasins garde les siens.
+
 ## Mobile
 
 - Au moins trois articles entiers à l’ouverture sur 390 × 844.

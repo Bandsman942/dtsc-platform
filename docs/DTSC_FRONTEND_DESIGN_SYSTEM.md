@@ -139,7 +139,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363 et #1366, modules de référence : Notifications, Tableau de bord et Stock.
+Livré par #1359, #1363, #1366 et #1368, modules de référence : Notifications, Tableau de bord, Stock et Ventes.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -157,9 +157,13 @@ Livré par #1359, #1363 et #1366, modules de référence : Notifications, Tablea
 - **Indicateurs** : pas de bande d'indicateurs quand les puces donnent déjà les mêmes totaux.
 - **Action principale** : une seule, celle de la vue ouverte. Les autres créations sont secondaires, dans « … » sur téléphone.
 - **Ligne d'une liste ERP** : `BusinessListItem`. Le nom d'abord, puis la valeur cherchée avec son unité. Un badge seulement s'il y a quelque chose à surveiller. Un rappel, un blocage ou un motif va dans `meta`, jamais dans `description`, qui se coupe à deux lignes. Un menu « … » seul reste au bout de la ligne, sur téléphone aussi.
+- **Document commercial** : le titre, puis le montant et le statut, puis le client et la référence. Une échéance dépassée ajoute un badge d'alerte ; elle ne change jamais le statut.
+- **Fiche** : une seule action principale, l'étape suivante. L'impression est à côté, le reste dans « … ». Une confirmation remplace la fiche, elle ne s'ouvre pas par-dessus.
+- **Droit d'écriture** : une action que le serveur refuserait ne s'affiche pas. L'écran lit `canWrite`, le serveur décide.
+- **Montants par devise** : une ligne par statut et par devise, jamais additionnées, à la demande.
 - **Lien vers une opération** : il ouvre la bonne vue et l'opération, avec ses actions.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs` et `scripts/qa-stock-design-1366.mjs` contrôlent ces règles dans les trois modules. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs` et `scripts/qa-sales-design-1368.mjs` contrôlent ces règles dans les quatre modules. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 
