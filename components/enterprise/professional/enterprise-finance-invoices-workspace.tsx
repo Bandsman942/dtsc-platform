@@ -5,6 +5,7 @@ import { CheckCircle2, Eye, FileMinus2, Plus, Printer, Send, ShieldCheck, XCircl
 import { useSearchParams } from "next/navigation";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
+import { replaceAddress } from "@/components/enterprise/professional/register-parts";
 import { FinanceReferenceSelect } from "@/components/enterprise/core-v2/finance-reference-select";
 import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
 import {
@@ -285,7 +286,13 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       .catch((error) => setErrorMessage(safeFinanceError(error, translateEnterpriseFinance(locale, "financeDetails"), locale)));
   }, [isReceivables, organizationId, searchParams, locale]);
 
+  // "Facture fournisseur" on a purchase opens this form with its supplier and its purchase (#1373).
+  const linkedPurchaseId = !isReceivables && canCreate ? searchParams.get("purchaseId") || "" : "";
+  const linkedSupplierId = linkedPurchaseId ? searchParams.get("supplierId") || "" : "";
+  useEffect(() => { if (linkedPurchaseId) setCreateOpen(true); }, [linkedPurchaseId, organizationId]);
+
   function resetCreate() {
+    if (linkedPurchaseId) replaceAddress((params) => { params.delete("purchaseId"); params.delete("supplierId"); });
     setLines([newLine(0)]);
     setSelectedPartyId("");
     setSelectedSupplierId("");
@@ -508,8 +515,8 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
             <Field label={t("sourceFulfillment")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="fulfillment" name="fulfillmentId" label={t("sourceFulfillment")} locale={rawLocale} parentId={selectedOrderId} disabled={busy} /></Field>
             <Field label={t("sourceContract")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="contract" name="contractId" label={t("sourceContract")} locale={rawLocale} parentId={selectedPartyId} disabled={busy} /></Field>
           </> : <>
-            <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="supplier" name="supplierId" label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedSupplierId(option?.id || ""); setSelectedSupplierPartyId(option?.businessPartyId || ""); setSelectedPurchaseId(""); }} /></Field>
-            <Field label={t("sourcePurchaseOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase" name="purchaseId" label={t("sourcePurchaseOrder")} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} onOptionChange={(option) => setSelectedPurchaseId(option?.id || "")} /></Field>
+            <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="supplier" name="supplierId" initialId={linkedSupplierId} label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedSupplierId(option?.id || ""); setSelectedSupplierPartyId(option?.businessPartyId || ""); setSelectedPurchaseId(""); }} /></Field>
+            <Field label={t("sourcePurchaseOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase" name="purchaseId" initialId={linkedPurchaseId} label={t("sourcePurchaseOrder")} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} onOptionChange={(option) => setSelectedPurchaseId(option?.id || "")} /></Field>
             <Field label={t("sourceReceipt")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase-receipt" name="purchaseReceiptId" label={t("sourceReceipt")} locale={rawLocale} parentId={selectedPurchaseId} disabled={busy || !selectedPurchaseId} /></Field>
             <Field label={locale === "en" ? "Approved expense" : "Dépense approuvée"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense" name="expenseId" label={locale === "en" ? "approved expense" : "dépense approuvée"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
             <Field label={locale === "en" ? "Related asset" : "Actif lié"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="asset" name="assetId" label={locale === "en" ? "related asset" : "actif lié"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>

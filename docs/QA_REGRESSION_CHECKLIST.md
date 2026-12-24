@@ -5,6 +5,21 @@
 - [ ] Aucun texte ne parle à DTSC au lieu de parler au client. Aucun logo, témoignage ou chiffre fictif présenté comme réel.
 - [ ] Contact : envoyer une demande. Application, connexion et Support : apparence inchangée.
 
+## Achats au nouveau design · #1373
+
+- [ ] Sur téléphone, ouvrir Achats puis Fournisseurs : la liste est là, avec au moins trois lignes entières.
+- [ ] Chaque filtre (« À valider », « En retard », « À recevoir », « Brouillons ») annonce le nombre de lignes de sa liste, avant et après une recherche. Chercher un nom de fournisseur.
+- [ ] Avec un compte sans droit sur Budgets, modifier un brouillon qui a une ligne budgétaire : elle est toujours là après l’enregistrement.
+- [ ] Entreprise de plus de 50 fournisseurs : choisir le dernier de la liste.
+- [ ] Créer, modifier, soumettre, approuver, refuser avec motif, commander, recevoir en deux fois, clôturer, annuler. Le motif du refus est dans la fiche.
+- [ ] Ouvrir les notifications « Achat commandé » et « Achat reçu » : l’achat s’ouvre. Le fermer puis actualiser ne le rouvre pas.
+- [ ] « Enregistrer la facture… » : le fournisseur et l’achat sont choisis dans Finance et peuvent être changés. Sans droit de créer une facture, l’action n’est pas là.
+- [ ] Fournisseur : suspendre avec motif, activer, archiver après confirmation, ajouter un contact. Sans droit de gestion, seul le contact est proposé.
+- [ ] Une personne qui ne voit que ses achats ne trouve que les siens dans la fiche d’un fournisseur.
+- [ ] « Actualiser » relit la liste dans Achats, Tâches, Validations et Documents.
+- [ ] Contrat actif proche de sa fin : « Renouveler » est l’action principale. Contrat actif lointain : dans « … ».
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Clients, Opportunités, Contrats et Catalogue au nouveau design · #1370
 
 - [ ] Sur téléphone, ouvrir chaque écran : la liste est là, avec au moins trois lignes entières.

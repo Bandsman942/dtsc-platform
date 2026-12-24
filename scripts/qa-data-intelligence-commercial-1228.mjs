@@ -13,6 +13,8 @@ function moduleAt(path, dependencies = {}, globals = {}) {
   }, { filename: path });
   return unit.exports;
 }
+const businessContext = moduleAt("lib/enterprise/business-context.ts");
+const deadlines = moduleAt("lib/enterprise/procurement/deadlines.ts", { "@/lib/enterprise/crm-sales/deadlines": moduleAt("lib/enterprise/crm-sales/deadlines.ts") });
 const precision = moduleAt("lib/enterprise/inventory/quantity-policy.ts");
 const analytics = moduleAt("lib/enterprise/common/analytics.ts");
 const D = value => new Prisma.Decimal(value);
@@ -36,6 +38,7 @@ function matches(item, where) {
       return Object.entries(value).every(([operator, expected]) => {
         if (operator === "contains") return String(item[key] || "").toLowerCase().includes(String(expected).toLowerCase());
         if (operator === "mode") return true;
+        if (operator === "is") return Boolean(item[key]) && matches(item[key], expected);
         if (operator === "in") return expected.includes(item[key]);
         if (operator === "gte") return item[key] >= expected;
         if (operator === "lte") return item[key] <= expected;
@@ -52,7 +55,7 @@ for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","e
   const delegate = {
     async findMany(query) { calls.push(["list",query]); return records.filter(item=>matches(item,query.where)).slice(query.skip,query.skip+query.take); },
     async count(query) { calls.push(["count",query]); return records.filter(item=>matches(item,query.where)).length; },
-    async groupBy(query) { calls.push(["group",query]); const groups = new Map(); for(const item of records.filter(item=>matches(item,query.where))) { const key=JSON.stringify(query.by.map(k=>item[k])); let g=groups.get(key); if(!g){g={currency:item.currency,status:item.status,_sum:Object.fromEntries(Object.keys(query._sum).map(k=>[k,D(0)])),_count:{_all:0}};groups.set(key,g);} g._count._all++;for(const key of Object.keys(g._sum))g._sum[key]=g._sum[key].plus(item[key]); }return [...groups.values()]; },
+    async groupBy(query) { calls.push(["group",query]); const groups = new Map(); for(const item of records.filter(item=>matches(item,query.where))) { const key=JSON.stringify(query.by.map(k=>item[k])); let g=groups.get(key); if(!g){g={currency:item.currency,status:item.status,_sum:Object.fromEntries(Object.keys(query._sum || {}).map(k=>[k,D(0)])),_count:{_all:0}};groups.set(key,g);} g._count._all++;for(const key of Object.keys(g._sum))g._sum[key]=g._sum[key].plus(item[key]); }return [...groups.values()]; },
   };
   const prisma = { [model]:delegate, enterpriseBusinessParty:{findMany:async()=>[]}, enterpriseApproval:{findMany:async()=>[]},
     $transaction: async(fn,options)=>{transactions++;assert.equal(options.isolationLevel,"RepeatableRead");return fn(prisma);} };
@@ -63,6 +66,9 @@ for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","e
     "next/server":{NextResponse:{json:(body,init)=>({status:init?.status||200,body:JSON.parse(JSON.stringify(body))})}},
     "@/lib/auth":{getSession:async()=>actor}, "@/lib/prisma":{prisma},
     "@/lib/audit":{writeApiLog:async()=>{}}, "@/lib/enterprise/common/access":access,
+    // #1373: the views of Purchases count by business day, for the approver named by an approval, and with the right of Finance.
+    "@/lib/enterprise/business-context":{...businessContext,getEnterpriseBusinessContext:async()=>({timezone:"Africa/Kinshasa"})},
+    "@/lib/enterprise/module-access":{resolveEnterpriseModuleCapabilities:async()=>({canCreate:false})}, "@/lib/enterprise/procurement/deadlines":deadlines,
     "@/lib/enterprise/accounting/http":{financeBusinessDateRange:()=>({ok:true,from:new Date("2026-11-01"),to:new Date("2026-11-30")})},
     "@/lib/enterprise/procurement/access":{getEnterpriseProcurementAccess:async()=>permitted ? {canManage:false,canSeeAll:false}:null,enterprisePurchaseVisibilityWhere:({organizationId,userId})=>({organizationId,archivedAt:null,requestedByUserId:userId})},
   });
@@ -75,7 +81,14 @@ for (const [endpoint, model] of [["quotes","enterpriseQuote"],["sales-orders","e
   assert(first.body.pagination.total>10);assert(first.body.generalTotals.some(x=>x.status==="CANCELLED"));assert(first.body.filteredTotals.every(x=>x.status==="DRAFT"));
   assert.equal(first.body.items.some(x=>x.organizationId!=="tenant"),false);
   if(endpoint==="sales-orders")assert(first.body.items.every(x=>x.items[0].quantityRemaining==="1.000001"));
-  if(endpoint==="purchases")assert(first.body.items.every(x=>x.requestedByUserId==="actor"));
+  if(endpoint==="purchases"){
+    assert(first.body.items.every(x=>x.requestedByUserId==="actor"));
+    // #1373: a view counts everything the search matches, whatever the page or the open view, and only what this person may see.
+    const visible=records.filter(x=>x.organizationId==="tenant"&&x.title==="target"&&x.requestedByUserId==="actor");
+    assert.deepEqual(first.body.statusTotals,{DRAFT:visible.filter(x=>x.status==="DRAFT").length,...(visible.some(x=>x.status==="CANCELLED")?{CANCELLED:visible.filter(x=>x.status==="CANCELLED").length}:{}),TO_DECIDE:0,TO_RECEIVE:0,LATE:0});
+    assert.deepEqual(first.body.statusTotals,beyond.body.statusTotals);
+    assert.equal((await route.GET({url:url+"&page=1&scope=EVERYTHING"},{params:Promise.resolve({organizationId:"tenant"})})).status,400);
+  }
   const expected=records.filter(x=>x.organizationId==="tenant"&&x.title==="target"&&x.status==="DRAFT"&&(endpoint!=="purchases"||x.requestedByUserId==="actor"));
   for(const currency of ["USD","CDF"]){const sum=expected.filter(x=>x.currency===currency).reduce((s,x)=>s.plus(x.totalAmount),D(0));assert.equal(first.body.filteredTotals.find(x=>x.currencyCode===currency&&x.metric==="total").amount,sum.toFixed());}
   assert.deepEqual(calls[0][1].where,calls[1][1].where);assert.deepEqual(calls[0][1].where,calls[2][1].where);
@@ -90,17 +103,22 @@ console.log("#1228 commercial analytics: exact decimals, null/zero, currencies/s
 // abort; cleanup also prevents state publication after unmount.
 {
   const state=[], pending=[];let stateIndex=0,cleanup;
+  const refreshes=new EventTarget();
   const hook=moduleAt("components/enterprise/core-v2/use-enterprise-v2-collection.ts",{
-    react:{useState:initial=>{const i=stateIndex++;state[i]=initial;return[initial,v=>{state[i]=v;}];},useRef:value=>({current:value}),useCallback:fn=>fn,useEffect:fn=>{cleanup=fn();}},
-  },{AbortController,fetch:(_url,options)=>new Promise(resolve=>pending.push({resolve,signal:options.signal}))});
+    react:{useState:initial=>{const i=stateIndex++;state[i]=initial;return[initial,v=>{state[i]=v;}];},useRef:value=>({current:value}),useCallback:fn=>fn,useEffect:fn=>{const stop=fn(),before=cleanup;cleanup=()=>{before?.();stop?.();};}},
+    "@/components/workspace/module-refresh-button":{MODULE_REFRESH_EVENT:"dtsc:module-refresh"},
+  },{window:refreshes,AbortController,fetch:(_url,options)=>new Promise(resolve=>pending.push({resolve,signal:options.signal}))});
   const collection=hook.useEnterpriseV2Collection({endpoint:"/purchases",params:new URLSearchParams("search=latest")});
   const newer=collection.reload();assert.equal(pending[0].signal.aborted,true);
   const payload=id=>({ok:true,json:async()=>({items:[{id}],pagination:{page:1,pageSize:5,total:1,pageCount:1},filteredTotals:[{currencyCode:"USD",metric:"total",amount:id}]})});
   pending[1].resolve(payload("latest"));await newer;
   pending[0].resolve(payload("stale"));await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(state[0][0].id,"latest");assert.equal(state[2].filteredTotals[0].amount,"latest");assert.equal(state[3],false);
-  const afterUnmount=collection.reload();cleanup();pending[2].resolve(payload("unmounted"));await afterUnmount;
-  assert.equal(state[0][0].id,"latest");
+  // #1373: the refresh of the header reads the list again, and an unmounted list no longer listens.
+  refreshes.dispatchEvent(new Event("dtsc:module-refresh"));assert.equal(pending.length,3);pending[2].resolve(payload("refreshed"));await new Promise(resolve=>setTimeout(resolve,0));assert.equal(state[0][0].id,"refreshed");
+  const afterUnmount=collection.reload();cleanup();pending[3].resolve(payload("unmounted"));await afterUnmount;
+  refreshes.dispatchEvent(new Event("dtsc:module-refresh"));assert.equal(pending.length,4);
+  assert.equal(state[0][0].id,"refreshed");
 }
 console.log("#1228 purchase request ordering: aborted/stale/unmounted responses cannot replace current rows or totals");
 

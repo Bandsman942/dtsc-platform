@@ -310,12 +310,31 @@ async function verifyFilterPanel(page,location,day){
   await expect(page.locator("[data-notification-id]")).toHaveCount(30);
 }
 
+// #1372: on one run two rows were touched and none was selected. If it happens again, the log of the CI says what the page received.
+async function recordPointer(page){
+  await page.evaluate(()=>{
+    if(window.selectionTrail)return;
+    window.selectionTrail=[];
+    const row=node=>node.closest?.("[data-notification-id]")?.dataset.notificationId?.slice(-6);
+    for(const type of ["pointerdown","mousedown","mouseup","click","change","focusin","scroll","selectionchange","visibilitychange"])addEventListener(type,event=>{
+      const node=event.target instanceof Element?event.target:document.documentElement;
+      window.selectionTrail.push([Math.round(performance.now()),type,node.tagName.toLowerCase(),row(node)||node.textContent?.slice(0,24),node.checked,event.clientX&&[Math.round(event.clientX),Math.round(event.clientY)],getSelection().type,event.defaultPrevented]);
+    },true);
+    new MutationObserver(records=>window.selectionTrail.push([Math.round(performance.now()),"dom",records.length,document.querySelector("[data-notification-selection] [role=status]")?.textContent])).observe(document.body,{childList:true,subtree:true,characterData:true});
+  });
+}
+async function expectSelected(page,status,text){
+  try{await expect(status).toHaveText(text);}
+  catch(error){console.log("#1372 selection trail",JSON.stringify(await page.evaluate(()=>window.selectionTrail)));throw error;}
+}
+
 // #1359: checkboxes on request, for the chosen rows only; the bar stays under the header.
 async function verifySelection(page,db,location){
   await page.goto(location);
   const rows=page.locator("[data-notification-id]");
   const ids=await rows.evaluateAll(items=>items.slice(0,2).map(item=>item.dataset.notificationId));
   const start=page.getByRole("button",{name:"Sélectionner",exact:true});
+  await recordPointer(page);
   await start.click();
   const bar=page.locator("[data-notification-selection]");
   const all=bar.getByRole("checkbox",{name:"Sélectionner cette page",exact:true});
@@ -330,7 +349,7 @@ async function verifySelection(page,db,location){
   await start.click();
   // The whole row chooses: it opens nothing while selecting.
   for(const id of ids)await page.locator(`[data-notification-id="${id}"] [data-notification-title]`).click();
-  await expect(bar.getByRole("status")).toHaveText("2 sélectionnées");
+  await expectSelected(page,bar.getByRole("status"),"2 sélectionnées");
   await auditNotifications(page,"Selection");
   await rows.nth(12).scrollIntoViewIfNeeded();
   const [head,actions]=await Promise.all([page.locator("[data-mobile-top-nav]").boundingBox(),bar.boundingBox()]);

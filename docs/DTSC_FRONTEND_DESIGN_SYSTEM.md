@@ -172,7 +172,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368 et #1370, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats et Catalogue.
+Livré par #1359, #1363, #1366, #1368, #1370 et #1373, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue et Achats.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -199,8 +199,12 @@ Livré par #1359, #1363, #1366, #1368 et #1370, modules de référence : Notific
 - **Lien vers une opération** : il ouvre la bonne vue et l'opération, avec ses actions, où qu'elle soit dans la liste (`useAddressedRecord`). La fermer nettoie l'adresse. Une fiche disparue se dit.
 - **Nom d'une action** : ce qu'elle fait au dossier (« Passer en négociation »), jamais le seul nom d'une étape.
 - **Montant pendant la saisie** : une estimation, calculée avec les arrondis du serveur et présentée comme telle. Rien tant qu'une ligne est incomplète.
+- **Choix enregistré** : dans un formulaire de modification, le choix déjà enregistré reste dans sa liste, même si la personne ne peut pas le lire ou s'il n'est plus actif. Une liste vide effacerait la donnée à l'enregistrement.
+- **Liste de choix** : elle contient tout ce qui peut être choisi, jamais la première page seule. Une lecture en échec se dit dans le formulaire.
+- **Décision qui engage** : suspendre, archiver ou annuler ouvre une fenêtre du design system, avec la conséquence et le motif quand le serveur le demande. Jamais une fenêtre native du navigateur, jamais un départ en un geste.
+- **Action vers un autre module** : elle arrive sur le formulaire déjà rempli, et ne s'affiche que si la personne y a le droit d'écrire.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs` et `scripts/qa-commercial-design-1370.mjs` contrôlent ces règles dans les huit modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs` et `scripts/qa-procurement-design-1373.mjs` contrôlent ces règles dans les neuf modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 

@@ -45,13 +45,13 @@ Le serveur refuse toute quantité supérieure au reliquat et empêche un double 
 
 ## Créer une demande d’achat et réceptionner
 
-1. Ouvrir **Fournisseurs, commandes et réceptions**.
-2. Créer ou sélectionner le fournisseur.
-3. Créer une demande d’achat avec motif, priorité, département et approbateur.
-4. Faire approuver la demande par une personne autorisée.
-5. Créer la commande fournisseur.
-6. Enregistrer une réception partielle ou complète.
-7. Vérifier le stock et les écarts.
+1. Ouvrir **Achats**. Dans **Fournisseurs**, créer le fournisseur s’il n’existe pas.
+2. Dans **Commandes**, toucher **Nouvel achat** : fournisseur, devise, lignes. Le total estimé suit la saisie.
+3. Ouvrir l’achat et toucher **Soumettre pour approbation**, puis choisir l’approbateur. Il le retrouve dans **À valider**.
+4. Une fois l’achat approuvé, toucher **Marquer commandé**.
+5. Toucher **Réceptionner** à l’arrivée, en une ou plusieurs fois. **En retard** montre ce qui aurait déjà dû arriver.
+6. Dans « … », **Enregistrer la facture…** ouvre Finance avec le fournisseur et l’achat choisis.
+7. Vérifier le stock et les écarts, puis **Clôturer**.
 
 La réception prépare le rapprochement futur commande-réception-facture.
 

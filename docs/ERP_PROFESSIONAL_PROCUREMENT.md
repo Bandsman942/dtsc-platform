@@ -42,3 +42,15 @@ Chaîne : besoin → demande d’achat → validation → fournisseur → comman
 ## Maturité
 
 `PROFESSIONAL_READY` en attente des scénarios E2E manuels. `COMMERCIAL_READY` reste interdit avant confirmation du propriétaire.
+
+## Écran depuis #1373
+
+- Deux vues avec leur adresse : Commandes et Fournisseurs (`?tab=SUPPLIERS`). La liste vient en premier ; montants par statut, exports, période, fournisseur, catégorie et pays sont dans « Filtres » et « … ».
+- `scope=TO_DECIDE` : achats en attente dont la personne est le validateur désigné. `scope=TO_RECEIVE` : commandés ou partiellement reçus. `scope=LATE` : les mêmes, après leur jour prévu, compté au jour de l’entreprise. `statusTotals` compte chaque vue sur tous les achats visibles qui répondent aux autres filtres.
+- `?purchase=<id>`, `?supplier=<id>`, ou `?recordId=<id>&entityType=EnterprisePurchase|EnterprisePurchaseReceipt|EnterpriseSupplier` ouvrent la fiche avec les droits de la liste. `returnMovement` continue de cibler un mouvement de réception.
+- La prochaine étape est en bas de la fiche : soumettre, décider, commander, recevoir, clôturer. Les autres actions sont dans « … ».
+- Modifier un brouillon garde la ligne budgétaire, le fournisseur, l’acheteur, le département et la demande d’origine, même quand la personne ne peut pas les lire.
+- `suppliers/[id]` et le nombre d’achats d’un fournisseur suivent `enterprisePurchaseVisibilityWhere`.
+- Activer, suspendre et archiver un fournisseur demandent le droit de gestion ; créer une fiche ou un contact, le droit d’écriture.
+- « Enregistrer la facture… » ouvre `FINANCE_PAYABLES?purchaseId=…&supplierId=…`. Le formulaire de Finance choisit les deux et reste modifiable. Rien n’est créé sans enregistrement.
+- Le total estimé suit `preparePurchaseItems` : sous-total de ligne puis taxe, arrondis au centime. Il n’est jamais envoyé.

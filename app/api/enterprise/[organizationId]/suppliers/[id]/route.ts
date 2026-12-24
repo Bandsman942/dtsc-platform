@@ -4,7 +4,7 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
+import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { updateEnterpriseSupplier } from "@/lib/enterprise/procurement/supplier-service";
 import { enterpriseSupplierUpdateSchema } from "@/lib/enterprise/procurement/validators";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +16,7 @@ type Params = { params: Promise<{ organizationId: string; id: string }> };
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now(); const session = await getSession(); if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { organizationId, id } = await params; const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "SUPPLIERS_PURCHASES", action: "read" }); if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const supplier = await prisma.enterpriseSupplier.findFirst({ where: { id, organizationId, archivedAt: null }, include: { contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] }, purchases: { where: { archivedAt: null }, orderBy: { createdAt: "desc" }, take: 20 } } });
+  const supplier = await prisma.enterpriseSupplier.findFirst({ where: { id, organizationId, archivedAt: null }, include: { contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] }, purchases: { where: enterprisePurchaseVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), orderBy: { createdAt: "desc" }, take: 20 } } });
   if (!supplier) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const [links, events, comments] = await Promise.all([
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseSupplier", sourceEntityId: id }, { targetEntityType: "EnterpriseSupplier", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 50 }),
@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterpriseSupplier", entityId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "suppliers", supplierId: id } });
-  return NextResponse.json({ supplier, links, events, comments, canManage: access.canManage });
+  return NextResponse.json({ supplier, links, events, comments, canManage: access.canManage, canWrite: access.canWrite });
 }
 
 export async function PATCH(req: Request, { params }: Params) {

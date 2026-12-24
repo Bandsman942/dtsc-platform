@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = enterprisePurchaseReceiptSchema.safeParse(await req.json().catch(() => null)); if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "PURCHASE_RECEIPT_INPUT_INVALID", req);
   try {
     const result = await receiveEnterprisePurchase(organizationId, id, session.userId, parsed.data);
-    if (current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_PURCHASE", title: result.purchase?.status === "RECEIVED" ? "Achat reçu" : "Réception partielle", body: current.title, targetUrl: "/enterprise-modules/SUPPLIERS_PURCHASES" });
+    if (current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_PURCHASE", title: result.purchase?.status === "RECEIVED" ? "Achat reçu" : "Réception partielle", body: current.title, targetUrl: `/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(id)}` });
     await writeAuditLog({ userId: session.userId, action: result.purchase?.status === "RECEIVED" ? "ENTERPRISE_PURCHASE_RECEIVED" : "ENTERPRISE_PURCHASE_PARTIALLY_RECEIVED", entity: "EnterprisePurchase", entityId: id, request: req, metadata: { organizationId, receiptId: result.receipt.id, receiptReference: result.receipt.reference } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "purchases", purchaseId: id, receiptId: result.receipt.id } });
     return NextResponse.json({ ok: true, ...result }, { status: 201 });

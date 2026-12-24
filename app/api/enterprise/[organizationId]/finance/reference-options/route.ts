@@ -49,6 +49,8 @@ export async function GET(req: Request, { params }: Params) {
 
   const search = url.searchParams.get("search")?.trim() || "";
   const parentId = url.searchParams.get("parentId")?.trim() || undefined;
+  /** A link names one supplier or one purchase: it is found wherever it stands in the list, with the same conditions. */
+  const id = url.searchParams.get("id")?.trim() || undefined;
   const take = 30;
   let items: Array<Record<string, unknown>> = [];
 
@@ -60,7 +62,7 @@ export async function GET(req: Request, { params }: Params) {
     });
   } else if (kind === "supplier") {
     const suppliers = await prisma.enterpriseSupplier.findMany({
-      where: { organizationId, status: { in: ["ACTIVE", "APPROVED"] }, archivedAt: null, ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }] } : {}) },
+      where: { organizationId, status: { in: ["ACTIVE", "APPROVED"] }, archivedAt: null, ...(id ? { id } : {}), ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }] } : {}) },
       orderBy: [{ displayName: "asc" }, { legalName: "asc" }], take,
       select: { id: true, legalName: true, displayName: true },
     });
@@ -87,7 +89,7 @@ export async function GET(req: Request, { params }: Params) {
     });
   } else if (kind === "purchase") {
     items = await prisma.enterprisePurchase.findMany({
-      where: { organizationId, archivedAt: null, status: { notIn: ["CANCELLED", "REJECTED"] }, ...(parentId ? { supplierId: parentId } : {}), ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { title: { contains: search, mode: "insensitive" } }] } : {}) },
+      where: { organizationId, archivedAt: null, status: { notIn: ["CANCELLED", "REJECTED"] }, ...(id ? { id } : {}), ...(parentId ? { supplierId: parentId } : {}), ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { title: { contains: search, mode: "insensitive" } }] } : {}) },
       orderBy: { createdAt: "desc" }, take,
       select: { id: true, reference: true, title: true, supplierId: true, status: true, currency: true, totalAmount: true },
     });

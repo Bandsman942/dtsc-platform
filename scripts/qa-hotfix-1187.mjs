@@ -44,7 +44,8 @@ check("app/api/enterprise/[organizationId]/purchases/route.ts", [
 ]);
 check("components/enterprise/core-v2/enterprise-purchases-workspace.tsx", [
   "startReview", "decidePurchase", "PREPARE_REVIEW", "reviewedVersionId",
-  "FinanceDateFilter", "FinanceExportControls", "data-purchase-review",
+  // #1373: the shared register tools hold the dates and the exports.
+  "ErpDesign2RegisterTools", "onDateChange", "FinanceExportColumn", "data-purchase-review",
   "reviewChecked", "ShieldX",
 ]);
 const manifest = JSON.parse(fs.readFileSync("docs/routing/routes-05a-retail-manifest.json", "utf8"));

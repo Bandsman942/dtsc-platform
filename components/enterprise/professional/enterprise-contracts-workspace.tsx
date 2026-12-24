@@ -71,6 +71,8 @@ const QUICK_STATUSES = ["PENDING_APPROVAL", TO_RENEW, "ACTIVE", "DRAFT"];
 const QUICK_LABELS: Record<string, Parameters<typeof professionalErpT>[1]> = { PENDING_APPROVAL: "contracts.tabPending", [TO_RENEW]: "contracts.toRenew", ACTIVE: "contracts.tabActive", DRAFT: "contracts.tabDrafts" };
 /** The next step of a contract: the only main action of its record. */
 const NEXT_STEP: Record<string, ContractAction> = { DRAFT: "SUBMIT", PENDING_APPROVAL: "APPROVE", APPROVED: "ACTIVATE", SUSPENDED: "ACTIVATE", EXPIRED: "RENEW" };
+/** An active contract asks for nothing, until its last day comes near. */
+const nextStepOf = (contract: Contract) => contractDeadline(contract) ? "RENEW" : NEXT_STEP[contract.status];
 
 function statusTone(status: string) {
   if (["ACTIVE", "APPROVED"].includes(status)) return "success" as const;
@@ -92,7 +94,7 @@ function availableActions(contract: Contract, t: (key: Parameters<typeof profess
   }
   if (!contract.capabilities.canOperate) return actions;
   if (contract.status === "APPROVED") actions.push({ id: "ACTIVATE", label: t("contracts.activate"), icon: CheckCircle2 });
-  if (contract.status === "ACTIVE") actions.push({ id: "SUSPEND", label: t("contracts.suspend"), icon: PauseCircle }, { id: "TERMINATE", label: t("contracts.terminate"), icon: XCircle, destructive: true });
+  if (contract.status === "ACTIVE") actions.push({ id: "RENEW", label: t("contracts.renew"), icon: RefreshCcw }, { id: "SUSPEND", label: t("contracts.suspend"), icon: PauseCircle }, { id: "TERMINATE", label: t("contracts.terminate"), icon: XCircle, destructive: true });
   if (contract.status === "SUSPENDED") actions.push({ id: "ACTIVATE", label: t("contracts.reactivate"), icon: CheckCircle2 }, { id: "RENEW", label: t("contracts.renew"), icon: RefreshCcw }, { id: "TERMINATE", label: t("contracts.terminate"), icon: XCircle, destructive: true });
   if (contract.status === "EXPIRED") actions.push({ id: "RENEW", label: t("contracts.renew"), icon: RefreshCcw }, { id: "ARCHIVE", label: t("contracts.archive"), icon: Archive, destructive: true });
   if (["TERMINATED", "CANCELLED"].includes(contract.status)) actions.push({ id: "ARCHIVE", label: t("contracts.archive"), icon: Archive, destructive: true });
@@ -147,7 +149,7 @@ export function EnterpriseContractsWorkspace({ organizationId, organizationName,
   const collection = useProfessionalCollection<Contract, { statusTotals?: Record<string, number> }>({ endpoint: `/api/enterprise/${organizationId}/contracts`, params, refreshKey });
   const currencies = lookups.currencies.length ? lookups.currencies.map((code) => ({ id: code, label: code })) : currencyChoices(locale);
 
-  const forgetAddress = useAddressedRecord<Contract>({ param: "contract", endpoint: `/api/enterprise/${organizationId}/contracts`, onFound: setDetail, onMissing: () => setMessage(t("common.recordUnavailable")) });
+  const forgetAddress = useAddressedRecord<Contract>({ param: "contract", entityType: "EnterpriseContract", endpoint: `/api/enterprise/${organizationId}/contracts`, onFound: setDetail, onMissing: () => setMessage(t("common.recordUnavailable")) });
   function closeDetail() { setDetail(null); forgetAddress(); }
 
   function clearFeedback() { setMessage(""); setActionError(""); setSuccess(""); }
@@ -284,7 +286,7 @@ export function EnterpriseContractsWorkspace({ organizationId, organizationName,
     <ContractFormDialog open={Boolean(edit)} onClose={() => { if (!busy) setEdit(null); }} title={t("contracts.edit")} formId="contract-edit-form" onSubmit={updateContract} lookups={lookups} currencies={currencies} message={message} busy={busy} contract={edit} hideApprover locale={locale} nonprofit={nonprofit} />
 
     <Dialog open={Boolean(detail)} onClose={closeDetail} title={detail?.title || t("contracts.fallback")} description={detail ? `${partyName(detail)} · ${detail.reference}` : undefined} className="max-w-3xl"
-      footer={detail && contractActions(detail).length ? <RecordFooter label={t("contracts.actions")} actions={contractActions(detail)} next={NEXT_STEP[detail.status]} onClose={closeDetail} /> : undefined}>
+      footer={detail && contractActions(detail).length ? <RecordFooter label={t("contracts.actions")} actions={contractActions(detail)} next={nextStepOf(detail)} onClose={closeDetail} /> : undefined}>
       {detail ? <div className="grid min-w-0 gap-6">
         {standing(detail, true)}
         <RecordFacts facts={[
