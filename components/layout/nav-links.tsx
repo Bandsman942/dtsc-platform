@@ -95,14 +95,14 @@ export function NavLinks({
               "relative flex min-w-0 items-center gap-3 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus",
               mobile ? "shrink-0 px-3 py-2 text-xs" : "px-3 py-2.5 text-sm",
               active
-                ? "bg-cyan-400/15 text-cyan-800 shadow-[inset_3px_0_0_rgb(34,211,238)] dark:text-cyan-200"
+                ? "bg-dtsc-selected text-dtsc-ink before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-full before:bg-dtsc-accent"
                 : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink",
             )}
           >
             <span className="relative inline-flex shrink-0">
-              <Icon className={mobile ? "h-4 w-4" : "h-[1.1rem] w-[1.1rem]"} aria-hidden="true" />
+              <Icon className={cn(mobile ? "h-4 w-4" : "h-[1.1rem] w-[1.1rem]", active && "text-dtsc-accent")} aria-hidden="true" />
               {badge > 0 ? (
-                <span className="absolute -right-2 -top-2 flex min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.55rem] font-black leading-4 text-dtsc-on-accent">
+                <span className="absolute -top-2.5 left-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">
                   {badge > 99 ? "99+" : badge}
                 </span>
               ) : null}

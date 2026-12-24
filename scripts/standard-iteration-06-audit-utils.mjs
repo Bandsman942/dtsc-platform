@@ -69,8 +69,9 @@ const profiles = {
     const basePanels = "components/enterprise/enterprise-administration-panels-base.tsx";
     has(publicPanels, "enterprise-administration-panels-base");
     has(publicPanels, "enterprise-admin-audit-panel-durable");
+    has(basePanels, "<CompanyAccentField");
+    has("components/enterprise/company-accent-field.tsx", "BRAND_COLORS");
     for (const marker of [
-      "BRAND_COLORS",
       "type=\"file\"",
       "Bloquer temporairement un accès",
       "fullScreen",

@@ -197,11 +197,11 @@ export function MobileBottomNavigation({
               title={title}
               className={cn(
                 "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control py-1.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus",
-                active ? "font-semibold text-dtsc-blue" : "font-medium text-dtsc-muted hover:text-dtsc-ink",
+                active ? "font-semibold text-dtsc-ink" : "font-medium text-dtsc-muted hover:text-dtsc-ink",
               )}
               aria-current={active ? "page" : undefined}
             >
-              <span className={cn("relative flex h-7 w-14 items-center justify-center rounded-full", active && "bg-dtsc-selected")}>
+              <span className={cn("relative flex h-7 w-14 items-center justify-center rounded-full", active && "bg-dtsc-selected text-dtsc-accent")}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
                 {badge > 0 ? (
                   <span className="absolute -top-1 left-8 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">

@@ -191,10 +191,10 @@ export async function getEnterpriseAdministrationDataset(
       code: "BRANDING",
       group: "SETTINGS",
       label: english ? "Logo and visual identity" : "Logo et identité visuelle",
-      help: english ? "Add the logo and a visual accent so screens and generated documents identify the company." : "Ajoutez le logo et une couleur d’accent afin que les écrans et documents générés identifient l’entreprise.",
-      complete: Boolean(organization.logoUrl && organization.brandingJson && Object.keys(organization.brandingJson as Record<string, unknown>).length),
+      help: english ? "Add the logo so that your workspace identifies the company. You can also choose its colour." : "Ajoutez le logo pour que votre espace identifie l’entreprise. Vous pouvez aussi choisir sa couleur.",
+      complete: Boolean(organization.logoUrl),
       deepLink: "/enterprise-admin?section=settings",
-      reason: english ? "A logo and visual accent are required." : "Un logo et une couleur d’accent sont encore nécessaires.",
+      reason: english ? "The logo is still missing." : "Le logo reste à ajouter.",
     },
     {
       code: "SECURITY",

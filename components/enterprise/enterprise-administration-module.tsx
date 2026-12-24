@@ -198,7 +198,7 @@ export function EnterpriseAdministrationModule(
       </label>
       <nav aria-label={tx(locale, "Sections administration entreprise", "Company administration sections")} className="hidden snap-x gap-2 overflow-x-auto pb-1 sm:flex">
         {ADMIN_SECTIONS.map((item) => (
-          <Link key={item.code} href={`/enterprise-admin?section=${item.code}`} aria-current={(initialSection || "overview") === item.code ? "page" : undefined} className={`min-h-10 shrink-0 snap-start rounded-xl border px-3 py-2.5 text-xs font-black transition-colors motion-reduce:transition-none ${(initialSection || "overview") === item.code ? "border-cyan-500 bg-cyan-500/15 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-dtsc-accent hover:text-dtsc-ink"}`}>
+          <Link key={item.code} href={`/enterprise-admin?section=${item.code}`} aria-current={(initialSection || "overview") === item.code ? "page" : undefined} className={`min-h-10 shrink-0 snap-start rounded-xl border px-3 py-2.5 text-xs font-black transition-colors motion-reduce:transition-none ${(initialSection || "overview") === item.code ? "border-dtsc-accent bg-dtsc-selected text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:border-dtsc-accent hover:text-dtsc-ink"}`}>
             {locale === "en" ? item.en : item.fr}
           </Link>
         ))}

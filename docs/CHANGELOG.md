@@ -1,3 +1,10 @@
+## 2026-12-24 — v1.51.0 candidate — Accent de couleur par entreprise (#1351)
+
+- Administration entreprise, Paramètres : chaque entreprise choisit sa couleur exacte, avec un aperçu en clair et en sombre, et peut revenir à l’accent DTSC. Avant, huit couleurs seulement.
+- La couleur s’ajuste seule quand elle se verrait mal. Elle marque le menu, la barre mobile, les onglets d’administration, les compteurs et les progressions, y compris dans les fenêtres. Les boutons et les couleurs d’état ne changent pas.
+- Une entreprise qui a déjà un logo peut de nouveau enregistrer ses paramètres sans le renvoyer.
+- Le serveur n’accepte qu’une vraie couleur, et le journal d’audit garde l’ancienne et la nouvelle. Une entreprise qui n’a rien choisi retrouve l’accent DTSC. [Règles](DTSC_FRONTEND_DESIGN_SYSTEM.md#accent-dune-entreprise). Aucune migration.
+
 ## 2026-12-24 — v1.50.0 candidate — Adresses anglaises du site public (#1349)
 
 - Chaque langue a son adresse : `/services` en français, `/en/services` en anglais. Les adresses françaises ne changent pas.

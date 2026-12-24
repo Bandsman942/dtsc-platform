@@ -306,6 +306,26 @@
       "saveProfile": "Enregistrer le profil"
     }
   },
+  "companyAccent": {
+    "legend": "Couleur de l’entreprise",
+    "help": "Elle marque les repères de votre espace : menu, compteurs, progressions. Les boutons et les couleurs d’état ne changent pas.",
+    "dtsc": "Accent DTSC",
+    "custom": "Autre couleur",
+    "code": "Code de la couleur",
+    "codeHelp": "Exemple : #1A7F5A",
+    "codeInvalid": "Saisissez un code comme #1A7F5A.",
+    "reset": "Revenir à l’accent DTSC",
+    "preview": "Aperçu",
+    "light": "Mode clair",
+    "dark": "Mode sombre",
+    "kept": "Votre couleur, sans changement.",
+    "darker": "Assombrie pour rester visible sur fond clair.",
+    "lighter": "Éclaircie pour rester visible sur fond sombre.",
+    "sampleMenu": "Tableau de bord",
+    "sampleProgress": "Progression",
+    "applied": "Couleur de l’entreprise",
+    "appliedDtsc": "Accent DTSC"
+  },
   "mobile": {
     "homeAria": "Accueil DTSC Platform",
     "switchWorkspace": "Changer d’espace de travail",

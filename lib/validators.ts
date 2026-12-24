@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PROFILE_SHARED_FIELDS } from "@/lib/profile/visibility-fields";
 import { isValidProfileHandle } from "@/lib/profile/handle";
 import { artifactShareSchema } from "@/lib/ai/assistant-artifact-contract";
+import { chosenAccent, normalizeAccent } from "@/lib/company-accent";
 import { ENTERPRISE_INVITABLE_ROLES } from "@/lib/enterprise/member-invitation-roles";
 import {
   PHARMACY_ADMINISTRATION_ROUTES,
@@ -255,8 +256,10 @@ export const enterpriseWorkflowSchema = z.object({
 
 export const enterpriseSettingsSchema = z.object({
   displayName: z.string().trim().min(2).max(180),
+  // Absent keeps the stored logo, empty removes it.
   logoUrl: z.string().url().max(600).optional().or(z.literal("")),
-  primaryColor: z.string().max(40).optional().or(z.literal("")),
+  // Absent keeps the stored colour, empty returns to the DTSC accent.
+  primaryColor: z.string().trim().max(9).refine((value) => !value || normalizeAccent(value) !== null).transform((value) => chosenAccent(value)).optional(),
   country: z.string().max(120).optional().or(z.literal("")),
   city: z.string().max(120).optional().or(z.literal("")),
   address: z.string().max(240).optional().or(z.literal("")),

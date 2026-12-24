@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { companyAccent } from "@/lib/company-accent";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -286,12 +287,14 @@ export async function POST(req: Request, { params }: Params) {
       negativeStockBlocked: data.pharmacyNegativeStockBlocked,
     } } : {}),
   };
-  const brandingJson = { ...jsonObject(previous?.brandingJson), primaryColor: data.primaryColor || null };
+  const previousAccent = companyAccent(previous.brandingJson);
+  const accent = data.primaryColor === undefined ? previousAccent : data.primaryColor;
+  const brandingJson = { ...jsonObject(previous.brandingJson), primaryColor: accent };
   const organization = await prisma.organization.update({
     where: { id: organizationId, updatedAt: previous.updatedAt },
     data: {
       name: data.displayName,
-      logoUrl: data.logoUrl || null,
+      ...(data.logoUrl === undefined ? {} : { logoUrl: data.logoUrl || null }),
       country: data.country || null,
       city: data.city || null,
       address: data.address || null,
@@ -309,7 +312,7 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt });
     return NextResponse.json({ error: "ENTERPRISE_SETTINGS_CONFLICT", message: "Les paramètres ont changé. Actualisez la page avant de réessayer." }, { status: 409 });
   }
-  await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_SETTINGS_UPDATED", entity: "Organization", entityId: organization.id, request: req, metadata: { organizationId, sector: organization.sectorCode } });
+  await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_SETTINGS_UPDATED", entity: "Organization", entityId: organization.id, request: req, metadata: { organizationId, sector: organization.sectorCode, ...(accent === previousAccent ? {} : { accent: { from: previousAccent, to: accent } }) } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json({ ok: true, organization });
 }
