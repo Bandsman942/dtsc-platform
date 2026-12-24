@@ -1,3 +1,10 @@
+## Refonte du site public, lot 1 · #1374
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1374) : accueil, menu, pied de page et défauts corrigés, sur téléphone et sur ordinateur.
+- [ ] Français et anglais, clair et sombre. Le logo reste sur fond blanc.
+- [ ] Aucun texte ne parle à DTSC au lieu de parler au client. Aucun logo, témoignage ou chiffre fictif présenté comme réel.
+- [ ] Contact : envoyer une demande. Application, connexion et Support : apparence inchangée.
+
 ## Achats au nouveau design · #1373
 
 - [ ] Sur téléphone, ouvrir Achats puis Fournisseurs : la liste est là, avec au moins trois lignes entières.
@@ -148,7 +155,7 @@ Sur ordinateur et tablette :
 
 ## Navigation du site public · #1330
 
-- [ ] [Recette](PUBLIC_NAVIGATION_V2.md) : menus de l’ordinateur à la souris, au doigt et au clavier, en-tête à 1280 et 1440 px, menu mobile, pied de page, recherche, filtres des Ressources et liste des guides, en français et en anglais.
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md) : liens du menu à la souris, au doigt et au clavier, en-tête à 1280 et 1440 px, menu mobile, pied de page, recherche, filtres des Ressources et liste des guides, en français et en anglais.
 
 ## Factures de l’abonnement · #1326
 

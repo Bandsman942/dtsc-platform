@@ -71,12 +71,10 @@ test.describe("browser in English", () => {
     // Soft navigation from the menu, with the current page marked.
     await page.goto(base + "/en", { waitUntil: "load" });
     const menu = page.getByRole("navigation", { name: "Main navigation" });
-    await menu.getByRole("button", { name: "Industries" }).click();
-    await menu.getByRole("link", { name: "Projects and demos" }).click();
+    await menu.getByRole("link", { name: "Our work" }).click();
     await expect(page).toHaveURL(base + "/en/projets");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Applications of the 7 DTSC digital services.");
-    await menu.getByRole("button", { name: "Industries" }).click();
-    await expect(menu.getByRole("link", { name: "Projects and demos" })).toHaveAttribute("aria-current", "page");
+    await expect(menu.getByRole("link", { name: "Our work" })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Search the DTSC website" }).click();
     await page.getByRole("dialog").getByRole("textbox").fill("pricing");
     await page.getByRole("dialog").getByRole("link", { name: /Plans and pricing/ }).click();
@@ -110,11 +108,14 @@ test.describe("browser in English", () => {
       await expect(page.getByText(offer)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     }
+    // Without motion every card is visible: none is skipped, and none is measured halfway through its fade.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload({ waitUntil: "load" });
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(axe.violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) }))).toEqual([]);
     // A link inside the French pages never changes the language.
     await page.locator('header.dtsc-public-header a[href="/"]').first().click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Transformez vos données et vos processus en résultats concrets.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Votre cahier note. DTSC vous prévient.");
     expect(pathOf(page)).toBe("/");
     await page.goto(base + "/contact", { waitUntil: "load" });
     await page.getByRole("link", { name: "Read it in English" }).click();

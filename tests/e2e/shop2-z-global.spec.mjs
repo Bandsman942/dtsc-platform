@@ -364,7 +364,7 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
     expect(fulfilledRow?.order?.fulfillments?.[0]?.status).toBe("COMPLETED");
   });
 
-  test("Retail five-lot filters, equipment exports and public navigation hover", async ({ browser }) => {
+  test("Retail five-lot filters, equipment exports and public navigation", async ({ browser }) => {
     const authenticated = await browser.newContext({ baseURL: baseUrl, viewport: { width: 1440, height: 900 } });
     const page = await authenticated.newPage();
     try {
@@ -401,11 +401,11 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
     const publicPage = await publicContext.newPage();
     try {
       await publicPage.goto("/");
-      const firstGroup = publicPage.locator('button[aria-controls^="public-navigation-group-"]').first();
-      await expect(firstGroup).toBeVisible();
-      await firstGroup.hover();
-      await expect(firstGroup).toHaveAttribute("aria-expanded", "true");
-      await expect(publicPage.locator("#public-navigation-group-0 a").first()).toBeVisible();
+      // #1374: the pages of the public menu are visible at once, without a hover.
+      const publicMenu = publicPage.getByRole("navigation", { name: /Navigation principale|Main navigation/ });
+      await expect(publicMenu.getByRole("link")).toHaveCount(7);
+      await publicMenu.getByRole("link", { name: /Tarifs|Pricing/ }).click();
+      await expect(publicPage).toHaveURL(/\/tarifs$/);
     } finally {
       await publicContext.close();
     }

@@ -158,10 +158,11 @@ export function DtscAgentWidget({ locale }: { locale: PublicLocale }) {
     ]);
   }
 
+  // On a phone the button takes its place at the end of the page: floating, it covered the text and the main action.
   return (
-    <div onKeyDown={(event) => { if (open && event.key === "Escape") close(); }} className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-[95] sm:right-6">
+    <div onKeyDown={(event) => { if (open && event.key === "Escape") close(); }} className="bg-dtsc-soft px-4 pb-14 sm:fixed sm:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] sm:right-6 sm:z-[95] sm:bg-transparent sm:p-0">
       {open && (
-        <section id="dtsc-public-agent" aria-label={copy.region} className="mb-4 flex h-[min(68dvh,42rem)] w-[calc(100vw-2rem)] max-w-[25rem] animate-scale-in flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
+        <section id="dtsc-public-agent" aria-label={copy.region} className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[95] flex h-[min(80dvh,42rem)] animate-scale-in sm:static sm:mb-4 sm:h-[min(68dvh,42rem)] sm:w-[25rem] flex-col overflow-hidden rounded-2xl border border-cyan-300/35 bg-[#071427] text-white shadow-[0_26px_90px_rgba(0,23,54,0.38)]">
           <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-[#001736] px-4 py-4">
             <div className="min-w-0">
               <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">{copy.badge}</p>
@@ -230,10 +231,11 @@ export function DtscAgentWidget({ locale }: { locale: PublicLocale }) {
         aria-expanded={open}
         aria-controls={open ? "dtsc-public-agent" : undefined}
         onClick={() => setOpen((current) => !current)}
-        className="group flex h-14 w-14 items-center justify-center rounded-2xl bg-dtsc-action text-dtsc-action-text shadow-floating transition hover:bg-dtsc-action-hover"
+        className="flex min-h-14 w-full items-center justify-center gap-3 rounded-label border border-dtsc-ink px-5 font-semibold text-dtsc-ink transition-colors hover:bg-dtsc-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus sm:h-14 sm:w-14 sm:rounded-control sm:border-0 sm:bg-dtsc-action sm:p-0 sm:text-dtsc-action-text sm:shadow-floating sm:hover:bg-dtsc-action-hover"
         aria-label={open ? copy.close : copy.open}
       >
         {open ? <X className="h-6 w-6" aria-hidden="true" /> : <MessageCircle className="h-6 w-6" aria-hidden="true" />}
+        <span className="sm:hidden">{copy.region}</span>
       </button>
     </div>
   );

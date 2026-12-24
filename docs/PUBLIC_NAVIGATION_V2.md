@@ -13,42 +13,37 @@ Faire passer les gates de CONTRIBUTING et confirmer l'E2E propriétaire avant me
 Refonte mobile approfondie, sections du site et direction artistique complète restent dans cette Issue avant fermeture; la home commerciale et le catalogue ont leurs Issues dédiées #969 et #970.
 Rollback sans migration: revert des commits propres à #968, déploiement uniquement depuis main.
 
-## Comportement des menus (#1330)
+## Menu direct (#1374)
 
-| Geste | Résultat |
-|---|---|
-| Souris sur une rubrique | Aperçu après 200 ms, ou 120 ms si un autre aperçu est ouvert |
-| Souris hors du menu | L’aperçu se ferme après 500 ms ; un menu fixé reste ouvert |
-| Premier clic, appui, Entrée ou Espace | Ouvre le menu ou fixe l’aperçu |
-| Second clic, clic dehors ou choix d’un lien | Ferme |
-| Tabulation | N’ouvre rien ; quitter une rubrique ferme son menu |
-| Échap | Ferme et rend le focus au bouton |
-| Flèche bas | Ouvre et va au premier lien |
-| Flèches, Début, Fin | Se déplacent entre les rubriques, ou entre les liens |
+Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à ouvrir : souris, doigt et clavier font la même chose.
 
-Le modèle est celui de la [navigation à volets du W3C](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/). Le rôle `menu` n’est pas utilisé, car ce sont des liens.
+- Ordre : Services, DTSC Platform, Secteurs, Réalisations, Tarifs, Ressources, À propos.
+- « DTSC Platform » mène à sa section de l’accueil, en attendant sa page (lot 3 de la refonte).
+- `aria-current="page"` marque la page ouverte. Une page rattachée marque son entrée avec `aria-current="true"` : Solutions, BI et KPI et IA en entreprise pour Services ; Documentation et Data en Afrique pour Ressources.
+- Sous 1280 px, le bouton « Menu » ouvre toutes les pages d’un coup, avec la documentation, le contact, la connexion, l’installation, la recherche, la langue et le thème.
+- Pied de page : les mêmes sept pages, puis documentation, contact et textes légaux.
 
 ## En-tête et recherche (#1330)
 
-- De 1280 à 1535 px, le logo perd son nom complet et « Installer » devient une icône nommée. Les rubriques et les outils ne rétrécissent jamais.
+- L’en-tête garde sept liens, la recherche, la langue, le thème, la connexion et « Nous parler » dès 1280 px, sans recouvrement. L’installation est dans le menu mobile et sur l’accueil.
 - La recherche s’ouvre au-dessus de la page, retient le focus et le rend au bouton. Sur téléphone, Échap ferme la recherche et garde le menu.
 - Les pages sont trouvées avec les mots français ou anglais et affichées dans la langue du visiteur. Les publications restent dans leur langue de rédaction.
 - Tout texte de l’en-tête et de la recherche vient de `lib/public-navigation-i18n.ts`.
 
-## Rubriques et autres menus (#1330)
+## Liste des pages et autres menus (#1330, #1374)
 
-- `components/public/public-links.ts` est la seule liste des rubriques. En-tête, menu mobile et pied de page la lisent ; ajouter une page se fait à cet endroit, avec son libellé FR/EN.
-- Menu mobile : une rubrique ouverte à la fois, celle de la page courante à l’ouverture.
+- `components/public/public-links.ts` est la seule liste des pages. En-tête, menu mobile et pied de page la lisent ; ajouter une page se fait à cet endroit, avec son libellé FR/EN.
 - Ressources : changer de filtre ou de tri ne remonte pas la page (`scroll={false}`). La pagination revient au début du catalogue.
 - Documentation : un guide ouvert affiche la liste de tous les guides, à gauche dès 1024 px, dépliable en dessous.
 - Articles : le retour et le sommaire suivent la langue de l’article.
 
-## Recette propriétaire (#1330)
+## Recette propriétaire (#1374)
 
-1. Sur ordinateur, placer la souris sur « Solutions », puis cliquer : le menu reste ouvert. Cliquer de nouveau : il se ferme.
-2. Vérifier que « Entreprise », la loupe et FR/EN sont séparés.
-3. Cliquer sur la loupe, taper « tarifs », ouvrir le résultat.
-4. Passer en anglais : l’en-tête et la recherche sont en anglais.
-5. Sur téléphone, ouvrir Menu, déplier « Ressources », ouvrir une page, puis rouvrir Menu : la bonne rubrique est dépliée. Ouvrir puis fermer la recherche : le menu est toujours là.
-6. Ressources : changer de catégorie, la page ne remonte pas. Documentation : ouvrir un guide, puis un autre depuis la liste.
-7. Pied de page : mêmes rubriques, en français et en anglais.
+1. Ordinateur : les sept pages sont visibles, un clic ouvre la page et la marque dans le menu.
+2. Cliquer sur « DTSC Platform » depuis une autre page : l’accueil s’ouvre sur sa section.
+3. Cliquer sur la loupe, taper « tarifs », ouvrir le résultat. Passer en anglais, puis en sombre.
+4. Téléphone : ouvrir Menu, choisir une page, rouvrir Menu : la page courante est marquée. Ouvrir puis fermer la recherche : le menu est toujours là.
+5. Accueil : arrêter le défilement, déplacer la règle, changer de registre. Toucher une phrase de client, ouvrir le service.
+6. Téléphone : aucun bouton ne couvre la page. L’assistant s’ouvre en bas de l’accueil.
+7. Secteurs, À propos, Contact, BI et KPI : titres entiers, rangées de cartes complètes, commandes sous l’image.
+8. Ressources : changer de catégorie, la page ne remonte pas. Documentation : ouvrir un guide, puis un autre depuis la liste.

@@ -629,7 +629,7 @@ export const publicLongPages: Record<string, PublicLongPage> = {
     eyebrow: "Secteurs",
     title: "Les 7 leviers DTSC adaptés à chaque réalité métier.",
     intro:
-      "Les secteurs ne créent pas de nouveaux services DTSC: ils montrent comment les 7 leviers numériques peuvent être adaptés aux assurances, cliniques, pharmacies, PME, ONG, institutions, écoles, finances et administrations.",
+      "Assurances, cliniques, pharmacies, PME, ONG, écoles, finances et administrations : le même service ne s’utilise pas de la même façon partout. Voici ce que nous faisons dans votre secteur.",
     tone: "emerald",
     heroLabel: "Marchés cibles",
     heroImage: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1400&q=80",

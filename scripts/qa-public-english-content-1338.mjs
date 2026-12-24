@@ -70,15 +70,17 @@ assert.equal(english.getPublicLongPage("services", "fr"), french.publicLongPages
 assert.deepEqual(problems, []);
 
 // Links from the homepage to a section of the Services page must land on that section.
-const home = read("app/page.tsx");
+const home = read("lib/public-i18n/home.ts");
 const anchors = new Set(french.publicLongPages.services.deepDives.map((item) => item.id));
-for (const [, anchor] of home.matchAll(/"\/services#([\w-]+)"/g)) assert.ok(anchors.has(anchor), `Homepage link to a missing section: #${anchor}`);
+const homeAnchors = [...home.matchAll(/"\/services#([\w-]+)"/g)];
+assert.equal(homeAnchors.length, 8);
+for (const [, anchor] of homeAnchors) assert.ok(anchors.has(anchor), `Homepage link to a missing section: #${anchor}`);
 assert.match(read("components/public/corporate-page.tsx"), /id=\{item\.id\}/);
 assert.match(read("components/public/public-shell.tsx"), /<PublicSectionTarget \/>/, "Without it, links to a section stay at the top of the page.");
 
 // Visible wording stays in the catalogues, never in the pages or components.
 const pages = ["app/page.tsx", ...["services", "solutions", "tarifs", "secteurs", "projets", "a-propos", "contact", "bi-kpi", "ia-entreprise", "data-afrique"].map((name) => `app/${name}/page.tsx`)];
-const translated = [...pages, ...["corporate-page", "info-page", "contact-newsletter-section", "dtsc-agent-widget", "hero-image-carousel", "public-language-notice"].map((name) => `components/public/${name}.tsx`)];
+const translated = [...pages, ...["corporate-page", "info-page", "contact-newsletter-section", "dtsc-agent-widget", "hero-image-carousel", "public-language-notice", "public-shell", "home/ledger-carousel", "home/need-finder"].map((name) => `components/public/${name}.tsx`)];
 for (const file of translated) {
   const code = read(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(code, /[éèêàçùôî]|=== "en" \? "|>\s*[A-Z][a-z]+ [a-z]+[^<{}]*</, `${file}: visible text must come from lib/public-i18n.`);
