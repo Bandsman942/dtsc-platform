@@ -165,7 +165,7 @@ export function EnterpriseModuleWorkspace({
           <EnterpriseDocumentsWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />
         ) : enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
           <div className="grid gap-8">
-            <EnterpriseSuppliersWorkspace organizationId={organizationId} canManage={capabilities.canWrite} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
+            <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
             <EnterprisePurchasesWorkspace organizationId={organizationId} members={memberChoices} departments={departmentChoices} capabilities={capabilities} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "PURCHASE")} />
           </div>
         ) : enterpriseModule.code === "FINANCE_BUDGETS" ? (

@@ -4,7 +4,7 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
+import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { createEnterpriseSupplier } from "@/lib/enterprise/procurement/supplier-service";
 import { enterpriseSupplierCreateSchema } from "@/lib/enterprise/procurement/validators";
@@ -28,24 +28,29 @@ export async function GET(req: Request, { params }: Params) {
   const category = url.searchParams.get("category")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
   const country = url.searchParams.get("country")?.trim() || "";
+  const id = url.searchParams.get("id")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
-  const where: Prisma.EnterpriseSupplierWhereInput = {
+  /** Every filter of the person, except the status: the count of a status announces what its list will hold. */
+  const searched: Prisma.EnterpriseSupplierWhereInput = {
     organizationId,
     archivedAt: null,
+    ...(id ? { id } : {}),
     ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }, { email: { contains: search, mode: "insensitive" } }] } : {}),
     ...(category ? { category: { contains: category, mode: "insensitive" } } : {}),
-    ...(status ? { status } : {}),
     ...(country ? { country: { contains: country, mode: "insensitive" } } : {}),
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
   };
+  const where: Prisma.EnterpriseSupplierWhereInput = { ...searched, ...(status ? { status } : {}) };
+  const visiblePurchases = enterprisePurchaseVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
   const recentSince = new Date(Date.now() - 30 * 86400000);
-  const [rawItems, total, active, suspended, recent] = await Promise.all([
-    prisma.enterpriseSupplier.findMany({ where, orderBy: { legalName: "asc" }, skip: (page - 1) * pageSize, take: pageSize, include: { contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }], take: 3 }, _count: { select: { purchases: true } } } }),
+  const [rawItems, total, active, suspended, recent, statusGroups] = await Promise.all([
+    prisma.enterpriseSupplier.findMany({ where, orderBy: { legalName: "asc" }, skip: (page - 1) * pageSize, take: pageSize, include: { contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }], take: 3 }, _count: { select: { purchases: { where: visiblePurchases } } } } }),
     prisma.enterpriseSupplier.count({ where }),
     prisma.enterpriseSupplier.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } }),
     prisma.enterpriseSupplier.count({ where: { organizationId, archivedAt: null, status: "SUSPENDED" } }),
     prisma.enterpriseSupplier.count({ where: { organizationId, archivedAt: null, createdAt: { gte: recentSince } } }),
+    prisma.enterpriseSupplier.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
   const supplierIds = rawItems.map((item) => item.id);
   const contactIds = rawItems.flatMap((item) => item.contacts.map((contact) => contact.id));
@@ -77,7 +82,7 @@ export async function GET(req: Request, { params }: Params) {
   const contactLink = new Map(references.filter((reference) => reference.supplierContactId).map((reference) => [reference.supplierContactId as string, linkByPerson.get(reference.personIdentityId) || null]));
   const items = rawItems.map((item) => ({ ...item, identityLink: supplierLink.get(item.id) || null, contacts: item.contacts.map((contact) => ({ ...contact, identityLink: contactLink.get(contact.id) || null })) }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "suppliers", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { active, suspended, recent }, canManage: access.canManage });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { active, suspended, recent }, statusTotals: Object.fromEntries(statusGroups.map((group) => [group.status, group._count._all])), canManage: access.canManage, canWrite: access.canWrite });
 }
 
 export async function POST(req: Request, { params }: Params) {

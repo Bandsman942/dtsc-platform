@@ -61,10 +61,12 @@ export function replaceAddress(change: (params: URLSearchParams) => void) {
 
 /**
  * A notification names one record in the address. It opens wherever the record stands in the list, with the rights of
- * the list. Closing it clears the address, so that a refresh does not open it again.
+ * the list. Closing it clears the address, so that a refresh does not open it again. `entityType`: the links between
+ * modules name the record and its kind instead (`recordId` and `entityType`).
  */
-export function useAddressedRecord<T>({ param, endpoint, onFound, onMissing }: { param: string; endpoint: string; onFound: (item: T) => void; onMissing: () => void }) {
-  const id = useSearchParams().get(param) || "";
+export function useAddressedRecord<T>({ param, entityType, endpoint, onFound, onMissing }: { param: string; entityType?: string; endpoint: string; onFound: (item: T) => void; onMissing: () => void }) {
+  const address = useSearchParams();
+  const id = address.get(param) || (entityType && address.get("entityType") === entityType ? address.get("recordId") : "") || "";
   const handlers = useRef({ onFound, onMissing });
   useEffect(() => { handlers.current = { onFound, onMissing }; });
   useEffect(() => {
@@ -80,5 +82,5 @@ export function useAddressedRecord<T>({ param, endpoint, onFound, onMissing }: {
       .catch(() => { if (!controller.signal.aborted) handlers.current.onMissing(); });
     return () => controller.abort();
   }, [endpoint, id]);
-  return () => { if (id) replaceAddress((params) => { params.delete(param); params.delete("section"); }); };
+  return () => { if (id) replaceAddress((params) => { [param, "section", "recordId", "entityType"].forEach((name) => params.delete(name)); }); };
 }

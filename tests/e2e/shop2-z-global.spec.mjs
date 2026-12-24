@@ -778,22 +778,22 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
           await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+theme+"\\b"));
           await expect(page.locator("html")).toHaveAttribute("lang",locale);
           if(moduleCode==="SUPPLIERS_PURCHASES"){
-            const heading=page.locator("[data-erp-design2-register]").getByRole("heading",{name:locale==="fr"?"Achats":"Purchases",exact:true});
-            await expect(heading).toBeVisible();expect((await heading.boundingBox()).width).toBeGreaterThan(180);
+            // #1373: the title of the module is written once, the register keeps its own name for assistive technology.
+            const heading=page.getByRole("heading",{level:1,name:locale==="fr"?"Achats":"Purchasing",exact:true});
+            await expect(heading).toBeVisible();expect(await heading.evaluate(node=>node.scrollWidth<=node.clientWidth+1)).toBe(true);
+            await expect(page.locator("[data-erp-design2-register]").getByRole("heading",{level:2,name:locale==="fr"?"Achats":"Purchases",exact:true})).toHaveCount(1);
           }
-          const search=moduleCode==="SALES_QUOTES_ORDERS"?page.locator("[data-workspace-toolbar]").getByRole("textbox"):page.locator("[data-purchase-design2]").getByRole("textbox");
+          const search=page.locator("[data-workspace-toolbar]").getByRole("textbox");
           await search.fill(key);
           const scopes=page.locator("[data-commercial-amount-scopes]");
           const sales=moduleCode==="SALES_QUOTES_ORDERS";
           const expectScopes=async()=>{await expect(scopes).toBeVisible();await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");await expect(scopes).toContainText(locale==="fr"?"sans filtres":"without filters");await expect(scopes).toContainText(locale==="fr"?"page affichée":"Displayed page");};
-          // #1368: Sales opens its amounts from "…": the three scopes at once, one line per status and currency, nothing to scroll sideways.
+          // #1368, #1373: Sales and Purchases open their amounts from "…": the three scopes at once, one line per status and currency, nothing to scroll sideways.
           const expectSalesAmounts=()=>withSalesAmounts(page,locale,async dialog=>{await expectScopes();await expect(scopes.locator("section")).toHaveCount(3);await expect(scopes.locator("section").first().getByRole("listitem")).toHaveCount(2);expect(await dialog.evaluate(root=>{const box=root.querySelector("[data-dtsc-dialog-scroll]");return box.scrollWidth-box.clientWidth;})).toBeLessThanOrEqual(2);await scopes.focus();await expect(scopes).toBeFocused();});
-          if(sales)await expectSalesAmounts();
-          else{await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");await scopes.locator("summary").click();await expectScopes();}
-          // The keyboard contract of the rail of indicators, formerly read on Stock (#1366) and Sales (#1368): in Purchases it must overflow at 320 px.
-          if(width===320&&!sales)await expectMetricRailKeyboard(page,scopes.getByRole("group").first());
+          await expect(page.locator("[data-business-list-item]").first()).toContainText(key);
+          await expectSalesAmounts();
           const downloadCsv=async root=>{const download=page.waitForEvent("download");await root.getByRole("button",{name:"CSV",exact:true}).click();const file=await download;expect(await file.failure()).toBeNull();return file;};
-          const file=sales?await withStockExport(page,locale,downloadCsv):await downloadCsv(page.locator("[data-purchase-design2]"));
+          const file=await withStockExport(page,locale,downloadCsv);
           const exportNotice=page.getByRole("status").filter({hasText:locale==="fr"?"téléchargées en CSV":"downloaded as CSV"});
           await expect(exportNotice.getByText(locale==="fr"?"Succès":"Success",{exact:true})).toBeVisible();
           await expect(exportNotice.getByRole("button",{name:locale==="fr"?"Fermer la notification":"Dismiss notification",exact:true})).toBeVisible();
@@ -1024,6 +1024,104 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       await prisma.enterpriseContract.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
       await prisma.enterpriseOpportunity.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
       await prisma.enterpriseBusinessParty.deleteMany({ where: { organizationId, code: key } });
+      for (const moduleCode of modules) {
+        const before = previous.find((entry) => entry.moduleCode === moduleCode);
+        if (before) await prisma.enterpriseModule.update({ where: { organizationId_moduleCode: { organizationId, moduleCode } }, data: { isEnabled: before.isEnabled } });
+        else await prisma.enterpriseModule.deleteMany({ where: { organizationId, moduleCode } });
+      }
+    }
+  });
+
+  test("#1373 purchases count what they list, keep every supplier in reach and open the record of a link", async ({ page }) => {
+    test.setTimeout(150_000);
+    await signIn(page);
+    const key = `E2E-1373-${Date.now()}`;
+    const base = `/api/enterprise/${organizationId}`;
+    const modules = ["SUPPLIERS_PURCHASES", "VALIDATIONS"];
+    const previous = await prisma.enterpriseModule.findMany({ where: { organizationId, moduleCode: { in: modules } }, select: { moduleCode: true, isEnabled: true } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: fixture.userId }, select: { locale: true } });
+    const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
+    const supplierIds = [];
+    try {
+      for (const [index, moduleCode] of modules.entries()) await prisma.enterpriseModule.upsert({
+        where: { organizationId_moduleCode: { organizationId, moduleCode } }, update: { isEnabled: true },
+        create: { organizationId, moduleCode, labelFr: moduleCode, labelEn: moduleCode, moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "STARTER", sortOrder: 1373 + index },
+      });
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: "fr" } });
+      await prisma.enterpriseSupplier.createMany({ data: Array.from({ length: 56 }, (_, index) => ({ organizationId, legalName: `${key} ${String(index).padStart(2, "0")}`, normalizedName: `${key} ${index}`.toLowerCase(), status: index === 55 ? "SUSPENDED" : "ACTIVE", createdByUserId: fixture.userId })) });
+      const suppliers = await prisma.enterpriseSupplier.findMany({ where: { organizationId, legalName: { startsWith: key } }, orderBy: { legalName: "asc" }, select: { id: true, legalName: true } });
+      supplierIds.push(...suppliers.map((supplier) => supplier.id));
+      const last = suppliers[54];
+      const row = (suffix, status, expected) => ({ organizationId, reference: `${key}-${suffix}`, title: `Dossier ${suffix}`, status, supplierId: last.id, currency: "USD", subtotalAmount: "10.01", taxAmount: 0, totalAmount: "10.01", requestedByUserId: fixture.userId, createdByUserId: fixture.userId, expectedAt: expected === null ? null : day(expected) });
+      await prisma.enterprisePurchase.createMany({ data: [row("LATE", "ORDERED", -3), row("WAY", "ORDERED", 5), row("PART", "PARTIALLY_RECEIVED", -1), row("DONE", "RECEIVED", -9), row("MINE", "PENDING_APPROVAL", 9), row("THEIRS", "PENDING_APPROVAL", 9), row("DRAFT", "DRAFT", null)] });
+      const saved = Object.fromEntries((await prisma.enterprisePurchase.findMany({ where: { organizationId, reference: { startsWith: key } }, select: { id: true, reference: true } })).map((purchase) => [purchase.reference.replace(`${key}-`, ""), purchase.id]));
+      await prisma.enterpriseApproval.createMany({ data: [["MINE", fixture.userId], ["THEIRS", "e2e-third-person"]].map(([suffix, approverUserId]) => ({ organizationId, targetEntityType: "EnterprisePurchase", targetEntityId: saved[suffix], requestedByUserId: "e2e-other-person", approverUserId, status: "PENDING" })) });
+
+      // The search finds the supplier; each view counts its own list, whatever the open view.
+      const query = `search=${encodeURIComponent(last.legalName)}&pageSize=5`;
+      const all = await apiGet(page, `${base}/purchases?page=1&${query}`);
+      expect(all.response.status(), JSON.stringify(all.body)).toBe(200);
+      expect(all.body.pagination.total).toBe(7);
+      expect(all.body.statusTotals).toEqual({ ORDERED: 2, PARTIALLY_RECEIVED: 1, RECEIVED: 1, PENDING_APPROVAL: 2, DRAFT: 1, TO_DECIDE: 1, TO_RECEIVE: 3, LATE: 2 });
+      for (const [scope, expected] of [["LATE", ["LATE", "PART"]], ["TO_RECEIVE", ["LATE", "PART", "WAY"]], ["TO_DECIDE", ["MINE"]]]) {
+        const view = await apiGet(page, `${base}/purchases?page=1&scope=${scope}&${query}`);
+        expect(view.body.items.map((item) => item.reference.replace(`${key}-`, "")).sort(), scope).toEqual(expected);
+        expect(view.body.statusTotals, scope).toEqual(all.body.statusTotals);
+      }
+      expect((await apiGet(page, `${base}/purchases?page=1&scope=OTHER`)).response.status()).toBe(400);
+      const record = await apiGet(page, `${base}/suppliers/${last.id}`);
+      expect(record.body.supplier.purchases).toHaveLength(7);
+      const listed = await apiGet(page, `${base}/suppliers?page=1&pageSize=50&search=${key}`);
+      expect(listed.body.statusTotals).toEqual({ ACTIVE: 55, SUSPENDED: 1 });
+
+      // A supplier beyond the first page of fifty can be chosen.
+      await page.goto("/enterprise-modules/SUPPLIERS_PURCHASES");
+      await page.getByRole("button", { name: "Nouvel achat", exact: true }).click();
+      await expect(page.locator('select[name="supplierId"]').getByRole("option", { name: last.legalName, exact: true })).toHaveCount(1);
+      await page.keyboard.press("Escape");
+
+      // A notification, then a link between modules, open the purchase. Closing it clears the address.
+      for (const address of [`purchase=${saved.LATE}`, `recordId=${saved.LATE}&entityType=EnterprisePurchase`]) {
+        await page.goto(`/enterprise-modules/SUPPLIERS_PURCHASES?${address}`);
+        const dialog = page.getByRole("dialog", { name: "Dossier LATE", exact: true });
+        await expect(dialog.getByText("En retard", { exact: true })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL((url) => url.search === "");
+      }
+
+      // The refresh of the header reads the list again.
+      const search = page.locator("[data-workspace-toolbar]").getByRole("textbox");
+      await search.fill(`${key}-DRAFT`);
+      const rows = page.locator("[data-business-list-item]");
+      await expect(rows).toHaveCount(1);
+      await prisma.enterprisePurchase.update({ where: { id: saved.DRAFT }, data: { title: "Dossier relu" } });
+      await page.locator("[data-workspace-refresh-action] button").first().click();
+      await expect(rows.first()).toContainText("Dossier relu");
+
+      // Archiving a supplier asks first.
+      await page.goto("/enterprise-modules/SUPPLIERS_PURCHASES?tab=SUPPLIERS");
+      await search.fill(suppliers[0].legalName);
+      await expect(rows).toHaveCount(1);
+      await rows.first().getByRole("button", { name: "Actions fournisseur", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Archiver", exact: true }).click();
+      const confirm = page.getByRole("dialog", { name: `Archiver ${suppliers[0].legalName} ?`, exact: true });
+      await expect(confirm).toBeVisible();
+      expect((await prisma.enterpriseSupplier.findUniqueOrThrow({ where: { id: suppliers[0].id } })).archivedAt).toBeNull();
+      await confirm.getByRole("button", { name: "Archiver", exact: true }).click();
+      await expect(rows).toHaveCount(0);
+      expect((await prisma.enterpriseSupplier.findUniqueOrThrow({ where: { id: suppliers[0].id } })).archivedAt).not.toBeNull();
+
+      // The keyboard contract of the rail of indicators, formerly read on Stock (#1366), Sales (#1368) and Purchases: in Validations it must overflow at 320 px.
+      await page.setViewportSize({ width: 320, height: 900 });
+      await page.goto("/enterprise-modules/VALIDATIONS");
+      await expectMetricRailKeyboard(page, page.locator("[data-workspace-metrics] [data-horizontal-rail]").first());
+    } finally {
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: user.locale } });
+      const purchases = await prisma.enterprisePurchase.findMany({ where: { organizationId, reference: { startsWith: key } }, select: { id: true } });
+      await prisma.enterpriseApproval.deleteMany({ where: { organizationId, targetEntityId: { in: purchases.map((purchase) => purchase.id) } } });
+      await prisma.enterprisePurchase.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
+      await prisma.enterpriseSupplier.updateMany({ where: { organizationId, id: { in: supplierIds } }, data: { archivedAt: new Date() } });
       for (const moduleCode of modules) {
         const before = previous.find((entry) => entry.moduleCode === moduleCode);
         if (before) await prisma.enterpriseModule.update({ where: { organizationId_moduleCode: { organizationId, moduleCode } }, data: { isEnabled: before.isEnabled } });

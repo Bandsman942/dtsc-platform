@@ -6,7 +6,7 @@ function calendarDay(value: string | Date) {
 }
 
 /** The day itself still counts: a quote valid until today is valid, a delivery planned today is on time. */
-function dayIsPast(value: string | Date | null | undefined, now: Date) {
+export function dayIsPast(value: string | Date | null | undefined, now: Date) {
   const day = value ? calendarDay(value) : "";
   return Boolean(day) && day < calendarDay(now);
 }

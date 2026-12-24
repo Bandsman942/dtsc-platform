@@ -150,8 +150,8 @@ export function EnterpriseCrmWorkspace({ organizationId, organizationName, defin
   };
   const leads = useProfessionalCollection<Lead, { statusTotals?: Record<string, number> }>({ endpoint: `/api/enterprise/${organizationId}/leads`, params: paramsFor("LEADS"), refreshKey });
   const opportunities = useProfessionalCollection<Opportunity, { stageTotals?: StageTotal[] }>({ endpoint: `/api/enterprise/${organizationId}/opportunities`, params: paramsFor("OPPORTUNITIES"), refreshKey });
-  const forgetLead = useAddressedRecord<Lead>({ param: "lead", endpoint: `/api/enterprise/${organizationId}/leads`, onFound: setDetailLead, onMissing: () => setMessage(t("common.recordUnavailable")) });
-  const forgetOpportunity = useAddressedRecord<Opportunity>({ param: "opportunity", endpoint: `/api/enterprise/${organizationId}/opportunities`, onFound: setDetailOpportunity, onMissing: () => setMessage(t("common.recordUnavailable")) });
+  const forgetLead = useAddressedRecord<Lead>({ param: "lead", entityType: "EnterpriseLead", endpoint: `/api/enterprise/${organizationId}/leads`, onFound: setDetailLead, onMissing: () => setMessage(t("common.recordUnavailable")) });
+  const forgetOpportunity = useAddressedRecord<Opportunity>({ param: "opportunity", entityType: "EnterpriseOpportunity", endpoint: `/api/enterprise/${organizationId}/opportunities`, onFound: setDetailOpportunity, onMissing: () => setMessage(t("common.recordUnavailable")) });
   useEffect(() => subscribeEnterpriseCrmUpdates(organizationId, () => setRefreshKey((value) => value + 1)), [organizationId]);
   const canWrite = leads.canWrite || opportunities.canWrite;
   const stageTotals = opportunities.extra.stageTotals || [];

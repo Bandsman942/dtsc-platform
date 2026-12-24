@@ -71,10 +71,10 @@ const COMMON_ENTERPRISE_USER_GUIDES: Record<string, EnterpriseGuideSource> = {
     title: "Fournisseurs, achats et réceptions",
     purpose: "Gérer les fournisseurs, demandes d’achat, commandes, réceptions et écarts sans créer de dette financière automatique.",
     prerequisites: ["Fournisseur actif, catalogue et entrepôts configurés."],
-    steps: ["Créez ou sélectionnez le fournisseur.", "Saisissez la demande ou commande d’achat.", "Choisissez le validateur lorsque requis.", "Enregistrez la réception réelle.", "Traitez les écarts et rattachez les documents."],
+    steps: ["Dans Fournisseurs, créez le fournisseur ou vérifiez qu’il est actif.", "Dans Commandes, touchez Nouvel achat. Le total estimé suit la saisie.", "Depuis la fiche, soumettez l’achat au validateur, puis marquez-le commandé une fois approuvé.", "Enregistrez la réception réelle, en une ou plusieurs fois. « En retard » montre ce qui aurait déjà dû arriver.", "Dans « … », Enregistrer la facture ouvre Finance avec le fournisseur et l’achat choisis."],
     workflow: ["Brouillon → Soumis → Approuvé ou Retourné → Commandé → Partiellement reçu → Reçu."],
-    controls: ["La réception met à jour le stock de façon idempotente.", "La facture fournisseur reste une étape financière distincte."],
-    troubleshooting: ["Article absent : vérifiez le catalogue actif.", "Réception bloquée : la quantité ne peut dépasser le restant commandé."],
+    controls: ["Une réception renvoyée après une coupure du réseau ne compte le stock qu’une fois.", "La facture fournisseur reste une étape financière distincte.", "Suspendre ou archiver un fournisseur demande le droit de gestion et une confirmation."],
+    troubleshooting: ["Article absent : vérifiez le catalogue actif.", "Réception bloquée : la quantité ne peut dépasser le restant commandé.", "Achat refusé : le motif est en haut de sa fiche."],
   },
   INVENTORY_LOGISTICS: {
     title: "Stock, lots, transferts et inventaires",

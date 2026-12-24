@@ -46,7 +46,7 @@ export function SalesAmountsDialog({ open, onClose, locale, totals, statuses, st
             {rows?.length ? <ul className="mt-2 divide-y divide-dtsc-border border-y border-dtsc-border">
               {salesAmountGroups(rows, statuses).map((group) => <li key={`${group.status}:${group.currencyCode}`} className="grid min-w-0 gap-0.5 py-2.5">
                 <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><span>{statusLabel(group.status)}</span><span className="tabular-nums [overflow-wrap:anywhere]">{amount(group.amounts.total)}</span></p>
-                <p className="min-w-0 text-meta tabular-nums text-dtsc-muted [overflow-wrap:anywhere]">{PARTS.map(([metric, key]) => `${t(key)} ${amount(group.amounts[metric])}`).join(" · ")}</p>
+                <p className="min-w-0 text-meta tabular-nums text-dtsc-muted [overflow-wrap:anywhere]">{PARTS.filter(([metric]) => group.amounts[metric]).map(([metric, key]) => `${t(key)} ${amount(group.amounts[metric])}`).join(" · ")}</p>
               </li>)}
             </ul> : <p className="mt-2 text-meta text-dtsc-muted">{t("sales.amountsEmpty")}</p>}
           </section>

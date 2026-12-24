@@ -1,11 +1,11 @@
 {
   "suppliers.onboarding.title": "Nouveau fournisseur",
-  "suppliers.onboarding.description": "Rattachez le fournisseur à un tiers existant ou créez une nouvelle identité métier canonique, puis complétez uniquement les informations propres aux achats.",
+  "suppliers.onboarding.description": "Rattachez le fournisseur à un tiers existant ou créez-en un nouveau, puis complétez les informations propres aux achats.",
   "suppliers.onboarding.mode": "Origine de l’identité",
   "suppliers.onboarding.mode.existing": "Utiliser un tiers existant",
   "suppliers.onboarding.mode.new": "Créer un nouveau tiers",
   "suppliers.onboarding.existingHelp": "Le nom, les coordonnées et l’identité fiscale restent gérés par la fiche Tiers. Cette action ajoute uniquement le rôle et l’extension fournisseur.",
-  "suppliers.onboarding.newHelp": "Cette saisie crée directement la fiche Tiers canonique avec le rôle Fournisseur. Vous ne devrez pas ressaisir cette identité ailleurs.",
+  "suppliers.onboarding.newHelp": "Cette saisie crée la fiche Tiers avec le rôle Fournisseur. Vous ne devrez pas ressaisir cette identité ailleurs.",
   "suppliers.onboarding.searchParty": "Rechercher un tiers par nom, code, e-mail ou identifiant fiscal…",
   "suppliers.onboarding.chooseParty": "Tiers à utiliser",
   "suppliers.onboarding.choosePartyPlaceholder": "Sélectionner un tiers actif",
@@ -38,7 +38,7 @@
   "suppliers.onboarding.website": "Site web",
   "suppliers.onboarding.create": "Créer le fournisseur",
   "suppliers.onboarding.creating": "Création en cours…",
-  "suppliers.onboarding.created": "Fournisseur créé et rattaché au tiers canonique.",
+  "suppliers.onboarding.created": "Fournisseur créé et rattaché à sa fiche Tiers.",
   "suppliers.onboarding.loadFailed": "Les tiers disponibles n’ont pas pu être chargés. Actualisez puis réessayez.",
   "suppliers.onboarding.identityChoiceHelp": "Pour une personne physique, le compte DTSC éventuel reste lié à la personne et jamais à une organisation tierce."
 }
