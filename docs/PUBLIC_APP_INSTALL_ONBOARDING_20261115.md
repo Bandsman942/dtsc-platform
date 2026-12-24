@@ -10,7 +10,7 @@
 
 ## Parcours utilisateur livré
 
-1. Depuis `https://dtsc-platform.com/`, utiliser **Installer DTSC Platform** dans le hero, le bloc dédié après le hero ou la navigation desktop/mobile.
+1. Depuis `https://dtsc-platform.com/`, utiliser **Installer DTSC Platform** dans la section DTSC Platform ou **Installer l’application** dans le menu mobile (emplacements revus par #1374).
 2. Le lien mène à `https://app.dtsc-platform.com/install`, une page publique sans accès aux données privées. Si `/install` est demandé sur un autre domaine DTSC, la page serveur redirige vers l'origine APP.
 3. La page détecte Android, iOS/iPadOS, Windows, macOS ou Linux ; l'utilisateur peut sélectionner manuellement une autre plateforme. Les instructions sont disponibles en **français et en anglais** suivant la langue choisie/cookie ou `Accept-Language`.
 4. Lorsque le navigateur expose `beforeinstallprompt`, un bouton cliquable ouvre l'installation native sur geste utilisateur. `userChoice.accepted` signifie seulement acceptation du prompt ; l'état « installé » dépend de `appinstalled` ou du mode `standalone`.

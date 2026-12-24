@@ -41,7 +41,7 @@ export function InfoPage({
             <p className="inline-flex items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-200">
               <Sparkles className="h-4 w-4" />{eyebrow}
             </p>
-            <h1 className="dtsc-ink-shimmer mt-5 text-4xl font-black tracking-tight text-dtsc-ink sm:text-6xl">{title}</h1>
+            <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight text-dtsc-ink sm:text-6xl sm:leading-[1.08]">{title}</h1>
             <p className="dtsc-premium-reveal-delay mt-5 max-w-3xl text-lg leading-8 text-dtsc-muted">{intro}</p>
             <p className="mt-5 max-w-3xl leading-8 text-dtsc-muted">{narrative}</p>
             <p className="mt-4 max-w-3xl rounded-2xl border border-dtsc-border bg-dtsc-surface/80 p-4 text-sm leading-7 text-dtsc-blue shadow-[0_14px_40px_rgba(0,43,91,.07)] backdrop-blur-xl">
@@ -67,7 +67,7 @@ export function InfoPage({
         <div className="mx-auto w-full max-w-[92rem] min-w-0 px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.analysis.label}</p>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-dtsc-blue">{copy.analysis.label}</p>
               <h2 className="mt-2 text-3xl font-black text-dtsc-ink">{copy.analysis.title}</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
@@ -112,7 +112,7 @@ export function InfoPage({
           <div className="mt-10 rounded-[1.5rem] border border-dtsc-border bg-dtsc-surface p-6 shadow-[0_16px_50px_rgba(0,43,91,.08)]">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">{copy.questions.label}</p>
+                <p className="text-sm font-black uppercase tracking-[0.18em] text-dtsc-blue">{copy.questions.label}</p>
                 <h2 className="mt-2 text-3xl font-black text-dtsc-ink">{copy.questions.title}</h2>
                 <p className="mt-4 leading-7 text-dtsc-muted">{copy.questions.text}</p>
                 {relatedLinks && (
@@ -133,7 +133,7 @@ export function InfoPage({
             <h2 className="font-black text-dtsc-ink">{copy.sources}</h2>
             <div className="mt-4 grid gap-2">
               {sourceList.map((source) => (
-                <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-black text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">
+                <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-black text-dtsc-blue underline underline-offset-4 hover:text-dtsc-ink">
                   {source.label}<ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               ))}
@@ -165,7 +165,7 @@ function InteractiveVisual({
     <div className="dtsc-premium-reveal-delay group relative min-w-0 max-w-full overflow-hidden rounded-[2rem]">
       <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-cyan-300/30 via-blue-500/15 to-violet-400/20 blur-3xl transition duration-700 group-hover:scale-105" />
       <div className="relative overflow-hidden rounded-[1.75rem] border border-dtsc-border bg-dtsc-surface shadow-[0_28px_90px_rgba(0,23,54,.18)]">
-        <HeroImageCarousel images={heroImages || [heroImage || "/dtsc-logo.png"]} label={imageAlt || title} eyebrow="DTSC Insight" priority locale={locale} className="h-72" />
+        <HeroImageCarousel images={heroImages || [heroImage || "/dtsc-logo.png"]} label={imageAlt || title} priority locale={locale} className="h-72" />
         <div className="grid min-w-0 gap-3 p-5 sm:grid-cols-3">
           {steps.map(({ title: step, text }, index) => (
             <div key={step} className="relative min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-4 transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-soft">

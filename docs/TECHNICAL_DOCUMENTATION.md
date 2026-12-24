@@ -28,7 +28,9 @@
 
 > **Design system · #1328** — Les largeurs par défaut de `app/mobile-stability.css` sont dans `@layer base` : hors couche, elles annulaient les classes `min-w-*` et `max-w-*`. `scripts/qa-design-drift-1328.mjs` contrôle les couches, les couleurs documentées et les seuils de `config/design-drift-baseline.json`, qui ne montent jamais. Les tests lisent l’apparence attendue dans `scripts/lib/design-contract.mjs`. [Référence](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
-> **Menus de navigation du site · #1330** — `lib/navigation-disclosure.ts` décide de l’état, `use-navigation-disclosure.ts` relie souris, toucher et clavier. Les rubriques de l’en-tête, du menu mobile et du pied de page viennent de `components/public/public-links.ts`. Une fenêtre `fixed` placée dans un en-tête flouté est coupée par lui : l’ouvrir avec `createPortal`. `scripts/qa-public-navigation-1330.mjs` vérifie ces règles.
+> **Site public « Le registre » · #1374** — Styles dans `app/public-site.css`, modèles de section dans `components/public/public-section.tsx`, accueil dans `components/public/home`, textes dans `lib/public-i18n/home.ts`. `public-fonts.ts` charge les deux polices avec l’en-tête public seulement. L’écran de Stock montré sur l’accueil (`public/brand/dtsc-platform-stock-*.webp`) vient de l’application réelle avec des données fictives : le refaire quand cet écran change. `scripts/qa-public-home-1374.mjs` vérifie contrastes, calculs et consignes internes. [Règles](DTSC_FRONTEND_DESIGN_SYSTEM.md#site-public).
+
+> **Menus de navigation du site · #1330, #1374** — Sept liens directs, sans panneau. `components/public/public-links.ts` est la seule liste des pages pour l’en-tête, le menu mobile et le pied de page ; `within` rattache une page à son entrée. Une fenêtre `fixed` s’ouvre avec `createPortal`, hors de l’en-tête. `scripts/qa-public-navigation-1330.mjs` vérifie ces règles et qu’aucune page n’est perdue.
 
 > **Liens vers les API · #1326** — Une route `/api/` s’ouvre avec `<a>`. `<Link>` la précharge dès qu’il est visible et exécute la demande sans clic. `scripts/qa-api-links-1326.mjs` le vérifie.
 

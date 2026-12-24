@@ -16,6 +16,7 @@ import { publicSiteMetadata } from "@/lib/public-i18n/site-metadata";
 import { getPublicLocale } from "@/lib/public-locale";
 import "./globals.css";
 import "./design-system.css";
+import "./public-site.css";
 import "./mobile-stability.css";
 import "./desktop-sidebar.css";
 import "./assistant-design2.css";

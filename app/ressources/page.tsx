@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ArrowRight, ArrowLeft, Search, CalendarDays } from "lucide-react";
 import { HorizontalRail } from "@/components/public/horizontal-rail";
 import { PublicLink } from "@/components/public/public-link";
+import { publicAction } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { prisma } from "@/lib/prisma";
 import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
@@ -119,6 +120,7 @@ export default async function RessourcesPage({ searchParams }: Props) {
               {copy.documentationLink}<ArrowRight className="h-4 w-4" aria-hidden="true" />
             </PublicLink>
           </div>
+          <PublicLink locale={locale} href="/data-afrique" className={publicAction.link}>{copy.africa}</PublicLink>
         </div>
       </header>
 

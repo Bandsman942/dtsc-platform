@@ -1,270 +1,128 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import {
-  ArrowRight,
-  BarChart3,
-  BookOpenText,
-  Bot,
-  Code2,
-  BrainCircuit,
-  ClipboardCheck,
-  Database,
-  Download,
-  FileText,
-  GraduationCap,
-  Layers3,
-  Megaphone,
-  Network,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
+import { LedgerCarousel } from "@/components/public/home/ledger-carousel";
+import { NeedFinder } from "@/components/public/home/need-finder";
 import { LazyPublicAgent } from "@/components/public/lazy-public-agent";
+import { PublicLink } from "@/components/public/public-link";
+import { PublicSection, publicAction, publicColumn } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { PublicPWAInstallCard } from "@/components/pwa/public-pwa-install-card";
 import { getAppBaseUrl, getDashboardUrl } from "@/lib/domains";
-import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { publicDocumentationHomeCopy } from "@/lib/public-documentation-home-i18n";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
 import { getPublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
-import { PublicLink } from "@/components/public/public-link";
+import { cn } from "@/lib/utils";
 
 export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/", { fr: publicHomeCopy.fr.metadata, en: publicHomeCopy.en.metadata });
 
-// Wording lives in lib/public-i18n/home.ts; anchors are the section ids of lib/public-site.ts.
-const services = [
-  { key: "data", icon: Database, href: "/bi-kpi" },
-  { key: "ai", icon: BrainCircuit, href: "/ia-entreprise" },
-  { key: "digital", icon: Layers3, href: "/solutions" },
-  { key: "audit", icon: ClipboardCheck, href: "/services#audit-optimisation" },
-  { key: "training", icon: GraduationCap, href: "/ressources" },
-  { key: "marketing", icon: Network, href: "/services#marketing-digital" },
-  { key: "printing", icon: FileText, href: "/services#imprimerie-numerique" },
-] as const;
-
-const proofBorders = ["border-cyan-400", "border-blue-500", "border-emerald-500"];
+const covers = { health: "bg-dtsc-navy", retail: "bg-dtsc-gold", insurance: "bg-dtsc-bordeaux-cover" } as const;
 
 export default async function HomePage() {
-  const [lang, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
+  const lang = await getPublicLocale();
   const copy = publicHomeCopy[lang];
-  const levers = services.map((service) => ({ ...service, ...copy.services.items[service.key] }));
   const docCopy = publicDocumentationHomeCopy[lang];
-  const dashboardUrl = getDashboardUrl();
-  const installUrl = `${getAppBaseUrl()}/install`;
 
   return (
-    <main lang={lang} className="min-h-screen overflow-x-clip bg-dtsc-page text-dtsc-ink">
+    <main lang={lang} className="min-h-screen overflow-x-clip bg-dtsc-page text-lg leading-7 text-dtsc-ink">
       <PublicHeader />
 
-      <section className="relative border-b border-dtsc-border bg-dtsc-surface">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div className="absolute -right-24 top-16 h-80 w-80 rounded-full border border-cyan-300/35" />
-          <div className="absolute right-20 top-32 h-px w-[38rem] rotate-[-18deg] bg-cyan-300/30" />
-          <div className="absolute bottom-[-13rem] left-[42%] h-96 w-96 rounded-full border border-blue-200/35" />
+      {/* Sections of this page appear at once: the wrapper keeps them out of the scroll animation of the older pages. */}
+      <div>
+        <div className="dtsc-cloth">
+          <div className={cn(publicColumn, "pt-10 sm:pt-14 lg:pt-16")}>
+            <h1 className="dtsc-hero-title">
+              <span className="block">{copy.hero.title[0]}</span> <span className="block">{copy.hero.title[1]}</span>
+            </h1>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-12 gap-y-6 lg:mt-9">
+              <p className="max-w-[42rem] text-pretty leading-7 sm:text-xl sm:leading-8">{copy.hero.lead}</p>
+              <PublicLink locale={lang} href="/contact" className={cn(publicAction.gold, "min-h-14")}>{copy.hero.action}</PublicLink>
+            </div>
+            <div className="mt-9 lg:mt-12"><LedgerCarousel copy={copy.ledger} /></div>
+          </div>
         </div>
 
-        <div className="relative mx-auto grid max-w-[92rem] items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:py-28">
-          <div>
-            <p className="dtsc-label inline-flex items-center gap-2 rounded-full border border-cyan-300/40 bg-cyan-300/10 px-3 py-2 text-dtsc-blue">
-              <Sparkles className="h-4 w-4" /> {copy.hero.badge}
-            </p>
-            <h1 className="dtsc-display mt-7 max-w-5xl text-dtsc-ink">{copy.hero.title}</h1>
-            <p className="dtsc-body-lg mt-7 max-w-2xl text-dtsc-muted">
-              {copy.hero.lead}
-            </p>
-            <p className="mt-4 max-w-2xl text-sm leading-7 text-dtsc-blue">
-              {copy.hero.platform}
-            </p>
+        <PublicSection ground="mist" titleId="home-needs">
+          <h2 id="home-needs" className="dtsc-h2 max-w-[15em]">{copy.needs.title}</h2>
+          <div className="mt-9 lg:mt-12"><NeedFinder items={copy.needs.items} receive={copy.needs.receive} locale={lang} /></div>
+        </PublicSection>
 
-            <div className="mt-9 flex flex-wrap gap-3">
-              <PublicLink locale={lang} href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-5 py-3 font-semibold text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover">
-                {copy.hero.consultation} <ArrowRight className="h-4 w-4" />
-              </PublicLink>
-              <PublicLink locale={lang} href="/services" className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-semibold text-dtsc-blue transition hover:bg-dtsc-soft">
-                {copy.hero.expertise}
-              </PublicLink>
-              <PublicLink locale={lang} href="/documentation" className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.hero}</PublicLink>
-              <Link href={dashboardUrl} className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue">
-                {copy.hero.openPlatform}
-              </Link>
-              <Link href={installUrl} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-50 px-4 py-2 font-semibold text-[#003366] transition hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-dtsc-focus dark:bg-cyan-300 dark:text-[#001736] dark:hover:bg-cyan-200">
-                <Download className="h-4 w-4" aria-hidden="true" />
-                {copy.hero.install}
-              </Link>
-            </div>
-
-            <div className="mt-10 grid max-w-2xl gap-3 sm:grid-cols-3">
-              {copy.hero.proofs.map((proof, index) => (
-                <div key={proof.title} className={`border-l-2 ${proofBorders[index]} pl-4`}><p className="text-sm font-semibold text-dtsc-ink">{proof.title}</p><p className="mt-1 text-xs leading-5 text-dtsc-muted">{proof.text}</p></div>
+        <PublicSection ground="cloth" id="dtsc-platform" titleId="home-platform">
+          <h2 id="home-platform" className="dtsc-h2 max-w-[14em]">{copy.platform.title}</h2>
+          <div className="mt-9 grid items-start gap-x-16 gap-y-12 lg:mt-12 lg:grid-cols-2">
+            <ul>
+              {copy.platform.items.map((item) => (
+                <li key={item.after} className="grid min-h-20 grid-cols-2 lg:min-h-28 items-center gap-x-5 border-b border-dtsc-cloth-rule py-3">
+                  <s className="dtsc-hand text-base leading-8 text-dtsc-cloth-muted decoration-dtsc-gold decoration-2">{item.before}</s>
+                  <div>
+                    <h3 className="text-xl font-semibold leading-7 sm:text-2xl">{item.after}</h3>
+                    <p className="text-base leading-6 text-dtsc-cloth-muted">{item.text}</p>
+                  </div>
+                </li>
               ))}
+            </ul>
+            <div>
+              <figure>
+                <Image src={`/brand/dtsc-platform-stock-${lang}.webp`} alt={copy.platform.screen} width={1280} height={960} sizes="(min-width: 1024px) 45vw, 100vw" className="h-auto w-full rounded-label border border-dtsc-gold" />
+                <figcaption className="mt-3 text-sm leading-6 text-dtsc-cloth-muted">{copy.platform.caption}</figcaption>
+              </figure>
+              <PublicPWAInstallCard locale={lang} />
+              <p className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <PublicLink locale={lang} href="/tarifs" className={publicAction.gold}>{copy.platform.prices}</PublicLink>
+                <Link href={getDashboardUrl()} className={publicAction.clothLink}>{copy.platform.open}</Link>
+              </p>
             </div>
           </div>
-
-          <aside className="min-w-0 border-l border-dtsc-border pl-6 sm:pl-10 lg:pl-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue">{copy.hero.asideLabel}</p>
-            <h2 className="mt-3 text-2xl font-semibold leading-snug tracking-tight text-dtsc-ink sm:text-3xl">
-              {copy.hero.asideTitle}
-            </h2>
-            <div className="mt-7 divide-y divide-dtsc-border border-t border-dtsc-border">
-              {levers.slice(0, 3).map((lever) => {
-                const Icon = lever.icon;
-                return (
-                  <PublicLink locale={lang} href={lever.href} key={lever.key} className="group flex min-w-0 items-start gap-4 py-5">
-                    <Icon className="mt-1 h-5 w-5 shrink-0 text-dtsc-blue" aria-hidden="true" />
-                    <span className="min-w-0 flex-1">
-                      <strong className="block text-base font-semibold group-hover:text-dtsc-blue">{lever.title}</strong>
-                      <span className="mt-1 block text-sm leading-6 text-dtsc-muted">{lever.text}</span>
-                    </span>
-                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue transition group-hover:translate-x-1" aria-hidden="true" />
-                  </PublicLink>
-                );
-              })}
-            </div>
-            <PublicLink locale={lang} href="/solutions" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4">
-              {copy.hero.asideLink} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </PublicLink>
-          </aside>
-        </div>
-      </section>
-
-      <PublicPWAInstallCard locale={lang} />
-
-      <section className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <div className="grid gap-10 lg:grid-cols-[0.72fr_1.28fr]">
-          <div>
-            <p className="dtsc-label text-dtsc-blue">{copy.problems.label}</p>
-            <h2 className="dtsc-h2 mt-4">{copy.problems.title}</h2>
-            <p className="mt-5 leading-7 text-dtsc-muted">{copy.problems.text}</p>
+          <div className="mt-12 border-t border-dtsc-cloth-rule pt-5 text-base">
+            <p><strong className="font-semibold">{copy.platform.help}</strong> <span className="text-dtsc-cloth-muted">{docCopy.title}</span></p>
+            <p className="mt-1 flex flex-wrap gap-x-7">
+              <PublicLink locale={lang} href="/documentation" className={publicAction.clothLink}>{docCopy.hero}</PublicLink>
+              <PublicLink locale={lang} href="/documentation?audience=users" className={publicAction.clothLink}>{docCopy.userGuides}</PublicLink>
+              <PublicLink locale={lang} href="/documentation?audience=developers" className={publicAction.clothLink}>{docCopy.developers}</PublicLink>
+              <Link href={`${getAppBaseUrl()}/install`} className={publicAction.clothLink}>{copy.platform.install}</Link>
+            </p>
           </div>
-          <div className="divide-y divide-dtsc-border border-y border-dtsc-border">
-            {copy.problems.items.map(({ title, text }) => (
-              <div key={title} className="grid gap-2 py-5 sm:grid-cols-[1fr_1fr]">
-                <h3 className="font-semibold text-dtsc-ink">{title}</h3>
-                <p className="text-sm leading-6 text-dtsc-muted">{text}</p>
-              </div>
+        </PublicSection>
+
+        <PublicSection ground="paper" titleId="home-industries">
+          <h2 id="home-industries" className="dtsc-h2 max-w-[14em]">{copy.industries.title}</h2>
+          <div className="mt-9 grid gap-x-8 gap-y-10 md:grid-cols-3 lg:mt-12">
+            {copy.industries.items.map((item) => (
+              <article key={item.id} className="min-w-0">
+                <div className={cn("dtsc-notebook min-h-64 py-8 pl-12 pr-6 md:min-h-80 lg:pl-14 lg:pr-9", covers[item.id as keyof typeof covers])}>
+                  <p className="dtsc-hand rounded-label border-[3px] border-double border-dtsc-gold bg-dtsc-surface px-5 py-4 text-base leading-9">{item.quote}</p>
+                </div>
+                <h3 className="dtsc-h3 mt-5">{item.name}</h3>
+                <p className="mt-2 text-dtsc-muted">{item.text}</p>
+              </article>
             ))}
           </div>
-        </div>
-      </section>
+          <PublicLink locale={lang} href="/secteurs" className={cn(publicAction.link, "mt-7")}>{copy.industries.all}</PublicLink>
+        </PublicSection>
 
-      <section className="border-y border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-          <div className="max-w-3xl">
-            <p className="dtsc-label text-dtsc-blue">{copy.services.label}</p>
-            <h2 className="dtsc-h2 mt-4">{copy.services.title}</h2>
-            <p className="mt-5 leading-7 text-dtsc-muted">{copy.services.text}</p>
-          </div>
-
-          <div className="mt-10 grid min-w-0 gap-x-10 md:grid-cols-2 xl:grid-cols-3">
-            {levers.map((lever) => {
-              const Icon = lever.icon;
-              return (
-                <PublicLink locale={lang} key={lever.key} href={lever.href} className="group block min-w-0 border-t border-dtsc-border py-6 transition-colors">
-                  <Icon className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
-                  <h3 className="mt-4 text-xl font-semibold tracking-tight text-dtsc-ink group-hover:text-dtsc-blue">{lever.title}</h3>
-                  <p className="mt-2 text-sm leading-7 text-dtsc-muted">{lever.text}</p>
-                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-dtsc-blue">
-                    {copy.services.explore} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden="true" />
-                  </span>
-                </PublicLink>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <div className="grid gap-12 lg:grid-cols-2">
+        <PublicSection ground="soft" titleId="home-method" className="grid gap-x-20 gap-y-12 lg:grid-cols-[1.2fr_1fr]">
           <div>
-            <p className="dtsc-label text-dtsc-blue">{copy.industries.label}</p>
-            <h2 className="dtsc-h2 mt-4">{copy.industries.title}</h2>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              {copy.industries.items.map((sector) => (
-                <PublicLink locale={lang} key={sector} href="/secteurs" className="flex min-w-0 items-center gap-3 border-b border-dtsc-border py-4 font-medium text-dtsc-ink transition-colors hover:text-dtsc-blue">
-                  <ShieldCheck className="h-5 w-5 text-dtsc-blue" />{sector}
-                </PublicLink>
+            <h2 id="home-method" className="dtsc-h2">{copy.method.title}</h2>
+            <p className="mt-6 max-w-[34rem] text-xl leading-8">{copy.method.text}</p>
+            <PublicLink locale={lang} href="/projets" className={cn(publicAction.link, "mt-4")}>{copy.method.projects}</PublicLink>
+          </div>
+          <div>
+            <h3 className="dtsc-h3">{copy.method.stepsTitle}</h3>
+            <ol className="mt-4">
+              {copy.method.steps.map((step, index) => (
+                <li key={step.title} className="flex gap-5 border-t border-dtsc-ink py-4">
+                  <span className="dtsc-hand w-8 shrink-0 text-2xl leading-10" aria-hidden="true">{index + 1}</span>
+                  <div><h4 className="text-xl font-semibold leading-7">{step.title}</h4><p className="text-dtsc-muted">{step.text}</p></div>
+                </li>
               ))}
-            </div>
+            </ol>
           </div>
-          <div>
-            <p className="dtsc-label text-dtsc-blue">{copy.method.label}</p>
-            <div className="mt-4 divide-y divide-dtsc-border border-y border-dtsc-border">
-              {copy.method.items.map((item, index) => (
-                <div key={item.title} className="grid gap-3 py-5 sm:grid-cols-[3rem_1fr]">
-                  <span className="text-sm font-bold text-dtsc-blue">{String(index + 1).padStart(2, "0")}</span>
-                  <div><h3 className="text-lg font-semibold text-dtsc-ink">{item.title}</h3><p className="mt-2 text-sm leading-6 text-dtsc-muted">{item.text}</p></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
+        </PublicSection>
+      </div>
 
-      <section className="relative overflow-hidden border-y border-white/10 bg-[#001736] text-white">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_20%,rgba(34,211,238,.23),transparent_31%),radial-gradient(circle_at_88%_12%,rgba(139,92,246,.25),transparent_32%),radial-gradient(circle_at_72%_95%,rgba(236,72,153,.15),transparent_28%)]" />
-        <div className="relative mx-auto grid max-w-[92rem] gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_auto] lg:items-end lg:px-8 lg:py-20">
-          <div>
-            <p className="dtsc-label text-cyan-300">{copy.platform.label}</p>
-            <h2 className="dtsc-h2 mt-4 max-w-4xl text-white">{copy.platform.title}</h2>
-            <p className="mt-5 max-w-3xl leading-7 text-slate-200">
-              {copy.platform.text}
-            </p>
-          </div>
-          <Link href={dashboardUrl} className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-[#001736] shadow-[0_18px_50px_rgba(0,0,0,.22)] transition hover:-translate-y-0.5">
-            {copy.platform.link} <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
-        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <p className="dtsc-label text-dtsc-blue">{copy.resources.label}</p>
-            <h2 className="dtsc-h2 mt-4">{copy.resources.title}</h2>
-            <p className="mt-5 leading-7 text-dtsc-muted">{copy.resources.text}</p>
-            <PublicLink locale={lang} href="/ressources" className="mt-7 inline-flex items-center gap-2 font-semibold text-dtsc-blue">{copy.resources.link} <ArrowRight className="h-4 w-4" /></PublicLink>
-          </div>
-          <div className="grid min-w-0 gap-6 sm:grid-cols-3">
-            <PublicLink locale={lang} href="/bi-kpi" className="group block border-t border-dtsc-border pt-5">
-              <BarChart3 className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.data.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.data.text}</p>
-            </PublicLink>
-            <PublicLink locale={lang} href="/ia-entreprise" className="group block border-t border-dtsc-border pt-5">
-              <Bot className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.ai.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.ai.text}</p>
-            </PublicLink>
-            <PublicLink locale={lang} href="/ressources" className="group block border-t border-dtsc-border pt-5">
-              <Megaphone className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.growth.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.growth.text}</p>
-            </PublicLink>
-          </div>
-        </div>
-        <div className="mt-10 grid min-w-0 gap-6 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-dtsc-blue"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.eyebrow}</p>
-            <h3 className="mt-3 text-xl font-semibold tracking-tight text-dtsc-ink sm:text-2xl">{docCopy.title}</h3>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-dtsc-muted">{docCopy.description}</p>
-          </div>
-          <div className="flex min-w-0 flex-wrap gap-3 lg:max-w-sm">
-            <PublicLink locale={lang} href="/documentation?audience=users" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.userGuides}<ArrowRight className="h-4 w-4" aria-hidden="true" /></PublicLink>
-            <PublicLink locale={lang} href="/documentation?audience=developers" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft"><Code2 className="h-4 w-4" aria-hidden="true" />{docCopy.developers}</PublicLink>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-t border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mb-8 max-w-3xl"><p className="dtsc-label text-dtsc-blue">{copy.action.label}</p><h2 className="dtsc-h2 mt-4">{copy.action.title}</h2></div>
-          <ContactNewsletterSection contactEmail={identity.email} locale={lang} />
-        </div>
-      </section>
-
-      <PublicFooter />
       <LazyPublicAgent locale={lang} />
+      <PublicFooter />
     </main>
   );
 }

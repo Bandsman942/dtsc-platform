@@ -1,31 +1,16 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { CLOSED_DISCLOSURE, HOVER_CLOSE_DELAY_MS, HOVER_OPEN_DELAY_MS, HOVER_SWITCH_DELAY_MS, nextDisclosureState } from "../lib/navigation-disclosure.ts";
+import ts from "typescript";
 import { publicNavigationCopy } from "../lib/public-navigation-i18n.ts";
 import { publicSearchIndex, searchPublicPages } from "../lib/public-search.ts";
 
-const play = (...events) => events.reduce(nextDisclosureState, CLOSED_DISCLOSURE);
-const hover = (key) => ({ type: "hover", key });
-const press = (key) => ({ type: "press", key });
-const leave = { type: "leave" };
-for (const [name, state, expected] of [
-  ["a press opens", play(press("a")), { key: "a", pinned: true }],
-  ["the first press after a hover keeps the menu open", play(hover("a"), press("a")), { key: "a", pinned: true }],
-  ["the second press closes", play(hover("a"), press("a"), press("a")), CLOSED_DISCLOSURE],
-  ["leaving ends a preview", play(hover("a"), leave), CLOSED_DISCLOSURE],
-  ["leaving keeps a chosen menu", play(press("a"), leave), { key: "a", pinned: true }],
-  ["a hover moves a preview", play(hover("a"), hover("b")), { key: "b", pinned: false }],
-  ["a hover never replaces a chosen menu", play(press("a"), hover("b")), { key: "a", pinned: true }],
-  ["a press moves to another menu", play(press("a"), press("b")), { key: "b", pinned: true }],
-  ["dismiss closes", play(press("a"), { type: "dismiss" }), CLOSED_DISCLOSURE],
-]) assert.deepEqual(state, expected, name);
-assert.ok(HOVER_SWITCH_DELAY_MS > 0 && HOVER_SWITCH_DELAY_MS < HOVER_OPEN_DELAY_MS && HOVER_OPEN_DELAY_MS < HOVER_CLOSE_DELAY_MS);
-
 const read = (path) => readFileSync(path, "utf8");
 const nav = read("components/public/public-nav.tsx");
-const hook = read("components/public/use-navigation-disclosure.ts");
-assert.doesNotMatch(nav + hook, /onFocus(Capture)?=|"focusin"/, "Focus alone must never open a menu.");
-assert.match(nav, /hidden=\{!expanded\}/, "aria-controls must point at a panel that exists.");
+
+// #1374: every page of the menu is a plain link, one press away. Nothing to open first, nothing that depends on a mouse.
+assert.doesNotMatch(nav, /onPointerEnter|onMouseEnter|aria-controls=\{popup|<ChevronDown/, "The desktop menu has no panel to open.");
+assert.match(nav, /<nav className="hidden xl:block" aria-label=\{copy\.mainNavigation\}>[\s\S]*publicNavigationLinks\.map/);
+assert.equal((nav.match(/aria-current=\{current\}/g) || []).length, 2, "Desktop and mobile menus tell which page is open.");
 assert.match(read("components/public/public-search-dialog.tsx"), /createPortal\([\s\S]*document\.body/, "The blurred header clips a dialog that stays inside it.");
 
 // Header and search wording comes from the shared catalogue, in both languages.
@@ -38,14 +23,27 @@ for (const file of ["public-nav", "public-search-dialog", "public-site-search"])
 
 assert.doesNotMatch(read("components/public/public-shell.tsx"), />[^<{}]*[éèêàçù]/, "public-shell: footer text must come from the shared catalogues.");
 
-// One list of sections for the header, the mobile menu and the footer; every entry is a page with FR/EN wording.
-const links = read("components/public/public-links.ts");
-for (const file of ["public-nav", "public-shell"]) assert.doesNotMatch(read(`components/public/${file}.tsx`), /\{ key: "|title: "/, `${file}: sections must come from public-links.`);
-const entries = [...links.matchAll(/\{ key: "(\w+)", href: "([^"]+)" \}/g)];
-assert.equal(entries.length, 15);
-for (const [, key, href] of entries) {
-  assert.ok(publicNavigationCopy.fr.links[key] && publicNavigationCopy.en.links[key], `Missing wording: ${key}`);
-  assert.ok(existsSync(`app${href}/page.tsx`), `Missing page: ${href}`);
+// One list of pages for the header, the mobile menu and the footer; every entry is a page, or a section of one, with FR/EN wording.
+const source = read("components/public/public-links.ts");
+for (const file of ["public-nav", "public-shell"]) assert.doesNotMatch(read(`components/public/${file}.tsx`), /\{ key: "(?!home")|title: "/, `${file}: pages must come from public-links.`);
+const links = await import(`data:text/javascript,${encodeURIComponent(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText)}`);
+const { currentPage, publicFooterLinks, publicNavigationLinks } = links;
+assert.deepEqual([publicNavigationLinks.length, publicFooterLinks.length], [7, 5]);
+const entries = [...publicNavigationLinks, ...publicFooterLinks];
+assert.deepEqual(Object.keys(publicNavigationCopy.fr.links).sort(), entries.map((entry) => entry.key).sort());
+for (const { key, href, within = [] } of entries) {
+  const [path, id] = href.split("#");
+  for (const page of [path, ...within]) assert.ok(existsSync(page === "/" ? "app/page.tsx" : `app${page}/page.tsx`), `Missing page: ${page}`);
+  if (id) assert.ok(read(path === "/" ? "app/page.tsx" : `app${path}/page.tsx`).includes(`id="${id}"`), `${key}: missing section #${id}`);
+}
+// No page is lost: each one is in the menu, in the footer, or belongs to an entry and is linked from it.
+const reachable = new Set(entries.flatMap(({ href, within = [] }) => [href.split("#")[0], ...within]));
+for (const page of publicSearchIndex) assert.ok(reachable.has(page.href), `${page.href} belongs to no entry of the menu`);
+const home = read("lib/public-i18n/home.ts");
+for (const page of ["/solutions", "/bi-kpi", "/ia-entreprise"]) assert.ok(home.includes(`href: "${page}"`), `The home page leads to ${page}`);
+assert.ok(read("app/ressources/page.tsx").includes('href="/data-afrique"') && read("app/ressources/page.tsx").includes('href="/documentation"'));
+for (const [pathname, expected] of [["/services", { services: "page" }], ["/bi-kpi", { services: "true" }], ["/ressources/un-article", { resources: "true" }], ["/data-afrique", { resources: "true" }], ["/", {}], ["/servicesx", {}]]) {
+  assert.deepEqual(Object.fromEntries(publicNavigationLinks.map((link) => [link.key, currentPage(link, pathname)]).filter(([, value]) => value)), expected, pathname);
 }
 
 assert.equal(searchPublicPages("tarif", "fr")[0]?.href, "/tarifs");
@@ -55,4 +53,4 @@ for (const page of publicSearchIndex) {
   assert.ok(page.href === "/" || existsSync(`app${page.href}/page.tsx`), `Search result without a page: ${page.href}`);
   assert.ok(searchPublicPages(page.title, "en").some((item) => item.href === page.href && item.description !== page.description), `Search result without English wording: ${page.href}`);
 }
-console.log("PASS public navigation #1330 — menu states, search dialog, wording and search pages.");
+console.log("PASS public navigation #1330 — direct links, search dialog, wording and search pages.");

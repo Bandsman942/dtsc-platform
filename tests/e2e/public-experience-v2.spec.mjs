@@ -67,77 +67,38 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await expect(page).toHaveURL(/category=GUIDE/);
     await expect(page.getByText(/Aucune publication trouvée|No publications found/)).toBeVisible();
   });
-  test("desktop navigation is keyboard-operable", async ({ page }) => {
+  test("every page of the desktop menu is one press away, with a keyboard, a mouse or a finger", async ({ page, browser }) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Transformez vos données|Turn your data and processes/);
-    const solutions = page.getByRole("button", { name: /Solutions/ }).first();
-    const panel = page.getByRole("navigation", { name: /Explorer Solutions|Explore Solutions/ });
-    await expect(solutions).toBeVisible();
-    await expect(async () => {
-      if (await solutions.getAttribute("aria-expanded") === "false") await solutions.click();
-      await expect(solutions).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
-    }).toPass();
-    await expect(panel).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(solutions).toHaveAttribute("aria-expanded", "false");
-    await page.mouse.move(700, 800);
-    // Focus alone opens nothing; the first Enter opens; Escape gives the focus back.
-    await solutions.blur();
-    await solutions.focus();
-    await page.waitForTimeout(400);
-    await expect(solutions).toHaveAttribute("aria-expanded", "false");
-    await page.keyboard.press("Enter");
-    await expect(panel).toBeVisible();
+    await page.goto(origin + "/en", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your notebook records. DTSC warns you.");
+    const menu = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(menu.getByRole("link")).toHaveText(["Services", "DTSC Platform", "Industries", "Our work", "Pricing", "Resources", "About"]);
+    await expect(menu.getByRole("button")).toHaveCount(0);
+    // Keyboard: the links follow each other, Enter opens.
+    await menu.getByRole("link", { name: "Services" }).focus();
     await page.keyboard.press("Tab");
-    await expect(panel.getByRole("link").first()).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(panel.getByRole("link").nth(1)).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(panel).toBeHidden();
-    await expect(solutions).toBeFocused();
-    await noOverflow(page, 1440);
-  });
-
-  test("desktop menus follow the mouse, then the click", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(origin + "/", { waitUntil: "load" });
-    const solutions = page.locator('button[aria-controls="public-navigation-group-0"]');
-    const platform = page.locator('button[aria-controls="public-navigation-group-1"]');
-    // Hover again until the page is interactive.
-    await expect(async () => {
-      await page.mouse.move(700, 800);
-      await solutions.hover();
-      await expect(solutions).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
-    }).toPass();
-    await solutions.click();
-    await page.mouse.move(700, 800);
-    await page.waitForTimeout(700);
-    await expect(solutions).toHaveAttribute("aria-expanded", "true");
-    await platform.click();
-    await expect(platform).toHaveAttribute("aria-expanded", "true");
-    await expect(solutions).toHaveAttribute("aria-expanded", "false");
-    await platform.click();
-    await expect(platform).toHaveAttribute("aria-expanded", "false");
-    await solutions.click();
-    await page.mouse.click(700, 800);
-    await expect(solutions).toHaveAttribute("aria-expanded", "false");
-  });
-
-  test("a tap opens a desktop menu at once", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, hasTouch: true });
+    await expect(menu.getByRole("link", { name: "DTSC Platform" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/en#dtsc-platform$/);
+    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    // Mouse: the open page is marked, and so is the entry it belongs to.
+    await menu.getByRole("link", { name: "Industries" }).click();
+    await expect(page).toHaveURL(/\/en\/secteurs$/);
+    await expect(menu.locator("[aria-current]")).toHaveText(["Industries"]);
+    await expect(menu.locator("[aria-current]")).toHaveAttribute("aria-current", "page");
+    await page.goto(origin + "/en/bi-kpi", { waitUntil: "load" });
+    await expect(menu.locator("[aria-current]")).toHaveText(["Services"]);
+    await expect(menu.locator("[aria-current]")).toHaveAttribute("aria-current", "true");
+    await menu.getByRole("link", { name: "DTSC Platform" }).click();
+    await expect(page).toHaveURL(/\/en#dtsc-platform$/);
+    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, hasTouch: true, locale: "en-US" });
     try {
-      const page = await context.newPage();
-      await page.goto(origin + "/", { waitUntil: "load" });
-      const solutions = page.locator('button[aria-controls="public-navigation-group-0"]');
-      await expect(async () => {
-        if (await solutions.getAttribute("aria-expanded") === "false") await solutions.tap();
-        await expect(solutions).toHaveAttribute("aria-expanded", "true", { timeout: 1000 });
-      }).toPass();
-      await solutions.tap();
-      await expect(solutions).toHaveAttribute("aria-expanded", "false");
-      await solutions.tap();
-      await expect(solutions).toHaveAttribute("aria-expanded", "true");
+      const touch = await context.newPage();
+      await touch.goto(origin + "/en", { waitUntil: "load" });
+      await touch.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Our work" }).tap();
+      await expect(touch).toHaveURL(/\/en\/projets$/);
     } finally {
       await context.close();
     }
@@ -165,7 +126,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
       await page.goto(origin + "/", { waitUntil: "load" });
       const mobileMenu = width < 1280 ? await openMobileMenu(page) : null;
       const trigger = page.getByRole("button", { name: /Rechercher sur le site DTSC|Search the DTSC website/ });
-      const dialog = page.getByRole("dialog", { name: /Trouvez un levier|Find a service/ });
+      const dialog = page.getByRole("dialog", { name: /Que cherchez-vous|What are you looking for/ });
       await expect(async () => {
         if (!(await dialog.count())) await trigger.click({ timeout: 1000 });
         await expect(dialog).toBeVisible({ timeout: 1000 });
@@ -192,22 +153,25 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
     const menu = page.getByRole("button", { name: /Menu/ }).first();
     const dialog = await openMobileMenu(page);
-    // The menu offers the same sections as the desktop header, one open at a time.
-    const resources = dialog.getByRole("button", { name: /Ressources|Resources/ });
-    const company = dialog.getByRole("button", { name: /Entreprise|Company/ });
-    await company.click();
-    await expect(dialog.locator('a[href="/en/a-propos"]')).toBeVisible();
-    await resources.click();
-    await expect(resources).toHaveAttribute("aria-expanded", "true");
-    await expect(company).toHaveAttribute("aria-expanded", "false");
-    await dialog.getByRole("link", { name: /Publications et guides|Articles and guides/ }).click();
+    // Every page is there at once: the pages of the desktop header, then the documentation and the contact.
+    const pages = dialog.getByRole("navigation").getByRole("link");
+    await expect(pages).toHaveText(["Home", "Services", "DTSC Platform", "Industries", "Our work", "Pricing", "Resources", "About", "DTSC documentation", "Contact"]);
+    expect(await pages.evaluateAll((links) => Math.min(...links.map((link) => link.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
+    await pages.filter({ hasText: "Resources" }).click();
     await expect(page).toHaveURL(/\/en\/ressources/);
     await expect(dialog).toHaveCount(0);
     await noOverflow(page, 390);
-    // Opened again, it shows the section of the current page.
+    // Opened again, it marks the current page. A section of the home page closes it too.
     await menu.click();
-    await expect(resources).toHaveAttribute("aria-expanded", "true");
     await expect(dialog.locator('a[aria-current="page"]')).toHaveAttribute("href", "/en/ressources");
+    await pages.filter({ hasText: "Home" }).click();
+    await expect(page).toHaveURL(/\/en$/);
+    await expect(dialog).toHaveCount(0);
+    await openMobileMenu(page);
+    await pages.filter({ hasText: "DTSC Platform" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    await expect(page.locator("body")).toHaveCSS("overflow-y", "visible");
   });
 
   test("header, mobile menu, footer and documentation follow the visitor's language", async ({ browser }) => {
@@ -216,7 +180,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
       const page = await context.newPage();
       await page.goto(origin + "/en/ressources?category=ARTICLE", { waitUntil: "load" });
       const footer = page.getByRole("navigation", { name: "Footer navigation" });
-      await expect(footer.getByRole("link", { name: "Plans and pricing" })).toHaveAttribute("href", "/en/tarifs");
+      await expect(footer.getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/en/tarifs");
       await expect(footer.getByRole("link", { name: "Privacy policy" })).toBeVisible();
       expect(await footer.getByRole("link").evaluateAll((links) => Math.min(...links.map((link) => link.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
       // Changing a filter keeps the reader at the filters instead of going back to the top.

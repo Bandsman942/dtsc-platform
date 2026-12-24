@@ -17,7 +17,6 @@ const fr = {
     label: "Vue d’ensemble",
     title: "Relier le besoin, le levier, le livrable et le produit.",
     text: "Chaque carte résume un angle utile. Les sections suivantes expliquent le problème traité, la réponse DTSC, le résultat attendu et la manière dont DTSC Platform peut prolonger l’expérience en exécution, collaboration ou pilotage.",
-    card: "Prolongeable dans DTSC Platform",
   },
   details: {
     label: "Approfondir",
@@ -40,11 +39,10 @@ const fr = {
     text: "Choisir le bon levier, définir un livrable concret, comprendre la place de DTSC Platform et mesurer le résultat.",
   },
   next: {
-    label: "Prochaine étape",
-    title: "Passez de la découverte à un cadrage utile.",
-    text: "Explorez une page complémentaire, demandez un échange ou accédez à DTSC Platform lorsque votre organisation dispose déjà d’un compte.",
+    title: "Continuer votre visite",
+    text: "Ces pages complètent celle que vous venez de lire.",
   },
-  sources: { lead: "Sources vérifiables", rest: "utilisées pour enrichir cette page" },
+  sources: "Pour aller plus loin",
 };
 
 const en: typeof fr = {
@@ -65,7 +63,6 @@ const en: typeof fr = {
     label: "Overview",
     title: "Connect the need, the service, the deliverable and the product.",
     text: "Each card sums up one useful angle. The sections below explain the problem addressed, DTSC’s response, the expected result and how DTSC Platform can extend the work into execution, collaboration or performance tracking.",
-    card: "Can be extended in DTSC Platform",
   },
   details: {
     label: "In detail",
@@ -88,11 +85,10 @@ const en: typeof fr = {
     text: "Choose the right service, define a concrete deliverable, understand where DTSC Platform fits and measure the result.",
   },
   next: {
-    label: "Next step",
-    title: "Move from discovery to useful scoping.",
-    text: "Explore a related page, ask for a conversation, or sign in to DTSC Platform if your organization already has an account.",
+    title: "Keep exploring",
+    text: "These pages go further on what you have just read.",
   },
-  sources: { lead: "Verifiable sources", rest: "used to enrich this page" },
+  sources: "Further reading",
 };
 
 export const corporateFrameCopy = { fr, en };

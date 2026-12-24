@@ -30,6 +30,18 @@
   --color-dtsc-action: var(--dtsc-action);
   --color-dtsc-action-hover: var(--dtsc-action-hover);
   --color-dtsc-action-text: var(--dtsc-action-text);
+  --color-dtsc-cloth-rule: var(--dtsc-cloth-rule);
+  --color-dtsc-cloth-muted: var(--dtsc-cloth-muted);
+  --color-dtsc-gold: var(--dtsc-gold);
+  --color-dtsc-gold-action: var(--dtsc-gold-action);
+  --color-dtsc-gold-action-hover: var(--dtsc-gold-action-hover);
+  --color-dtsc-gold-text: var(--dtsc-gold-text);
+  --color-dtsc-bordeaux: var(--dtsc-bordeaux);
+  --color-dtsc-bordeaux-cover: var(--dtsc-bordeaux-cover);
+  --color-dtsc-mist: var(--dtsc-mist);
+  --color-dtsc-mist-strong: var(--dtsc-mist-strong);
+  --color-dtsc-ledger: var(--dtsc-ledger);
+  --color-dtsc-handwriting: var(--dtsc-handwriting);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -68,6 +80,8 @@
   --radius-lg: var(--radius);
   --radius-xl: var(--dtsc-control-radius);
   /* Named roles: a component says what it is, not how many pixels it takes. */
+  /* Public website: the paper label glued on a cover. */
+  --radius-label: 0.25rem;
   --radius-control: var(--dtsc-control-radius);
   --radius-group: var(--dtsc-card-radius);
   --radius-sheet: var(--dtsc-modal-radius);
@@ -686,16 +700,6 @@
     color: #ffffff;
   }
 
-  .dtsc-ink-shimmer {
-    background: linear-gradient(90deg, var(--dtsc-ink) 0%, var(--dtsc-blue) 42%, var(--dtsc-ink) 78%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    animation: text-shimmer 6.2s ease-in-out infinite;
-  }
-
   .dtsc-line-reveal {
     position: relative;
     display: inline-block;
@@ -1130,16 +1134,6 @@
     }
   }
 
-  @keyframes text-shimmer {
-    0%,
-    48% {
-      background-position: 120% 50%;
-    }
-    100% {
-      background-position: -80% 50%;
-    }
-  }
-
   @keyframes line-sweep {
     from {
       transform: scaleX(0);
@@ -1166,7 +1160,6 @@
     }
 
     .dtsc-text-shimmer,
-    .dtsc-ink-shimmer,
     .dtsc-line-reveal::after {
       animation: none;
     }

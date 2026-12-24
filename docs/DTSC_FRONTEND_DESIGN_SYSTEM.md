@@ -53,6 +53,7 @@ Valeurs livrées, contrôlées par `scripts/qa-design-drift-1328.mjs` :
 | `dtsc-navy` | `#001736` | `#071427` | Bleu marine de marque, fond fixe |
 | `dtsc-on-accent` | `#001736` | `#001736` | Texte sur un accent vif |
 
+- Les couleurs propres au site public sont dans [Site public](#site-public).
 - Une action principale utilise `Button`, ou `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text` ensemble. Elle est bleu marine en clair. En sombre, le bleu marine disparaît sur le fond : elle prend la teinte du texte.
 - `dtsc-accent` marque un repère. Dans le contexte d'une organisation, il prend la couleur de l'entreprise, et `dtsc-accent-text` devient blanc ou noir selon le contraste. Il ne colore jamais un bouton ni un état.
 - `bg-dtsc-blue` sert aux repères de marque, jamais de fond à un texte blanc.
@@ -108,6 +109,38 @@ Sept styles sont disponibles pour les espaces connectés. Chacun fixe la taille,
 Un nouvel écran les utilise. Les écrans existants les adoptent module par module.
 
 Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, pas de capitales ni d'interlettrage écrits à la main.
+
+## Site public
+
+Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
+
+| Classe | Clair | Sombre | Usage |
+| --- | --- | --- | --- |
+| `dtsc-cloth-rule` | `#2b4568` | `#2b4568` | Séparateur sur la toile marine |
+| `dtsc-cloth-muted` | `#c8d3e2` | `#c8d3e2` | Texte secondaire sur la toile |
+| `dtsc-gold` | `#c9a961` | `#c9a961` | Filet doré, laiton, couverture |
+| `dtsc-gold-action` | `#dcc692` | `#dcc692` | Fond de l’action principale sur la toile |
+| `dtsc-gold-action-hover` | `#ebdcb6` | `#ebdcb6` | Survol de cette action |
+| `dtsc-gold-text` | `#75591b` | `#dcc692` | Intertitre doré sur papier |
+| `dtsc-bordeaux` | `#7a1f2b` | `#ef9aa4` | Trait rouge du registre, anomalie signalée |
+| `dtsc-bordeaux-cover` | `#6e1c27` | `#6e1c27` | Couverture bordeaux, fond fixe |
+| `dtsc-mist` | `#e6ebf2` | `#121a26` | Fond de section bleuté |
+| `dtsc-mist-strong` | `#d3dce8` | `#1b2636` | Phrase de client non choisie |
+| `dtsc-ledger` | `#ccd6e2` | `#2b3647` | Lignes du papier réglé |
+| `dtsc-handwriting` | `#1f3a7a` | `#a9c1f2` | Écriture manuscrite |
+
+- **Deux écritures** : `dtsc-hand` pour ce que dit ou écrit le client, le caractère d'imprimerie pour ce que répond DTSC. Jamais l'inverse.
+- **Polices** : Schibsted Grotesk et Playwrite BE WAL, déclarées dans `components/public/public-fonts.ts`. L'application garde Geist.
+- **Sections** : `PublicSection` et ses quatre fonds, `cloth`, `mist`, `paper` et `soft`. La colonne commune est `publicColumn`, pour l'en-tête et le pied de page aussi.
+- **Actions** : `publicAction.gold` sur la toile, `publicAction.navy` sur le papier, une par section. Le reste est un lien souligné.
+- **Coins** : `rounded-label`, 4 px. Les 12, 16 et 24 px restent à l'application.
+- **Toile** : `dtsc-cloth` est marine dans les deux thèmes. Le papier suit le thème, sauf l'étiquette du logo, toujours blanche.
+- **Listes de cartes** : `filledRows(nombre)`. La dernière rangée occupe toute la largeur.
+- **Défilement** : un bouton Pause visible, arrêt hors de l'écran et si le visiteur réduit les animations. Texte et commandes sont à côté de l'image, jamais dessus.
+- **Téléphone** : aucun bouton flottant. L'assistant a sa place en fin de page.
+- **Preuves** : un exemple porte la mention « données fictives ». Une section sans matière réelle et autorisée ne s'affiche pas. Une consigne interne n'est jamais un texte de page.
+
+`scripts/qa-public-home-1374.mjs` contrôle les contrastes, les calculs des registres d'exemple et l'absence de consignes internes.
 
 ## Rayons et ombres
 
