@@ -1,4 +1,4 @@
-# Langues du site public (#1338, #1343, #1349, #1333)
+# Langues du site public (#1338, #1343, #1349, #1355)
 
 Une page publique est entièrement dans une langue, et son adresse décide de laquelle : `/services` en français, `/en/services` en anglais.
 
@@ -10,7 +10,7 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 | Bouton FR / EN | Même page dans l’autre langue, choix gardé dans `dtsc_locale` |
 | `/` à l’arrivée sur le site | Redirection vers `/en` si le choix enregistré, sinon le navigateur, est l’anglais |
 | Autre page française, visiteur qui préfère l’anglais | Bandeau `EnglishVersionNotice`, sans redirection |
-| `/en/ressources`, `/en/politique-cookies`… | Menus en anglais, adresse canonique française |
+| `/en/ressources` | Menus et filtres en anglais, adresse canonique française |
 | `/documentation` | Garde son paramètre `lang` |
 
 - `lib/public-urls.ts` contient toutes les règles. Une nouvelle page publique s’ajoute à sa liste et à la règle `/:page(…)` du middleware.
@@ -26,6 +26,7 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 | Services, Solutions, Secteurs, Projets, À propos en français | `lib/public-site.ts` |
 | Les mêmes en anglais | `lib/public-site-en.ts` et `lib/public-site-company-en.ts` |
 | BI, IA et Data | `lib/public-content.ts` et `lib/public-content-en.ts` |
+| Pages légales | `lib/legal`, voir [Textes légaux](LEGAL_TEXTS.md) |
 | Missions de l’équipe | `lib/dtsc.ts` (`mission`, `missionEn`) |
 | Nom et description des offres | Console, traduits par `lib/billing/offer-texts-en.ts` |
 
@@ -38,9 +39,9 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 
 Chaque section de Services et Solutions a un `id` identique dans les deux langues. `PublicSectionTarget`, monté avec l’en-tête public, atteint la section une fois l’écran de chargement remplacé par la page.
 
-## Page sans version anglaise
+## Pages légales
 
-`<main lang="fr">` et `PublicLanguageNotice` : l'avis apparaît seulement pour un visiteur en anglais. Seules les pages légales sont concernées. Leur version anglaise attend la relecture du propriétaire (#1333).
+Le français s'applique. `LegalTranslationNotice` le dit sur chaque page anglaise. Règles et recette : [Textes légaux](LEGAL_TEXTS.md).
 
 ## Offres
 
@@ -63,7 +64,6 @@ Après une mise en ligne qui ajoute des pages, envoyer `https://dtsc-platform.co
 - [ ] Accueil : le lien « Audit & optimization » arrive sur la bonne section de Services.
 - [ ] Contact en anglais : envoyer une demande, le message de confirmation est en anglais.
 - [ ] À propos en anglais : visuels sans texte français, missions de l’équipe en anglais.
-- [ ] Politique cookies en anglais : l'avis annonce que la page est en français.
 - [ ] Choisir FR : mêmes textes qu'avant, sans avis.
 - [ ] Téléphone et ordinateur, clair et sombre.
 

@@ -1189,6 +1189,8 @@
       "createUser": "Créer un compte utilisateur",
       "newsletter": "Abonnés à la newsletter",
       "userList": "Liste des utilisateurs",
+      "platformIdentity": "Identité de DTSC",
+      "platformIdentityText": "Nom, contacts, siège et mentions légales affichés sur le site public, dans les textes légaux et les e-mails.",
       "platformPreferences": "Préférences générales",
       "platformFlags": "Fonctionnalités configurables",
       "billingPlans": "Offres et plans",

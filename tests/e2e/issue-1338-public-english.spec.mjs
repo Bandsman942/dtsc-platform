@@ -14,6 +14,9 @@ const pages = [
   { path: "/bi-kpi", en: "BI, KPIs and reporting", fr: "BI, KPI et reporting", title: "BI, KPIs and reporting — useful dashboards with DTSC | DTSC" },
   { path: "/ia-entreprise", en: "AI for business", fr: "IA en entreprise", title: "AI for business — useful, careful and measurable use cases | DTSC" },
   { path: "/data-afrique", en: "Data in Africa", fr: "Data en Afrique", title: "Data in Africa — structure your data to decide better | DTSC" },
+  { path: "/conditions-utilisation", en: "Terms of use", fr: "Conditions d’utilisation", title: "DTSC Platform terms of use | DTSC" },
+  { path: "/politique-confidentialite", en: "Privacy policy", fr: "Politique de confidentialité", title: "DTSC privacy policy | DTSC" },
+  { path: "/politique-cookies", en: "Cookie policy", fr: "Politique des cookies", title: "DTSC cookie policy | DTSC" },
 ];
 const FRENCH = /[éèêàçùôî]|\b(?:le|la|les|des|du|une|et|ou|pour|avec|vos|votre|nos|notre|est|sont|leviers?|données|mois)\b/i;
 
@@ -25,7 +28,7 @@ const contentTexts = (page) => page.evaluate(() => {
   const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) if (own(walker.currentNode.parentElement) && !walker.currentNode.parentElement.closest("script,style")) texts.push(walker.currentNode.textContent.trim());
   for (const node of main.querySelectorAll("[aria-label],[placeholder],[alt]")) if (own(node)) texts.push(node.getAttribute("aria-label") || "", node.getAttribute("placeholder") || "", node.getAttribute("alt") || "");
-  return texts.map((text) => text.replace(/\bLA\b/, "")).filter(Boolean);
+  return texts.map((text) => text.replace(/\bLA\b/g, "")).filter(Boolean);
 });
 /** The English version of a page has its own address (#1349). */
 const english = (path) => base + (path === "/" ? "/en" : `/en${path}`);
@@ -109,14 +112,14 @@ test.describe("English visitor", () => {
     await expect(assistant).toContainText(/I can only answer questions about DTSC|assistant is currently turned off/);
   });
 
-  test("a page without an English version says so and declares French", async ({ page }) => {
+  test("the legal pages say that they are translations and lead to the French text", async ({ page }) => {
     for (const path of ["/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"]) {
       await page.goto(english(path), { waitUntil: "load" });
-      const notice = page.getByText("This page is not available in English yet. The French version is shown below.");
-      await expect(notice).toBeVisible();
-      await expect(notice).toHaveAttribute("lang", "en");
+      await expect(page.getByText(/^This page is a translation\./)).toBeVisible();
+      await page.getByRole("link", { name: "Read the French version" }).click();
+      await expect(page).toHaveURL(base + path);
       await expect(page.locator("main")).toHaveAttribute("lang", "fr");
-      await expect(page.locator("header.dtsc-public-header")).toHaveAttribute("lang", "en");
+      await expect(page.getByText(/This page is a translation/)).toHaveCount(0);
     }
   });
 });
@@ -135,6 +138,6 @@ test.describe("French visitor", () => {
     await expect(page.locator("main")).toContainText("Gratuit");
     await expect(page.locator("main")).toContainText(/15\s000 tokens\/jour/);
     await page.goto(base + "/politique-cookies", { waitUntil: "load" });
-    await expect(page.getByText(/not available in English/)).toHaveCount(0);
+    await expect(page.getByText(/This page is a translation/)).toHaveCount(0);
   });
 });

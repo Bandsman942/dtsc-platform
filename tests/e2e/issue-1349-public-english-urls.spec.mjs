@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
-const translated = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique"];
+const translated = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"];
 const englishPath = (path) => (path === "/" ? "/en" : `/en${path}`);
 const pathOf = (page) => new URL(page.url()).pathname;
 const offer = "This page is also available in English.";
@@ -40,9 +40,10 @@ test("a crawler without a language gets one language per address, linked to the 
       expect(version.fallback).toBe(version.fr);
     }
   }
-  const legal = await (await request.get(base + "/en/politique-cookies")).text();
-  expect(new URL(legal.match(/rel="canonical" href="([^"]+)"/)[1]).pathname).toBe("/politique-cookies");
-  expect(legal).not.toMatch(/hreflang="en"/i);
+  // Articles keep one address, in their own language.
+  const resources = await (await request.get(base + "/en/ressources")).text();
+  expect(new URL(resources.match(/rel="canonical" href="([^"]+)"/)[1]).pathname).toBe("/ressources");
+  expect(resources).not.toMatch(/hreflang="en"/i);
   const sitemap = await (await request.get(base + "/sitemap.xml")).text();
   for (const path of translated) expect(sitemap, path).toMatch(new RegExp(`<loc>https?://[^<]*${englishPath(path)}</loc>`));
   expect(sitemap).toMatch(/hreflang="x-default"/);

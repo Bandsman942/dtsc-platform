@@ -47,7 +47,7 @@ async function extractAction(history: ChatHistoryItem[]) {
         "Tu extrais uniquement une intention d'action demandée dans le chatbot privé DTSC.",
         "Retourne uniquement un JSON valide, sans markdown.",
         "Actions possibles: NONE, SEND_EMAIL, CREATE_TICKET.",
-        "SEND_EMAIL cible toujours contact@dtsc-platform.com.",
+        "SEND_EMAIL cible toujours l'équipe DTSC.",
         "CREATE_TICKET prépare un ticket support DTSC.",
         "Tu n'autorises jamais l'exécution. La confirmation est gérée séparément par le Tool Gateway.",
         "Champs minimaux pour SEND_EMAIL: subject et message.",

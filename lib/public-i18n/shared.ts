@@ -11,5 +11,5 @@ export const publicSharedCopy = {
 /** Shown on a French page to a visitor whose saved choice or browser is in English. */
 export const englishVersionNotice = { text: "This page is also available in English.", link: "Read it in English" };
 
-/** Shown to a visitor who chose English when a page still only exists in French. */
-export const frenchOnlyNotice = "This page is not available in English yet. The French version is shown below.";
+/** Shown on the English legal pages. Which version applies is the owner's decision (#1354). */
+export const legalTranslationNotice = { text: "This page is a translation. If the two versions differ, the French version applies.", link: "Read the French version" };

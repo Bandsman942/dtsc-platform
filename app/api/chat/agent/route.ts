@@ -16,7 +16,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 import { truncate } from "@/lib/format";
-import { DTSC_SYSTEM_PROMPT, type OpenAIInputMessage } from "@/lib/openai";
+import { getDtscSystemPrompt, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
@@ -160,7 +160,7 @@ export async function POST(req: Request) {
   ];
   const taskType = classifyAiTask(data.content);
   const governance = await getAiPlatformPolicy();
-  const instructions = `${DTSC_SYSTEM_PROMPT}\n\n${await buildLanguageInstruction(locale)}\n\nCHATBOT GÉNÉRAL / AGENT PERSONNEL : ${governance.assistantSettings.generalKnowledgeEnabled ? "Réponds aussi aux questions de culture générale sans obligation de parler de DTSC." : "Privilégie les sujets DTSC."} Tu ne peux jamais lire les données ERP de l’organisation depuis cette surface; oriente vers IA Entreprise pour les données métiers. ${governance.assistantSettings.generalGuidance ? `Orientation éditoriale (subordonnée aux droits serveur) : ${governance.assistantSettings.generalGuidance}` : ""}\n\nMode agent DTSC: utilise uniquement les outils certifiés exposés par le runtime. N'invente jamais un résultat d'outil et n'essaie jamais de t'auto-confirmer. Quand l'utilisateur demande quelles applications sont connectées ou disponibles, utilise CONNECTED_APPS_STATUS_READ si l'outil est autorisé. Son résultat décrit uniquement l'état OAuth/catalogue, jamais la réussite d'une action distante; oriente vers /ai/apps pour connecter ou renouveler l'autorisation.`;
+  const instructions = `${await getDtscSystemPrompt()}\n\n${await buildLanguageInstruction(locale)}\n\nCHATBOT GÉNÉRAL / AGENT PERSONNEL : ${governance.assistantSettings.generalKnowledgeEnabled ? "Réponds aussi aux questions de culture générale sans obligation de parler de DTSC." : "Privilégie les sujets DTSC."} Tu ne peux jamais lire les données ERP de l’organisation depuis cette surface; oriente vers IA Entreprise pour les données métiers. ${governance.assistantSettings.generalGuidance ? `Orientation éditoriale (subordonnée aux droits serveur) : ${governance.assistantSettings.generalGuidance}` : ""}\n\nMode agent DTSC: utilise uniquement les outils certifiés exposés par le runtime. N'invente jamais un résultat d'outil et n'essaie jamais de t'auto-confirmer. Quand l'utilisateur demande quelles applications sont connectées ou disponibles, utilise CONNECTED_APPS_STATUS_READ si l'outil est autorisé. Son résultat décrit uniquement l'état OAuth/catalogue, jamais la réussite d'une action distante; oriente vers /ai/apps pour connecter ou renouveler l'autorisation.`;
   const sessionUserId = session.userId;
   const conversationId = conversation.id;
 

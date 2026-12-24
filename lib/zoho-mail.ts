@@ -1,5 +1,7 @@
 import { env } from "@/lib/env";
 import { dtsc } from "@/lib/dtsc";
+import { identitySocialLinks, type DtscIdentity } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { sanitizeRichHtml } from "@/lib/rich-content";
 
 type ZohoMailPayload = {
@@ -28,6 +30,7 @@ function uniqueEmails(emails: string[] = []) {
   return Array.from(new Set(emails.map((email) => email.trim().toLowerCase()).filter(Boolean)));
 }
 
+/** Mailbox that receives and sends. The public address is in the identity: changing it never moves this mailbox. */
 function contactEmail() {
   return (env.DTSC_CONTACT_EMAIL || dtsc.email).trim().toLowerCase();
 }
@@ -119,6 +122,7 @@ async function sendZohoMailApi(payload: ZohoMailPayload) {
     return { sent: false, reason: "No recipients" };
   }
 
+  const identity = await getDtscIdentity();
   const accessToken = await getZohoAccessToken();
   if (!accessToken) {
     return { sent: false, reason: "Zoho Mail API is not configured" };
@@ -139,7 +143,7 @@ async function sendZohoMailApi(payload: ZohoMailPayload) {
         bcc: [],
         showRecipients: false,
         showSource: false,
-      });
+      }, identity);
       const response = await fetch(endpoint, {
         method: "POST",
         headers: {
@@ -177,7 +181,7 @@ async function sendZohoMailApi(payload: ZohoMailPayload) {
     bcc: bccAddress ? bccAddress.split(",") : [],
     showRecipients: false,
     showSource: false,
-  });
+  }, identity);
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
@@ -218,7 +222,7 @@ export function buildProfessionalMailText({
   heading,
   showRecipients = false,
   showSource = false,
-}: ZohoMailPayload) {
+}: ZohoMailPayload, identity: DtscIdentity) {
   const recipients = uniqueEmails(to);
   const copy = uniqueEmails(cc);
   const blindCopy = uniqueEmails(bcc);
@@ -233,9 +237,9 @@ export function buildProfessionalMailText({
   ].filter(Boolean);
 
   return [
-    "DTSC",
-    "Data and Tech Solutions Consulting",
-    "Le numérique au service de la performance.",
+    identity.name,
+    identity.fullName,
+    identity.sloganFr,
     "",
     "========================================",
     subject.toUpperCase(),
@@ -246,10 +250,10 @@ export function buildProfessionalMailText({
     normalizeMessage(message),
     "",
     "----------------------------------------",
-    "Coordonnées DTSC",
-    `Email: ${contactEmail()}`,
-    `WhatsApp: ${dtsc.whatsapp}`,
-    `Réseaux sociaux: ${dtsc.socialHandle}`,
+    `Coordonnées ${identity.name}`,
+    `Email: ${identity.email}`,
+    `WhatsApp: ${identity.whatsapp}`,
+    identitySocialLinks(identity).length ? `Réseaux sociaux: ${identitySocialLinks(identity).join(" ")}` : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -269,7 +273,7 @@ export function buildProfessionalMailHtml({
   heading,
   showRecipients = false,
   showSource = false,
-}: ZohoMailPayload) {
+}: ZohoMailPayload, identity: DtscIdentity) {
   const escapeHtml = (value: string) =>
     value
       .replace(/&/g, "&amp;")
@@ -295,7 +299,7 @@ export function buildProfessionalMailHtml({
   <div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#f8fafc;padding:24px;">
     <div style="max-width:720px;margin:0 auto;background:#ffffff;border:1px solid #dbeafe;border-radius:18px;overflow:hidden;">
       <div style="background:#001736;color:#ffffff;padding:24px 28px;">
-        <div style="font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#67e8f9;">DTSC - Data and Tech Solutions Consulting</div>
+        <div style="font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#67e8f9;">${escapeHtml(`${identity.name} - ${identity.fullName}`)}</div>
         <h1 style="margin:10px 0 0;font-size:24px;line-height:1.3;">${escapeHtml(subject)}</h1>
         ${heading ? `<p style="margin:10px 0 0;font-size:14px;color:#bfdbfe;">${escapeHtml(heading)}</p>` : ""}
       </div>
@@ -318,7 +322,7 @@ export function buildProfessionalMailHtml({
         </div>
       </div>
       <div style="background:#f1f5f9;padding:18px 28px;font-size:13px;color:#475569;">
-        <strong>DTSC</strong> · ${escapeHtml(contactEmail())} · ${escapeHtml(dtsc.whatsapp)} · ${escapeHtml(dtsc.socialHandle)}
+        <strong>${escapeHtml(identity.name)}</strong> · ${escapeHtml(identity.email)} · ${escapeHtml(identity.whatsapp)} · ${escapeHtml(identity.website)}
       </div>
     </div>
   </div>`;
@@ -329,8 +333,9 @@ export async function sendZohoMailWebhook(payload: ZohoMailPayload) {
     return { sent: false, reason: "ZOHO_MAIL_WEBHOOK_URL is not configured" };
   }
 
-  const textContent = buildProfessionalMailText({ ...payload, showRecipients: false, showSource: false });
-  const htmlContent = buildProfessionalMailHtml({ ...payload, showRecipients: false, showSource: false });
+  const identity = await getDtscIdentity();
+  const textContent = buildProfessionalMailText({ ...payload, showRecipients: false, showSource: false }, identity);
+  const htmlContent = buildProfessionalMailHtml({ ...payload, showRecipients: false, showSource: false }, identity);
   const fromEmail = env.ZOHO_MAIL_FROM_ADDRESS || contactEmail();
   const response = await fetch(env.ZOHO_MAIL_WEBHOOK_URL, {
     method: "POST",
@@ -384,6 +389,7 @@ export async function sendZohoOutboundMail(payload: ZohoMailPayload) {
       : { sent: false, reason: "ZOHO_OUTBOUND_MAIL_WEBHOOK_URL is not configured" };
   }
 
+  const identity = await getDtscIdentity();
   if (payload.deliveryMode === "direct") {
     const safePayload = {
       ...payload,
@@ -392,8 +398,8 @@ export async function sendZohoOutboundMail(payload: ZohoMailPayload) {
       showRecipients: false,
       showSource: false,
     };
-    const textContent = buildProfessionalMailText(safePayload);
-    const htmlContent = buildProfessionalMailHtml(safePayload);
+    const textContent = buildProfessionalMailText(safePayload, identity);
+    const htmlContent = buildProfessionalMailHtml(safePayload, identity);
     const fromEmail = env.ZOHO_MAIL_FROM_ADDRESS || contactEmail();
     const replyTo = payload.replyTo || fromEmail;
     const response = await fetch(env.ZOHO_OUTBOUND_MAIL_WEBHOOK_URL, {
@@ -437,8 +443,8 @@ export async function sendZohoOutboundMail(payload: ZohoMailPayload) {
     showRecipients: false,
     showSource: false,
   };
-  const textContent = buildProfessionalMailText(safePayload);
-  const htmlContent = buildProfessionalMailHtml(safePayload);
+  const textContent = buildProfessionalMailText(safePayload, identity);
+  const htmlContent = buildProfessionalMailHtml(safePayload, identity);
   const fromEmail = env.ZOHO_MAIL_FROM_ADDRESS || toAddress;
   const replyTo = payload.replyTo || toAddress;
   const response = await fetch(env.ZOHO_OUTBOUND_MAIL_WEBHOOK_URL, {

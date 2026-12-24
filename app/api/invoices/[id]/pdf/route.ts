@@ -2,6 +2,7 @@ import { UserRole } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { getConsoleAccessDecision, CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { isDtscInternalSession } from "@/lib/organizations";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
@@ -48,6 +49,8 @@ export async function GET(_req: Request, { params }: Params) {
     return new Response("Not found", { status: 404 });
   }
 
+  const identity = await getDtscIdentity();
+  const issuer = escapeHtml(`${identity.name} — ${identity.fullName}`);
   const invoiceNumber = escapeHtml(invoice.number);
   const clientName = escapeHtml(invoice.user.name);
   const clientEmail = escapeHtml(invoice.user.email);
@@ -86,9 +89,9 @@ export async function GET(_req: Request, { params }: Params) {
       <button class="print-button" onclick="window.print()">Imprimer / télécharger la facture en PDF</button>
       <main class="sheet">
         <div class="header">
-          <p class="brand">DTSC - Data and Tech Solutions Consulting</p>
+          <p class="brand">${issuer}</p>
           <h1>Facture ${invoiceNumber}</h1>
-          <p>Le numérique au service de votre performance</p>
+          <p>${escapeHtml(identity.sloganFr)}</p>
         </div>
         <div class="grid">
           <div class="box"><strong>Client / bénéficiaire</strong><br />${clientName}<br /><span class="muted">${clientEmail}</span></div>
@@ -101,7 +104,7 @@ export async function GET(_req: Request, { params }: Params) {
         <p class="total">Total: ${amount}</p>
         <p class="muted">Paiement: ${paymentReference}</p>
         ${notes ? `<p><strong>Notes:</strong> ${notes}</p>` : ""}
-        <footer>© 2026 DTSC — Data and Tech Solutions Consulting. Document généré par DTSC Platform.</footer>
+        <footer>© ${new Date().getFullYear()} ${issuer}. Document généré par DTSC Platform.</footer>
       </main>
     </body>
   </html>`;

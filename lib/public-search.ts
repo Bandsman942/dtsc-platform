@@ -86,19 +86,19 @@ export const publicSearchIndex: PublicSearchItem[] = [
   },
   {
     title: "Conditions d'utilisation",
-    description: "Règles d'utilisation de DTSC Platform, responsabilités et conditions de service.",
+    description: "Compte, offres, paiement, rétractation, intelligence artificielle et responsabilités.",
     href: "/conditions-utilisation",
     category: "Conditions",
   },
   {
     title: "Politique de confidentialité",
-    description: "Traitement des données, droits des utilisateurs, confidentialité et principes RGPD.",
+    description: "Données traitées, prestataires, hébergement, durées et droits, selon le Code du numérique.",
     href: "/politique-confidentialite",
     category: "Confidentialité",
   },
   {
     title: "Politique des cookies",
-    description: "Cookies essentiels, stockage local, PWA, statistiques publiques et gestion des préférences.",
+    description: "Nom, but et durée de chaque cookie, et façon de les effacer.",
     href: "/politique-cookies",
     category: "Cookies",
   },
@@ -119,9 +119,9 @@ const englishPages: Record<string, Omit<PublicSearchItem, "href">> = {
   "/data-afrique": { title: "Data in Africa", description: "Data structuring, governance, digital maturity and decision-making in the African context.", category: "Resources" },
   "/bi-kpi": { title: "BI and KPIs", description: "Useful indicators, dashboards, reporting and data-driven management.", category: "Resources" },
   "/ia-entreprise": { title: "AI for business", description: "Assistants, predictive models, smart automation and human validation.", category: "Resources" },
-  "/conditions-utilisation": { title: "Terms of use", description: "Rules for using DTSC Platform, responsibilities and terms of service.", category: "Terms" },
-  "/politique-confidentialite": { title: "Privacy policy", description: "Data processing, user rights, confidentiality and GDPR principles.", category: "Privacy" },
-  "/politique-cookies": { title: "Cookie policy", description: "Essential cookies, local storage, PWA, public statistics and preferences.", category: "Cookies" },
+  "/conditions-utilisation": { title: "Terms of use", description: "Account, plans, payment, withdrawal, artificial intelligence and responsibilities.", category: "Terms" },
+  "/politique-confidentialite": { title: "Privacy policy", description: "Data processed, providers, hosting, retention periods and rights, under the DRC Digital Code.", category: "Privacy" },
+  "/politique-cookies": { title: "Cookie policy", description: "Name, purpose and duration of each cookie, and how to clear them.", category: "Cookies" },
 };
 
 /** Pages are found in both languages and shown in the visitor's one. */

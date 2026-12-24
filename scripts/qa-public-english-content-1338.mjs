@@ -46,9 +46,9 @@ function compare(name, fr, en) {
 const catalogues = readdirSync("lib/public-i18n").filter((file) => file.endsWith(".ts"));
 assert.ok(catalogues.length >= 10);
 for (const file of catalogues) {
-  const wording = Object.values(await load(`lib/public-i18n/${file}`)).find((value) => value?.fr && value?.en);
-  assert.ok(wording, `${file}: French and English versions expected.`);
-  compare(file, wording.fr, wording.en);
+  const wordings = Object.entries(await load(`lib/public-i18n/${file}`)).filter(([, value]) => value?.fr && value?.en);
+  assert.ok(wordings.length, `${file}: French and English versions expected.`);
+  for (const [name, wording] of wordings) compare(`${file} ${name}`, wording.fr, wording.en);
 }
 
 const icons = [...read("lib/public-site.ts").match(/import \{([\s\S]*?)\} from "lucide-react"/)[1].matchAll(/\b([A-Z]\w+)\b/g)].map(([, name]) => name).filter((name) => name !== "LucideIcon");
@@ -85,9 +85,8 @@ for (const file of translated) {
 }
 for (const file of pages) assert.match(read(file), /generateMetadata = [^\n]*publicPageMetadata\([\s\S]*export default async function[\s\S]*getPublicLocale\(\)/, `${file}: title and content must follow the language.`);
 
-// Every public page declares the language of its content; the legal pages, still in French, say so to English readers.
+// Every public page declares the language of its content. Legal pages: qa-legal-texts-1355.mjs.
 for (const file of ["app/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "components/public/corporate-page.tsx", "components/public/info-page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
-assert.match(read("components/public/info-page.tsx"), /<PublicLanguageNotice contentLocale=\{contentLocale\}/, "The legal pages still only exist in French.");
 assert.match(read("components/public/public-shell.tsx"), /<header lang=\{locale\}[\s\S]*<footer lang=\{locale\}/);
 
 // Published offers: every seeded text has an English version, found by its exact French wording.

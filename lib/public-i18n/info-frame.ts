@@ -1,4 +1,4 @@
-// Wording shared by the BI, AI, data and legal pages.
+// Wording shared by the BI, AI and data pages.
 const fr = {
   platformIntro: "DTSC Platform prolonge ce sujet côté produit : l’espace permet de centraliser les interactions, les contenus, les décisions et les routines opérationnelles qui découlent de l’accompagnement.",
   analysis: {

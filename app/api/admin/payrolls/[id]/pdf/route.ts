@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollaboratorBusinessContext } from "@/lib/business-roles";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
@@ -40,6 +41,8 @@ export async function GET(_req: Request, { params }: Params) {
     return new Response("Forbidden", { status: 403 });
   }
 
+  const identity = await getDtscIdentity();
+  const issuer = escapeHtml(`${identity.name} — ${identity.fullName}`);
   const fullName = escapeHtml(payroll.employee.fullName);
   const jobTitle = escapeHtml(payroll.employee.jobTitle);
   const department = escapeHtml(payroll.employee.department);
@@ -79,7 +82,7 @@ export async function GET(_req: Request, { params }: Params) {
       <button class="print-button" onclick="window.print()">Imprimer / télécharger le bulletin de paie en PDF</button>
       <main class="sheet">
         <div class="header">
-          <p class="brand">DTSC - Data and Tech Solutions Consulting</p>
+          <p class="brand">${issuer}</p>
           <h1>Bulletin de paie</h1>
           <p>Période: ${escapeHtml(period)}</p>
         </div>
@@ -97,7 +100,7 @@ export async function GET(_req: Request, { params }: Params) {
         </table>
         <p class="net">Net à payer: ${net} USD</p>
         ${notes ? `<p><strong>Notes:</strong> ${notes}</p>` : ""}
-        <footer>© 2026 DTSC — Data and Tech Solutions Consulting. Document confidentiel généré par DTSC Platform.</footer>
+        <footer>© ${new Date().getFullYear()} ${issuer}. Document confidentiel généré par DTSC Platform.</footer>
       </main>
     </body>
   </html>`;

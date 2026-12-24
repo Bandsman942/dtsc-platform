@@ -11,6 +11,14 @@
 - [ ] Onglets de Ventes, Achats, Finance, Ressources humaines, Gaming et boutique : la sélection se distingue de l’action principale.
 - [ ] Sombre, anglais, 320 px et ordinateur.
 
+## Identité de DTSC modifiable · #1365
+
+- [ ] [Recette](STANDARD_DTSC_PLATFORM_SETTINGS.md#identité-de-dtsc-1365) : un contact changé dans Paramètres apparaît dans le pied de page, Contact et les textes légaux ; une mention vide ne s’affiche pas ; un champ faux est signalé.
+
+## Textes légaux · #1355
+
+- [ ] [Recette](LEGAL_TEXTS.md) : textes relus par le propriétaire dans les deux langues, sommaire, liens vers les lois, identité de DTSC, inscription.
+
 ## Tableau de bord au nouveau design · #1363
 
 - [ ] Sur téléphone, ouvrir l’application : le salut, puis au moins trois actions entières. Toucher une ligne n’importe où ouvre l’élément.

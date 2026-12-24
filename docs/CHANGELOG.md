@@ -1,4 +1,4 @@
-## 2026-12-24 — v1.54.0 candidate — Stock et onglets de l’ERP au nouveau design (#1366)
+## 2026-12-24 — v1.55.0 candidate — Stock et onglets de l’ERP au nouveau design (#1366)
 
 - Ouvrir Stock montre le stock : trois articles entiers à l’ouverture sur téléphone, contre aucun avant. La quantité disponible est en évidence, et seules les lignes à surveiller portent un badge.
 - Cinq vues avec leur adresse : Stock, Lots, Transferts, Inventaires, Ajustements. Une seule action principale, celle de la vue ouverte.
@@ -10,6 +10,17 @@
 - Correction : les quantités des transferts, inventaires et ajustements affichent leur unité. Les fichiers exportés nomment leurs filtres.
 - Onglets et puces de statut de l’ERP : couleur de sélection et 44 px, plus jamais la couleur de l’action principale. Un menu « … » seul reste au bout de sa ligne sur téléphone.
 - Les calculs, les droits, les données envoyées et les colonnes exportées ne changent pas. Aucune migration.
+
+## 2026-12-24 — v1.54.0 candidate — Textes légaux enrichis et identité de DTSC modifiable (#1354, #1355, #1357, #1365)
+
+- Conditions d’utilisation, confidentialité et cookies réécrits à partir de ce que fait DTSC Platform et du Code du numérique de la RDC. Chaque article cite la loi appliquée.
+- Nouveau contenu : responsables, prestataires, hébergement hors de la RDC, durées, délais de réponse, rétractation, paiement, IA, santé, mineurs et évolutions prévues. Chaque cookie est listé avec sa durée.
+- Page propre aux textes légaux : l’essentiel, sommaire, articles numérotés, contact et lois citées. Version anglaise sous `/en`, le français s’applique.
+- L’inscription enregistre la version `2026-12-24`. Les comptes existants gardent la version acceptée. [Règles et recette](LEGAL_TEXTS.md).
+- Administration DTSC, Paramètres : nouveau bloc « Identité de DTSC ». Nom, slogan, contacts, siège, mentions légales et réseaux sociaux se modifient sans livraison technique, en français et en anglais. Motif obligatoire, historique avant/après, conflit signalé.
+- Le site public, les textes légaux, les données des moteurs de recherche, les assistants, les e-mails, les PDF et la page hors ligne lisent cette source unique. Avant, l’identité était recopiée à plus de 15 endroits. Une mention vide ne s’affiche pas.
+- Le numéro WhatsApp du pied de page s’ouvre d’un toucher. [Règles et recette](STANDARD_DTSC_PLATFORM_SETTINGS.md#identité-de-dtsc-1365).
+- Migration additive : table `DtscPublicIdentity`, vide au départ. Sans modification dans la Console, le site garde ses valeurs ; seul le pays s’écrit désormais en entier dans le pied de page.
 
 ## 2026-12-24 — v1.53.0 candidate — Tableau de bord au nouveau design (#1363)
 

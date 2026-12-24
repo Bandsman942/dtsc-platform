@@ -19,7 +19,7 @@ import { PublicLink } from "@/components/public/public-link";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { dtsc } from "@/lib/dtsc";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { contactPageCopy } from "@/lib/public-i18n/contact-page";
 import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
 import { getPublicLocale } from "@/lib/public-locale";
@@ -45,7 +45,7 @@ const proofs = [
 ] as const;
 
 export default async function ContactPage() {
-  const locale = await getPublicLocale();
+  const [locale, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
   const copy = contactPageCopy[locale];
   const qualificationCards = needs.map((need) => ({ ...need, ...copy.needs[need.key] }));
   return (
@@ -193,7 +193,7 @@ export default async function ContactPage() {
             {copy.form.text}
           </p>
         </div>
-        <ContactNewsletterSection contactEmail={dtsc.email} locale={locale} />
+        <ContactNewsletterSection contactEmail={identity.email} locale={locale} />
       </section>
 
       <section className="dtsc-public-band-soft border-t border-dtsc-border">
