@@ -10,8 +10,9 @@ process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
 const read = (path) => readFileSync(path, "utf8");
 
 // Load a wording module without its imports: icons and the server-only helpers are irrelevant here.
+const withoutImports = (path) => read(path).replace(/^import[\s\S]*?;$/gm, "");
 async function load(path, extra = "") {
-  const source = read(path).replace(/^import[\s\S]*?;$/gm, "");
+  const source = withoutImports(path);
   const { outputText } = ts.transpileModule(extra + source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   const file = join(folder, `${basename(path, ".ts")}.mjs`);
   writeFileSync(file, outputText);
@@ -30,7 +31,7 @@ const strings = (value, path = "") => {
   return [];
 };
 
-// French words that never appear in English text; "Data", "Solutions" or "Services" are the same in both languages.
+// "LA" in capitals is the Legal Advisor. French words that never appear in English text; "Data", "Solutions" or "Services" are the same in both languages.
 const FRENCH = /[éèêëàâçùûôîïœ«»]|(?<![\w/#-])(?:le|la|les|des|du|une|et|ou|pour|par|sur|dans|avec|vos|votre|nos|notre|est|sont|qui|aux|vous|nous|levier|leviers|numériques?|entreprise|entreprises|secteur|secteurs|données|métier)(?![\w-])/i;
 const problems = [];
 function compare(name, fr, en) {
@@ -38,12 +39,12 @@ function compare(name, fr, en) {
   for (const [path, text] of strings(en)) {
     if (/\.(href|id|icon|heroImage|tone|openGraphLocale)|heroImages|sources|keywords/.test(path)) continue;
     if (!text.trim()) problems.push(`${name}.en${path}: empty text`);
-    else if (FRENCH.test(text.replace(/\/[a-z-]+/g, ""))) problems.push(`${name}.en${path}: French text « ${text.slice(0, 80)} »`);
+    else if (FRENCH.test(text.replace(/\/[a-z-]+|\bLA\b/g, ""))) problems.push(`${name}.en${path}: French text « ${text.slice(0, 80)} »`);
   }
 }
 
 const catalogues = readdirSync("lib/public-i18n").filter((file) => file.endsWith(".ts"));
-assert.ok(catalogues.length >= 8);
+assert.ok(catalogues.length >= 10);
 for (const file of catalogues) {
   const wording = Object.values(await load(`lib/public-i18n/${file}`)).find((value) => value?.fr && value?.en);
   assert.ok(wording, `${file}: French and English versions expected.`);
@@ -55,10 +56,17 @@ globalThis.__dtsc = (await load("lib/dtsc.ts")).dtsc;
 const stubs = `const { __dtsc: dtsc } = globalThis; ${icons.map((name) => `const ${name} = "${name}";`).join(" ")}\n`;
 const french = await load("lib/public-site.ts", stubs);
 globalThis.__publicSite = french;
-const english = await load("lib/public-site-en.ts", "const { publicLongPages, serviceCards, solutionsCards } = globalThis.__publicSite;\n");
-for (const key of ["services", "solutions"]) compare(`public-site ${key}`, french.publicLongPages[key], english.getServicePage(key, "en"));
-for (const key of ["services", "solutions"]) for (const image of english.getServicePage(key, "en").heroImages) assert.doesNotMatch(image, /^\/hero-images\//, `${key}: this visual contains French text.`);
-assert.equal(english.getServicePage("services", "fr"), french.publicLongPages.services);
+const english = await load("lib/public-site-en.ts", `const { __dtsc: dtsc } = globalThis; const { publicLongPages, serviceCards, solutionsCards } = globalThis.__publicSite;\n${withoutImports("lib/public-site-wording.ts")}${withoutImports("lib/public-site-company-en.ts")}`);
+const longPages = Object.keys(french.publicLongPages);
+assert.equal(longPages.length, 5);
+for (const key of longPages) compare(`public-site ${key}`, french.publicLongPages[key], english.getPublicLongPage(key, "en"));
+
+globalThis.__publicContent = await load("lib/public-content.ts");
+const infoPages = await load("lib/public-content-en.ts", "const { publicPages } = globalThis.__publicContent;\n");
+assert.deepEqual(Object.keys(globalThis.__publicContent.publicPages).sort(), ["ai", "bi", "data"]);
+for (const key of ["ai", "bi", "data"]) compare(`public-content ${key}`, globalThis.__publicContent.publicPages[key], infoPages.getPublicPage(key, "en"));
+for (const key of longPages) for (const image of english.getPublicLongPage(key, "en").heroImages) assert.doesNotMatch(image, /^\/hero-images\//, `${key}: this visual contains French text.`);
+assert.equal(english.getPublicLongPage("services", "fr"), french.publicLongPages.services);
 assert.deepEqual(problems, []);
 
 // Links from the homepage to a section of the Services page must land on that section.
@@ -69,16 +77,17 @@ assert.match(read("components/public/corporate-page.tsx"), /id=\{item\.id\}/);
 assert.match(read("components/public/public-shell.tsx"), /<PublicSectionTarget \/>/, "Without it, links to a section stay at the top of the page.");
 
 // Visible wording stays in the catalogues, never in the pages or components.
-const translated = ["app/page.tsx", "app/services/page.tsx", "app/solutions/page.tsx", "app/tarifs/page.tsx", ...["corporate-page", "contact-newsletter-section", "dtsc-agent-widget", "hero-image-carousel", "public-language-notice"].map((name) => `components/public/${name}.tsx`)];
+const pages = ["app/page.tsx", ...["services", "solutions", "tarifs", "secteurs", "projets", "a-propos", "contact", "bi-kpi", "ia-entreprise", "data-afrique"].map((name) => `app/${name}/page.tsx`)];
+const translated = [...pages, ...["corporate-page", "info-page", "contact-newsletter-section", "dtsc-agent-widget", "hero-image-carousel", "public-language-notice"].map((name) => `components/public/${name}.tsx`)];
 for (const file of translated) {
   const code = read(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(code, /[éèêàçùôî]|=== "en" \? "|>\s*[A-Z][a-z]+ [a-z]+[^<{}]*</, `${file}: visible text must come from lib/public-i18n.`);
 }
-for (const file of translated.slice(0, 4)) assert.match(read(file), /generateMetadata\(\)[\s\S]*getPublicLocale\(\)/, `${file}: title and description must follow the language.`);
+for (const file of pages) assert.match(read(file), /generateMetadata\(\)[\s\S]*getPublicLocale\(\)[\s\S]*export default async function[\s\S]*getPublicLocale\(\)/, `${file}: title and content must follow the language.`);
 
-// Every public page declares the language of its content; French-only pages say so to English readers.
+// Every public page declares the language of its content; the legal pages, still in French, say so to English readers.
 for (const file of ["app/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "components/public/corporate-page.tsx", "components/public/info-page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
-for (const file of ["app/contact/page.tsx", "components/public/corporate-page.tsx", "components/public/info-page.tsx"]) assert.match(read(file), /<PublicLanguageNotice contentLocale=/, file);
+assert.match(read("components/public/info-page.tsx"), /<PublicLanguageNotice contentLocale=\{contentLocale\}/, "The legal pages still only exist in French.");
 assert.match(read("components/public/public-shell.tsx"), /<header lang=\{locale\}[\s\S]*<footer lang=\{locale\}/);
 
 // Published offers: every seeded text has an English version, found by its exact French wording.
@@ -103,4 +112,4 @@ assert.match(route, /publicAssistantCopy\[locale\]\.replies/);
 assert.match(route, /locale === "en" \? ENGLISH_ASSISTANT_GUIDANCE/);
 assert.doesNotMatch(route, /reply: "/, "Fixed assistant answers must come from the catalogue.");
 assert.ok(read("app/sitemap.ts").includes('path: "/tarifs"'));
-console.log(`PASS public English content #1338 — ${catalogues.length} catalogues, Services, Solutions, offers and language of each page.`);
+console.log(`PASS public English content #1338 — ${catalogues.length} catalogues, ${longPages.length + 3} long pages, offers and language of each page.`);

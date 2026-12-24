@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/public/info-page";
-import { publicPages } from "@/lib/public-content";
+import { getPublicPage } from "@/lib/public-content-en";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
 
-export const metadata: Metadata = {
-  title: "Data en Afrique — structurer les données pour mieux décider",
-  description: "Comprendre pourquoi la data devient stratégique en Afrique et comment DTSC relie Data & BI, audit et indicateurs pour PME, santé, assurances et ONG.",
-  alternates: { canonical: "/data-afrique" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...publicPagesMetadata[locale].data, alternates: { canonical: "/data-afrique" } };
+}
 
-export default function DataAfriquePage() {
-  return <InfoPage {...publicPages.data} />;
+export default async function DataAfriquePage() {
+  const locale = await getPublicLocale();
+  return <InfoPage {...getPublicPage("data", locale)} contentLocale={locale} />;
 }

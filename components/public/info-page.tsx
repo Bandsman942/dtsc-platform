@@ -5,7 +5,10 @@ import { PublicLanguageNotice } from "@/components/public/public-language-notice
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { type PublicPageContent, sources } from "@/lib/public-content";
+import { infoFrameCopy } from "@/lib/public-i18n/info-frame";
+import type { PublicLocale } from "@/lib/public-locale";
 
+/** `contentLocale` is the language of the content; it stays French for the legal pages, which have no English version yet. */
 export function InfoPage({
   title,
   eyebrow,
@@ -19,13 +22,16 @@ export function InfoPage({
   faqs,
   relatedLinks,
   sourceList = sources,
+  contentLocale = "fr",
 }: PublicPageContent & {
+  contentLocale?: PublicLocale;
   sourceList?: Array<{ label: string; href: string }>;
 }) {
+  const copy = infoFrameCopy[contentLocale];
   return (
-    <main lang="fr" className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
+    <main lang={contentLocale} className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
-      <PublicLanguageNotice contentLocale="fr" />
+      <PublicLanguageNotice contentLocale={contentLocale} />
 
       <section className="relative isolate overflow-hidden border-b border-dtsc-border dtsc-public-band-light">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_14%_16%,rgba(0,194,255,0.18),transparent_31%),radial-gradient(circle_at_86%_14%,rgba(139,92,246,0.16),transparent_29%),radial-gradient(circle_at_72%_88%,rgba(236,72,153,0.1),transparent_25%)]" />
@@ -40,7 +46,7 @@ export function InfoPage({
             <p className="dtsc-premium-reveal-delay mt-5 max-w-3xl text-lg leading-8 text-dtsc-muted">{intro}</p>
             <p className="mt-5 max-w-3xl leading-8 text-dtsc-muted">{narrative}</p>
             <p className="mt-4 max-w-3xl rounded-2xl border border-dtsc-border bg-dtsc-surface/80 p-4 text-sm leading-7 text-dtsc-blue shadow-[0_14px_40px_rgba(0,43,91,.07)] backdrop-blur-xl">
-              DTSC Platform prolonge ce sujet côté produit : l’espace permet de centraliser les interactions, les contenus, les décisions et les routines opérationnelles qui découlent de l’accompagnement.
+              {copy.platformIntro}
             </p>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -54,7 +60,7 @@ export function InfoPage({
             </div>
           </div>
 
-          <InteractiveVisual title={title} imageAlt={imageAlt} heroImage={heroImage} heroImages={heroImages} />
+          <InteractiveVisual title={title} imageAlt={imageAlt} heroImage={heroImage} heroImages={heroImages} locale={contentLocale} />
         </div>
       </section>
 
@@ -62,11 +68,11 @@ export function InfoPage({
         <div className="mx-auto w-full max-w-[92rem] min-w-0 px-4 py-14 sm:px-6 lg:px-8">
           <div className="mb-8 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
             <div>
-              <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">Analyse DTSC</p>
-              <h2 className="mt-2 text-3xl font-black text-dtsc-ink">Comprendre le sujet, puis le transformer en usage.</h2>
+              <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{copy.analysis.label}</p>
+              <h2 className="mt-2 text-3xl font-black text-dtsc-ink">{copy.analysis.title}</h2>
             </div>
             <p className="leading-7 text-dtsc-muted">
-              Les contenus publics DTSC aident à comprendre les 7 leviers et leurs cas d’application. DTSC Platform représente le prolongement produit lorsque le sujet doit devenir un processus suivi, partagé et mesurable.
+              {copy.analysis.text}
             </p>
           </div>
 
@@ -80,7 +86,7 @@ export function InfoPage({
                       {index === 0 ? <Database className="h-6 w-6" /> : index === 1 ? <BarChart3 className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
                     </div>
                     <div>
-                      <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-200">Perspective {String(index + 1).padStart(2, "0")}</p>
+                      <p className="text-xs font-black uppercase tracking-[0.18em] text-cyan-200">{copy.perspective} {String(index + 1).padStart(2, "0")}</p>
                       <h3 className="mt-3 text-2xl font-black"><span className="dtsc-line-reveal">{section.heading}</span></h3>
                     </div>
                   </div>
@@ -89,8 +95,8 @@ export function InfoPage({
                 <div className="min-w-0 p-6 sm:p-7">
                   <p className="text-base leading-8 text-dtsc-muted">{section.text}</p>
                   <div className="mt-5 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-6 text-dtsc-muted">
-                    <p className="text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue">DTSC Platform comme produit</p>
-                    <p className="mt-2">Le sujet ne reste pas théorique : il peut être rattaché à un espace de collaboration, de suivi, de données, de support ou d’exécution selon la maturité et les priorités de l’organisation.</p>
+                    <p className="text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue">{copy.product.label}</p>
+                    <p className="mt-2">{copy.product.text}</p>
                   </div>
                   <div className="mt-6 grid gap-3 sm:grid-cols-2">
                     {section.bullets.map((bullet) => (
@@ -107,9 +113,9 @@ export function InfoPage({
           <div className="mt-10 rounded-[1.5rem] border border-dtsc-border bg-dtsc-surface p-6 shadow-[0_16px_50px_rgba(0,43,91,.08)]">
             <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)]">
               <div>
-                <p className="text-sm font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">Questions pratiques</p>
-                <h2 className="mt-2 text-3xl font-black text-dtsc-ink">Passer de la compréhension à l’action.</h2>
-                <p className="mt-4 leading-7 text-dtsc-muted">Les réponses relient le sujet au bon levier DTSC, au premier résultat à mesurer et au rôle éventuel de DTSC Platform.</p>
+                <p className="text-sm font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">{copy.questions.label}</p>
+                <h2 className="mt-2 text-3xl font-black text-dtsc-ink">{copy.questions.title}</h2>
+                <p className="mt-4 leading-7 text-dtsc-muted">{copy.questions.text}</p>
                 {relatedLinks && (
                   <div className="mt-6 flex flex-wrap gap-3">
                     {relatedLinks.map((link) => (
@@ -125,7 +131,7 @@ export function InfoPage({
           </div>
 
           <div className="mt-10 rounded-[1.5rem] border border-dtsc-border bg-dtsc-surface p-6 shadow-[0_12px_40px_rgba(0,43,91,.08)]">
-            <h2 className="font-black text-dtsc-ink">Sources vérifiables</h2>
+            <h2 className="font-black text-dtsc-ink">{copy.sources}</h2>
             <div className="mt-4 grid gap-2">
               {sourceList.map((source) => (
                 <Link key={source.href} href={source.href} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-2 text-sm font-black text-dtsc-blue underline underline-offset-4 hover:text-cyan-700 dark:hover:text-cyan-300">
@@ -147,23 +153,22 @@ function InteractiveVisual({
   imageAlt,
   heroImage,
   heroImages,
+  locale,
 }: {
   title: string;
   imageAlt: string;
   heroImage?: string;
   heroImages?: string[];
+  locale: PublicLocale;
 }) {
+  const { steps } = infoFrameCopy[locale];
   return (
     <div className="dtsc-premium-reveal-delay group relative min-w-0 max-w-full overflow-hidden rounded-[2rem]">
       <div className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-cyan-300/30 via-blue-500/15 to-violet-400/20 blur-3xl transition duration-700 group-hover:scale-105" />
       <div className="relative overflow-hidden rounded-[1.75rem] border border-dtsc-border bg-dtsc-surface shadow-[0_28px_90px_rgba(0,23,54,.18)]">
-        <HeroImageCarousel images={heroImages || [heroImage || "/dtsc-logo.png"]} label={imageAlt || title} eyebrow="DTSC Insight" priority className="h-72" />
+        <HeroImageCarousel images={heroImages || [heroImage || "/dtsc-logo.png"]} label={imageAlt || title} eyebrow="DTSC Insight" priority locale={locale} className="h-72" />
         <div className="grid min-w-0 gap-3 p-5 sm:grid-cols-3">
-          {[
-            ["Diagnostic", "Comprendre les données, les utilisateurs et les contraintes."],
-            ["Architecture", "Définir le modèle, les responsabilités et le premier livrable."],
-            ["Exécution", "Transformer le sujet en usage suivi dans DTSC Platform."],
-          ].map(([step, text], index) => (
+          {steps.map(({ title: step, text }, index) => (
             <div key={step} className="relative min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-4 transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-soft">
               <span className={index === 0 ? "absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 to-blue-500" : index === 1 ? "absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 to-fuchsia-400" : "absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-cyan-400"} />
               <Layers3 className="h-5 w-5 text-cyan-500" />

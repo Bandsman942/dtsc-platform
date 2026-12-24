@@ -1,10 +1,9 @@
-import { publicLongPages, serviceCards, solutionsCards, type PublicCard, type PublicDeepDive, type PublicLongPage } from "@/lib/public-site";
+import { publicCompanyPagesEn } from "@/lib/public-site-company-en";
+import { publicLongPages, serviceCards, solutionsCards, type PublicDeepDive, type PublicLongPage } from "@/lib/public-site";
+import { withWording } from "@/lib/public-site-wording";
 
 // English version of the Services and Solutions pages. Icons, anchors and links stay those of lib/public-site.ts;
 // qa-public-english-content refuses a missing item or a different link.
-const withWording = (cards: PublicCard[], wording: Array<[title: string, text: string]>): PublicCard[] =>
-  cards.map((card, index) => ({ ...card, title: wording[index][0], text: wording[index][1] }));
-
 const serviceDeepDivesEn: PublicDeepDive[] = [
   {
     id: "data-bi",
@@ -186,7 +185,10 @@ const solutionDeepDivesEn: PublicDeepDive[] = [
   },
 ];
 
-export const publicLongPagesEn: Record<"services" | "solutions", PublicLongPage> = {
+export type PublicLongPageKey = "services" | "solutions" | "secteurs" | "projets" | "about";
+
+export const publicLongPagesEn: Record<PublicLongPageKey, PublicLongPage> = {
+  ...publicCompanyPagesEn,
   services: {
     ...publicLongPages.services,
     eyebrow: "DTSC services",
@@ -316,6 +318,6 @@ export const publicLongPagesEn: Record<"services" | "solutions", PublicLongPage>
   },
 };
 
-export function getServicePage(key: "services" | "solutions", locale: "fr" | "en"): PublicLongPage {
+export function getPublicLongPage(key: PublicLongPageKey, locale: "fr" | "en"): PublicLongPage {
   return locale === "en" ? publicLongPagesEn[key] : publicLongPages[key];
 }

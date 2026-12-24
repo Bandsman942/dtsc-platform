@@ -7,16 +7,14 @@ import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { corporateFrameCopy } from "@/lib/public-i18n/corporate-frame";
 import type { PublicLocale } from "@/lib/public-locale";
 import type { PublicLongPage } from "@/lib/public-site";
-import { PublicLanguageNotice } from "@/components/public/public-language-notice";
 import { PublicSectionWatermark } from "@/components/public/public-section-watermark";
 
-/** `contentLocale` is the language of `page`; it stays French for the pages that have no English version yet. */
-export function CorporatePage({ page, contentLocale = "fr" }: { page: PublicLongPage; contentLocale?: PublicLocale }) {
+/** `contentLocale` is the language of `page`. */
+export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; contentLocale: PublicLocale }) {
   const copy = corporateFrameCopy[contentLocale];
   return (
     <main lang={contentLocale} className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
-      <PublicLanguageNotice contentLocale={contentLocale} />
 
       <section className="relative isolate overflow-hidden border-b border-dtsc-border bg-dtsc-surface text-dtsc-ink">
 

@@ -1,4 +1,4 @@
-# Langues du site public (#1338, #1333)
+# Langues du site public (#1338, #1343, #1333)
 
 Une page publique est entièrement dans une langue. Le choix vient de `getPublicLocale()` : préférence enregistrée, puis langue du navigateur.
 
@@ -6,9 +6,11 @@ Une page publique est entièrement dans une langue. Le choix vient de `getPublic
 
 | Contenu | Fichier |
 | --- | --- |
-| Accueil, Tarifs, cadre des longues pages, formulaires, assistant, titres | `lib/public-i18n/*.ts` |
-| Services et Solutions en français | `lib/public-site.ts` |
-| Services et Solutions en anglais | `lib/public-site-en.ts` |
+| Accueil, Tarifs, Contact, cadre des autres pages, formulaires, assistant, titres | `lib/public-i18n/*.ts` |
+| Services, Solutions, Secteurs, Projets, À propos en français | `lib/public-site.ts` |
+| Les mêmes en anglais | `lib/public-site-en.ts` et `lib/public-site-company-en.ts` |
+| BI, IA et Data | `lib/public-content.ts` et `lib/public-content-en.ts` |
+| Missions de l’équipe | `lib/dtsc.ts` (`mission`, `missionEn`) |
 | Nom et description des offres | Console, traduits par `lib/billing/offer-texts-en.ts` |
 
 - Le français et l'anglais ont les mêmes clés, le même nombre d'éléments et les mêmes liens.
@@ -22,7 +24,7 @@ Chaque section de Services et Solutions a un `id` identique dans les deux langue
 
 ## Page sans version anglaise
 
-`<main lang="fr">` et `PublicLanguageNotice` : l'avis apparaît seulement pour un visiteur en anglais. Pages concernées : Secteurs, Projets, À propos, Contact, BI et KPI, IA en entreprise, Data en Afrique, pages légales. Suite dans #1333.
+`<main lang="fr">` et `PublicLanguageNotice` : l'avis apparaît seulement pour un visiteur en anglais. Seules les pages légales sont concernées. Leur version anglaise attend la relecture du propriétaire (#1333).
 
 ## Offres
 
@@ -34,11 +36,13 @@ La même adresse sert les deux langues. Des adresses `/en` avec `hreflang` reste
 
 ## Recette
 
-- [ ] Choisir EN, puis ouvrir Accueil, Services, Solutions et Tarifs : aucun texte français, titres d'onglet compris.
+- [ ] Choisir EN, puis ouvrir les onze pages commerciales depuis le menu : aucun texte français, titres d'onglet compris.
 - [ ] Tarifs en anglais : noms et descriptions des offres en anglais, « Free », « / month », « GB », milliers avec virgule.
 - [ ] Accueil en anglais : envoyer le formulaire de contact et poser une question à l'assistant.
 - [ ] Accueil : le lien « Audit & optimization » arrive sur la bonne section de Services.
-- [ ] Secteurs en anglais : l'avis annonce que la page est en français.
+- [ ] Contact en anglais : envoyer une demande, le message de confirmation est en anglais.
+- [ ] À propos en anglais : visuels sans texte français, missions de l’équipe en anglais.
+- [ ] Politique cookies en anglais : l'avis annonce que la page est en français.
 - [ ] Choisir FR : mêmes textes qu'avant, sans avis.
 - [ ] Téléphone et ordinateur, clair et sombre.
 

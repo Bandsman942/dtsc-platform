@@ -7,6 +7,13 @@ const pages = [
   { path: "/services", en: "7 digital services to improve business performance.", fr: "7 leviers numériques pour booster la performance des entreprises.", title: "DTSC services — 7 digital services to grow your business | DTSC" },
   { path: "/solutions", en: "Concrete examples attached to the 7 DTSC digital services.", fr: "Des exemples concrets rattachés aux 7 leviers numériques DTSC.", title: "DTSC solutions — AI, Data & BI and digital use cases | DTSC" },
   { path: "/tarifs", en: "Clear plans, with the same prices and limits everywhere.", fr: "Une offre lisible, avec les mêmes prix et limites partout.", title: "DTSC Platform pricing — personal and organization plans | DTSC" },
+  { path: "/secteurs", en: "The 7 DTSC services, adapted to each industry.", fr: "Les 7 leviers DTSC adaptés à chaque réalité métier.", title: "Industries — healthcare, insurance, SMEs, NGOs, education, finance and government | DTSC" },
+  { path: "/projets", en: "Applications of the 7 DTSC digital services.", fr: "Des cas d'application des 7 leviers numériques DTSC.", title: "DTSC projects — demonstrations and digital projects ready to scope | DTSC" },
+  { path: "/a-propos", en: "DTSC, a digital performance firm based in Kinshasa.", fr: "DTSC, un cabinet de performance numérique basé à Kinshasa.", title: "About DTSC — measurable digital performance from Kinshasa | DTSC" },
+  { path: "/contact", en: "Let’s turn your need into a measurable result.", fr: "Transformons votre besoin en résultat mesurable.", title: "Contact DTSC — turn a need into a measurable result | DTSC" },
+  { path: "/bi-kpi", en: "BI, KPIs and reporting", fr: "BI, KPI et reporting", title: "BI, KPIs and reporting — useful dashboards with DTSC | DTSC" },
+  { path: "/ia-entreprise", en: "AI for business", fr: "IA en entreprise", title: "AI for business — useful, careful and measurable use cases | DTSC" },
+  { path: "/data-afrique", en: "Data in Africa", fr: "Data en Afrique", title: "Data in Africa — structure your data to decide better | DTSC" },
 ];
 const FRENCH = /[éèêàçùôî]|\b(?:le|la|les|des|du|une|et|ou|pour|avec|vos|votre|nos|notre|est|sont|leviers?|données|mois)\b/i;
 
@@ -18,7 +25,7 @@ const contentTexts = (page) => page.evaluate(() => {
   const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) if (own(walker.currentNode.parentElement) && !walker.currentNode.parentElement.closest("script,style")) texts.push(walker.currentNode.textContent.trim());
   for (const node of main.querySelectorAll("[aria-label],[placeholder],[alt]")) if (own(node)) texts.push(node.getAttribute("aria-label") || "", node.getAttribute("placeholder") || "", node.getAttribute("alt") || "");
-  return texts.filter(Boolean);
+  return texts.map((text) => text.replace(/\bLA\b/, "")).filter(Boolean);
 });
 const noOverflow = (page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
@@ -81,14 +88,16 @@ test.describe("English visitor", () => {
 
   test("forms and assistant answer in English", async ({ page }) => {
     await page.route("**/api/public/contact", (route) => route.fulfill({ status: 503, json: {} }));
-    await page.goto(base + "/", { waitUntil: "load" });
-    await page.getByPlaceholder("Full name").first().fill("Test Visitor");
-    await page.getByPlaceholder("Work email").first().fill("visitor@example.test");
-    await page.getByPlaceholder("Subject").fill("Question");
-    await page.getByPlaceholder(/^Describe your context/).fill("A test message.");
-    await page.getByRole("button", { name: "Send to DTSC" }).click();
-    await expect(page.getByRole("dialog", { name: "Contact DTSC" })).toContainText(/could not be sent right now.*@/);
-    await page.keyboard.press("Escape");
+    for (const [path, message] of [["/contact", "A test message from the contact page."], ["/", "A test message."]]) {
+      await page.goto(base + path, { waitUntil: "load" });
+      await page.getByPlaceholder("Full name").first().fill("Test Visitor");
+      await page.getByPlaceholder("Work email").first().fill("visitor@example.test");
+      await page.getByPlaceholder("Subject").fill("Question");
+      await page.getByPlaceholder(/^Describe your context/).fill(message);
+      await page.getByRole("button", { name: "Send to DTSC" }).click();
+      await expect(page.getByRole("dialog", { name: "Contact DTSC" })).toContainText(/could not be sent right now.*@/);
+      await page.keyboard.press("Escape");
+    }
 
     await page.getByRole("button", { name: "Open the DTSC AI assistant" }).click();
     const assistant = page.getByRole("region", { name: "DTSC AI assistant" });
@@ -99,7 +108,7 @@ test.describe("English visitor", () => {
   });
 
   test("a page without an English version says so and declares French", async ({ page }) => {
-    for (const path of ["/secteurs", "/bi-kpi", "/contact", "/politique-cookies"]) {
+    for (const path of ["/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"]) {
       await page.goto(base + path, { waitUntil: "load" });
       const notice = page.getByText("This page is not available in English yet. The French version is shown below.");
       await expect(notice).toBeVisible();
@@ -114,14 +123,16 @@ test.describe("French visitor", () => {
   test.use({ locale: "fr-FR" });
 
   test("keeps the French pages, without any notice", async ({ page }) => {
+    test.setTimeout(120000);
     for (const entry of pages) {
       await page.goto(base + entry.path, { waitUntil: "load" });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(entry.fr);
       await expect(page.locator("main")).toHaveAttribute("lang", "fr");
     }
+    await page.goto(base + "/tarifs", { waitUntil: "load" });
     await expect(page.locator("main")).toContainText("Gratuit");
     await expect(page.locator("main")).toContainText(/15\s000 tokens\/jour/);
-    await page.goto(base + "/secteurs", { waitUntil: "load" });
+    await page.goto(base + "/politique-cookies", { waitUntil: "load" });
     await expect(page.getByText(/not available in English/)).toHaveCount(0);
   });
 });

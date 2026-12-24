@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { CorporatePage } from "@/components/public/corporate-page";
-import { publicLongPages } from "@/lib/public-site";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
+import { getPublicLongPage } from "@/lib/public-site-en";
 
-export const metadata: Metadata = {
-  title: "Projets DTSC — démonstrations et projets numériques prêts à cadrer",
-  description: "Projets types DTSC rattachés aux 7 leviers numériques: dashboard exécutif, chatbot IA, clinique digitalisée, reporting ONG, audit, formation et supports commerciaux.",
-  alternates: { canonical: "/projets" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...publicPagesMetadata[locale].projets, alternates: { canonical: "/projets" } };
+}
 
-export default function ProjetsPage() {
-  return <CorporatePage page={publicLongPages.projets} />;
+export default async function ProjetsPage() {
+  const locale = await getPublicLocale();
+  return <CorporatePage page={getPublicLongPage("projets", locale)} contentLocale={locale} />;
 }

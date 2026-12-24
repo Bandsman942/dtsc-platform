@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { CorporatePage } from "@/components/public/corporate-page";
-import { publicLongPages } from "@/lib/public-site";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
+import { getPublicLongPage } from "@/lib/public-site-en";
 
-export const metadata: Metadata = {
-  title: "Secteurs DTSC — santé, assurances, PME, ONG, éducation, finance et administration",
-  description: "Secteurs accompagnés par DTSC avec les 7 leviers numériques adaptés aux douleurs, solutions possibles, premiers projets et résultats attendus.",
-  alternates: { canonical: "/secteurs" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...publicPagesMetadata[locale].secteurs, alternates: { canonical: "/secteurs" } };
+}
 
-export default function SecteursPage() {
-  return <CorporatePage page={publicLongPages.secteurs} />;
+export default async function SecteursPage() {
+  const locale = await getPublicLocale();
+  return <CorporatePage page={getPublicLongPage("secteurs", locale)} contentLocale={locale} />;
 }
