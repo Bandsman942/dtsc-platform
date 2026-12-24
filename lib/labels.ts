@@ -3,6 +3,11 @@ export const roleLabels = {
   MANAGER: "Manager",
   CLIENT: "Client",
   SUPPORT: "Support",
+  OWNER: "Propriétaire",
+  ADMIN_ENTREPRISE: "Administrateur entreprise",
+  ADMIN_ENTERPRISE: "Administrateur entreprise",
+  MEMBER: "Collaborateur",
+  GUEST: "Invité",
 } as const;
 
 export const statusLabels = {

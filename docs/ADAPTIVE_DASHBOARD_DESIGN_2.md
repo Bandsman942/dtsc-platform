@@ -2,6 +2,10 @@
 
 Le tableau de bord ouvre l'espace actif et affiche les indicateurs, actions et applications disponibles. Le compte personnel conserve ses invitations, consentements, notifications, abonnement et support. L'agenda combine les événements de calendrier possédés ou acceptés et les réunions ERP où l'utilisateur est organisateur ou participant. La collaboration présente les conversations récentes de l'espace actif, avec les messages et mentions non lus par conversation.
 
+## Présentation (#1363)
+
+L’écran suit cet ordre par défaut : actions attendues, indicateurs, applications, agenda et collaboration, compte et abonnement. L’ordre enregistré par chaque personne prime. Les actions montrent cinq lignes, les indicateurs et les applications six, puis la liste complète à la demande. Les filtres sont rattachés aux indicateurs. Une mesure listée dans `dashboardMetricAttention` prend sa couleur d’état dès qu’elle dépasse zéro. L’heure d’actualisation est affichée une fois, pour la lecture la plus récente.
+
 ## Composition et permissions
 
 - La session identifie le compte. `resolveDashboardContext` recharge le membership actif pour tout espace d'organisation. Un rôle de plateforme ne donne aucun droit supplémentaire dans une entreprise. Les compositions personnelles, communautaires et DTSC interne utilisent le registre des applications standard. Le contexte communautaire a ses propres préférences et met en premier ses conversations et ses contacts autorisés. Les activités internes exigent un dossier collaborateur et la console exige le rôle d'administration DTSC.
@@ -47,10 +51,10 @@ Une période est un intervalle semi-ouvert fondé sur les dates civiles de l'org
 
 ## Guide utilisateur
 
-1. Choisir une période ou saisir les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Pour les tâches, demandes et réunions, sélectionner un département disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
-2. Utiliser la flèche d'une carte pour consulter le détail dans son module. Dans les actions métier, choisir une catégorie pour parcourir ses pages et ouvrir chaque tâche, demande ou validation concernée, ainsi que les factures à émettre, paiements à confirmer et sessions de caisse à clôturer lorsque les droits le permettent.
+1. Dans Indicateurs, choisir une période, ou ouvrir **Filtres** pour les autres périodes et les dates. Pour les ventes au comptoir, sélectionner une boutique disponible. Pour les tâches, demandes et réunions, sélectionner un département disponible. Les cartes qui affichent la situation actuelle gardent leur périmètre.
+2. Toucher une carte pour consulter le détail dans son module. Dans les actions métier, choisir une catégorie pour parcourir ses pages et ouvrir chaque tâche, demande ou validation concernée, ainsi que les factures à émettre, paiements à confirmer et sessions de caisse à clôturer lorsque les droits le permettent.
 3. Chercher une application par son nom ou son groupe. L’étoile place le module dans les favoris. Les préférences suivent le compte et l’espace.
-4. Dans **Personnaliser**, déplacer une carte ou utiliser les flèches pour modifier son ordre au clavier et sur mobile. Masquer les cartes facultatives, choisir leur largeur ou restaurer les réglages. Sélectionner **Enregistrer** pour appliquer la disposition.
+4. Dans **Personnaliser**, en bas de page, déplacer une carte ou utiliser les flèches pour modifier son ordre au clavier et sur mobile. Masquer les cartes facultatives, choisir leur largeur ou restaurer les réglages. Sélectionner **Enregistrer** pour appliquer la disposition.
 
 ## Persistance et contrôle de concurrence
 

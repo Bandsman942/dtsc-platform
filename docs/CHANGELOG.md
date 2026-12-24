@@ -1,3 +1,12 @@
+## 2026-12-24 — v1.53.0 candidate — Tableau de bord au nouveau design (#1363)
+
+- Ce qui attend une action passe en premier : au moins trois lignes entières à l’ouverture sur téléphone, contre aucune avant. La page passe de 12 à 5 écrans de haut.
+- Les filtres rejoignent les indicateurs : trois périodes en un geste, le reste dans un panneau. Un choix appliqué s’affiche et se retire d’un geste.
+- Six indicateurs d’abord, les autres à la demande. Un retard, une rupture ou un lot expiré prend sa couleur d’alerte. Un montant ne se coupe plus dans sa devise.
+- Six applications, favoris en tête ; la recherche porte sur toutes. « Personnaliser » se trouve en bas de page.
+- Toute la ligne s’ouvre et porte le nom de l’élément. Les rôles s’affichent en français. L’alerte d’abonnement donne la date.
+- Correction : le bouton « Actualiser » de l’en-tête relit aussi les indicateurs. Les droits, les calculs et les préférences enregistrées ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.52.0 candidate — Notifications au nouveau design (#1359)
 
 - La liste passe en premier : sur téléphone, au moins trois notifications entières à l’ouverture, contre aucune avant. Recherche, filtres et dates tiennent sur une ligne ; le panneau Filtres garde les 27 choix.

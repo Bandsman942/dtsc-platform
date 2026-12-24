@@ -1,3 +1,13 @@
+## Tableau de bord au nouveau design · #1363
+
+- [ ] Sur téléphone, ouvrir l’application : le salut, puis au moins trois actions entières. Toucher une ligne n’importe où ouvre l’élément.
+- [ ] Indicateurs : « Cette semaine », puis Filtres avec une date et une comparaison ; retirer les puces. « Actualiser » en haut relit les cartes.
+- [ ] Un retard ou une rupture supérieure à zéro est en couleur d’alerte ; zéro reste neutre. Les montants restent lisibles.
+- [ ] « Afficher tous les indicateurs », ouvrir une carte, revenir : la liste est restée ouverte.
+- [ ] Applications : chercher, épingler, retrouver l’application en tête après rechargement.
+- [ ] Personnaliser, en bas de page : déplacer une section, masquer un indicateur, enregistrer, recharger, puis restaurer.
+- [ ] Espace personnel, entreprise avec abonnement bientôt échu, sombre, anglais et ordinateur.
+
 ## Notifications au nouveau design · #1359
 
 - [ ] Sur téléphone, ouvrir Notifications : au moins trois notifications entières, libellés en français, un point sur les non lues.

@@ -60,5 +60,5 @@ assert.equal(page.match(/<ModuleHeader/g).length, 1, "both views share one heade
 assert.match(list, /const \[selecting,setSelecting\]=useState\(false\)/);
 assert.match(list, /key:"clear",[^}]*destructive:true[^}]*onSelect:\(\)=>setClearOpen\(true\)/, "clearing still asks first");
 assert.match(list, /data-notification-selection[^>]*sticky top-\[var\(--dtsc-app-header-height,0px\)\]/);
-assert.match(sources["components/notifications/action-row.tsx"], /<Link[^>]*after:absolute after:inset-0[^>]*>\{title\}<\/Link>/, "the whole line opens the item, and the link bears its name");
+assert.match(read("components/workspace/link-row.tsx"), /<Link[^>]*after:absolute after:inset-0[^>]*>\{title\}<\/Link>/, "the whole line opens the item, and the link bears its name");
 console.log(`Notifications #1359: ${emitted.size} types labelled in 2 languages, ${notificationFilterIds.length} filters, main action reserved.`);

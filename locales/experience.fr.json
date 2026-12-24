@@ -8,7 +8,7 @@
     "refreshing": "Actualisation…"
   },
   "dashboard": {
-    "welcome": "Bienvenue, {name}",
+    "welcome": "Bonjour, {name}",
     "title": "Votre espace personnel DTSC",
     "description": "Comprenez votre espace actif, traitez les actions qui vous attendent et accédez aux services réellement disponibles pour votre compte.",
     "newChat": "Nouveau chat",

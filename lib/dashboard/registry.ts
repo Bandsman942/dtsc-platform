@@ -222,3 +222,14 @@ export type DashboardMetrics = {
     daily?: Array<{ day: string; value: number }>;
   }>;
 };
+
+/** Metrics that call for attention as soon as they exceed zero. Every other figure keeps the text colour. */
+export const dashboardMetricAttention: Readonly<Record<string, "danger" | "warning">> = {
+  blockedFinancialCloses: "danger", blockedTasks: "danger", blockedWorkflowRuns: "danger", criticalPharmacyIncidents: "danger",
+  deliverablesOverdue: "danger", emptyStockPositions: "danger", expiredBatches: "danger", failedWorkflowRuns: "danger",
+  lateAlterations: "danger", latePayables: "danger", lateReceivables: "danger", overdueHealthCorrectiveActions: "danger",
+  overdueProjects: "danger", overdueTasks: "danger", pharmacyLateDeliveries: "danger", pharmacyOutOfStock: "danger", shortagesInProduction: "danger",
+  businessContractsEnding: "warning", contractsEndingInPeriod: "warning", itemsAtStockMinimum: "warning", myApprovals: "warning",
+  openAssetIncidents: "warning", openHealthIncidents: "warning", openPharmacyIncidents: "warning", pendingPayments: "warning",
+  pharmacistReviews: "warning", pharmacyLowStock: "warning", prescriptionsToReview: "warning", soonExpiredBatches: "warning",
+};

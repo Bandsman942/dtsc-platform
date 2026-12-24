@@ -1,16 +1,15 @@
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { Bell, Bot, Building2, CalendarDays, CreditCard, Headphones, Settings, UserRound, Users } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { ChevronDown, Sparkles } from "lucide-react";
 import { AdaptiveDashboard } from "@/components/dashboard/adaptive-dashboard";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
-import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
+import { LinkRow } from "@/components/workspace/link-row";
 import { ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { getPersonalWorkspaceSummary, type PersonalWorkspaceSummary } from "@/lib/account/personal-workspace";
 import { getSession, requireUser } from "@/lib/auth";
 import { calendarOwnedOrAcceptedWhere } from "@/lib/calendar-participation";
@@ -20,9 +19,7 @@ import { getDashboardComposition, resolveDashboardContext } from "@/lib/dashboar
 import { getDashboardCopy } from "@/lib/dashboard/i18n";
 import { getDashboardPreferences } from "@/lib/dashboard/preferences";
 import { dashboardDefaultsForScope, reconcileDashboardPreferences } from "@/lib/dashboard/registry";
-import { getSupportUrl } from "@/lib/domains";
-import { getBusinessSubtypeForSector } from "@/lib/enterprise/business-subtype-registry";
-import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
+import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { fillExperienceTemplate, getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { canAccessInternalCalendar, canUseInternalCalendarFeature, getCalendarContext } from "@/lib/internal-calendar";
@@ -33,9 +30,10 @@ import type { SessionPayload } from "@/lib/session";
 
 type DashboardUser = Awaited<ReturnType<typeof requireUser>>;
 
-function usageLabel(used: number, limit: number | null) {
-  return limit === null ? String(used) : `${used}/${limit}`;
-}
+const flat = "border-0 bg-transparent p-0 sm:p-0";
+const list = "divide-y divide-dtsc-border border-y border-dtsc-border";
+/** Actions shown before "Show all". */
+const actionPreview = 5;
 
 function safeTimezone(timezone: string) {
   try {
@@ -46,6 +44,47 @@ function safeTimezone(timezone: string) {
   }
 }
 
+/** "Aujourd’hui, 11:50" for the current day, the full date otherwise. */
+function momentFormatter(locale: string, timezone: string, now: Date) {
+  const intl = getIntlLocale(locale);
+  const today = formatEnterpriseBusinessDate(now, timezone);
+  const copy = getDashboardCopy(locale);
+  return (value: Date, dateOnly = false) => {
+    if (formatEnterpriseBusinessDate(value, timezone) !== today) return value.toLocaleString(intl, { timeZone: timezone, dateStyle: "medium", ...(dateOnly ? {} : { timeStyle: "short" }) });
+    return dateOnly ? copy.today : fillExperienceTemplate(copy.todayAt, { time: value.toLocaleTimeString(intl, { timeZone: timezone, hour: "2-digit", minute: "2-digit" }) });
+  };
+}
+
+function Group({ title, href, linkLabel, children }: { title?: string; href?: string; linkLabel?: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      {title ? <div className="flex min-h-11 min-w-0 items-center justify-between gap-2">
+        <h3 className="min-w-0 break-words text-body font-semibold text-dtsc-ink">{title}</h3>
+        {href && linkLabel ? <Link href={href} aria-label={`${linkLabel} : ${title}`} className="inline-flex min-h-11 shrink-0 items-center rounded-control px-2 text-sm font-medium text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{linkLabel}</Link> : null}
+      </div> : null}
+      {children}
+    </div>
+  );
+}
+
+function Quiet({ children }: { children: ReactNode }) {
+  return <p role="status" className="px-2 pb-2 text-meta text-dtsc-muted">{children}</p>;
+}
+
+function UsageMeter({ label, used, limit, locale }: { label: string; used: number; limit: number | null; locale: string }) {
+  const number = new Intl.NumberFormat(getIntlLocale(locale));
+  const share = limit ? Math.min(1, used / limit) : 0;
+  return (
+    <li className="min-w-0 px-2 py-2.5">
+      <div className="flex min-w-0 items-baseline justify-between gap-3">
+        <span className="min-w-0 break-words text-body text-dtsc-ink">{label}</span>
+        <span className="shrink-0 text-meta tabular-nums text-dtsc-muted">{limit === null ? number.format(used) : fillExperienceTemplate(getDashboardCopy(locale).usageOf, { used: number.format(used), limit: number.format(limit) })}</span>
+      </div>
+      {limit ? <span aria-hidden="true" className="mt-1.5 block h-1 rounded-full bg-dtsc-selected"><span className={"block h-full rounded-full " + (share >= 0.9 ? "bg-dtsc-warning" : "bg-dtsc-accent")} style={{ width: `${share * 100}%` }} /></span> : null}
+    </li>
+  );
+}
+
 function AccountSections({ workspace, locale, timezone }: { workspace: PersonalWorkspaceSummary; locale: string; timezone: string }) {
   const copy = getExperienceCopy(locale).dashboard;
   const dashboard = getDashboardCopy(locale);
@@ -53,40 +92,28 @@ function AccountSections({ workspace, locale, timezone }: { workspace: PersonalW
   const organizationSubscription = plan.source === "ORGANIZATION";
   const billingHref = organizationSubscription ? "/billing#renouvellement-entreprise" : "/billing";
   const expiration = plan.periodEnd ? new Date(plan.periodEnd) : null;
-  const date = expiration?.toLocaleDateString(getIntlLocale(locale), { timeZone: timezone });
-
-  const links = [
-    ["/profile", copy.profile, UserRound],
-    [billingHref, copy.subscription, CreditCard],
-    ["/company", copy.company, Building2],
-    ["/notifications", copy.notifications, Bell],
-    [getSupportUrl("/support"), copy.support, Headphones],
-    ["/settings", copy.settings, Settings],
-  ] as const;
+  const date = expiration?.toLocaleDateString(getIntlLocale(locale), { timeZone: timezone, dateStyle: "medium" });
 
   return (
-    <ModuleSection presentation="inline" title={dashboard.account}>
-      <div data-responsive-actions className="mb-4 flex min-w-0 flex-wrap gap-2">
-        {links.map(([href, label, Icon]) => <Button key={href} asChild variant="outline" className="min-h-11 whitespace-normal"><Link href={href}><Icon aria-hidden="true" className="size-4 shrink-0" />{label}</Link></Button>)}
-      </div>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-        <BusinessList ariaLabel={copy.subscriptionUsage}>
-          <BusinessListItem title={copy.subscriptionUsage} description={plan.planLabel} status={<StatusBadge tone={plan.active ? "success" : "warning"}>{formatEnumLabelForLocale(plan.status, locale)}</StatusBadge>} />
-          <BusinessListItem title={copy.messagesToday} status={<StatusBadge>{usageLabel(plan.usedMessagesToday, plan.messageLimit)}</StatusBadge>} />
-          <BusinessListItem title={copy.tokensToday} status={<StatusBadge>{usageLabel(plan.usedTokensToday, plan.tokenLimit)}</StatusBadge>} />
-          <BusinessListItem title={copy.documents} status={<StatusBadge>{usageLabel(plan.usedDocuments, plan.documentLimit)}</StatusBadge>} />
-          <BusinessListItem title={copy.period} description={date ? fillExperienceTemplate(copy.dueDate, { date }) : copy.noDueDate} />
-        </BusinessList>
-        <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{copy.organizationsAndRelationships}</h3>
-          {workspace.organizations.length ? <BusinessList ariaLabel={copy.organizationsAndRelationships}>
-            {workspace.organizations.map((entry) => <BusinessListItem key={entry.id} title={entry.name} actions={<Link className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue" href={`/company?org=${encodeURIComponent(entry.id)}`}>{copy.company}</Link>} description={formatEnumLabelForLocale(entry.role, locale)} status={<StatusBadge tone={entry.active ? "success" : "neutral"}>{entry.active ? copy.activeContext : copy.accessible}</StatusBadge>} />)}
-          </BusinessList> : <EmptyState compact title={copy.noOrganization} />}
-          <div data-responsive-actions className="mt-3 flex flex-wrap gap-2">
-            <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/enterprise-invitations">{copy.companyInvitations}</Link></Button>
-            <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/enterprise-links">{copy.companyRelationships}</Link></Button>
+    <ModuleSection presentation="inline" title={dashboard.account} className={flat}>
+      <div className="grid min-w-0 gap-x-6 gap-y-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+        <Group title={copy.subscriptionUsage}>
+          <div className={list}>
+            <LinkRow href={billingHref} title={plan.planLabel} meta={date ? fillExperienceTemplate(copy.dueDate, { date }) : copy.noDueDate} badges={<StatusBadge tone={plan.active ? "success" : "warning"}>{formatEnumLabelForLocale(plan.status, locale)}</StatusBadge>} />
+            <ul className="divide-y divide-dtsc-border">
+              <UsageMeter label={copy.messagesToday} used={plan.usedMessagesToday} limit={plan.messageLimit} locale={locale} />
+              <UsageMeter label={copy.tokensToday} used={plan.usedTokensToday} limit={plan.tokenLimit} locale={locale} />
+              <UsageMeter label={copy.documents} used={plan.usedDocuments} limit={plan.documentLimit} locale={locale} />
+            </ul>
           </div>
-        </div>
+        </Group>
+        <Group title={copy.organizationsAndRelationships}>
+          <div className={list}>
+            {workspace.organizations.map((entry) => <LinkRow key={entry.id} href={`/company?org=${encodeURIComponent(entry.id)}`} title={entry.name} meta={formatEnumLabelForLocale(entry.role, locale)} badges={entry.active ? <StatusBadge tone="success">{copy.activeContext}</StatusBadge> : null} />)}
+            <LinkRow href="/enterprise-invitations" title={copy.companyInvitations} meta={workspace.organizations.length ? undefined : copy.noOrganization} />
+            <LinkRow href="/enterprise-links" title={copy.companyRelationships} />
+          </div>
+        </Group>
       </div>
     </ModuleSection>
   );
@@ -106,60 +133,65 @@ async function ActionSections({ workspace, session, locale, modules, organizatio
     meeting: dashboard.actionMeetings, invoice: dashboard.invoice, payment: dashboard.payment, cash: dashboard.cashToClose,
     expiry: dashboard.expiryActions,
   };
+  const kindLabels = {
+    task: dashboard.kindTask, request: dashboard.kindRequest, approval: dashboard.kindApproval, meeting: dashboard.kindMeeting,
+    invoice: dashboard.kindInvoice, payment: dashboard.kindPayment, cash: dashboard.kindCash, expiry: dashboard.kindExpiry,
+  };
   const actionHref = (kind?: DashboardActionKind, page = 1) => {
     if (!kind) return "/dashboard#dashboard-actions";
     return `/dashboard?${new URLSearchParams({ action: kind, actionPage: String(page) })}#dashboard-actions`;
   };
   const related = new Set(business?.items.map((action) => action.href));
   const personal = workspace.actions.filter((action) => !related.has(action.href));
-  const date = (iso: string, dateOnly: boolean) => new Date(iso).toLocaleString(getIntlLocale(locale), {
-    timeZone: timezone, dateStyle: "medium", ...(dateOnly ? {} : { timeStyle: "short" }),
-  });
+  const moment = momentFormatter(locale, timezone, now);
   const today = formatEnterpriseBusinessDate(now, timezone);
+  const rows = business?.items.map((item) => {
+    const dueDate = item.dueAt ? new Date(item.dueAt) : null;
+    const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
+    const expiry = item.kind === "expiry";
+    const overdue = item.kind !== "meeting" && dueDate && dueDate < now && (!expiry || !dueToday);
+    return <LinkRow key={item.href} data-action-kind={item.kind} href={item.href}
+      title={item.title || (item.targetEntityType ? enterpriseApprovalTargetLabel(item.targetEntityType, locale) : kindLabels[item.kind])}
+      meta={<>{kindLabels[item.kind]}{dueDate ? <> · {moment(dueDate, expiry)}</> : null}</>}
+      badges={<>
+        {item.inProgress ? <StatusBadge tone="info">{dashboard.meetingInProgress}</StatusBadge> : overdue ? <StatusBadge tone="danger">{dashboard.overdue}</StatusBadge> : null}
+        {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
+        {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
+      </>} />;
+  }) ?? [];
+  // A chosen kind shows its whole page. The overview starts with the first lines.
+  const preview = business?.selectedKind || rows.length <= actionPreview + 1 ? rows.length : actionPreview;
+  const nothing = business !== undefined && !rows.length && !business?.selectedKind && !personal.length;
   return (
-    <ModuleSection id="dashboard-actions" presentation="inline" title={copy.expectedActions}>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-        {business ? <div className="min-w-0">
-          <h3 className="mb-2 font-semibold text-dtsc-ink">{dashboard.businessActions} <StatusBadge>{business.total}</StatusBadge></h3>
-          {business.kinds.length ? <nav data-responsive-actions aria-label={dashboard.businessActions} className="mb-3 flex min-w-0 flex-wrap gap-2">
-            <Button asChild variant={business.selectedKind ? "outline" : "secondary"} className="min-h-11 whitespace-normal">
-              <Link href={actionHref()} prefetch={false} aria-current={business.selectedKind ? undefined : "page"}>{dashboard.actionOverview}</Link>
-            </Button>
-            {business.kinds.map((kind) => <Button key={kind} asChild variant={business.selectedKind === kind ? "secondary" : "outline"} className="min-h-11 whitespace-normal">
-              <Link href={actionHref(kind)} prefetch={false} aria-current={business.selectedKind === kind ? "page" : undefined}>{actionLabels[kind]}</Link>
-            </Button>)}
-          </nav> : null}
-          {business.items.length ? <BusinessList ariaLabel={dashboard.businessActions}>
-            {business.items.map((item) => {
-              const dueDate = item.dueAt ? new Date(item.dueAt) : null;
-              const dueToday = dueDate && formatEnterpriseBusinessDate(dueDate, timezone) === today;
-              const expiry = item.kind === "expiry";
-              const overdue = item.kind !== "meeting" && dueDate && dueDate < now && (!expiry || !dueToday);
-              return <BusinessListItem key={item.href} title={item.title || actionLabels[item.kind]} meta={item.dueAt ? date(item.dueAt, expiry) : undefined}
-                status={<div className="flex min-w-0 flex-wrap gap-1">
-                  {item.priority === "CRITICAL" ? <StatusBadge tone="danger">{dashboard.urgentAction}</StatusBadge> : null}
-                  {item.priority === "HIGH" ? <StatusBadge tone="warning">{dashboard.importantAction}</StatusBadge> : null}
-                  {item.kind === "invoice" || item.kind === "payment" || item.kind === "cash" || expiry ? <StatusBadge tone="info">{actionLabels[item.kind]}</StatusBadge> : null}
-                  <StatusBadge tone={overdue ? "danger" : dueToday ? "info" : "neutral"}>{item.inProgress ? dashboard.meetingInProgress : overdue ? dashboard.overdue : dueToday ? dashboard.today : dueDate ? dashboard.upcoming : dashboard.pending}</StatusBadge>
-                </div>}
-                actions={<Button asChild variant="ghost" className="min-h-11"><Link href={item.href}>{item.kind === "meeting" || expiry ? copy.open : copy.process}</Link></Button>} />;
-            })}
-          </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
-          {business.selectedKind && (business.page > 1 || business.pageCount > 1) ? <nav data-responsive-actions aria-label={dashboard.actionPagination} className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
-            {business.page > 1 ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(business.selectedKind, Math.min(business.page - 1, business.pageCount))} prefetch={false}>{dashboard.actionPreviousPage}</Link></Button> : null}
-            {business.page <= business.pageCount ? <span className="text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.actionPage, { page: business.page, total: business.pageCount })}</span> : null}
-            {business.page < business.pageCount ? <Button asChild variant="outline" className="min-h-11"><Link href={actionHref(business.selectedKind, business.page + 1)} prefetch={false}>{dashboard.actionNextPage}</Link></Button> : null}
+    <ModuleSection id="dashboard-actions" presentation="inline" title={copy.expectedActions} className={flat} count={business?.total ? <StatusBadge>{business.total + personal.length}</StatusBadge> : undefined}>
+      {business === undefined ? <Quiet>{dashboard.dashboardActionError}</Quiet> : null}
+      {nothing ? <EmptyState compact title={copy.noPriorityAction} /> : null}
+      <div className={"grid min-w-0 gap-x-6 gap-y-3 " + (business && personal.length ? "lg:grid-cols-[repeat(2,minmax(0,1fr))]" : "")}>
+        {business && !nothing ? <div className="min-w-0">
+          {business.kinds.length > 1 || business.selectedKind ? <FilterRail label={dashboard.businessActions} className="mb-1">
+            <FilterChip href={actionHref()} active={!business.selectedKind}>{dashboard.actionOverview}</FilterChip>
+            {business.kinds.map((kind) => <FilterChip key={kind} href={actionHref(kind)} active={business.selectedKind === kind}>{actionLabels[kind]}</FilterChip>)}
+          </FilterRail> : null}
+          {rows.length ? <div role="group" aria-label={dashboard.businessActions} className={list}>
+            {rows.slice(0, preview)}
+            {rows.length > preview ? <details className="group/more">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-2 text-sm font-medium text-dtsc-blue group-open/more:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">{fillExperienceTemplate(dashboard.allActions, { count: rows.length })}<ChevronDown aria-hidden="true" className="size-4" /></summary>
+              <div className="divide-y divide-dtsc-border">{rows.slice(preview)}</div>
+            </details> : null}
+          </div> : <Quiet>{copy.noPriorityAction}</Quiet>}
+          {business.selectedKind && (business.page > 1 || business.pageCount > 1) ? <nav aria-label={dashboard.actionPagination} className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+            {business.page > 1 ? <Button asChild variant="outline"><Link href={actionHref(business.selectedKind, Math.min(business.page - 1, business.pageCount))} prefetch={false}>{dashboard.actionPreviousPage}</Link></Button> : null}
+            {business.page <= business.pageCount ? <span className="text-meta text-dtsc-muted">{fillExperienceTemplate(dashboard.actionPage, { page: business.page, total: business.pageCount })}</span> : null}
+            {business.page < business.pageCount ? <Button asChild variant="outline"><Link href={actionHref(business.selectedKind, business.page + 1)} prefetch={false}>{dashboard.actionNextPage}</Link></Button> : null}
           </nav> : !business.selectedKind && business.total > business.items.length
-            ? <p className="mt-2 text-xs text-dtsc-muted">{fillExperienceTemplate(dashboard.businessActionCount, { shown: business.items.length, total: business.total })}</p> : null}
+            ? <p className="mt-2 px-2 text-meta text-dtsc-muted">{fillExperienceTemplate(dashboard.businessActionCount, { shown: business.items.length, total: business.total })}</p> : null}
         </div> : null}
-        {business === undefined ? <p role="status" className="text-sm text-dtsc-muted">{dashboard.dashboardActionError}</p> : null}
-        <div className="min-w-0">
-          <h3 className="mb-2 font-semibold text-dtsc-ink">{dashboard.personalActions}</h3>
-          {personal.length ? <BusinessList ariaLabel={dashboard.personalActions}>
-            {personal.map((action) => <BusinessListItem key={action.id} title={action.title} status={<StatusBadge tone={action.priority === "URGENT" ? "danger" : action.priority === "IMPORTANT" ? "warning" : "neutral"}>{formatEnumLabelForLocale(action.priority, locale)}</StatusBadge>}
-              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={action.href}>{copy.process}</Link></Button>} />)}
-          </BusinessList> : <EmptyState compact title={copy.noPriorityAction} />}
-        </div>
+        {personal.length ? <Group title={business === null ? undefined : dashboard.personalActions}>
+          <div className={list}>
+            {personal.map((action) => <LinkRow key={action.id} href={action.href} title={action.title}
+              badges={action.priority === "URGENT" || action.priority === "IMPORTANT" ? <StatusBadge tone={action.priority === "URGENT" ? "danger" : "warning"}>{formatEnumLabelForLocale(action.priority, locale)}</StatusBadge> : null} />)}
+          </div>
+        </Group> : null}
       </div>
     </ModuleSection>
   );
@@ -195,42 +227,27 @@ async function AgendaSections({ workspace, session, user, timezone, hasMeetings 
     ...(events ?? []).map((event) => ({ ...event, at: event.startDateTime, href: calendarNotificationTarget(event.id) })),
     ...(meetings ?? []).map((meeting) => ({ ...meeting, at: meeting.startAt })),
   ].sort((left, right) => left.at.getTime() - right.at.getTime()).slice(0, 5);
-  const date = (iso: Date) => iso.toLocaleString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+  const moment = momentFormatter(user.locale, timezone, now);
 
   return (
-    <ModuleSection presentation="inline" title={dashboard.agenda}>
-      <div data-responsive-actions className="mb-3 flex min-w-0 flex-wrap gap-2">
-        {allowed ? <Button asChild variant="outline" className="min-h-11"><Link href="/calendar"><CalendarDays aria-hidden="true" className="size-4" />{dashboard.calendar}</Link></Button> : null}
-        {conversations !== undefined ? <Button asChild variant="outline" className="min-h-11"><Link href="/collaborators"><Users aria-hidden="true" className="size-4" />{dashboard.collaboration}</Link></Button> : null}
-      </div>
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-        {allowed || hasMeetings ? <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{dashboard.upcomingEvents}</h3>
-          {upcoming.length ? <BusinessList ariaLabel={dashboard.upcomingEvents}>
-            {upcoming.map((event) => <BusinessListItem key={event.href} title={event.title} meta={date(event.at)}
-              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={event.href}>{copy.open}</Link></Button>} />)}
-          </BusinessList> : null}
-          {events === null || meetings === null ? <p role="status" className="text-sm text-dtsc-muted">{dashboard.unavailable}</p>
-            : !upcoming.length ? <EmptyState compact title={dashboard.noEvents} /> : null}
-        </div> : null}
-        {conversations !== undefined ? <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{dashboard.recentConversations}</h3>
-          {conversations?.length ? <BusinessList ariaLabel={dashboard.recentConversations}>
-            {conversations.map((group) => <BusinessListItem key={group.id} title={group.title} meta={date(group.activityAt)}
-              status={<div className="flex min-w-0 flex-wrap gap-1">
-                {group.unread ? <StatusBadge tone="info">{fillExperienceTemplate(dashboard.unreadMessages, { count: group.unread })}</StatusBadge> : null}
-                {group.mentions ? <StatusBadge tone="warning">{fillExperienceTemplate(dashboard.unreadMentions, { count: group.mentions })}</StatusBadge> : null}
-                {group.inCall ? <StatusBadge tone="success">{dashboard.activeCollaborationCall}</StatusBadge> : null}
-              </div>}
-              actions={<Button asChild variant="ghost" className="min-h-11"><Link href={group.href}>{copy.open}</Link></Button>} />)}
-          </BusinessList> : <EmptyState compact title={conversations ? dashboard.noRecentConversations : dashboard.unavailable} />}
-        </div> : null}
-        <div className="min-w-0">
-          <h3 className="mb-2 text-sm font-semibold text-dtsc-ink">{copy.recentActivity}</h3>
-          {workspace.recentActivity.length ? <BusinessList ariaLabel={copy.recentActivity}>
-            {workspace.recentActivity.slice(0, 6).map((event) => <BusinessListItem key={event.id} title={event.title} meta={date(new Date(event.occurredAt))} actions={<Button asChild variant="ghost" className="min-h-11"><Link href={event.href}>{copy.open}</Link></Button>} />)}
-          </BusinessList> : <EmptyState compact title={copy.noRecentActivity} />}
-        </div>
+    <ModuleSection presentation="inline" title={dashboard.agenda} className={flat}>
+      <div className="grid min-w-0 gap-x-6 gap-y-3 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+        {allowed || hasMeetings ? <Group title={dashboard.upcomingEvents} href={allowed ? "/calendar" : undefined} linkLabel={dashboard.seeAll}>
+          {upcoming.length ? <div className={list}>{upcoming.map((event) => <LinkRow key={event.href} href={event.href} title={event.title} meta={moment(event.at)} />)}</div> : null}
+          {events === null || meetings === null ? <Quiet>{dashboard.unavailable}</Quiet> : !upcoming.length ? <Quiet>{dashboard.noEvents}</Quiet> : null}
+        </Group> : null}
+        {conversations !== undefined ? <Group title={dashboard.recentConversations} href="/collaborators" linkLabel={dashboard.seeAll}>
+          {conversations?.length ? <div className={list}>
+            {conversations.map((group) => <LinkRow key={group.id} href={group.href} title={group.title} meta={moment(group.activityAt)} badges={<>
+              {group.inCall ? <StatusBadge tone="success">{dashboard.activeCollaborationCall}</StatusBadge> : null}
+              {group.mentions ? <StatusBadge tone="warning">{fillExperienceTemplate(dashboard.unreadMentions, { count: group.mentions })}</StatusBadge> : null}
+              {group.unread ? <StatusBadge tone="info">{fillExperienceTemplate(dashboard.unreadMessages, { count: group.unread })}</StatusBadge> : null}
+            </>} />)}
+          </div> : <Quiet>{conversations ? dashboard.noRecentConversations : dashboard.unavailable}</Quiet>}
+        </Group> : null}
+        {workspace.recentActivity.length ? <Group title={copy.recentActivity} href="/notifications" linkLabel={dashboard.seeAll}>
+          <div className={list}>{workspace.recentActivity.slice(0, 4).map((event) => <LinkRow key={event.id} href={event.href} title={event.title} meta={moment(new Date(event.occurredAt))} />)}</div>
+        </Group> : null}
       </div>
     </ModuleSection>
   );
@@ -251,22 +268,16 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const dashboard = getDashboardCopy(user.locale);
   const organization = context.membership?.organization;
   const timezone = safeTimezone(organization?.timezone || user.timezone);
-  const [workspace, composition, stored, sector, search] = await Promise.all([
+  const [workspace, composition, stored, search] = await Promise.all([
     getPersonalWorkspaceSummary({ user, session, timezone }),
     getDashboardComposition(session, context, user.locale),
     getDashboardPreferences(user.id, context.scope).catch(() => null),
-    organization?.sectorId ? prisma.businessSector.findUnique({ where: { id: organization.sectorId }, select: { labelFr: true, labelEn: true } }) : null,
     searchParams ?? {},
   ]);
-  const language = user.locale === "en" ? "en" : "fr";
-  const subtype = organization?.sectorCode && composition.subtype ? getBusinessSubtypeForSector(organization.sectorCode, composition.subtype) : null;
   const businessRole = context.membership?.positionTitle || (context.membership?.role ? formatEnumLabelForLocale(context.membership.role, user.locale) : null);
-  const date = new Date().toLocaleDateString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "full" });
-  const heading = organization?.name || (context.scope === "community" ? dashboard.community : copy.title);
-  const identity = organization
-    ? [businessRole, sector && (language === "en" ? sector.labelEn : sector.labelFr), subtype && (language === "en" ? subtype.labelEn : subtype.labelFr), date].filter(Boolean).join(" · ")
-    : date;
-  const logo = organization && organizationLogoProxyUrl(organization.id, organization.logoUrl);
+  const date = new Date().toLocaleDateString(getIntlLocale(user.locale), { timeZone: timezone, weekday: "long", day: "numeric", month: "long" });
+  // The organization is named in the header above, next to the space switcher.
+  const identity = [organization ? businessRole : context.scope === "community" ? dashboard.community : dashboard.personalSpace, date].filter(Boolean).join(" · ");
   const modules = composition.shell.modules;
   const moduleCodes = modules.map((entry) => entry.code);
   const assistant = modules.find((entry) => entry.code === "AI_ASSISTANT");
@@ -286,7 +297,8 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const renewalExpired = !subscription.active || (subscriptionRemainingDays !== null && subscriptionRemainingDays <= 0);
   const showRenewalNotice = subscription.source === "ORGANIZATION" && (renewalExpired || (subscriptionRemainingDays !== null && subscriptionRemainingDays <= 30));
   const canManageOrganizationSubscription = context.membership?.role === "OWNER" || context.membership?.role === "ADMIN";
-  const fallback = <p role="status" className="py-3 text-sm text-dtsc-muted">{dashboard.loading}</p>;
+  const renewalDate = subscription.periodEnd ? new Date(subscription.periodEnd).toLocaleDateString(getIntlLocale(user.locale), { timeZone: timezone, dateStyle: "long" }) : null;
+  const fallback = <div role="status" className="grid gap-2 py-2"><span className="sr-only">{dashboard.loading}</span>{[0, 1, 2].map((line) => <div key={line} className="h-14 rounded-control bg-dtsc-soft motion-safe:animate-pulse" />)}</div>;
 
   return (
     <AppShell user={user} hideContextualBack verifiedSession={session} precomputed={{
@@ -299,24 +311,19 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
         organization: { id: organization.id, name: organization.name, organizationType: organization.type, logoUrl: organization.logoUrl, brandingJson: organization.brandingJson },
       })),
     }}>
-      <ModuleWorkspace>
-        <div className="flex min-w-0 items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
-          {logo ? <Image src={logo} alt="" width={44} height={44} unoptimized className="size-11 shrink-0 rounded-xl bg-white object-contain p-1" /> : null}
+      <ModuleWorkspace density="compact">
+        <ModuleHeader compact title={fillExperienceTemplate(copy.welcome, { name: user.name })} description={identity}
+          // The desktop sidebar already carries this action.
+          primaryAction={<Button asChild className="min-w-11 px-3 lg:hidden"><Link href="/chat"><Sparkles aria-hidden="true" className="size-5" /><span className="max-sm:sr-only">{copy.newChat}</span></Link></Button>}
+          secondaryActions={<div data-responsive-actions className="flex flex-wrap gap-2">
+            {assistant ? <Button asChild variant="outline"><Link href={assistant.href}>{dashboard.enterpriseAssistant}</Link></Button> : null}
+            <Button asChild variant="outline"><Link href="/help/standard?guide=dashboard">{copy.guide}</Link></Button>
+          </div>} />
+        {showRenewalNotice ? <section data-dashboard-renewal className={"relative flex min-w-0 items-center gap-2 rounded-group p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-dtsc-focus " + (renewalExpired ? "bg-dtsc-danger-soft" : "bg-dtsc-warning-soft")}>
           <div className="min-w-0 flex-1">
-            <ModuleHeader eyebrow={fillExperienceTemplate(copy.welcome, { name: user.name })} title={heading} description={identity}
-              primaryAction={<Button asChild className="min-h-11 whitespace-normal"><Link href="/chat"><Bot aria-hidden="true" className="size-4" />{copy.newChat}</Link></Button>}
-              secondaryActions={<><Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/help/standard?guide=dashboard">{copy.guide}</Link></Button>{assistant ? <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href={assistant.href}>{dashboard.enterpriseAssistant}</Link></Button> : null}</>} />
+            <p className="break-words text-body font-semibold text-dtsc-ink">{renewalExpired ? copy.renewalExpiredTitle : copy.renewalNoticeTitle}</p>
+            <p className="mt-0.5 break-words text-meta text-dtsc-ink">{renewalDate ? <>{fillExperienceTemplate(copy.dueDate, { date: renewalDate })} · </> : null}<Link href="/billing#renouvellement-entreprise" className="font-semibold underline underline-offset-4 outline-none after:absolute after:inset-0">{canManageOrganizationSubscription ? copy.renewalOpen : copy.renewalReadOnly}</Link></p>
           </div>
-        </div>
-        <ModuleMetrics label={copy.metricsLabel}>
-          <ModuleMetric label={copy.unreadNotifications} value={workspace.account.unreadNotificationCount} icon={<Bell className="size-4 text-indigo-600 dark:text-indigo-300" />} />
-          <ModuleMetric label={copy.invitations} value={workspace.account.pendingInvitationCount} icon={<Users className="size-4 text-violet-600 dark:text-violet-300" />} />
-          <ModuleMetric label={copy.relationships} value={workspace.account.pendingRelationshipCount} icon={<Building2 className="size-4 text-teal-600 dark:text-teal-300" />} />
-          <ModuleMetric label={copy.plan} value={subscription.planLabel} icon={<CreditCard className="size-4 text-emerald-600 dark:text-emerald-300" />} />
-        </ModuleMetrics>
-        {showRenewalNotice ? <section className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border-l-4 border-amber-500 bg-amber-500/10 p-3">
-          <p className="min-w-0 break-words font-semibold text-dtsc-ink">{renewalExpired ? copy.renewalExpiredTitle : copy.renewalNoticeTitle}</p>
-          <Button asChild variant="outline" className="min-h-11 whitespace-normal"><Link href="/billing#renouvellement-entreprise">{canManageOrganizationSubscription ? copy.renewalOpen : copy.renewalReadOnly}</Link></Button>
         </section> : null}
         <AdaptiveDashboard key={`${context.scope}:${initial.revision}`} scope={context.scope} locale={user.locale} timezone={timezone} widgets={composition.widgets} modules={composition.applications} sites={composition.sites} departments={composition.departments} warehouses={composition.warehouses} initial={initial} warning={!stored}
           actions={<Suspense fallback={fallback}><ActionSections workspace={workspace} session={session} locale={user.locale} modules={moduleCodes} timezone={timezone} search={search} organizationId={context.client ? organization?.id || null : null} /></Suspense>}

@@ -1,3 +1,4 @@
+import { showAllIndicators } from "./support/dashboard.mjs";
 import { expect, test } from "@playwright/test";
 import { Prisma, PrismaClient } from "@prisma/client";
 
@@ -774,11 +775,17 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       expect(dashboardForeign.body.metrics).toEqual([]);
       await page.setViewportSize({ width: 390, height: 920 });
       await page.goto(`${baseUrl}/dashboard`);
-      const dashboardLocation = page.getByRole("combobox", { name: /boutique pour les ventes|sales location/i });
+      const dashboardFilters = page.locator("[data-dashboard-filters]");
+      const dashboardPanel = page.getByRole("dialog", { name: /filtrer les indicateurs|filter indicators/i });
+      const dashboardLocation = dashboardPanel.getByRole("combobox", { name: /boutique pour les ventes|sales location/i });
       const dashboardPos = page.locator('[data-dashboard-widget="pos"]');
+      await dashboardFilters.click();
       await expect(dashboardLocation.locator("option")).toHaveCount(2);
       await expect(dashboardLocation.locator("option").last()).toHaveAttribute("value", secondarySite.id);
       await dashboardLocation.selectOption(secondarySite.id);
+      await dashboardPanel.getByRole("button", { name: /^(appliquer|apply)$/i }).click();
+      await expect(dashboardPanel).toBeHidden();
+      await expect(page.getByRole("button", { name: new RegExp("^(Retirer le filtre|Remove filter) ?: " + secondarySite.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$") })).toBeVisible();
       const customizeDashboard = page.getByRole("button", { name: /personnaliser|customize/i });
       await customizeDashboard.click();
       const dashboardLayout = page.getByRole("dialog", { name: /personnaliser|customize/i });
@@ -786,7 +793,11 @@ test.describe.serial("Shop 2.0 Retail behavioral acceptance", () => {
       await dashboardLayout.getByRole("button", { name: /^(enregistrer|save)$/i }).click();
       await expect(dashboardLayout).toBeHidden();
       await page.reload();
+      await dashboardFilters.click();
       await expect(dashboardLocation).toHaveValue(secondarySite.id);
+      await page.keyboard.press("Escape");
+      await expect(dashboardPanel).toBeHidden();
+      await showAllIndicators(page);
       await dashboardPos.scrollIntoViewIfNeeded();
       await expect(dashboardPos).toHaveAttribute("aria-busy", "false");
       const viewportFits = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);

@@ -28,9 +28,9 @@ export const STANDARD_PERSONAL_WORKSPACE_GUIDES: Record<StandardGuideSlug, Stand
     title: "Guide du tableau de bord",
     summary: "Suivre vos indicateurs, traiter vos actions et personnaliser chaque espace autorisé.",
     sections: [
-      { title: "Indicateurs et filtres", steps: ["Utilisez le sélecteur d’espace pour ouvrir votre compte personnel ou une organisation autorisée.", "Choisissez une période et, lorsque ces choix sont proposés, une boutique ou un département.", "Ouvrez le module depuis sa carte pour examiner le détail."] },
-      { title: "Actions attendues", steps: ["Ouvrez la tâche, la demande ou la validation à traiter depuis la file de travail.", "La file affiche le total et un aperçu de 12 éléments.", "Les invitations, consentements et notifications du compte restent accessibles dans la même page."] },
-      { title: "Disposition et favoris", steps: ["Épinglez les applications avec leur étoile.", "Dans Personnaliser, utilisez les flèches ou le glisser-déposer pour déplacer les cartes et choisissez les filtres par défaut.", "Enregistrez la configuration de l’espace actif."] },
+      { title: "Indicateurs et filtres", steps: ["Utilisez le sélecteur d’espace pour ouvrir votre compte personnel ou une organisation autorisée.", "Dans Indicateurs, choisissez une période. Filtres contient les dates et, lorsque ces choix sont proposés, la boutique, le département et l’entrepôt.", "Une valeur en couleur signale un retard, une rupture ou une échéance.", "Ouvrez le module depuis sa carte pour examiner le détail."] },
+      { title: "Actions attendues", steps: ["Ouvrez la tâche, la demande ou la validation à traiter depuis la file de travail.", "La file affiche le total et les premières actions ; la suite s’ouvre à la demande.", "Les invitations, consentements et notifications du compte restent accessibles dans la même page."] },
+      { title: "Disposition et favoris", steps: ["Épinglez les applications avec leur étoile.", "Dans Personnaliser, en bas de page, utilisez les flèches ou le glisser-déposer pour déplacer les cartes et choisissez les filtres par défaut.", "Enregistrez la configuration de l’espace actif."] },
     ],
   },
   billing: {
@@ -178,9 +178,9 @@ const englishDashboardGuide: (typeof STANDARD_PERSONAL_WORKSPACE_GUIDES)["dashbo
   title: "Dashboard guide",
   summary: "Track indicators, work through your queue and customize each available workspace.",
   sections: [
-    { title: "Indicators and filters", steps: ["Use the workspace switcher to open your personal account or an available organization.", "Pick a period and, when available, a store or department.", "Open the module from the card to see the underlying records."] },
-    { title: "Pending actions", steps: ["Open a task, request or approval from your work queue.", "The queue shows the total and a preview of 12 items.", "Your account invitations, consents and notifications remain on the same page."] },
-    { title: "Layout and favorites", steps: ["Pin apps with the star button.", "In Customize, use the arrows or drag and drop to reorder cards and choose default filters.", "Save the layout for the active workspace."] },
+    { title: "Indicators and filters", steps: ["Use the workspace switcher to open your personal account or an available organization.", "In Indicators, pick a period. Filters holds the dates and, when available, the store, department and warehouse.", "A coloured figure points to a delay, a shortage or a deadline.", "Open the module from the card to see the underlying records."] },
+    { title: "Pending actions", steps: ["Open a task, request or approval from your work queue.", "The queue shows the total and the first actions; the rest opens on demand.", "Your account invitations, consents and notifications remain on the same page."] },
+    { title: "Layout and favorites", steps: ["Pin apps with the star button.", "In Customize, at the bottom of the page, use the arrows or drag and drop to reorder cards and choose default filters.", "Save the layout for the active workspace."] },
   ],
 };
 
