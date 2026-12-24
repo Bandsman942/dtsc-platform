@@ -139,7 +139,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370 et #1373, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue et Achats.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373 et #1377, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs et Paiements.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -169,9 +169,13 @@ Livré par #1359, #1363, #1366, #1368, #1370 et #1373, modules de référence : 
 - **Choix enregistré** : dans un formulaire de modification, le choix déjà enregistré reste dans sa liste, même si la personne ne peut pas le lire ou s'il n'est plus actif. Une liste vide effacerait la donnée à l'enregistrement.
 - **Liste de choix** : elle contient tout ce qui peut être choisi, jamais la première page seule. Une lecture en échec se dit dans le formulaire.
 - **Décision qui engage** : suspendre, archiver ou annuler ouvre une fenêtre du design system, avec la conséquence et le motif quand le serveur le demande. Jamais une fenêtre native du navigateur, jamais un départ en un geste.
+- **Titre d’une ligne** : la personne ou l’entreprise concernée d’abord, puis le numéro. Une ligne sans numéro propre porte celui de la pièce dont elle vient, jamais un mot générique ni un identifiant technique.
+- **Sens d’un montant** : un encaissement porte « + », un décaissement « − ». Ce qui reste à régler ou à affecter se dit à part ; il ne remplace jamais le montant.
+- **Retour à l’auteur** : un dossier refusé garde son motif en haut de la fiche et du formulaire. S’il peut être repris, sa seule action principale est « Corriger » ou « Soumettre », et la validation recommence entière.
+- **Recherche** : une seule lecture, 300 ms après la dernière lettre.
 - **Action vers un autre module** : elle arrive sur le formulaire déjà rempli, et ne s'affiche que si la personne y a le droit d'écrire.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs` et `scripts/qa-procurement-design-1373.mjs` contrôlent ces règles dans les neuf modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs` et `scripts/qa-finance-operations-design-1377.mjs` contrôlent ces règles dans les douze modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 

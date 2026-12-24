@@ -55,7 +55,8 @@ check(
   invoice.includes('invoiceTransitionActions(detail.status, locale, isReceivables)'),
   "Factures projette les actions selon la locale et le workflow clients/fournisseurs",
 );
-check(invoice.includes('{action.label}</Button>'), "Factures rend un libellé client et non le code API");
+// #1377: the steps are the entries of a record's menu and its main action; each one shows this label.
+check(/steps\.map\(\(action\) => \(\{ id: action\.action, label: action\.label,/.test(invoice), "Factures rend un libellé client et non le code API");
 check(
   invoice.includes('actionLabel(actionTarget.action, locale)'),
   "Le titre du dialogue facture localise l’action depuis le code canonique",
@@ -65,7 +66,7 @@ check(
     && invoice.includes('...(isCredit && action === "POST" ? {} : { action })'),
   "Factures préserve le code d’action API canonique dans le payload sans envoyer le libellé localisé",
 );
-check(invoice.includes('description={locale === "en" ? definition.descriptionEn : definition.descriptionFr}'), "Factures utilise la description de module correspondant à la locale");
+check(/<p className="text-meta text-dtsc-muted">\{locale === "en" \? definition\.descriptionEn : definition\.descriptionFr\}/.test(invoice), "Factures utilise la description de module correspondant à la locale");
 check(!invoice.includes('locale === "fr" ? action.label : action.action'), "Factures n’affiche plus le code API comme libellé EN");
 check(!invoice.includes('description={definition.descriptionFr}'), "Factures n’impose plus la description française en EN");
 

@@ -1,3 +1,18 @@
+## Factures et paiements au nouveau design, achat refusé · #1377
+
+- [ ] Sur téléphone, ouvrir Factures clients, Factures fournisseurs et Paiements : la liste est là, avec au moins trois lignes entières et le nom des tiers.
+- [ ] Chaque filtre annonce le nombre de lignes de sa liste, avant et après une recherche. Chercher un client, un fournisseur, un numéro.
+- [ ] « À encaisser » et « À payer » : les tranches de retard, un solde réglé, puis « Ouvrir la facture ».
+- [ ] Un paiement entièrement affecté affiche son montant. Un encaissement partiel dit ce qui reste à affecter.
+- [ ] Ouvrir depuis Validations une facture, un avoir, un paiement. Fermer puis actualiser ne rouvre rien.
+- [ ] Facture client : créer, soumettre, demander une correction, soumettre de nouveau, refuser avec motif, soumettre de nouveau, approuver, émettre, avoir.
+- [ ] Facture fournisseur : créer depuis un achat, soumettre, revoir, approuver, comptabiliser. Le contrôle commande-réception-facture est lisible.
+- [ ] Paiement : créer, soumettre, approuver, confirmer, affecter en deux fois, rapprocher, contrepasser.
+- [ ] Une personne limitée à un magasin ne trouve ni facture, ni compteur, ni montant d’un autre magasin.
+- [ ] Achat refusé : le motif est en haut, « Corriger » l’ouvre, l’enregistrer en fait un brouillon, une nouvelle validation est nécessaire. L’avis de refus ouvre l’achat.
+- [ ] Export CSV, Excel et PDF de chaque vue : le numéro de facture des soldes, le tiers, le reste.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Achats au nouveau design · #1373
 
 - [ ] Sur téléphone, ouvrir Achats puis Fournisseurs : la liste est là, avec au moins trois lignes entières.

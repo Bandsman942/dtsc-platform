@@ -95,9 +95,14 @@ assert.deepEqual(ofSupplier("SUSPENDED", true, true), ["open", "contact", "activ
 assert.match(read(`${API}suppliers/[id]/actions/route.ts`), /action: "manage"[^\n]*canManage/);
 assert.match(wrapper, /canWrite=\{capabilities\.canWrite\} canManage=\{capabilities\.canManage\}/);
 const purchaseActions = slice(purchases, "  const actionsFor = ", "\n  };\n") + "\n  };\n";
-const ofPurchase = (item, person = {}) => run(purchaseActions, "actionsFor", { requestedByUserId: "asker", buyerUserId: "buyer", createdByUserId: "asker", ...item }, { collection: { meta: { currentUserId: person.id || "asker", canCreateInvoice: Boolean(person.invoice) } }, detail: null, capabilities: { canWrite: true, canManage: false, canApprove: false, ...person.can } });
+const ofPurchase = (item, person = {}) => run(purchaseActions, "actionsFor", { requestedByUserId: "asker", buyerUserId: "buyer", createdByUserId: "asker", ...item }, { EDITABLE_PURCHASE_STATUSES: constants.EDITABLE_PURCHASE_STATUSES, collection: { meta: { currentUserId: person.id || "asker", canCreateInvoice: Boolean(person.invoice) } }, detail: null, capabilities: { canWrite: true, canManage: false, canApprove: false, ...person.can } });
 assert.deepEqual(ofPurchase({ status: "DRAFT" }), ["open", "print", "edit", "submit", "cancel"]);
 assert.deepEqual(ofPurchase({ status: "DRAFT" }, { can: { canWrite: false } }), ["open", "print"]);
+// #1377: a refused purchase goes back to its author, who corrects it before it is submitted again.
+assert.deepEqual(constants.EDITABLE_PURCHASE_STATUSES, ["DRAFT", "REJECTED"]);
+assert.deepEqual(ofPurchase({ status: "REJECTED" }).slice(0, 3), ["open", "print", "edit"]);
+assert.deepEqual(ofPurchase({ status: "REJECTED" }, { can: { canWrite: false } }), ["open", "print"]);
+assert.deepEqual(ofPurchase({ status: "REJECTED" }, { id: "somebody" }), ["open", "print"]);
 assert.deepEqual(ofPurchase({ status: "APPROVED" }, { id: "buyer" }), ["open", "print", "order"]);
 assert.deepEqual(ofPurchase({ status: "ORDERED" }, { id: "buyer" }), ["open", "print", "receive"], "no invoice without the right in Finance");
 assert.deepEqual(ofPurchase({ status: "ORDERED" }, { id: "buyer", invoice: true }), ["open", "print", "payable", "receive"]);
@@ -106,7 +111,7 @@ assert.deepEqual(ofPurchase({ status: "PENDING_APPROVAL", pendingAssignedApprova
 assert.deepEqual(ofPurchase({ status: "PENDING_APPROVAL", pendingAssignedApproval: null }, { can: { canApprove: true } }), ["open", "print"], "only the named approver");
 assert.match(purchasesRoute, /canCreateInvoice: payables\.canCreate/);
 const steps = Object.fromEntries([...purchases.match(/const nextStep: [^=]+= \{([^}]+)\}/)[1].matchAll(/(\w+): "(\w+)"/g)].map(([, status, step]) => [status, step]));
-assert.deepEqual(steps, { DRAFT: "submit", PENDING_APPROVAL: "review", APPROVED: "order", ORDERED: "receive", PARTIALLY_RECEIVED: "receive", RECEIVED: "close" });
+assert.deepEqual(steps, { DRAFT: "submit", PENDING_APPROVAL: "review", APPROVED: "order", ORDERED: "receive", PARTIALLY_RECEIVED: "receive", RECEIVED: "close", REJECTED: "edit" });
 
 // 7. A supplier never reveals purchases that the list of purchases would refuse.
 assert.match(read(`${API}suppliers/[id]/route.ts`), /purchases: \{ where: enterprisePurchaseVisibilityWhere\(\{ organizationId, userId: session\.userId, canSeeAll: access\.canSeeAll \}\)/);

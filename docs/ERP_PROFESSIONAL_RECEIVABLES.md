@@ -25,3 +25,14 @@ Les justificatifs sont téléversés dans le module documentaire privé et liés
 `COMMERCIAL_READY` — `commercializable: true`.
 
 Le propriétaire a confirmé le 2 août 2026 la réussite de la campagne E2E authentifiée couvrant facture client, approbation indépendante, émission, créance unique, paiements partiels, allocation, avoir et contrôles de sécurité. Référence : `docs/ERP_ITERATION_04_COMMERCIAL_ACCEPTANCE.md`.
+
+## Écran depuis #1377
+
+- Trois vues avec leur adresse : Factures, À encaisser (`?tab=balances`) et Avoirs (`?tab=credits`). Les anciennes adresses `overdue` et `ageing` mènent à « À encaisser ».
+- Le client ou le fournisseur est le titre de chaque ligne. La recherche porte sur son nom et sur le numéro.
+- `statusTotals` compte chaque statut et chaque vue sur les pièces visibles qui répondent aux autres filtres. Une personne limitée à certains magasins ne compte que les leurs.
+- `scope=TO_DECIDE` : factures dont la personne est le validateur désigné. `scope=LATE` : reste à encaisser après l’échéance, au jour UTC, comme les tranches des soldes. Le statut ne change pas de lui-même.
+- `?invoice=<id>` ou `invoiceId`, `?creditNote=<id>` ou `creditNoteId`, et `?recordId=<id>&entityType=EnterpriseSalesInvoice|EnterpriseSalesCreditNote|EnterpriseReceivable` ouvrent la fiche avec les droits de la liste.
+- La fiche montre les lignes, le sous-total, les remises, les taxes, le total, ce qui reste et le motif du dernier refus tant que la facture est chez son auteur.
+- Une facture refusée peut être soumise de nouveau par la personne qui l’a créée. Ses lignes ne peuvent pas encore être modifiées après l’enregistrement.
+- Le total avant taxes pendant la saisie est une estimation, jamais envoyée. Les taxes sont calculées par le serveur.

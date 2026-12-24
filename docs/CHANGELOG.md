@@ -1,3 +1,18 @@
+## 2026-12-24 — v1.59.0 candidate — Factures et paiements au nouveau design, correction d’un achat refusé (#1377)
+
+- Factures clients, Factures fournisseurs et Paiements affichent leur liste à l’ouverture. Chaque ligne nomme le client ou le fournisseur, avec le montant, l’échéance et le reste à régler.
+- « À valider », « En retard », « À émettre », « À comptabiliser », « À confirmer », « À affecter » et « Brouillons » comptent ce que leur liste contient. La recherche trouve le nom du client ou du fournisseur.
+- Correction : un paiement entièrement affecté garde son montant ; il s’affichait à 0,00.
+- Correction : une créance ou une dette porte le numéro de sa facture, dans la liste et dans l’export. Elle s’appelait « Opération financière » à l’écran, et son identifiant technique partait dans l’export.
+- Correction : les liens de Validations et des autres modules ouvrent la facture, l’avoir, le solde ou le paiement.
+- Correction : « Actualiser » relit les listes de Finance.
+- Correction : une recherche ne lit la liste qu’une fois, à la fin de la saisie. La limite de lecture de Finance passe de 120 à 1 200 par heure et par personne ; les écritures gardent leurs limites.
+- Correction : une personne limitée à certains magasins ne voit plus de totaux calculés sur tous les magasins dans ces écrans.
+- Facture : lignes et totaux dans la fiche, motif du refus en haut, total avant taxes pendant la saisie. Une facture client refusée peut être soumise de nouveau.
+- Achats : un achat refusé se corrige. L’enregistrer en fait un brouillon, à soumettre à une nouvelle validation. L’avis de refus ouvre l’achat.
+- Exports : les colonnes d’avant sont inchangées ; s’ajoutent le client ou le fournisseur, et le reste à régler ou à affecter.
+- Les règles comptables et les données envoyées ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.58.0 candidate — Achats au nouveau design, renouvellement d’un contrat actif (#1373)
 
 - Correction : modifier un brouillon n’efface plus sa ligne budgétaire quand la personne ne peut pas lire les budgets. Même règle pour le fournisseur, l’acheteur, le département et la demande d’origine.

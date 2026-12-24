@@ -90,12 +90,29 @@ function apiResponse(page, pathname, predicate = () => true) {
   });
 }
 
-async function openFinanceSection(page, name) {
-  const closed = page.locator('[data-workspace-section-open="false"]').and(page.getByRole("region", { name }));
-  await closed.getByRole("button").click();
-  const dialog = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog", { name }));
-  await expect(dialog).toBeVisible();
-  return dialog;
+/** #1377: the list is in the page, no card to open first. The view the address asks for is told by its filter. */
+async function financeRegister(page, view) {
+  const register = page.locator("[data-erp-design2-register]");
+  await expect(register).toBeVisible();
+  await expect(page.locator("[data-list-tools]").getByRole("button", { name: view }).first()).toBeVisible();
+  await expect(page.locator('[data-workspace-section-open="false"]')).toHaveCount(0);
+  return register;
+}
+
+/** Every filter counts its own list, whatever the open view, and the search finds a person by name. */
+async function expectNamedViews(context, path, search, id, expected) {
+  const read = async (query) => { const response = await context.request.get(`${baseUrl}/api/enterprise/${organizationId}/${path}?page=1&search=${encodeURIComponent(search)}${query}`); return { status: response.status(), body: await response.json() }; };
+  const all = await read("");
+  expect(all.status, JSON.stringify(all.body)).toBe(200);
+  expect(all.body.items.some((item) => item.id === id), JSON.stringify(all.body)).toBeTruthy();
+  expect(all.body.items.every((item) => item.partyName === search), JSON.stringify(all.body)).toBeTruthy();
+  expect(all.body.statusTotals).toEqual(expected);
+  for (const scope of ["TO_DECIDE", "LATE", "UNALLOCATED"].filter((name) => name in expected && !["receivables", "payables"].includes(path))) {
+    const view = await read(`&scope=${scope}`);
+    expect(view.body.pagination.total, `${path} ${scope}`).toBe(expected[scope]);
+    expect(view.body.statusTotals, `${path} ${scope}`).toEqual(expected);
+  }
+  if (!["receivables", "payables"].includes(path)) expect((await read("&scope=OTHER")).status).toBe(400);
 }
 
 async function seedOwnerFinanceFixtures() {
@@ -325,11 +342,15 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       const usdMetric = overdue.metrics?.overdueByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._count?._all || 0)).toBeGreaterThanOrEqual(1);
       await expect(page.getByRole("heading", {
-        name: /^(Créances et factures clients|Receivables and customer invoices)$/,
+        name: /^(Factures clients|Customer invoices)$/,
         level: 1,
       })).toBeVisible();
-      await openFinanceSection(page, /^(En retard|Overdue)$/);
+      const late = await financeRegister(page, /^(En retard|Overdue)/);
+      await expect(late.locator("[data-business-list-item]").filter({ hasText: labels.salesInvoice })).toContainText(labels.customer);
       await assertHealthyMobilePage(page, pageErrors);
+
+      await expectNamedViews(context, "sales-invoices", labels.customer, ids.salesInvoice, { ISSUED: 1, TO_DECIDE: 0, LATE: 1 });
+      await expectNamedViews(context, "receivables", labels.customer, ids.receivable, { OPEN: 1, LATE: 1, TO_DUE: 0, D1_30: expect.any(Number), D31_60: expect.any(Number), D61_90: expect.any(Number), D90_PLUS: expect.any(Number) });
 
       const deepLinkPromise = apiResponse(
         page,
@@ -343,6 +364,16 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(deepLink.items?.[0]?.id).toBe(ids.salesInvoice);
       await expect(page.getByRole("dialog", { name: labels.salesInvoice, exact: true })).toBeVisible();
       await assertHealthyMobilePage(page, pageErrors);
+
+      // #1377: the links of the other modules and of Validations open the same record; closing it clears the address.
+      for (const [address, name] of [[`invoice=${ids.salesInvoice}`, labels.salesInvoice], [`recordId=${ids.salesInvoice}&entityType=EnterpriseSalesInvoice`, labels.salesInvoice], [`recordId=${ids.receivable}&entityType=EnterpriseReceivable`, labels.salesInvoice]]) {
+        await page.goto(`${baseUrl}/enterprise-modules/FINANCE_RECEIVABLES?${address}`);
+        const record = page.getByRole("dialog", { name, exact: true });
+        await expect(record).toContainText(labels.customer);
+        await page.keyboard.press("Escape");
+        await expect(record).toBeHidden();
+        await expect(page).toHaveURL((url) => url.search === "");
+      }
     } finally {
       await context.close();
     }
@@ -365,8 +396,11 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(pending, JSON.stringify(queue)).toBeTruthy();
       expect(pending.status).toBe("PENDING_REVIEW");
       expect(pending.capabilities?.canReview).toBeTruthy();
-      const decisionQueue = await openFinanceSection(page, /^(À valider|To approve)$/);
-      await expect(decisionQueue.getByText(labels.pendingSupplierInvoice, { exact: true })).toBeVisible();
+      const decisionQueue = await financeRegister(page, /(En validation|Pending approval)/);
+      const waiting = decisionQueue.locator("[data-business-list-item]").filter({ hasText: labels.pendingSupplierInvoice });
+      await expect(waiting).toContainText(labels.supplier);
+      await expect(waiting).toContainText(/Votre décision est requise|Your decision is required/);
+      await expectNamedViews(context, "supplier-invoices", labels.supplier, ids.pendingSupplierInvoice, { POSTED: 1, PENDING_REVIEW: 1, TO_DECIDE: 1, LATE: 1 });
       await assertHealthyMobilePage(page, pageErrors);
 
       const overduePromise = apiResponse(
@@ -381,7 +415,8 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       expect(overdue.items.some((item) => item.id === ids.payable), JSON.stringify(overdue)).toBeTruthy();
       const usdMetric = overdue.metrics?.overdueByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._count?._all || 0)).toBeGreaterThanOrEqual(1);
-      await openFinanceSection(page, /^(En retard|Overdue)$/);
+      const late = await financeRegister(page, /^(En retard|Overdue)/);
+      await expect(late.locator("[data-business-list-item]").filter({ hasText: labels.supplierInvoice })).toContainText(labels.supplier);
       await assertHealthyMobilePage(page, pageErrors);
     } finally {
       await context.close();
@@ -407,11 +442,14 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       const usdMetric = list.metrics?.unallocatedByCurrency?.find((item) => item.currencyCode === "USD");
       expect(Number(usdMetric?._sum?.unallocatedAmount || 0)).toBeGreaterThanOrEqual(45);
       await expect(page.getByRole("heading", {
-        name: /^(Paiements professionnels|Professional payments)$/,
+        name: /^(Paiements|Payments)$/,
         level: 1,
       })).toBeVisible();
-      const unallocatedPayments = await openFinanceSection(page, /^(Non affectés|Unallocated)$/);
-      await expect(unallocatedPayments.getByText(labels.payment, { exact: true })).toBeVisible();
+      const unallocatedPayments = await financeRegister(page, /^(À affecter|To allocate)/);
+      const waiting = unallocatedPayments.locator("[data-business-list-item]").filter({ hasText: labels.payment });
+      await expect(waiting).toContainText(labels.customer);
+      await expect(waiting).toContainText(/45[,.]00/);
+      await expectNamedViews(context, "payments", labels.customer, ids.payment, { CONFIRMED: 1, TO_DECIDE: 0, UNALLOCATED: 1 });
       await assertHealthyMobilePage(page, pageErrors);
 
       const deepLinkPromise = apiResponse(

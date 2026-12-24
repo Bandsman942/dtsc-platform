@@ -85,10 +85,10 @@ const checks = {
   receivables() {
     for (const localized of [
       { key: "newCustomerInvoice", fr: "Nouvelle facture client", en: "New customer invoice", renderMarker: '"newCustomerInvoice"' },
-      { key: "customerInvoices", fr: "Factures clients", en: "Customer invoices" },
-      { key: "receivables", fr: "Créances", en: "Receivables" },
+      { key: "customerInvoices", fr: "Factures clients", en: "Customer invoices", renderMarker: '"customerInvoices"' },
+      { key: "toCollect", fr: "À encaisser", en: "To collect", renderMarker: '"toCollect"' },
       { key: "creditNotes", fr: "Avoirs", en: "Credit notes" },
-      { key: "dueDates", fr: "Échéances", en: "Due dates" },
+      { key: "dueDate", fr: "Date d’échéance", en: "Due date" },
       { key: "createCreditNote", fr: "Créer un avoir", en: "Create credit note" },
     ]) needLocalized({ component: content.invoices, ...localized, scope: "Créances professionnelles" });
     for (const marker of ["FinanceCollaboration", "sales-credit-notes", "PENDING_APPROVAL"]) need(content.invoices, marker, "Créances professionnelles");
@@ -96,9 +96,9 @@ const checks = {
   payables() {
     for (const localized of [
       { key: "newSupplierInvoice", fr: "Nouvelle facture fournisseur", en: "New supplier invoice", renderMarker: '"newSupplierInvoice"' },
-      { key: "supplierInvoices", fr: "Factures fournisseurs", en: "Supplier invoices" },
-      { key: "payables", fr: "Dettes", en: "Payables" },
-      { key: "supplierCreditNotes", fr: "Avoirs fournisseurs", en: "Supplier credit notes" },
+      { key: "supplierInvoices", fr: "Factures fournisseurs", en: "Supplier invoices", renderMarker: '"supplierInvoices"' },
+      { key: "toPay", fr: "À payer", en: "To pay", renderMarker: '"toPay"' },
+      { key: "creditNotes", fr: "Avoirs", en: "Credit notes" },
       { key: "poReceiptInvoiceControl", fr: "Contrôle commande-réception-facture", en: "Purchase order, receipt and invoice control" },
     ]) needLocalized({ component: content.invoices, ...localized, scope: "Dettes professionnelles" });
     for (const marker of ["supplier-credit-notes", "threeWayMatch"]) need(content.invoices, marker, "Dettes professionnelles");

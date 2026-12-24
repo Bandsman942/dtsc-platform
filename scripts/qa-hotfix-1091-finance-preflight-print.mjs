@@ -58,8 +58,9 @@ has(printRoute, /"DOCUMENT ANNULÉ — SANS VALEUR DE PAIEMENT"/, "Cancelled doc
 
 for (const endpoint of ["sales-invoices", "receivables"]) assert.ok(invoiceUi.includes(endpoint));
 has(invoiceUi, /record\.salesInvoiceId/, "Receivable/overdue printing resolves canonical invoice ID");
-has(invoiceUi, /tab === "ageing"[\s\S]*<FinanceRecordList/, "Due dates must show drill-down list, not just summary buckets");
-has(invoiceUi, /<FinancePaginationControls pagination=\{collection\.pagination\}/, "Pagination retained across due-date filters");
+has(invoiceUi, /\["balances", "ageing", "overdue", "to-pay"\]\.includes\(value \|\| ""\) \? "balances"[\s\S]*<BusinessList ariaLabel=\{listTitle\}>\{collection\.items\.map/, "Due dates must show drill-down list, not just summary buckets");
+for (const bucket of ["TO_DUE", "D1_30", "D31_60", "D61_90", "D90_PLUS"]) assert.ok(invoiceUi.includes(`"${bucket}"`), `Due-date bucket ${bucket} must filter the list`);
+has(invoiceUi, /<RegisterPager page=\{collection\.pagination\.page\} pageCount=\{collection\.pagination\.pageCount\} onPage=\{setPage\} \/>/, "Pagination retained across due-date filters");
 has(receivablesRoute, /retailFinanceReadSiteScope\(/, "Existing site isolation on receivables API");
 assert.doesNotMatch(printRoute, /organizationId: (null|undefined)/, "Print remains tenant-scoped");
 

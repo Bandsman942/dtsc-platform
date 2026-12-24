@@ -12,15 +12,21 @@
 
 ## Créer une facture client
 
-Ouvrir **Créances** → **Nouvelle facture**, sélectionner le client et la source, saisir les lignes, enregistrer le brouillon, soumettre, faire approuver par une autre personne puis émettre. Le paiement et son allocation sont réalisés dans **Paiements**.
+Ouvrir **Ventes & créances** → **Nouvelle facture**, sélectionner le client et la source, saisir les lignes, enregistrer le brouillon, soumettre, faire approuver par une autre personne puis émettre. Le paiement et son allocation sont réalisés dans **Paiements**.
 
 ## Enregistrer une facture fournisseur
 
-Ouvrir **Dettes** → **Nouvelle facture fournisseur**, sélectionner fournisseur, commande et réception, vérifier le contrôle commande-réception-facture, justifier les écarts autorisés puis soumettre à approbation.
+Ouvrir **Achats & dettes** → **Nouvelle facture**, sélectionner fournisseur, commande et réception, vérifier le contrôle commande-réception-facture, justifier les écarts autorisés puis soumettre à approbation.
 
 ## Enregistrer et affecter un paiement
 
-Créer le paiement avec compte, tiers, date, montant, devise et référence. Après approbation et confirmation, ouvrir **Non affectés**, choisir la facture compatible et saisir un montant inférieur ou égal aux deux soldes disponibles.
+Créer le paiement avec compte, tiers, date, montant, devise et référence. Après approbation et confirmation, utiliser le filtre **À affecter**, choisir la facture compatible et saisir un montant inférieur ou égal aux deux soldes disponibles.
+
+## Retrouver une facture ou un paiement
+
+La liste s'affiche à l'ouverture. Chercher un nom de client, de fournisseur ou un numéro. **À valider**, **En retard**, **À confirmer** et **À affecter** montrent ce qui attend ; leur nombre est celui de la liste. **Filtres** ouvre les statuts, les tranches de retard et la période. **…** donne les montants par statut et les exports.
+
+Une facture refusée porte son motif en haut de sa fiche. Une facture client peut être soumise de nouveau.
 
 ## Créer un compte et effectuer un transfert
 
