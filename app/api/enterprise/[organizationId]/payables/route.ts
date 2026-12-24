@@ -9,10 +9,12 @@ import { reversePostedSupplierClaimCompensation } from "@/lib/enterprise/account
 import { prepareSupplierClaimCompensation, cancelSupplierClaimCompensation, submitSupplierClaimCompensation, decideSupplierClaimCompensation, postSupplierClaimCompensation, readSupplierClaimCompensation, listSupplierClaimCompensations, supplierCompensationDraftProjection } from "@/lib/enterprise/accounting/supplier-claim-compensation-service";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
 import { prisma } from "@/lib/prisma";
+import { financeViewTotals, settlementIsLate, supplierIdsNamed, supplierNames } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { supplierReturnFinanceProjectionTx, supplierReturnPayableCapacity } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
 type Params = { params: Promise<{ organizationId: string }> };
+const BALANCE_VIEWS = ["TO_DUE", "D1_30", "D31_60", "D61_90", "D90_PLUS"] as const;
 
 function startOfUtcDay(value = new Date()) {
   return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
@@ -90,20 +92,22 @@ export async function GET(req: Request, { params }: Params) {
   const hasAgeFilter = overdue || Boolean(ageBucket);
   const ageFilter = ageingWhere(ageBucket, overdue);
 
-  const where: Prisma.EnterprisePayableWhereInput = {
+  const supplierIds = await supplierIdsNamed(organizationId, search);
+
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterprisePayableWhereInput = {
     organizationId,
     ...((dates.from || dates.to) ? { dueDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(!hasAgeFilter && status ? { status } : {}),
-    ...ageFilter,
     ...(supplierId ? { supplierId } : {}),
     ...(businessPartyId ? { businessPartyId } : {}),
     ...(currencyCode ? { currencyCode } : {}),
-    ...(search ? { supplierInvoice: { number: { contains: search, mode: "insensitive" } } } : {}),
+    ...(search ? { OR: [{ supplierInvoice: { number: { contains: search, mode: "insensitive" } } }, { supplierId: { in: supplierIds } }] } : {}),
   };
+  const where: Prisma.EnterprisePayableWhereInput = { AND: [searched, !hasAgeFilter && status ? { status } : {}, ageFilter] };
   const today = startOfUtcDay();
-  const {items,total,openByCurrency,overdueByCurrency,filtered} = await prisma.$transaction(async tx => {
-  const [pageItems, total, openByCurrency, overdueByCurrency, filtered] = await Promise.all([
+  const {items,total,openByCurrency,overdueByCurrency,filtered,statuses,late,ageing} = await prisma.$transaction(async tx => {
+  const [pageItems, total, openByCurrency, overdueByCurrency, filtered, statuses, late, ...ageing] = await Promise.all([
     tx.enterprisePayable.findMany({
       where,
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
@@ -125,6 +129,9 @@ export async function GET(req: Request, { params }: Params) {
       _count: { _all: true },
     }),
     tx.enterprisePayable.groupBy({ by: ["currencyCode"], where, _sum: { originalAmount: true, outstandingAmount: true } }),
+    tx.enterprisePayable.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    tx.enterprisePayable.count({ where: { AND: [searched, ageingWhere(null, true)] } }),
+    ...BALANCE_VIEWS.map((view) => tx.enterprisePayable.count({ where: { AND: [searched, ageingWhere(view, false)] } })),
   ]);
   const returns=await supplierReturnFinanceProjectionTx(tx,organizationId,pageItems.map(row=>row.supplierInvoiceId));
   // The common Payables summary must display reservations made by the
@@ -148,12 +155,14 @@ export async function GET(req: Request, { params }: Params) {
       compensationReservedAmount:compensationReserved.toFixed(),
       supplierReturnAllocatableAmount:allocatable.toFixed(),payableAllocatableAmount:allocatable.toFixed()};
   });
-  return {items,total,openByCurrency,overdueByCurrency,filtered};
+  return {items,total,openByCurrency,overdueByCurrency,filtered,statuses,late,ageing};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
 
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "payables", page, overdue, ageBucket } });
+  const names = await supplierNames(organizationId, items.map((item) => item.supplierId));
   return NextResponse.json({
-    items,
+    items: items.map((item) => ({ ...item, partyName: names.get(item.supplierId) || null, isLate: settlementIsLate(item, today, ["OPEN"]) })),
+    statusTotals: financeViewTotals(statuses, { LATE: late, ...Object.fromEntries(BALANCE_VIEWS.map((view, index) => [view, ageing[index]])) }),
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     metrics: { openByCurrency, overdueByCurrency },
     filteredTotals: filtered.flatMap(row => [

@@ -27,7 +27,10 @@ const uiWorkspaces = [
   "components/enterprise/professional/enterprise-advanced-finance-workspace.tsx",
 ];
 for (const file of uiWorkspaces) {
-  const content = read(file);
+  // #1377: a register receives its period and its exports through the shared tools, which render both.
+  const page = read(file);
+  const throughTools = ["<ErpDesign2RegisterTools", "onDateChange={", "columns={exportColumns}", "endpoint={"].every((token) => page.includes(token));
+  const content = throughTools ? page + read("components/enterprise/professional/erp-design2-register.tsx") : page;
   assert.ok(content.includes("FinanceDateFilter"), `${file}: date filter missing`);
   assert.ok(content.includes("FinanceExportControls") || file.includes("overview-workspace.tsx") && content.includes("downloadSnapshot"), `${file}: enterprise export missing`);
 }

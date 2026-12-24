@@ -23,3 +23,13 @@ Avant comptabilisation : annulation contrôlée. Après comptabilisation : avoir
 `COMMERCIAL_READY` — `commercializable: true`.
 
 La campagne E2E authentifiée a été déclarée entièrement réussie par le propriétaire le 2 août 2026, notamment pour le contrôle commande-réception-facture, les écarts, l’approbation indépendante, la dette unique et les paiements partiels puis complets. Référence : `docs/ERP_ITERATION_04_COMMERCIAL_ACCEPTANCE.md`.
+
+## Écran depuis #1377
+
+- Trois vues avec leur adresse : Factures, À payer (`?tab=balances`) et Avoirs (`?tab=credits`). Les anciennes adresses `to-pay`, `overdue`, `ageing` et `to-approve` mènent à la bonne vue.
+- Le client ou le fournisseur est le titre de chaque ligne. La recherche porte sur son nom et sur le numéro.
+- `statusTotals` compte chaque statut et chaque vue sur les pièces visibles qui répondent aux autres filtres. Une personne limitée à certains magasins ne compte que les leurs.
+- `scope=TO_DECIDE` réunit les revues et les approbations confiées à la personne. `scope=LATE` : reste à payer après l’échéance, au jour UTC.
+- `?invoice=<id>` ou `supplierInvoiceId`, `?creditNote=<id>` ou `supplierCreditNoteId`, et `?recordId=<id>&entityType=EnterpriseSupplierInvoice|EnterpriseSupplierCreditNote|EnterprisePayable` ouvrent la fiche.
+- Le contrôle commande-réception-facture, le retour fournisseur et la créance sur fournisseur restent dans la fiche.
+- Une facture fournisseur refusée est close : elle ne peut pas être soumise de nouveau.

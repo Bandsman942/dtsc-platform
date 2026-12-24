@@ -424,5 +424,9 @@
   "suppliers.archive.title": "Archiver {{name}} ?",
   "suppliers.archive.help": "Il disparaît de la liste et ne peut plus être choisi. Ses achats restent consultables.",
   "suppliers.detail.recentPurchases": "Derniers achats",
-  "suppliers.detail.purchasesUnavailable": "Les achats de ce fournisseur n’ont pas pu être lus."
+  "suppliers.detail.purchasesUnavailable": "Les achats de ce fournisseur n’ont pas pu être lus.",
+  "purchases.action.correct": "Corriger",
+  "purchases.corrected": "Achat corrigé. Soumettez-le de nouveau pour validation.",
+  "purchases.detail.refusedBefore": "Refusé une première fois, motif :",
+  "purchases.event.corrected": "Achat corrigé après un refus"
 }

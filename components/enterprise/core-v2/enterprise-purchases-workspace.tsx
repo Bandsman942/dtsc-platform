@@ -36,6 +36,7 @@ import type { ProcurementUiCapabilities } from "@/components/enterprise/professi
 import { estimateQuote } from "@/lib/enterprise/crm-sales/quote-estimate";
 import { enterpriseCoreIntlLocale, enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
 import { inventoryQuantityMicrounits, inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventoryQuantity, projectInventoryQuantityInput } from "@/lib/enterprise/inventory/quantity-display";
+import { EDITABLE_PURCHASE_STATUSES } from "@/lib/enterprise/procurement/constants";
 import { purchaseDeliveryIsLate } from "@/lib/enterprise/procurement/deadlines";
 import { purchaseFormGuidance, type PurchaseFormGuidanceKey } from "@/lib/enterprise/purchase-form-i18n";
 
@@ -66,10 +67,10 @@ const purchaseStatuses = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "ORDERED", "P
 const purchaseScopes = ["TO_DECIDE", "LATE", "TO_RECEIVE"];
 const viewLabels: Record<string, EnterpriseCoreKey> = { TO_DECIDE: "purchases.view.toDecide", LATE: "purchases.view.late", TO_RECEIVE: "purchases.view.toReceive", DRAFT: "purchases.view.drafts" };
 /** The next step of a purchase: the only main action of its record. */
-const nextStep: Record<string, string> = { DRAFT: "submit", PENDING_APPROVAL: "review", APPROVED: "order", ORDERED: "receive", PARTIALLY_RECEIVED: "receive", RECEIVED: "close" };
+const nextStep: Record<string, string> = { DRAFT: "submit", PENDING_APPROVAL: "review", APPROVED: "order", ORDERED: "receive", PARTIALLY_RECEIVED: "receive", RECEIVED: "close", REJECTED: "edit" };
 /** The history names each step; a reason typed by a person is the only free text it repeats. */
 const eventLabels: Record<string, EnterpriseCoreKey> = {
-  ENTERPRISE_PURCHASE_CREATED: "purchases.event.created", ENTERPRISE_PURCHASE_UPDATED: "purchases.event.updated", ENTERPRISE_PURCHASE_SUBMITTED: "purchases.event.submitted",
+  ENTERPRISE_PURCHASE_CREATED: "purchases.event.created", ENTERPRISE_PURCHASE_UPDATED: "purchases.event.updated", ENTERPRISE_PURCHASE_CORRECTED: "purchases.event.corrected", ENTERPRISE_PURCHASE_SUBMITTED: "purchases.event.submitted",
   ENTERPRISE_PURCHASE_APPROVED: "purchases.event.approved", ENTERPRISE_PURCHASE_REJECTED: "purchases.event.rejected", ENTERPRISE_PURCHASE_APPROVAL_CANCELLED: "purchases.event.approvalCancelled",
   ENTERPRISE_PURCHASE_ORDERED: "purchases.event.ordered", ENTERPRISE_PURCHASE_PARTIALLY_RECEIVED: "purchases.event.partiallyReceived", ENTERPRISE_PURCHASE_RECEIVED: "purchases.event.received",
   ENTERPRISE_PURCHASE_CLOSED: "purchases.event.closed", ENTERPRISE_PURCHASE_CANCELLED: "purchases.event.cancelled", ENTERPRISE_PURCHASE_ARCHIVED: "purchases.event.archived",
@@ -77,6 +78,8 @@ const eventLabels: Record<string, EnterpriseCoreKey> = {
 const emptyDraftItem = (): DraftItem => ({ catalogItemId: "", description: "", quantity: "1", unit: "", unitPrice: "0", taxRate: "0" });
 /** The choice already saved stays in its list even when this person cannot read it: without it, saving the form would erase it. */
 const keepChoice = (choices: EnterpriseChoice[], id: string | null | undefined, label: string): EnterpriseChoice[] => !id || choices.some((choice) => choice.id === id) ? choices : [{ id, label }, ...choices];
+/** The last refusal, as long as the purchase is back with its author or waits for a new decision. */
+const refusalOf = (payload: DetailPayload | null) => payload && ["REJECTED", "DRAFT", "PENDING_APPROVAL"].includes(payload.purchase.status) ? payload.approvals.find((approval) => approval.status === "REJECTED" && approval.decisionComment) : undefined;
 /** The record as the list gives it, so that both offer the same actions. */
 const asListItem = (payload: DetailPayload): PurchaseListItem => {
   const approval = payload.approvals.find((entry) => entry.status === "PENDING" && entry.approverUserId === payload.currentUserId);
@@ -116,6 +119,8 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   const [receiveSubmitting, setReceiveSubmitting] = useState(false);
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [choicesIncomplete, setChoicesIncomplete] = useState(false);
+  /** The items and their units are needed to check a quantity: before they are read, nothing can be saved. */
+  const [choicesRead, setChoicesRead] = useState(false);
   const [amountsOpen, setAmountsOpen] = useState(false);
   const [purchaseCurrency, setPurchaseCurrency] = useState("");
   const [requests, setRequests] = useState<EnterpriseChoice[]>([]);
@@ -207,6 +212,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
         }),
       ]);
       if (!active) return;
+      setChoicesRead(true);
       const value = <T,>(result: PromiseSettledResult<T>, empty: T) => result.status === "fulfilled" ? result.value : empty;
       setSuppliers(value(supplierList, []));
       setRequests(value(requestList, []).map((item) => ({ id: item.id, label: `${item.title} · ${statusLabel(locale, item.status)}` })));
@@ -306,7 +312,11 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     try {
       if (editTarget) await enterpriseV2Mutation(`/api/enterprise/${organizationId}/purchases/${editTarget.purchase.id}`, "PATCH", { ...form, revision: editTarget.purchase.revision, siteId: purchaseSiteId, destinationWarehouseId: purchaseWarehouseId, items });
       else await enterpriseV2Mutation(`/api/enterprise/${organizationId}/purchases`, "POST", { ...form, siteId: purchaseSiteId, destinationWarehouseId: purchaseWarehouseId, items });
-      setCreateOpen(false); setEditTarget(null); resetPurchaseForm(); setRefreshKey((value) => value + 1); setSuccess(editTarget ? t("purchases.updated") : t("purchases.draftCreated"));
+      setCreateOpen(false); setEditTarget(null); resetPurchaseForm(); setRefreshKey((value) => value + 1);
+      const corrected = editTarget?.purchase.status === "REJECTED";
+      setSuccess(corrected ? t("purchases.corrected") : editTarget ? t("purchases.updated") : t("purchases.draftCreated"));
+      // A corrected purchase still has to be submitted: its record shows that next step.
+      if (corrected) await openDetail(editTarget.purchase);
     } catch (error) { setMessage(readable(error)); }
     finally { setFormSubmitting(false); }
   }
@@ -426,7 +436,8 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     return [
       { id: "open", label: t("purchases.action.open"), icon: Eye, onSelect: () => void openDetail(item) },
       { id: "print", label: t("purchases.action.print"), icon: Printer, onSelect: () => openPrintablePurchase(item.id) },
-      ...(item.status === "DRAFT" && canAct ? [{ id: "edit", label: t("common.edit"), icon: Pencil, onSelect: () => void openEdit(item) }, { id: "submit", label: t("purchases.action.submit"), icon: Send, onSelect: () => setApprovalTarget(item) }] : []),
+      ...(EDITABLE_PURCHASE_STATUSES.includes(item.status) && canAct ? [{ id: "edit", label: t(item.status === "REJECTED" ? "purchases.action.correct" : "common.edit"), icon: Pencil, onSelect: () => void openEdit(item) }] : []),
+      ...(item.status === "DRAFT" && canAct ? [{ id: "submit", label: t("purchases.action.submit"), icon: Send, onSelect: () => setApprovalTarget(item) }] : []),
       ...(item.status === "PENDING_APPROVAL" && item.pendingAssignedApproval && capabilities.canApprove ? [{ id: "review", label: t("purchases.review.open"), icon: ShieldCheck, onSelect: () => void startReview(item) }] : []),
       ...(item.status === "APPROVED" && canBuyerAct ? [{ id: "order", label: t("purchases.action.order"), icon: ShoppingCart, onSelect: () => setPendingAction({ item, action: "ORDER", label: t("purchases.action.order") }) }] : []),
       ...(["ORDERED", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED"].includes(item.status) && collection.meta.canCreateInvoice ? [{ id: "payable", label: t("purchases.action.invoice"), icon: FilePlus2, onSelect: () => { window.location.href = `/enterprise-modules/FINANCE_PAYABLES?purchaseId=${encodeURIComponent(item.id)}` + (item.supplierId ? `&supplierId=${encodeURIComponent(item.supplierId)}` : ""); } }] : []),
@@ -480,7 +491,13 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><dt>{t("purchases.total")}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{formatEnterpriseAmount(document.total, document.currency, locale)}</dd></div>
   </dl>;
   const detailItem = detail ? asListItem(detail) : null;
-  const decidedApproval = detail?.approvals.find((approval) => approval.status === "REJECTED" && approval.decisionComment);
+  const decidedApproval = refusalOf(detail);
+  /** Why it was refused: at the top of the record, above the form that corrects it, and before a new decision. */
+  const refusalNote = (payload: DetailPayload | null) => {
+    const refusal = refusalOf(payload);
+    if (!payload || !refusal) return null;
+    return <div data-purchase-refusal className={`rounded-control px-3 py-2 text-body ${payload.purchase.status === "REJECTED" ? "bg-dtsc-danger-soft text-dtsc-danger" : "bg-dtsc-warning-soft text-dtsc-warning"}`}><p className="font-semibold">{t(payload.purchase.status === "REJECTED" ? "purchases.detail.refusedBecause" : "purchases.detail.refusedBefore")}</p><p className="mt-0.5 whitespace-pre-wrap break-words">{refusal.decisionComment}</p></div>;
+  };
   const eventReason = (event: { eventType?: string; summary: string }) => ["ENTERPRISE_PURCHASE_CANCELLED", "ENTERPRISE_PURCHASE_REJECTED"].includes(event.eventType || "") && !/^(Action [A-Z]+ |Achat rejeté\.)/.test(event.summary) ? event.summary : "";
   const memberName = (id: string) => members.find((member) => member.id === id)?.label;
   const feedbackInDialog = createOpen || editTarget || approvalTarget || receiveTarget || pendingAction || reviewTarget || detail;
@@ -526,15 +543,17 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
     <Dialog open={Boolean(reviewTarget)} onClose={() => { if (!reviewBusy) setReviewTarget(null); }} title={t("purchases.review.title")} description={reviewTarget ? `${supplierName(reviewTarget.purchase.supplier)} · ${reviewTarget.purchase.reference}` : undefined} className="max-w-3xl"
       footer={reviewTarget ? <><Button type="button" variant="outline" disabled={!reviewChecked || reviewBusy || reviewReason.trim().length < 4} onClick={() => void decidePurchase("REJECT")}><ShieldX aria-hidden="true" />{t("purchases.review.reject")}</Button><Button type="button" disabled={!reviewChecked || reviewBusy} onClick={() => void decidePurchase("APPROVE")}><ShieldCheck aria-hidden="true" />{t("purchases.review.approve")}</Button></> : undefined}>{reviewTarget ? <div data-purchase-review className="grid min-w-0 gap-4">
       {dialogError}
+      {refusalNote(reviewTarget.detail)}
       <div className="min-w-0"><h3 className="text-heading text-dtsc-ink">{reviewTarget.purchase.title}</h3><p className="mt-1 text-body font-semibold tabular-nums text-dtsc-ink">{formatEnterpriseAmount(reviewTarget.purchase.totalAmount, reviewTarget.purchase.currency, locale)}</p><p className="mt-1 text-meta text-dtsc-muted">{t("purchases.review.explain")}</p></div>
       <BusinessList ariaLabel={t("purchases.detail.items")}>{reviewTarget.detail.purchase.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={`${quantityWithUnit(item.quantity, item.unit)} × ${formatEnterpriseAmount(item.unitPrice, reviewTarget.purchase.currency, locale)}`} status={<span className="text-body font-semibold tabular-nums text-dtsc-ink">{formatEnterpriseAmount(item.lineTotal, reviewTarget.purchase.currency, locale)}</span>} />)}</BusinessList>
       <label className="flex min-h-11 items-start gap-3 rounded-control bg-dtsc-soft p-3 text-body text-dtsc-ink"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-dtsc-accent" checked={reviewChecked} onChange={(event) => setReviewChecked(event.target.checked)} />{t("purchases.review.confirmation")}</label>
       <Field label={t("purchases.review.reason")} help={t("purchases.review.reasonHelp")}><textarea maxLength={3000} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" value={reviewReason} onChange={(event) => setReviewReason(event.target.value)} disabled={reviewBusy} /></Field>
       </div> : null}</Dialog>
-    <Dialog open={createOpen || Boolean(editTarget)} onClose={closePurchaseForm} title={formTarget ? `${t("common.edit")} · ${formTarget.reference}` : t("purchases.form.title")} presentation="editor" className="h-[96dvh] max-w-5xl"
-      footer={<><Button type="button" variant="outline" disabled={formSubmitting} onClick={closePurchaseForm}>{professionalErpT(displayLocale, "common.cancel")}</Button><Button type="submit" form="purchase-form" disabled={formSubmitting}>{formSubmitting ? professionalErpT(displayLocale, "common.saving") : formTarget ? t("common.save") : t("purchases.form.createDraft")}</Button></>}>
+    <Dialog open={createOpen || Boolean(editTarget)} onClose={closePurchaseForm} title={formTarget ? `${t(formTarget.status === "REJECTED" ? "purchases.action.correct" : "common.edit")} · ${formTarget.reference}` : t("purchases.form.title")} presentation="editor" className="h-[96dvh] max-w-5xl"
+      footer={<><Button type="button" variant="outline" disabled={formSubmitting} onClick={closePurchaseForm}>{professionalErpT(displayLocale, "common.cancel")}</Button><Button type="submit" form="purchase-form" disabled={formSubmitting || !choicesRead}>{formSubmitting ? professionalErpT(displayLocale, "common.saving") : formTarget ? t("common.save") : t("purchases.form.createDraft")}</Button></>}>
       <form id="purchase-form" key={formTarget?.id || "new"} onSubmit={submitPurchase} className="grid p-4 sm:p-5 min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-5" data-dtsc-guided-form="purchase">
         {dialogError}
+        {refusalNote(editTarget)}
         {choicesIncomplete ? <p role="status" className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-meta text-dtsc-warning">{t("purchases.form.choicesIncomplete")}</p> : null}
         <Field label={t("purchases.form.subject")} help={guide("subject")} required><Input name="title" defaultValue={formTarget?.title || ""} required /></Field>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
@@ -646,7 +665,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
       footer={detailItem ? <RecordFooter label={t("purchases.actions")} actions={actionsFor(detailItem).filter((action) => action.id !== "open")} next={nextStep[detailItem.status]} onClose={closeDetail} /> : undefined}>{detail && detailItem ? <div role="group" aria-label={t("purchases.detail.title")} tabIndex={0} className="grid min-w-0 gap-5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
       {dialogError}
       {standing(detailItem, true)}
-      {decidedApproval ? <div className="rounded-control bg-dtsc-danger-soft px-3 py-2 text-body text-dtsc-danger"><p className="font-semibold">{t("purchases.detail.refusedBecause")}</p><p className="mt-0.5 whitespace-pre-wrap break-words">{decidedApproval.decisionComment}</p></div> : null}
+      {refusalNote(detail)}
       {detail.purchase.description ? <p className="whitespace-pre-wrap break-words text-body text-dtsc-ink">{detail.purchase.description}</p> : null}
       <RecordFacts facts={[
         { label: t("purchases.form.expectedDelivery"), value: detail.purchase.expectedAt ? professionalErpDate(detail.purchase.expectedAt, displayLocale) : t("common.notSpecified") },

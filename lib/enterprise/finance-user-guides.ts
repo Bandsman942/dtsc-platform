@@ -42,17 +42,17 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     ],
   },
   FINANCE_RECEIVABLES: {
-    title: "Créances et factures clients",
+    title: "Factures clients",
     purpose: "Créer, soumettre, approuver, émettre et suivre les factures clients, leurs créances, échéances, paiements et avoirs.",
     prerequisites: [
       "Client actif dans le référentiel des tiers et lignes de produit ou service disponibles.",
       "Période financière ouverte, devise autorisée et validateur différent du préparateur lorsque l’approbation est requise.",
     ],
     steps: [
-      "Touchez Nouvelle facture client et sélectionnez le client, la source éventuelle, la devise et les dates.",
+      "Touchez Nouvelle facture et sélectionnez le client, la source éventuelle, la devise et les dates.",
       "Ajoutez les lignes, quantités, prix, remises et taxes ; les totaux sont recalculés côté serveur.",
       "Enregistrez le brouillon, liez les justificatifs privés et ajoutez les commentaires utiles.",
-      "Soumettez la facture puis faites-la approuver par la personne autorisée.",
+      "Depuis la fiche, soumettez la facture au validateur. Si elle est refusée, le motif est en haut de la fiche et vous pouvez la soumettre de nouveau.",
       "Émettez et comptabilisez la facture pour produire une créance unique.",
       "Enregistrez les paiements dans Paiements, puis affectez-les partiellement ou totalement à la créance.",
       "Après émission, utilisez un avoir, un remboursement ou une contrepassation contrôlée au lieu de modifier silencieusement la facture.",
@@ -74,19 +74,19 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     ],
   },
   FINANCE_PAYABLES: {
-    title: "Dettes et factures fournisseurs",
+    title: "Factures fournisseurs",
     purpose: "Enregistrer les factures fournisseurs, contrôler la commande, la réception et la facture, puis suivre la dette et son règlement.",
     prerequisites: [
       "Fournisseur actif et, lorsqu’ils existent, commande et réception appartenant à la même entreprise.",
       "Période ouverte, compte comptable et validateur indépendant disponibles.",
     ],
     steps: [
-      "Touchez Nouvelle facture fournisseur et choisissez le fournisseur.",
+      "Touchez Nouvelle facture et choisissez le fournisseur.",
       "Liez la commande et la réception lorsque la facture provient d’un achat existant.",
       "Saisissez les lignes et vérifiez les quantités commandées, reçues et facturées ainsi que les écarts de prix.",
       "Corrigez l’écart ou saisissez une justification lorsque votre permission autorise une dérogation.",
       "Ajoutez les documents et commentaires, puis soumettez la facture à approbation.",
-      "Après approbation et comptabilisation, suivez la dette dans les vues À payer et En retard.",
+      "Après approbation et comptabilisation, suivez la dette dans la vue À payer ; le filtre En retard montre les échéances dépassées.",
       "Créez le paiement fournisseur dans Paiements et affectez-le à la dette.",
     ],
     workflow: [
@@ -117,7 +117,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Ajoutez la référence, les justificatifs privés et les commentaires nécessaires.",
       "Enregistrez puis soumettez le paiement à l’approbateur indépendant.",
       "Après approbation, confirmez le paiement pour rendre son montant disponible à l’affectation.",
-      "Ouvrez Paiements non affectés ou le détail du paiement, choisissez la créance ou dette compatible et saisissez le montant à affecter.",
+      "Dans le filtre À affecter, ouvrez le paiement et touchez Affecter le paiement. Choisissez la créance ou dette compatible et saisissez le montant à affecter.",
       "Répétez l’affectation si le paiement doit couvrir plusieurs objets, sans dépasser le disponible.",
       "Utilisez la contrepassation ou le remboursement prévu au lieu de supprimer un paiement confirmé.",
     ],

@@ -1,25 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Eye, FileMinus2, Plus, Printer, Send, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Coins, Eye, FileMinus2, FileText, Plus, Printer, Send, ShieldCheck, ShoppingCart, Trash2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { knownTotal, RecordFacts, RecordFooter, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import { FinanceAmountsDialog } from "@/components/enterprise/professional/finance-amounts-dialog";
+import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 import { FinanceReferenceSelect } from "@/components/enterprise/core-v2/finance-reference-select";
 import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
 import {
   FinanceCollaboration,
   FinanceDetailGrid,
   FinanceDetailValue,
-  FinancePaginationControls,
-  FinanceRecordList,
   financeMutation,
+  financeRecordTitle,
   type FinanceRecord,
 } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { useOperationalFinanceCollection, fetchOperationalFinanceRecord } from "@/components/enterprise/professional/use-operational-finance-collection";
-import { FinanceDateFilter, FinanceExportControls, FinanceFilteredTotals, formatAnalyticsAmount, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
-import { useOperationalFinanceSummary } from "@/components/enterprise/professional/use-operational-finance-summary";
+import { formatAnalyticsAmount, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import {
   ProfessionalError,
   ProfessionalFormSection,
@@ -33,11 +34,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { FilterChip } from "@/components/workspace/view-switch";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
+import { estimateQuote } from "@/lib/enterprise/crm-sales/quote-estimate";
 import { purchaseFormGuidance } from "@/lib/enterprise/purchase-form-i18n";
 import { SupplierClaimCompensationPanel } from "@/components/enterprise/professional/supplier-claim-compensation-panel";
 
@@ -80,8 +85,23 @@ type InvoiceRecord = FinanceRecord & {
   retailOrigin?: { invoiceId: string; invoiceNumber: string; siteId: string; returnRequestId: string | null; returnNumber: string | null; returnStatus: string } | null;
   supplierInvoiceId?: string;
   replacementCreditNoteId?: string|null;
-  items?: Array<{ id: string; description: string; quantity: string | number; unitPrice: string | number; discountAmount?: string | number }>;
+  items?: Array<{ id: string; description: string; quantity: string | number; unitPrice: string | number; discountAmount?: string | number; netAmount?: string | number }>;
+  /** The customer or the supplier, by name. */
+  partyName?: string | null;
+  /** Why the record came back to its author, as long as it was not submitted again. */
+  refusal?: { reason: string; decidedAt?: string | null } | null;
+  purchaseId?: string | null;
+  reason?: string;
+  salesInvoice?: { id: string; number: string } | null;
+  supplierInvoice?: { id: string; number: string } | null;
+  subtotal?: string | number;
+  discountTotal?: string | number;
+  taxTotal?: string | number;
+  amountPaid?: string | number;
+  amountCredited?: string | number;
   pendingApproverName?: string | null;
+  /** Something left to settle after the last day, as the server counts it. */
+  isLate?: boolean;
   capabilities?: RecordCapabilities;
   threeWayMatch?: { status?: string; quantityVariance?: string | number; priceVariance?: string | number; taxVariance?: string | number; lineMatchJson?: PurchaseReceiptMatchDetails | null; overrideReason?: string | null } | null;
 };
@@ -101,7 +121,29 @@ type InvoiceLine = {
   taxRecoveryRequested: boolean;
 };
 type AvailableTax = { id: string; code: string; nameFr: string; nameEn: string; taxTreatment: string; category: string };
+type RecordKind = "invoice" | "credit" | "balance";
+type OpenRecord = { record: InvoiceRecord; kind: RecordKind };
 type ActionTarget = { record: InvoiceRecord; action: string; kind: "invoice" | "credit" };
+
+type InvoiceTab = "invoices" | "balances" | "credits";
+/** The views of the first version stay valid in the address: other screens and saved links lead to them. */
+const tabOfAddress = (value: string | null): InvoiceTab => value === "credits" ? "credits" : ["balances", "ageing", "overdue", "to-pay"].includes(value || "") ? "balances" : "invoices";
+/** Balances open on what is left to settle; a settled one is a filter away. */
+const defaultView: Record<InvoiceTab, string> = { invoices: "", balances: "OPEN", credits: "" };
+const viewOfAddress = (value: string | null) => value === "overdue" ? "LATE" : value === "to-approve" ? "WORKFLOW" : defaultView[tabOfAddress(value)];
+/** Not statuses: what waits for this person, and what should already be settled. The server counts them. */
+const SERVER_VIEWS = ["TO_DECIDE", "LATE"];
+const AGE_VIEWS = ["TO_DUE", "D1_30", "D31_60", "D61_90", "D90_PLUS"];
+const viewLabels: Record<string, EnterpriseFinanceKey> = {
+  TO_DECIDE: "toApprove", LATE: "overdue", WORKFLOW: "pendingApproval", DRAFT: "drafts", OPEN: "openBalances", CLOSED: "settledBalances",
+  TO_DUE: "notDue", D1_30: "ageing1To30", D31_60: "ageing31To60", D61_90: "ageing61To90", D90_PLUS: "ageingOver90",
+};
+/** The links of Validations, of notifications and of the other modules: which record they name, and its kind. */
+const LINKED_ENTITIES: Record<string, RecordKind> = {
+  EnterpriseSalesInvoice: "invoice", EnterpriseSupplierInvoice: "invoice", EnterpriseSalesCreditNote: "credit", EnterpriseSupplierCreditNote: "credit",
+  EnterpriseReceivable: "balance", EnterprisePayable: "balance",
+};
+const LINK_PARAMS = ["invoiceId", "supplierInvoiceId", "invoice", "creditNoteId", "supplierCreditNoteId", "creditNote", "recordId", "entityType"];
 
 const invoiceT = (locale: FinanceLocale, key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
 const copy = invoiceT;
@@ -147,6 +189,8 @@ function creditTransitionActions(status: string | undefined, locale: FinanceLoca
   return [];
 }
 
+/** The next step of a record, for the person who can take it: the only main action. */
+const nextSteps = ["SUBMIT", "REVIEW", "APPROVE", "ISSUE", "POST"];
 function retailReturnStatusKey(status: string): EnterpriseFinanceKey {
   if (status === "SUBMITTED") return "retailReturnSubmitted";
   if (status === "INSPECTED") return "retailReturnInspected";
@@ -177,15 +221,16 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
   const moduleCode = definition.code as "FINANCE_RECEIVABLES" | "FINANCE_PAYABLES";
   const isReceivables = moduleCode === "FINANCE_RECEIVABLES";
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState(searchParams.get("tab") || "invoices");
+  const [tab, setTab] = useState<InvoiceTab>(() => tabOfAddress(searchParams.get("tab")));
+  /** One status, or one of the views the server counts. */
+  const [view, setView] = useState(() => viewOfAddress(searchParams.get("tab")));
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [ageBucket, setAgeBucket] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [detail, setDetail] = useState<InvoiceRecord | null>(null);
+  const [open, setOpen] = useState<OpenRecord | null>(null);
+  const [amountsOpen, setAmountsOpen] = useState(false);
   const [refundClaim,setRefundClaim]=useState<RefundClaim|null>(null);
   const activeOrganizationIdRef=useRef(organizationId);
   const [refundPaymentId,setRefundPaymentId]=useState<string|null>(null);
@@ -216,7 +261,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     setRefundPaymentId(null);
     setRefundKey("");
     setRefundBankValid(false);
-    setDetail(null);
+    setOpen(null);
     setActionTarget(null);
     setCreditTarget(null);
     setCreateOpen(false);
@@ -238,24 +283,21 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
 
   const endpointName = useMemo(() => {
     if (tab === "credits") return isReceivables ? "sales-credit-notes" : "supplier-credit-notes";
-    if (tab === "invoices" || (!isReceivables && tab === "to-approve")) return isReceivables ? "sales-invoices" : "supplier-invoices";
+    if (tab === "invoices") return isReceivables ? "sales-invoices" : "supplier-invoices";
     return isReceivables ? "receivables" : "payables";
   }, [isReceivables, tab]);
   const endpoint = `/api/enterprise/${organizationId}/${endpointName}`;
   const filters = useMemo<Record<string, string | boolean | undefined>>(() => ({
-    overdue: tab === "overdue" ? true : undefined,
-    ageBucket: tab === "ageing" && ageBucket ? ageBucket : undefined,
-    workflowPending: !isReceivables && tab === "to-approve" ? true : undefined,
+    overdue: tab === "balances" && view === "LATE" ? true : undefined,
+    ageBucket: tab === "balances" && AGE_VIEWS.includes(view) ? view : undefined,
+    scope: tab !== "balances" && SERVER_VIEWS.includes(view) ? view : undefined,
+    workflowPending: tab === "invoices" && view === "WORKFLOW" ? true : undefined,
     dateFrom, dateTo,
-  }), [ageBucket, dateFrom, dateTo, isReceivables, tab]);
-  const effectiveStatus = useMemo(() => {
-    if (status) return status;
-    if (["ageing", "to-pay"].includes(tab)) return "OPEN";
-    return "";
-  }, [status, tab]);
-  const collection = useOperationalFinanceCollection<InvoiceRecord>({ endpoint, page, search, status: effectiveStatus, filters, refreshKey });
+  }), [dateFrom, dateTo, tab, view]);
+  const status = [...SERVER_VIEWS, ...AGE_VIEWS, "WORKFLOW"].includes(view) ? "" : view;
+  const collection = useOperationalFinanceCollection<InvoiceRecord>({ endpoint, page, search, status, filters, refreshKey });
   const exportColumns: FinanceExportColumn[] = [
-    { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.number || row.reference || row.id || "") },
+    { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => financeRecordTitle(row as FinanceRecord, locale) },
     { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => financeStatusLabel(String(row.status || ""), locale) },
     { key: "date", labelFr: "Date de la pièce / échéance", labelEn: "Document date / due date", get: (row) => financeDate(row.invoiceDate || row.creditDate || row.dueDate, locale) },
     { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currencyCode || row.currency || "") },
@@ -268,23 +310,44 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       { key: "payableAvailable", labelFr: "Dette mobilisable", labelEn: "Available payable",get:(row:Record<string,unknown>)=>String(row.payableAllocatableAmount ?? "") },
       { key: "returnClaim", labelFr: purchaseFormGuidance("fr","returnSettlementRecognized"),labelEn:purchaseFormGuidance("en","returnSettlementRecognized"),get:(row:Record<string,unknown>)=>{const linked=row.supplierReturn as InvoiceRecord["supplierReturn"];return linked?.status==="RECONCILED"?String(linked.settlementClaimAmount ?? ""):"";} },
     ] : []),
+    { key: "party", labelFr: translateEnterpriseFinance("fr", isReceivables ? "customer" : "supplier"), labelEn: translateEnterpriseFinance("en", isReceivables ? "customer" : "supplier"), get: (row) => String(row.partyName || "") },
+    ...(tab === "credits" ? [] : [{ key: "outstanding", labelFr: translateEnterpriseFinance("fr", "outstanding"), labelEn: translateEnterpriseFinance("en", "outstanding"), get: (row: Record<string, unknown>) => String(row.outstandingAmount ?? "") }]),
   ];
-  const { summary, error: summaryError } = useOperationalFinanceSummary(organizationId, moduleCode, refreshKey);
 
+  const recordUnavailable = professionalErpT(locale, "common.recordUnavailable");
+  const recordEndpoint = (kind: RecordKind) => `/api/enterprise/${organizationId}/${kind === "credit"
+    ? (isReceivables ? "sales-credit-notes" : "supplier-credit-notes")
+    : kind === "balance" ? (isReceivables ? "receivables" : "payables") : (isReceivables ? "sales-invoices" : "supplier-invoices")}`;
+  const linkedCredit = searchParams.get(isReceivables ? "creditNoteId" : "supplierCreditNoteId") || searchParams.get("creditNote");
+  const linkedInvoice = searchParams.get(isReceivables ? "invoiceId" : "supplierInvoiceId") || searchParams.get("invoice");
+  const linkedKind: RecordKind | undefined = linkedCredit ? "credit" : linkedInvoice ? "invoice" : LINKED_ENTITIES[searchParams.get("entityType") || ""];
+  const linkedId = linkedCredit || linkedInvoice || (linkedKind ? searchParams.get("recordId") : null);
+  const linkedEndpoint = linkedKind ? recordEndpoint(linkedKind) : "";
   useEffect(() => {
-    const invoiceKey = isReceivables ? "invoiceId" : "supplierInvoiceId";
-    const creditKey = isReceivables ? "creditNoteId" : "supplierCreditNoteId";
-    const invoiceId = searchParams.get(invoiceKey);
-    const creditId = searchParams.get(creditKey) || (!isReceivables ? searchParams.get("creditNote") : null);
-    const deepId = creditId || invoiceId;
-    if (!deepId) return;
-    const directName = creditId
-      ? (isReceivables ? "sales-credit-notes" : "supplier-credit-notes")
-      : (isReceivables ? "sales-invoices" : "supplier-invoices");
-    fetchOperationalFinanceRecord<InvoiceRecord>(`/api/enterprise/${organizationId}/${directName}`, deepId)
-      .then((record) => { if (record) setDetail(record); })
-      .catch((error) => setErrorMessage(safeFinanceError(error, translateEnterpriseFinance(locale, "financeDetails"), locale)));
-  }, [isReceivables, organizationId, searchParams, locale]);
+    if (!linkedId || !linkedKind) return;
+    let active = true;
+    fetchOperationalFinanceRecord<InvoiceRecord>(linkedEndpoint, linkedId)
+      .then((record) => { if (!active) return; if (record) setOpen({ record, kind: linkedKind }); else setErrorMessage(recordUnavailable); })
+      .catch((error) => { if (active) setErrorMessage(safeFinanceError(error, recordUnavailable, locale)); });
+    return () => { active = false; };
+  }, [linkedEndpoint, linkedId, linkedKind, locale, recordUnavailable]);
+
+  /** Closing a record named by the address clears it, so that a refresh does not open it again. */
+  function closeRecord() {
+    setOpen(null);
+    if (linkedId) replaceAddress((params) => LINK_PARAMS.forEach((name) => params.delete(name)));
+  }
+
+  /** The invoice behind a balance or a credit note, with its lines and its actions. */
+  async function openLinkedInvoice(invoiceId: string) {
+    setBusy(true); setErrorMessage("");
+    try {
+      const record = await fetchOperationalFinanceRecord<InvoiceRecord>(recordEndpoint("invoice"), invoiceId);
+      if (!record) throw new Error(recordUnavailable);
+      setOpen({ record, kind: "invoice" });
+    } catch (error) { setErrorMessage(safeFinanceError(error, recordUnavailable, locale)); }
+    finally { setBusy(false); }
+  }
 
   // "Facture fournisseur" on a purchase opens this form with its supplier and its purchase (#1373).
   const linkedPurchaseId = !isReceivables && canCreate ? searchParams.get("purchaseId") || "" : "";
@@ -373,7 +436,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     setBusy(true); setErrorMessage("");
     try {
       await financeMutation(path, payload);
-      setActionTarget(null); setDetail(null); setRefreshKey((value) => value + 1); setMessage(t("invoiceWorkflowUpdated"));
+      setActionTarget(null); closeRecord(); setRefreshKey((value) => value + 1); setMessage(t("invoiceWorkflowUpdated"));
     } catch (error) {
       setErrorMessage(safeFinanceError(error, t("transitionFailed"), locale));
     } finally { setBusy(false); }
@@ -387,7 +450,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       const body=await response.json();
       if(!response.ok||!body.claim)throw new Error("CLAIM_UNAVAILABLE");
       if(activeOrganizationIdRef.current!==requestOrganizationId)return;
-      setRefundClaim(body.claim as RefundClaim);setRefundKey(crypto.randomUUID());setDetail(null);
+      setRefundClaim(body.claim as RefundClaim);setRefundKey(crypto.randomUUID());setOpen(null);
     }catch{if(activeOrganizationIdRef.current===requestOrganizationId)setErrorMessage(locale==="en"?"Unable to open the supplier claim. Check Finance access and accounting evidence.":"Impossible d’ouvrir la créance fournisseur. Vérifiez les droits Finance et les pièces comptables.");}
     finally{if(activeOrganizationIdRef.current===requestOrganizationId)setBusy(false);}
   }
@@ -427,87 +490,142 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
         creditDate: String(form.get("creditDate") || ""),
         items: creditTarget.items.map((item) => ({ sourceInvoiceItemId: item.id, description: item.description, quantity: String(item.quantity), unitPrice: String(item.unitPrice), discountAmount: String(item.discountAmount || 0) })),
       });
-      setCreditTarget(null); setDetail(null); setTab("credits"); setRefreshKey((value) => value + 1); setMessage(t("creditNoteCreated"));
+      setCreditTarget(null); closeRecord(); selectTab("credits"); setRefreshKey((value) => value + 1); setMessage(t("creditNoteCreated"));
     } catch (error) {
       setErrorMessage(safeFinanceError(error, t("creditNoteCreationFailed"), locale));
     } finally { setBusy(false); }
   }
 
-  const tabs = isReceivables ? [
-    { id: "invoices", label: t("customerInvoices") }, { id: "balances", label: t("receivables") }, { id: "credits", label: t("creditNotes") }, { id: "ageing", label: t("dueDates") }, { id: "overdue", label: t("overdue") },
-  ] : [
-    { id: "invoices", label: t("supplierInvoices") }, { id: "balances", label: t("payables") }, { id: "credits", label: t("supplierCreditNotes") }, { id: "to-approve", label: t("toApprove") }, { id: "to-pay", label: t("toPay") }, { id: "overdue", label: t("overdue") },
+  const selectView = (next: string) => { setView(next); setPage(1); };
+  const selectTab = (next: InvoiceTab) => {
+    setTab(next); setView(defaultView[next]); setPage(1);
+    replaceAddress((params) => { LINK_PARAMS.forEach((name) => params.delete(name)); if (next === "invoices") params.delete("tab"); else params.set("tab", next); });
+  };
+  const listKind: RecordKind = tab === "credits" ? "credit" : tab === "balances" ? "balance" : "invoice";
+  const tabs: Array<{ id: InvoiceTab; label: string }> = [
+    { id: "invoices", label: t("invoicesTab") }, { id: "balances", label: t(isReceivables ? "toCollect" : "toPay") }, { id: "credits", label: t("creditNotes") },
   ];
-  const pendingCount = isReceivables ? summary?.pendingApprovalCount || 0 : summary?.pendingDecisionCount || 0;
-  const detailKind: "invoice" | "credit" = endpointName.includes("credit-notes") || Boolean(detail?.creditDate) ? "credit" : "invoice";
-  const detailHasWorkflow = detailKind === "credit" || endpointName.includes("invoices");
+  const statuses = tab === "balances" ? ["OPEN", ...AGE_VIEWS, "CLOSED"]
+    : tab === "credits" ? ["DRAFT", "PENDING_APPROVAL", "APPROVED", "POSTED", "REJECTED"]
+      : isReceivables ? ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE", "CANCELLED", "VOIDED"]
+        : ["DRAFT", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED", "REJECTED", "POSTED", "PARTIALLY_PAID", "PAID", "CANCELLED"];
+  const viewName = (value: string) => value === "APPROVED" && tab === "invoices" ? t(isReceivables ? "toIssue" : "toPost") : viewLabels[value] ? t(viewLabels[value]) : financeStatusLabel(value, locale);
+  const statusName = (value: string) => tab === "balances" ? viewName(value) : financeStatusLabel(value, locale);
+  // Only what this person can act on, or what is going wrong, stands in one tap.
+  const quickViews = tab === "balances" ? ["LATE", "TO_DUE"]
+    : tab === "credits" ? [...(canApprove ? ["TO_DECIDE"] : []), "DRAFT"]
+      : [...(canApprove ? ["TO_DECIDE"] : []), "LATE", ...(canManage ? ["APPROVED"] : []), "DRAFT"];
+  const periodLabel = [dateFrom, dateTo].filter(Boolean).map((value) => financeDate(value, locale)).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  const applied = [
+    ...(view && !quickViews.includes(view) ? [{ key: "status", label: viewName(view), onRemove: () => selectView("") }] : []),
+    ...(periodLabel ? [{ key: "period", label: periodLabel, onRemove: () => { setDateFrom(""); setDateTo(""); setPage(1); } }] : []),
+  ];
+  const filtered = Boolean(search.trim() || (view && view !== defaultView[tab]) || dateFrom || dateTo);
+  const title = t(isReceivables ? "customerInvoices" : "supplierInvoices");
+  const listTitle = `${title} · ${tabs.find((item) => item.id === tab)?.label || ""}`;
+  const [emptyTitle, emptyHelp] = ({ invoices: ["noInvoiceYet", "noInvoiceYetHelp"], balances: ["noBalanceYet", "noBalanceYetHelp"], credits: ["noCreditYet", "noCreditYetHelp"] } as const)[tab];
+  const remaining = t(isReceivables ? "remainingToCollect" : "remainingToPay");
+
+  const money = (value: unknown, record: { currencyCode?: string }) => record.currencyCode ? financeMoney(value, String(record.currencyCode), locale) : (locale === "en" ? "Currency unavailable" : "Devise indisponible");
   const actionRequiresReason = Boolean(actionTarget && ["REJECT", "REQUEST_CORRECTION", "CANCEL", "VOID"].includes(actionTarget.action));
   const printCustomerInvoice = (id: string) => window.open(`/api/enterprise/${organizationId}/sales-invoices/${encodeURIComponent(id)}/print?lang=${locale}`, "_blank", "noopener,noreferrer");
+  const invoiceIdOf = (record: InvoiceRecord, kind: RecordKind) => kind === "invoice" ? record.id : (isReceivables ? record.salesInvoiceId : record.supplierInvoiceId) || null;
+  const decides = (record: InvoiceRecord) => Boolean(record.capabilities?.canReview || record.capabilities?.canApprove);
 
-  const invoiceIdFor = (record: InvoiceRecord) => isReceivables && detailKind !== "credit"
-    ? (endpointName === "sales-invoices" ? record.id : record.salesInvoiceId || null)
-    : null;
+  /** The steps the server allows this person on this record, in the order of the business, then what can be done around it. */
+  const actionsFor = (detail: InvoiceRecord, kind: RecordKind): BusinessContextAction[] => {
+    const invoiceId = invoiceIdOf(detail, kind);
+    const steps = kind === "balance" ? [] : (kind === "credit" ? creditTransitionActions(detail.status, locale) : invoiceTransitionActions(detail.status, locale, isReceivables))
+      .filter((action) => !(isReceivables && kind === "credit" && detail.retailOrigin && action.action === "POST") && capabilityAllowsAction(detail, action.action));
+    return [
+      { id: "open", label: t("openRecord"), icon: Eye, onSelect: () => setOpen({ record: detail, kind }) },
+      ...(kind !== "invoice" && invoiceId ? [{ id: "invoice", label: t("openLinkedInvoice"), icon: FileText, onSelect: () => void openLinkedInvoice(invoiceId) }] : []),
+      ...(isReceivables && kind !== "credit" && invoiceId ? [{ id: "print", label: t("printInvoicePreview"), icon: Printer, onSelect: () => printCustomerInvoice(invoiceId) }] : []),
+      ...(!isReceivables && kind === "invoice" && detail.purchaseId ? [{ id: "purchase", label: t("openPurchase"), icon: ShoppingCart, onSelect: () => { window.location.href = `/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(String(detail.purchaseId))}`; } }] : []),
+      ...steps.map((action) => ({ id: action.action, label: action.label, icon: action.icon, destructive: "destructive" in action ? action.destructive : undefined, onSelect: () => setActionTarget({ record: detail, action: action.action, kind: kind === "credit" ? "credit" as const : "invoice" as const }) })),
+      ...(kind === "invoice" && detail.capabilities?.canCreateCredit ? [{ id: "credit", label: t("createCreditNote"), icon: FileMinus2, onSelect: () => setCreditTarget(detail) }] : []),
+    ];
+  };
+  const nextStepOf = (actions: BusinessContextAction[], kind: RecordKind) => kind === "balance" ? "invoice" : nextSteps.find((step) => actions.some((action) => action.id === step));
 
-  return <ModuleWorkspace>
-    <ModuleHeader
-      eyebrow={`${isReceivables ? t("receivablesEyebrow") : t("payablesEyebrow")} · ${organizationName}`}
-      title={t(isReceivables ? "receivablesTitle" : "payablesTitle")}
-      description={locale === "en" ? definition.descriptionEn : definition.descriptionFr}
-      count={`${collection.pagination.total}`}
-      primaryAction={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />{t("newInvoice")}</Button> : undefined}
+  /** How much, where it stands, and what waits for this person. */
+  const standing = (record: InvoiceRecord, kind: RecordKind, inRecord = false) => <RegisterStanding inRecord={inRecord} amount={money(kind === "balance" ? record.outstandingAmount : record.grandTotal, record)}>
+    {decides(record) ? <StatusBadge tone="warning">{t("decisionRequired")}</StatusBadge>
+      : kind === "balance" ? (record.status === "OPEN" ? null : <StatusBadge tone="success">{t("settledBalances")}</StatusBadge>)
+        : record.status ? <StatusBadge tone={financeStatusTone(record.status)}>{financeStatusLabel(record.status, locale)}</StatusBadge> : null}
+    {record.isLate ? <StatusBadge tone="danger">{t("overdue")}</StatusBadge> : null}
+  </RegisterStanding>;
+  const waitingFor = (record: InvoiceRecord) => record.pendingApproverName && !decides(record) ? `${t("waitingFor")} ${record.pendingApproverName}` : "";
+  const rowDescription = (record: InvoiceRecord, kind: RecordKind) => {
+    const total = kind === "balance" ? record.originalAmount : record.grandTotal;
+    const partly = Number(record.outstandingAmount || 0) > 0 && Number(record.outstandingAmount) < Number(total || 0);
+    return [
+      kind === "credit" ? record.reason : record.dueDate && !(kind === "invoice" && ["PAID", "CANCELLED", "VOIDED"].includes(record.status || "")) ? `${t("dueOn")} ${financeDate(record.dueDate, locale)}` : "",
+      partly && kind === "invoice" ? `${remaining} ${money(record.outstandingAmount, record)}` : partly ? `${t("total")} : ${money(total, record)}` : "",
+      waitingFor(record),
+    ].filter(Boolean).join(" · ");
+  };
+
+  const estimate = createOpen ? estimateQuote(lines.map((line) => ({ quantity: line.quantity, unitPrice: line.unitPrice, discountRate: "0", taxRate: "0" }))) : null;
+  const discounts = lines.reduce((sum, line) => sum + Math.round(Number(line.discountAmount || 0) * 100), 0);
+  const beforeTax = estimate && Number.isFinite(discounts) ? Math.round(Number(estimate.subtotal) * 100) - discounts : null;
+  const detail = open?.record || null;
+  const detailKind: RecordKind = open?.kind || "invoice";
+  const detailActions = detail ? actionsFor(detail, detailKind).filter((action) => action.id !== "open") : [];
+  const feedbackInDialog = createOpen || open || actionTarget || creditTarget || refundClaim;
+  const dialogError = errorMessage ? <ProfessionalError message={errorMessage} notify={false} /> : null;
+  const moduleDescription = <p className="text-meta text-dtsc-muted">{locale === "en" ? definition.descriptionEn : definition.descriptionFr} {t("currenciesSeparated")}</p>;
+
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={title}
+      primaryAction={canCreate ? <Button className="min-w-11" onClick={() => { setErrorMessage(""); setCreateOpen(true); }}><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{t("newInvoice")}</span></Button> : undefined} />
+    <ProfessionalTabs value={tab} onChange={selectTab} items={tabs} label={t("financeModuleViews")} />
+    <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
+      search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} label={t(isReceivables ? "searchCustomerInvoices" : "searchSupplierInvoices")} placeholder={t(isReceivables ? "searchCustomerInvoices" : "searchSupplierInvoices")} />}
+      controls={<ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={listTitle}
+        subtitleFr="DTSC Platform · Comptabilité & conformité" subtitleEn="DTSC Platform · Accounting & compliance"
+        endpoint={endpoint} columns={exportColumns}
+        filters={{ search: search.trim(), status, ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value).map(([key, value]) => [key, String(value)])) }}
+        reportFilters={[
+          ...(search.trim() ? [{ label: professionalErpT(locale, "common.reportSearch"), value: search.trim() }] : []),
+          ...(view ? [{ label: t("status"), value: viewName(view) }] : []),
+          ...(periodLabel ? [{ label: t("period"), value: periodLabel }] : []),
+        ]}
+        status={view} onStatusChange={selectView}
+        statuses={[{ id: "", label: t(tab === "balances" ? "allBalances" : "allStatuses") }, ...(tab === "invoices" ? [{ id: "WORKFLOW", label: t("pendingApproval") }] : []), ...statuses.map((id) => ({ id, label: statusName(id) }))]}
+        dateFrom={dateFrom} dateTo={dateTo} onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }}
+        folded={{
+          applied, resultCount: collection.pagination.total,
+          onReset: () => { setView(defaultView[tab]); setDateFrom(""); setDateTo(""); setPage(1); },
+          quick: quickViews.map((entry) => { const count = knownTotal(collection, collection.statusTotals[entry] ?? 0); return <FilterChip key={entry} active={view === entry} onSelect={() => selectView(view === entry ? defaultView[tab] : entry)}>{viewName(entry)}{count === undefined ? "" : ` · ${count}`}</FilterChip>; }),
+          menu: [{ key: "amounts", label: professionalErpT(locale, "sales.amounts"), icon: Coins, onSelect: () => setAmountsOpen(true) }],
+        }} />}
     />
-    <ModuleMetrics label={t("financeCycleMetrics")}>
-      <ModuleMetric label={t("openItems")} value={summary?.openCount || 0} />
-      <ModuleMetric label={t("overdue")} value={summary?.overdueCount || 0} />
-      <ModuleMetric label={t("toApprove")} value={pendingCount} />
-      <ModuleMetric label={t("viewTotal")} value={collection.pagination.total} />
-    </ModuleMetrics>
-    <ModuleToolbar
-      search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("financeSearchPlaceholder")} />}
-      controls={<div className="grid min-w-0 gap-2"><ProfessionalTabs value={tab} onChange={(value) => { setTab(value); setStatus(""); setAgeBucket(""); setPage(1); setDetail(null); }} items={tabs} label={t("financeViews")} /><div className="flex min-w-0 flex-wrap items-end gap-2"><NativeSelect value={status} onChange={(value) => { setStatus(value); setPage(1); }} items={[{ id: "", label: t("allStatuses") }, ...["DRAFT", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED", "REJECTED", "ISSUED", "POSTED", "PARTIALLY_PAID", "PAID", "CANCELLED"].map((id) => ({ id, label: financeStatusLabel(id, locale) }))]} /><FinanceDateFilter locale={locale} from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} /><FinanceExportControls endpoint={endpoint} organizationName={organizationName} title={`${locale === "en" ? definition.labelEn : definition.labelFr} · ${tab}`} locale={locale} filters={{ search, status: effectiveStatus, overdue: tab === "overdue" ? "true" : "", ageBucket: tab === "ageing" ? ageBucket : "", workflowPending: !isReceivables && tab === "to-approve" ? "true" : "", dateFrom, dateTo }} columns={exportColumns} disabled={collection.loading} /></div></div>}
-      summary={t("currenciesSeparated")}
-    />
-    <ModuleContent>
-      {summaryError ? <ProfessionalError message={summaryError} /> : null}
-      {!collection.loading && !collection.error ? <FinanceFilteredTotals rows={collection.filteredTotals} locale={locale} /> : null}
-      <ModuleSection title={tabs.find((item) => item.id === tab)?.label || ""} description={t(isReceivables ? "receivablesSectionDescription" : "payablesSectionDescription")}>
-        {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading /> : <div className="grid gap-3">
-          {tab === "ageing" ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            {[
-              ["", t("allDueDates")],
-              ["TO_DUE", t("notDue")], ["D1_30", "1–30"], ["D31_60", "31–60"], ["D61_90", "61–90"], ["D90_PLUS", t("over90Days")],
-            ].map(([id, label]) => <button type="button" key={id} aria-pressed={ageBucket === id}
-              onClick={() => { setAgeBucket(id); setPage(1); }}
-              className={`rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus ${ageBucket === id ? "border-sky-500 bg-sky-500/10" : "border-dtsc-border hover:border-sky-500/60"}`}>
-              <span className="block text-xs font-black uppercase text-dtsc-muted">{label}</span>
-              <span className="mt-2 block text-2xl font-black text-dtsc-ink">{id ? summary?.ageing?.[id as keyof NonNullable<typeof summary.ageing>] || 0 : summary?.openCount || 0}</span>
-              <span className="mt-1 block text-xs text-dtsc-muted">{t("records")}</span>
-            </button>)}
-          </div> : null}
-          <FinanceRecordList items={collection.items} locale={locale} emptyTitle={t("noItemInView")}
-            emptyDescription={t("professionalFormOrFilters")} onOpen={(record) => setDetail(record as InvoiceRecord)}
-            actions={isReceivables && (endpointName === "sales-invoices" || endpointName === "receivables") ? (record) => {
-              const invoiceId = endpointName === "sales-invoices" ? record.id : (record as InvoiceRecord).salesInvoiceId;
-              return invoiceId ? <div data-responsive-actions className="flex min-w-0 flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => setDetail(record as InvoiceRecord)}><Eye className="h-4 w-4" />{t("detailsLabel")}</Button>
-                <Button size="sm" variant="outline" onClick={() => printCustomerInvoice(invoiceId)}><Printer className="h-4 w-4" />{t("printInvoicePreview")}</Button>
-              </div> : null;
-            } : !isReceivables ? (record) => {
-              const row=record as InvoiceRecord;
-              return <div className="flex min-w-0 flex-wrap items-center gap-2" data-responsive-actions>
-                {row.supplierReturn?.status==="DISPATCHED"?<StatusBadge tone="warning">{purchaseFormGuidance(locale,"returnFinanceReserved")} : {financeMoney(row.supplierReturnReservedAmount,String(row.currencyCode),locale)}</StatusBadge>:null}
-                <Button size="sm" variant="outline" onClick={()=>setDetail(row)}><Eye className="h-4 w-4"/>{t("detailsLabel")}</Button>
-              </div>;
-            } : undefined}
-          />
-        </div>}
-        <FinancePaginationControls pagination={collection.pagination} page={page} onPage={setPage} locale={locale} />
-      </ModuleSection>
-      <ProfessionalHelp moduleCode={moduleCode} />
-    </ModuleContent>
+    {errorMessage && !feedbackInDialog ? dialogError : null}
+    <ErpDesign2RegisterSection id="finance-invoices-register" hideHeading title={listTitle}>
+      {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading />
+        : !collection.items.length ? <EmptyState compact title={filtered ? professionalErpT(locale, "sales.noMatch") : t(emptyTitle)} description={filtered ? professionalErpT(locale, "common.noMatchHelp") : t(emptyHelp)} />
+          : <BusinessList ariaLabel={listTitle}>{collection.items.map((record) => {
+            const number = financeRecordTitle(record, locale);
+            return <BusinessListItem key={record.id} title={record.partyName || number} status={standing(record, listKind)}
+              meta={[record.partyName ? number : "", listKind === "balance" ? "" : financeDate(record.invoiceDate || record.creditDate, locale)].filter(Boolean).join(" · ") || undefined}
+              description={<>
+                {rowDescription(record, listKind) || null}
+                {!isReceivables && record.supplierReturn?.status === "DISPATCHED" ? <span className="block text-dtsc-warning">{purchaseFormGuidance(locale, "returnFinanceReserved")} : {financeMoney(record.supplierReturnReservedAmount, String(record.currencyCode), locale)}</span> : null}
+              </>}
+              onOpen={() => { setErrorMessage(""); setOpen({ record, kind: listKind }); }} openLabel={`${t("openRecord")} ${number}`}
+              actions={<ContextActions label={`${t("recordActions")} ${number}`} actions={actionsFor(record, listKind)} />} />;
+          })}</BusinessList>}
+    </ErpDesign2RegisterSection>
+    <RegisterPager page={collection.pagination.page} pageCount={collection.pagination.pageCount} onPage={setPage} />
+    <FinanceAmountsDialog open={amountsOpen} onClose={() => setAmountsOpen(false)} locale={locale} rows={collection.filteredTotals} />
+    {moduleDescription}
+    <ProfessionalHelp moduleCode={moduleCode} />
 
-    <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); resetCreate(); } }} title={t(isReceivables ? "newCustomerInvoice" : "newSupplierInvoice")} description={t("sourcesRevalidated")} presentation="editor" className="h-[96dvh] max-w-5xl">
-      <form onSubmit={createInvoice} className="grid gap-6">
+    <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); resetCreate(); } }} title={t(isReceivables ? "newCustomerInvoice" : "newSupplierInvoice")} presentation="editor" className="h-[96dvh] max-w-5xl"
+      footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => { setCreateOpen(false); resetCreate(); }}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-form" disabled={busy}>{busy ? t("saving") : t("saveDraft")}</Button></>}>
+      <form id="finance-invoice-form" onSubmit={createInvoice} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-5" data-dtsc-guided-form="finance-invoice">
+        {dialogError}
         <ProfessionalFormSection title={t("partyAndSource")}>
           {isReceivables ? <>
             <Field label={t("customer")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="customer" name="businessPartyId" label={t("customer")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedPartyId(option?.id || ""); setSelectedOrderId(""); }} /></Field>
@@ -530,14 +648,17 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
           {isReceivables ? <Field label={t("paymentTerms")}><Input name="paymentTerms" disabled={busy} /></Field> : null}
         </ProfessionalFormSection>
         <ProfessionalFormSection title={t("invoiceLines")}>
-          {taxSelectorMessage ? <p role="status" className="text-sm text-amber-700 dark:text-amber-300 md:col-span-2">{taxSelectorMessage}</p> : null}
-          <div className="grid gap-3 md:col-span-2">{lines.map((line, index) => <div key={line.key} className="grid gap-3 rounded-xl border border-dtsc-border p-3 md:grid-cols-12">
+          {taxSelectorMessage ? <p role="status" className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-meta text-dtsc-warning md:col-span-2">{taxSelectorMessage}</p> : null}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:col-span-2">{lines.map((line, index) => <div key={line.key} data-invoice-line className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-b border-dtsc-border pb-4 md:grid-cols-12">
             <div className="md:col-span-4"><Field label={`${t("productOrService")} ${index + 1}`}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="catalog-item" name={`catalog-${line.key}`} label={t("productOrService")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { catalogItemId: option?.id || "", ...(option ? { description: option.label, unitPrice: option.amount !== null && option.amount !== undefined ? String(option.amount) : line.unitPrice } : {}) })} /></Field></div>
             <div className="md:col-span-4"><Field label={`${t("description")} ${index + 1}`}><Input value={line.description} onChange={(event) => updateLine(line.key, { description: event.target.value })} required disabled={busy} /></Field></div>
             {!isReceivables ? <div className="md:col-span-4"><Field label={t("expense")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense-account" name={`expenseAccount-${line.key}`} label={t("expense")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { expenseAccountId: option?.id || "" })} /></Field></div> : null}
             <div className="md:col-span-2"><Field label={t("quantityShort")}><Input type="number" min="0.000001" step="0.000001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} required disabled={busy} /></Field></div>
             <div className="md:col-span-2"><Field label={t("price")}><Input type="number" min="0" step="0.01" value={line.unitPrice} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} required disabled={busy} /></Field></div>
             <div className="md:col-span-2"><Field label={t("discount")}><Input type="number" min="0" step="0.01" value={line.discountAmount} onChange={(event) => updateLine(line.key, { discountAmount: event.target.value })} disabled={busy} /></Field></div>
+            <details className="group min-w-0 md:col-span-12">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control text-body font-semibold text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">{t("lineTaxOptions")}<ChevronDown aria-hidden="true" className="size-4 text-dtsc-muted transition-transform group-open:rotate-180" /></summary>
+              <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-12">
             <div className="md:col-span-4"><Field label={locale === "en" ? "Primary tax" : "Taxe principale"}>
               <NativeSelect value={line.taxCodeId} onChange={(value) => updateLine(line.key, { taxCodeId: value, additionalTaxCodeIds: line.additionalTaxCodeIds.filter((id) => id !== value) })}
                 items={[{ id: "", label: locale === "en" ? "Use item tax policy" : "Règle fiscale de l'article" }, ...availableTaxes.map((tax) => ({ id: tax.id, label: `${tax.code} — ${locale === "en" ? tax.nameEn : tax.nameFr}` }))]} />
@@ -553,32 +674,55 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
             <div className="md:col-span-7"><Field label={locale === "en" ? "Tax evidence reference" : "Référence justificative fiscale"}>
               <Input value={line.taxEvidenceReference} maxLength={180} disabled={busy} placeholder={locale === "en" ? "Document / decision / legal reference" : "Document / décision / référence légale"} onChange={(event) => updateLine(line.key, { taxEvidenceReference: event.target.value })}/>
             </Field></div>
-            {!isReceivables ? <label className="flex items-center gap-2 rounded-lg border border-dtsc-border p-2 text-sm md:col-span-5"><input type="checkbox" checked={line.taxRecoveryRequested} disabled={busy} onChange={(event) => updateLine(line.key, { taxRecoveryRequested: event.target.checked })}/><span>{locale === "en" ? "Request input VAT recovery (proof + review)" : "Demander la TVA récupérable (preuve et revue exigées)"}</span></label> : null}
-            <p className="text-xs text-dtsc-muted md:col-span-12">{locale === "en" ? "Codes are company-specific. Withholding, unsupported cross-border regimes remain blocked." : "Codes propres à l'entreprise. Retenues et régimes transfrontaliers non qualifiés restent bloqués."}</p>
-            <div className="flex items-end md:col-span-2"><Button type="button" variant="outline" disabled={busy || lines.length === 1} onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}>{t("remove")}</Button></div>
-          </div>)}<Button type="button" variant="outline" disabled={busy} onClick={() => setLines((current) => [...current, newLine(current.length)])}><Plus className="h-4 w-4" />{t("addLine")}</Button></div>
+            {!isReceivables ? <label className="flex min-h-11 items-center gap-3 text-body text-dtsc-ink md:col-span-5"><input type="checkbox" className="size-5 shrink-0 accent-dtsc-accent" checked={line.taxRecoveryRequested} disabled={busy} onChange={(event) => updateLine(line.key, { taxRecoveryRequested: event.target.checked })}/><span>{locale === "en" ? "Request input VAT recovery (proof + review)" : "Demander la TVA récupérable (preuve et revue exigées)"}</span></label> : null}
+            <p className="text-meta text-dtsc-muted md:col-span-12">{locale === "en" ? "Codes are company-specific. Withholding, unsupported cross-border regimes remain blocked." : "Codes propres à l'entreprise. Retenues et régimes transfrontaliers non qualifiés restent bloqués."}</p>
+              </div>
+            </details>
+            {lines.length > 1 ? <div className="md:col-span-12"><Button type="button" variant="outline" disabled={busy} aria-label={`${t("remove")} · ${t("productOrService")} ${index + 1}`} onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}><Trash2 aria-hidden="true" />{t("remove")}</Button></div> : null}
+          </div>)}<Button type="button" variant="outline" className="w-fit" disabled={busy} onClick={() => setLines((current) => [...current, newLine(current.length)])}><Plus aria-hidden="true" />{t("addLine")}</Button></div>
         </ProfessionalFormSection>
-        {isReceivables ? <ProfessionalFormSection title={t("notes")}><Field label={t("internalNotes")}><textarea name="notes" rows={4} disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /></Field></ProfessionalFormSection> : null}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => { setCreateOpen(false); resetCreate(); }}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{busy ? (locale === "en" ? "Saving…" : "Enregistrement…") : t("saveDraft")}</Button></div>
+        <section aria-live="polite" aria-atomic="true" aria-label={t("estimateBeforeTax")} data-invoice-estimate className="min-w-0 border-t border-dtsc-border pt-4">
+          {beforeTax !== null && beforeTax >= 0 ? <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><span>{t("estimateBeforeTax")}</span><span className="tabular-nums [overflow-wrap:anywhere]">{new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", { minimumFractionDigits: 2 }).format(beforeTax / 100)}</span></p> : <p className="text-meta text-dtsc-muted">{t("estimateIncomplete")}</p>}
+          <p className="mt-1 text-meta text-dtsc-muted">{t("estimateBeforeTaxHelp")}</p>
+        </section>
+        {isReceivables ? <ProfessionalFormSection title={t("notes")}><Field label={t("internalNotes")}><textarea name="notes" rows={4} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /></Field></ProfessionalFormSection> : null}
       </form>
     </Dialog>
 
-    <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? String(detail.number || detail.reference || t("financeDetails")) : ""} presentation="editor" className="max-w-5xl">
-      {detail ? <div className="grid gap-5">
-        <div className="flex flex-wrap gap-2">{detail.status ? <StatusBadge tone={financeStatusTone(detail.status)}>{financeStatusLabel(detail.status, locale)}{detail.status === "PENDING_APPROVAL" && detail.pendingApproverName ? ` (${detail.pendingApproverName})` : ""}</StatusBadge> : null}{detail.currencyCode ? <StatusBadge>{String(detail.currencyCode)}</StatusBadge> : null}</div>
-        <FinanceDetailGrid>
-          <FinanceDetailValue label={t("date")}>{financeDate(detail.invoiceDate || detail.creditDate || detail.dueDate || detail.createdAt, locale)}</FinanceDetailValue>
-          <FinanceDetailValue label={t("total")}>{financeMoney(detail.grandTotal ?? detail.originalAmount, String(detail.currencyCode || "USD"), locale)}</FinanceDetailValue>
-          {detail.outstandingAmount !== undefined ? <FinanceDetailValue label={t("outstanding")}>{financeMoney(detail.outstandingAmount, String(detail.currencyCode || "USD"), locale)}</FinanceDetailValue> : null}
-          {!isReceivables && detail.compensatedAmount !== undefined ? <FinanceDetailValue label={locale==="en"?"Non-cash settled":"Réglé par compensation"}>{detail.currencyCode?financeMoney(detail.compensatedAmount,String(detail.currencyCode),locale):(locale==="en"?"Currency unavailable":"Devise indisponible")}</FinanceDetailValue>:null}
-          {!isReceivables && detail.amountCompensated !== undefined ? <FinanceDetailValue label={locale==="en"?"Invoice offset settlement":"Compensation sur facture"}>{detail.currencyCode?financeMoney(detail.amountCompensated,String(detail.currencyCode),locale):(locale==="en"?"Currency unavailable":"Devise indisponible")}</FinanceDetailValue>:null}
-          {!isReceivables && detail.compensationReservedAmount !== undefined ? <FinanceDetailValue label={locale==="en"?"Reserved non-cash offsets":"Compensations réservées"}>{(detail.currencyCode?financeMoney(detail.compensationReservedAmount,String(detail.currencyCode),locale):(locale==="en"?"Currency unavailable":"Devise indisponible"))}</FinanceDetailValue>:null}
-          {!isReceivables && detail.payableAllocatableAmount !== undefined ? <FinanceDetailValue label={locale==="en"?"Payable still available":"Dette encore mobilisable"}>{(detail.currencyCode?financeMoney(detail.payableAllocatableAmount,String(detail.currencyCode),locale):(locale==="en"?"Currency unavailable":"Devise indisponible"))}</FinanceDetailValue>:null}
-          {detail.dueDate ? <FinanceDetailValue label={t("dueDate")}>{financeDate(detail.dueDate, locale)}</FinanceDetailValue> : null}
-        </FinanceDetailGrid>
-        {!isReceivables && detail.replacementCreditNoteId ? <div className="min-w-0 rounded-xl border border-dtsc-border p-3"><a className="break-words text-sm font-semibold text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(detail.replacementCreditNoteId)}`}>{purchaseFormGuidance(locale,"returnCreditReplacementLink")}</a></div>:null}
-        {!isReceivables && detail.supplierReturn ? <section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3" data-supplier-return-finance>
-          <div className="flex min-w-0 flex-wrap justify-between gap-2"><h3 className="font-semibold break-words">{purchaseFormGuidance(locale,"returnFinanceTitle")} · {detail.supplierReturn.reference}</h3><StatusBadge tone={detail.supplierReturn.status==="RECONCILED"?"success":"warning"}>{purchaseFormGuidance(locale,detail.supplierReturn.status==="RECONCILED"?"returnReconciled":"returnDispatched")}</StatusBadge></div>
+    <Dialog open={Boolean(open)} onClose={closeRecord} title={detail ? financeRecordTitle(detail, locale) : ""} description={detail?.partyName || undefined} className="max-w-3xl"
+      footer={detail && detailActions.length ? <RecordFooter label={t("recordActions")} actions={detailActions} next={nextStepOf(detailActions, detailKind)} busy={busy} onClose={closeRecord} /> : undefined}>
+      {detail ? <div role="group" aria-label={t("financeDetails")} tabIndex={0} data-finance-record className="grid min-w-0 gap-5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+        {dialogError}
+        {standing(detail, detailKind, true)}
+        {detail.refusal ? <div data-finance-refusal className={`rounded-control px-3 py-2 text-body ${detail.status === "REJECTED" ? "bg-dtsc-danger-soft text-dtsc-danger" : "bg-dtsc-warning-soft text-dtsc-warning"}`}><p className="font-semibold">{t(detail.status === "REJECTED" ? "refusedBecause" : "returnedBecause")}</p><p className="mt-0.5 whitespace-pre-wrap break-words">{detail.refusal.reason}</p></div> : null}
+        {waitingFor(detail) ? <p className="text-body text-dtsc-muted">{waitingFor(detail)}</p> : null}
+        <RecordFacts facts={[
+          ...(detail.partyName ? [{ label: t(isReceivables ? "customer" : "supplier"), value: detail.partyName }] : []),
+          ...(detailKind === "balance" ? [] : [{ label: t("date"), value: financeDate(detail.invoiceDate || detail.creditDate || detail.createdAt, locale) }]),
+          ...(detail.dueDate ? [{ label: t("dueDate"), value: financeDate(detail.dueDate, locale) }] : []),
+          ...(detailKind === "credit" ? [{ label: t("originalInvoice"), value: detail.salesInvoice?.number || detail.supplierInvoice?.number || "—" }, { label: t("creditReason"), value: detail.reason || "—" }] : []),
+          ...(detailKind === "balance" ? [{ label: t("total"), value: money(detail.originalAmount, detail) }] : []),
+          ...(detailKind !== "credit" && detail.outstandingAmount !== undefined ? [{ label: t("outstanding"), value: money(detail.outstandingAmount, detail) }] : []),
+          ...(Number(detail.amountPaid || 0) > 0 ? [{ label: t("amountPaidLabel"), value: money(detail.amountPaid, detail) }] : []),
+          ...(Number(detail.amountCredited || 0) > 0 ? [{ label: t("amountCreditedLabel"), value: money(detail.amountCredited, detail) }] : []),
+          ...(!isReceivables && Number(detail.compensatedAmount || 0) > 0 ? [{ label: locale === "en" ? "Non-cash settled" : "Réglé par compensation", value: money(detail.compensatedAmount, detail) }] : []),
+          ...(!isReceivables && Number(detail.amountCompensated || 0) > 0 ? [{ label: locale === "en" ? "Invoice offset settlement" : "Compensation sur facture", value: money(detail.amountCompensated, detail) }] : []),
+          ...(!isReceivables && Number(detail.compensationReservedAmount || 0) > 0 ? [{ label: locale === "en" ? "Reserved non-cash offsets" : "Compensations réservées", value: money(detail.compensationReservedAmount, detail) }] : []),
+          ...(!isReceivables && detail.payableAllocatableAmount !== undefined && detail.payableAllocatableAmount !== detail.outstandingAmount ? [{ label: locale === "en" ? "Payable still available" : "Dette encore mobilisable", value: money(detail.payableAllocatableAmount, detail) }] : []),
+        ]} />
+        {detail.items?.length ? <section className="min-w-0" aria-label={t("invoiceLines")}>
+          <h3 className="mb-2 text-heading text-dtsc-ink">{t("invoiceLines")}</h3>
+          <BusinessList ariaLabel={t("invoiceLines")}>{detail.items.map((item) => <BusinessListItem key={item.id} title={item.description}
+            status={item.netAmount !== undefined ? <span className="text-body font-semibold tabular-nums text-dtsc-ink">{money(item.netAmount, detail)}</span> : undefined}
+            meta={`${localizeInventoryQuantity(String(item.quantity), locale === "en" ? "en-GB" : "fr-FR")} × ${money(item.unitPrice, detail)}${Number(item.discountAmount || 0) > 0 ? ` · ${t("discount")} ${money(item.discountAmount, detail)}` : ""}`} />)}</BusinessList>
+          <dl className="mt-3 grid min-w-0 gap-1.5 text-meta text-dtsc-muted">
+            {([["subtotalBeforeTax", detail.subtotal], ["discountTotal", Number(detail.discountTotal || 0) > 0 ? detail.discountTotal : undefined], ["taxTotal", detail.taxTotal]] as const).map(([label, value]) => value === undefined ? null : <div key={label} className="flex min-w-0 flex-wrap justify-between gap-x-4"><dt>{t(label)}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{money(value, detail)}</dd></div>)}
+            <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><dt>{t("total")}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{money(detail.grandTotal, detail)}</dd></div>
+          </dl>
+        </section> : null}
+        {!isReceivables && detail.replacementCreditNoteId ? <div className="min-w-0"><a className="inline-flex min-h-11 items-center break-words text-body font-semibold text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(detail.replacementCreditNoteId)}`}>{purchaseFormGuidance(locale,"returnCreditReplacementLink")}</a></div>:null}
+        {!isReceivables && detail.supplierReturn ? <section className="grid min-w-0 gap-3 border-t border-dtsc-border pt-4" data-supplier-return-finance>
+          <div className="flex min-w-0 flex-wrap justify-between gap-2"><h3 className="text-heading text-dtsc-ink break-words">{purchaseFormGuidance(locale,"returnFinanceTitle")} · {detail.supplierReturn.reference}</h3><StatusBadge tone={detail.supplierReturn.status==="RECONCILED"?"success":"warning"}>{purchaseFormGuidance(locale,detail.supplierReturn.status==="RECONCILED"?"returnReconciled":"returnDispatched")}</StatusBadge></div>
           <FinanceDetailGrid>
             <FinanceDetailValue label={purchaseFormGuidance(locale,"returnCreditStockValue")}>{financeMoney(detail.supplierReturn.totalCost,String(detail.currencyCode),locale)}</FinanceDetailValue>
             {Number(detail.supplierReturn.recoverableTaxAmount)>0?<FinanceDetailValue label={purchaseFormGuidance(locale,"returnCreditRecoverableTax")}>{financeMoney(detail.supplierReturn.recoverableTaxAmount,String(detail.currencyCode),locale)}</FinanceDetailValue>:null}
@@ -586,58 +730,57 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
             <FinanceDetailValue label={purchaseFormGuidance(locale,"returnFinanceReserved")}>{financeMoney(detail.supplierReturnReservedAmount,String(detail.currencyCode),locale)}</FinanceDetailValue>
             <FinanceDetailValue label={purchaseFormGuidance(locale,"returnFinanceAllocatable")}>{financeMoney(detail.supplierReturnAllocatableAmount,String(detail.currencyCode),locale)}</FinanceDetailValue>
           </FinanceDetailGrid>
-          <p className="text-xs text-dtsc-muted">{purchaseFormGuidance(locale,detail.supplierReturn.settlementClaimAmount?(detail.supplierReturn.status==="RECONCILED"?"returnFinanceClaimMatched":"returnSettlementClaimReadyHelp"):detail.supplierReturn.status==="RECONCILED"?"returnFinanceMatched":"returnFinanceExplain")}</p>
+          <p className="text-meta text-dtsc-muted">{purchaseFormGuidance(locale,detail.supplierReturn.settlementClaimAmount?(detail.supplierReturn.status==="RECONCILED"?"returnFinanceClaimMatched":"returnSettlementClaimReadyHelp"):detail.supplierReturn.status==="RECONCILED"?"returnFinanceMatched":"returnFinanceExplain")}</p>
           <div data-responsive-actions className="flex min-w-0 flex-wrap gap-2">
-            <a className="break-words text-sm text-dtsc-blue underline" href={`/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(detail.supplierReturn.purchaseId)}&returnMovement=${encodeURIComponent(detail.supplierReturn.sourceMovementId)}`}>{purchaseFormGuidance(locale,"returnFinanceSource")}</a>
+            <a className="inline-flex min-h-11 items-center break-words text-body text-dtsc-blue underline" href={`/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(detail.supplierReturn.purchaseId)}&returnMovement=${encodeURIComponent(detail.supplierReturn.sourceMovementId)}`}>{purchaseFormGuidance(locale,"returnFinanceSource")}</a>
             {detail.supplierReturn.status==="RECONCILED"&&Number(detail.supplierReturn.settlementClaimAmount)>0?<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void openClaimRefund(detail.supplierReturn!.id)}>{locale==="en"?"View or record supplier refund":"Consulter ou enregistrer le remboursement fournisseur"}</Button>:null}
-            {detail.supplierReturn.supplierCreditNoteId?<a className="break-words text-sm text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(detail.supplierReturn.supplierCreditNoteId)}`}>{purchaseFormGuidance(locale,"returnCreditReview")}</a>:null}
+            {detail.supplierReturn.supplierCreditNoteId?<a className="inline-flex min-h-11 items-center break-words text-body text-dtsc-blue underline" href={`/enterprise-modules/FINANCE_PAYABLES?supplierCreditNoteId=${encodeURIComponent(detail.supplierReturn.supplierCreditNoteId)}`}>{purchaseFormGuidance(locale,"returnCreditReview")}</a>:null}
           </div>
         </section>:null}
-        {!isReceivables && detailKind === "invoice" && detail.threeWayMatch ? <section className="min-w-0 space-y-3 rounded-xl border border-dtsc-border p-4">
-          <h3 className="font-black text-dtsc-ink">{t("poReceiptInvoiceControl")}</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
+        {!isReceivables && detailKind === "invoice" && detail.threeWayMatch ? <section className="min-w-0 space-y-3 border-t border-dtsc-border pt-4">
+          <h3 className="text-heading text-dtsc-ink">{t("poReceiptInvoiceControl")}</h3>
+          <dl className="grid gap-3 sm:grid-cols-3">
             <FinanceDetailValue label={t("status")}>{financeStatusLabel(detail.threeWayMatch.status, locale)}</FinanceDetailValue>
             <FinanceDetailValue label={t("matchingPriceDifference")}>{formatAnalyticsAmount({ amount: String(detail.threeWayMatch.priceVariance ?? "0"), currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
             <FinanceDetailValue label={t("matchingTaxDifference")}>{formatAnalyticsAmount({ amount: String(detail.threeWayMatch.taxVariance ?? "0"), currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
-          </div>
+          </dl>
           {detail.threeWayMatch.lineMatchJson ? <div className="space-y-2">
-            <p className="text-xs text-dtsc-muted">{t(detail.threeWayMatch.lineMatchJson.scope === "RECEIPT" ? "matchingSelectedReceipt" : "matchingWholePurchase")}</p>
-            {(detail.threeWayMatch.lineMatchJson.unmatchedInvoiceLines || detail.threeWayMatch.lineMatchJson.unmatchedReceiptLines) ? <p role="status" className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t("matchingUnmatchedLines")}</p> : null}
+            <p className="text-meta text-dtsc-muted">{t(detail.threeWayMatch.lineMatchJson.scope === "RECEIPT" ? "matchingSelectedReceipt" : "matchingWholePurchase")}</p>
+            {(detail.threeWayMatch.lineMatchJson.unmatchedInvoiceLines || detail.threeWayMatch.lineMatchJson.unmatchedReceiptLines) ? <p role="status" className="text-body font-semibold text-dtsc-warning">{t("matchingUnmatchedLines")}</p> : null}
             <ul className="space-y-2">{detail.threeWayMatch.lineMatchJson.lines.map(line => <li key={line.purchaseItemId} className="min-w-0 rounded-lg border border-dtsc-border p-2 [overflow-wrap:anywhere]">
               <p className="text-sm font-semibold text-dtsc-ink">{line.description}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <FinanceDetailValue label={t("matchingOrdered")}>{localizeInventoryQuantity(line.ordered, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
                 <FinanceDetailValue label={t("matchingReceived")}>{localizeInventoryQuantity(line.received, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
                 <FinanceDetailValue label={t("matchingInvoiced")}>{localizeInventoryQuantity(line.invoiced, locale === "fr" ? "fr-FR" : "en-GB")} {line.unit}</FinanceDetailValue>
-              </div>
-              {line.priceVariance !== "0" || line.taxVariance !== "0" ? <div className="mt-2 grid grid-cols-2 gap-2">
+              </dl>
+              {line.priceVariance !== "0" || line.taxVariance !== "0" ? <dl className="mt-2 grid grid-cols-2 gap-2">
                 <FinanceDetailValue label={t("matchingPriceDifference")}>{formatAnalyticsAmount({ amount: line.priceVariance, currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
                 <FinanceDetailValue label={t("matchingTaxDifference")}>{formatAnalyticsAmount({ amount: line.taxVariance, currencyCode: String(detail.currencyCode) }, locale)}</FinanceDetailValue>
-              </div> : null}
-              {!line.quantityMatches ? <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t("matchingQuantityDifference")}</p> : null}
+              </dl> : null}
+              {!line.quantityMatches ? <p className="text-meta font-semibold text-dtsc-warning">{t("matchingQuantityDifference")}</p> : null}
             </li>)}</ul>
-          </div> : <FinanceDetailValue label={t("quantity")}>{String(detail.threeWayMatch.quantityVariance ?? 0)}</FinanceDetailValue>}
+          </div> : <FinanceDetailGrid><FinanceDetailValue label={t("quantity")}>{String(detail.threeWayMatch.quantityVariance ?? 0)}</FinanceDetailValue></FinanceDetailGrid>}
         </section> : null}
         {isReceivables && detailKind === "credit" && detail.retailOrigin ? <section
-          data-retail-credit-provenance className="min-w-0 space-y-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3">
-          <h3 className="font-black text-dtsc-ink">{t("retailCreditOriginTitle")}{detail.retailOrigin.returnNumber ? ` · ${detail.retailOrigin.returnNumber}` : ""}</h3>
-          <p className="text-xs leading-5 text-dtsc-muted">{t("retailCreditOriginHelp")}</p>
+          data-retail-credit-provenance className="min-w-0 space-y-2 border-t border-dtsc-border pt-4">
+          <h3 className="text-heading text-dtsc-ink">{t("retailCreditOriginTitle")}{detail.retailOrigin.returnNumber ? ` · ${detail.retailOrigin.returnNumber}` : ""}</h3>
+          <p className="text-meta text-dtsc-muted">{t("retailCreditOriginHelp")}</p>
           {detail.retailOrigin.returnRequestId ? <p className="text-sm text-dtsc-ink">
             {t("retailCreditReturnStatus")}: <strong>{t(retailReturnStatusKey(detail.retailOrigin.returnStatus))}</strong>
-          </p> : <p role="alert" className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t("retailCreditUnlinked")}</p>}
-          <a className="inline-flex min-h-11 items-center rounded-lg border border-cyan-500/40 px-3 text-sm font-bold text-dtsc-blue underline focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+          </p> : <p role="alert" className="text-body font-semibold text-dtsc-warning">{t("retailCreditUnlinked")}</p>}
+          <a className="inline-flex min-h-11 items-center rounded-control text-body font-semibold text-dtsc-blue underline focus-visible:ring-2 focus-visible:ring-dtsc-focus"
             href={`/enterprise-modules/RETAIL_POS?section=invoices&siteId=${encodeURIComponent(detail.retailOrigin.siteId)}&q=${encodeURIComponent(detail.retailOrigin.invoiceNumber)}&returnInvoiceId=${encodeURIComponent(detail.retailOrigin.invoiceId)}`}>
             {t("retailCreditOriginAction")}
           </a>
         </section> : null}
-        {invoiceIdFor(detail) ? <div data-responsive-actions><Button variant="outline" onClick={() => printCustomerInvoice(invoiceIdFor(detail)!)}><Printer className="h-4 w-4" />{t("printInvoicePreview")}</Button></div> : null}
-        {detailHasWorkflow ? <div data-responsive-actions>{(detailKind === "credit" ? creditTransitionActions(detail.status, locale) : invoiceTransitionActions(detail.status, locale, isReceivables)).filter((action) => !(isReceivables && detailKind === "credit" && detail.retailOrigin && action.action === "POST") && capabilityAllowsAction(detail, action.action)).map((action) => { const Icon = action.icon; return <Button key={action.action} disabled={busy} variant={action.destructive ? "destructive" : "outline"} onClick={() => setActionTarget({ record: detail, action: action.action, kind: detailKind })}><Icon className="h-4 w-4" />{action.label}</Button>; })}{detailKind === "invoice" && detail.capabilities?.canCreateCredit ? <Button variant="outline" disabled={busy} onClick={() => setCreditTarget(detail)}><FileMinus2 className="h-4 w-4" />{t("createCreditNote")}</Button> : null}</div> : null}
         <FinanceCollaboration organizationId={organizationId} moduleCode={moduleCode} record={detail} locale={locale} />
       </div> : null}
     </Dialog>
 
     <Dialog open={Boolean(refundClaim)} onClose={()=>{if(!busy){setRefundClaim(null);setRefundPaymentId(null);}}} title={locale==="en"?"Supplier return claim":"Créance sur fournisseur — retour"} presentation="editor" className="max-w-5xl">
-      {refundClaim?<div className="grid min-w-0 gap-4">
+      {refundClaim?<div className="grid min-w-0 gap-4 p-4 sm:p-5">
+        {dialogError}
         <p className="break-words font-semibold">{refundClaim.reference} · {refundClaim.invoiceReference}</p>
         <FinanceDetailGrid>
           <FinanceDetailValue label={locale==="en"?"Recognized claim":"Créance reconnue"}>{financeMoney(refundClaim.original,refundClaim.currencyCode,locale)}</FinanceDetailValue>
@@ -662,19 +805,23 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       </div>:null}
     </Dialog>
 
-    <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? `${actionLabel(actionTarget.action, locale)} · ${String(actionTarget.record.number || actionTarget.record.reference || "")}` : ""} description={t("sodAndPeriodChecked")} presentation="editor" className="max-w-xl">
-      {actionTarget ? <form onSubmit={transition} className="grid gap-4">
-        {actionTarget.action === "SUBMIT" && actionTarget.kind === "invoice" && isReceivables && canSubmit ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" locale={rawLocale} /> : null}
+    <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? `${actionLabel(actionTarget.action, locale)} · ${String(actionTarget.record.number || actionTarget.record.reference || "")}` : ""} description={actionTarget?.record.partyName || undefined} className="max-w-xl"
+      footer={actionTarget ? <><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-decision" variant={["REJECT"].includes(actionTarget.action) ? "destructive" : "default"} disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (["POST", "ISSUE"].includes(actionTarget.action) && !canManage)}>{busy ? t("processing") : actionLabel(actionTarget.action, locale)}</Button></> : undefined}>
+      {actionTarget ? <form id="finance-invoice-decision" onSubmit={transition} className="grid min-w-0 gap-4">
+        {dialogError}
+        <p className="text-body font-semibold tabular-nums text-dtsc-ink">{money(actionTarget.record.grandTotal, actionTarget.record)}</p>
+        <p className="text-meta text-dtsc-muted">{t("sodAndPeriodChecked")}</p>
+        {actionTarget.action === "SUBMIT" && actionTarget.kind === "invoice" && isReceivables && canSubmit ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" locale={rawLocale} label={t("approverField")} /> : null}
         {actionTarget.action === "SUBMIT" && actionTarget.kind === "invoice" && !isReceivables && canSubmit ? <><EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" locale={rawLocale} name="reviewerUserId" label={locale === "en" ? "Reviewer" : "Responsable de revue"} /><EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" locale={rawLocale} name="approverUserId" label={locale === "en" ? "Final approver" : "Approbateur final"} /></> : null}
-        {actionTarget.action === "SUBMIT" && actionTarget.kind === "credit" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={moduleCode} locale={rawLocale} /> : null}
-        {actionTarget.action === "REVIEW" && actionTarget.kind === "invoice" && !isReceivables ? <label className="flex items-start gap-3 rounded-xl border border-dtsc-border p-3 text-sm"><input type="checkbox" name="verifyInputTaxEvidence" className="mt-1" /><span>{locale === "en" ? "I checked the supplier invoice and input tax evidence." : "Je confirme la vérification de la facture fournisseur et des justificatifs fiscaux."}</span></label> : null}
-        {actionTarget.action !== "POST" && actionTarget.action !== "ISSUE" ? <Field label={t("decisionReasonComment")}><textarea name="reason" rows={4} minLength={actionRequiresReason ? 4 : undefined} required={actionRequiresReason} disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /><p className="mt-2 text-xs leading-5 text-dtsc-muted">{t(actionRequiresReason ? "rejectionReasonMinimumHint" : "decisionCommentOptionalHint")}</p></Field> : null}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (["POST", "ISSUE"].includes(actionTarget.action) && !canManage)}>{busy ? (locale === "en" ? "Processing…" : "Traitement…") : t("confirmAction")}</Button></div>
+        {actionTarget.action === "SUBMIT" && actionTarget.kind === "credit" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={moduleCode} locale={rawLocale} label={t("approverField")} /> : null}
+        {actionTarget.action === "REVIEW" && actionTarget.kind === "invoice" && !isReceivables ? <label className="flex min-h-11 items-start gap-3 rounded-control bg-dtsc-soft p-3 text-body text-dtsc-ink"><input type="checkbox" name="verifyInputTaxEvidence" className="mt-0.5 size-5 shrink-0 accent-dtsc-accent" /><span>{locale === "en" ? "I checked the supplier invoice and input tax evidence." : "Je confirme la vérification de la facture fournisseur et des justificatifs fiscaux."}</span></label> : null}
+        {actionTarget.action !== "POST" && actionTarget.action !== "ISSUE" ? <Field label={t("decisionReasonComment")}><textarea name="reason" rows={4} minLength={actionRequiresReason ? 4 : undefined} required={actionRequiresReason} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /><p className="mt-2 text-meta text-dtsc-muted">{t(actionRequiresReason ? "rejectionReasonMinimumHint" : "decisionCommentOptionalHint")}</p></Field> : null}
       </form> : null}
     </Dialog>
 
-    <Dialog open={Boolean(creditTarget)} onClose={() => { if (!busy) setCreditTarget(null); }} title={t("createCreditNote")} description={t("creditNoteKeepsOriginal")} presentation="editor" className="max-w-2xl">
-      {creditTarget ? <form onSubmit={createCredit} className="grid gap-4"><Field label={t("creditDate")}><Input name="creditDate" type="date" defaultValue={businessContext?.businessDate || ""} required disabled={busy} /></Field><Field label={t("detailedReason")}><textarea name="reason" minLength={8} rows={4} required disabled={busy} className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 disabled:opacity-60" /></Field><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setCreditTarget(null)}>{t("cancel")}</Button><Button type="submit" disabled={busy}>{t("createCreditNote")}</Button></div></form> : null}
+    <Dialog open={Boolean(creditTarget)} onClose={() => { if (!busy) setCreditTarget(null); }} title={t("createCreditNote")} description={t("creditNoteKeepsOriginal")} className="max-w-2xl"
+      footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => setCreditTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-credit-form" disabled={busy}>{busy ? t("saving") : t("createCreditNote")}</Button></>}>
+      {creditTarget ? <form id="finance-credit-form" onSubmit={createCredit} className="grid min-w-0 gap-4">{dialogError}<Field label={t("creditDate")}><Input name="creditDate" type="date" defaultValue={businessContext?.businessDate || ""} required disabled={busy} /></Field><Field label={t("detailedReason")}><textarea name="reason" minLength={8} rows={4} required disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /></Field></form> : null}
     </Dialog>
   </ModuleWorkspace>;
 }

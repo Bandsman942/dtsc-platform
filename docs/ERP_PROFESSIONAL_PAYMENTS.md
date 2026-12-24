@@ -25,3 +25,11 @@ Les initiateurs et approbateurs sont séparés lorsque la politique l’exige. L
 `COMMERCIAL_READY` — `commercializable: true`.
 
 Le propriétaire a confirmé le 2 août 2026 que les scénarios E2E de création, approbation, confirmation, paiement non affecté, allocation bornée, idempotence et permissions ont tous réussi. Référence : `docs/ERP_ITERATION_04_COMMERCIAL_ACCEPTANCE.md`.
+
+## Écran depuis #1377
+
+- Trois vues avec leur adresse : Tous, Encaissements (`?tab=inbound`) et Décaissements (`?tab=outbound`). Les anciennes adresses `unallocated` et `approvals` ouvrent « Tous » avec le bon filtre.
+- Chaque ligne nomme le client, le fournisseur ou l’employé, avec le montant signé, la nature, la date et le moyen de paiement. Le reste à affecter se dit à part.
+- `scope=TO_DECIDE` : paiements dont la personne est le validateur désigné. `scope=UNALLOCATED` : confirmés ou rapprochés, avec un reste. `statusTotals` suit la recherche, la période, le sens et les magasins de la personne.
+- `?payment=<id>`, `paymentId`, ou `?recordId=<id>&entityType=EnterprisePayment` ouvrent la fiche.
+- « Confirmer » n’apparaît qu’après le contrôle complet fait à l’ouverture de la fiche.

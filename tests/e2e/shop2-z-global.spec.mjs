@@ -1130,6 +1130,72 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
     }
   });
 
+  test("#1377 a refused purchase is corrected by its author, becomes a draft and needs a new decision", async ({ page }) => {
+    test.setTimeout(90_000);
+    await signIn(page);
+    const key = `E2E-1377-${Date.now()}`;
+    const endpoint = `/api/enterprise/${organizationId}/purchases`;
+    const previous = await prisma.enterpriseModule.findUnique({ where: { organizationId_moduleCode: { organizationId, moduleCode: "SUPPLIERS_PURCHASES" } }, select: { isEnabled: true } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: fixture.userId }, select: { locale: true } });
+    let purchase, supplier;
+    try {
+      await prisma.enterpriseModule.upsert({
+        where: { organizationId_moduleCode: { organizationId, moduleCode: "SUPPLIERS_PURCHASES" } }, update: { isEnabled: true },
+        create: { organizationId, moduleCode: "SUPPLIERS_PURCHASES", labelFr: "SUPPLIERS_PURCHASES", labelEn: "SUPPLIERS_PURCHASES", moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "STARTER", sortOrder: 1377 },
+      });
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: "fr" } });
+      supplier = await prisma.enterpriseSupplier.create({ data: { organizationId, legalName: key, normalizedName: key.toLowerCase(), status: "ACTIVE", createdByUserId: fixture.userId } });
+      const product = await prisma.enterpriseCatalogItem.findUniqueOrThrow({ where: { id: fixture.catalogItemId }, include: { unitOfMeasure: true } });
+      const created = await apiPost(page, endpoint, { title: key, currency: fixture.currencyCode, supplierId: supplier.id, buyerUserId: fixture.userId, items: [{ catalogItemId: product.id, description: product.name, quantity: "2", unit: product.unitOfMeasure?.symbol || product.unitOfMeasure?.code || "u", unitPrice: 10, taxRate: 0 }] });
+      expect(created.response.status(), JSON.stringify(created.body)).toBe(201);
+      purchase = created.body.purchase;
+      const refused = await prisma.enterprisePurchase.update({ where: { id: purchase.id }, data: { status: "REJECTED", revision: { increment: 1 } } });
+      await prisma.enterpriseApproval.create({ data: { organizationId, targetEntityType: "EnterprisePurchase", targetEntityId: purchase.id, requestedByUserId: fixture.userId, approverUserId: "e2e-other-person", status: "REJECTED", decisionComment: `${key} motif`, decidedAt: new Date() } });
+
+      await page.goto(`/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${purchase.id}`);
+      const record = page.getByRole("dialog", { name: key, exact: true });
+      await expect(record.locator("[data-purchase-refusal]")).toContainText(`${key} motif`);
+      await record.getByRole("button", { name: "Corriger", exact: true }).click();
+      const form = page.getByRole("dialog", { name: `Corriger · ${refused.reference}`, exact: true });
+      await expect(form.locator("[data-purchase-refusal]")).toContainText(`${key} motif`);
+      await form.locator('input[name="title"]').fill(`${key} corrigé`);
+      const saving = page.waitForResponse((response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === `${endpoint}/${purchase.id}`);
+      await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      const patched = await saving;
+      expect(patched.status(), await patched.text()).toBe(200);
+
+      // The record comes back with its next step: a new submission, never an order.
+      const corrected = page.getByRole("dialog", { name: `${key} corrigé`, exact: true });
+      await expect(corrected.getByRole("button", { name: "Soumettre pour approbation", exact: true })).toBeVisible();
+      const saved = await prisma.enterprisePurchase.findUniqueOrThrow({ where: { id: purchase.id } });
+      expect({ status: saved.status, revision: saved.revision, total: saved.totalAmount.toFixed(2) }).toEqual({ status: "DRAFT", revision: refused.revision + 1, total: "20.00" });
+      expect(await prisma.enterpriseApproval.count({ where: { organizationId, targetEntityId: purchase.id, status: "REJECTED" } })).toBe(1);
+      expect(await prisma.enterpriseOperationalEvent.count({ where: { organizationId, entityId: purchase.id, eventType: "ENTERPRISE_PURCHASE_CORRECTED", fromStatus: "REJECTED", toStatus: "DRAFT" } })).toBe(1);
+      const order = await apiPost(page, `${endpoint}/${purchase.id}/actions`, { action: "ORDER", revision: saved.revision });
+      expect(order.response.status(), JSON.stringify(order.body)).toBe(409);
+
+      // The draft can be saved again with the same supplier: its link already exists.
+      const again = await page.context().request.patch(`${endpoint}/${purchase.id}`, { data: { title: `${key} corrigé`, supplierId: supplier.id, revision: saved.revision }, headers: { origin: baseUrl, referer: `${baseUrl}/enterprise-modules/SUPPLIERS_PURCHASES` } });
+      expect(again.status(), await again.text()).toBe(200);
+      expect(await prisma.enterpriseEntityLink.count({ where: { organizationId, targetEntityId: purchase.id, linkType: "SUPPLIER" } })).toBe(1);
+
+      // Once it is approved, a purchase is no longer editable.
+      const approved = await prisma.enterprisePurchase.update({ where: { id: purchase.id }, data: { status: "APPROVED" } });
+      const late = await page.context().request.patch(`${endpoint}/${purchase.id}`, { data: { title: "Trop tard", revision: approved.revision }, headers: { origin: baseUrl, referer: `${baseUrl}/enterprise-modules/SUPPLIERS_PURCHASES` } });
+      expect(late.status(), await late.text()).toBe(409);
+      expect((await prisma.enterprisePurchase.findUniqueOrThrow({ where: { id: purchase.id } })).title).toBe(`${key} corrigé`);
+    } finally {
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: user.locale } });
+      if (purchase) {
+        await prisma.enterpriseApproval.deleteMany({ where: { organizationId, targetEntityId: purchase.id } });
+        await prisma.enterprisePurchase.update({ where: { id: purchase.id }, data: { status: "CANCELLED", archivedAt: new Date() } });
+      }
+      if (supplier) await prisma.enterpriseSupplier.update({ where: { id: supplier.id }, data: { archivedAt: new Date() } });
+      if (previous) await prisma.enterpriseModule.update({ where: { organizationId_moduleCode: { organizationId, moduleCode: "SUPPLIERS_PURCHASES" } }, data: { isEnabled: previous.isEnabled } });
+      else await prisma.enterpriseModule.deleteMany({ where: { organizationId, moduleCode: "SUPPLIERS_PURCHASES" } });
+    }
+  });
+
   test("#1228 quote API validates all seven effective catalog unit precisions", async ({page})=>{
     await signIn(page);const key=`E2E-1228-UNIT-${Date.now()}`;const quoteIds=[],catalogIds=[],unitIds=[];
     try{
