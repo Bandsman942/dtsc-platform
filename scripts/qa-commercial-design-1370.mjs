@@ -150,6 +150,7 @@ for (let index = 0; index < 4000; index += 1) {
 }
 assert.deepEqual(estimateQuote([line("3", "10.05", "10", "16")]), { subtotal: "30.15", discount: "3.02", tax: "4.34", total: "31.47" });
 assert.deepEqual(estimateQuote([line("1", "0.1"), line("1", "0.2")]).total, "0.30", "no binary rounding");
+assert.equal(estimateQuote([line("1", "1.005")]).total, "1.01", "a price is rounded to the cent first, as on the server");
 assert.equal(estimateQuote([line("0.5", "0.01")]).total, "0.01", "half a cent goes up, as on the server");
 for (const bad of [line("", "10"), line("2", ""), line("abc", "1"), line("1", "1", "101"), line("-1", "5"), line("1e3", "5")]) assert.equal(estimateQuote([line("1", "1"), bad]), null, JSON.stringify(bad));
 const service = read("lib/enterprise/crm-sales/quotes.ts");
