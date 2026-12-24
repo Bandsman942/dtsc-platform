@@ -348,6 +348,8 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
         const pane = bounds("[data-assistant-message-pane]");
         const messages = bounds("[data-assistant-message-scroll]");
         const composer = bounds("[data-assistant-composer-root]");
+        // Mounted once their actions register: the poll waits for them.
+        const actions = document.querySelector("[data-floating-action-hub]");
         const viewportHeight = window.innerHeight;
         const viewportTop = window.visualViewport?.offsetTop || 0;
         const visibleHeight = window.visualViewport?.height || viewportHeight;
@@ -360,7 +362,7 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
           pane: Math.abs(pane.bottom - main.bottom) <= 2 && pane.top >= main.top - 2,
           composer: composer.bottom <= main.bottom + 2 && composer.top >= messages.bottom - 2,
           // The quick actions never cover the field or its Send button (#1347).
-          actions: document.querySelector("[data-floating-action-hub]").dataset.floatingActionHubVisible === "false" || bounds("[data-floating-action-hub]").bottom <= composer.top + 1,
+          actions: Boolean(actions) && (actions.dataset.floatingActionHubVisible === "false" || actions.getBoundingClientRect().bottom <= composer.top + 1),
           reading: messages.height >= Math.min(240, Math.max(60, main.height - 310)),
         };
       }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, actions: true, reading: true });
