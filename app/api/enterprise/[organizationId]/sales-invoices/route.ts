@@ -7,7 +7,7 @@ import { assertSalesInvoiceSources } from "@/lib/enterprise/accounting/invoice-s
 import { createSalesInvoice } from "@/lib/enterprise/accounting/receivables-service";
 import { salesInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
-import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate } from "@/lib/enterprise/accounting/finance-list-context";
+import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate, settlementIsLate } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -34,9 +34,10 @@ export async function GET(req: Request, { params }: Params) {
     businessPartyIdsNamed(organizationId, search),
     auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseSalesInvoice") : [],
   ]);
+  const today = startOfUtcDay();
   const views: Record<string, Prisma.EnterpriseSalesInvoiceWhereInput> = {
     TO_DECIDE: { status: "PENDING_APPROVAL", id: { in: toDecide } },
-    LATE: invoiceIsLate(startOfUtcDay()),
+    LATE: invoiceIsLate(today),
   };
   if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
   /** Every filter of the person except the view itself: the count of a view is the length of its list. */
@@ -103,6 +104,7 @@ export async function GET(req: Request, { params }: Params) {
   const resultItems = items.map(({ retailCheckout, ...item }) => ({
     ...item,
     partyName: names.get(item.businessPartyId) || null,
+    isLate: settlementIsLate(item, today),
     refusal: facts.refusal(item.id),
     pendingApproverName: item.status === "PENDING_APPROVAL" ? approvers.get(item.id) || null : null,
     capabilities: {

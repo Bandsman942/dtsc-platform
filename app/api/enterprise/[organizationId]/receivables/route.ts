@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeListParams } from "@/lib/enterprise/accounting/http";
 import { prisma } from "@/lib/prisma";
-import { businessPartyIdsNamed, businessPartyNames, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
+import { businessPartyIdsNamed, businessPartyNames, financeViewTotals, settlementIsLate } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -106,7 +106,7 @@ export async function GET(req: Request, { params }: Params) {
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "receivables", page, overdue, ageBucket } });
   const names = await businessPartyNames(organizationId, items.map((item) => item.businessPartyId));
   return NextResponse.json({
-    items: items.map((item) => ({ ...item, partyName: names.get(item.businessPartyId) || null })),
+    items: items.map((item) => ({ ...item, partyName: names.get(item.businessPartyId) || null, isLate: settlementIsLate(item, today, ["OPEN"]) })),
     statusTotals: financeViewTotals(statuses, { LATE: late, ...Object.fromEntries(BALANCE_VIEWS.map((view, index) => [view, ageing[index]])) }),
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     metrics: { openByCurrency, overdueByCurrency },

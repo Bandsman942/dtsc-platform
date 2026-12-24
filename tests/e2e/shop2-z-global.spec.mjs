@@ -1159,7 +1159,10 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       const form = page.getByRole("dialog", { name: `Corriger · ${refused.reference}`, exact: true });
       await expect(form.locator("[data-purchase-refusal]")).toContainText(`${key} motif`);
       await form.locator('input[name="title"]').fill(`${key} corrigé`);
+      const saving = page.waitForResponse((response) => response.request().method() === "PATCH" && new URL(response.url()).pathname === `${endpoint}/${purchase.id}`);
       await form.getByRole("button", { name: "Enregistrer", exact: true }).click();
+      const patched = await saving;
+      expect(patched.status(), await patched.text()).toBe(200);
 
       // The record comes back with its next step: a new submission, never an order.
       const corrected = page.getByRole("dialog", { name: `${key} corrigé`, exact: true });

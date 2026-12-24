@@ -9,7 +9,7 @@ import { reversePostedSupplierClaimCompensation } from "@/lib/enterprise/account
 import { prepareSupplierClaimCompensation, cancelSupplierClaimCompensation, submitSupplierClaimCompensation, decideSupplierClaimCompensation, postSupplierClaimCompensation, readSupplierClaimCompensation, listSupplierClaimCompensations, supplierCompensationDraftProjection } from "@/lib/enterprise/accounting/supplier-claim-compensation-service";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
 import { prisma } from "@/lib/prisma";
-import { financeViewTotals, supplierIdsNamed, supplierNames } from "@/lib/enterprise/accounting/finance-list-context";
+import { financeViewTotals, settlementIsLate, supplierIdsNamed, supplierNames } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { supplierReturnFinanceProjectionTx, supplierReturnPayableCapacity } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
 
@@ -161,7 +161,7 @@ export async function GET(req: Request, { params }: Params) {
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "payables", page, overdue, ageBucket } });
   const names = await supplierNames(organizationId, items.map((item) => item.supplierId));
   return NextResponse.json({
-    items: items.map((item) => ({ ...item, partyName: names.get(item.supplierId) || null })),
+    items: items.map((item) => ({ ...item, partyName: names.get(item.supplierId) || null, isLate: settlementIsLate(item, today, ["OPEN"]) })),
     statusTotals: financeViewTotals(statuses, { LATE: late, ...Object.fromEntries(BALANCE_VIEWS.map((view, index) => [view, ageing[index]])) }),
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     metrics: { openByCurrency, overdueByCurrency },

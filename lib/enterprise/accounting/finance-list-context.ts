@@ -66,9 +66,15 @@ export async function financeDecisionFacts(organizationId: string, targetEntityT
   return { approverName: (id: string) => approvers.get(id) || null, refusal: (id: string) => refusals.get(id) || null };
 }
 
+const LATE_INVOICE_STATUSES = ["ISSUED", "POSTED", "PARTIALLY_PAID", "OVERDUE"];
 /** An invoice with something left to pay, after its last day. The day is the one of the ageing of balances. */
 export function invoiceIsLate(today: Date) {
-  return { status: { in: ["ISSUED", "POSTED", "PARTIALLY_PAID", "OVERDUE"] }, outstandingAmount: { gt: new Prisma.Decimal(0) }, dueDate: { lt: today } };
+  return { status: { in: LATE_INVOICE_STATUSES }, outstandingAmount: { gt: new Prisma.Decimal(0) }, dueDate: { lt: today } };
+}
+
+/** The same rule for one record, told with it: a screen never works out a business date by itself. */
+export function settlementIsLate(record: { status: string; outstandingAmount: Prisma.Decimal | number | string; dueDate: Date | null }, today: Date, statuses = LATE_INVOICE_STATUSES) {
+  return statuses.includes(record.status) && Number(record.outstandingAmount) > 0 && Boolean(record.dueDate && record.dueDate < today);
 }
 
 /** One number for each status and for each view, so that a filter announces what its list will hold. */

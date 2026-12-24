@@ -78,15 +78,19 @@ assert.deepEqual(facts.financeViewTotals([{ status: "DRAFT", _count: { _all: 2 }
 const late = facts.invoiceIsLate(new Date("2026-12-24T00:00:00Z"));
 assert.deepEqual([late.status.in, late.outstandingAmount.gt.value, late.dueDate.lt.toISOString()], [["ISSUED", "POSTED", "PARTIALLY_PAID", "OVERDUE"], 0, "2026-12-24T00:00:00.000Z"]);
 
-// 4. The screen and the server agree on what is late: the last day itself still counts.
-const { settlementIsLate } = run([slice(invoices, "function settlementIsLate(", "\n}\n") + "\n}"], {}, ["settlementIsLate"]);
-const dayFrom = (offset) => new Date(Date.now() + offset * 864e5).toISOString();
+// 4. One rule for what is late, applied by the server to the view and to each record: the last day itself still counts.
+const today = new Date("2026-12-24T00:00:00Z");
+const due = (offset) => new Date(today.getTime() + offset * 864e5);
 for (const status of ["DRAFT", "PENDING_APPROVAL", "APPROVED", "REJECTED", "ISSUED", "POSTED", "PARTIALLY_PAID", "OVERDUE", "PAID", "CANCELLED"])
-  assert.equal(settlementIsLate({ status, dueDate: dayFrom(-1), outstandingAmount: "10" }, "invoice"), late.status.in.includes(status), status);
-assert.equal(settlementIsLate({ status: "ISSUED", dueDate: dayFrom(0), outstandingAmount: "10" }, "invoice"), false);
-assert.equal(settlementIsLate({ status: "PARTIALLY_PAID", dueDate: dayFrom(-1), outstandingAmount: "0" }, "invoice"), false);
-assert.equal(settlementIsLate({ status: "OPEN", dueDate: dayFrom(-1), outstandingAmount: "1" }, "balance"), true);
-assert.equal(settlementIsLate({ status: "POSTED", dueDate: dayFrom(-1), outstandingAmount: "1" }, "credit"), false);
+  assert.equal(facts.settlementIsLate({ status, dueDate: due(-1), outstandingAmount: "10" }, today), late.status.in.includes(status), status);
+assert.equal(facts.settlementIsLate({ status: "ISSUED", dueDate: due(0), outstandingAmount: "10" }, today), false);
+assert.equal(facts.settlementIsLate({ status: "ISSUED", dueDate: null, outstandingAmount: "10" }, today), false);
+assert.equal(facts.settlementIsLate({ status: "PARTIALLY_PAID", dueDate: due(-1), outstandingAmount: "0" }, today), false);
+assert.equal(facts.settlementIsLate({ status: "OPEN", dueDate: due(-1), outstandingAmount: "1" }, today, ["OPEN"]), true);
+for (const name of ["sales-invoices", "supplier-invoices"]) { assert.match(route(name), /LATE: invoiceIsLate\(today\)/, name); assert.match(route(name), /isLate: ?settlementIsLate\(item, ?today\)/, name); }
+for (const name of ["receivables", "payables"]) assert.match(route(name), /isLate: settlementIsLate\(item, today, \["OPEN"\]\)/, name);
+assert.match(invoices, /record\.isLate \? <StatusBadge tone="danger">/);
+assert.doesNotMatch(`${invoices}${payments}`, /new Date\(\)/, "no business date is worked out by the screen");
 
 // 5. The addresses of the first version, of Validations and of notifications still lead to their list or their record.
 const address = run([slice(invoices, "const tabOfAddress", "\n/** Not statuses").replaceAll("InvoiceTab", "string")], {}, ["tabOfAddress", "viewOfAddress"]);
@@ -146,6 +150,8 @@ assert.ok(purchases.match(/\{refusalNote\(/g).length >= 2, "the reason stays in 
 assert.match(route("approvals/[id]/actions"), /current\.targetEntityType === "EnterprisePurchase" \? enterpriseApprovalTargetDeepLink\(current\.targetEntityType, current\.targetEntityId\)/, "the notice of a refusal opens the purchase");
 const targets = read("lib/enterprise/approval-targets.ts");
 assert.match(targets, /EnterprisePurchase/);
+
+assert.match(purchases, /disabled=\{formSubmitting \|\| !choicesRead\}/, "nothing is saved before the items and their units are read");
 
 // 10. Words, in both languages, and figures read by a screen reader as pairs.
 const words = Object.fromEntries(["fr", "en"].map((locale) => [locale, JSON.parse(read(`locales/enterprise-finance.${locale}.json`))]));

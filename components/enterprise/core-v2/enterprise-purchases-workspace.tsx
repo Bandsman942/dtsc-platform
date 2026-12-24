@@ -119,6 +119,8 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
   const [receiveSubmitting, setReceiveSubmitting] = useState(false);
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [choicesIncomplete, setChoicesIncomplete] = useState(false);
+  /** The items and their units are needed to check a quantity: before they are read, nothing can be saved. */
+  const [choicesRead, setChoicesRead] = useState(false);
   const [amountsOpen, setAmountsOpen] = useState(false);
   const [purchaseCurrency, setPurchaseCurrency] = useState("");
   const [requests, setRequests] = useState<EnterpriseChoice[]>([]);
@@ -210,6 +212,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
         }),
       ]);
       if (!active) return;
+      setChoicesRead(true);
       const value = <T,>(result: PromiseSettledResult<T>, empty: T) => result.status === "fulfilled" ? result.value : empty;
       setSuppliers(value(supplierList, []));
       setRequests(value(requestList, []).map((item) => ({ id: item.id, label: `${item.title} · ${statusLabel(locale, item.status)}` })));
@@ -547,7 +550,7 @@ export function EnterprisePurchasesWorkspace({ organizationId, organizationName 
       <Field label={t("purchases.review.reason")} help={t("purchases.review.reasonHelp")}><textarea maxLength={3000} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink md:text-sm" value={reviewReason} onChange={(event) => setReviewReason(event.target.value)} disabled={reviewBusy} /></Field>
       </div> : null}</Dialog>
     <Dialog open={createOpen || Boolean(editTarget)} onClose={closePurchaseForm} title={formTarget ? `${t(formTarget.status === "REJECTED" ? "purchases.action.correct" : "common.edit")} · ${formTarget.reference}` : t("purchases.form.title")} presentation="editor" className="h-[96dvh] max-w-5xl"
-      footer={<><Button type="button" variant="outline" disabled={formSubmitting} onClick={closePurchaseForm}>{professionalErpT(displayLocale, "common.cancel")}</Button><Button type="submit" form="purchase-form" disabled={formSubmitting}>{formSubmitting ? professionalErpT(displayLocale, "common.saving") : formTarget ? t("common.save") : t("purchases.form.createDraft")}</Button></>}>
+      footer={<><Button type="button" variant="outline" disabled={formSubmitting} onClick={closePurchaseForm}>{professionalErpT(displayLocale, "common.cancel")}</Button><Button type="submit" form="purchase-form" disabled={formSubmitting || !choicesRead}>{formSubmitting ? professionalErpT(displayLocale, "common.saving") : formTarget ? t("common.save") : t("purchases.form.createDraft")}</Button></>}>
       <form id="purchase-form" key={formTarget?.id || "new"} onSubmit={submitPurchase} className="grid p-4 sm:p-5 min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-5" data-dtsc-guided-form="purchase">
         {dialogError}
         {refusalNote(editTarget)}

@@ -100,6 +100,8 @@ type InvoiceRecord = FinanceRecord & {
   amountPaid?: string | number;
   amountCredited?: string | number;
   pendingApproverName?: string | null;
+  /** Something left to settle after the last day, as the server counts it. */
+  isLate?: boolean;
   capabilities?: RecordCapabilities;
   threeWayMatch?: { status?: string; quantityVariance?: string | number; priceVariance?: string | number; taxVariance?: string | number; lineMatchJson?: PurchaseReceiptMatchDetails | null; overrideReason?: string | null } | null;
 };
@@ -189,12 +191,6 @@ function creditTransitionActions(status: string | undefined, locale: FinanceLoca
 
 /** The next step of a record, for the person who can take it: the only main action. */
 const nextSteps = ["SUBMIT", "REVIEW", "APPROVE", "ISSUE", "POST"];
-/** An invoice with something left to pay, after its last day. Nothing changes its status by itself. */
-function settlementIsLate(record: InvoiceRecord, kind: RecordKind) {
-  const settles = kind === "balance" ? record.status === "OPEN" : kind === "invoice" && ["ISSUED", "POSTED", "PARTIALLY_PAID", "OVERDUE"].includes(record.status || "");
-  return settles && Number(record.outstandingAmount || 0) > 0 && Boolean(record.dueDate) && String(record.dueDate).slice(0, 10) < new Date().toISOString().slice(0, 10);
-}
-
 function retailReturnStatusKey(status: string): EnterpriseFinanceKey {
   if (status === "SUBMITTED") return "retailReturnSubmitted";
   if (status === "INSPECTED") return "retailReturnInspected";
@@ -557,7 +553,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     {decides(record) ? <StatusBadge tone="warning">{t("decisionRequired")}</StatusBadge>
       : kind === "balance" ? (record.status === "OPEN" ? null : <StatusBadge tone="success">{t("settledBalances")}</StatusBadge>)
         : record.status ? <StatusBadge tone={financeStatusTone(record.status)}>{financeStatusLabel(record.status, locale)}</StatusBadge> : null}
-    {settlementIsLate(record, kind) ? <StatusBadge tone="danger">{t("overdue")}</StatusBadge> : null}
+    {record.isLate ? <StatusBadge tone="danger">{t("overdue")}</StatusBadge> : null}
   </RegisterStanding>;
   const waitingFor = (record: InvoiceRecord) => record.pendingApproverName && !decides(record) ? `${t("waitingFor")} ${record.pendingApproverName}` : "";
   const rowDescription = (record: InvoiceRecord, kind: RecordKind) => {
