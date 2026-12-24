@@ -59,7 +59,7 @@ function HealthSectorNavigation({moduleCode,enabledModuleCodes,locale,onOpen}:{
   const shown=available.filter(m=>(en?m.en:m.fr).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const panelId="health-sector-module-switcher";
   return <nav data-health-sector-nav aria-label={en?"Healthcare navigation":"Navigation des modules Santé"}
-    className="sticky top-0 z-20 min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/95 p-2 shadow-sm backdrop-blur-xl sm:p-3">
+    className="sticky top-[var(--dtsc-app-header-height,0px)] z-20 min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface/95 p-2 shadow-sm backdrop-blur-xl sm:p-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Link href="/enterprise-modules" className="inline-flex min-h-10 shrink-0 items-center rounded-xl border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink hover:bg-dtsc-page focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">
         <span aria-hidden className="mr-1">←</span>{en?"All modules":"Tous les modules"}

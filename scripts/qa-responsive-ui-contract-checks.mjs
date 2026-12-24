@@ -62,11 +62,11 @@ const sharedButton = includesAll("components/ui/button.tsx", [
 ok(!sharedButton.includes('default: "h-9 '), "Shared Button must not combine a fixed default height with wrapped labels.");
 
 const mobileShell = includesAll("components/dtsc/mobile-shell.tsx", [
-  "data-mobile-system-rail",
+  "data-mobile-system-menu",
   "data-mobile-bottom-nav",
-  "data-horizontal-rail",
   'if (groupCode === "PILOTAGE") return 0',
 ]);
+ok(!mobileShell.includes("data-horizontal-rail"), "The mobile header is one row: nothing is hidden behind a horizontal scroll (#1347).");
 ok(!mobileShell.includes("QuickChip"), "Top mobile chrome must not duplicate the bottom primary navigation.");
 
 const workflowWorkspace = read("components/enterprise/core-v2/enterprise-workflows-workspace.tsx");

@@ -11,7 +11,7 @@ assert.ok(hasClasses(header, DESIGN.headerTitle));
 assert.doesNotMatch(header, RETIRED_RAIL);
 const surface = header.split("\"").find((text) => hasClasses(`"${text}"`, DESIGN.headerSurface));
 assert.doesNotMatch(surface, /shadow-/, "a header lies flat on the page");
-assert.match(header, /data-workspace-back-action/);
+assert.doesNotMatch(header, /ContextualBackButton|hideBack/, "#1347: the application header carries the only route return");
 assert.match(header, /data-workspace-refresh-action/);
 assert.match(header, /data-workspace-primary-action/);
 assert.match(header, /data-responsive-actions/);

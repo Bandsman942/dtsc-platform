@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
-import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
 import { ModuleHeader } from "@/components/workspace/module-workspace";
 import {
   ProductSectionNavigation,
@@ -106,7 +105,6 @@ export function AdminFloatingNav({
       <div data-admin-modern-module-header className="min-w-0 max-w-full">
         {compactInternal ? <header data-dtsc-internal-compact-header className="flex min-w-0 items-center justify-between gap-3 border-b border-dtsc-border py-2">
           <div className="min-w-0"><p className="text-[0.65rem] font-black uppercase tracking-widest text-dtsc-muted">{translate(locale, "console.eyebrow")}</p><h1 className="truncate text-lg font-black text-dtsc-ink">{activeLabel}</h1><p className="hidden truncate text-xs text-dtsc-muted sm:block">{activeDescription}</p></div>
-          <ContextualBackButton />
           <ContextualUserGuide guide={guide} compact />
         </header> : <ModuleHeader compact
           eyebrow={translate(locale, "console.eyebrow")}

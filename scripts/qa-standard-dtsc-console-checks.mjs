@@ -40,21 +40,20 @@ if (consoleRoutes.includes("feature flags") || consoleRoutes.includes("pilotage 
   process.exitCode = 1;
 }
 
-// Contrat mobile : le sélecteur d'espace reste large et non rétrécissable. Depuis
-// l'itération transverse #251, la barre supérieure ne duplique plus les grands groupes :
-// elle contient le chrome système, puis sélecteur d'espace → Déconnexion. La navigation
-// primaire des groupes appartient uniquement à la barre inférieure.
-requireToken("components/layout/organization-context-switcher.tsx", "w-[82vw]", "le sélecteur mobile doit occuper une largeur confortable");
-requireToken("components/layout/organization-context-switcher.tsx", "min-w-[18rem]", "le sélecteur mobile doit conserver une largeur minimale lisible");
-requireToken("components/layout/organization-context-switcher.tsx", "shrink-0", "le sélecteur mobile ne doit pas être comprimé par le rail");
+// Contrat mobile (#1347) : le sélecteur d'espace occupe toute la largeur du menu du compte, sans défilement
+// horizontal ; tests/e2e/issue-1264-mobile-navigation.spec.mjs mesure cette largeur. Le menu contient le chrome système :
+// sélecteur d'espace → Déconnexion. Depuis #251, la navigation primaire des groupes appartient uniquement à la barre inférieure.
+requireToken("components/layout/organization-context-switcher.tsx", 'menu ? "w-full min-w-0"', "le sélecteur mobile doit occuper toute la largeur du menu");
+requireToken("components/layout/organization-context-switcher.tsx", 'menu ? "min-h-12"', "le sélecteur mobile doit garder une cible tactile confortable");
+requireToken("components/dtsc/mobile-shell.tsx", 'variant="menu"', "le menu du compte doit utiliser le sélecteur en pleine largeur");
 const mobileShell = fs.readFileSync("components/dtsc/mobile-shell.tsx", "utf8");
-const systemRailPosition = mobileShell.indexOf("data-mobile-system-rail");
+const systemMenuPosition = mobileShell.indexOf("data-mobile-system-menu");
 const switcherPosition = mobileShell.indexOf("<OrganizationContextSwitcher");
-const signOutPosition = mobileShell.indexOf('onClick={() => void signOut()}');
+const signOutPosition = mobileShell.indexOf("<SignOutButton");
 const bottomNavPosition = mobileShell.indexOf("data-mobile-bottom-nav");
 const primaryGroupMapPosition = mobileShell.indexOf("{groups.map((group) => {");
-if (!(systemRailPosition >= 0 && switcherPosition > systemRailPosition && signOutPosition > switcherPosition)) {
-  console.error("✗ Navigation mobile: le rail système doit conserver l’ordre sélecteur d’espace → Déconnexion");
+if (!(systemMenuPosition >= 0 && switcherPosition > systemMenuPosition && signOutPosition > switcherPosition)) {
+  console.error("✗ Navigation mobile: le menu du compte doit conserver l’ordre sélecteur d’espace → Déconnexion");
   process.exitCode = 1;
 }
 if (!(bottomNavPosition >= 0 && primaryGroupMapPosition > bottomNavPosition)) {

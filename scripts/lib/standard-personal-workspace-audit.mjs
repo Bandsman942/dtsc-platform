@@ -133,13 +133,13 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       '"switchWorkspace": "Changer d’espace de travail"',
     ]);
 
-    const systemRailPosition = mobileShell.indexOf("data-mobile-system-rail");
+    const systemMenuPosition = mobileShell.indexOf("data-mobile-system-menu");
     const switcherPosition = mobileShell.indexOf("<OrganizationContextSwitcher");
-    const signOutPosition = mobileShell.indexOf('onClick={() => void signOut()}');
+    const signOutPosition = mobileShell.indexOf('<SignOutButton');
     const bottomNavPosition = mobileShell.indexOf("data-mobile-bottom-nav");
     const groupsPosition = mobileShell.indexOf("{groups.map((group) => {");
-    if (!(systemRailPosition >= 0 && switcherPosition > systemRailPosition && signOutPosition > switcherPosition)) {
-      errors.push("Navigation mobile: le rail système doit conserver sélecteur d’espace → Déconnexion");
+    if (!(systemMenuPosition >= 0 && switcherPosition > systemMenuPosition && signOutPosition > switcherPosition)) {
+      errors.push("Navigation mobile: le menu du compte doit conserver sélecteur d’espace → Déconnexion");
     }
     if (!(bottomNavPosition >= 0 && groupsPosition > bottomNavPosition)) {
       errors.push("Navigation mobile: les grands groupes doivent rester dans la barre inférieure primaire");

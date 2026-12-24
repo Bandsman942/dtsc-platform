@@ -140,7 +140,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     : personalCommercialContext.maxDocuments;
 
   return (
-    <AppShell user={user} hideContextualBack>
+    <AppShell user={user}>
       <ModuleWorkspace density="compact">
         <ModuleHeader compact title={t("title")} />
         <div className="min-w-0 border-b border-dtsc-border pb-3">

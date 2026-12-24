@@ -641,7 +641,7 @@ export function HealthcareAdminWorkspace({
           </p>}
         </nav>
       ) : (
-        <nav aria-label={inEnglish?"Healthcare navigation":"Navigation Santé"} className="sticky top-0 z-20 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface/95 p-2 backdrop-blur-xl sm:gap-3">
+        <nav aria-label={inEnglish?"Healthcare navigation":"Navigation Santé"} className="sticky top-[var(--dtsc-app-header-height,0px)] z-20 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface/95 p-2 backdrop-blur-xl sm:gap-3">
           <Button type="button" variant="outline" className="shrink-0" onClick={()=>setActiveModuleCode("HEALTH_DASHBOARD")}>
             <ArrowLeft className="size-4" aria-hidden/>{inEnglish?"Back to modules":"Retour aux modules"}
           </Button>

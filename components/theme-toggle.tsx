@@ -7,7 +7,8 @@ import { translate } from "@/lib/i18n";
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
-export function ThemeToggle() {
+/** With a class name, a labelled row for a menu; without, the icon button of a header. */
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const locale = useAppLocale();
   const [mounted, setMounted] = useState(false);
@@ -23,15 +24,16 @@ export function ThemeToggle() {
   return (
     <Button
       type="button"
-      variant="outline"
-      size="icon"
+      variant={className ? "ghost" : "outline"}
+      size={className ? "default" : "icon"}
       disabled={!mounted}
       aria-label={label}
       title={label}
       onClick={() => setTheme(dark ? "light" : "dark")}
-      className="h-9 w-9 shadow-border-small hover:shadow-border-medium bg-background/80 backdrop-blur-sm border-0 hover:bg-background hover:scale-[1.02] transition-all duration-150 ease"
+      className={className}
     >
-      <Icon className="h-4 w-4" aria-hidden="true" />
+      <Icon className={className ? "size-5" : "size-4"} aria-hidden="true" />
+      {className ? label : null}
     </Button>
   );
 }

@@ -34,6 +34,7 @@ export const DESIGN = Object.freeze({
   fieldHelp: "break-words text-sm leading-6 text-dtsc-muted",
   requiredMark: "text-red-700 dark:text-red-300",
   mobileNavigation: "bg-dtsc-surface border-dtsc-border",
+  mobileHeaderControl: "h-11 w-11 shrink-0 rounded-control",
 });
 
 /** The vertical coloured rail of Design 2.0. Size and space carry the hierarchy instead. */

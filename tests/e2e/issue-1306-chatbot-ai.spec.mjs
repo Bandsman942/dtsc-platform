@@ -348,6 +348,8 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
         const pane = bounds("[data-assistant-message-pane]");
         const messages = bounds("[data-assistant-message-scroll]");
         const composer = bounds("[data-assistant-composer-root]");
+        // Mounted once their actions register: the poll waits for them.
+        const actions = document.querySelector("[data-floating-action-hub]");
         const viewportHeight = window.innerHeight;
         const viewportTop = window.visualViewport?.offsetTop || 0;
         const visibleHeight = window.visualViewport?.height || viewportHeight;
@@ -359,9 +361,11 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
           bottom: Math.abs(main.bottom - bottom) <= 3,
           pane: Math.abs(pane.bottom - main.bottom) <= 2 && pane.top >= main.top - 2,
           composer: composer.bottom <= main.bottom + 2 && composer.top >= messages.bottom - 2,
+          // The quick actions never cover the field or its Send button (#1347).
+          actions: Boolean(actions) && (actions.dataset.floatingActionHubVisible === "false" || actions.getBoundingClientRect().bottom <= composer.top + 1),
           reading: messages.height >= Math.min(240, Math.max(60, main.height - 310)),
         };
-      }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, reading: true });
+      }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, actions: true, reading: true });
     };
     await expect(html).toHaveAttribute("data-private-mobile-nav", "visible");
     await expectGeometry(false);

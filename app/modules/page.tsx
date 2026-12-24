@@ -135,10 +135,9 @@ export default async function ModulesHubPage({ searchParams }: { searchParams: P
   const isEnglish = user.locale === "en";
 
   return (
-    <AppShell user={user}>
+    <AppShell user={user} hideContextualBack>
       <ModuleWorkspace density="compact">
         <ModuleHeader
-          hideBack
           eyebrow={isEnglish ? "Grouped navigation" : "Navigation groupée"}
           title={getModuleNavigationGroupLabel(group, user.locale)}
           count={session.activeOrganizationName || (dtscInternalContext ? "DTSC" : isEnglish ? "Personal space" : "Espace personnel")}

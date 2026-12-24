@@ -98,7 +98,6 @@ Le scroll horizontal de page est interdit. Un scroll local reste autorisé pour 
 - une bande de KPI ;
 - une table réellement large ;
 - une timeline ou un carrousel explicitement conçu pour ce comportement ;
-- un rail système mobile borné, par exemple le sélecteur d'espace lorsque plusieurs contrôles doivent rester accessibles.
 
 Le conteneur doit être borné, accessible au clavier/tactile et ne jamais déplacer le header ou la navigation globale. Les rails tactiles utilisent `data-horizontal-rail`, `data-professional-tabs` ou le contrat équivalent afin de déclarer clairement la priorité au pan horizontal local.
 
@@ -118,17 +117,17 @@ Le shell mobile privé sépare désormais deux responsabilités :
 
 ### Barre supérieure
 
-Elle contient uniquement le chrome système nécessaire :
+Une seule rangée de 56 px, toujours à l'écran, sans défilement horizontal (#1347) :
 
-- identité DTSC / produit ;
-- actualisation contextuelle ;
-- thème ;
-- notifications ;
-- avatar ;
-- sélecteur d'espace lorsque disponible ;
-- déconnexion.
+- le retour, ou le logo sur un écran racine ;
+- l'espace actif, dont le nom ouvre le menu du compte ;
+- la recherche de module ERP lorsqu'elle est autorisée ;
+- les notifications ;
+- l'avatar, qui ouvre le même menu.
 
-Elle ne réénumère pas les grands groupes de navigation.
+Le menu du compte (`data-mobile-system-menu`) contient le sélecteur d'espace en pleine largeur, le tableau de bord, le profil, l'actualisation, le thème et la déconnexion.
+
+La barre supérieure ne réénumère pas les grands groupes de navigation. Seule une conversation plein écran peut la masquer, car elle possède son propre retour.
 
 ### Barre inférieure
 
@@ -142,13 +141,16 @@ Elle ne réénumère pas les grands groupes de navigation.
 
 Le même compteur ne doit pas être reproduit artificiellement dans plusieurs contrôles. Par exemple, le nombre global de notifications reste porté par la cloche ; le groupe Pilotage n'affiche pas une seconde copie de ce `99+`.
 
-Le contenu principal doit conserver une marge basse suffisante pour ne jamais être recouvert par la barre fixe, y compris avec les safe areas.
+Le contenu principal doit conserver une marge basse suffisante pour ne jamais être recouvert par la barre fixe, y compris avec les safe areas. La barre s’appuie sur le bord de l’écran, avec des libellés de 12 px entiers à 320 px. Elle peut se masquer au défilement.
 
-### Retour flottant des modules (#1302)
+### Retour et zones de sécurité (#1347)
 
-Règle en vigueur. Le retour passera dans l’en-tête, accessible sur iPhone, avec [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329).
+Le retour vit dans l’en-tête : règle [D2-09](DTSC_FRONTEND_DESIGN_SYSTEM.md).
 
-Le contrôle ContextualBackButton est flottant à gauche au-dessus de la barre basse visible, dont le contrôleur de chrome mesure la hauteur via ResizeObserver (sans polling ni réseau). Lorsque la barre est masquée ou absente, il revient au bas de la safe area. Desktop : bord du contenu, hors sidebar. Le retour est unique, hors rail du header et masqué pendant le clavier mobile et les dialogues ; les retours propres aux vues plein écran restent accessibles. Voir D2-09 et la recette #1264.
+- `--dtsc-app-header-height` donne la hauteur de l’en-tête, zone de sécurité comprise. Les ancres, le focus et les barres collantes commencent dessous. Une surface plein écran la remet à zéro.
+- En paysage, l’en-tête, la barre du bas et le contenu restent hors de l’encoche : marge de page ou zone de sécurité, la plus grande des deux.
+- Les actions rapides restent au-dessus de la barre du bas, dont le contrôleur de chrome mesure la hauteur, et au-dessus de la zone de saisie du Chatbot, mesurée par `useComposerClearance`.
+- `Emulation.setSafeAreaInsetsOverride` simule l’encoche dans Chromium. Une recette sur un iPhone réel reste nécessaire.
 
 ## Navigation gestuelle entre grands groupes
 
@@ -275,9 +277,7 @@ Le workspace `/collaborators` active `desktopWorkspaceMode="conversation"` et ut
 
 Contrat QA dédié : `scripts/qa-hotfix-1061-desktop-sidebar.mjs` ; E2E Playwright : `tests/e2e/issue-1061-desktop-sidebar.spec.mjs` ; détails et rollback : `docs/HOTFIX_1061_DESKTOP_NAVIGATION_COLLABORATORS.md`.
 
-Qualification #1302 : la recette mobile est lancée sur une tête de PR portant déjà le label `area:mobile` (l'événement d'ouverture avant étiquetage peut ignorer le job navigateur). Les captures Chromium et WebKit utilisent deux répertoires de sortie indépendants et sont publiées immédiatement ; une réussite du workflow sans exécution du job authentifié ne constitue pas une recette UI. Contrôles complémentaires : agrandissement synthétique du dock et action retour clavier vers la destination interne explicite.
-
-Le retour flottant reste le dernier enfant du header, en dehors de sa ligne de contenu ; la ligne historique reste le premier enfant pour préserver les styles responsive existants (Relations et administration des relations). La recette vérifie explicitement ce contrat à 320–414 px.
+Qualification #1302 : la recette mobile est lancée sur une tête de PR portant déjà le label `area:mobile` (l'événement d'ouverture avant étiquetage peut ignorer le job navigateur). Les captures Chromium et WebKit utilisent deux répertoires de sortie indépendants et sont publiées immédiatement ; une réussite du workflow sans exécution du job authentifié ne constitue pas une recette UI. Contrôles complémentaires : agrandissement synthétique du dock et action retour clavier vers la destination interne explicite. Depuis #1347, ces contrôles portent sur le retour dans l’en-tête.
 
 
 ### #1308 — Contrat de hauteur du chatbot immersif
@@ -286,7 +286,7 @@ Le conteneur privé est ancré au viewport disponible. Les barres mobiles réser
 
 ### Entreprise (#1312)
 
-Les quatre raccourcis de décision utilisent la variante paired de ModuleMetrics, deux colonnes puis quatre sur grand écran. Les autres modules conservent le rail. Retour compact avec libellé accessible et marge de défilement pour les champs.
+Les quatre raccourcis de décision utilisent la variante paired de ModuleMetrics, deux colonnes puis quatre sur grand écran. Les autres modules conservent le rail. Retour et marges de défilement : règles communes #1347.
 
 ## Notes par module
 

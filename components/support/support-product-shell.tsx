@@ -5,7 +5,7 @@ import { DtscLogo } from "@/components/brand/dtsc-logo";
 import { ProductNavigation } from "@/components/layout/product-navigation";
 import { ProductPreferencesControls } from "@/components/layout/product-preferences-controls";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
-import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
+import { ContextualBackButton, ContextualNavigationHistory } from "@/components/workspace/contextual-back-button";
 import { getDashboardUrl, getPublicUrl, getSignInUrl } from "@/lib/domains";
 
 type SupportProductShellProps = {
@@ -23,9 +23,17 @@ export function SupportProductShell({
 }: SupportProductShellProps) {
   return (
     <div className="min-h-screen bg-dtsc-page text-dtsc-ink">
-      <header className="sticky top-0 z-[85] border-b border-dtsc-border bg-dtsc-surface/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-4">
+      <header data-support-header className="sticky top-0 z-[85] border-b border-dtsc-border bg-dtsc-surface">
+        <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-4">
+            {authenticated ? (
+              <div data-app-header-back className="shrink-0">
+                <LocaleProvider locale={locale}>
+                  <ContextualNavigationHistory />
+                  <ContextualBackButton compact />
+                </LocaleProvider>
+              </div>
+            ) : null}
             <div className="min-w-0">
               <DtscLogo href={getPublicUrl("/")} />
             </div>
@@ -37,11 +45,11 @@ export function SupportProductShell({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {authenticated ? (
               <Link
                 href={getDashboardUrl()}
-                className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue md:inline-flex"
+                className="hidden min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue md:inline-flex"
               >
                 <LayoutDashboard className="h-4 w-4" /> {locale === "en" ? "Dashboard" : "Tableau de bord"}
               </Link>
@@ -53,19 +61,12 @@ export function SupportProductShell({
                 {locale === "en" ? "Sign in" : "Se connecter"}
               </Link>
             )}
-            <ProductPreferencesControls />
+            <div className="shrink-0 [&_button]:min-w-11"><ProductPreferencesControls /></div>
           </div>
         </div>
       </header>
 
       <div className="dtsc-support-main mx-auto max-w-[92rem] px-4 py-6 sm:px-6 lg:px-8">
-        {authenticated ? (
-          <div data-support-back-fallback className="mb-4">
-            <LocaleProvider locale={locale}>
-              <ContextualBackButton />
-            </LocaleProvider>
-          </div>
-        ) : null}
         {children}
         {authenticated ? (
           <ProductNavigation

@@ -17,7 +17,7 @@ export function EnterpriseCommandTrigger({
   variant = "header",
 }: {
   locale?: string | null;
-  variant?: "header" | "rail";
+  variant?: "header" | "icon";
 }) {
   const english = locale === "en";
   return (
@@ -26,13 +26,13 @@ export function EnterpriseCommandTrigger({
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
       aria-label={english ? "Find an authorized ERP module" : "Rechercher un module ERP autorisé"}
       aria-keyshortcuts="Control+K Meta+K"
-      className={variant === "rail"
-        ? "flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border bg-dtsc-page/72 px-3 text-xs font-black text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+      className={variant === "icon"
+        ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
         : "inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-xs font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"}
     >
-      <Search className="h-4 w-4" aria-hidden="true" />
-      <span>{english ? "Find a module" : "Modules"}</span>
-      {variant === "header" ? <kbd className="hidden rounded border border-dtsc-border px-1.5 py-0.5 text-[0.65rem] font-medium text-dtsc-muted xl:inline">Ctrl K</kbd> : null}
+      <Search className={variant === "icon" ? "h-5 w-5" : "h-4 w-4"} aria-hidden="true" />
+      {variant === "header" ? <span>{english ? "Find a module" : "Modules"}</span> : null}
+      {variant === "header" ? <kbd className="hidden whitespace-nowrap rounded border border-dtsc-border px-1.5 py-0.5 text-[0.65rem] font-medium text-dtsc-muted xl:inline">Ctrl K</kbd> : null}
     </button>
   );
 }

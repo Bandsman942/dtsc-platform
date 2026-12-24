@@ -313,6 +313,8 @@
     "workspaceOpenFailed": "Impossible d’ouvrir cet espace pour le moment.",
     "workspaceConnectionFailed": "Impossible d’ouvrir cet espace. Vérifiez votre connexion puis réessayez.",
     "navigation": "Navigation mobile DTSC",
+    "openAccountMenu": "Ouvrir le menu du compte",
+    "accountMenu": "Compte et espace",
     "swipePrevious": "Groupe précédent",
     "swipeNext": "Groupe suivant"
   },

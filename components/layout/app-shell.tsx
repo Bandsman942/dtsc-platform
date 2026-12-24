@@ -13,7 +13,7 @@ import { MobileBottomNavigation, MobilePwaHeader } from "@/components/dtsc/mobil
 import { EnterpriseCommandPalette, EnterpriseCommandTrigger } from "@/components/enterprise/enterprise-command-palette";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { DtscFooter } from "@/components/layout/dtsc-footer";
-import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
+import { ContextualBackButton, ContextualNavigationHistory } from "@/components/workspace/contextual-back-button";
 import { NavLinks } from "@/components/layout/nav-links";
 import { DesktopSidebarFrame, DesktopSidebarToggle } from "@/components/layout/desktop-sidebar-frame";
 import { OrganizationContextSwitcher } from "@/components/layout/organization-context-switcher";
@@ -61,7 +61,7 @@ export async function AppShell({
   enterpriseAiImmersive = false,
 }: {
   children: React.ReactNode;
-  /** Fullscreen modules render their own in-context back navigation. */
+  /** Root screens have no parent; fullscreen modules and POS own their in-context return. */
   hideContextualBack?: boolean;
   desktopWorkspaceMode?: "default" | "conversation";
   enterpriseAiImmersive?: boolean;
@@ -201,6 +201,7 @@ export async function AppShell({
         <SessionTimeoutGuard />
         <AppResumeSync pushEnabled={Boolean(user.pushNotificationsEnabled)} initialUnreadCount={unreadNotifications} />
         <PrivateMobileChromeController />
+        <ContextualNavigationHistory />
         <GlobalCallToast />
         {organizationContext && activeOrganizationId && enterpriseShell.modules.length ? (
           <EnterpriseCommandPalette
@@ -219,6 +220,7 @@ export async function AppShell({
           organizationOptions={organizationOptions}
           productBranding={productBranding}
           showEnterpriseCommand={organizationContext && enterpriseShell.modules.length > 0}
+          showBack={!hideContextualBack}
         />
         <MobileGroupSwipeNavigation
           role={user.role}
@@ -270,26 +272,24 @@ export async function AppShell({
         </aside>
 
         <div className="dtsc-desktop-content min-w-0">
-          <header className="sticky top-0 z-30 hidden border-b border-dtsc-border bg-dtsc-surface backdrop-blur-xl lg:block">
-            <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-              <Link href={getDashboardUrl()} className="font-extrabold text-dtsc-ink lg:hidden">
-                DTSC
-              </Link>
-              <div className="hidden items-center gap-2 text-sm font-medium text-dtsc-muted md:flex">
-                {organizationContext && activeOrganizationLogoUrl ? <Image src={activeOrganizationLogoUrl} alt="" width={28} height={28} unoptimized className="h-7 w-7 rounded-lg bg-white object-contain p-0.5" /> : null}
-                <span>{organizationContext && activeOrganization ? activeOrganization.name : productBranding} · {user.locale === "en" ? dtsc.sloganEn : dtsc.slogan}</span>
+          <header data-app-desktop-header className="sticky top-0 z-30 hidden border-b border-dtsc-border bg-dtsc-surface lg:block">
+            <div className="flex h-16 items-center justify-between gap-4 px-8">
+              <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-dtsc-muted">
+                {!hideContextualBack ? <div data-app-header-back className="-ml-3 shrink-0"><ContextualBackButton /></div> : null}
+                {organizationContext && activeOrganizationLogoUrl ? <Image src={activeOrganizationLogoUrl} alt="" width={28} height={28} unoptimized className="h-7 w-7 shrink-0 rounded-lg bg-white object-contain p-0.5" /> : null}
+                <span className="min-w-0 truncate">{organizationContext && activeOrganization ? activeOrganization.name : productBranding} · {user.locale === "en" ? dtsc.sloganEn : dtsc.slogan}</span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex shrink-0 items-center gap-2">
                 {organizationContext && enterpriseShell.modules.length > 0 ? <EnterpriseCommandTrigger locale={user.locale} /> : null}
                 {organizationOptions.length > 0 && (
                   <OrganizationContextSwitcher currentOrganizationId={activeOrganizationId} organizations={organizationOptions} />
                 )}
                 <ThemeToggle />
-                <div className="hidden text-right sm:block">
-                  <p className="text-sm font-semibold text-dtsc-ink">{user.name}</p>
+                <div className="hidden max-w-40 text-right xl:block">
+                  <p className="truncate text-sm font-semibold text-dtsc-ink">{user.name}</p>
                   <p className="text-xs font-medium text-dtsc-muted">{formatEnumLabelForLocale(user.role, user.locale)}</p>
                 </div>
-                <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-dtsc-soft text-sm font-bold text-dtsc-blue">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-dtsc-soft text-sm font-bold text-dtsc-blue">
                   {user.avatarUrl ? (
                     <Image src={user.avatarUrl} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover" />
                   ) : (
@@ -300,7 +300,7 @@ export async function AppShell({
               </div>
             </div>
           </header>
-          <main className="dtsc-private-main min-w-0 px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-6 lg:pt-6">{!hideContextualBack ? <div data-module-back-fallback className="mb-4"><ContextualBackButton /></div> : null}{children}</main>
+          <main className="dtsc-private-main min-w-0 px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-6 lg:pt-6">{children}</main>
           <MobileBottomNavigation
             user={user}
             unreadCollaboratorMessages={unreadCollaboratorMessages}

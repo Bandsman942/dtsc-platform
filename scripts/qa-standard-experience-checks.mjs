@@ -90,7 +90,9 @@ expect(launcher.includes("data-module-launcher-group") && launcher.includes('var
 expect(launcher.includes("standardCodeAllowed") && launcher.includes("resolveEnterpriseModuleAccess") && launcher.includes("enterpriseModules.find"), "Module hub: access resolution must stay server-side");
 expect(launcherGrid.includes("data-module-launcher-icon") && launcherGrid.includes("LAUNCHER_TONES") && launcherGrid.includes("flex flex-wrap items-start") && launcherGrid.includes("data-module-launcher-word") && mobileStability.includes("min-width: min-content") && mobileStability.includes("container-type: inline-size"), "Module hub: compact responsive color-coded launcher missing");
 expect(workspace.includes("data-workspace-section-return-dock") && workspace.includes("sticky bottom-0") && workspace.includes("safe-area-inset-bottom") && workspace.includes("data-workspace-section-back"), "Workspace: safe area return dock missing");
-expect(mobileStability.includes("data-contextual-module-back") && mobileStability.includes("safe-area-inset-left") && mobileStability.includes('data-dtsc-mobile-input="active"'), "Mobile contextual return: safe area or keyboard handling missing");
+// #1347: the return sits in the header, which clears the notch on three sides. While typing, only the section dock steps aside.
+expect(/\[data-mobile-top-nav\],\s*\[data-app-desktop-header\],\s*\[data-support-header\] \{\s*padding-top: env\(safe-area-inset-top/.test(mobileStability) && /\[data-mobile-top-nav\] \{\s*padding-right: max\([^;]*safe-area-inset-right[^;]*;\s*padding-left: max\([^;]*safe-area-inset-left/.test(mobileStability), "Mobile contextual return: header safe areas missing");
+expect(mobileStability.includes('html[data-dtsc-mobile-input="active"] [data-workspace-section-return-dock]') && !/data-dtsc-mobile-input="active"\][^{]*data-(?:app-header-back|contextual-module-back|mobile-top-nav)/.test(mobileStability), "Mobile contextual return: it must stay reachable while typing");
 
 // #1266: preserve the authorized ERP catalogue and its Finance subsections without disclosure.
 const erpLauncher = read("app/enterprise-modules/page.tsx");
