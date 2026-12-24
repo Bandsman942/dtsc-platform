@@ -209,10 +209,12 @@ async function verifyTreasuryBalanceAt(tenant, anotherTenant, actor) {
 }
 
 const { GET: getExpenses } = workflowTestLoader({
-  "@/lib/prisma": { prisma: { $transaction: async (callback, options) => {
+  // The names around the page (#1384) are read on the same connection as the page itself.
+  "@/lib/prisma": { prisma: new Proxy({ $transaction: async (callback, options) => {
     assert.equal(options.isolationLevel, "RepeatableRead");
     return callback(treasuryFixture.reader);
-  } } },
+  } }, { get: (target, key) => key in target ? target[key] : treasuryFixture.reader[key] }) },
+  "@/lib/enterprise/accounting/access": { getEnterpriseAccountingAccess: async () => null },
   "@/lib/auth": { getSession: async () => ({ userId: treasuryFixture.actor }) },
   "@/lib/audit": { writeApiLog: async () => {} },
   "@/lib/enterprise/accounting/http": { financeBusinessDateRange: () => ({ ok: true, from: null, to: null }) },
@@ -2226,6 +2228,7 @@ try {
       assert.equal(expensePage.pageTotals[0].amount, money(6));
       assert.equal(expensePage.generalTotals.length, 2);
       assert.ok(expensePage.generalTotals.some((row) => row.status === "CANCELLED" && row.currencyCode === "USD" && row.amount === "7.55"));
+      assert.deepEqual(expensePage.statusTotals, { APPROVED: 56, TO_DECIDE: 0, TO_POST: 56, UNBUDGETED: 56 }, "every view counts its own list, within the search and the rights");
       console.log("PASS #1228 PostgreSQL expenses: exact aggregates, filtered/page scopes and requester/tenant boundaries");
 
       const payrollPeriods = Array.from({ length: 57 }, (_, index) => ({
