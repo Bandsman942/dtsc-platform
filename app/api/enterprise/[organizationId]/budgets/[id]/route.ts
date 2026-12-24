@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { enterpriseBudgetVisibilityWhere, enterpriseExpenseVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { updateEnterpriseBudget } from "@/lib/enterprise/finance/budget-service";
 import { getBudgetPosition } from "@/lib/enterprise/finance/commitments";
+import { budgetCapabilities, financeRecordFacts } from "@/lib/enterprise/finance/record-context";
 import { enterpriseBudgetUpdateSchema } from "@/lib/enterprise/finance/validators";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { enterprisePurchaseVisibilityWhere } from "@/lib/enterprise/procurement/access";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -23,9 +26,20 @@ export async function GET(req: Request, { params }: Params) {
     where: { organizationId, id: { in: fundingAccountIds } }, select: { id: true, code: true, name: true, currencyCode: true },
   }) : [];
   const fundingAccountLabels = new Map(fundingAccounts.map((account) => [account.id, `${account.code} · ${account.name} · ${account.currencyCode}`]));
+  const accountCodes = [...new Set(position.lines.map((entry) => entry.line.accountCode).filter((value): value is string => Boolean(value)))];
+  const [ledgerAccounts, procurement, factsOf] = await Promise.all([
+    accountCodes.length ? prisma.enterpriseLedgerAccount.findMany({ where: { organizationId, code: { in: accountCodes } }, select: { id: true, code: true, nameFr: true, nameEn: true } }) : [],
+    resolveEnterpriseModuleCapabilities({ userId: session.userId, organizationId, moduleCode: "SUPPLIERS_PURCHASES" }),
+    financeRecordFacts(organizationId, session.userId, "EnterpriseBudget", access.canApprove, [budget]),
+  ]);
+  const ledgerAccountsByCode = new Map(ledgerAccounts.map((account) => [account.code, account]));
+  const lineIds = position.lines.map((line) => line.line.id);
+  // The figures count everything; the records behind them follow the rules of their own lists.
+  const purchaseVisibility = enterprisePurchaseVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: procurement.canApprove || procurement.canManage });
+  const expenseVisibility = enterpriseExpenseVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
   const [purchases, expenses, links, events, approval] = await Promise.all([
-    prisma.enterprisePurchase.findMany({ where: { organizationId, budgetLineId: { in: position.lines.map((line) => line.line.id) }, archivedAt: null }, select: { id: true, reference: true, title: true, status: true, currency: true, totalAmount: true, budgetLineId: true }, orderBy: { createdAt: "desc" }, take: 100 }),
-    prisma.enterpriseExpense.findMany({ where: { organizationId, budgetLineId: { in: position.lines.map((line) => line.line.id) }, archivedAt: null }, select: { id: true, reference: true, title: true, status: true, currency: true, amount: true, budgetLineId: true, expenseDate: true }, orderBy: { expenseDate: "desc" }, take: 100 }),
+    procurement.canRead ? prisma.enterprisePurchase.findMany({ where: { AND: [purchaseVisibility, { budgetLineId: { in: lineIds } }] }, select: { id: true, reference: true, title: true, status: true, currency: true, totalAmount: true, budgetLineId: true }, orderBy: { createdAt: "desc" }, take: 100 }) : [],
+    prisma.enterpriseExpense.findMany({ where: { AND: [expenseVisibility, { budgetLineId: { in: lineIds } }] }, select: { id: true, reference: true, title: true, status: true, currency: true, amount: true, budgetLineId: true, expenseDate: true }, orderBy: { expenseDate: "desc" }, take: 100 }),
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseBudget", sourceEntityId: id }, { targetEntityType: "EnterpriseBudget", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterpriseBudget", entityId: id }, orderBy: { createdAt: "desc" }, take: 100 }),
     prisma.enterpriseApproval.findFirst({ where: { organizationId, targetEntityType: "EnterpriseBudget", targetEntityId: id, archivedAt: null }, orderBy: { requestedAt: "desc" } }),
@@ -35,7 +49,7 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseBudget.findMany({ where: { organizationId, OR: [{ id: position.budget.parentBudgetId || id }, { parentBudgetId: position.budget.parentBudgetId || id }], archivedAt: null }, select: { id: true, reference: true, title: true, scenarioCode: true, versionNumber: true, status: true, createdAt: true, approvedAt: true, frozenAt: true }, orderBy: { versionNumber: "desc" }, take: 50 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "budgets", budgetId: id } });
-  return NextResponse.json({ budget: position.budget, lines: position.lines.map((entry) => ({ ...entry.line, fundingAccountLabel: entry.line.fundingFinancialAccountId ? fundingAccountLabels.get(entry.line.fundingFinancialAccountId) || null : null, plannedAmount: entry.planned, committedAmount: entry.remainingCommitment, actualAmount: entry.actual, availableAmount: entry.available })), totals: { plannedAmount: position.planned, committedAmount: position.committedRemaining, actualAmount: position.actual, availableAmount: position.available }, purchases, expenses, links, events, approval, alerts, versions, canManage: access.canManage });
+  return NextResponse.json({ budget: position.budget, capabilities: budgetCapabilities(access, session.userId, budget), ...factsOf(budget), lines: position.lines.map((entry) => ({ ...entry.line, ledgerAccount: entry.line.accountCode ? ledgerAccountsByCode.get(entry.line.accountCode) || null : null, fundingAccountLabel: entry.line.fundingFinancialAccountId ? fundingAccountLabels.get(entry.line.fundingFinancialAccountId) || null : null, plannedAmount: entry.planned, committedAmount: entry.remainingCommitment, actualAmount: entry.actual, availableAmount: entry.available })), totals: { plannedAmount: position.planned, committedAmount: position.committedRemaining, actualAmount: position.actual, availableAmount: position.available }, purchases, expenses, links, events, approval, alerts, versions, canManage: access.canManage });
 }
 
 export async function PATCH(req: Request, { params }: Params) {

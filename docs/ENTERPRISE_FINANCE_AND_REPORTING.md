@@ -340,6 +340,15 @@ ModuleWorkspace
 
 Mobile views show concise financial summaries rather than wide ten-column tables. Dialogs keep the existing high mobile/iOS treatment and native selects.
 
+### Budgets and expenses since #1384
+
+- The list is in the page. Tabs: Budgets, Expenses (`?tab=expenses`). `?budget=<id>`, `?budgetId=<id>`, `?expense=<id>` and `?recordId=<id>&entityType=EnterpriseBudget|EnterpriseExpense` open one record with the rights of the list.
+- `statusTotals` counts every status and every view with the search and the filters in progress. Views: `scope=TO_DECIDE`; for expenses also `TO_POST` (approved direct expenses without a journal entry) and `UNBUDGETED`. An unknown view answers 400.
+- Each row carries its own capabilities (`lib/enterprise/finance/record-context.ts`); the screen shows no action that the server would refuse.
+- `DRAFT` budgets and expenses are edited from the screen through the existing `PATCH`. Forecast fields accept `null`, which clears them. Unchanged budget lines are not sent, so that they keep their identity and their alerts.
+- Purchases and expenses listed in a budget follow the visibility rules of their own lists.
+- Cancelling, freezing and closing ask for a confirmation.
+
 ## Legacy compatibility
 
 New generic Core writes for the following types are denied when dedicated models apply:

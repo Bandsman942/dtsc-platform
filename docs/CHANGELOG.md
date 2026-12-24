@@ -1,3 +1,23 @@
+## 2026-12-25 — v1.63.0 candidate — Vue d’ensemble, Budgets et dépenses au nouveau design, factures en brouillon ou refusées modifiables (#1384)
+
+- Une facture client ou fournisseur en brouillon ou refusée se modifie, par la personne qui l’a créée. Elle garde son numéro et redevient un brouillon : la validation recommence entière.
+- Une facture créée par une caisse, une pharmacie, un dossier de santé ou un tournoi se corrige dans ce module, pas dans Finance.
+- Une facture fournisseur refusée n’est plus sans issue. La dépense retirée d’une facture redevient libre.
+- Correction : « Rapprochements à valider » restait toujours à zéro. Le compteur cherchait un statut qu’aucun rapprochement ne porte.
+- Correction : les validations du retour des factures fournisseurs, des avoirs et des virements manquaient dans le total « Opérations à valider ».
+- Correction : une personne limitée à certaines boutiques voyait des totaux calculés sur toutes les boutiques dans la Vue d’ensemble. Un chiffre dont la liste lui est fermée ne s’affiche plus.
+- Vue d’ensemble : ce qui attend la personne d’abord, dont les créances et les dettes en retard, puis la situation. Une étape de configuration manquante passe en tête ; le reste de l’assistant est à un geste.
+- Correction : le lien « Configurer » ouvrait parfois un formulaire vide, avant la lecture des devises.
+- Budgets et dépenses : la liste s’affiche à l’ouverture, avec « À valider », « À comptabiliser », « Sans budget » et « Brouillons ». Chaque nombre est celui de sa liste.
+- Budgets et dépenses : un brouillon se modifie depuis l’écran. Le serveur le permettait, aucun bouton ne le proposait.
+- Correction : une prévision vidée s’efface. Un budget dont les lignes n’ont pas changé garde ses alertes.
+- Correction : les liens de Validations et des autres modules ouvrent le budget ou la dépense.
+- Correction : annuler, geler ou clore demande une confirmation. Ces actions partaient en un geste.
+- Correction : la liste des responsables contient toutes les personnes de l’entreprise, 500 au plus, au lieu des 80 dernières.
+- Correction : un nouveau budget prend la devise de l’entreprise, plus « USD » d’office.
+- Les achats et dépenses affichés dans une fiche budget suivent les droits de leurs propres listes.
+- Les règles comptables ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.62.0 candidate — Refonte du site public, lot 3 : services, DTSC Platform et tarifs (#1383)
 
 - Services : une page courte, sept phrases de clients, chacune mène à son service.

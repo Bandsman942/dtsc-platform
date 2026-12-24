@@ -16,6 +16,10 @@ route autorisée
 
 La réponse HTTP de `/finance/overview-summary` reste strictement le résumé Finance existant. La source technique `HIT | MISS | FALLBACK` n'est écrite que dans `ApiLog` et n'est pas exposée comme jargon utilisateur.
 
+### Personnes limitées à certaines boutiques (#1384)
+
+Le cache ne contient que le résumé de toute l’entreprise. Une personne dont une portée de boutique est restreinte est servie par `readScopedFinanceOverviewSummary`, directement depuis PostgreSQL, avec la source `BYPASS`. Son résultat n’est jamais écrit dans le cache. Les droits par module et les décisions personnelles sont ajoutés après la lecture, jamais dans la valeur partagée.
+
 ## Clés et isolation
 
 Les clés suivent le contrat :

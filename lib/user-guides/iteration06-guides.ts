@@ -30,6 +30,7 @@ const seeds: Record<Iteration06GuideCode, GuideSeed> = {
       steps: [
         ["Configurer les comptes", "Dans Comptabilité et Trésorerie, configurez le plan comptable, les journaux, les comptes financiers et, pour les espèces, une session de caisse ouverte."],
         ["Créer le budget", "Pour chaque ligne, renseignez le montant, le compte d’imputation comptable et, si utile, le compte financier envisagé. Valider le budget ne déplace aucun argent."],
+        ["Corriger un brouillon", "Tant qu’un budget ou une dépense n’est pas soumis, ouvrez sa fiche puis « … » et « Modifier ». Après un refus, reprenez-le en brouillon, corrigez-le et soumettez-le de nouveau."],
         ["Créer et faire approuver la dépense", "Indiquez sa nature, sa boutique, sa ligne budgétaire, son justificatif et, selon le cas, son fournisseur ou son collaborateur. Cette étape consomme l’enveloppe, mais ne paie personne."],
         ["Comptabiliser sans doublon", "Pour les charges directes approuvées, un titulaire du droit de comptabilisation enregistre une seule écriture. Pour une facture fournisseur, utilisez Dettes fournisseurs ; pour le stock, les actifs et les taxes, utilisez le circuit métier adapté."],
         ["Préparer le règlement", "Depuis la fiche d’une charge directe comptabilisée, créez un ordre de paiement total ou partiel. Le compte financier définitif est choisi à cette étape ; les ordres en attente réservent le solde à payer."],
@@ -46,6 +47,7 @@ const seeds: Record<Iteration06GuideCode, GuideSeed> = {
       steps: [
         ["Configure the accounts", "Set up ledger accounts, journals and financial accounts in Accounting and Treasury; cash payments also require an open cash session."],
         ["Create the budget", "For each line, select the amount, expense ledger account and optional preferred funding account. Approval never moves cash."],
+        ["Correct a draft", "Until a budget or an expense is submitted, open its record, then “…” and “Edit”. After a refusal, take it back to draft, correct it and submit it again."],
         ["Create and approve the expense", "Enter its nature, store, budget line, evidence and supplier or employee as appropriate. Approval consumes budget but pays no one."],
         ["Post without duplication", "Authorized Finance users post direct expenses once. Supplier invoices belong in Payables; inventory, fixed assets and taxes have dedicated workflows."],
         ["Prepare settlement", "Create a full or partial payment order from a posted direct expense. Select the actual financial account now; pending orders reserve the remaining payable amount."],

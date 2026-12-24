@@ -476,4 +476,93 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       await context.close();
     }
   });
+
+  // #1384: until it is issued or posted, an invoice is corrected by the person who prepared it, on the real database.
+  test("A draft or refused invoice is corrected by its author, with the same number and a new approval", async ({ browser }) => {
+    const { context, page, pageErrors } = await openAuthenticatedMobilePage(browser, "/enterprise-modules/FINANCE_PAYABLES");
+    const api = `${baseUrl}/api/enterprise/${organizationId}`;
+    const send = async (method, path, data) => { const response = await context.request[method](`${api}/${path}`, { data, headers: { origin: baseUrl } }); return { status: response.status(), body: await response.json().catch(() => null) }; };
+    const customer = `e2e-1384-customer-${suffix}`;
+    const expenseId = `e2e-1384-expense-${suffix}`;
+    const created = { sales: "", supplier: "" };
+    const line = (description, quantity, unitPrice, more = {}) => ({ description, quantity, unitPrice, ...more });
+    try {
+      await prisma.enterpriseBusinessParty.create({ data: { id: customer, organizationId, partyType: "ORGANIZATION", legalName: customer, displayName: customer, normalizedName: customer, code: customer, status: "ACTIVE", createdByUserId: adminUserId, roles: { create: { roleCode: "CUSTOMER", status: "ACTIVE", createdByUserId: adminUserId } } } });
+      const sales = { businessPartyId: customer, invoiceDate: "2026-09-10", dueDate: "2026-10-10", currencyCode: "USD", notes: "Première version", items: [line("Prestation 1384", "2", "50")] };
+      const first = await send("post", "sales-invoices", sales);
+      expect(first.status, JSON.stringify(first.body)).toBe(201);
+      created.sales = first.body.invoice.id;
+      const listed = await (await context.request.get(`${api}/sales-invoices?page=1&recordId=${created.sales}&edit=true`)).json();
+      expect(listed.items[0].capabilities.canEdit).toBe(true);
+      expect(listed.edit.references.customer.id).toBe(customer);
+
+      const corrected = { ...sales, notes: "Seconde version", items: [line("Prestation 1384", "3", "50"), line("Déplacement", "1", "25.5", { discountAmount: "5.5" })] };
+      const saved = await send("patch", "sales-invoices", { ...corrected, invoiceId: created.sales, revision: first.body.invoice.revision });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      let row = await prisma.enterpriseSalesInvoice.findUnique({ where: { id: created.sales }, include: { items: true } });
+      expect({ number: row.number, status: row.status, revision: row.revision, notes: row.notes, items: row.items.length }).toEqual({ number: first.body.invoice.number, status: "DRAFT", revision: first.body.invoice.revision + 1, notes: "Seconde version", items: 2 });
+      expect([Number(row.subtotal), Number(row.discountTotal), Number(row.grandTotal), Number(row.outstandingAmount)]).toEqual([175.5, 5.5, 170, 170]);
+
+      // The version it was read at protects the other person's change.
+      const late = await send("patch", "sales-invoices", { ...sales, invoiceId: created.sales, revision: first.body.invoice.revision });
+      expect([late.status, late.body.error]).toEqual([409, "SALES_INVOICE_REVISION_CONFLICT"]);
+      // Refused, corrected: a draft again, that can be submitted.
+      await prisma.enterpriseSalesInvoice.update({ where: { id: created.sales }, data: { status: "REJECTED" } });
+      const again = await send("patch", "sales-invoices", { ...corrected, invoiceId: created.sales, revision: row.revision });
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+      row = await prisma.enterpriseSalesInvoice.findUnique({ where: { id: created.sales } });
+      expect(row.status).toBe("DRAFT");
+      expect(await prisma.enterpriseOperationalEvent.count({ where: { organizationId, entityId: created.sales, eventType: "SALES_INVOICE_UPDATED" } })).toBe(2);
+      // Issued: too late. Written by another module: corrected there.
+      const issued = await send("patch", "sales-invoices", { ...sales, invoiceId: ids.salesInvoice, revision: 1 });
+      expect([issued.status, issued.body.error]).toEqual([409, "INVOICE_NOT_EDITABLE"]);
+      await prisma.pharmacyInvoiceExtension.create({ data: { organizationId, pharmacyInvoiceId: `e2e-1384-${suffix}`, salesInvoiceId: created.sales } });
+      const managed = await send("patch", "sales-invoices", { ...sales, invoiceId: created.sales, revision: row.revision });
+      expect([managed.status, managed.body.error]).toEqual([409, "INVOICE_MANAGED_BY_SOURCE"]);
+      expect((await (await context.request.get(`${api}/sales-invoices?page=1&recordId=${created.sales}&edit=true`)).json()).items[0].capabilities.canEdit).toBe(false);
+
+      // A supplier invoice: the expense it holds is freed when it is taken off, and a refusal is no longer a dead end.
+      await prisma.enterpriseExpense.create({ data: { id: expenseId, organizationId, reference: expenseId, title: "Dépense 1384", status: "APPROVED", expenseDate: new Date("2026-09-09T00:00:00.000Z"), currency: "USD", amount: 40, requestedByUserId: adminUserId, createdByUserId: adminUserId } });
+      const supplier = { supplierId: ids.supplier, businessPartyId: ids.supplierParty, expenseId, invoiceDate: "2026-09-10", currencyCode: "USD", items: [line("Service 1384", "1", "40")] };
+      const bill = await send("post", "supplier-invoices", supplier);
+      expect(bill.status, JSON.stringify(bill.body)).toBe(201);
+      created.supplier = bill.body.invoice.id;
+      const kept = await send("patch", "supplier-invoices", { ...supplier, invoiceId: created.supplier, revision: bill.body.invoice.revision });
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect((await prisma.enterpriseExpense.findUnique({ where: { id: expenseId } })).supplierInvoiceId).toBe(created.supplier);
+      await prisma.enterpriseSupplierInvoice.update({ where: { id: created.supplier }, data: { status: "REJECTED" } });
+
+      // The author corrects it from the record itself.
+      await page.goto(`${baseUrl}/enterprise-modules/FINANCE_PAYABLES?invoice=${encodeURIComponent(created.supplier)}`);
+      const record = page.getByRole("dialog", { name: bill.body.invoice.number, exact: true });
+      await record.getByRole("button", { name: /^(Modifier|Edit)$/ }).click();
+      const form = page.getByRole("dialog", { name: /Modifier la facture fournisseur|Edit supplier invoice/ });
+      await expect(form.locator('select[name="supplierId"]')).toHaveValue(ids.supplier);
+      await expect(form.locator('select[name="expenseId"]')).toHaveValue(expenseId);
+      await form.locator("[data-invoice-line] input[type=number]").nth(1).fill("42.5");
+      const patchPromise = page.waitForResponse((response) => response.url().endsWith("/supplier-invoices") && response.request().method() === "PATCH");
+      await form.getByRole("button", { name: /Enregistrer les modifications|Save changes/ }).click();
+      const patched = await patchPromise;
+      expect(patched.ok(), await patched.text()).toBeTruthy();
+      await expect(page.getByRole("dialog", { name: bill.body.invoice.number, exact: true }).getByRole("button", { name: /^(Soumettre|Submit)$/ })).toBeVisible();
+      const corrected2 = await prisma.enterpriseSupplierInvoice.findUnique({ where: { id: created.supplier } });
+      expect([corrected2.status, Number(corrected2.grandTotal), corrected2.number]).toEqual(["DRAFT", 42.5, bill.body.invoice.number]);
+      const withoutExpense = { ...supplier, expenseId: undefined };
+      const freed = await send("patch", "supplier-invoices", { ...withoutExpense, invoiceId: created.supplier, revision: corrected2.revision });
+      expect(freed.status, JSON.stringify(freed.body)).toBe(200);
+      expect(await prisma.enterpriseExpense.findUnique({ where: { id: expenseId }, select: { supplierInvoiceId: true, accountingTreatment: true } })).toEqual({ supplierInvoiceId: null, accountingTreatment: "UNCLASSIFIED" });
+      // Somebody else's invoice stays theirs.
+      const other = await send("patch", "supplier-invoices", { ...withoutExpense, invoiceId: ids.pendingSupplierInvoice, revision: 1 });
+      expect([other.status, other.body.error]).toEqual([403, "INVOICE_EDIT_AUTHOR_ONLY"]);
+      await assertHealthyMobilePage(page, pageErrors);
+    } finally {
+      await prisma.enterpriseExpense.deleteMany({ where: { organizationId, id: expenseId } }).catch(() => undefined);
+      await prisma.enterpriseSupplierInvoice.deleteMany({ where: { organizationId, id: created.supplier } }).catch(() => undefined);
+      await prisma.pharmacyInvoiceExtension.deleteMany({ where: { organizationId, salesInvoiceId: created.sales } }).catch(() => undefined);
+      await prisma.enterpriseSalesInvoice.deleteMany({ where: { organizationId, id: created.sales } }).catch(() => undefined);
+      await prisma.enterpriseBusinessPartyRole.deleteMany({ where: { organizationId, businessPartyId: customer } }).catch(() => undefined);
+      await prisma.enterpriseBusinessParty.deleteMany({ where: { organizationId, id: customer } }).catch(() => undefined);
+      await context.close();
+    }
+  });
 });

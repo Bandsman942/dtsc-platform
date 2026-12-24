@@ -245,13 +245,14 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     prisma.organizationMember.findMany({
       where: { organizationId, removedAt: null },
       orderBy: { createdAt: "desc" },
-      take: 20,
+      // The people a task, a meeting or a budget can be given to: the last 20 hid the oldest members (#1384).
+      take: 500,
       select: { id: true, role: true, status: true, joinedAt: true, user: { select: { id: true, name: true, email: true } } },
     }),
     prisma.enterpriseDepartment.findMany({
       where: { organizationId },
       orderBy: [{ sortOrder: "asc" }, { labelFr: "asc" }],
-      take: 30,
+      take: 200,
       select: { id: true, labelFr: true, departmentCode: true, isActive: true },
     }),
     prisma.enterprisePosition.findMany({

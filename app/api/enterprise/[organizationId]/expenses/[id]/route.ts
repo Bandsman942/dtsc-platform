@@ -7,6 +7,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterpriseExpenseVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { financeVisibleDocumentWhere, validateFinanceDocumentIds } from "@/lib/enterprise/finance/document-visibility";
+import { expenseCapabilities, financeRecordFacts, SPECIALIZED_EXPENSE_CATEGORIES } from "@/lib/enterprise/finance/record-context";
 import { updateEnterpriseExpense } from "@/lib/enterprise/finance/expense-service";
 import { enterpriseExpenseUpdateSchema } from "@/lib/enterprise/finance/validators";
 import { prisma } from "@/lib/prisma";
@@ -33,6 +34,12 @@ export async function GET(req: Request, { params }: Params) {
     getEnterpriseAccountingAccess({ session, organizationId, moduleCode: "FINANCE_PAYMENTS", action: "create" }),
     getEnterpriseAccountingAccess({ session, organizationId, moduleCode: "FINANCE_PAYABLES", action: "post" }),
   ]);
+  // The choices of the form, by name, so that a modification keeps what it does not change.
+  const [beneficiary, preferredAccount, factsOf] = await Promise.all([
+    expense.beneficiaryEmployeeId ? prisma.enterpriseEmployee.findFirst({ where: { organizationId, id: expense.beneficiaryEmployeeId }, select: { id: true, employeeNumber: true, displayName: true } }) : null,
+    expense.preferredFinancialAccountId ? prisma.enterpriseFinancialAccount.findFirst({ where: { organizationId, id: expense.preferredFinancialAccountId }, select: { id: true, code: true, name: true, currencyCode: true } }) : null,
+    financeRecordFacts(organizationId, session.userId, "EnterpriseExpense", access.canApprove, [expense]),
+  ]);
   const [payments, reserved, confirmed] = paymentAccess ? await Promise.all([
     prisma.enterprisePayment.findMany({
       where: { organizationId, expenseId: id }, orderBy: { createdAt: "desc" }, take: 50,
@@ -47,8 +54,13 @@ export async function GET(req: Request, { params }: Params) {
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "expenses", expenseId: id } });
   return NextResponse.json({
     expense: { ...expense, budgetStatus: expense.budgetLineId ? "BUDGETED" : "UNBUDGETED" },
+    capabilities: expenseCapabilities(access, session.userId, expense), ...factsOf(expense),
+    references: {
+      beneficiaryEmployee: beneficiary ? { id: beneficiary.id, label: `${beneficiary.employeeNumber} · ${beneficiary.displayName}` } : null,
+      preferredFinancialAccount: preferredAccount ? { id: preferredAccount.id, label: `${preferredAccount.code} · ${preferredAccount.name} · ${preferredAccount.currencyCode}` } : null,
+    },
     documents, links, events, approval, canManage: access.canManage,
-    canPostExpense: Boolean(postingAccess) && expense.status === "APPROVED" && !expense.accountedAt && !expense.supplierInvoiceId && !expense.purchaseId && !expense.supplierId && !["STOCK_PURCHASE", "FIXED_ASSET", "TAX_PAYMENT"].includes(expense.category || ""),
+    canPostExpense: Boolean(postingAccess) && expense.status === "APPROVED" && !expense.accountedAt && !expense.supplierInvoiceId && !expense.purchaseId && !expense.supplierId && !SPECIALIZED_EXPENSE_CATEGORIES.includes(expense.category || ""),
     canCreateSettlement: Boolean(paymentAccess?.canCreate) && expense.status === "APPROVED" && Boolean(expense.accountedAt) && !expense.supplierInvoiceId && !expense.purchaseId && !expense.supplierId,
     settlement: paymentAccess ? {
       payments,

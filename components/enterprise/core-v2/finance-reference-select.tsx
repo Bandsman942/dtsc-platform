@@ -139,7 +139,7 @@ function mapOptions(kind: ReferenceKind, items: unknown[], locale?: string | nul
   return [];
 }
 
-export function FinanceReferenceSelect({ organizationId, kind, name, label, locale, required = false, disabled = false, emptyLabel, emptyStateLabel, autoSelectSingle = false, moduleCode, parentId, initialId, onOptionChange }: {
+export function FinanceReferenceSelect({ organizationId, kind, name, label, locale, required = false, disabled = false, emptyLabel, emptyStateLabel, autoSelectSingle = false, moduleCode, parentId, initialId, initialOption, onOptionChange }: {
   organizationId: string;
   kind: ReferenceKind;
   name: string;
@@ -154,12 +154,14 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
   parentId?: string;
   /** The record named by the link that opened the form: chosen for the person, who can still change it. Suppliers and purchases only. */
   initialId?: string;
+  /** What the record being modified holds, name included: shown at once, and kept even if the lists no longer offer it. */
+  initialOption?: FinanceReferenceOption | null;
   onOptionChange?: (option: FinanceReferenceOption | null) => void;
 }) {
   const en = locale === "en";
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<FinanceReferenceOption[]>([]);
-  const [selected, setSelected] = useState<FinanceReferenceOption | null>(null);
+  const [selected, setSelected] = useState<FinanceReferenceOption | null>(initialOption ?? null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const onOptionChangeRef = useRef(onOptionChange);
@@ -169,12 +171,17 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
     onOptionChangeRef.current = onOptionChange;
   }, [onOptionChange]);
 
+  // A modification opens with its own choices: only a change of what they depend on clears them.
+  const source = `${kind}|${moduleCode ?? ""}|${parentId ?? ""}`;
+  const shownSource = useRef(initialOption ? source : null);
   useEffect(() => {
+    if (shownSource.current === source) return;
+    shownSource.current = source;
     setSearch("");
     setItems([]);
     setSelected(null);
     onOptionChangeRef.current?.(null);
-  }, [kind, moduleCode, parentId]);
+  }, [source]);
 
   useEffect(() => {
     let cancelled = false;
@@ -214,9 +221,9 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
       <option value="">{loading ? (en ? "Loading…" : "Chargement…") : emptyLabel || (en ? "Select…" : "Sélectionner…")}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
-    {failed ? <p className="text-xs font-bold text-amber-700 dark:text-amber-300" aria-live="polite">{en ? "References are temporarily unavailable. Try another search." : "Les références sont temporairement indisponibles. Essayez une autre recherche."}</p> : null}
+    {failed ? <p className="text-meta font-semibold text-dtsc-warning" aria-live="polite">{en ? "References are temporarily unavailable. Try another search." : "Les références sont temporairement indisponibles. Essayez une autre recherche."}</p> : null}
     {!loading && !failed && items.length === 0 && (Boolean(search.trim()) || Boolean(emptyStateLabel)) ? (
-      <p className="text-xs text-dtsc-muted" aria-live="polite">
+      <p className="text-meta text-dtsc-muted" aria-live="polite">
         {search.trim() ? (en ? "No matching reference." : "Aucune référence correspondante.") : emptyStateLabel}
       </p>
     ) : null}

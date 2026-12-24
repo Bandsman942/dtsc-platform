@@ -4,8 +4,9 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { assertSalesInvoiceSources } from "@/lib/enterprise/accounting/invoice-source-validation";
-import { createSalesInvoice } from "@/lib/enterprise/accounting/receivables-service";
-import { salesInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
+import { createSalesInvoice, updateSalesInvoice } from "@/lib/enterprise/accounting/receivables-service";
+import { salesInvoiceCreateSchema, salesInvoiceUpdateSchema } from "@/lib/enterprise/accounting/schemas";
+import { INVOICE_EDITABLE_STATUSES, invoiceEditContext, salesInvoicesManagedElsewhere } from "@/lib/enterprise/accounting/invoice-edit";
 import { prisma } from "@/lib/prisma";
 import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate, settlementIsLate } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
@@ -101,6 +102,8 @@ export async function GET(req: Request, { params }: Params) {
     financeDecisionFacts(organizationId, ["EnterpriseSalesInvoice"], items),
   ]);
   const capabilities = auth.access.capabilities;
+  const ownEditable = capabilities.canCreate ? items.filter((item) => INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId).map((item) => item.id) : [];
+  const managedElsewhere = await salesInvoicesManagedElsewhere(prisma, organizationId, ownEditable);
   const resultItems = items.map(({ retailCheckout, ...item }) => ({
     ...item,
     partyName: names.get(item.businessPartyId) || null,
@@ -109,6 +112,7 @@ export async function GET(req: Request, { params }: Params) {
     pendingApproverName: item.status === "PENDING_APPROVAL" ? approvers.get(item.id) || null : null,
     capabilities: {
       canSubmit: capabilities.canSubmit && ["DRAFT", "REJECTED"].includes(item.status) && item.createdByUserId === auth.session.userId,
+      canEdit: ownEditable.includes(item.id) && !managedElsewhere.has(item.id),
       canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canReject: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canPost: capabilities.canManage && item.status === "APPROVED",
@@ -116,8 +120,11 @@ export async function GET(req: Request, { params }: Params) {
     },
   }));
 
+  // The form of a modification asks for one record, with the names of everything it holds.
+  const editable = recordId && url.searchParams.get("edit") === "true" && resultItems[0]?.capabilities.canEdit ? items[0] : null;
+  const edit = editable ? await invoiceEditContext(organizationId, editable, url.searchParams.get("lang") === "en" ? "en" : "fr") : undefined;
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "sales-invoices", page, recordId: Boolean(recordId), workflowPending } });
-  return NextResponse.json({ items: resultItems, filteredTotals: filtered.flatMap(row => [
+  return NextResponse.json({ items: resultItems, edit, filteredTotals: filtered.flatMap(row => [
       { currencyCode: row.currencyCode, status: row.status, metric: "invoiceTotal", amount: row._sum.grandTotal?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "tax", amount: row._sum.taxTotal?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "paid", amount: row._sum.amountPaid?.toFixed() ?? "0" },
@@ -141,5 +148,24 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, invoice }, { status: 201 });
   } catch (error) {
     return financeErrorResponse(error, "SALES_INVOICE_CREATE_FAILED");
+  }
+}
+
+/** Corrects an invoice that was not issued yet. The invoice is named in the body: it is the same document, saved again. */
+export async function PATCH(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  const { organizationId } = await params;
+  const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_RECEIVABLES", "create", { mutation: true, limit: 100 });
+  if (!auth.ok) return auth.response;
+  const parsed = salesInvoiceUpdateSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "SALES_INVOICES_INPUT_INVALID", req);
+  const { invoiceId, ...input } = parsed.data;
+  try {
+    const invoice = await updateSalesInvoice(organizationId, invoiceId, auth.session.userId, input);
+    await writeAuditLog({ userId: auth.session.userId, action: "ENTERPRISE_SALES_INVOICE_UPDATED", entity: "EnterpriseSalesInvoice", entityId: invoice.id, request: req, metadata: { organizationId, number: invoice.number, total: invoice.grandTotal.toFixed(), currency: invoice.currencyCode, revision: input.revision } });
+    await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "sales-invoices", action: "UPDATE" } });
+    return NextResponse.json({ ok: true, invoice });
+  } catch (error) {
+    return financeErrorResponse(error, "SALES_INVOICE_UPDATE_FAILED");
   }
 }

@@ -70,9 +70,9 @@ export const enterpriseBudgetUpdateSchema = z.object({
   fiscalYearCode: optionalText(80),
   departmentId: optionalId,
   ownerUserId: optionalId,
-  forecastAmount: amount.optional(),
-  forecastMethod: z.enum(ENTERPRISE_FORECAST_METHODS).optional(),
-  forecastConfidence: z.coerce.number().min(0).max(100).optional(),
+  forecastAmount: amount.nullable().optional(),
+  forecastMethod: z.enum(ENTERPRISE_FORECAST_METHODS).nullable().optional(),
+  forecastConfidence: z.coerce.number().min(0).max(100).nullable().optional(),
   assumptions: z.record(z.string(), z.unknown()).optional(),
   lines: z.array(enterpriseBudgetLineSchema).min(1).max(300).optional(),
 }).superRefine((data, ctx) => {

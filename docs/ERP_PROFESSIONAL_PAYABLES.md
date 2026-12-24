@@ -32,4 +32,5 @@ La campagne E2E authentifiée a été déclarée entièrement réussie par le pr
 - `scope=TO_DECIDE` réunit les revues et les approbations confiées à la personne. `scope=LATE` : reste à payer après l’échéance, au jour UTC.
 - `?invoice=<id>` ou `supplierInvoiceId`, `?creditNote=<id>` ou `supplierCreditNoteId`, et `?recordId=<id>&entityType=EnterpriseSupplierInvoice|EnterpriseSupplierCreditNote|EnterprisePayable` ouvrent la fiche.
 - Le contrôle commande-réception-facture, le retour fournisseur et la créance sur fournisseur restent dans la fiche.
-- Une facture fournisseur refusée est close : elle ne peut pas être soumise de nouveau.
+- Depuis #1384, une facture en brouillon ou refusée se modifie : `PATCH /supplier-invoices` avec `invoiceId` et `revision`, par la personne qui l’a créée. Le contrôle commande-réception-facture est recalculé, la revue et l’approbation recommencent. Une facture refusée ne se soumet qu’après cette correction.
+- La dépense liée est réservée à la facture ; la retirer la libère.
