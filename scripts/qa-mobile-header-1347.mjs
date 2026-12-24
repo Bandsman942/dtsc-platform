@@ -76,7 +76,12 @@ for (const file of ["components/enterprise/enterprise-administration-module.tsx"
   assert.match(read(file), /sticky top-\[var\(--dtsc-app-header-height,0px\)\]/, `${file}: tabs stay below the header`);
 }
 
-// 6. One sign-out for phone and computer: it releases the push subscription and warns the other tabs.
+// 6. The quick actions rest above the dock, and above the writing area of the chatbot.
+const actions = rules.filter((rule) => rule.selector.endsWith("[data-floating-action-hub]")).map((rule) => rule.body).join("");
+assert.ok(actions.includes("var(--dtsc-mobile-nav-height") && actions.includes("var(--dtsc-composer-reach"), "quick actions clear the dock and the composer");
+assert.ok(read("components/chat/chat-workspace-v2.tsx").includes("useComposerClearance(writingAreaRef)"));
+
+// 7. One sign-out for phone and computer: it releases the push subscription and warns the other tabs.
 assert.deepEqual(using(/fetch\("\/api\/auth\/sign-out"/), ["components/sign-out-button.tsx"]);
 assert.ok(mobileHeader.includes("<SignOutButton") && read("components/layout/app-shell.tsx").includes("<SignOutButton"));
 

@@ -149,7 +149,7 @@ Le retour vit dans l’en-tête : règle [D2-09](DTSC_FRONTEND_DESIGN_SYSTEM.md)
 
 - `--dtsc-app-header-height` donne la hauteur de l’en-tête, zone de sécurité comprise. Les ancres, le focus et les barres collantes commencent dessous. Une surface plein écran la remet à zéro.
 - En paysage, l’en-tête, la barre du bas et le contenu restent hors de l’encoche : marge de page ou zone de sécurité, la plus grande des deux.
-- Les actions rapides restent au-dessus de la barre du bas, dont le contrôleur de chrome mesure la hauteur.
+- Les actions rapides restent au-dessus de la barre du bas, dont le contrôleur de chrome mesure la hauteur, et au-dessus de la zone de saisie du Chatbot, mesurée par `useComposerClearance`.
 - `Emulation.setSafeAreaInsetsOverride` simule l’encoche dans Chromium. Une recette sur un iPhone réel reste nécessaire.
 
 ## Navigation gestuelle entre grands groupes

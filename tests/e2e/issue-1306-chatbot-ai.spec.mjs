@@ -359,9 +359,11 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
           bottom: Math.abs(main.bottom - bottom) <= 3,
           pane: Math.abs(pane.bottom - main.bottom) <= 2 && pane.top >= main.top - 2,
           composer: composer.bottom <= main.bottom + 2 && composer.top >= messages.bottom - 2,
+          // The quick actions never cover the field or its Send button (#1347).
+          actions: document.querySelector("[data-floating-action-hub]").dataset.floatingActionHubVisible === "false" || bounds("[data-floating-action-hub]").bottom <= composer.top + 1,
           reading: messages.height >= Math.min(240, Math.max(60, main.height - 310)),
         };
-      }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, reading: true });
+      }, { hidden })).toEqual({ top: true, bottom: true, pane: true, composer: true, actions: true, reading: true });
     };
     await expect(html).toHaveAttribute("data-private-mobile-nav", "visible");
     await expectGeometry(false);

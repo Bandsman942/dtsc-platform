@@ -482,6 +482,15 @@ html {
     right: max(1rem, env(safe-area-inset-right, 0px));
   }
 
+  /* In the chatbot, they rest above the writing area. It touches the dock, or the screen once the dock is hidden. */
+  html[data-dtsc-conversation-immersive="active"]:has([data-chat-writing-area]) [data-floating-action-hub] {
+    bottom: calc(var(--dtsc-mobile-nav-height, 3.75rem) + var(--dtsc-composer-reach, 8rem) + 0.5rem);
+  }
+
+  html[data-dtsc-conversation-immersive="active"]:is([data-private-mobile-nav="hidden"], [data-dtsc-mobile-input="active"]):has([data-chat-writing-area]) [data-floating-action-hub] {
+    bottom: calc(var(--dtsc-composer-reach, 8rem) + 0.5rem);
+  }
+
   html[data-private-mobile-nav="hidden"] [data-mobile-bottom-nav],
   html[data-dtsc-mobile-input="active"] [data-mobile-bottom-nav] {
     opacity: 0 !important;
