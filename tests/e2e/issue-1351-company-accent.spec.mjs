@@ -85,9 +85,13 @@ test("QA1351 · a company sets, sees and removes its own colour, and nobody else
     expect(saved.logoUrl, "saving a setting keeps the logo").toBe(logoUrl);
     await expect.poll(() => accentOf(root)).toBe(light);
     // Dialogs live outside the page container: they receive the same colour. The main action never does.
-    await page.locator("[data-mobile-account-trigger]").click();
+    // The settings are a full-screen section over the header, so the account menu opens from an ordinary page.
+    await page.goto(`${base}/notifications`);
     const dialog = page.getByRole("dialog", { name: "Compte et espace", exact: true });
-    await expect(dialog).toBeVisible();
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await page.locator("[data-mobile-account-trigger]").click({ timeout: 2_000 });
+      await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     expect(await accentOf(dialog)).toBe(light);
     expect(await dialog.evaluate((element) => getComputedStyle(element).getPropertyValue("--dtsc-action").trim())).toBe(designColor("action", "light"));
     await page.keyboard.press("Escape");
