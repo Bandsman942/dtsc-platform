@@ -87,9 +87,15 @@ const en: typeof fr = {
 
 export const publicPagesMetadata = { fr, en };
 
-/** French only until the owner approves an English version (#1333). */
 export const legalPagesMetadata = {
-  terms: { title: "Conditions d'utilisation de DTSC Platform", description: "Règles d'utilisation de DTSC Platform, responsabilités et conditions de service." },
-  privacy: { title: "Politique de confidentialité de DTSC", description: "Traitement des données, droits des utilisateurs, confidentialité et principes RGPD." },
-  cookies: { title: "Politique des cookies de DTSC", description: "Cookies essentiels, stockage local, PWA, statistiques publiques et gestion des préférences." },
+  fr: {
+    terms: { title: "Conditions d’utilisation de DTSC Platform", description: "Compte, offres, paiement, rétractation, intelligence artificielle et responsabilités, avec les articles du Code du numérique de la RDC." },
+    privacy: { title: "Politique de confidentialité de DTSC", description: "Données traitées, prestataires, hébergement, durées et droits, avec les articles du Code du numérique de la RDC." },
+    cookies: { title: "Politique des cookies de DTSC", description: "Nom, but et durée de chaque cookie de DTSC Platform. Aucun cookie publicitaire." },
+  },
+  en: {
+    terms: { title: "DTSC Platform terms of use", description: "Account, plans, payment, withdrawal, artificial intelligence and responsibilities, with the articles of the DRC Digital Code." },
+    privacy: { title: "DTSC privacy policy", description: "Data processed, providers, hosting, retention periods and rights, with the articles of the DRC Digital Code." },
+    cookies: { title: "DTSC cookie policy", description: "Name, purpose and duration of each DTSC Platform cookie. No advertising cookie." },
+  },
 };

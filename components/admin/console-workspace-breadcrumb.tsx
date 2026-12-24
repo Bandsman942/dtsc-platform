@@ -12,6 +12,7 @@ const FOCUS_LABEL_KEYS: Record<string, string> = {
   "ai-models": "aiModels",
   "ai-connectors": "aiConnectors",
   "ai-safety": "aiSafety",
+  "platform-identity": "platformIdentity",
   "platform-preferences": "platformPreferences",
   "platform-flags": "platformFlags",
   "users-create": "createUser",

@@ -23,6 +23,7 @@ import { LazyPublicAgent } from "@/components/public/lazy-public-agent";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { PublicPWAInstallCard } from "@/components/pwa/public-pwa-install-card";
 import { getAppBaseUrl, getDashboardUrl } from "@/lib/domains";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { publicDocumentationHomeCopy } from "@/lib/public-documentation-home-i18n";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
 import { getPublicLocale } from "@/lib/public-locale";
@@ -45,7 +46,7 @@ const services = [
 const proofBorders = ["border-cyan-400", "border-blue-500", "border-emerald-500"];
 
 export default async function HomePage() {
-  const lang = await getPublicLocale();
+  const [lang, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
   const copy = publicHomeCopy[lang];
   const levers = services.map((service) => ({ ...service, ...copy.services.items[service.key] }));
   const docCopy = publicDocumentationHomeCopy[lang];
@@ -258,7 +259,7 @@ export default async function HomePage() {
       <section className="border-t border-dtsc-border bg-dtsc-surface">
         <div className="mx-auto max-w-[92rem] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mb-8 max-w-3xl"><p className="dtsc-label text-dtsc-blue">{copy.action.label}</p><h2 className="dtsc-h2 mt-4">{copy.action.title}</h2></div>
-          <ContactNewsletterSection locale={lang} />
+          <ContactNewsletterSection contactEmail={identity.email} locale={lang} />
         </div>
       </section>
 

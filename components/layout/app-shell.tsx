@@ -30,7 +30,8 @@ import { createAppShellPerformanceRecorder } from "@/lib/app-shell-performance";
 import { getUnreadCollaborationMessageCount } from "@/lib/collaboration";
 import { companyAccent, companyAccentCss } from "@/lib/company-accent";
 import { getCurrentHostType, getDashboardUrl, getProductBranding } from "@/lib/domains";
-import { dtsc } from "@/lib/dtsc";
+import { identitySlogan } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { getPendingEnterpriseInvitationCount } from "@/lib/enterprise-invitations";
 import { getEnterpriseActivityBlocks } from "@/lib/enterprise/enterprise-activity-blocks-loader";
 import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
@@ -91,6 +92,7 @@ export async function AppShell({
   const session = verifiedSession ?? await getSession();
   const requestHeaders = await headers();
   const currentHostType = getCurrentHostType(requestHeaders.get("host"));
+  const identity = await getDtscIdentity();
   const productBranding = getProductBranding(currentHostType, user.locale);
   const dtscInternalContext = isDtscInternalSession(session);
   const activeOrganizationId = session?.activeOrganizationId || null;
@@ -269,7 +271,7 @@ export async function AppShell({
               <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-dtsc-muted">
                 {!hideContextualBack ? <div data-app-header-back className="-ml-3 shrink-0"><ContextualBackButton /></div> : null}
                 {organizationContext && activeOrganizationLogoUrl ? <Image src={activeOrganizationLogoUrl} alt="" width={28} height={28} unoptimized className="h-7 w-7 shrink-0 rounded-lg bg-white object-contain p-0.5" /> : null}
-                <span className="min-w-0 truncate">{organizationContext && activeOrganization ? activeOrganization.name : productBranding} · {user.locale === "en" ? dtsc.sloganEn : dtsc.slogan}</span>
+                <span className="min-w-0 truncate">{organizationContext && activeOrganization ? activeOrganization.name : productBranding} · {identitySlogan(identity, user.locale === "en" ? "en" : "fr")}</span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {organizationContext && enterpriseShell.modules.length > 0 ? <EnterpriseCommandTrigger locale={user.locale} /> : null}

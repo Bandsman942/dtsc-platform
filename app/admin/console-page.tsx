@@ -26,6 +26,9 @@ import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metri
 import { ConsoleJumpLinks, ConsoleSubsection } from "@/components/admin/console-subsection";
 import { AdminOverviewMetrics } from "@/components/admin/admin-overview-metrics";
 import { AdminSettingsPanel } from "@/components/admin/admin-settings-panel";
+import { DtscIdentityPanel } from "@/components/admin/dtsc-identity-panel";
+import { resolveDtscIdentity } from "@/lib/identity/dtsc-identity";
+import { getDtscIdentityRecord } from "@/lib/identity/get-dtsc-identity";
 import { BillingPlanManager } from "@/components/admin/billing-plan-manager";
 import { BillingReconciliationControl } from "@/components/admin/billing-reconciliation-control";
 import { CeoExecutiveSummary } from "@/components/admin/ceo-executive-summary";
@@ -70,7 +73,10 @@ import { CONSOLE_SECTION_ADMIN_BLOCK, getConsoleSectionHref, resolveConsoleSecti
 import { getConsoleSupportDataset } from "@/lib/console/console-support";
 import { toJsonSafe } from "@/lib/console/console-utils";
 import { getConsoleUsersDataset } from "@/lib/console/console-users";
-import { getDashboardUrl } from "@/lib/domains";
+import { getDashboardUrl, getPublicUrl } from "@/lib/domains";
+import { env } from "@/lib/env";
+import { publicHref } from "@/lib/public-urls";
+import { formatUserDateTime } from "@/lib/user-format";
 import { translate, translateInternalAdminSystemCopy } from "@/lib/i18n";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -209,7 +215,10 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
     const flags = show("platform-flags") ? await prisma.featureFlag.findMany({
       where: flagWhere, orderBy: [{ environment: "asc" }, { code: "asc" }, { id: "asc" }], skip: (flagPage.page - 1) * flagPage.pageSize, take: flagPage.pageSize,
     }) : [];
-    content = <div className="space-y-5"><ConsoleJumpLinks label={t("console.detailSections.jumpNav")} items={[{ id: "platform-preferences", label: t("console.detailSections.platformPreferences") }, { id: "platform-flags", label: t("console.detailSections.platformFlags") }]} />{show("platform-preferences") && <ConsoleSubsection id="platform-preferences" title={t("console.detailSections.platformPreferences")}><AdminSettingsPanel canEdit={canManage} settings={{ defaultDailyMessageLimit: settings.defaultDailyMessageLimit, defaultDailyTokenLimit: settings.defaultDailyTokenLimit, chatbotEnabled: settings.chatbotEnabled, publicAgentEnabled: settings.publicAgentEnabled, allowNonClientPublicationDrafts: settings.allowNonClientPublicationDrafts, maintenanceMode: settings.maintenanceMode, supportAutoCloseDays: settings.supportAutoCloseDays, allowClientAnnouncements: settings.allowClientAnnouncements, commentEditWindowMinutes: settings.commentEditWindowMinutes, notificationRetentionDays: settings.notificationRetentionDays, signUpOtpEnabled: settings.signUpOtpEnabled, signUpOtpExpirationMinutes: settings.signUpOtpExpirationMinutes }} /></ConsoleSubsection>}{show("platform-flags") && <ConsoleSubsection id="platform-flags" title={t("console.detailSections.platformFlags")}><ConsoleFilterBar locale={locale} userId={user.id} action={pathname} search={search} hidden={{ pageSize, focus: "platform-flags" }} />
+    const identityRecord = show("platform-identity") ? await getDtscIdentityRecord() : null;
+    const identityAuthor = identityRecord ? await prisma.user.findUnique({ where: { id: identityRecord.updatedById }, select: { name: true } }) : null;
+    const publicPage = (path: string) => getPublicUrl(publicHref(path, locale === "en" ? "en" : "fr"));
+    content = <div className="space-y-5"><ConsoleJumpLinks label={t("console.detailSections.jumpNav")} items={[{ id: "platform-identity", label: t("console.detailSections.platformIdentity") }, { id: "platform-preferences", label: t("console.detailSections.platformPreferences") }, { id: "platform-flags", label: t("console.detailSections.platformFlags") }]} />{show("platform-identity") && <ConsoleSubsection id="platform-identity" title={t("console.detailSections.platformIdentity")} description={t("console.detailSections.platformIdentityText")}><DtscIdentityPanel key={identityRecord?.revision ?? 0} canEdit={canManage} identity={resolveDtscIdentity(identityRecord?.valuesJson)} revision={identityRecord?.revision ?? 0} lastChange={identityRecord ? { date: formatUserDateTime(identityRecord.updatedAt, user), author: identityAuthor?.name ?? "—" } : null} mailbox={env.DTSC_CONTACT_EMAIL} links={{ contact: publicPage("/contact"), legal: `${publicPage("/conditions-utilisation")}#contact-legal`, about: publicPage("/a-propos") }} /></ConsoleSubsection>}{show("platform-preferences") && <ConsoleSubsection id="platform-preferences" title={t("console.detailSections.platformPreferences")}><AdminSettingsPanel canEdit={canManage} settings={{ defaultDailyMessageLimit: settings.defaultDailyMessageLimit, defaultDailyTokenLimit: settings.defaultDailyTokenLimit, chatbotEnabled: settings.chatbotEnabled, publicAgentEnabled: settings.publicAgentEnabled, allowNonClientPublicationDrafts: settings.allowNonClientPublicationDrafts, maintenanceMode: settings.maintenanceMode, supportAutoCloseDays: settings.supportAutoCloseDays, allowClientAnnouncements: settings.allowClientAnnouncements, commentEditWindowMinutes: settings.commentEditWindowMinutes, notificationRetentionDays: settings.notificationRetentionDays, signUpOtpEnabled: settings.signUpOtpEnabled, signUpOtpExpirationMinutes: settings.signUpOtpExpirationMinutes }} /></ConsoleSubsection>}{show("platform-flags") && <ConsoleSubsection id="platform-flags" title={t("console.detailSections.platformFlags")}><ConsoleFilterBar locale={locale} userId={user.id} action={pathname} search={search} hidden={{ pageSize, focus: "platform-flags" }} />
       <FeatureFlagManager flags={toJsonSafe(flags)} canManage={canManage} locale={locale} />
       <ConsoleServerPagination locale={locale} focus="platform-flags" pagination={flagPage} pathname={pathname} searchParams={{ search, pageSize }} /></ConsoleSubsection>}</div>;
   } else if (activeSection === "promotions") {

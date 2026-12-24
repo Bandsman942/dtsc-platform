@@ -29,7 +29,7 @@ import {
   recordEnterpriseAiUsage,
 } from "@/lib/enterprise-ai/usage";
 import { buildLanguageInstruction } from "@/lib/ai/prompts";
-import { DTSC_SYSTEM_PROMPT } from "@/lib/openai";
+import { getDtscSystemPrompt } from "@/lib/openai";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { prisma } from "@/lib/prisma";
 import { retrieveKnowledgeContext } from "@/lib/rag";
@@ -193,7 +193,7 @@ export async function resumeAiAgentRun(input: {
     ];
     const requestedModel = preference?.modelOverride || user.preferredModel || undefined;
     const governance = await getAiPlatformPolicy();
-    const instructions = `${DTSC_SYSTEM_PROMPT}\n\n${await buildLanguageInstruction(locale)}\n\nChatbot Agent PERSONNEL: aucune lecture de données ERP. ${governance.assistantSettings.generalKnowledgeEnabled ? "Tu peux répondre aux questions de culture générale." : "Concentre-toi sur DTSC."} ${governance.assistantSettings.generalGuidance}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil fourni est canonique et déjà exécuté; ne redemande jamais la même mutation sans nouveau besoin explicite.`;
+    const instructions = `${await getDtscSystemPrompt()}\n\n${await buildLanguageInstruction(locale)}\n\nChatbot Agent PERSONNEL: aucune lecture de données ERP. ${governance.assistantSettings.generalKnowledgeEnabled ? "Tu peux répondre aux questions de culture générale." : "Concentre-toi sur DTSC."} ${governance.assistantSettings.generalGuidance}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil fourni est canonique et déjà exécuté; ne redemande jamais la même mutation sans nouveau besoin explicite.`;
     const conversationId = run.conversationId;
     prepared = {
       locale,

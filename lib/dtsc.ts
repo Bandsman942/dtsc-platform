@@ -1,15 +1,12 @@
+/** Company presentation. `name` to `whatsapp` are only defaults: read the current values with `getDtscIdentity()`. */
 export const dtsc = {
   name: "DTSC",
   fullName: "Data and Tech Solutions Consulting",
   slogan: "Le numérique au service de votre performance",
   sloganEn: "Digital services that drive your performance",
-  location: "Kinshasa, RDC",
   website: "dtsc-platform.com",
   email: process.env.DTSC_CONTACT_EMAIL || "contact@dtsc-platform.com",
   whatsapp: "+243971935917",
-  socialHandle: "Facebook (dtsc-platform) | Instagram (dtsc.platform) | X (dtscplatform)",
-  copyright: "© 2026 DTSC — Data and Tech Solutions Consulting. Tous droits réservés.",
-  copyrightEn: "© 2026 DTSC — Data and Tech Solutions Consulting. All rights reserved.",
   summary:
     "DTSC est un cabinet basé à Kinshasa qui aide les organisations à booster leur performance avec 7 leviers numériques: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
   summaryEn:

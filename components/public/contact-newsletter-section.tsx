@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { contactNewsletterCopy } from "@/lib/public-i18n/contact-newsletter";
 import type { PublicLocale } from "@/lib/public-locale";
 
-export function ContactNewsletterSection({ contactEmail = "contact@dtsc-platform.com", locale }: { contactEmail?: string; locale: PublicLocale }) {
+export function ContactNewsletterSection({ contactEmail, locale }: { contactEmail: string; locale: PublicLocale }) {
   const { contact, newsletter } = contactNewsletterCopy[locale];
   const [contactMessage, setContactMessage] = useState("");
   const [newsletterMessage, setNewsletterMessage] = useState("");

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BarChart3, CheckCircle2, Database, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import { HeroImageCarousel } from "@/components/public/hero-image-carousel";
-import { PublicLanguageNotice } from "@/components/public/public-language-notice";
 import { PublicLink } from "@/components/public/public-link";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
@@ -9,7 +8,7 @@ import { type PublicPageContent, sources } from "@/lib/public-content";
 import { infoFrameCopy } from "@/lib/public-i18n/info-frame";
 import type { PublicLocale } from "@/lib/public-locale";
 
-/** `contentLocale` is the language of the content; it stays French for the legal pages, which have no English version yet. */
+/** Long page about data, BI or AI. `contentLocale` is the language of the content. */
 export function InfoPage({
   title,
   eyebrow,
@@ -23,16 +22,15 @@ export function InfoPage({
   faqs,
   relatedLinks,
   sourceList = sources,
-  contentLocale = "fr",
+  contentLocale,
 }: PublicPageContent & {
-  contentLocale?: PublicLocale;
+  contentLocale: PublicLocale;
   sourceList?: Array<{ label: string; href: string }>;
 }) {
   const copy = infoFrameCopy[contentLocale];
   return (
     <main lang={contentLocale} className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <PublicHeader />
-      <PublicLanguageNotice contentLocale={contentLocale} />
 
       <section className="relative isolate overflow-hidden border-b border-dtsc-border dtsc-public-band-light">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_14%_16%,rgba(0,194,255,0.18),transparent_31%),radial-gradient(circle_at_86%_14%,rgba(139,92,246,0.16),transparent_29%),radial-gradient(circle_at_72%_88%,rgba(236,72,153,0.1),transparent_25%)]" />

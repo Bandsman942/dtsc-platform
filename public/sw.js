@@ -1,5 +1,6 @@
-const STATIC_CACHE = "dtsc-static-v9-20260806";
+const STATIC_CACHE = "dtsc-static-v10-20261224";
 const OFFLINE_URL = "/offline.html";
+const IDENTITY_URL = "/api/public/contact";
 const STATIC_PATH_PREFIXES = ["/_next/static/", "/icons/"];
 const STATIC_FILE_PATTERN = /\.(?:js|css|png|jpg|jpeg|webp|avif|svg|ico|woff2?)$/i;
 const PRIVATE_PATH_PREFIXES = ["/api/", "/auth/", "/dashboard", "/chat", "/calendar", "/activities", "/collaborators", "/admin", "/profile", "/settings", "/support", "/notifications", "/announcements", "/billing", "/company", "/documents", "/session-expired"];
@@ -24,14 +25,30 @@ function normalizePushPayload(raw) {
   const value = raw && typeof raw === "object" ? raw : {};
   return { title: typeof value.title === "string" && value.title.trim() ? value.title.slice(0, 120) : "Nouvelle notification DTSC", body: typeof value.body === "string" && value.body.trim() ? value.body.slice(0, 180) : "Ouvrez DTSC Platform pour consulter les détails.", url: normalizeNotificationTarget(value.url), tag: typeof value.tag === "string" && value.tag.trim() ? value.tag.slice(0, 120) : `dtsc-${Date.now()}` };
 }
+// Contacts of DTSC are edited in the Console: keep the last ones for the offline page.
+async function refreshIdentity() {
+  const cache = await caches.open(STATIC_CACHE);
+  const stored = await cache.match(IDENTITY_URL);
+  if (stored && Date.now() - Date.parse(stored.headers.get("date") || "") < 60 * 60 * 1000) return;
+  const response = await fetch(IDENTITY_URL);
+  if (response.ok) await cache.put(IDENTITY_URL, response);
+}
+async function offlinePage(page) {
+  const identity = await caches.match(IDENTITY_URL).then((stored) => stored && stored.json()).catch(() => null);
+  if (!identity) return page;
+  const escape = (value) => String(value).replace(/[&<>"]/g, (character) => `&#${character.charCodeAt(0)};`);
+  const html = (await page.text()).replace(/(<span data-identity="(\w+)">)[^<]*/g, (match, tag, field) => typeof identity[field] === "string" ? tag + escape(identity[field]) : match);
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
 function offlineFallback() {
-  return caches.match(OFFLINE_URL).then((cachedResponse) => cachedResponse || new Response("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><title>Hors ligne</title><body style=\"margin:0;display:grid;min-height:100vh;min-height:100dvh;place-items:center;background:#071427;color:white;font-family:system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center\"><main><h1>Vous êtes hors ligne.</h1><p>DTSC Platform nécessite une connexion pour charger cette page.</p></main></body></html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+  return caches.match(OFFLINE_URL).then((cachedResponse) => cachedResponse ? offlinePage(cachedResponse) : new Response("<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><title>Hors ligne</title><body style=\"margin:0;display:grid;min-height:100vh;min-height:100dvh;place-items:center;background:#071427;color:white;font-family:system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));text-align:center\"><main><h1>Vous êtes hors ligne.</h1><p>DTSC Platform nécessite une connexion pour charger cette page.</p></main></body></html>", { headers: { "Content-Type": "text/html; charset=utf-8" } }));
 }
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  if (request.mode === "navigate") event.waitUntil(refreshIdentity().catch(() => undefined));
   if (isPrivateOrApiPath(url.pathname)) { if (request.mode === "navigate") event.respondWith(fetch(request).catch(() => offlineFallback())); return; }
   if (request.mode === "navigate") { event.respondWith(fetch(request).catch(() => offlineFallback())); return; }
   if (!isStaticAsset(url.pathname)) return;
