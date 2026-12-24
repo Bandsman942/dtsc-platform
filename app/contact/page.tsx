@@ -14,6 +14,9 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { platformCopy } from "@/lib/public-i18n/platform";
+import { servicesCopy } from "@/lib/public-i18n/services";
+import { serviceIds, serviceSlugs } from "@/lib/public-urls";
 import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
 import { PublicLink } from "@/components/public/public-link";
 import { filledRows } from "@/components/public/public-section";
@@ -23,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { contactPageCopy } from "@/lib/public-i18n/contact-page";
 import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
-import { getPublicLocale } from "@/lib/public-locale";
+import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { cn } from "@/lib/utils";
 
@@ -46,8 +49,15 @@ const proofs = [
   { key: "decision", icon: CheckCircle2 },
 ] as const;
 
-export default async function ContactPage() {
-  const [locale, identity] = await Promise.all([getPublicLocale(), getDtscIdentity()]);
+/** « Demander une proposition » on a service page opens the form with that service as its subject. */
+function subjectOf(service: string | string[] | undefined, locale: PublicLocale) {
+  if (service === "dtsc-platform") return platformCopy[locale].subject;
+  const id = serviceIds.find((item) => serviceSlugs[item] === service);
+  return servicesCopy[locale].items.find((item) => item.id === id)?.name;
+}
+
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ service?: string | string[] }> }) {
+  const [locale, identity, { service }] = await Promise.all([getPublicLocale(), getDtscIdentity(), searchParams]);
   const copy = contactPageCopy[locale];
   const qualificationCards = needs.map((need) => ({ ...need, ...copy.needs[need.key] }));
   const cards = filledRows(qualificationCards.length);
@@ -196,7 +206,7 @@ export default async function ContactPage() {
             {copy.form.text}
           </p>
         </div>
-        <ContactNewsletterSection contactEmail={identity.email} locale={locale} />
+        <ContactNewsletterSection contactEmail={identity.email} subject={subjectOf(service, locale)} locale={locale} />
       </section>
 
       <section className="dtsc-public-band-soft border-t border-dtsc-border">

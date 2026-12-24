@@ -7,7 +7,7 @@ const fr = {
   newTab: "nouvel onglet",
   testimonials: "Ce que disent nos clients",
   portrait: "Portrait de",
-  questions: { home: "Questions fréquentes", pricing: "Questions sur les tarifs" },
+  questions: { home: "Questions fréquentes", platform: "Vos questions sur DTSC Platform", pricing: "Questions sur les tarifs" },
 };
 
 const en: typeof fr = {
@@ -18,7 +18,7 @@ const en: typeof fr = {
   newTab: "new tab",
   testimonials: "What our clients say",
   portrait: "Portrait of",
-  questions: { home: "Frequently asked questions", pricing: "Questions about our prices" },
+  questions: { home: "Frequently asked questions", platform: "Your questions about DTSC Platform", pricing: "Questions about our prices" },
 };
 
 export const siteSectionsCopy = { fr, en };

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import ts from "typescript";
+import { registerHooks } from "node:module";
 import { publicNavigationCopy } from "../lib/public-navigation-i18n.ts";
-import { publicSearchIndex, searchPublicPages } from "../lib/public-search.ts";
+
+registerHooks({
+  resolve: (specifier, context, next) => next(specifier.startsWith("@/") ? new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context),
+});
+const { publicSearchIndex, searchPublicPages } = await import("../lib/public-search.ts");
+const { currentPage, publicFooterLinks, publicNavigationLinks } = await import("../components/public/public-links.ts");
+const { isTranslatedPublicPath, serviceIds, servicePath } = await import("../lib/public-urls.ts");
 
 const read = (path) => readFileSync(path, "utf8");
 const nav = read("components/public/public-nav.tsx");
@@ -24,10 +30,7 @@ for (const file of ["public-nav", "public-search-dialog", "public-site-search"])
 assert.doesNotMatch(read("components/public/public-shell.tsx"), />[^<{}]*[éèêàçù]/, "public-shell: footer text must come from the shared catalogues.");
 
 // One list of pages for the header, the mobile menu and the footer; every entry is a page, or a section of one, with FR/EN wording.
-const source = read("components/public/public-links.ts");
 for (const file of ["public-nav", "public-shell"]) assert.doesNotMatch(read(`components/public/${file}.tsx`), /\{ key: "(?!home")|title: "/, `${file}: pages must come from public-links.`);
-const links = await import(`data:text/javascript,${encodeURIComponent(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText)}`);
-const { currentPage, publicFooterLinks, publicNavigationLinks } = links;
 assert.deepEqual([publicNavigationLinks.length, publicFooterLinks.length], [7, 5]);
 const entries = [...publicNavigationLinks, ...publicFooterLinks];
 assert.deepEqual(Object.keys(publicNavigationCopy.fr.links).sort(), entries.map((entry) => entry.key).sort());
@@ -36,13 +39,13 @@ for (const { key, href, within = [] } of entries) {
   for (const page of [path, ...within]) assert.ok(existsSync(page === "/" ? "app/page.tsx" : `app${page}/page.tsx`), `Missing page: ${page}`);
   if (id) assert.ok(read(path === "/" ? "app/page.tsx" : `app${path}/page.tsx`).includes(`id="${id}"`), `${key}: missing section #${id}`);
 }
-// No page is lost: each one is in the menu, in the footer, or belongs to an entry and is linked from it.
-const reachable = new Set(entries.flatMap(({ href, within = [] }) => [href.split("#")[0], ...within]));
+// No page is lost: each one is in the menu, in the footer, or belongs to an entry and is linked from it. The hub lists the seven services.
+const reachable = new Set(["/", ...entries.flatMap(({ href, within = [] }) => [href.split("#")[0], ...within]), ...serviceIds.map(servicePath)]);
 for (const page of publicSearchIndex) assert.ok(reachable.has(page.href), `${page.href} belongs to no entry of the menu`);
-const home = read("lib/public-i18n/home.ts");
-for (const page of ["/solutions", "/bi-kpi", "/ia-entreprise"]) assert.ok(home.includes(`href: "${page}"`), `The home page leads to ${page}`);
+assert.match(read("app/services/page.tsx"), /copy\.items\.map\([\s\S]*href=\{servicePath\(id\)\}/, "The hub leads to each service.");
+assert.match(read("app/page.tsx"), /href="\/dtsc-platform"/, "The home page leads to DTSC Platform.");
 assert.ok(read("app/ressources/page.tsx").includes('href="/data-afrique"') && read("app/ressources/page.tsx").includes('href="/documentation"'));
-for (const [pathname, expected] of [["/services", { services: "page" }], ["/bi-kpi", { services: "true" }], ["/ressources/un-article", { resources: "true" }], ["/data-afrique", { resources: "true" }], ["/", {}], ["/servicesx", {}]]) {
+for (const [pathname, expected] of [["/services", { services: "page" }], ["/services/formations", { services: "true" }], ["/dtsc-platform", { platform: "page" }], ["/ressources/un-article", { resources: "true" }], ["/data-afrique", { resources: "true" }], ["/", {}], ["/servicesx", {}]]) {
   assert.deepEqual(Object.fromEntries(publicNavigationLinks.map((link) => [link.key, currentPage(link, pathname)]).filter(([, value]) => value)), expected, pathname);
 }
 
@@ -50,7 +53,7 @@ assert.equal(searchPublicPages("tarif", "fr")[0]?.href, "/tarifs");
 assert.equal(searchPublicPages("pricing", "en")[0]?.title, "Plans and pricing");
 assert.equal(searchPublicPages("securite inexistante", "fr").length, 0);
 for (const page of publicSearchIndex) {
-  assert.ok(page.href === "/" || existsSync(`app${page.href}/page.tsx`), `Search result without a page: ${page.href}`);
+  assert.ok(["/ressources", "/documentation"].includes(page.href) || isTranslatedPublicPath(page.href), `Search result without a page: ${page.href}`);
   assert.ok(searchPublicPages(page.title, "en").some((item) => item.href === page.href && item.description !== page.description), `Search result without English wording: ${page.href}`);
 }
 console.log("PASS public navigation #1330 — direct links, search dialog, wording and search pages.");

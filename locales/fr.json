@@ -1193,7 +1193,9 @@
       "siteTestimonials": "Témoignages",
       "siteTestimonialsText": "Ce que disent les clients, en bas de la page d’accueil. Trois au plus.",
       "siteQuestions": "Questions fréquentes",
-      "siteQuestionsText": "Les questions et réponses de l’accueil et de la page Tarifs.",
+      "siteQuestionsText": "Les questions et réponses de l’accueil, de DTSC Platform et des Tarifs.",
+      "siteServices": "Repères des services",
+      "siteServicesText": "Le délai habituel, le prix de départ et un exemple réel, sur la page de chaque service.",
       "siteShown": "{0} affichés",
       "siteShownOne": "1 affiché",
       "siteHidden": "Section masquée",
@@ -1262,7 +1264,7 @@
       },
       "public-site": {
         "label": "Site public",
-        "description": "Accueil, clients, témoignages et questions"
+        "description": "Accueil, clients, témoignages, questions et services"
       },
       "users": {
         "label": "Utilisateurs & accès",

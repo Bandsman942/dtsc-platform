@@ -112,7 +112,7 @@ Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, 
 
 ## Site public
 
-Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
+Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle, puis par #1383 pour Services, les pages de service, DTSC Platform et Tarifs. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
 
 | Classe | Clair | Sombre | Usage |
 | --- | --- | --- | --- |
@@ -141,7 +141,11 @@ Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le p
 - **Logos** : `LogoStrip`. Étiquette blanche à filet doré, une seule couleur, dans les deux thèmes. À partir de six logos, défilement lent avec Pause ; en dessous, une ligne fixe.
 - **Témoignages** : `Testimonials`, écriture manuscrite sur papier réglé, une seule citation en grand ou trois au plus côte à côte.
 - **Questions** : `PublicQuestions`, des `details` natifs entre filets noirs. Jamais de cartes.
-- **Contenu modifiable** : registres, logos, témoignages et questions se changent dans la Console, jamais dans le code ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
+- **Haut de page** : `PublicPageHeader`, un titre `dtsc-page-title` sur la toile, une phrase, une action dorée au plus. `overlap` laisse la première feuille monter sur la toile.
+- **Règles d’une offre** : `RuledList`, des lignes entre filets noirs. Jamais de cartes à icône.
+- **Exemple de livrable** : `ServiceSample`, une feuille de registre qui porte toujours « Exemple, données fictives ». `signalTones` colore un signalement.
+- **Offres** : `OfferTabs`, deux intercalaires. Les offres sont côte à côte sur ordinateur, leurs lignes à la même hauteur (`subgrid`), l’une sous l’autre sur téléphone.
+- **Contenu modifiable** : registres, logos, témoignages, questions et repères des services se changent dans la Console, jamais dans le code ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
 - **Preuves** : un exemple porte la mention « données fictives ». Une section sans matière réelle et autorisée ne s'affiche pas. Une consigne interne n'est jamais un texte de page.
 
 `scripts/qa-public-home-1374.mjs` contrôle les contrastes, les calculs des registres d'exemple et l'absence de consignes internes.

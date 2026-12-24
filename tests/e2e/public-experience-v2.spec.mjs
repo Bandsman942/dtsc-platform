@@ -80,19 +80,19 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await page.keyboard.press("Tab");
     await expect(menu.getByRole("link", { name: "DTSC Platform" })).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/en#dtsc-platform$/);
-    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    await expect(page).toHaveURL(/\/en\/dtsc-platform$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Five fewer notebooks. One application.");
     // Mouse: the open page is marked, and so is the entry it belongs to.
     await menu.getByRole("link", { name: "Industries" }).click();
     await expect(page).toHaveURL(/\/en\/secteurs$/);
     await expect(menu.locator("[aria-current]")).toHaveText(["Industries"]);
     await expect(menu.locator("[aria-current]")).toHaveAttribute("aria-current", "page");
-    await page.goto(origin + "/en/bi-kpi", { waitUntil: "load" });
+    await page.goto(origin + "/en/services/formations", { waitUntil: "load" });
     await expect(menu.locator("[aria-current]")).toHaveText(["Services"]);
     await expect(menu.locator("[aria-current]")).toHaveAttribute("aria-current", "true");
     await menu.getByRole("link", { name: "DTSC Platform" }).click();
-    await expect(page).toHaveURL(/\/en#dtsc-platform$/);
-    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    await expect(page).toHaveURL(/\/en\/dtsc-platform$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Five fewer notebooks. One application.");
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, hasTouch: true, locale: "en-US" });
     try {
       const touch = await context.newPage();
@@ -161,7 +161,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await expect(page).toHaveURL(/\/en\/ressources/);
     await expect(dialog).toHaveCount(0);
     await noOverflow(page, 390);
-    // Opened again, it marks the current page. A section of the home page closes it too.
+    // Opened again, it marks the current page.
     await menu.click();
     await expect(dialog.locator('a[aria-current="page"]')).toHaveAttribute("href", "/en/ressources");
     await pages.filter({ hasText: "Home" }).click();
@@ -170,7 +170,8 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await openMobileMenu(page);
     await pages.filter({ hasText: "DTSC Platform" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator("#dtsc-platform h2")).toBeInViewport();
+    await expect(page).toHaveURL(/\/en\/dtsc-platform$/);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
     await expect(page.locator("body")).toHaveCSS("overflow-y", "visible");
   });
 

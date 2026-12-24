@@ -26,7 +26,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/en", "/en/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/ressources", "/ressources/", "/documentation", "/a-propos", "/contact", "/data-afrique", "/bi-kpi", "/ia-entreprise", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"],
+        allow: ["/", "/en", "/en/", "/services", "/services/", "/dtsc-platform", "/secteurs", "/projets", "/tarifs", "/ressources", "/ressources/", "/documentation", "/a-propos", "/contact", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"],
         disallow: ["/admin", "/dashboard", "/chat", "/support", "/notifications", "/announcements", "/profile", "/settings", "/api"],
       },
     ],

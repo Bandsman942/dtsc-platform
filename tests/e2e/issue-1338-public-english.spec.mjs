@@ -4,15 +4,15 @@ import { expect, test } from "@playwright/test";
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const pages = [
   { path: "/", en: "Your notebook records. DTSC warns you.", fr: "Votre cahier note. DTSC vous prévient.", title: "From paper and Excel to up-to-date figures" },
-  { path: "/services", en: "7 digital services to improve business performance.", fr: "7 leviers numériques pour booster la performance des entreprises.", title: "DTSC services — 7 digital services to grow your business | DTSC" },
-  { path: "/solutions", en: "Concrete examples attached to the 7 DTSC digital services.", fr: "Des exemples concrets rattachés aux 7 leviers numériques DTSC.", title: "DTSC solutions — AI, Data & BI and digital use cases | DTSC" },
-  { path: "/tarifs", en: "Clear plans, with the same prices and limits everywhere.", fr: "Une offre lisible, avec les mêmes prix et limites partout.", title: "DTSC Platform pricing — personal and organization plans | DTSC" },
+  { path: "/services", en: "Seven services. One starting point: what is holding you back.", fr: "Sept services. Un seul point de départ : ce qui vous bloque.", title: "Services: data, AI, applications, audit, training, marketing, printing | DTSC" },
+  { path: "/services/donnees-et-tableaux-de-bord", en: "Data and dashboards", fr: "Données et tableaux de bord", title: "Data and dashboards | DTSC" },
+  { path: "/services/intelligence-artificielle", en: "Artificial intelligence", fr: "Intelligence artificielle", title: "Artificial intelligence | DTSC" },
+  { path: "/dtsc-platform", en: "Five fewer notebooks. One application.", fr: "Cinq cahiers en moins. Une seule application.", title: "DTSC Platform: sales, stock, invoices and team in one application | DTSC" },
+  { path: "/tarifs", en: "The price is written down before you start.", fr: "Le prix est écrit, avant de commencer.", title: "DTSC Platform pricing: monthly prices and limits | DTSC" },
   { path: "/secteurs", en: "The 7 DTSC services, adapted to each industry.", fr: "Les 7 leviers DTSC adaptés à chaque réalité métier.", title: "Industries — healthcare, insurance, SMEs, NGOs, education, finance and government | DTSC" },
   { path: "/projets", en: "Applications of the 7 DTSC digital services.", fr: "Des cas d'application des 7 leviers numériques DTSC.", title: "DTSC projects — demonstrations and digital projects ready to scope | DTSC" },
   { path: "/a-propos", en: "DTSC, a digital performance firm based in Kinshasa.", fr: "DTSC, un cabinet de performance numérique basé à Kinshasa.", title: "About DTSC — measurable digital performance from Kinshasa | DTSC" },
   { path: "/contact", en: "Let’s turn your need into a measurable result.", fr: "Transformons votre besoin en résultat mesurable.", title: "Contact DTSC — turn a need into a measurable result | DTSC" },
-  { path: "/bi-kpi", en: "BI, KPIs and reporting", fr: "BI, KPI et reporting", title: "BI, KPIs and reporting — useful dashboards with DTSC | DTSC" },
-  { path: "/ia-entreprise", en: "AI for business", fr: "IA en entreprise", title: "AI for business — useful, careful and measurable use cases | DTSC" },
   { path: "/data-afrique", en: "Data in Africa", fr: "Data en Afrique", title: "Data in Africa — structure your data to decide better | DTSC" },
   { path: "/conditions-utilisation", en: "Terms of use", fr: "Conditions d’utilisation", title: "DTSC Platform terms of use | DTSC" },
   { path: "/politique-confidentialite", en: "Privacy policy", fr: "Politique de confidentialité", title: "DTSC privacy policy | DTSC" },
@@ -73,23 +73,25 @@ test.describe("English visitor", () => {
     const main = page.locator("main");
     await expect(main).toContainText("Free");
     await expect(main.locator('[lang="fr"]')).toHaveCount(0);
-    await expect(main).toContainText("15,000 tokens/day");
-    await expect(main).toContainText("1 AI knowledge source");
-    await expect(main).toContainText(/\d GB of storage/);
-    await expect(main).not.toContainText(/Révision|résolveurs|\/ mois/);
+    await expect(main.locator('[data-offers="ORGANIZATION"]').first()).toContainText(/Storage\d+ GB/);
+    const personal = main.locator('[data-offers="PERSONAL"]');
+    await expect(async () => { await main.getByRole("button", { name: "Just for me" }).click(); await expect(personal).toBeVisible({ timeout: 1000 }); }).toPass();
+    await expect(personal).toContainText("15,000 tokens per day");
+    await expect(personal).toContainText("Documents read by the assistant1");
+    await expect(main).not.toContainText(/Révision|résolveurs|par mois/);
   });
 
-  test("homepage links reach the matching section", async ({ page }) => {
+  test("homepage links reach the matching service", async ({ page }) => {
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const [name, id] of [["Audit & optimization", "audit-optimisation"], ["Digital printing", "imprimerie-numerique"]]) {
-        const quote = id === "audit-optimisation" ? /I am losing money/ : /printed materials/;
+      for (const [name, id] of [["Audit and organization", "audit-et-organisation"], ["Digital printing", "imprimerie-numerique"]]) {
+        const quote = id === "audit-et-organisation" ? /I am losing money/ : /printed materials/;
         await page.goto(english("/"), { waitUntil: "load" });
         const need = page.getByRole("button", { name: quote });
         await expect(async () => { await need.click(); await expect(need).toHaveAttribute("aria-expanded", "true", { timeout: 1000 }); }).toPass();
         await page.locator(`#${await need.getAttribute("aria-controls")}`).getByRole("link", { name: /^See this service/ }).click();
-        await expect(page).toHaveURL(new RegExp(`/en/services#${id}$`));
-        await expect(page.locator(`#${id}`).getByRole("heading", { name, exact: true })).toBeInViewport();
+        await expect(page).toHaveURL(new RegExp(`/en/services/${id}$`));
+        await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeInViewport();
       }
     }
   });
@@ -142,7 +144,8 @@ test.describe("French visitor", () => {
     }
     await page.goto(base + "/tarifs", { waitUntil: "load" });
     await expect(page.locator("main")).toContainText("Gratuit");
-    await expect(page.locator("main")).toContainText(/15\s000 tokens\/jour/);
+    await page.getByRole("button", { name: "Pour moi seul" }).click();
+    await expect(page.locator('[data-offers="PERSONAL"]')).toContainText(/15\s000 jetons par jour/);
     await page.goto(base + "/politique-cookies", { waitUntil: "load" });
     await expect(page.getByText(/This page is a translation/)).toHaveCount(0);
   });

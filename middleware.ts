@@ -5,7 +5,7 @@ import { SESSION_HEARTBEAT_THROTTLE_MS } from "@/lib/session-config";
 import { shouldUseSecureSessionCookie } from "@/lib/session-cookie-security";
 import { sessionCookieMaxAgeSeconds } from "@/lib/session-policy";
 import { createSessionToken, SESSION_COOKIE, verifySessionToken } from "@/lib/session";
-import { isPublicPath, preferredPublicLocale, PUBLIC_LOCALE_HEADER, PUBLIC_PATH_HEADER, publicHref, splitPublicPath } from "@/lib/public-urls";
+import { isPublicPath, isUnknownService, preferredPublicLocale, PUBLIC_LOCALE_HEADER, PUBLIC_PATH_HEADER, publicHref, replacedPublicPath, splitPublicPath } from "@/lib/public-urls";
 
 const privateRoutes = ["/dashboard", "/chat", "/billing", "/company", "/calendar", "/documents", "/activities", "/enterprise-admin", "/enterprise-insurance", "/enterprise-activities", "/enterprise-invitations", "/enterprise-modules", "/collaborators", "/profile", "/settings", "/support", "/notifications", "/announcements"];
 const adminRoutes = ["/admin"];
@@ -171,9 +171,16 @@ function applyHostRouting(request: NextRequest, session: Awaited<ReturnType<type
 function routePublicLanguage(request: NextRequest, hostType: HostType) {
   const { pathname, search } = request.nextUrl;
   const { locale, path } = splitPublicPath(pathname);
+  const servesPublicSite = hostType === "public" || hostType === "local" || hostType === "unknown";
+  const replacement = replacedPublicPath(path);
+  if (replacement) {
+    const address = `${publicHref(replacement, locale)}${search}`;
+    return servesPublicSite ? NextResponse.redirect(new URL(address, request.url), 308) : redirectToHost(request, "public", address);
+  }
+  // An address without a route: Next.js answers a real 404.
+  if (isUnknownService(path)) return NextResponse.rewrite(new URL("/page-introuvable", request.url));
   if (!isPublicPath(path)) return null;
 
-  const servesPublicSite = hostType === "public" || hostType === "local" || hostType === "unknown";
   if (!servesPublicSite) {
     if (locale === "en") return redirectToHost(request, "public", `${pathname}${search}`);
     return path === "/" ? null : NextResponse.next();
@@ -320,6 +327,6 @@ export const config = {
     "/:surface(dashboard|chat|billing|company|calendar|documents|activities|enterprise-admin|enterprise-insurance|enterprise-activities|enterprise-invitations|enterprise-modules|collaborators|profile|settings|support|notifications|announcements|admin|api)/:path*",
     "/auth/:action(sign-in|sign-up)",
     // Public website, English addresses included: one rule, see scripts/qa-hotfix-1132-route-budget.mjs.
-    "/:page(en|services|solutions|secteurs|projets|tarifs|a-propos|contact|bi-kpi|ia-entreprise|data-afrique|ressources|conditions-utilisation|politique-confidentialite|politique-cookies)/:path*",
+    "/:page(en|services|dtsc-platform|solutions|secteurs|projets|tarifs|a-propos|contact|bi-kpi|ia-entreprise|data-afrique|ressources|conditions-utilisation|politique-confidentialite|politique-cookies)/:path*",
   ],
 };

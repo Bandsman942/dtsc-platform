@@ -3,9 +3,8 @@
  * `within` lists the pages that belong to an entry: the menu marks it while one of them is open.
  */
 export const publicNavigationLinks = [
-  { key: "services", href: "/services", within: ["/solutions", "/bi-kpi", "/ia-entreprise"] },
-  // A section of the home page until the product has its own page.
-  { key: "platform", href: "/#dtsc-platform" },
+  { key: "services", href: "/services" },
+  { key: "platform", href: "/dtsc-platform" },
   { key: "industries", href: "/secteurs" },
   { key: "projects", href: "/projets" },
   { key: "pricing", href: "/tarifs" },

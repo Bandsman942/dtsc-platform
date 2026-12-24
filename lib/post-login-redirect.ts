@@ -36,7 +36,7 @@ const publicProductPaths = [
   "/",
   "/en",
   "/services",
-  "/solutions",
+  "/dtsc-platform",
   "/secteurs",
   "/projets",
   "/a-propos",

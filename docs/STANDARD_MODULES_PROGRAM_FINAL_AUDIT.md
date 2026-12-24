@@ -10,7 +10,7 @@
 
 | Famille | Host | Routes principales | État | Maturité maximale avant E2E |
 |---|---|---|---|---|
-| Public | Public | `/`, `/services`, `/solutions`, `/secteurs`, `/projets`, `/ressources`, `/contact` | Actif | PROFESSIONAL_READY |
+| Public | Public | `/`, `/services`, `/dtsc-platform`, `/secteurs`, `/projets`, `/ressources`, `/contact` | Actif | PROFESSIONAL_READY |
 | Account | Account | `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password`, `/auth/reset-password` | Actif | PROFESSIONAL_READY |
 | Support | Support | `/support` | Actif, paginé | PROFESSIONAL_READY |
 | Navigation produit | Tous | Registre canonique | Actif | PROFESSIONAL_READY |

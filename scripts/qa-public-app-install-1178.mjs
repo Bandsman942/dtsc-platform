@@ -78,7 +78,7 @@ const signIn = read("app/auth/sign-in/page.tsx");
 const shell = read("components/auth/account-product-shell.tsx");
 const authForm = read("components/auth/auth-form.tsx");
 const signUp = read("app/auth/sign-up/page.tsx");
-const imageCatalog = read("lib/public-site.ts");
+const imageCatalog = read("lib/public-site-company-en.ts");
 assert.match(signIn, /variant="erp-sign-in"/);
 assert.match(signIn, /locale=\{uiLocale\}/);
 assert.match(signIn, /<AuthForm mode="sign-in" uiLocale=\{uiLocale\}/);

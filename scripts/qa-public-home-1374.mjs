@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { publicHomeCopy } from "../lib/public-i18n/home.ts";
+import { registerHooks } from "node:module";
 import { contrast, designColor } from "./lib/design-contract.mjs";
+
+registerHooks({
+  resolve: (specifier, context, next) => next(specifier.startsWith("@/") ? new URL(`../${specifier.slice(2)}.ts`, import.meta.url).href : specifier, context),
+});
+const { publicHomeCopy } = await import("../lib/public-i18n/home.ts");
 
 const read = (path) => readFileSync(path, "utf8");
 

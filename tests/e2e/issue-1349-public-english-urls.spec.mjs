@@ -2,7 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
-const translated = ["/", "/services", "/solutions", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/bi-kpi", "/ia-entreprise", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"];
+const services = ["donnees-et-tableaux-de-bord", "intelligence-artificielle", "applications-sur-mesure", "audit-et-organisation", "formations", "marketing-digital", "imprimerie-numerique"].map((slug) => `/services/${slug}`);
+const translated = ["/", "/services", ...services, "/dtsc-platform", "/secteurs", "/projets", "/tarifs", "/a-propos", "/contact", "/data-afrique", "/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"];
 const englishPath = (path) => (path === "/" ? "/en" : `/en${path}`);
 const pathOf = (page) => new URL(page.url()).pathname;
 const offer = "This page is also available in English.";
@@ -59,7 +60,7 @@ test.describe("browser in English", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(base + "/", { waitUntil: "load" });
     expect(pathOf(page)).toBe("/en");
-    for (const address of ["/en", "/en/services", "/en/solutions", "/en/secteurs", "/en/projets", "/en/a-propos", "/en/contact", "/en/tarifs", "/en/bi-kpi", "/en/ressources"]) {
+    for (const address of ["/en", "/en/services", "/en/services/formations", "/en/dtsc-platform", "/en/secteurs", "/en/projets", "/en/a-propos", "/en/contact", "/en/tarifs", "/en/ressources"]) {
       await page.goto(base + address, { waitUntil: "load" });
       const french = await page.evaluate(() => [...document.querySelectorAll("a[href]")]
         .filter((link) => link.origin === location.origin && !/^\/(en(\/|$)|install|dashboard|auth\/|documentation)/.test(link.pathname) && link.getAttribute("href") !== "")
@@ -89,7 +90,7 @@ test.describe("browser in English", () => {
     await page.getByRole("button", { name: "fr", exact: true }).click();
     await expect(page).toHaveURL(base + "/services?source=mail#formations");
     await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("7 leviers numériques pour booster la performance des entreprises.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sept services. Un seul point de départ : ce qui vous bloque.");
     await expect(page.getByText(offer)).toHaveCount(0);
     await page.goto(base + "/", { waitUntil: "load" });
     expect(pathOf(page)).toBe("/");
@@ -146,7 +147,7 @@ test.describe("browser in French", () => {
     const english = await page.evaluate(() => [...document.querySelectorAll("a[href]")].filter((link) => link.origin === location.origin && /^\/en(\/|$)/.test(link.pathname)).length);
     expect(english).toBe(0);
     await page.goto(base + "/en/tarifs", { waitUntil: "load" });
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Clear plans, with the same prices and limits everywhere.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("The price is written down before you start.");
     expect(errors).toEqual([]);
   });
 });

@@ -1699,15 +1699,15 @@
     },
     {
       "code": "PUBLIC_SOLUTIONS",
-      "labelFr": "Solutions",
-      "labelEn": "Solutions",
-      "descriptionFr": "Solutions et domaines d’intervention DTSC.",
-      "descriptionEn": "DTSC solutions and intervention domains.",
+      "labelFr": "DTSC Platform",
+      "labelEn": "DTSC Platform",
+      "descriptionFr": "Présentation publique de l’application DTSC Platform.",
+      "descriptionEn": "Public presentation of the DTSC Platform application.",
       "family": "PUBLIC_ECOSYSTEM",
       "domain": "CONTENT",
       "implementationStatus": "ACTIVE",
       "maturity": "OPERATIONAL_UI",
-      "routePath": "/solutions",
+      "routePath": "/dtsc-platform",
       "host": "PUBLIC",
       "iconKey": "blocks",
       "navigationGroup": "PUBLIC",
@@ -1723,7 +1723,9 @@
       "userGuidePath": null,
       "qaContract": "scripts/qa-regression-checks.mjs",
       "aliases": [],
-      "legacyRoutes": []
+      "legacyRoutes": [
+        "/solutions"
+      ]
     },
     {
       "code": "PUBLIC_PROJECTS",

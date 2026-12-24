@@ -31,7 +31,7 @@ const iteration08 = (code: string, labelFr: string, labelEn: string, routePath: 
 const ITERATION08_MODULES: StandardModuleDefinition[] = [
   iteration08("PUBLIC_SITE", "Site public", "Public website", "/", "PUBLIC", "PUBLIC_ECOSYSTEM", "HOME", 801),
   iteration08("PUBLIC_SERVICES", "Services publics", "Public services", "/services", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 802),
-  iteration08("PUBLIC_SOLUTIONS", "Solutions publiques", "Public solutions", "/solutions", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 803),
+  iteration08("PUBLIC_SOLUTIONS", "DTSC Platform, page publique", "DTSC Platform public page", "/dtsc-platform", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 803),
   iteration08("PUBLIC_SECTORS", "Secteurs publics", "Public sectors", "/secteurs", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 804),
   iteration08("PUBLIC_PROJECTS", "Projets publics", "Public projects", "/projets", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 805),
   iteration08("PUBLIC_RESOURCES", "Ressources publiques", "Public resources", "/ressources", "PUBLIC", "PUBLIC_ECOSYSTEM", "CONTENT", 806),

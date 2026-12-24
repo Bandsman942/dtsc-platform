@@ -19,6 +19,7 @@ const FOCUS_LABEL_KEYS: Record<string, string> = {
   "site-logos": "siteLogos",
   "site-testimonials": "siteTestimonials",
   "site-questions": "siteQuestions",
+  "site-services": "siteServices",
   "users-create": "createUser",
   "users-newsletter": "newsletter",
   "users-list": "userList",

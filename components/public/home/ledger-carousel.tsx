@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { publicHomeCopy } from "@/lib/public-i18n/home";
+import { signalTones } from "@/components/public/public-section";
 import { cn } from "@/lib/utils";
 
 const STEP_MS = 1500;
 /** The last row stays on screen for a moment before the next register. */
 const HOLD_STEPS = 3;
-const tones = { danger: "bg-dtsc-danger-soft", warning: "bg-dtsc-warning-soft", success: "bg-dtsc-success-soft" } as const;
 const tabs = ["bg-dtsc-mist-strong text-dtsc-ink", "bg-dtsc-gold-action text-dtsc-on-accent", "bg-dtsc-danger-soft text-dtsc-ink"];
 
 /** Handwritten registers, one to five. The rows above the ruler have been read by DTSC: printed, corrected, commented. */
@@ -90,7 +90,7 @@ export function LedgerCarousel({ copy }: { copy: (typeof publicHomeCopy)["fr"]["
                     <td className={cn("hidden md:table-cell", cell)}>{row.second}</td>
                     <td className={cell}>{known ? row.result : row.resultWritten ?? row.result}</td>
                     <td className="dtsc-ledger-alert hidden md:table-cell">
-                      {signal ? <span className={cn("inline-block rounded-label px-3 py-1 font-semibold leading-6", tones[row.tone ?? "success"])}>{signal}</span> : null}
+                      {signal ? <span className={cn("inline-block rounded-label px-3 py-1 font-semibold leading-6", signalTones[row.tone ?? "success"])}>{signal}</span> : null}
                     </td>
                   </tr>
                 );

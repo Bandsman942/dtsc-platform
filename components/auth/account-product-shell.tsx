@@ -129,7 +129,7 @@ export function AccountProductShell({
                 <p className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-dtsc-blue">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {t.formEyebrow}
                 </p>
-                <Link href={getPublicUrl(publicHref("/solutions", locale))} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-dtsc-muted transition hover:text-dtsc-blue">
+                <Link href={getPublicUrl(publicHref("/dtsc-platform", locale))} className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-dtsc-muted transition hover:text-dtsc-blue">
                   {t.link} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
