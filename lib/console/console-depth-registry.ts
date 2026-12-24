@@ -9,6 +9,7 @@ export const CONSOLE_SUBSECTION_REGISTRY: Partial<Record<ConsoleSectionId, reado
   overview: ["platform-indicators"],
   "ai-control-center": ["ai-models", "ai-connectors", "ai-safety"],
   "platform-settings": ["platform-identity", "platform-preferences", "platform-flags"],
+  "public-site": ["site-registers", "site-logos", "site-testimonials", "site-questions"],
   users: ["users-create", "users-newsletter", "users-list"],
   subscriptions: ["billing-plans", "billing-manual", "billing-subscriptions"],
   "security-audit": ["security-incidents", "security-traces"],

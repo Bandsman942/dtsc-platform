@@ -138,6 +138,10 @@ Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le p
 - **Listes de cartes** : `filledRows(nombre)`. La dernière rangée occupe toute la largeur.
 - **Défilement** : un bouton Pause visible, arrêt hors de l'écran et si le visiteur réduit les animations. Texte et commandes sont à côté de l'image, jamais dessus.
 - **Téléphone** : aucun bouton flottant. L'assistant a sa place en fin de page.
+- **Logos** : `LogoStrip`. Étiquette blanche à filet doré, une seule couleur, dans les deux thèmes. À partir de six logos, défilement lent avec Pause ; en dessous, une ligne fixe.
+- **Témoignages** : `Testimonials`, écriture manuscrite sur papier réglé, une seule citation en grand ou trois au plus côte à côte.
+- **Questions** : `PublicQuestions`, des `details` natifs entre filets noirs. Jamais de cartes.
+- **Contenu modifiable** : registres, logos, témoignages et questions se changent dans la Console, jamais dans le code ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
 - **Preuves** : un exemple porte la mention « données fictives ». Une section sans matière réelle et autorisée ne s'affiche pas. Une consigne interne n'est jamais un texte de page.
 
 `scripts/qa-public-home-1374.mjs` contrôle les contrastes, les calculs des registres d'exemple et l'absence de consignes internes.

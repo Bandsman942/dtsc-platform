@@ -1186,6 +1186,17 @@
       "aiModels": "Models, providers and budgets",
       "aiConnectors": "MCP servers and assistants",
       "aiSafety": "Knowledge and safety",
+      "siteRegisters": "Moving registers",
+      "siteRegistersText": "The sample notebooks at the top of the home page.",
+      "siteLogos": "Clients and partners",
+      "siteLogosText": "The logos below the top of the home page, with the written agreement of each company.",
+      "siteTestimonials": "Testimonials",
+      "siteTestimonialsText": "What clients say, at the bottom of the home page. Three at most.",
+      "siteQuestions": "Frequently asked questions",
+      "siteQuestionsText": "The questions and answers of the home page and the pricing page.",
+      "siteShown": "{0} shown",
+      "siteShownOne": "1 shown",
+      "siteHidden": "Section hidden",
       "createUser": "Create a user account",
       "newsletter": "Newsletter subscribers",
       "userList": "User directory",
@@ -1248,6 +1259,10 @@
       "content": {
         "label": "Publications & content",
         "description": "Versioned public content"
+      },
+      "public-site": {
+        "label": "Public site",
+        "description": "Home page, clients, testimonials and questions"
       },
       "users": {
         "label": "Users & access",

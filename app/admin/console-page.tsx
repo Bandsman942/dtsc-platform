@@ -49,6 +49,7 @@ import { PayrollWorkflowPanel } from "@/components/admin/payroll-workflow-panel"
 import { PlatformIncidentManager } from "@/components/admin/platform-incident-manager";
 import { PromotionalBannerManager } from "@/components/admin/promotional-banner-manager";
 import { PublicPublicationsManager } from "@/components/admin/public-publications-manager";
+import { SiteContentWorkspace } from "@/components/admin/site-content/site-content-workspace";
 import { SiteVisitsChart } from "@/components/admin/site-visits-chart";
 import { WorkSubmissionReviewPanel } from "@/components/admin/work-submission-review-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -85,7 +86,7 @@ import { getAppSettings } from "@/lib/settings";
 type ConsoleSearchParams = Record<string, string | string[] | undefined>;
 
 const sectionIds: ConsoleSectionId[] = [
-  "overview", "module-maturity", "access", "platform-settings", "ai-control-center", "promotions", "content", "users", "organizations", "subscriptions", "support", "visits", "security-audit", "hr-cfo", "sco", "coo", "ceo", "mpo", "cto", "legal"
+  "overview", "module-maturity", "access", "platform-settings", "ai-control-center", "promotions", "content", "public-site", "users", "organizations", "subscriptions", "support", "visits", "security-audit", "hr-cfo", "sco", "coo", "ceo", "mpo", "cto", "legal"
 ];
 
 const readCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
@@ -95,6 +96,7 @@ const readCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
   "ai-control-center": CONSOLE_CAPABILITIES.AI_READ,
   promotions: CONSOLE_CAPABILITIES.CONTENT_READ,
   content: CONSOLE_CAPABILITIES.CONTENT_READ,
+  "public-site": CONSOLE_CAPABILITIES.CONTENT_READ,
   users: CONSOLE_CAPABILITIES.USERS_READ,
   organizations: CONSOLE_CAPABILITIES.ORGANIZATIONS_READ,
   subscriptions: CONSOLE_CAPABILITIES.SUBSCRIPTIONS_READ,
@@ -108,6 +110,7 @@ const manageCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
   "ai-control-center": CONSOLE_CAPABILITIES.AI_MANAGE,
   promotions: CONSOLE_CAPABILITIES.CONTENT_MANAGE,
   content: CONSOLE_CAPABILITIES.CONTENT_MANAGE,
+  "public-site": CONSOLE_CAPABILITIES.CONTENT_MANAGE,
   users: CONSOLE_CAPABILITIES.USERS_MANAGE,
   organizations: CONSOLE_CAPABILITIES.ORGANIZATIONS_MANAGE,
   subscriptions: CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE,
@@ -226,6 +229,8 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
     const [banners, total] = await Promise.all([prisma.promotionalBanner.findMany({ orderBy: [{ archivedAt: "asc" }, { priority: "desc" }, { createdAt: "desc" }], include: { _count: { select: { dismissals: true } } }, skip: paging.skip, take: paging.take }), prisma.promotionalBanner.count()]);
     const pagination = simplePagination(total, paging.page, paging.take);
     content = <><PromotionalBannerManager banners={toJsonSafe(banners)} canManage={canManage} /><ConsoleServerPagination locale={locale} focus={effectiveFocus} pagination={pagination} pathname={pathname} searchParams={{ pageSize: String(paging.take) }} /></>;
+  } else if (activeSection === "public-site") {
+    content = <SiteContentWorkspace focus={focus} user={user} canManage={canManage} />;
   } else if (activeSection === "content") {
     const published = stringParams.published === "true" ? true : stringParams.published === "false" ? false : null;
     const dataset = await getConsolePublicationsDataset({ archived: stringParams.published === "archived", page, pageSize, search, published, category: stringParams.category });

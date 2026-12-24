@@ -9,7 +9,7 @@ const PLACEHOLDER = /logo client|témoignage réel|chiffre réel|photo ?:|captur
 
 test.use({ serviceWorkers: "block" });
 
-const ledgerOf = (page) => page.getByRole("group", { name: "Trois registres d’exemple" });
+const ledgerOf = (page) => page.getByRole("group", { name: "Registres d’exemple" });
 const noOverflow = (page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
 test.describe("French visitor", () => {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import {
   BarChart3, Building2, CreditCard, Users, ShieldCheck, Sparkles,
   Settings2, FileText, MessageCircle, BookOpen, Wrench, Clock3,
-  Briefcase, ExternalLink, ChevronRight, FolderKanban, LayoutDashboard,
+  Briefcase, ExternalLink, Globe2, ChevronRight, FolderKanban, LayoutDashboard,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -22,7 +22,7 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 const SECTION_ICONS: Partial<Record<ConsoleSectionId, LucideIcon>> = {
   overview: LayoutDashboard, "module-maturity": BarChart3, access: ShieldCheck,
   "platform-settings": Settings2, "ai-control-center": Sparkles,
-  promotions: Sparkles, content: FileText, users: Users,
+  promotions: Sparkles, content: FileText, "public-site": Globe2, users: Users,
   organizations: Building2, subscriptions: CreditCard, support: MessageCircle,
   visits: BarChart3, "security-audit": ShieldCheck, "hr-cfo": CreditCard,
   sco: Wrench, coo: Briefcase, ceo: LayoutDashboard, mpo: FolderKanban,

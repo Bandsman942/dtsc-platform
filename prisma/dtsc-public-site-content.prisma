@@ -1,0 +1,10 @@
+/// Sections of the public site edited in the Console: one row per section, created by the first publication.
+/// The items, their checks and what the site shows of them live in lib/public-content/site-content.ts.
+model DtscPublicSiteContent {
+  section     String   @id
+  itemsJson   Json
+  revision    Int      @default(1)
+  updatedById String
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}

@@ -1186,6 +1186,17 @@
       "aiModels": "Modèles, fournisseurs et budgets",
       "aiConnectors": "Serveurs MCP et assistants",
       "aiSafety": "Connaissances et sécurité",
+      "siteRegisters": "Registres défilants",
+      "siteRegistersText": "Les cahiers d’exemple en haut de la page d’accueil.",
+      "siteLogos": "Clients et partenaires",
+      "siteLogosText": "Les logos affichés sous le haut de la page d’accueil, avec l’accord écrit de chaque entreprise.",
+      "siteTestimonials": "Témoignages",
+      "siteTestimonialsText": "Ce que disent les clients, en bas de la page d’accueil. Trois au plus.",
+      "siteQuestions": "Questions fréquentes",
+      "siteQuestionsText": "Les questions et réponses de l’accueil et de la page Tarifs.",
+      "siteShown": "{0} affichés",
+      "siteShownOne": "1 affiché",
+      "siteHidden": "Section masquée",
       "createUser": "Créer un compte utilisateur",
       "newsletter": "Abonnés à la newsletter",
       "userList": "Liste des utilisateurs",
@@ -1248,6 +1259,10 @@
       "content": {
         "label": "Publications & contenus",
         "description": "Contenus publics versionnés"
+      },
+      "public-site": {
+        "label": "Site public",
+        "description": "Accueil, clients, témoignages et questions"
       },
       "users": {
         "label": "Utilisateurs & accès",
