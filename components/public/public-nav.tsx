@@ -12,6 +12,7 @@ import { publicNavigationGroups } from "@/components/public/public-links";
 import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { getAppBaseUrl, getSignInUrl } from "@/lib/domains";
 import { cn } from "@/lib/utils";
+import { publicHref, splitPublicPath } from "@/lib/public-urls";
 import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
 
 const groupIcons = { solutions: Layers3, platform: LayoutDashboard, industries: Building2, resources: BookOpenText, company: Users } as const;
@@ -28,7 +29,8 @@ const mobileRowClass = (current: boolean) => cn(
 
 export function PublicNav({ locale }: { locale: "fr" | "en" }) {
   const copy = publicNavigationCopy[locale];
-  const pathname = usePathname();
+  // The same page has a French and an English address: menus compare the part they share.
+  const { path: pathname } = splitPublicPath(usePathname());
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [mobileGroup, setMobileGroup] = useState<GroupKey | null>(null);
@@ -105,7 +107,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                 <nav className="mt-3" aria-label={copy.sitePages}>
                   <ul>
                     <li>
-                      <Link href="/" onClick={() => setOpen(false)} aria-current={pathname === "/" ? "page" : undefined} className={mobileRowClass(pathname === "/")}>
+                      <Link href={publicHref("/", locale)} onClick={() => setOpen(false)} aria-current={pathname === "/" ? "page" : undefined} className={mobileRowClass(pathname === "/")}>
                         <Home className="h-5 w-5 shrink-0 text-cyan-300" aria-hidden="true" />{copy.home}
                       </Link>
                     </li>
@@ -125,7 +127,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                               const active = isActive(pathname, link.href);
                               return (
                                 <li key={link.href}>
-                                  <Link href={link.href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center rounded-lg pl-10 pr-2 text-base transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-dtsc-focus", active ? "bg-white/10 font-semibold text-cyan-200" : "text-slate-100")}>
+                                  <Link href={publicHref(link.href, locale)} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined} className={cn("flex min-h-12 items-center rounded-lg pl-10 pr-2 text-base transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-dtsc-focus", active ? "bg-white/10 font-semibold text-cyan-200" : "text-slate-100")}>
                                     {copy.links[link.key]}
                                   </Link>
                                 </li>
@@ -139,9 +141,9 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                 </nav>
 
                 <div className="mt-5 grid gap-4">
-                  <ProductPreferencesControls initialLocale={locale} />
+                  <ProductPreferencesControls initialLocale={locale} publicSite />
                   <div className="grid grid-cols-2 gap-3">
-                    <Link href="/contact" onClick={() => setOpen(false)} className="col-span-2 inline-flex min-h-12 items-center justify-center rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-dtsc-on-accent transition-colors hover:bg-cyan-200">
+                    <Link href={publicHref("/contact", locale)} onClick={() => setOpen(false)} className="col-span-2 inline-flex min-h-12 items-center justify-center rounded-lg bg-cyan-300 px-4 py-3 text-center font-semibold text-dtsc-on-accent transition-colors hover:bg-cyan-200">
                       {copy.requestConsultation}
                     </Link>
                     <Link href={getSignInUrl("/dashboard")} onClick={() => setOpen(false)} className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 bg-white/5 px-3 py-3 text-center font-semibold text-white transition-colors hover:bg-white/10">
@@ -204,7 +206,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
                     {group.links.map((link) => (
                       <li key={link.href}>
                         <Link
-                          href={link.href}
+                          href={publicHref(link.href, locale)}
                           onClick={dismiss}
                           aria-current={isActive(pathname, link.href) ? "page" : undefined}
                           className={cn(
@@ -225,7 +227,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
       </nav>
       <div className="hidden items-center gap-2 whitespace-nowrap xl:flex">
         <PublicSearchDialog locale={locale} compact />
-        <ProductPreferencesControls initialLocale={locale} />
+        <ProductPreferencesControls initialLocale={locale} publicSite />
         <Link href={getSignInUrl("/dashboard")} className="inline-flex min-h-11 items-center rounded-lg border border-dtsc-border px-3 py-2 text-sm font-medium text-dtsc-blue transition-colors hover:bg-dtsc-soft">
           {copy.clientAccess}
         </Link>
@@ -233,7 +235,7 @@ export function PublicNav({ locale }: { locale: "fr" | "en" }) {
           <Download className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only 2xl:not-sr-only">{copy.install}</span>
         </Link>
-        <Link href="/contact" className="inline-flex min-h-11 items-center rounded-lg bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover">
+        <Link href={publicHref("/contact", locale)} className="inline-flex min-h-11 items-center rounded-lg bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition-colors hover:bg-dtsc-action-hover">
           {copy.consultation}
         </Link>
       </div>

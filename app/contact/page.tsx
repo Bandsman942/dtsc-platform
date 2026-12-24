@@ -15,6 +15,7 @@ import {
   Target,
 } from "lucide-react";
 import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
+import { PublicLink } from "@/components/public/public-link";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
@@ -22,11 +23,9 @@ import { dtsc } from "@/lib/dtsc";
 import { contactPageCopy } from "@/lib/public-i18n/contact-page";
 import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
 import { getPublicLocale } from "@/lib/public-locale";
+import { publicPageMetadata } from "@/lib/public-page-metadata";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getPublicLocale();
-  return { ...publicPagesMetadata[locale].contact, alternates: { canonical: "/contact" } };
-}
+export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/contact", { fr: publicPagesMetadata.fr.contact, en: publicPagesMetadata.en.contact });
 
 // Wording lives in lib/public-i18n/contact-page.ts.
 const needs = [
@@ -80,7 +79,7 @@ export default async function ContactPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="min-h-12 rounded-2xl border-white/20 bg-white/10 px-6 font-black text-white backdrop-blur-xl hover:-translate-y-0.5 hover:bg-white/16">
-                <Link href="/services">{copy.hero.services}</Link>
+                <PublicLink locale={locale} href="/services">{copy.hero.services}</PublicLink>
               </Button>
             </div>
 

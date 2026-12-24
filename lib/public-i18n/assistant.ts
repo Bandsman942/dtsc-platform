@@ -45,7 +45,7 @@ const en: typeof fr = {
   newsletterDone: "You are subscribed to DTSC news.",
   newsletterFailed: "Your newsletter subscription could not be completed right now.",
   replies: {
-    disabled: "The DTSC public AI assistant is currently turned off by the administrator. Here is what to know about DTSC: Data and Tech Solutions Consulting helps organizations improve their performance with 7 digital services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing. Dashboards, chatbots, ERP, CRM, customer portals, document assistants, digital workflows and reporting are examples attached to these services, not separate services. Published DTSC Platform plans are listed on the /tarifs page. You can also fill in the contact form or the newsletter form on the Contact page so the DTSC team can review your need.",
+    disabled: "The DTSC public AI assistant is currently turned off by the administrator. Here is what to know about DTSC: Data and Tech Solutions Consulting helps organizations improve their performance with 7 digital services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing. Dashboards, chatbots, ERP, CRM, customer portals, document assistants, digital workflows and reporting are examples attached to these services, not separate services. Published DTSC Platform plans are listed on the /en/tarifs page. You can also fill in the contact form or the newsletter form on the Contact page so the DTSC team can review your need.",
     outOfScope: "I am the DTSC AI assistant. I can only answer questions about DTSC, DTSC Platform, its published plans, its 7 digital services, its example solutions and your performance needs.",
     leadSent: "Thank you. Your request has been sent to the DTSC team. A member of our team will contact you soon.",
     leadIncomplete: "Some required information is still missing. We need at least your name, your email, the service you are looking for and a description of your need.",
@@ -60,5 +60,6 @@ export const publicAssistantCopy = { fr, en };
 /** Added to the assistant instructions when the visitor reads the site in English. */
 export const ENGLISH_ASSISTANT_GUIDANCE = `Le visiteur consulte le site en anglais. Réponds en anglais, sauf si son dernier message est dans une autre langue : réponds alors dans cette langue.
 En anglais, les 7 leviers s'appellent "7 digital services" : Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing, Digital printing.
+Les pages anglaises du site commencent par /en : tarifs sur /en/tarifs, contact sur /en/contact.
 Question hors sujet, en anglais : "${en.replies.outOfScope}"
 Demande de confirmation avant l'enregistrement, en anglais : "Would you like me to send your request to the DTSC team?"`;

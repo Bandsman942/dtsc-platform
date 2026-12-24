@@ -1,3 +1,7 @@
+## Adresses anglaises du site · #1349
+
+- [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : `/en` et adresses françaises, menu, recherche, bouton FR / EN, aperçu d’un lien partagé, puis connexion et tableau de bord.
+
 ## Navigation et retour dans l’en-tête · #1347
 
 Sur un iPhone réel, dans Safari puis dans l’application installée, en portrait puis en paysage :

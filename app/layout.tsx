@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { PWARegister } from "@/components/pwa/pwa-register";
@@ -20,11 +20,6 @@ import "./assistant-design2.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-
-function getRequestedLocale(cookieLocale: string | undefined, acceptLanguage: string | null) {
-  if (cookieLocale === "en" || cookieLocale === "fr") return cookieLocale;
-  return acceptLanguage?.toLowerCase().startsWith("en") ? "en" : "fr";
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   const [requestHeaders, locale] = await Promise.all([headers(), getPublicLocale()]);
@@ -47,7 +42,6 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: isPublic ? [{ name: dtsc.fullName, url: baseUrl }] : undefined,
     creator: dtsc.fullName,
     publisher: dtsc.fullName,
-    alternates: isIndexable ? { canonical: "/" } : undefined,
     openGraph: isPublic ? { type: "website", locale: siteCopy.openGraphLocale, url: baseUrl, siteName: "DTSC", title, description, images: [{ url: "/dtsc-logo.png", width: 1536, height: 864, alt: siteCopy.logo }] } : undefined,
     twitter: isPublic ? { card: "summary_large_image", title, description, images: ["/dtsc-logo.png"] } : undefined,
     robots: isIndexable ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } } : { index: false, follow: false, nocache: true },
@@ -59,10 +53,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f9f9f7" }, { media: "(prefers-color-scheme: dark)", color: "#0d0f12" }] };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()]);
+  const [requestHeaders, locale] = await Promise.all([headers(), getPublicLocale()]);
   const hostType = getCurrentHostType(requestHeaders.get("host"));
   const product = getProductDefinition(hostType);
-  const locale = getRequestedLocale(cookieStore.get("dtsc_locale")?.value || cookieStore.get("NEXT_LOCALE")?.value, requestHeaders.get("accept-language"));
   const isPublic = product.code === "PUBLIC";
   const publicUrl = getProductBaseUrl("public");
   return (

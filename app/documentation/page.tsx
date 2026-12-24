@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Code2, ExternalLink, Search, ShieldCheck } from "lucide-react";
-import { getAppBaseUrl, getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl, getSupportBaseUrl } from "@/lib/domains";
+import { getAppBaseUrl, getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl, getPublicUrl, getSupportBaseUrl } from "@/lib/domains";
+import { publicHref } from "@/lib/public-urls";
 import { getPublicDocumentation, PUBLIC_DOCUMENTATION, type DocumentationLanguage } from "@/lib/public-documentation";
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
@@ -161,7 +162,7 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
             <span className="min-w-0 break-words text-base tracking-tight sm:text-lg">{t.label}</span>
           </Link>
           <nav aria-label={t.label} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-            <Link href={getPublicBaseUrl() || "https://dtsc-platform.com"} className="min-h-11 rounded-xl px-3 py-3 text-dtsc-muted hover:text-dtsc-blue">{t.website}</Link>
+            <Link href={getPublicUrl(publicHref("/", lang))} className="min-h-11 rounded-xl px-3 py-3 text-dtsc-muted hover:text-dtsc-blue">{t.website}</Link>
             <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className="min-h-11 rounded-xl bg-dtsc-action px-4 py-3 font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">{t.app}</Link>
             <Link href={link({ lang: lang === "fr" ? "en" : "fr", ...(article ? { guide: article.slug } : { audience, q }) })} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-3 font-semibold text-dtsc-ink" lang={lang === "fr" ? "en" : "fr"} aria-label={t.otherLanguage}>
               {lang === "fr" ? "EN" : "FR"}

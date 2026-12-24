@@ -7,6 +7,7 @@ import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { corporateFrameCopy } from "@/lib/public-i18n/corporate-frame";
 import type { PublicLocale } from "@/lib/public-locale";
 import type { PublicLongPage } from "@/lib/public-site";
+import { PublicLink } from "@/components/public/public-link";
 import { PublicSectionWatermark } from "@/components/public/public-section-watermark";
 
 /** `contentLocale` is the language of `page`. */
@@ -32,10 +33,10 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="rounded-xl border-0 bg-dtsc-action font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">
-                <Link href="/contact">{copy.contact} <ArrowRight className="h-4 w-4" /></Link>
+                <PublicLink locale={contentLocale} href="/contact">{copy.contact} <ArrowRight className="h-4 w-4" /></PublicLink>
               </Button>
               <Button asChild size="lg" variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-page text-dtsc-blue hover:bg-dtsc-soft">
-                <Link href="/ressources">{copy.resources}</Link>
+                <PublicLink locale={contentLocale} href="/ressources">{copy.resources}</PublicLink>
               </Button>
             </div>
 
@@ -136,13 +137,13 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
                       </div>
                       <div className="flex flex-wrap gap-3">
                         {(item.links || [{ label: copy.contact, href: "/contact" }]).map((link) => (
-                          <Link key={`${item.title}-${link.href}`} href={link.href} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-2 text-sm font-semibold text-dtsc-blue transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-surface">
+                          <PublicLink locale={contentLocale} key={`${item.title}-${link.href}`} href={link.href} className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-2 text-sm font-semibold text-dtsc-blue transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-dtsc-surface">
                             {link.label}<ArrowRight className="h-4 w-4" />
-                          </Link>
+                          </PublicLink>
                         ))}
-                        <Link href="/contact" className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
+                        <PublicLink locale={contentLocale} href="/contact" className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
                           {copy.details.consultation} <ArrowRight className="h-4 w-4" />
-                        </Link>
+                        </PublicLink>
                       </div>
                     </div>
                   </div>
@@ -225,7 +226,7 @@ export function CorporatePage({ page, contentLocale }: { page: PublicLongPage; c
                   <p className="mt-3 max-w-3xl leading-7 text-blue-100">{copy.next.text}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300"><Link href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></Link></Button>)}
+                  {page.ctaLinks.map((link) => <Button key={link.href} asChild className="rounded-xl bg-cyan-400 text-dtsc-on-accent hover:bg-cyan-300"><PublicLink locale={contentLocale} href={link.href}>{link.label}<ArrowRight className="h-4 w-4" /></PublicLink></Button>)}
                 </div>
               </div>
             </div>

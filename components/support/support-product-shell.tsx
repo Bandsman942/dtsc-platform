@@ -7,6 +7,7 @@ import { ProductPreferencesControls } from "@/components/layout/product-preferen
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { ContextualBackButton, ContextualNavigationHistory } from "@/components/workspace/contextual-back-button";
 import { getDashboardUrl, getPublicUrl, getSignInUrl } from "@/lib/domains";
+import { publicHref } from "@/lib/public-urls";
 
 type SupportProductShellProps = {
   children: ReactNode;
@@ -35,7 +36,7 @@ export function SupportProductShell({
               </div>
             ) : null}
             <div className="min-w-0">
-              <DtscLogo href={getPublicUrl("/")} />
+              <DtscLogo href={getPublicUrl(publicHref("/", locale))} />
             </div>
             <span className="hidden h-8 w-px bg-dtsc-border sm:block" aria-hidden="true" />
             <div className="hidden sm:block">
@@ -83,13 +84,13 @@ export function SupportProductShell({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-4">
           <LifeBuoy className="h-4 w-4" />
           <span>Support DTSC</span>
-          <Link href={getPublicUrl("/ressources")} className="hover:text-dtsc-blue">
+          <Link href={getPublicUrl(publicHref("/ressources", locale))} className="hover:text-dtsc-blue">
             {locale === "en" ? "Public resources" : "Ressources publiques"}
           </Link>
-          <Link href={getPublicUrl("/contact")} className="hover:text-dtsc-blue">
+          <Link href={getPublicUrl(publicHref("/contact", locale))} className="hover:text-dtsc-blue">
             {locale === "en" ? "Contact us" : "Contact général"}
           </Link>
-          <Link href={getPublicUrl("/politique-confidentialite")} className="hover:text-dtsc-blue">
+          <Link href={getPublicUrl(publicHref("/politique-confidentialite", locale))} className="hover:text-dtsc-blue">
             {locale === "en" ? "Privacy" : "Confidentialité"}
           </Link>
         </div>

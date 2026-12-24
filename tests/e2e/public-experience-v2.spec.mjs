@@ -175,7 +175,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
       await expect(field).toBeInViewport();
       expect((await dialog.boundingBox()).height).toBeGreaterThan(800);
       await field.fill("tarifs");
-      await expect(dialog.locator('a[href="/tarifs"]')).toBeVisible();
+      await expect(dialog.locator('a[href="/en/tarifs"]')).toBeVisible();
       for (let step = 0; step < 4; step += 1) {
         await page.keyboard.press("Tab");
         expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
@@ -196,27 +196,27 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     const resources = dialog.getByRole("button", { name: /Ressources|Resources/ });
     const company = dialog.getByRole("button", { name: /Entreprise|Company/ });
     await company.click();
-    await expect(dialog.locator('a[href="/a-propos"]')).toBeVisible();
+    await expect(dialog.locator('a[href="/en/a-propos"]')).toBeVisible();
     await resources.click();
     await expect(resources).toHaveAttribute("aria-expanded", "true");
     await expect(company).toHaveAttribute("aria-expanded", "false");
     await dialog.getByRole("link", { name: /Publications et guides|Articles and guides/ }).click();
-    await expect(page).toHaveURL(/\/ressources/);
+    await expect(page).toHaveURL(/\/en\/ressources/);
     await expect(dialog).toHaveCount(0);
     await noOverflow(page, 390);
     // Opened again, it shows the section of the current page.
     await menu.click();
     await expect(resources).toHaveAttribute("aria-expanded", "true");
-    await expect(dialog.locator('a[aria-current="page"]')).toHaveAttribute("href", "/ressources");
+    await expect(dialog.locator('a[aria-current="page"]')).toHaveAttribute("href", "/en/ressources");
   });
 
   test("header, mobile menu, footer and documentation follow the visitor's language", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
     try {
       const page = await context.newPage();
-      await page.goto(origin + "/ressources?category=ARTICLE", { waitUntil: "load" });
+      await page.goto(origin + "/en/ressources?category=ARTICLE", { waitUntil: "load" });
       const footer = page.getByRole("navigation", { name: "Footer navigation" });
-      await expect(footer.getByRole("link", { name: "Plans and pricing" })).toHaveAttribute("href", "/tarifs");
+      await expect(footer.getByRole("link", { name: "Plans and pricing" })).toHaveAttribute("href", "/en/tarifs");
       await expect(footer.getByRole("link", { name: "Privacy policy" })).toBeVisible();
       expect(await footer.getByRole("link").evaluateAll((links) => Math.min(...links.map((link) => link.getBoundingClientRect().height)))).toBeGreaterThanOrEqual(44);
       // Changing a filter keeps the reader at the filters instead of going back to the top.

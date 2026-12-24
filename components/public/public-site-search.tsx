@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { publicNavigationCopy } from "@/lib/public-navigation-i18n";
+import { publicHref } from "@/lib/public-urls";
 
 type SearchResult = { title: string; description: string; href: string; category: string };
 
@@ -56,7 +57,7 @@ export function PublicSiteSearch({ locale, embedded = false, onNavigate }: { loc
       {(open || loading) && query.trim().length >= 2 ? (
         <div id="public-search-results" className={`${embedded ? "mt-3" : "absolute left-0 right-0 top-[calc(100%+0.55rem)]"} z-[135] max-h-[min(62dvh,27rem)] overflow-y-auto rounded-[var(--dtsc-panel-radius)] border border-dtsc-border bg-dtsc-surface p-2 shadow-[var(--dtsc-shadow-lg)]`} aria-live="polite">
           {loading ? <p className="rounded-xl bg-dtsc-page px-4 py-5 text-sm text-dtsc-muted">{copy.loading}</p> : results.length ? results.map((result) => (
-            <Link key={`${result.href}-${result.title}`} href={result.href} onClick={() => { setOpen(false); onNavigate?.(); }} className="group block rounded-xl px-4 py-3 transition hover:bg-dtsc-soft">
+            <Link key={`${result.href}-${result.title}`} href={publicHref(result.href, locale)} onClick={() => { setOpen(false); onNavigate?.(); }} className="group block rounded-xl px-4 py-3 transition hover:bg-dtsc-soft">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="dtsc-label text-dtsc-blue">{result.category}</p><p className="mt-1 font-semibold text-dtsc-ink">{result.title}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-dtsc-muted">{result.description}</p></div><ArrowRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue transition group-hover:translate-x-0.5" /></div>
             </Link>
           )) : <p className="rounded-xl bg-dtsc-page px-4 py-5 text-sm text-dtsc-muted">{failed ? copy.error : copy.empty}</p>}

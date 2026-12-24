@@ -1,3 +1,10 @@
+## 2026-12-24 — v1.50.0 candidate — Adresses anglaises du site public (#1349)
+
+- Chaque langue a son adresse : `/services` en français, `/en/services` en anglais. Les adresses françaises ne changent pas.
+- Les liens, la recherche et le bouton FR / EN gardent ou changent la langue sans quitter la page. L’accueil suit la préférence du visiteur, les autres pages proposent la version anglaise.
+- Référencement : adresse canonique, version dans l’autre langue et aperçu de partage propres à chaque page, plan du site dans les deux langues. Les pages légales ne se déclarent plus comme copies de l’accueil.
+- [Règles et recette](PUBLIC_CONTENT_LANGUAGES.md). Une règle de routage de plus, connexion et droits inchangés. Aucune migration.
+
 ## 2026-12-24 — v1.49.0 candidate — Navigation et retour dans l’en-tête (#1347)
 
 - Le bouton Retour est en haut à gauche, dans l’en-tête, sur téléphone et ordinateur. Il ne couvre plus le contenu, reste accessible au défilement et pendant la saisie, et évite l’encoche des iPhones.

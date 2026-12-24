@@ -26,10 +26,10 @@ import { getAppBaseUrl, getDashboardUrl } from "@/lib/domains";
 import { publicDocumentationHomeCopy } from "@/lib/public-documentation-home-i18n";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
 import { getPublicLocale } from "@/lib/public-locale";
+import { publicPageMetadata } from "@/lib/public-page-metadata";
+import { PublicLink } from "@/components/public/public-link";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { ...publicHomeCopy[await getPublicLocale()].metadata, alternates: { canonical: "/" } };
-}
+export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/", { fr: publicHomeCopy.fr.metadata, en: publicHomeCopy.en.metadata });
 
 // Wording lives in lib/public-i18n/home.ts; anchors are the section ids of lib/public-site.ts.
 const services = [
@@ -77,13 +77,13 @@ export default async function HomePage() {
             </p>
 
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-5 py-3 font-semibold text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover">
+              <PublicLink locale={lang} href="/contact" className="inline-flex items-center gap-2 rounded-xl bg-dtsc-action px-5 py-3 font-semibold text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover">
                 {copy.hero.consultation} <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href="/services" className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-semibold text-dtsc-blue transition hover:bg-dtsc-soft">
+              </PublicLink>
+              <PublicLink locale={lang} href="/services" className="inline-flex items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-5 py-3 font-semibold text-dtsc-blue transition hover:bg-dtsc-soft">
                 {copy.hero.expertise}
-              </Link>
-              <Link href="/documentation" className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.hero}</Link>
+              </PublicLink>
+              <PublicLink locale={lang} href="/documentation" className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.hero}</PublicLink>
               <Link href={dashboardUrl} className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-dtsc-muted hover:text-dtsc-blue">
                 {copy.hero.openPlatform}
               </Link>
@@ -109,20 +109,20 @@ export default async function HomePage() {
               {levers.slice(0, 3).map((lever) => {
                 const Icon = lever.icon;
                 return (
-                  <Link href={lever.href} key={lever.key} className="group flex min-w-0 items-start gap-4 py-5">
+                  <PublicLink locale={lang} href={lever.href} key={lever.key} className="group flex min-w-0 items-start gap-4 py-5">
                     <Icon className="mt-1 h-5 w-5 shrink-0 text-dtsc-blue" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <strong className="block text-base font-semibold group-hover:text-dtsc-blue">{lever.title}</strong>
                       <span className="mt-1 block text-sm leading-6 text-dtsc-muted">{lever.text}</span>
                     </span>
                     <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue transition group-hover:translate-x-1" aria-hidden="true" />
-                  </Link>
+                  </PublicLink>
                 );
               })}
             </div>
-            <Link href="/solutions" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4">
+            <PublicLink locale={lang} href="/solutions" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue underline underline-offset-4">
               {copy.hero.asideLink} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            </PublicLink>
           </aside>
         </div>
       </section>
@@ -159,14 +159,14 @@ export default async function HomePage() {
             {levers.map((lever) => {
               const Icon = lever.icon;
               return (
-                <Link key={lever.key} href={lever.href} className="group block min-w-0 border-t border-dtsc-border py-6 transition-colors">
+                <PublicLink locale={lang} key={lever.key} href={lever.href} className="group block min-w-0 border-t border-dtsc-border py-6 transition-colors">
                   <Icon className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
                   <h3 className="mt-4 text-xl font-semibold tracking-tight text-dtsc-ink group-hover:text-dtsc-blue">{lever.title}</h3>
                   <p className="mt-2 text-sm leading-7 text-dtsc-muted">{lever.text}</p>
                   <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-dtsc-blue">
                     {copy.services.explore} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden="true" />
                   </span>
-                </Link>
+                </PublicLink>
               );
             })}
           </div>
@@ -180,9 +180,9 @@ export default async function HomePage() {
             <h2 className="dtsc-h2 mt-4">{copy.industries.title}</h2>
             <div className="mt-8 grid gap-3 sm:grid-cols-2">
               {copy.industries.items.map((sector) => (
-                <Link key={sector} href="/secteurs" className="flex min-w-0 items-center gap-3 border-b border-dtsc-border py-4 font-medium text-dtsc-ink transition-colors hover:text-dtsc-blue">
+                <PublicLink locale={lang} key={sector} href="/secteurs" className="flex min-w-0 items-center gap-3 border-b border-dtsc-border py-4 font-medium text-dtsc-ink transition-colors hover:text-dtsc-blue">
                   <ShieldCheck className="h-5 w-5 text-dtsc-blue" />{sector}
-                </Link>
+                </PublicLink>
               ))}
             </div>
           </div>
@@ -222,24 +222,24 @@ export default async function HomePage() {
             <p className="dtsc-label text-dtsc-blue">{copy.resources.label}</p>
             <h2 className="dtsc-h2 mt-4">{copy.resources.title}</h2>
             <p className="mt-5 leading-7 text-dtsc-muted">{copy.resources.text}</p>
-            <Link href="/ressources" className="mt-7 inline-flex items-center gap-2 font-semibold text-dtsc-blue">{copy.resources.link} <ArrowRight className="h-4 w-4" /></Link>
+            <PublicLink locale={lang} href="/ressources" className="mt-7 inline-flex items-center gap-2 font-semibold text-dtsc-blue">{copy.resources.link} <ArrowRight className="h-4 w-4" /></PublicLink>
           </div>
           <div className="grid min-w-0 gap-6 sm:grid-cols-3">
-            <Link href="/bi-kpi" className="group block border-t border-dtsc-border pt-5">
+            <PublicLink locale={lang} href="/bi-kpi" className="group block border-t border-dtsc-border pt-5">
               <BarChart3 className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
               <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.data.title}</h3>
               <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.data.text}</p>
-            </Link>
-            <Link href="/ia-entreprise" className="group block border-t border-dtsc-border pt-5">
+            </PublicLink>
+            <PublicLink locale={lang} href="/ia-entreprise" className="group block border-t border-dtsc-border pt-5">
               <Bot className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
               <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.ai.title}</h3>
               <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.ai.text}</p>
-            </Link>
-            <Link href="/ressources" className="group block border-t border-dtsc-border pt-5">
+            </PublicLink>
+            <PublicLink locale={lang} href="/ressources" className="group block border-t border-dtsc-border pt-5">
               <Megaphone className="h-6 w-6 text-dtsc-blue" aria-hidden="true" />
               <h3 className="mt-3 font-semibold group-hover:text-dtsc-blue">{copy.resources.growth.title}</h3>
               <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.resources.growth.text}</p>
-            </Link>
+            </PublicLink>
           </div>
         </div>
         <div className="mt-10 grid min-w-0 gap-6 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
@@ -249,8 +249,8 @@ export default async function HomePage() {
             <p className="mt-3 max-w-3xl text-sm leading-7 text-dtsc-muted">{docCopy.description}</p>
           </div>
           <div className="flex min-w-0 flex-wrap gap-3 lg:max-w-sm">
-            <Link href="/documentation?audience=users" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.userGuides}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            <Link href="/documentation?audience=developers" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft"><Code2 className="h-4 w-4" aria-hidden="true" />{docCopy.developers}</Link>
+            <PublicLink locale={lang} href="/documentation?audience=users" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover"><BookOpenText className="h-4 w-4" aria-hidden="true" />{docCopy.userGuides}<ArrowRight className="h-4 w-4" aria-hidden="true" /></PublicLink>
+            <PublicLink locale={lang} href="/documentation?audience=developers" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold text-dtsc-blue hover:bg-dtsc-soft"><Code2 className="h-4 w-4" aria-hidden="true" />{docCopy.developers}</PublicLink>
           </div>
         </div>
       </section>

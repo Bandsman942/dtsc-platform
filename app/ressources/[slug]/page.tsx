@@ -13,6 +13,8 @@ import { getPublicBaseUrl } from "@/lib/domains";
 import { getAppSettings } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { formatEnumLabel } from "@/lib/labels";
+import { getPublicLocale } from "@/lib/public-locale";
+import { publicHref } from "@/lib/public-urls";
 import { hasHtmlMarkup, sanitizeRichHtml } from "@/lib/rich-content";
 
 function withArticleHeadingAnchors(html: string) {
@@ -74,7 +76,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function PublicationPage({ params, searchParams }: Params) {
   const { slug } = await params;
   const { commentId } = searchParams ? await searchParams : {};
-  const [publication, currentUser, settings] = await Promise.all([
+  const [locale, publication, currentUser, settings] = await Promise.all([
+    getPublicLocale(),
     prisma.publicPublication.findFirst({
       where: { slug, published: true },
       include: {
@@ -125,7 +128,7 @@ export default async function PublicationPage({ params, searchParams }: Params) 
       <article>
         <section className="border-b border-dtsc-border bg-dtsc-surface text-dtsc-ink">
           <div className="mx-auto w-full max-w-[52rem] min-w-0 px-4 py-12 sm:px-6 lg:py-16">
-            <Link href="/ressources" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dtsc-blue underline underline-offset-4">
+            <Link href={publicHref("/ressources", locale)} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-dtsc-blue underline underline-offset-4">
               <ArrowLeft className="h-4 w-4" />
               {articleCopy.back}
             </Link>
@@ -190,7 +193,7 @@ export default async function PublicationPage({ params, searchParams }: Params) 
               <h2 className="text-xl font-semibold tracking-tight text-dtsc-ink">{articleCopy.related}</h2>
               <div className="mt-5 divide-y divide-dtsc-border">
                 {relatedPublications.map((item) => (
-                  <Link key={item.id} href={"/ressources/" + item.slug}
+                  <Link key={item.id} href={publicHref("/ressources/" + item.slug, locale)}
                     className="group block min-w-0 py-5 focus-visible:outline-2 focus-visible:outline-dtsc-focus">
                     <h3 className="break-words text-lg font-semibold text-dtsc-ink group-hover:text-dtsc-blue">{item.title}</h3>
                     <p className="mt-2 line-clamp-2 text-sm leading-6 text-dtsc-muted">{item.excerpt}</p>

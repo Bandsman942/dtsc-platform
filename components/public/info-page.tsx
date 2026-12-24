@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BarChart3, CheckCircle2, Database, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import { HeroImageCarousel } from "@/components/public/hero-image-carousel";
 import { PublicLanguageNotice } from "@/components/public/public-language-notice";
+import { PublicLink } from "@/components/public/public-link";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { type PublicPageContent, sources } from "@/lib/public-content";
@@ -119,9 +120,9 @@ export function InfoPage({
                 {relatedLinks && (
                   <div className="mt-6 flex flex-wrap gap-3">
                     {relatedLinks.map((link) => (
-                      <Link key={link.href} href={link.href} className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
+                      <PublicLink locale={contentLocale} key={link.href} href={link.href} className="inline-flex items-center gap-2 rounded-control bg-dtsc-action px-4 py-2 text-sm font-semibold text-dtsc-action-text transition hover:bg-dtsc-action-hover">
                         {link.label}<ArrowRight className="h-4 w-4" />
-                      </Link>
+                      </PublicLink>
                     ))}
                   </div>
                 )}

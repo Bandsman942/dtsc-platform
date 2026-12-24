@@ -83,7 +83,7 @@ for (const file of translated) {
   const code = read(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(code, /[éèêàçùôî]|=== "en" \? "|>\s*[A-Z][a-z]+ [a-z]+[^<{}]*</, `${file}: visible text must come from lib/public-i18n.`);
 }
-for (const file of pages) assert.match(read(file), /generateMetadata\(\)[\s\S]*getPublicLocale\(\)[\s\S]*export default async function[\s\S]*getPublicLocale\(\)/, `${file}: title and content must follow the language.`);
+for (const file of pages) assert.match(read(file), /generateMetadata = [^\n]*publicPageMetadata\([\s\S]*export default async function[\s\S]*getPublicLocale\(\)/, `${file}: title and content must follow the language.`);
 
 // Every public page declares the language of its content; the legal pages, still in French, say so to English readers.
 for (const file of ["app/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "components/public/corporate-page.tsx", "components/public/info-page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
