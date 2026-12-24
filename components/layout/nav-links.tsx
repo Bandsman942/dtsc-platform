@@ -102,7 +102,7 @@ export function NavLinks({
             <span className="relative inline-flex shrink-0">
               <Icon className={cn(mobile ? "h-4 w-4" : "h-[1.1rem] w-[1.1rem]", active && "text-dtsc-accent")} aria-hidden="true" />
               {badge > 0 ? (
-                <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">
+                <span className="absolute -top-2.5 left-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">
                   {badge > 99 ? "99+" : badge}
                 </span>
               ) : null}
