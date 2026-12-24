@@ -35,17 +35,21 @@ export async function GET(req: Request, { params }: Params) {
   const role = url.searchParams.get("role")?.trim().toUpperCase() || "";
   const partyType = url.searchParams.get("partyType")?.trim().toUpperCase() || "";
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
-  const where: Prisma.EnterpriseBusinessPartyWhereInput = {
+  // Every filter except the view: the total of a view is the total of the list it opens.
+  const searched: Prisma.EnterpriseBusinessPartyWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
     ngoBeneficiary: { is: null },
     archivedAt: null,
     ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }, { code: { contains: search, mode: "insensitive" } }, { primaryEmail: { contains: search, mode: "insensitive" } }] } : {}),
-    ...(partyType ? { partyType } : {}),
     ...(status ? { status } : {}),
+  };
+  const where: Prisma.EnterpriseBusinessPartyWhereInput = {
+    ...searched,
+    ...(partyType ? { partyType } : {}),
     ...(role ? { roles: { some: { roleCode: role, status: "ACTIVE", archivedAt: null } } } : {}),
   };
-  const [rawItems, total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners] = await Promise.all([
+  const [rawItems, total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners, typeGroups, roleGroups] = await Promise.all([
     prisma.enterpriseBusinessParty.findMany({
       where,
       orderBy: [{ legalName: "asc" }, { createdAt: "desc" }],
@@ -66,6 +70,13 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseIdentityLink.count({ where: { organizationId, status: { in: ["INVITATION_PENDING", "REQUEST_PENDING", "USER_CONSENT_REQUIRED", "ORGANIZATION_APPROVAL_REQUIRED"] } } }),
     prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "DONOR", status: "ACTIVE", archivedAt: null } } } }),
     prisma.enterpriseBusinessParty.count({ where: { organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "PARTNER", status: "ACTIVE", archivedAt: null } } } }),
+    prisma.enterpriseBusinessParty.groupBy({ by: ["partyType"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseBusinessPartyRole.groupBy({ by: ["roleCode"], where: { organizationId, status: "ACTIVE", archivedAt: null, businessParty: searched }, _count: { _all: true } }),
+  ]);
+  const viewTotals: Record<string, number> = Object.fromEntries([
+    ["ALL", typeGroups.reduce((sum, group) => sum + group._count._all, 0)],
+    ...typeGroups.map((group) => [group.partyType, group._count._all]),
+    ...roleGroups.map((group) => [group.roleCode, group._count._all]),
   ]);
   const references = await prisma.enterprisePersonBusinessReference.findMany({
     where: { organizationId, businessPartyId: { in: rawItems.map((item) => item.id) }, archivedAt: null },
@@ -92,7 +103,7 @@ export async function GET(req: Request, { params }: Params) {
     return { ...item, identityLink: identityLinks[0] || null, identityLinks };
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "business-parties", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners }, canManage: access.canManage });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { total, customers, suppliers, prospects, persons, organizations, pendingIdentity, donors, partners }, viewTotals, canManage: access.canManage });
 }
 
 export async function POST(req: Request, { params }: Params) {

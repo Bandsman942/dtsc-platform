@@ -6,6 +6,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
+import { CONTRACT_RENEWAL_WINDOW_DAYS } from "@/lib/enterprise/crm-sales/deadlines";
 import { contractCreateSchema, contractUpdateSchema } from "@/lib/enterprise/crm-sales/schemas";
 import { createEnterpriseContract, updateEnterpriseContract } from "@/lib/enterprise/crm-sales/service";
 import { notifyUser } from "@/lib/notifications";
@@ -50,15 +51,21 @@ export async function GET(req: Request, { params }: Params) {
     error: "COMMERCIAL_SEARCH_TOO_BROAD", message: "Trop de clients correspondent. Affinez votre recherche.",
   }, { status: 422 });
   const customerIds = customerMatches.map((item) => item.id);
-  const where: Prisma.EnterpriseContractWhereInput = {
+  const id = url.searchParams.get("id")?.trim() || "";
+  // To renew: an active contract that ends within 30 days, or whose last day is over.
+  const toRenew: Prisma.EnterpriseContractWhereInput = { status: "ACTIVE", endDate: { lte: new Date(Date.now() + CONTRACT_RENEWAL_WINDOW_DAYS * 24 * 60 * 60 * 1000) } };
+  const renewalOnly = url.searchParams.get("scope")?.trim().toUpperCase() === "TO_RENEW";
+  // Every filter except the status: its totals are those of the lists they open.
+  const searched: Prisma.EnterpriseContractWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
     archivedAt: null,
     ...(search ? { OR: [{ title: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }, ...(customerIds.length ? [{ businessPartyId: { in: customerIds } }] : [])] } : {}),
-    ...(status ? { status } : {}),
     ...(contractType ? { contractType } : {}),
+    ...(id ? { id } : {}),
   };
-  const [rawItems, total, draft, pendingApproval, approved, active, suspended, expiring, expired, terminated] = await Promise.all([
+  const where: Prisma.EnterpriseContractWhereInput = { ...searched, ...(renewalOnly ? toRenew : status ? { status } : {}) };
+  const [rawItems, total, draft, pendingApproval, approved, active, suspended, expiring, expired, terminated, statusGroups, renewalTotal] = await Promise.all([
     prisma.enterpriseContract.findMany({ where, orderBy: [{ endDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
     prisma.enterpriseContract.count({ where }),
     prisma.enterpriseContract.count({ where: { organizationId, archivedAt: null, status: "DRAFT" } }),
@@ -69,7 +76,10 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseContract.count({ where: { organizationId, archivedAt: null, status: "ACTIVE", endDate: { gte: new Date(), lte: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) } } }),
     prisma.enterpriseContract.count({ where: { organizationId, archivedAt: null, status: "EXPIRED" } }),
     prisma.enterpriseContract.count({ where: { organizationId, archivedAt: null, status: "TERMINATED" } }),
+    prisma.enterpriseContract.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseContract.count({ where: { ...searched, ...toRenew } }),
   ]);
+  const statusTotals: Record<string, number> = { ...Object.fromEntries(statusGroups.map((group) => [group.status, group._count._all])), TO_RENEW: renewalTotal };
   const parties = await prisma.enterpriseBusinessParty.findMany({ where: { organizationId, id: { in: [...new Set(rawItems.map((item) => item.businessPartyId))] } }, select: { id: true, code: true, legalName: true, displayName: true } });
   const partyById = new Map(parties.map((party) => [party.id, party]));
   const approvals = await prisma.enterpriseApproval.findMany({ where: { organizationId, targetEntityType: "EnterpriseContract", targetEntityId: { in: rawItems.map((item) => item.id) }, archivedAt: null }, orderBy: { requestedAt: "desc" } });
@@ -95,7 +105,7 @@ export async function GET(req: Request, { params }: Params) {
     };
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "contracts", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { draft, pendingApproval, approved, active, suspended, expiring, expired, terminated }, canManage: access.canManage, canWrite: access.canWrite });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { draft, pendingApproval, approved, active, suspended, expiring, expired, terminated }, statusTotals, canManage: access.canManage, canWrite: access.canWrite });
 }
 
 export async function POST(req: Request, { params }: Params) {

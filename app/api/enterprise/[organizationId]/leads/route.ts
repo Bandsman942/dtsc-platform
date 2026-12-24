@@ -30,22 +30,27 @@ export async function GET(req: Request, { params }: Params) {
   if (search.length > 120) return NextResponse.json({ error: "SEARCH_TOO_LONG", message: "Limitez la recherche à 120 caractères." }, { status: 400 });
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
   const ownerUserId = url.searchParams.get("ownerUserId")?.trim() || "";
-  const where: Prisma.EnterpriseLeadWhereInput = {
+  const id = url.searchParams.get("id")?.trim() || "";
+  // Every filter except the status: its totals are those of the lists they open.
+  const searched: Prisma.EnterpriseLeadWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
     archivedAt: null,
     ...(search ? { OR: [{ legalName: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }, { companyName: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }] } : {}),
-    ...(status ? { status } : {}),
     ...(ownerUserId ? { ownerUserId } : {}),
+    ...(id ? { id } : {}),
   };
-  const [items, total, fresh, qualified, converted, lost] = await Promise.all([
+  const where: Prisma.EnterpriseLeadWhereInput = { ...searched, ...(status ? { status } : {}) };
+  const [items, total, fresh, qualified, converted, lost, statusGroups] = await Promise.all([
     prisma.enterpriseLead.findMany({ where, orderBy: [{ createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { businessParty: { select: { id: true, code: true, legalName: true, displayName: true, partyType: true, primaryEmail: true, primaryPhone: true } } } }),
     prisma.enterpriseLead.count({ where }),
     prisma.enterpriseLead.count({ where: { organizationId, archivedAt: null, status: "NEW" } }),
     prisma.enterpriseLead.count({ where: { organizationId, archivedAt: null, status: "QUALIFIED" } }),
     prisma.enterpriseLead.count({ where: { organizationId, archivedAt: null, status: "CONVERTED" } }),
     prisma.enterpriseLead.count({ where: { organizationId, archivedAt: null, status: "LOST" } }),
+    prisma.enterpriseLead.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
+  const statusTotals = Object.fromEntries(statusGroups.map((group) => [group.status, group._count._all]));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "leads", page } });
   // Canonical BusinessParty is authoritative for current CRM identity details.
   // Preserve the lead snapshot in storage for its historic commercial context.
@@ -59,7 +64,7 @@ export async function GET(req: Request, { params }: Params) {
       phone: lead.businessParty.primaryPhone,
     } : {}),
   }));
-  return NextResponse.json({ items: currentItems, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { fresh, qualified, converted, lost }, canManage: access.canManage, canWrite: access.canWrite });
+  return NextResponse.json({ items: currentItems, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { fresh, qualified, converted, lost }, statusTotals, canManage: access.canManage, canWrite: access.canWrite });
 }
 
 export async function POST(req: Request, { params }: Params) {

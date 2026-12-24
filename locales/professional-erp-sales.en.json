@@ -113,5 +113,9 @@
   "sales.amountsFiltered": "Filtered subtotals (all pages)",
   "sales.amountsGeneral": "General totals (without filters)",
   "sales.amountsPage": "Displayed page subtotals",
-  "sales.amountsEmpty": "No amounts."
+  "sales.amountsEmpty": "No amounts.",
+  "sales.markExpired": "Mark as expired…",
+  "sales.estimate": "Estimated total",
+  "sales.estimateIncomplete": "Fill in the quantity and the price of every line to see the total.",
+  "sales.estimateHelp": "Estimate while you type. The total of the quote is computed again when you save."
 }

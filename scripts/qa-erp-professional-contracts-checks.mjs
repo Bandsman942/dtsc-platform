@@ -29,12 +29,12 @@ const route = read("app/api/enterprise/[organizationId]/contracts/[contractId]/t
 
 for (const [key, frValue, enValue] of [
   ["contracts.tabDrafts", "Brouillons", "Drafts"],
-  ["contracts.metricPending", "En attente de validation", "Pending approval"],
-  ["contracts.metricExpiring", "À renouveler bientôt", "Expiring soon"],
+  ["contracts.tabPending", "À valider", "To approve"],
+  ["contracts.toRenew", "À renouveler", "To renew"],
   ["contracts.submit", "Soumettre", "Submit"],
   ["contracts.terminate", "Résilier", "Terminate"],
 ]) {
-  need(ui, `t(\"${key}\")`, "UI contrats — clé i18n");
+  need(ui, `"${key}"`, "UI contrats — clé i18n");
   if (fr[key] !== frValue) failures.push(`Catalogue contrats FR: ${key}`);
   if (en[key] !== enValue) failures.push(`Catalogue contrats EN: ${key}`);
 }

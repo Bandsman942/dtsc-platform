@@ -87,14 +87,14 @@ assert.deepEqual(JSON.parse(JSON.stringify(await retailSitesForCapability("tenan
 }, "Refund accounts and decisions must have an independent COLLECT_PAYMENT scope");
 await assert.rejects(retailSitesForCapability("tenant", "staff", "MANAGE_STOCK"), { code: "RETAIL_SITE_ACCESS_DENIED", status: 403 });
 assert.deepEqual(JSON.parse(JSON.stringify(await retailStockTransferVisibleSites("tenant", "staff"))), {
-  isolationEnabled: true, isOwner: false, siteIds: ["shopA", "shopC"], manageableSiteIds: [],
+  isolationEnabled: true, isOwner: false, siteIds: ["shopA", "shopC"], manageableSiteIds: [], transferSiteIds: [],
 }, "Cashiers without VIEW_STOCK must not see other shops");
 db.assignments = [
   { siteId: "shopA", roleCode: "MANAGER", isActive: true, permissionsJson: ["VIEW_STOCK", "MANAGE_STOCK"] },
-  { siteId: "shopB", roleCode: "MANAGER", isActive: true, permissionsJson: ["VIEW_STOCK"] },
+  { siteId: "shopB", roleCode: "MANAGER", isActive: true, permissionsJson: ["VIEW_STOCK", "AUTHORIZE_TRANSFER"] },
 ];
 assert.deepEqual(JSON.parse(JSON.stringify(await retailStockTransferVisibleSites("tenant", "staff"))), {
-  isolationEnabled: true, isOwner: false, siteIds: ["shopA", "shopB"], manageableSiteIds: ["shopA"],
+  isolationEnabled: true, isOwner: false, siteIds: ["shopA", "shopB"], manageableSiteIds: ["shopA"], transferSiteIds: ["shopB"],
 }, "Write access must be independently scoped from stock visibility");
 db.assignments = [{ siteId: "shopB", roleCode: "CASHIER", isActive: true, permissionsJson: null }];
 await assert.rejects(retailStockTransferVisibleSites("tenant", "staff"), { code: "RETAIL_SITE_ACCESS_DENIED", status: 403 });
@@ -102,12 +102,12 @@ db.settings = {};
 await assert.rejects(retailStockTransferVisibleSites("tenant", "staff"), { code: "RETAIL_SITE_ACCESS_DENIED" }, "Existing assignments protect inventory even before tenant-wide activation");
 db.assignments = [];
 assert.deepEqual(JSON.parse(JSON.stringify(await retailStockTransferVisibleSites("tenant", "staff"))), {
-  isolationEnabled: false, isOwner: false, siteIds: [], manageableSiteIds: [],
+  isolationEnabled: false, isOwner: false, siteIds: [], manageableSiteIds: [], transferSiteIds: [],
 }, "A genuinely unassigned legacy tenant keeps the previous behavior while isolation is off");
 db.settings = { siteStaffIsolationEnabled: true };
 db.membership = { role: "OWNER" };
 assert.deepEqual(JSON.parse(JSON.stringify(await retailStockTransferVisibleSites("tenant", "owner"))), {
-  isolationEnabled: false, isOwner: true, siteIds: [], manageableSiteIds: [],
+  isolationEnabled: false, isOwner: true, siteIds: [], manageableSiteIds: [], transferSiteIds: [],
 }, "Owner retains the consolidated cross-shop view");
 db.membership = null;
 await assert.rejects(retailStockTransferVisibleSites("tenant", "removed"), { code: "RETAIL_SITE_ACCESS_DENIED", status: 403 });

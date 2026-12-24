@@ -1,3 +1,17 @@
+## Clients, Opportunités, Contrats et Catalogue au nouveau design · #1370
+
+- [ ] Sur téléphone, ouvrir chaque écran : la liste est là, avec au moins trois lignes entières.
+- [ ] Clients : chercher un nom, changer de vue. Le nombre d’une vue est celui de sa liste, fiches inactives comprises.
+- [ ] Clients : créer une fiche, un doublon confirmé, une invitation ; modifier. Depuis Identités et consentements, le retour fonctionne.
+- [ ] Opportunités : les étapes donnent nombre et valeur par devise. « Tout voir » ouvre la liste de l’étape. Faire avancer, perdre avec motif, convertir un prospect.
+- [ ] Ouvrir une notification de prospect, d’opportunité et de contrat : la bonne fiche s’ouvre. La fermer puis actualiser ne la rouvre pas.
+- [ ] Contrats : « À renouveler » montre les fins proches et dépassées. Seul le validateur voit « Votre décision est requise ». Soumettre, approuver, corriger, refuser, suspendre, renouveler, résilier, archiver.
+- [ ] Catalogue : article, catégorie, unité et import depuis « … », modèles CSV et Excel, contrôle des lignes avant création. Depuis la configuration d’une boutique, « Catalogue » mène aux articles.
+- [ ] Devis envoyé hier et valable jusqu’à hier : « Marquer expiré » demande une confirmation. Le total estimé est celui du devis enregistré, remise et taxe comprises.
+- [ ] Stock : le validateur désigné voit Valider et Refuser, une autre personne non. Un responsable limité à son magasin ne reçoit que les transferts de ce magasin.
+- [ ] Lecture seule sur les quatre écrans : aucune création, aucun changement d’étape. Exports avec le nom des filtres.
+- [ ] Télécom et Mobile Money : les filtres de statut fonctionnent. Sombre, anglais, 320 px et ordinateur.
+
 ## Ventes au nouveau design et corrections de Stock · #1368
 
 - [ ] Sur téléphone, ouvrir Devis et commandes : au moins trois devis entiers avec client, montant et statut.

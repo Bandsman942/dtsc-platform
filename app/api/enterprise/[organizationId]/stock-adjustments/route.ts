@@ -11,6 +11,7 @@ import { requireRetailWarehouseCapability } from "@/lib/enterprise/retail/site-a
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { createEnterpriseStockAdjustment } from "@/lib/enterprise/inventory/adjustment-service";
+import { mayDecideInventoryOperation, readInventoryDecisionActor } from "@/lib/enterprise/inventory/decision-rights";
 import { stockAdjustmentCreateSchema } from "@/lib/enterprise/inventory/schemas";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -35,17 +36,19 @@ export async function GET(req: Request, { params }: Params) {
   const search = url.searchParams.get("search")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
-  const scopedWarehouseIds = scope.isolationEnabled
-    ? (await prisma.enterpriseWarehouse.findMany({
+  const scopedWarehouses = scope.isolationEnabled
+    ? await prisma.enterpriseWarehouse.findMany({
         where: { organizationId, siteId: { in: scope.siteIds }, archivedAt: null },
-        select: { id: true },
-      })).map((warehouse) => warehouse.id)
+        select: { id: true, siteId: true },
+      })
     : [];
+  const scopedWarehouseIds = scopedWarehouses.map((warehouse) => warehouse.id);
+  const manageableWarehouseIds = new Set(scopedWarehouses.filter((warehouse) => scope.manageableSiteIds.includes(warehouse.siteId)).map((warehouse) => warehouse.id));
   const siteScope: Prisma.EnterpriseStockAdjustmentWhereInput = scope.isolationEnabled
     ? { warehouseId: { in: scopedWarehouseIds } }
     : {};
   const where: Prisma.EnterpriseStockAdjustmentWhereInput = { organizationId, ...siteScope, ...(status ? { status } : {}), ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { reason: { contains: search, mode: "insensitive" } }] } : {}), ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}) };
-  const [items, total, pending, completed] = await Promise.all([
+  const [rows, total, pending, completed] = await Promise.all([
     prisma.enterpriseStockAdjustment.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -59,6 +62,8 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseStockAdjustment.count({ where: { organizationId, status: "PENDING_APPROVAL", ...siteScope } }),
     prisma.enterpriseStockAdjustment.count({ where: { organizationId, status: "COMPLETED", ...siteScope } }),
   ]);
+  const actor = await readInventoryDecisionActor(organizationId, session.userId, access.canAdminister, rows);
+  const items = rows.map((item) => ({ ...item, canDecide: mayDecideInventoryOperation(item, actor, !scope.isolationEnabled || manageableWarehouseIds.has(item.warehouseId)) }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "stock-adjustments", page } });
   return NextResponse.json({
     items,

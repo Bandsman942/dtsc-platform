@@ -279,7 +279,7 @@ export async function retailInventoryVisibleSites(
   organizationId: string,
   userId: string,
   database: RetailSiteAccessReader = prisma,
-): Promise<{ isolationEnabled: boolean; isOwner: boolean; siteIds: string[]; manageableSiteIds: string[] }> {
+): Promise<{ isolationEnabled: boolean; isOwner: boolean; siteIds: string[]; manageableSiteIds: string[]; transferSiteIds: string[] }> {
   const [membership, configuration] = await Promise.all([
     database.organizationMember.findFirst({
       where: { organizationId, userId, status: "ACTIVE", removedAt: null },
@@ -291,9 +291,9 @@ export async function retailInventoryVisibleSites(
     }),
   ]);
   if (!membership) throw new EnterpriseRetailError("RETAIL_SITE_ACCESS_DENIED", 403);
-  if (RETAIL_OWNER_ROLES.has(membership.role)) return { isolationEnabled: false, isOwner: true, siteIds: [], manageableSiteIds: [] };
+  if (RETAIL_OWNER_ROLES.has(membership.role)) return { isolationEnabled: false, isOwner: true, siteIds: [], manageableSiteIds: [], transferSiteIds: [] };
   if (!await retailStaffMustBeScoped(organizationId, userId, configuration?.settingsJson, database)) {
-    return { isolationEnabled: false, isOwner: false, siteIds: [], manageableSiteIds: [] };
+    return { isolationEnabled: false, isOwner: false, siteIds: [], manageableSiteIds: [], transferSiteIds: [] };
   }
   const assignments = await database.enterpriseRetailSiteAssignment.findMany({
     where: { organizationId, userId, isActive: true },
@@ -306,7 +306,10 @@ export async function retailInventoryVisibleSites(
   const manageableSiteIds = [...new Set(assignments
     .filter((assignment) => siteStaffCapabilities(assignment.roleCode, assignment.permissionsJson).includes("MANAGE_STOCK"))
     .map((assignment) => assignment.siteId))];
-  return { isolationEnabled: true, isOwner: false, siteIds, manageableSiteIds };
+  const transferSiteIds = [...new Set(assignments
+    .filter((assignment) => siteStaffCapabilities(assignment.roleCode, assignment.permissionsJson).includes("AUTHORIZE_TRANSFER"))
+    .map((assignment) => assignment.siteId))];
+  return { isolationEnabled: true, isOwner: false, siteIds, manageableSiteIds, transferSiteIds };
 }
 
 // Backward-compatible name for the transfer service introduced in tranche 10.

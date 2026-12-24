@@ -1,3 +1,17 @@
+## 2026-12-24 — v1.57.0 candidate — Clients, Opportunités, Contrats et Catalogue au nouveau design (#1370)
+
+- Les quatre écrans affichent leur liste à l’ouverture : trois lignes entières sur téléphone, contre aucune avant.
+- Compteurs exacts : le total d’une vue est celui de la liste qu’elle ouvre, recherche et filtres compris. Une lecture en échec n’affiche plus zéro.
+- Pipeline complet : nombre et valeur par étape et par devise, sur toutes les opportunités filtrées. Les étapes se lisent de haut en bas sur téléphone.
+- La prochaine action et son retard se voient dans la liste. Notes, historique et modification s’ouvrent depuis l’opportunité.
+- Correction : une notification de prospect, d’opportunité ou de contrat ouvre sa fiche, où qu’elle soit dans la liste.
+- Contrats : « À renouveler » montre les contrats actifs qui se terminent sous 30 jours ou dont la date est passée. « Votre décision est requise » ne s’affiche que pour le validateur.
+- Catalogue : prix en évidence, « Prix à renseigner » signalé, une seule action principale. L’import et ses modèles tiennent dans une fenêtre.
+- Devis : « Marquer expiré » clôt un devis envoyé dont la date est passée. Le total s’affiche pendant la saisie, comme une estimation ; le serveur le recalcule à l’enregistrement.
+- Stock : « Valider », « Refuser » et « Confirmer la réception » ne s’affichent que pour les personnes que le serveur accepte.
+- Puces de statut de Télécom et de Mobile Money : couleur de sélection du design system et 44 px.
+- Les données envoyées, les règles métier et les colonnes exportées ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.56.0 candidate — Ventes au nouveau design et deux corrections de Stock (#1368)
 
 - Ouvrir Devis et commandes montre les devis : trois lignes entières à l’ouverture sur téléphone, contre aucune avant. Chaque ligne donne le client, le montant et le statut.

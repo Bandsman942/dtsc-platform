@@ -4,7 +4,7 @@ import { inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventory
 import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Boxes, CheckCircle2, Coins, Eye, PackageCheck, Plus, Printer, Send, ShoppingCart, XCircle } from "lucide-react";
+import { Boxes, CalendarX, CheckCircle2, Coins, Eye, PackageCheck, Plus, Printer, Send, ShoppingCart, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
@@ -41,6 +41,7 @@ import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/works
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { FilterChip } from "@/components/workspace/view-switch";
 import { orderDeliveryIsLate, quoteValidityIsOver } from "@/lib/enterprise/crm-sales/deadlines";
+import { estimateQuote } from "@/lib/enterprise/crm-sales/quote-estimate";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 
 type SalesUnitOption = {
@@ -120,7 +121,7 @@ type Warehouse = { id: string; code: string; name: string };
 type Lookups = { parties: Party[]; warehouses: Warehouse[]; currencies: string[] };
 
 type SalesAnalytics = MonetaryScopes & { generalMetrics?: Record<string, number> };
-type QuoteActionTarget = { quote: Quote; targetStatus: "REJECTED" | "CANCELLED" };
+type QuoteActionTarget = { quote: Quote; targetStatus: "REJECTED" | "EXPIRED" | "CANCELLED" };
 
 const QUOTE_STATUSES = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED", "CANCELLED"] as const;
 const ORDER_STATUSES = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED", "FULFILLED", "CLOSED", "CANCELLED"] as const;
@@ -498,6 +499,8 @@ export function EnterpriseSalesOperationsWorkspace({
       ...(quote.status === "SENT" ? [
         { id: "accept", label: t("sales.markAccepted"), icon: CheckCircle2, onSelect: () => void transitionQuote(quote, "ACCEPTED") },
         { id: "reject", label: t("sales.markRejected"), icon: XCircle, destructive: true, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "REJECTED" }) },
+        // Nothing expires by itself: the person closes the quote once its last day is over.
+        ...(quoteValidityIsOver(quote) ? [{ id: "expire", label: t("sales.markExpired"), icon: CalendarX, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "EXPIRED" }) }] : []),
       ] : []),
       ...(quote.status === "ACCEPTED" ? [{ id: "convert", label: t("sales.convertOrder"), icon: ShoppingCart, onSelect: () => void convertQuote(quote) }] : []),
       ...(["DRAFT", "SENT", "ACCEPTED"].includes(quote.status) ? [{ id: "cancel", label: t("sales.cancel"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "CANCELLED" }) }] : []),
@@ -554,6 +557,8 @@ export function EnterpriseSalesOperationsWorkspace({
     {([["sales.subtotal", document.subtotalAmount], ["sales.discountTotal", document.discountAmount], ["sales.taxTotal", document.taxAmount]] as const).map(([label, value]) => <div key={label} className="flex min-w-0 flex-wrap justify-between gap-x-4"><dt>{t(label)}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(value, document.currency, locale)}</dd></div>)}
     <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><dt>{t("sales.documentTotal")}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</dd></div>
   </dl>;
+
+  const estimate = createOpen ? estimateQuote(lines) : null;
 
   return (
     <ModuleWorkspace density="compact">
@@ -654,6 +659,11 @@ export function EnterpriseSalesOperationsWorkspace({
               <Button type="button" variant="outline" onClick={() => setLines((current) => [...current, newLine(current.length)])}><Plus className="h-4 w-4" />{t("sales.addLine")}</Button>
             </div>
           </ProfessionalFormSection>
+          <section aria-label={t("sales.estimate")} aria-live="polite" aria-atomic="true" data-quote-estimate className="min-w-0 border-t border-dtsc-border pt-4">
+            <h3 className="mb-2 text-heading text-dtsc-ink">{t("sales.estimate")}</h3>
+            {estimate ? amounts({ subtotalAmount: estimate.subtotal, discountAmount: estimate.discount, taxAmount: estimate.tax, totalAmount: estimate.total, currency: quoteCurrency }) : <p className="text-meta text-dtsc-muted">{t("sales.estimateIncomplete")}</p>}
+            <p className="mt-2 text-meta text-dtsc-muted">{t("sales.estimateHelp")}</p>
+          </section>
         </form>
       </Dialog>
 

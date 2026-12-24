@@ -1,31 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Boxes, Layers3, Pencil, Plus, Ruler, ShoppingBag } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Pencil, Plus, UploadCloud } from "lucide-react";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { commercialHotfixCopy } from "@/components/enterprise/professional/commercial-hotfix-copy";
-import { CommercialDesign2Controls, CommercialDesign2Connections } from "@/components/enterprise/professional/commercial-design2-controls";
+import { CommercialDesign2Connections } from "@/components/enterprise/professional/commercial-design2-controls";
+import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
 import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import { CatalogUnitConversionPanel } from "@/components/enterprise/professional/catalog-unit-conversion-panel";
 import { CatalogImportControls } from "@/components/enterprise/professional/catalog-import-controls";
 import { ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading, ProfessionalSearch, ProfessionalTabs, professionalMutation, useProfessionalCollection } from "@/components/enterprise/professional/professional-erp-ui";
 import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, professionalErpT, useProfessionalErpLocale, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { knownTotal, RecordFacts, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { notifyToast } from "@/lib/client-toast";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { ListTools } from "@/components/workspace/list-tools";
+import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { FilterChip } from "@/components/workspace/view-switch";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 
 type Unit = { id: string; code: string; name: string; symbol: string | null; category: string; decimalScale: number; status: string };
 type Category = { id: string; code: string; name: string; parentCategoryId: string | null; description: string | null; status: string };
 type Price = { id: string; priceType: string; amount: string | number; currency: string; effectiveFrom: string; effectiveUntil: string | null; status: string };
 type CatalogItem = { id: string; code: string; sku: string | null; name: string; description: string | null; itemType: "PRODUCT" | "SERVICE"; indicativeSalePrice: string | number | null; indicativeCost: string | number | null; currency: string | null; taxable: boolean; taxCode: string | null; trackInventory: boolean; inventoryItems?: { minimumQuantity: string | number | null; reorderQuantity: string | number | null; expiryTracking: boolean; lotTracking: boolean }[]; status: string; revision: number; category: Pick<Category, "id" | "code" | "name"> | null; unitOfMeasure: Pick<Unit, "id" | "code" | "name" | "symbol">; prices: Price[] };
-type CatalogExtra = { units: Unit[]; categories: Category[] };
+type CatalogExtra = { units: Unit[]; categories: Category[]; viewTotals?: Record<string, number> };
+const CATALOG_VIEWS = ["ALL", "PRODUCT", "SERVICE", "CATEGORY", "UNIT"] as const;
+type CatalogView = (typeof CATALOG_VIEWS)[number];
 type TaxCode = { id: string; code: string; nameFr: string; nameEn: string; category: string };
 type Lookups = { currencies: string[]; taxCodes: TaxCode[] };
 
@@ -37,13 +43,17 @@ export function EnterpriseCatalogWorkspace({ organizationId, organizationName, d
   const locale = useProfessionalErpLocale();
   const hotfix = commercialHotfixCopy(locale);
   const t = useCallback((key: Parameters<typeof professionalErpT>[1], values?: Record<string, string | number>) => professionalErpT(locale, key, values), [locale]);
-  const [tab, setTab] = useState("ALL");
+  // The address holds the view: a link leads to it, and a reload keeps it.
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("view") as CatalogView | null;
+  const tab: CatalogView = requestedTab && CATALOG_VIEWS.includes(requestedTab) ? requestedTab : "ALL";
   const [search, setSearch] = useState("");
   const [recordStatus, setRecordStatus] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"ITEM" | "CATEGORY" | "UNIT" | null>(null);
   const [detail, setDetail] = useState<CatalogItem | null>(null);
   const [edit, setEdit] = useState<CatalogItem | null>(null);
@@ -130,37 +140,103 @@ export function EnterpriseCatalogWorkspace({ organizationId, organizationName, d
   ];
   const categoriesView = tab === "CATEGORY";
   const unitsView = tab === "UNIT";
-  return <ModuleWorkspace density="compact">
-    <ModuleHeader eyebrow={t("catalog.eyebrow", { organization: organizationName })} title={t("catalog.title")} description={locale === "en" ? definition.descriptionEn : definition.descriptionFr} count={t("catalog.count", { count: collection.pagination.total, suffix: collection.pagination.total === 1 ? "" : "s" })} primaryAction={canWrite ? <Button onClick={() => { clearFeedback(); setDialogMode("ITEM"); }}><Plus className="h-4 w-4" />{t("catalog.newItem")}</Button> : undefined} secondaryActions={canWrite ? <><Button variant="outline" onClick={() => { clearFeedback(); setDialogMode("CATEGORY"); }}><Layers3 className="h-4 w-4" />{t("catalog.category")}</Button><Button variant="outline" onClick={openUnitDialog}><Ruler className="h-4 w-4" />{t("catalog.unit")}</Button></> : undefined} />
-    <ModuleMetrics label={t("catalog.metrics")}><ModuleMetric className="border-l-emerald-500" icon={<ShoppingBag className="h-4 w-4 text-emerald-500" />} label={t("catalog.activeProducts")} value={collection.metrics.products || 0} /><ModuleMetric className="border-l-sky-500" icon={<Boxes className="h-4 w-4 text-sky-500" />} label={t("catalog.activeServices")} value={collection.metrics.services || 0} /><ModuleMetric className="border-l-indigo-500" icon={<Layers3 className="h-4 w-4 text-indigo-500" />} label={t("catalog.stockTracked")} value={collection.metrics.tracked || 0} /><ModuleMetric className="border-l-amber-500" icon={<Ruler className="h-4 w-4 text-amber-500" />} label={t("catalog.categories")} value={categories.length} /></ModuleMetrics>
-    <CatalogImportControls organizationId={organizationId} organizationName={organizationName} locale={locale} canWrite={canWrite} units={units} categories={categories} onImported={() => { setPage(1); setRefreshKey((value) => value + 1); }} />
-    <ModuleToolbar density="compact" search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("catalog.search")} />}
-      controls={<ProfessionalTabs value={tab} onChange={(value) => { setTab(value); setPage(1); }} label={t("catalog.views")} items={[{ id: "ALL", label: t("catalog.all"), count: collection.pagination.total }, { id: "PRODUCT", label: t("catalog.products"), count: collection.metrics.products }, { id: "SERVICE", label: t("catalog.services"), count: collection.metrics.services }, { id: "CATEGORY", label: t("catalog.categories"), count: categories.length }, { id: "UNIT", label: t("catalog.units"), count: units.length }]} />}
-      activeFilters={categoriesView || unitsView ? <p className="text-xs text-dtsc-muted">{locale === "en" ? "Categories and units are reference registers. Choose Products or Services for dated filters and exports." : "Les catégories et unités sont des référentiels. Sélectionnez Produits ou Services pour les filtres datés et exports."}</p>
-        : <CommercialDesign2Controls locale={locale} organizationName={organizationName} title={t("catalog.title")}
-          endpoint={`/api/enterprise/${organizationId}/catalog`} filters={exportFilters} columns={exportColumns}
-          from={dateFrom} to={dateTo} onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }}
-          status={recordStatus} onStatusChange={(next) => { setRecordStatus(next); setPage(1); }}
-          choices={[{ id: "", label: locale === "en" ? "All statuses" : "Tous les statuts" }, { id: "ACTIVE", label: locale === "en" ? "Active" : "Actifs" }, { id: "INACTIVE", label: locale === "en" ? "Inactive" : "Inactifs" }]}
-          noteFr="Prix de référence du catalogue : le stock, les lots et les péremptions se gèrent dans Logistique & stock."
-          noteEn="Catalog reference prices only: stock, batches and expiration are managed in Inventory." />}
-    />
-    <ModuleContent density="compact">
-      <CommercialDesign2Connections locale={locale} items={[{ module: "INVENTORY_LOGISTICS", labelFr: "Stocks & lots", labelEn: "Inventory & batches" }, { module: "SALES_QUOTES_ORDERS", labelFr: "Devis & commandes", labelEn: "Quotes & orders" }, { module: "TELCO_TOPUPS", labelFr: "Télécom", labelEn: "Telco" }]} />
-      {message && !dialogMode && !edit ? <ProfessionalError message={message} /> : null}
-      <ModuleSection title={categoriesView ? t("catalog.categories") : unitsView ? t("catalog.unitsOfMeasure") : t("catalog.operational")} description={t("catalog.scopeDescription")}>
-        {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading /> : categoriesView ? (categories.length ? <BusinessList ariaLabel={t("catalog.categoriesAria")}>{categories.map((category) => <BusinessListItem key={category.id} title={category.name} status={<StatusBadge tone={category.status === "ACTIVE" ? "success" : "neutral"}>{professionalErpEnumLabel(locale, "status", category.status)}</StatusBadge>} meta={category.code} description={category.description || t("catalog.noCategoryDescription")} />)}</BusinessList> : <EmptyState title={t("catalog.noCategoryTitle")} description={t("catalog.noCategoryHelp")} />) : unitsView ? (units.length ? <BusinessList ariaLabel={t("catalog.unitsAria")}>{units.map((unit) => <BusinessListItem key={unit.id} title={`${unit.name}${unit.symbol ? ` (${unit.symbol})` : ""}`} status={<StatusBadge>{unitCategoryLabel(unit.category, locale)}</StatusBadge>} meta={unit.code} description={t("catalog.precision", { count: unit.decimalScale, suffix: unit.decimalScale === 1 ? "" : "s" })} />)}</BusinessList> : <EmptyState title={t("catalog.noUnitTitle")} description={t("catalog.noUnitHelp")} />) : collection.items.length ? <BusinessList ariaLabel={t("catalog.itemsAria")}>{collection.items.map((item) => <BusinessListItem key={item.id} title={item.name} leading={item.itemType === "PRODUCT" ? <ShoppingBag className="h-5 w-5 text-dtsc-blue" /> : <Boxes className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={item.status === "ACTIVE" ? "success" : "neutral"}>{professionalErpEnumLabel(locale, "itemType", item.itemType)}</StatusBadge>} meta={`${item.code}${item.sku ? ` · ${t("catalog.sku")} ${item.sku}` : ""} · ${item.category?.name || t("catalog.noCategory")}`} description={`${professionalErpMoney(item.indicativeSalePrice, item.currency, locale)} · ${item.unitOfMeasure.name}${item.trackInventory ? ` · ${t("catalog.stockTracking")}` : ""}`} onOpen={() => setDetail(item)} openLabel={t("catalog.open", { name: item.name })} />)}</BusinessList> : <EmptyState title={t("catalog.emptyTitle")} description={t("catalog.emptyHelp")} />}
-        {!categoriesView && !unitsView ? <div className="mt-4 flex items-center justify-between gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{t("common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{t("common.next")}</Button></div> : null}
-      </ModuleSection><ProfessionalHelp moduleCode="CATALOG" />
-    </ModuleContent>
+  const registerView = categoriesView || unitsView;
+  const viewTotals = collection.extra.viewTotals || {};
+  // The server counts every view with the filters of the list: a total is that of the list it opens.
+  const viewTotal = (view: string) => knownTotal(collection, viewTotals[view] ?? 0);
+  const words = search.trim().toLocaleLowerCase(locale);
+  const matches = (record: { name: string; code: string }) => !words || `${record.name} ${record.code}`.toLocaleLowerCase(locale).includes(words);
+  const shownCategories = categories.filter(matches);
+  const shownUnits = units.filter(matches);
+  const views = [{ id: "ALL" as CatalogView, label: t("catalog.all"), count: viewTotal("ALL") }, { id: "PRODUCT" as CatalogView, label: t("catalog.products"), count: viewTotal("PRODUCT") }, { id: "SERVICE" as CatalogView, label: t("catalog.services"), count: viewTotal("SERVICE") }, { id: "CATEGORY" as CatalogView, label: t("catalog.categories"), count: knownTotal(collection, shownCategories.length) }, { id: "UNIT" as CatalogView, label: t("catalog.units"), count: knownTotal(collection, shownUnits.length) }];
+  const statusLabel = (value: string) => professionalErpEnumLabel(locale, "status", value);
+  const periodLabel = [dateFrom, dateTo].filter(Boolean).map((value) => professionalErpDate(value, locale)).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  const applied = [
+    ...(recordStatus && recordStatus !== "INACTIVE" ? [{ key: "status", label: statusLabel(recordStatus), onRemove: () => { setRecordStatus(""); setPage(1); } }] : []),
+    ...(periodLabel ? [{ key: "period", label: periodLabel, onRemove: () => { setDateFrom(""); setDateTo(""); setPage(1); } }] : []),
+  ];
+  const filtered = Boolean(search.trim() || recordStatus || dateFrom || dateTo);
+  const openItem = () => { clearFeedback(); setDialogMode("ITEM"); };
+  const openCategory = () => { clearFeedback(); setDialogMode("CATEGORY"); };
+  // One main action, for what the view shows. The two others stay behind "…".
+  const creations = [
+    { key: "item", here: !registerView, label: t("catalog.newItem"), onSelect: openItem },
+    { key: "category", here: categoriesView, label: t("catalog.newCategory"), onSelect: openCategory },
+    { key: "unit", here: unitsView, label: t("catalog.newUnitShort"), onSelect: openUnitDialog },
+  ];
+  const creation = creations.find((entry) => entry.here)!;
+  const menu = canWrite ? [
+    { key: "import", label: t("catalog.importMenu"), icon: UploadCloud, onSelect: () => setImportOpen(true) },
+    ...creations.filter((entry) => entry !== creation).map((entry) => ({ key: entry.key, label: entry.label, icon: Plus, onSelect: entry.onSelect })),
+  ] : [];
+  const price = (item: CatalogItem) => item.indicativeSalePrice === null ? t("catalog.priceMissing") : professionalErpMoney(item.indicativeSalePrice, item.currency, locale);
+  const noMatch = <EmptyState compact title={t("catalog.noMatch")} description={t("common.noMatchHelp")} />;
 
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={t("catalog.title")} primaryAction={canWrite ? <Button className="min-w-11" onClick={creation.onSelect}><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{creation.label}</span></Button> : undefined} />
+    <ProfessionalTabs value={tab} onChange={(next) => { replaceAddress((params) => { if (next === "ALL") params.delete("view"); else params.set("view", next); }); setPage(1); }} label={t("catalog.views")} items={views} />
+    <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
+      search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("catalog.search")} />}
+      controls={registerView ? (menu.length ? <ListTools menu={menu} /> : undefined) : <ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={t("catalog.title")}
+        subtitleFr="DTSC Platform · Gestion commerciale & traçabilité" subtitleEn="DTSC Platform · Business operations & traceability"
+        endpoint={`/api/enterprise/${organizationId}/catalog`} filters={exportFilters} columns={exportColumns}
+        reportFilters={[
+          ...(search.trim() ? [{ label: t("common.reportSearch"), value: search.trim() }] : []),
+          ...(tab !== "ALL" ? [{ label: t("common.reportView"), value: views.find((view) => view.id === tab)?.label || tab }] : []),
+          ...(recordStatus ? [{ label: t("customers.status"), value: statusLabel(recordStatus) }] : []),
+          ...(periodLabel ? [{ label: t("common.reportPeriod"), value: periodLabel }] : []),
+        ]}
+        dateFrom={dateFrom} dateTo={dateTo} onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }}
+        status={recordStatus} onStatusChange={(next) => { setRecordStatus(next); setPage(1); }}
+        statuses={[{ id: "", label: t("common.allStatuses") }, { id: "ACTIVE", label: statusLabel("ACTIVE") }, { id: "INACTIVE", label: statusLabel("INACTIVE") }]}
+        folded={{
+          applied, onReset: () => { setRecordStatus(""); setDateFrom(""); setDateTo(""); setPage(1); }, resultCount: collection.pagination.total, menu,
+          quick: <FilterChip active={recordStatus === "INACTIVE"} onSelect={() => { setRecordStatus(recordStatus === "INACTIVE" ? "" : "INACTIVE"); setPage(1); }}>{t("catalog.inactiveOnly")}</FilterChip>,
+        }} />} />
+    {message && !dialogMode && !edit ? <ProfessionalError message={message} /> : null}
+    <ErpDesign2RegisterSection id="catalog-items" hideHeading title={categoriesView ? t("catalog.categories") : unitsView ? t("catalog.unitsOfMeasure") : t("catalog.title")}>
+      {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading />
+        : categoriesView ? (shownCategories.length ? <BusinessList ariaLabel={t("catalog.categoriesAria")}>{shownCategories.map((category) => <BusinessListItem key={category.id} title={category.name} meta={category.code} description={category.description || undefined} />)}</BusinessList> : words ? noMatch : <EmptyState compact title={t("catalog.noCategoryTitle")} description={t("catalog.noCategoryHelp")} />)
+        : unitsView ? (shownUnits.length ? <BusinessList ariaLabel={t("catalog.unitsAria")}>{shownUnits.map((unit) => <BusinessListItem key={unit.id} title={`${unit.name}${unit.symbol ? ` (${unit.symbol})` : ""}`} meta={`${unit.code} · ${unitCategoryLabel(unit.category, locale)}`} description={t("catalog.precision", { count: unit.decimalScale, suffix: (locale === "en" ? unit.decimalScale === 1 : unit.decimalScale < 2) ? "" : "s" })} />)}</BusinessList> : words ? noMatch : <EmptyState compact title={t("catalog.noUnitTitle")} description={t("catalog.noUnitHelp")} />)
+        : collection.items.length ? <BusinessList ariaLabel={t("catalog.itemsAria")}>{collection.items.map((item) => <BusinessListItem key={item.id} title={item.name}
+          status={<RegisterStanding amount={item.indicativeSalePrice === null ? undefined : price(item)}>
+            {item.indicativeSalePrice === null ? <StatusBadge tone="warning">{t("catalog.priceMissing")}</StatusBadge> : null}
+            {item.status !== "ACTIVE" ? <StatusBadge>{statusLabel(item.status)}</StatusBadge> : null}
+          </RegisterStanding>}
+          meta={[professionalErpEnumLabel(locale, "itemType", item.itemType), item.category?.name, item.unitOfMeasure.name].filter(Boolean).join(" · ")}
+          description={[item.code, item.sku, item.trackInventory ? t("catalog.stockTracking") : ""].filter(Boolean).join(" · ")}
+          onOpen={() => setDetail(item)} openLabel={t("catalog.open", { name: item.name })} />)}</BusinessList>
+        : filtered || tab !== "ALL" ? noMatch : <EmptyState compact title={t("catalog.emptyTitle")} description={t("catalog.emptyHelp")} />}
+    </ErpDesign2RegisterSection>
+    {registerView ? null : <RegisterPager page={page} pageCount={collection.error ? 1 : collection.pagination.pageCount} onPage={setPage} />}
+    <p className="text-meta text-dtsc-muted">{`${locale === "en" ? definition.descriptionEn : definition.descriptionFr} ${t("catalog.scopeDescription")}`}</p>
+    <CommercialDesign2Connections locale={locale} items={[{ module: "INVENTORY_LOGISTICS", labelFr: "Stock et lots", labelEn: "Inventory and batches" }, { module: "SALES_QUOTES_ORDERS", labelFr: "Devis et commandes", labelEn: "Quotes and orders" }, { module: "TELCO_TOPUPS", labelFr: "Télécom", labelEn: "Telecom" }]} />
+    <ProfessionalHelp moduleCode="CATALOG" />
+
+    <CatalogImportControls open={importOpen} onClose={() => setImportOpen(false)} organizationId={organizationId} organizationName={organizationName} locale={locale} canWrite={canWrite} units={units} categories={categories} onImported={() => { setPage(1); setRefreshKey((value) => value + 1); }} />
     <CatalogItemDialog open={dialogMode === "ITEM"} title={t("catalog.newItemTitle")} description={t("catalog.newItemDescription")} formId="catalog-create-form" busy={busy} message={message} submitLabel={t("catalog.create")} cancelLabel={t("common.cancel")} onClose={() => setDialogMode(null)} onSubmit={createItem} t={t} hotfix={hotfix} locale={locale} itemTypeItems={itemTypeItems} categories={categories} units={units} currencies={currencies} taxChoices={taxChoices} />
     <CatalogItemDialog open={Boolean(edit)} title={edit ? t("catalog.editNamed", { name: edit.name }) : t("catalog.editItem")} formId="catalog-edit-form" busy={busy} message={message} submitLabel={t("catalog.saveChanges")} cancelLabel={t("common.cancel")} onClose={() => setEdit(null)} onSubmit={updateItem} t={t} hotfix={hotfix} locale={locale} itemTypeItems={itemTypeItems} categories={categories} units={units} currencies={currencies} taxChoices={taxChoices} item={edit} />
 
     <Dialog open={dialogMode === "CATEGORY"} onClose={() => { if (!busy) setDialogMode(null); }} title={t("catalog.newCategory")} className="max-w-2xl"><form onSubmit={createCategory} className="grid gap-4">{message ? <ProfessionalError message={message} /> : null}<Field label={t("catalog.name")} required><Input name="name" required /></Field><Field label={t("catalog.code")}><Input name="code" /></Field><Field label={t("catalog.parentCategory")}><NativeSelect name="parentCategoryId" items={categories.map((category) => ({ id: category.id, label: category.name }))} /></Field><Field label={t("catalog.description")}><textarea name="description" className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3" /></Field><Field label={t("catalog.order")}><Input name="sortOrder" type="number" defaultValue="0" /></Field><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setDialogMode(null)}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{busy ? t("common.saving") : t("catalog.create")}</Button></div></form></Dialog>
     <Dialog open={dialogMode === "UNIT"} onClose={() => { if (!busy) setDialogMode(null); }} title={t("catalog.newUnit")} className="max-w-2xl"><form onSubmit={createUnit} className="grid gap-4">{message ? <ProfessionalError message={message} /> : null}<Field label={t("catalog.code")} required><Input name="code" required /></Field><Field label={t("catalog.name")} required><Input name="name" required /></Field><Field label={t("catalog.symbol")}><Input name="symbol" /></Field><Field label={hotfix.selectUnitCategory} help={hotfix.unitCategoryHelp} required><NativeSelect name="unitCategoryChoice" value={unitCategoryChoice} onChange={setUnitCategoryChoice} required items={unitCategoryItems} /></Field>{unitCategoryChoice === "__NEW__" ? <Field label={hotfix.newUnitCategoryLabel} help={hotfix.newUnitCategoryHelp} required><Input name="unitCategoryCustom" required maxLength={50} /></Field> : null}<Field label={t("catalog.decimals")}><Input name="decimalScale" type="number" min="0" max="6" defaultValue="3" /></Field><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={() => setDialogMode(null)}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{busy ? t("common.saving") : t("catalog.create")}</Button></div></form></Dialog>
 
-    <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.name || t("catalog.detail")} className="h-[92dvh] max-w-4xl">{detail ? <div className="grid gap-5"><div className="flex flex-wrap gap-2"><StatusBadge>{detail.code}</StatusBadge><StatusBadge tone={detail.status === "ACTIVE" ? "success" : "neutral"}>{professionalErpEnumLabel(locale, "status", detail.status)}</StatusBadge><StatusBadge>{professionalErpEnumLabel(locale, "itemType", detail.itemType)}</StatusBadge></div><dl className="grid gap-3 sm:grid-cols-2"><DetailBlock title={t("catalog.salePriceDetail")} value={professionalErpMoney(detail.indicativeSalePrice, detail.currency, locale)} /><DetailBlock title={t("catalog.costDetail")} value={professionalErpMoney(detail.indicativeCost, detail.currency, locale)} /><DetailBlock title={t("catalog.tax")} value={detail.taxable ? `${t("catalog.taxableValue")}${detail.taxCode ? ` · ${detail.taxCode}` : ""}` : t("catalog.notTaxable")} /><DetailBlock title={t("catalog.availability")} value={detail.trackInventory ? t("catalog.stockActive") : t("catalog.noStock")} /></dl><ModuleSection title={t("catalog.priceHistory")} count={detail.prices.length}>{detail.prices.length ? <BusinessList ariaLabel={t("catalog.priceHistoryAria")}>{detail.prices.map((price) => <BusinessListItem key={price.id} title={professionalErpMoney(price.amount, price.currency, locale)} status={<StatusBadge tone={price.status === "ACTIVE" ? "success" : "neutral"}>{price.status === "ACTIVE" ? t("catalog.current") : t("catalog.history")}</StatusBadge>} meta={professionalErpEnumLabel(locale, "priceType", price.priceType)} description={`${t("catalog.effectiveFrom", { date: professionalErpDate(price.effectiveFrom, locale) })}${price.effectiveUntil ? ` · ${t("catalog.effectiveUntil", { date: professionalErpDate(price.effectiveUntil, locale) })}` : ""}`} />)}</BusinessList> : <EmptyState compact title={t("catalog.noHistory")} description={t("catalog.noHistoryHelp")} />}</ModuleSection>{detail.trackInventory ? <CatalogUnitConversionPanel key={`${organizationId}:${detail.id}`} organizationId={organizationId} catalogItemId={detail.id} locale={locale} /> : null}{canWrite ? <div className="flex justify-end border-t border-dtsc-border pt-3"><Button onClick={() => openEdit(detail)}><Pencil className="h-4 w-4" />{t("catalog.editItem")}</Button></div> : null}</div> : null}</Dialog>
+    <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.name || t("catalog.detail")} description={detail ? [professionalErpEnumLabel(locale, "itemType", detail.itemType), detail.code].join(" · ") : undefined} className="max-w-3xl"
+      footer={detail && canWrite ? <Button variant="outline" onClick={() => openEdit(detail)}><Pencil aria-hidden="true" />{t("catalog.editItem")}</Button> : undefined}>
+      {detail ? <div role="group" aria-label={t("catalog.detail")} tabIndex={0} className="grid min-w-0 gap-6 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+        <RegisterStanding amount={price(detail)}><StatusBadge tone={detail.status === "ACTIVE" ? "success" : "neutral"}>{statusLabel(detail.status)}</StatusBadge></RegisterStanding>
+        <RecordFacts facts={[
+          { label: t("catalog.costDetail"), value: professionalErpMoney(detail.indicativeCost, detail.currency, locale) },
+          { label: t("catalog.tax"), value: detail.taxable ? `${t("catalog.taxableValue")}${detail.taxCode ? ` · ${detail.taxCode}` : ""}` : t("catalog.notTaxable") },
+          { label: t("catalog.category"), value: detail.category?.name || t("catalog.noCategory") },
+          { label: t("catalog.unit"), value: detail.unitOfMeasure.name },
+          { label: t("catalog.sku"), value: detail.sku || t("common.notProvided") },
+          { label: t("catalog.availability"), value: detail.trackInventory ? t("catalog.stockActive") : t("catalog.noStock") },
+          ...(detail.description ? [{ label: t("catalog.description"), value: <span className="whitespace-pre-wrap">{detail.description}</span> }] : []),
+        ]} />
+        <section className="min-w-0"><h3 className="mb-2 text-heading text-dtsc-ink">{t("catalog.priceHistory")}</h3>{detail.prices.length ? <BusinessList ariaLabel={t("catalog.priceHistoryAria")}>{detail.prices.map((entry) => <BusinessListItem key={entry.id} title={professionalErpMoney(entry.amount, entry.currency, locale)} status={<StatusBadge tone={entry.status === "ACTIVE" ? "success" : "neutral"}>{entry.status === "ACTIVE" ? t("catalog.current") : t("catalog.history")}</StatusBadge>} meta={`${professionalErpEnumLabel(locale, "priceType", entry.priceType)} · ${t("catalog.effectiveFrom", { date: professionalErpDate(entry.effectiveFrom, locale) })}${entry.effectiveUntil ? ` · ${t("catalog.effectiveUntil", { date: professionalErpDate(entry.effectiveUntil, locale) })}` : ""}`} />)}</BusinessList> : <p className="text-meta text-dtsc-muted">{t("catalog.noHistoryHelp")}</p>}</section>
+        {detail.trackInventory ? <CatalogUnitConversionPanel key={`${organizationId}:${detail.id}`} organizationId={organizationId} catalogItemId={detail.id} locale={locale} /> : null}
+      </div> : null}
+    </Dialog>
   </ModuleWorkspace>;
 }
 
@@ -187,11 +263,9 @@ function CatalogItemDialog({ open, title, description, formId, busy, message, su
       </ProfessionalFormSection>
       <ProfessionalFormSection title={locale === "fr" ? "Nature du produit" : "Product properties"}>
         <Field label={t("catalog.trackInventory")}><label className="flex min-h-11 items-center gap-2"><input name="trackInventory" type="checkbox" defaultChecked={item?.trackInventory || false} />{t("catalog.trackInventory")}</label></Field>
-        <p className="col-span-full rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-sm text-dtsc-muted">{locale === "fr" ? "Les seuils, les réapprovisionnements, la traçabilité des lots, les dates de péremption et les quantités se gèrent dans Inventaire & Logistique. Un produit peut être déclaré stockable ici, mais aucun stock n'est créé depuis le catalogue." : "Manage reorder levels, batch traceability, expiry dates and quantities in Inventory & Logistics. Mark a product as stock-tracked here; catalog changes never create stock."}</p>
+        <p className="col-span-full text-meta text-dtsc-muted">{locale === "fr" ? "Les seuils, les réapprovisionnements, la traçabilité des lots, les dates de péremption et les quantités se gèrent dans Inventaire & Logistique. Un produit peut être déclaré stockable ici, mais aucun stock n'est créé depuis le catalogue." : "Manage reorder levels, batch traceability, expiry dates and quantities in Inventory & Logistics. Mark a product as stock-tracked here; catalog changes never create stock."}</p>
         {item ? <Field label={t("customers.status")}><NativeSelect name="status" defaultValue={item.status} items={[{ id: "ACTIVE", label: professionalErpEnumLabel(locale, "status", "ACTIVE") }, { id: "INACTIVE", label: professionalErpEnumLabel(locale, "status", "INACTIVE") }]} /></Field> : null}
       </ProfessionalFormSection>
     </form>
   </Dialog>;
 }
-
-function DetailBlock({ title, value }: { title: string; value: string }) { return <div className="border-y border-dtsc-border py-3"><dt className="text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">{title}</dt><dd className="mt-1 text-sm font-bold text-dtsc-ink">{value}</dd></div>; }
