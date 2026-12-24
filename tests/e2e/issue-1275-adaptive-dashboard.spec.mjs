@@ -1,7 +1,18 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { showAllIndicators } from "./support/dashboard.mjs";
+import { settled } from "./support/settled.mjs";
+
+async function audit(page, label, dialog = false) {
+  const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+  if (dialog) builder.include('[role="dialog"]');
+  await settled(page);
+  const { violations } = await builder.analyze();
+  expect(violations.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), label).toEqual([]);
+}
 
 test("authenticated retail dashboard fits desktop and mobile and persists a keyboard layout", async ({ page, request }, info) => {
   const baseURL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -62,11 +73,49 @@ test("authenticated retail dashboard fits desktop and mobile and persists a keyb
       await pos.screenshot({ path: info.outputPath(`1275-retail-pos-${width}.png`), animations: "disabled" });
     }
   }
+  // #1363: on a phone, what waits for an action comes first and the figures follow in the same visit.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const wholeRows = await page.locator("#dashboard-actions [data-link-row]").evaluateAll((rows) => {
+    const dock = document.querySelector("[data-mobile-bottom-nav]").getBoundingClientRect().top;
+    return rows.filter((row) => row.getBoundingClientRect().height && row.getBoundingClientRect().bottom <= dock).length;
+  });
+  expect(wholeRows, "whole actions on the first screen").toBeGreaterThanOrEqual(3);
+  await audit(page, "Dashboard on a phone");
+  // The refresh button of the header reaches the cards: they read their own data.
+  await pos.scrollIntoViewIfNeeded();
+  const reread = page.waitForRequest((sent) => new URL(sent.url()).searchParams.get("widget") === "pos");
+  await page.locator("[data-workspace-refresh-action] button").click();
+  await reread;
+  await expect(pos).toHaveAttribute("aria-busy", "false");
+  // Usual periods in one tap; any applied choice is visible and leaves the same way.
+  const week = page.waitForRequest((sent) => { const query = new URL(sent.url()).searchParams; return query.get("widget") === "pos" && query.get("period") === "week"; });
+  await page.getByRole("button", { name: "Cette semaine", exact: true }).click();
+  await week;
+  await page.locator("[data-dashboard-filters]").click();
+  const panel = page.getByRole("dialog", { name: "Filtrer les indicateurs", exact: true });
+  await audit(page, "Indicator filters", true);
+  await panel.getByRole("radio", { name: "Date précise", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await panel.getByRole("button", { name: "Appliquer", exact: true }).click();
+  await expect(panel.getByRole("alert")).toBeVisible();
+  await panel.getByRole("radio", { name: "Hier", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await panel.getByRole("checkbox", { name: "Comparer à la période précédente", exact: true }).check();
+  const compared = page.waitForRequest((sent) => { const query = new URL(sent.url()).searchParams; return query.get("widget") === "pos" && query.get("period") === "yesterday" && query.get("compare") === "1"; });
+  await panel.getByRole("button", { name: "Appliquer", exact: true }).click();
+  await compared;
+  await page.getByRole("button", { name: "Retirer le filtre : Comparaison", exact: true }).click();
+  await page.getByRole("button", { name: "Retirer le filtre : Hier", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Aujourd’hui", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 1440, height: 920 });
+
   await page.evaluate(() => localStorage.setItem("theme", "system"));
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(pos).toBeVisible();
+  await audit(page, "Dashboard in the dark theme");
   await page.screenshot({ path: info.outputPath("1275-retail-dark-1440.png"), animations: "disabled" });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
@@ -186,8 +235,12 @@ test("financial dashboard shows period totals from the reconciliation and close 
 
     await page.setViewportSize({ width: 390, height: 920 });
     await page.goto(`${baseURL}/dashboard`);
-    await page.getByRole("combobox", { name: /période|period/i }).selectOption("date");
-    await page.locator('input[type="date"]').fill("2026-08-03");
+    await page.locator("[data-dashboard-filters]").click();
+    const panel = page.getByRole("dialog", { name: /filtrer les indicateurs|filter indicators/i });
+    await panel.getByRole("radio", { name: /^(date précise|specific date|exact date)$/i }).check({ force: true });
+    await panel.locator('input[type="date"]').fill("2026-08-03");
+    await panel.getByRole("button", { name: /^(appliquer|apply)$/i }).click();
+    await showAllIndicators(page);
     const reconciliationCard = page.locator('[data-dashboard-widget="reconciliations"]');
     const closeCard = page.locator('[data-dashboard-widget="financialClose"]');
     await reconciliationCard.scrollIntoViewIfNeeded();

@@ -7,6 +7,9 @@ import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { cn } from "@/lib/utils";
 
+/** Sent on `window` when the person refreshes a module: views that read their own data listen to it. */
+export const MODULE_REFRESH_EVENT = "dtsc:module-refresh";
+
 const subscribeToHydration = () => () => {};
 
 export function ModuleRefreshButton({ compact = false, className }: { compact?: boolean; className?: string }) {
@@ -21,7 +24,7 @@ export function ModuleRefreshButton({ compact = false, className }: { compact?: 
   return (
     <button
       type="button"
-      onClick={() => startTransition(() => router.refresh())}
+      onClick={() => { window.dispatchEvent(new Event(MODULE_REFRESH_EVENT)); startTransition(() => router.refresh()); }}
       disabled={!hydrated || pending}
       aria-label={pending ? pendingLabel : label}
       title={pending ? pendingLabel : label}

@@ -1,3 +1,4 @@
+import { showAllIndicators } from "./support/dashboard.mjs";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
@@ -234,6 +235,7 @@ test.describe.serial("Issue #645 Gaming OWNER_E2E", () => {
     const card = page.locator('[data-dashboard-widget="gaming"]');
     await card.scrollIntoViewIfNeeded();
     await expect(card).toHaveAttribute("aria-busy", "false");
+    await showAllIndicators(page);
     await expect(page.locator('[data-dashboard-widget="pos"]')).toHaveCount(0);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 920 });

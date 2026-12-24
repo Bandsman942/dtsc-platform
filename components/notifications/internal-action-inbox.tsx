@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
-import { ActionRow } from "@/components/notifications/action-row";
+import { LinkRow } from "@/components/workspace/link-row";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
@@ -24,7 +24,7 @@ export async function InternalActionInbox({session,locale,timezone,search}:{sess
       <FilterRail label={copy.actionKinds} className="my-2">
         {(["task","request"] as const).map(kind=><FilterChip key={kind} href={href(kind)} active={work.kind===kind}>{copy[kind]} · {number.format(kind==="task"?work.taskCount:work.requestCount)}</FilterChip>)}
       </FilterRail>
-      {work.items.length?<div className="divide-y divide-dtsc-border border-y border-dtsc-border">{work.items.map(item=><ActionRow key={item.id} data-internal-action-kind={work.kind} href={item.href} title={item.title}
+      {work.items.length?<div className="divide-y divide-dtsc-border border-y border-dtsc-border">{work.items.map(item=><LinkRow key={item.id} data-internal-action-kind={work.kind} href={item.href} title={item.title}
         meta={<>{formatEnumLabelForLocale(item.status,locale)}{item.civilDate?" · "+(work.kind==="task"?copy.plannedDate:copy.due)+" : "+date.format(new Date(item.civilDate+"T00:00:00Z")):""}</>}
         badges={<>{item.overdue?<StatusBadge tone="danger">{copy.overdue}</StatusBadge>:null}
           {item.priority==="CRITICAL"?<StatusBadge tone="danger">{copy.priorityCritical}</StatusBadge>:item.priority==="HIGH"?<StatusBadge tone="warning">{copy.priorityHigh}</StatusBadge>:null}</>}/>)}</div>:empty}

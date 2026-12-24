@@ -109,6 +109,8 @@ const englishLabels: Record<string, string> = {
   GLOBAL_CLIENT: "Personal account",
   COMMUNITY: "Community",
   OWNER: "Owner",
+  ADMIN_ENTREPRISE: "Company administrator",
+  ADMIN_ENTERPRISE: "Company administrator",
   ORGANIZATION_ADMIN: "Organization administrator",
   MEMBER: "Member",
   GUEST: "Guest",

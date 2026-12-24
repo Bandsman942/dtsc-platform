@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
-import { ActionRow } from "@/components/notifications/action-row";
+import { LinkRow } from "@/components/workspace/link-row";
 import { InternalActionInbox } from "@/components/notifications/internal-action-inbox";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { enterpriseApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
@@ -66,7 +66,7 @@ export async function ActionInbox({session,locale,timezone,search}:{session:Sess
           {items.map(item=>{
             if(!isWorkKind(item.kind))return null;
             const due=item.dueAt?new Date(item.dueAt):null;
-            return <ActionRow key={item.href} data-action-kind={item.kind} href={item.href}
+            return <LinkRow key={item.href} data-action-kind={item.kind} href={item.href}
               title={item.title||(item.targetEntityType?enterpriseApprovalTargetLabel(item.targetEntityType,locale):copy[item.kind])}
               meta={<>{copy[item.kind]} · {due?copy.due+" : "+date.format(due):copy.noDeadline}</>}
               badges={<>{due&&due<now?<StatusBadge tone="danger">{copy.overdue}</StatusBadge>:due&&due.getTime()<=now.getTime()+86400000?<StatusBadge tone="warning">{copy.dueSoon}</StatusBadge>:null}
@@ -83,7 +83,7 @@ export async function ActionInbox({session,locale,timezone,search}:{session:Sess
       </section>}
       {invitationCount>0?<section aria-labelledby="notification-invitations" className="min-w-0">
         <h2 id="notification-invitations" className="mb-2 flex min-w-0 flex-wrap items-center gap-2 text-heading text-dtsc-ink">{copy.invitations}<StatusBadge>{number.format(invitationCount)}</StatusBadge></h2>
-        <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{invitations.map(invitation=><ActionRow key={invitation.id} data-action-kind="invitation"
+        <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{invitations.map(invitation=><LinkRow key={invitation.id} data-action-kind="invitation"
           href={"/enterprise-invitations?"+new URLSearchParams({organizationId:invitation.organizationId})} title={invitation.organization.name} meta={<>{copy.invitation} · {date.format(invitation.createdAt)}</>}/>)}</div>
         {invitationCount>invitations.length?<Link className="mt-2 inline-flex min-h-11 items-center rounded-control text-sm font-medium text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" href="/enterprise-invitations">{copy.more}</Link>:null}
       </section>:null}

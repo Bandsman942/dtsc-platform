@@ -139,16 +139,20 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, module de référence : Notifications.
+Livré par #1359 et #1363, modules de référence : Notifications et Tableau de bord.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
 - **Couleur** : un choix actif prend `dtsc-selected`. L'action principale et l'accent ne marquent jamais un onglet ni un filtre.
 - **Choisir des lignes** : les cases apparaissent après « Sélectionner », dans une barre collée sous l'en-tête. Échap ou « Terminer » en sort, et le focus revient au bouton.
-- **Ligne** : toute la surface ouvre l'élément, et le lien porte son nom. Les actions secondaires sont dans « … ». Une action destructive sur toute la liste est dans un menu, avec confirmation.
+- **Filtre sans adresse** : quand le choix ne change que la page, `FilterRail inPage` et `FilterChip onSelect`. Un filtre se place à côté de ce qu'il filtre, jamais en tête de page.
+- **Ligne** : `LinkRow`. Toute la surface ouvre l'élément, et le lien porte son nom. Les actions secondaires sont dans « … ». Une action destructive sur toute la liste est dans un menu, avec confirmation.
+- **Longue liste d'accueil** : montrer les cinq ou six premiers éléments, puis « Afficher tous… » avec le nombre.
+- **Valeur à surveiller** : `text-dtsc-danger` ou `text-dtsc-warning` dès qu'elle dépasse zéro, avec un libellé qui dit le problème. Un domaine métier n'a pas de couleur propre.
+- **Actualiser** : un seul bouton, celui de `ModuleHeader`. Une vue qui lit ses propres données écoute `MODULE_REFRESH_EVENT`.
 - **Indicateurs** : pas de bande d'indicateurs quand les puces donnent déjà les mêmes totaux.
 
-`scripts/qa-notifications-design-1359.mjs` contrôle ces règles dans Notifications. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs` et `scripts/qa-dashboard-design-1363.mjs` contrôlent ces règles dans les deux modules. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 
