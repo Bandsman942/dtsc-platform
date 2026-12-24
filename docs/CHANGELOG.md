@@ -1,3 +1,19 @@
+## 2026-12-24 — v1.58.0 candidate — Achats au nouveau design, renouvellement d’un contrat actif (#1373)
+
+- Correction : modifier un brouillon n’efface plus sa ligne budgétaire quand la personne ne peut pas lire les budgets. Même règle pour le fournisseur, l’acheteur, le département et la demande d’origine.
+- Correction : tous les fournisseurs actifs peuvent être choisis, au-delà des 50 premiers. Une liste qui ne se lit pas se dit dans le formulaire.
+- Correction : la fiche d’un fournisseur ne renvoie que les achats que la personne a le droit de voir.
+- Correction : « Actualiser » relit aussi Achats, Tâches, Demandes, Validations, Réunions, Documents, Budgets et Rapports.
+- Achats et Fournisseurs affichent leur liste à l’ouverture. « À valider », « En retard », « À recevoir » et « Brouillons » comptent ce que leur liste contient. La recherche trouve le nom du fournisseur.
+- La fiche d’un achat porte la prochaine étape, le retard, le motif d’un refus et un historique lisible. Celle d’un fournisseur montre ses derniers achats.
+- Notifications et liens des autres modules ouvrent l’achat, le fournisseur, le contrat, le prospect ou l’opportunité.
+- « Enregistrer la facture… » ouvre Finance avec le fournisseur et l’achat choisis, pour les personnes qui peuvent créer une facture.
+- Suspendre et archiver un fournisseur demandent une confirmation. Ces actions et « Activer » ne s’affichent que pour les personnes que le serveur accepte.
+- Le total s’affiche pendant la saisie, comme une estimation ; le serveur le recalcule à l’enregistrement.
+- Contrats : « Renouveler » est proposé sur un contrat actif, en premier quand sa fin approche ou est passée.
+- Tests : si la sélection de Notifications échoue de nouveau en CI, le journal dit ce que la page a reçu (#1372).
+- Les règles métier, les colonnes exportées et les données envoyées ne changent pas, sauf les choix désormais conservés. Aucune migration.
+
 ## 2026-12-24 — v1.57.0 candidate — Clients, Opportunités, Contrats et Catalogue au nouveau design (#1370)
 
 - Les quatre écrans affichent leur liste à l’ouverture : trois lignes entières sur téléphone, contre aucune avant.

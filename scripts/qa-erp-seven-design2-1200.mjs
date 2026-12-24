@@ -25,11 +25,14 @@ const models = [
 ];
 for (const [name, path, endpoint] of models) {
   // #1366: Stock shows its three scopes of totals in a dialog, instead of a band of indicators above the list.
-  const totals = name === "Inventory" ? ["InventoryQuantityTotalsDialog", "stock.extra", "folded={{", "lowStockCount"] : ["ErpDesign2Metric"];
+  // #1373: Suppliers counts its statuses in its quick filters, from the server.
+  const totals = name === "Inventory" ? ["InventoryQuantityTotalsDialog", "stock.extra", "folded={{", "lowStockCount"]
+    : name === "Suppliers" ? ["folded={{", "statusTotals", "knownTotal(collection", "FilterChip"] : ["ErpDesign2Metric"];
   check(name + " register", path, ...totals, "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", endpoint, "onDateChange", "onStatusChange");
 }
 check("Purchase lifecycle, premium filters and printable copy", "components/enterprise/core-v2/enterprise-purchases-workspace.tsx",
-  "ErpDesign2Metric", "ErpDesign2RegisterSection", "FinanceDateFilter", "FinanceExportControls", "openPrintablePurchase");
+  // #1373: the shared tools hold the dates and the exports, the quick filters hold the counts, a dialog holds the amounts.
+  "ErpDesign2RegisterTools", "onDateChange", "FinanceExportColumn", "folded={{", "statusTotals", "SalesAmountsDialog", "ErpDesign2RegisterSection", "openPrintablePurchase");
 // Keep print actions type-safe in both source locale dictionaries. The JSON keys form EnterpriseCoreKey.
 for (const lang of ["fr", "en"]) {
   const translations = JSON.parse(read(`locales/enterprise-procurement.${lang}.json`));

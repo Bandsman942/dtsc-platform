@@ -72,7 +72,7 @@ for (const [route, param, screen] of [["leads", "lead", "crm"], ["leads/onboardi
   assert.match(screens[screen], new RegExp(`param: "${param}"`), `${screen}: reads ?${param}=`);
 }
 for (const route of ["leads", "opportunities", "contracts"]) assert.match(block(read(`${API}${route}/route.ts`), "const searched:"), /organizationId,[\s\S]+\.\.\.\(id \? \{ id \} : \{\}\)/, `${route}: one record, of this company only`);
-assert.match(parts, /params\.delete\(param\); params\.delete\("section"\)/, "a closed record does not open again");
+assert.match(parts, /\[param, "section", "recordId", "entityType"\]\.forEach\(\(name\) => params\.delete\(name\)\)/, "a closed record does not open again");
 assert.match(parts, /window\.history\.replaceState\(null, ""/, "with the state of the router, useSearchParams never sees the new address");
 for (const name of ["crm", "contracts"]) assert.match(screens[name], /onMissing: \(\) => setMessage\(t\("common\.recordUnavailable"\)\)/, `${name}: a record that is gone is said`);
 

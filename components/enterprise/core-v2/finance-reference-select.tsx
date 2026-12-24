@@ -71,6 +71,7 @@ function endpointFor(
   search: string,
   moduleCode?: OperationalFinanceModuleCode,
   parentId?: string,
+  id?: string,
 ) {
   if (moduleCode === "FINANCE_BUDGETS" && ["financial-account", "expense-account", "employee"].includes(kind)) {
     const query = new URLSearchParams({ kind });
@@ -87,6 +88,7 @@ function endpointFor(
     const query = new URLSearchParams({ module: moduleCode, kind });
     if (search.trim()) query.set("search", search.trim());
     if (parentId?.trim()) query.set("parentId", parentId.trim());
+    if (id) query.set("id", id);
     return `/api/enterprise/${organizationId}/finance/reference-options?${query.toString()}`;
   }
 
@@ -137,7 +139,7 @@ function mapOptions(kind: ReferenceKind, items: unknown[], locale?: string | nul
   return [];
 }
 
-export function FinanceReferenceSelect({ organizationId, kind, name, label, locale, required = false, disabled = false, emptyLabel, emptyStateLabel, autoSelectSingle = false, moduleCode, parentId, onOptionChange }: {
+export function FinanceReferenceSelect({ organizationId, kind, name, label, locale, required = false, disabled = false, emptyLabel, emptyStateLabel, autoSelectSingle = false, moduleCode, parentId, initialId, onOptionChange }: {
   organizationId: string;
   kind: ReferenceKind;
   name: string;
@@ -150,6 +152,8 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
   autoSelectSingle?: boolean;
   moduleCode?: OperationalFinanceModuleCode;
   parentId?: string;
+  /** The record named by the link that opened the form: chosen for the person, who can still change it. Suppliers and purchases only. */
+  initialId?: string;
   onOptionChange?: (option: FinanceReferenceOption | null) => void;
 }) {
   const en = locale === "en";
@@ -159,6 +163,7 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const onOptionChangeRef = useRef(onOptionChange);
+  const touched = useRef(false);
 
   useEffect(() => {
     onOptionChangeRef.current = onOptionChange;
@@ -173,9 +178,16 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
 
   useEffect(() => {
     let cancelled = false;
+    const named = initialId && !touched.current && !search.trim() ? initialId : "";
     const timer = window.setTimeout(async () => {
       setLoading(true); setFailed(false);
       try {
+        if (named) {
+          const response = await fetch(endpointFor(organizationId, kind, "", moduleCode, parentId, named), { cache: "no-store" });
+          const body = await response.json().catch(() => null) as ApiBody | null;
+          const option = response.ok ? mapOptions(kind, body?.items || [], locale).find((item) => item.id === named) : undefined;
+          if (option && !cancelled && !touched.current) { setSelected(option); onOptionChangeRef.current?.(option); }
+        }
         const response = await fetch(endpointFor(organizationId, kind, search, moduleCode, parentId), { cache: "no-store" });
         const body = await response.json().catch(() => null) as ApiBody | null;
         if (!response.ok || !body) throw new Error("LOOKUP_FAILED");
@@ -192,13 +204,13 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
       } finally { if (!cancelled) setLoading(false); }
     }, 220);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [autoSelectSingle, kind, locale, moduleCode, organizationId, parentId, search]);
+  }, [autoSelectSingle, initialId, kind, locale, moduleCode, organizationId, parentId, search]);
 
   const options = useMemo(() => !selected || items.some((item) => item.id === selected.id) ? items : [selected, ...items], [items, selected]);
 
   return <div className="grid min-w-0 gap-2">
-    <Input value={search} onChange={(event) => setSearch(event.target.value)} disabled={disabled} aria-label={en ? `Search ${label}` : `Rechercher ${label}`} placeholder={en ? `Search ${label.toLowerCase()}…` : `Rechercher ${label.toLowerCase()}…`} />
-    <select name={name} aria-label={en ? `Select ${label}` : `Sélectionner ${label}`} aria-busy={loading} value={selected?.id || ""} required={required} disabled={disabled || loading} onChange={(event) => { const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm">
+    <Input value={search} onChange={(event) => { touched.current = true; setSearch(event.target.value); }} disabled={disabled} aria-label={en ? `Search ${label}` : `Rechercher ${label}`} placeholder={en ? `Search ${label.toLowerCase()}…` : `Rechercher ${label.toLowerCase()}…`} />
+    <select name={name} aria-label={en ? `Select ${label}` : `Sélectionner ${label}`} aria-busy={loading} value={selected?.id || ""} required={required} disabled={disabled || loading} onChange={(event) => { touched.current = true; const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm">
       <option value="">{loading ? (en ? "Loading…" : "Chargement…") : emptyLabel || (en ? "Select…" : "Sélectionner…")}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
