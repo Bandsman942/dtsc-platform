@@ -29,12 +29,14 @@ Chaîne : client/prospect → devis → acceptation/refus → commande → livra
 
 ## UX
 
-- KPI horizontaux sur mobile.
-- Recherche par référence, titre ou tiers.
-- Filtres de statut.
+- Deux vues avec leur adresse : Devis, et Commandes (`?tab=ORDERS`).
+- Une ligne : titre, montant et statut, client et référence. « Validité dépassée » et « En retard » en alerte.
+- Puces : Accepté, Envoyé, Brouillon ; À préparer, Partiellement livré. Les autres statuts et la période sont dans « Filtres ».
+- Recherche par référence, titre ou tiers. La recherche et les filtres ne concernent que la vue ouverte.
+- « … » : montants par statut et par devise, exports.
 - Formulaire long en dialogue plein écran mobile.
 - Détail des lignes et reliquats.
-- Actions contextuelles dépendantes du statut.
+- Actions selon le statut et le droit d’écriture. En lecture seule : ouvrir, imprimer, consulter les réservations.
 
 ## Sécurité
 
@@ -48,7 +50,7 @@ Toutes les opérations vérifient session, contexte, organisation, membership, a
 ## Design 2.0 — Registre commercial et documents premium (Issue #1195)
 
 ### Registre et export
-- En-tête compact, 5 KPI colorés, onglets devis/commandes, rail tactile de statuts pour tous les états du référentiel, recherche, pagination et filtres de dates par calendrier (aujourd'hui, semaine, mois, date précise ou intervalle).
+- Présentation remplacée par #1368 (voir UX). Restent valables : tous les statuts du référentiel, recherche, pagination et filtres de dates par calendrier (aujourd'hui, semaine, mois, date précise ou intervalle).
 - Les API canonisées `/quotes` et `/sales-orders` appliquent les filtres `search`, `status`, `dateFrom` et `dateTo` **avant la pagination**. La recherche inclut la référence, le titre et le nom/code du client via le référentiel de tiers de la même entreprise. En cas de résultat client trop large, le serveur demande de préciser la recherche au lieu d'omettre silencieusement des lignes.
 - CSV, Excel et PDF professionnels reprennent **toutes les lignes autorisées** correspondant aux filtres (pas uniquement la page affichée), dans la limite explicite de 1 000 lignes de l'export partagé. La date utilise le calendrier métier commun; les valeurs restent celles stockées dans l'ERP.
 

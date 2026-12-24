@@ -543,7 +543,7 @@ export function RetailErpLinks({ moduleCode, locale }: { moduleCode: RetailOpera
         ["/enterprise-modules/CRM_CUSTOMERS", retailText(locale, "customers")],
         ["/enterprise-modules/CATALOG", retailText(locale, "catalog")],
         ["/enterprise-modules/INVENTORY_LOGISTICS", retailText(locale, "inventory")],
-        ["/enterprise-modules/SALES_QUOTES_ORDERS", retailText(locale, "salesOrders")],
+        ["/enterprise-modules/SALES_QUOTES_ORDERS?tab=ORDERS", retailText(locale, "salesOrders")],
         ["/enterprise-modules/FINANCE_CASH", retailText(locale, "cash")],
         ["/enterprise-modules/REPORTS", retailText(locale, "reports")],
       ]

@@ -29,7 +29,7 @@ Iteration 2 exposes dedicated, tenant-aware routes for shared ERP domains. Every
 | Projects | `/api/enterprise/{organizationId}/projects` | `PROJECTS_SERVICES` |
 | Assets | `/api/enterprise/{organizationId}/assets` | `ASSETS_MAINTENANCE` |
 
-List routes use `page`, `pageSize`, and domain-specific filters. Responses return `items`, `pagination`, real `metrics`, and `canManage` when applicable.
+List routes use `page`, `pageSize`, and domain-specific filters. Responses return `items`, `pagination`, real `metrics`, `canManage` and `canWrite` when applicable. `canWrite` only tells the screen which actions to show: every write route checks the right again.
 
 ## Business transitions
 

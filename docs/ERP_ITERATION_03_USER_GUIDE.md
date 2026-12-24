@@ -20,13 +20,15 @@ Une relation active n’accorde que les accès explicitement résolus côté ser
 
 1. Vérifier que le client/prospect existe dans **Tiers, clients et prospects**.
 2. Vérifier que les produits/services existent dans le catalogue.
-3. Ouvrir **Devis, commandes et livraisons**.
+3. Ouvrir **Devis & commandes**.
 4. Cliquer **Nouveau devis**.
 5. Sélectionner le tiers, la devise et la validité.
 6. Ajouter les lignes du catalogue, quantités, prix, remises et taxes.
 7. Enregistrer le brouillon.
 8. Envoyer le devis, puis enregistrer son acceptation.
-9. Convertir le devis accepté en commande.
+9. Convertir le devis accepté en commande : la vue **Commandes** s’ouvre.
+
+Un devis envoyé dont la date est passée porte **Validité dépassée**. Son statut ne change pas tout seul : décidez avec le client.
 
 Les calculs définitifs sont réalisés côté serveur.
 
@@ -159,9 +161,9 @@ Chaque workspace comporte un bloc d’aide. En cas de problème persistant, cré
 
 ## Refonte Design 2.0 et copies commerciales imprimables (novembre 2026)
 
-Dans **Devis, commandes et livraisons**, utilisez les onglets **Devis** et **Commandes**, les filtres de statut, la recherche par référence/titre/client et le calendrier pour choisir une date ou une période. Les exports **Excel, CSV et PDF** reprennent les lignes filtrées et autorisées.
+Dans **Devis & commandes**, choisissez la vue **Devis** ou **Commandes**. Les puces filtrent les statuts fréquents ; **Filtres** donne tous les statuts et la période. La recherche porte sur la référence, le titre et le client. **…** ouvre les montants par statut et par devise, et les exports. Les exports **Excel, CSV et PDF** reprennent les lignes filtrées et autorisées.
 
-Pour chaque devis ou commande, quel que soit son statut, ouvrez le menu d'actions « … » puis **Aperçu A4 / Imprimer**, ou ouvrez la fiche et utilisez le même bouton. Le document s'ouvre dans un nouvel onglet ; choisissez **Imprimer** ou **Enregistrer en PDF**. Les copies de brouillons et documents refusés/annulés/expirés indiquent clairement leur statut. Une commande imprimée ne remplace jamais une facture ni un reçu.
+Pour chaque devis ou commande, quel que soit son statut, ouvrez le menu d'actions « … » puis **Aperçu A4 / Imprimer**, ou ouvrez la fiche et utilisez le même bouton. Une commande prévue et non livrée à temps porte **En retard**. Le document s'ouvre dans un nouvel onglet ; choisissez **Imprimer** ou **Enregistrer en PDF**. Les copies de brouillons et documents refusés/annulés/expirés indiquent clairement leur statut. Une commande imprimée ne remplace jamais une facture ni un reçu.
 
 Le circuit reste : client du référentiel CRM → devis chiffré → acceptation → conversion contrôlée en commande → préparation/livraison → facture client créée dans **Factures clients** avec la commande source sélectionnée → validation/émission → créance et encaissement Finance. Aucune vente comptable n'est déclenchée par une impression ou un devis envoyé.
 

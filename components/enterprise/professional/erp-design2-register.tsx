@@ -84,7 +84,11 @@ export function ErpDesign2RegisterTools({
   locale, title, organizationName, endpoint, columns, filters, reportFilters,
   status, statuses, onStatusChange,
   dateFrom, dateTo, onDateChange, dateDisabledReason, folded,
+  subtitleFr = "DTSC Platform · Registre ERP professionnel", subtitleEn = "DTSC Platform · Professional ERP register",
 }: {
+  /** The line under the title of an exported file. */
+  subtitleFr?: string;
+  subtitleEn?: string;
   /** The list first: quick filters in one line, the rest behind "Filtres" and "…". */
   folded?: { quick?: ReactNode; applied: AppliedFilter[]; filters?: ReactNode; onReset: () => void; resultCount?: number; menu?: ActionMenuItem[] };
   locale: "fr" | "en";
@@ -109,7 +113,7 @@ export function ErpDesign2RegisterTools({
   const dateFilter = onDateChange ? <FinanceDateFilter locale={locale} from={dateFrom || ""} to={dateTo || ""} onChange={onDateChange} disabledReason={dateDisabledReason} /> : null;
   const exportControls = <FinanceExportControls endpoint={endpoint} organizationName={organizationName} title={title}
     locale={locale} filters={filters} reportFilters={reportFilters} columns={columns}
-    subtitleFr="DTSC Platform · Registre ERP professionnel" subtitleEn="DTSC Platform · Professional ERP register" />;
+    subtitleFr={subtitleFr} subtitleEn={subtitleEn} />;
   if (folded) {
     const copy = getExperienceCopy(locale).listTools;
     return <div data-erp-design2-tools className="min-w-0 max-w-full">

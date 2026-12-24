@@ -1,3 +1,17 @@
+## 2026-12-24 — v1.56.0 candidate — Ventes au nouveau design et deux corrections de Stock (#1368)
+
+- Ouvrir Devis et commandes montre les devis : trois lignes entières à l’ouverture sur téléphone, contre aucune avant. Chaque ligne donne le client, le montant et le statut.
+- Deux vues avec leur adresse, Devis et Commandes. Un point signale ce qui attend dans l’autre vue.
+- « Validité dépassée » et « En retard » se voient dans la liste. La date de livraison prévue est enfin affichée.
+- Les cinq indicateurs deviennent des puces qui filtrent. Les montants par statut et par devise, et les exports, s’ouvrent depuis « … ».
+- Fiche : une seule action principale, une seule impression, les livraisons déjà enregistrées.
+- Correction : filtrer les devis ne fausse plus le total des commandes et n’envoie plus de requête refusée.
+- Correction : sans droit d’écriture, seules la lecture et l’impression sont proposées.
+- Correction : « Commandes clients », depuis le point de vente, ouvre les commandes.
+- Stock, correction : les exports des inventaires et des ajustements ont leurs propres colonnes, avec les unités. Les colonnes toujours à 0 disparaissent.
+- Stock, correction : les boutons de création sont masqués sans droit d’écriture. Un responsable de magasin garde les siens.
+- Les calculs, les données envoyées, les documents imprimés et les colonnes exportées de Ventes ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.55.0 candidate — Stock et onglets de l’ERP au nouveau design (#1366)
 
 - Ouvrir Stock montre le stock : trois articles entiers à l’ouverture sur téléphone, contre aucun avant. La quantité disponible est en évidence, et seules les lignes à surveiller portent un badge.

@@ -1,3 +1,16 @@
+## Ventes au nouveau design et corrections de Stock · #1368
+
+- [ ] Sur téléphone, ouvrir Devis et commandes : au moins trois devis entiers avec client, montant et statut.
+- [ ] Filtrer les devis envoyés, puis chercher un client : le total de Commandes ne bouge pas. Chaque vue garde son adresse après rechargement.
+- [ ] Un devis dont la validité est passée porte « Validité dépassée ». Une commande prévue hier et non livrée porte « En retard » ; une commande livrée, non.
+- [ ] Créer un devis avec une unité de vente, l’envoyer, l’accepter, le convertir : la commande s’ouvre dans sa vue. Livrer une partie, puis le reste.
+- [ ] Refuser et annuler demandent une confirmation. L’aperçu A4 s’ouvre depuis le menu et depuis la fiche.
+- [ ] « … » : montants par statut et par devise pour les trois portées ; exports Excel, CSV et PDF avec le nom des filtres.
+- [ ] Avec un compte en lecture seule : ouvrir, imprimer, consulter les réservations. Aucune création, aucun envoi, aucune livraison.
+- [ ] Stock, exports : un inventaire donne théorique, compté et écart avec l’unité ; un ajustement donne l’article, le sens, la quantité et le motif.
+- [ ] Stock, droits : aucun bouton de création en lecture seule ; un responsable limité à son magasin garde les siens.
+- [ ] Point de vente, « Commandes clients » ouvre les commandes. Sombre, anglais, 320 px et ordinateur.
+
 ## Stock et onglets de l’ERP au nouveau design · #1366
 
 - [ ] Sur téléphone, ouvrir Stock : au moins trois articles entiers avec leur quantité disponible.

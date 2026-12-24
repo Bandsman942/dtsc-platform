@@ -25,6 +25,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { notifyToast } from "@/lib/client-toast";
 import { InventoryQuantityTotalsDialog } from "@/components/enterprise/professional/inventory-quantity-totals-dialog";
+import { inventoryCountExportColumns, stockAdjustmentExportColumns, type InventoryExportNames } from "@/components/enterprise/professional/inventory-operation-export";
 import { InventoryStockGovernance } from "@/components/enterprise/professional/inventory-stock-governance";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
@@ -475,6 +476,13 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     ...(status && !quickStatuses.includes(status) ? [{ key: "status", label: statusLabel, onRemove: () => { setStatus(""); setPage(1); } }] : []),
     ...(dateFrom || dateTo ? [{ key: "period", label: periodLabel, onRemove: () => { setDateFrom(""); setDateTo(""); setPage(1); } }] : []),
   ];
+  const exportNames: InventoryExportNames = {
+    locale,
+    item: (id) => { const item = lookups.inventoryItems.find((candidate) => candidate.id === id); return item && { code: item.code, name: item.name, unit: item.unitOfMeasure?.symbol || "" }; },
+    warehouse: (id) => lookups.warehouses.find((candidate) => candidate.id === id)?.name || "",
+  };
+  // Any list that answered says whether the person may write here: one failed reading does not take the buttons away.
+  const canCreate = [stock, transfers, counts, adjustments].some((collection) => collection.canWrite);
   const creation = {
     transfer: { label: t("inventory.newTransfer"), open: () => setTransferOpen(true) },
     count: { label: t("inventory.newCount"), open: () => setCountOpen(true) },
@@ -486,8 +494,8 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
   return <ModuleWorkspace density="compact">
     <ModuleHeader compact
       title={t("inventory.title")}
-      primaryAction={mainAction ? <Button onClick={creation[mainAction].open} className="min-w-11"><MainActionIcon kind={mainAction} /><span className="max-[374px]:sr-only">{creation[mainAction].label}</span></Button> : <div ref={setMainActionSlot} />}
-      secondaryActions={<>{(["adjustment", "count", "transfer"] as const).filter((kind) => kind !== mainAction).map((kind) => <Button key={kind} variant="outline" onClick={creation[kind].open}><MainActionIcon kind={kind} />{creation[kind].label}</Button>)}</>}
+      primaryAction={mainAction ? !canCreate ? undefined : <Button onClick={creation[mainAction].open} className="min-w-11"><MainActionIcon kind={mainAction} /><span className="max-[374px]:sr-only">{creation[mainAction].label}</span></Button> : <div ref={setMainActionSlot} />}
+      secondaryActions={canCreate ? <>{(["adjustment", "count", "transfer"] as const).filter((kind) => kind !== mainAction).map((kind) => <Button key={kind} variant="outline" onClick={creation[kind].open}><MainActionIcon kind={kind} />{creation[kind].label}</Button>)}</> : undefined}
     />
     <ProfessionalTabs label={t("inventory.views")} value={tab} onChange={openTab} items={[
       { id: "STOCK", label: t("inventory.tabStock"), count: known(stock, stock.pagination.total) },
@@ -546,18 +554,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
               const item = line.inventoryItem?.catalogItem;
               return [item?.code, item?.name, transferLineQuantity(line, false)].filter(Boolean).join(" · ");
             }).join(" | ") },
-          ] : [
-            { key: "reference", labelFr: "Référence / Code", labelEn: "Reference / Code", get: (row) => String(row.reference || (row.catalogItem as { code?: string } | null)?.code || "") },
-            { key: "item", labelFr: "Article", labelEn: "Item", get: (row) => String((row.catalogItem as { name?: string } | null)?.name || (row.inventoryItem as { catalogItem?: { name?: string } } | null)?.catalogItem?.name || "") },
-            { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => professionalErpEnumLabel(locale, "inventoryStatus", String(row.status || "")) },
-            { key: "source", labelFr: "Entrepôt origine", labelEn: "Source warehouse", get: (row) => String((row.sourceWarehouse as { name?: string } | null)?.name || "") },
-            { key: "destination", labelFr: "Entrepôt destination", labelEn: "Destination warehouse", get: (row) => String((row.destinationWarehouse as { name?: string } | null)?.name || "") },
-            { key: "onHand", labelFr: "Stock physique", labelEn: "On-hand stock", get: (row) => Number(row.quantityOnHand || 0) },
-            { key: "reserved", labelFr: "Réservations", labelEn: "Reserved stock", get: (row) => Number(row.quantityReserved || 0) },
-            { key: "available", labelFr: "Disponible", labelEn: "Available stock", get: (row) => Number(row.quantityAvailable || 0) },
-            { key: "quantity", labelFr: "Quantité ajustée", labelEn: "Adjusted quantity", get: (row) => Number(row.quantity || 0) },
-            { key: "requested", labelFr: "Date de demande", labelEn: "Requested at", get: (row) => String(row.requestedAt || row.createdAt || "") },
-          ]} />}
+          ] : tab === "COUNTS" ? inventoryCountExportColumns(exportNames) : stockAdjustmentExportColumns(exportNames)} />}
       />
       <ErpDesign2RegisterSection id="inventory-operation-register" hideHeading title={sectionTitle}>
         <div id="inventory-items" className="scroll-mt-24">

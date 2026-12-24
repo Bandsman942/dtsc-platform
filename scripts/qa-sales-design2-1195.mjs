@@ -8,6 +8,7 @@ const orders = read("app/api/enterprise/[organizationId]/sales-orders/route.ts")
 const print = read("lib/enterprise/crm-sales/print-documents.ts");
 const quotePrint = read("app/api/enterprise/[organizationId]/quotes/[quoteId]/print/route.ts");
 const orderPrint = read("app/api/enterprise/[organizationId]/sales-orders/[salesOrderId]/print/route.ts");
+const registerUi = read("components/enterprise/professional/erp-design2-register.tsx");
 const exportUi = read("components/enterprise/professional/finance-design2-controls.tsx");
 const fr = JSON.parse(read("locales/professional-erp-sales.fr.json"));
 const en = JSON.parse(read("locales/professional-erp-sales.en.json"));
@@ -56,10 +57,15 @@ check("Server-side filtered orders by customer and validated dates", orders, [
   /financeBusinessDateRange/, /matchingParties/, /legalName/, /displayName/, /businessPartyId: \{ in: clientIds \}/,
   /createdAt: \{/, /dates.from/, /dates.to/, /SALES_SEARCH_TOO_BROAD/,
 ]);
-check("Design 2.0 register exposes all-status print, colored KPI, date and export controls", ui, [
-  /data-sales-register/, /lg:\[&>div\]:grid-cols-5/,
+// #1368: the five indicators are the quick filters of each view, and the statuses, the period and the exports come from the shared register tools.
+check("Register exposes all-status print, the five counts, every status, date and export controls", ui, [
+  /<ErpDesign2RegisterSection id="sales-register"/,
+  /metric: "accepted"[\s\S]*metric: "sent"[\s\S]*metric: "draft"[\s\S]*metric: "confirmed"[\s\S]*metric: "partial"/, /generalMetrics\?\.\[entry\.metric\]/,
   /printCommercial\("quote", quote.id\)/, /printCommercial\("order", order.id\)/,
-  /FinanceDateFilter/, /FinanceExportControls/, /statusRail/, /data-horizontal-rail/,
+  /<ErpDesign2RegisterTools/, /statuses=\{statusItems\}/, /onDateChange=/, /columns=\{exportColumns\}/, /folded=\{\{/,
+]);
+check("Shared register tools keep the calendar filter, the exports and the status choices", registerUi, [
+  /<FinanceDateFilter/, /<FinanceExportControls/, /<ChoiceChip/, /<FilterChip/,
 ]);
 check("Product vs service fulfillment and active order status", ui, [
   /fulfillmentType: String\(form.get\("fulfillmentType"\)/, /SERVICE_DELIVERY/, /name="fulfillmentType"/,
@@ -73,7 +79,7 @@ check("Shared premium exports preserve full filtered results, not just first pag
   /for \(let start = 2; start <= pages/, /downloadProfessionalCsv/, /downloadProfessionalXlsx/,
   /downloadProfessionalPdf/, /subtitleFr/, /subtitleEn/,
 ]);
-for (const key of ["sales.printPreview", "sales.printHelp", "sales.statusRail", "sales.connectedModules", "sales.financeHandoffHelp"]) {
+for (const key of ["sales.printPreview", "sales.printHelp", "sales.allStatuses", "sales.connectedModules", "sales.financeHandoffHelp"]) {
   assert.equal(typeof fr[key], "string", "Missing FR " + key);
   assert.equal(typeof en[key], "string", "Missing EN " + key);
 }

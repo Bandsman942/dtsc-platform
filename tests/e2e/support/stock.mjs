@@ -1,8 +1,8 @@
 import { expect } from "@playwright/test";
 
 const words = {
-  fr: { menu: "Exporter et autres actions", export: "Exporter…", exportTitle: "Exporter la liste", totals: "Totaux par unité", filters: "Filtres" },
-  en: { menu: "Export and other actions", export: "Export…", exportTitle: "Export the list", totals: "Totals by unit", filters: "Filters" },
+  fr: { menu: "Exporter et autres actions", export: "Exporter…", exportTitle: "Exporter la liste", totals: "Totaux par unité", amounts: "Montants par statut", filters: "Filtres" },
+  en: { menu: "Export and other actions", export: "Export…", exportTitle: "Export the list", totals: "Totals by unit", amounts: "Amounts by status", filters: "Filters" },
 };
 
 async function closeDialog(page, dialog) {
@@ -28,6 +28,13 @@ export async function withStockExport(page, locale, run) {
 
 export async function withStockTotals(page, locale, run) {
   const dialog = await openFromMenu(page, locale, "totals", "totals");
+  await run(dialog);
+  await closeDialog(page, dialog);
+}
+
+/** #1368: the amounts of the quotes and of the orders open in the same way. */
+export async function withSalesAmounts(page, locale, run) {
+  const dialog = await openFromMenu(page, locale, "amounts", "amounts");
   await run(dialog);
   await closeDialog(page, dialog);
 }
