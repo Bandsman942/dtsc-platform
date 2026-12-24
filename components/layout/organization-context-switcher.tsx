@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Building2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { getExperienceCopy } from "@/lib/experience-i18n";
+import { cn } from "@/lib/utils";
 
 type ContextOption = {
   id: string;
@@ -11,7 +12,7 @@ type ContextOption = {
   role?: string | null;
 };
 
-type ContextSwitcherVariant = "default" | "mobileRail";
+type ContextSwitcherVariant = "default" | "menu";
 
 function subscribeToHydration() {
   return () => undefined;
@@ -32,7 +33,7 @@ export function OrganizationContextSwitcher({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const value = currentOrganizationId || "";
-  const mobileRail = variant === "mobileRail";
+  const menu = variant === "menu";
 
   async function changeContext(nextOrganizationId: string) {
     setPending(true);
@@ -61,23 +62,17 @@ export function OrganizationContextSwitcher({
 
   return (
     <div
-      className={mobileRail
-        ? "w-[82vw] min-w-[18rem] max-w-[24rem] shrink-0 snap-start"
-        : "w-[82vw] min-w-[18rem] max-w-[24rem] shrink-0 snap-start lg:w-auto lg:min-w-0 lg:max-w-full lg:shrink"}
-      data-workspace-context-switcher={mobileRail ? "mobile-rail" : "responsive"}
+      className={menu ? "w-full min-w-0" : "w-56 min-w-0"}
+      data-workspace-context-switcher={menu ? "menu" : "header"}
     >
-      <label
-        className={mobileRail
-          ? "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-cyan-400/35 bg-dtsc-page/95 px-4 py-2.5 text-xs font-bold text-dtsc-muted shadow-[0_12px_32px_rgba(0,43,91,0.14)] backdrop-blur-xl"
-          : "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-2xl border border-cyan-400/35 bg-dtsc-page/95 px-4 py-2.5 text-xs font-bold text-dtsc-muted shadow-[0_12px_32px_rgba(0,43,91,0.14)] backdrop-blur-xl lg:border-dtsc-border lg:bg-dtsc-page/90 lg:px-3 lg:py-2"}
-      >
-        <Building2 className="h-4 w-4 shrink-0 text-cyan-500" />
+      <label className={cn("flex w-full min-w-0 items-center gap-2 rounded-control border border-input bg-dtsc-surface px-3 focus-within:ring-2 focus-within:ring-dtsc-focus", menu ? "min-h-12" : "min-h-11")}>
+        <Building2 className="h-4 w-4 shrink-0 text-dtsc-muted" aria-hidden="true" />
         <span className="sr-only">{copy.switchWorkspace}</span>
         <select
           value={value}
           disabled={!hydrated || pending}
           onChange={(event) => void changeContext(event.target.value)}
-          className="min-w-0 flex-1 truncate bg-transparent text-sm font-black text-dtsc-ink outline-none disabled:opacity-70 lg:text-xs"
+          className="min-w-0 flex-1 truncate bg-transparent text-body font-semibold text-dtsc-ink outline-none disabled:opacity-70"
           aria-label={copy.switchWorkspace}
           aria-describedby={error ? "organization-context-error" : undefined}
         >
@@ -89,7 +84,7 @@ export function OrganizationContextSwitcher({
           ))}
         </select>
       </label>
-      {error ? <p id="organization-context-error" role="alert" className="mt-1 max-w-[24rem] break-words px-2 text-[0.68rem] font-bold text-rose-700 dark:text-rose-300">{error}</p> : null}
+      {error ? <p id="organization-context-error" role="alert" className="mt-1 max-w-[24rem] break-words px-2 text-caption font-medium text-dtsc-danger">{error}</p> : null}
     </div>
   );
 }

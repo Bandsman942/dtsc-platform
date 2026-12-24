@@ -15,7 +15,6 @@ const crm = read("components/enterprise/professional/enterprise-customers-worksp
 const back = read("components/workspace/contextual-back-button.tsx");
 const header = read("components/workspace/module-workspace.tsx");
 const support = read("components/support/support-product-shell.tsx");
-const globalStyles = read("app/globals.css");
 const gaming = read("lib/enterprise/relationship-benefits/gaming-adapter.ts");
 const checkout = read("lib/enterprise/gaming/checkout-service.ts");
 const commands = read("lib/enterprise/gaming/checkout-commands.ts");
@@ -35,7 +34,7 @@ check(route.includes("take: 20") && route.includes("skip: (page - 1) * 20"), "Us
 check(route.includes("effectAmount") && route.includes("executedAt") && route.includes("status"), "Effective consumption stays distinguishable from approval");
 check(relationships.includes("role=\"tablist\"") && relationships.includes('tab === "HISTORY"'), "Shared relationship detail has summary, benefits, and history tabs");
 check(back.includes("safeInternalPath") && back.includes("returnTo") && !back.includes("localStorage"), "Back navigation rejects external redirects and avoids global persistence");
-check(header.includes("ContextualBackButton") && header.includes("data-workspace-back-action"), "Shared module headers expose a contextual back control");
+check(["components/dtsc/mobile-shell.tsx", "components/layout/app-shell.tsx"].every((path) => /<div data-app-header-back[^>]*><ContextualBackButton/.test(read(path))) && !header.includes("ContextualBackButton"), "Both application headers expose the contextual back control, and module headers never repeat it");
 check(fs.existsSync("lib/enterprise/identity-links/overview-copy.ts"), "Bilingual shared identity overview dictionary exists");
 check(gaming.includes("evaluateRelationshipBenefitSnapshot") && gaming.includes("pg_advisory_xact_lock"), "Gaming benefit guards quota and consent with the canonical evaluator under advisory lock");
 check(gaming.includes("automaticGamingEffectSupported") && benefitConfiguration.includes("automaticGamingEffectSupported"), "Gaming discount types are allowlisted in shared benefit configuration");
@@ -59,8 +58,8 @@ check(route.includes("resolveEnterpriseModuleCapabilities") && route.includes("a
 check(relationships.includes("usage.operationHref") && relationships.includes("Open business operation"), "Consumption history offers a permitted, openable operation link");
 check(read("components/enterprise/gaming/enterprise-gaming-checkout-workspace.tsx").includes("focusedCheckoutId"), "Gaming checkout details resolve direct deep links server-side");
 check(read("tests/e2e/issue-693-gaming-checkout-invoice.spec.mjs").includes('test("#884 exercises a real Gaming relationship discount'), "Gaming acceptance E2E covers real discounted invoice, cancel, quota and usage history");
-check(support.includes("authenticated ?") && support.includes("data-support-back-fallback") && support.includes("ContextualBackButton"), "Authenticated Support exposes a return button outside the AppShell");
-check(globalStyles.includes(".dtsc-support-main:has([data-workspace-module-header])"), "Support hides duplicate return controls in native module headers");
+check(support.includes("authenticated ?") && support.includes("data-app-header-back") && support.includes("ContextualBackButton"), "Authenticated Support exposes a return button outside the AppShell");
+check((support.match(/<ContextualBackButton/g) || []).length === 1 && support.indexOf("<ContextualBackButton") < support.indexOf("</header>"), "Support has a single return, in its header");
 check(read("tests/e2e/issue-693-gaming-checkout-invoice.spec.mjs").includes("test(\"#884 browser identity consent:"), "The Gaming CI suite actually executes #884 viewport and tenant-security browser checks");
 const failed = checks.filter((item) => !item.ok);
 console.log(`Hotfix #884 static contract: ${checks.length - failed.length}/${checks.length}`);

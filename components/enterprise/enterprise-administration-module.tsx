@@ -189,7 +189,7 @@ export function EnterpriseAdministrationModule(
     <ModuleWorkspace density="compact">
       <EnterpriseAdminSectionActivator section={initialSection} />
       <div className="flex justify-end"><ContextualUserGuide guide={getIteration06UserGuide("ENTERPRISE_ADMINISTRATION", locale)} compact /></div>
-      <div className="sticky top-0 z-30 rounded-xl border border-dtsc-border bg-dtsc-page/95 p-2 shadow-sm backdrop-blur-lg">
+      <div className="sticky top-[var(--dtsc-app-header-height,0px)] z-20 rounded-xl border border-dtsc-border bg-dtsc-page/95 p-2 shadow-sm backdrop-blur-lg">
       <label className="block text-xs font-bold text-dtsc-muted sm:hidden">
         {tx(locale, "Section administrative", "Administration section")}
         <select aria-label={tx(locale, "Choisir une section", "Choose a section")} value={initialSection && ADMIN_SECTIONS.some((item) => item.code === initialSection) ? initialSection : "overview"} onChange={(event) => router.push(`/enterprise-admin?section=${event.target.value}`)} className="mt-1 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-ink">

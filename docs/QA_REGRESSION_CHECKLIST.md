@@ -1,3 +1,18 @@
+## Navigation et retour dans l’en-tête · #1347
+
+Sur un iPhone réel, dans Safari puis dans l’application installée, en portrait puis en paysage :
+
+- [ ] Notifications, Relations, Abonnement, un module ERP, la Console et Support : retour visible hors encoche, en haut de page, en bas de page et clavier ouvert.
+- [ ] Geste de retour depuis le bord gauche, puis bouton Retour : même destination logique, position de défilement retrouvée.
+- [ ] Formulaire modifié puis Retour : l’avertissement s’affiche. « Rester » garde la saisie.
+- [ ] Menu du compte : changement d’entreprise, thème, actualisation, profil et déconnexion.
+- [ ] Heure et batterie lisibles au-dessus de l’en-tête, en clair et en sombre, dans l’application installée.
+- [ ] Chatbot et Collaborateurs : plein écran, gestes et clavier inchangés.
+
+Sur ordinateur et tablette :
+
+- [ ] Retour à gauche de l’en-tête, menu latéral ouvert puis réduit. Onglets de l’administration d’entreprise et de Santé visibles au défilement.
+
 ## Pages commerciales en anglais, suite · #1343
 
 - [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : Secteurs, Projets, À propos, Contact, BI et KPI, IA en entreprise et Data en Afrique en anglais puis en français, envoi du formulaire et avis des pages légales.

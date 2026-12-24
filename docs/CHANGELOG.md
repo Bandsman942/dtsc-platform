@@ -1,3 +1,11 @@
+## 2026-12-24 — v1.48.0 candidate — Navigation et retour dans l’en-tête (#1347)
+
+- Le bouton Retour est en haut à gauche, dans l’en-tête, sur téléphone et ordinateur. Il ne couvre plus le contenu, reste accessible au défilement et pendant la saisie, et évite l’encoche des iPhones.
+- En-tête mobile d’une seule rangée : retour, entreprise active, recherche, notifications et compte. Le menu du compte réunit le changement d’espace, le profil, l’actualisation, le thème et la déconnexion.
+- Barre du bas au bord de l’écran, avec des libellés plus grands. En paysage, plus rien ne passe sous l’encoche.
+- Console RH, SCO, COO, CEO, MPO et CTO : un seul bouton Retour. Administration d’entreprise, modules sectoriels et Santé : les onglets restent visibles sous l’en-tête.
+- Déconnexion sur téléphone : l’appareil cesse de recevoir les notifications du compte et les autres onglets se ferment aussi. [Règles](DTSC_FRONTEND_DESIGN_SYSTEM.md). Aucune migration.
+
 ## 2026-12-24 — v1.48.0 candidate — Toutes les pages commerciales en anglais (#1343)
 
 - Secteurs, Projets, À propos, Contact, BI et KPI, IA en entreprise et Data en Afrique suivent la langue choisie, titres et formulaire compris.

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { cn } from "@/lib/utils";
 
 const STACK_KEY = "dtsc:module-navigation:v2";
 const SCROLL_KEY = "dtsc:module-navigation-scroll:v2";
@@ -75,20 +76,17 @@ function saveScroll() {
   } catch { /* storage optional */ }
 }
 
-/** Local-tab, tenant-agnostic navigation contains safe routes only. Access is always revalidated server-side. */
-export function ContextualBackButton({ compact = false }: { compact?: boolean }) {
+/**
+ * Remembers the visited routes and their scroll position. Every shell mounts it once, root screens included:
+ * they show no return, but the next screen returns to them.
+ */
+export function ContextualNavigationHistory() {
   const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const routeQuery = searchParams.toString();
-  const english = useAppLocale() === "en";
-  const editedForms = useRef(new Set<HTMLFormElement>());
-  const [navigating, setNavigating] = useState(false);
+  const routeQuery = useSearchParams().toString();
 
   useEffect(() => {
     if (!pathname) return;
     recordRoute();
-    setNavigating(false);
     try {
       const current = safeInternalPath(window.location.pathname + window.location.search + window.location.hash);
       if (current && sessionStorage.getItem(RESTORE_KEY) === current) {
@@ -99,6 +97,36 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
       }
     } catch { /* browser security settings may disable storage */ }
   }, [pathname, routeQuery]);
+
+  useEffect(() => {
+    const rememberLink = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest("a[href]");
+      if (!link) return;
+      const target = link.getAttribute("href");
+      if (!target || !safeInternalPath(target)) return;
+      recordRoute();
+      saveScroll();
+    };
+    document.addEventListener("click", rememberLink, true);
+    return () => document.removeEventListener("click", rememberLink, true);
+  }, []);
+
+  return null;
+}
+
+/** Local-tab, tenant-agnostic navigation contains safe routes only. Access is always revalidated server-side. */
+export function ContextualBackButton({ compact = false }: { compact?: boolean }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const routeQuery = searchParams.toString();
+  const english = useAppLocale() === "en";
+  const editedForms = useRef(new Set<HTMLFormElement>());
+  const [navigating, setNavigating] = useState(false);
+
+  // The destination may keep this header mounted.
+  useEffect(() => setNavigating(false), [pathname, routeQuery]);
 
   useEffect(() => {
     const forms = editedForms.current;
@@ -116,26 +144,15 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
     const markSaved = (event: Event) => {
       if (event.target instanceof HTMLFormElement) editedForms.current.delete(event.target);
     };
-    const rememberLink = (event: MouseEvent) => {
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest("a[href]");
-      if (!link) return;
-      const target = link.getAttribute("href");
-      if (!target || !safeInternalPath(target)) return;
-      recordRoute();
-      saveScroll();
-    };
     document.addEventListener("input", track, true);
     document.addEventListener("change", track, true);
     document.addEventListener("reset", markSaved, true);
     document.addEventListener("dtsc:form-saved", markSaved, true);
-    document.addEventListener("click", rememberLink, true);
     return () => {
       document.removeEventListener("input", track, true);
       document.removeEventListener("change", track, true);
       document.removeEventListener("reset", markSaved, true);
       document.removeEventListener("dtsc:form-saved", markSaved, true);
-      document.removeEventListener("click", rememberLink, true);
       forms.clear();
     };
   }, []);
@@ -163,6 +180,7 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
     const stack = readStack();
     const previous = stack.length > 1 ? stack[stack.length - 2] : null;
     const fallback = pathname === "/enterprise-links" ? "/modules" :
+      pathname.startsWith("/announcements/") ? "/announcements" :
       pathname.startsWith("/billing") ? "/modules?group=ORGANIZATION_ERP" :
       pathname.startsWith("/admin") ? "/admin" :
       pathname.startsWith("/enterprise-") || pathname.startsWith("/enterprise-modules") ? "/enterprise-admin" :
@@ -181,12 +199,13 @@ export function ContextualBackButton({ compact = false }: { compact?: boolean })
   return (
     <button type="button" onClick={() => void goBack()} disabled={navigating}
       data-contextual-module-back
-      aria-label={english ? "Return to the previous page" : "Revenir à la page précédente"}
-      className={compact
-        ? "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-dtsc-border/60 bg-dtsc-surface/75 text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"
-        : "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm font-bold text-dtsc-blue transition hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"}
+      aria-label={english ? "Back to the previous page" : "Retour à la page précédente"}
+      className={cn(
+        "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50",
+        !compact && "px-3 text-body font-medium",
+      )}
     >
-      <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
       {!compact ? <span>{english ? "Back" : "Retour"}</span> : null}
     </button>
   );

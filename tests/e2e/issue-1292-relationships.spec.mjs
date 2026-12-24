@@ -5,6 +5,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
+import { expectHeaderBack } from "./support/header-back.mjs";
 
 const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
@@ -179,8 +180,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     const root=page.locator(".relationship-account-workspace");
     const header=root.locator("[data-workspace-module-header]");
     await expect(header.locator("[data-compact-header-actions]")).toBeVisible();
-    await expect(header.locator("[data-workspace-back-action] > button")).toBeVisible();
-    await expect(header.locator("[data-compact-header-actions] [data-contextual-module-back]")).toHaveCount(0);
+    await expectHeaderBack(page);
     await expect(root.locator("[data-relationship-metric]")).toHaveCount(4);
     const activeMetric=root.locator('[data-relationship-metric="ACTIVE"]');
     await activeMetric.focus();
@@ -211,8 +211,7 @@ test("Relations 2.0: exact account totals, literal search, stable pages and priv
     for(const width of [320,360,375,390,414,768,1024,1440]){
       await page.setViewportSize({width,height:844});
       await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
-      await expect.poll(()=>header.locator("[data-workspace-back-action]").evaluate(el=>getComputedStyle(el).position)).toBe("fixed");
-      await expect.poll(()=>header.locator("[data-workspace-back-action] button").evaluate(el=>{const rect=el.getBoundingClientRect();const dock=document.querySelector("[data-mobile-bottom-nav]");const top=dock&&getComputedStyle(dock).visibility!=="hidden"&&getComputedStyle(dock).display!=="none"?dock.getBoundingClientRect().top:innerHeight;return rect.width>=44&&rect.height>=44&&rect.left>=0&&rect.right<=innerWidth+2&&rect.bottom<=top-4;})).toBe(true);
+      await expectHeaderBack(page);
       await page.screenshot({path:testInfo.outputPath("relations-layout-"+width+".png"),fullPage:true});
     }
     // Audit the rendered account workspace in both themes and languages.

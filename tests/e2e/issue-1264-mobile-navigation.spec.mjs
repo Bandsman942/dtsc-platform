@@ -1,30 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { expectHeaderBack } from "./support/header-back.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const organizationId = process.env.E2E_ORGANIZATION_ID || "e2e-erp-professional-org";
 const email = process.env.E2E_ADMIN_EMAIL;
 const password = process.env.E2E_ADMIN_PASSWORD;
 let storageState;
-
-async function assertFloatingBack(page) {
-  const back = page.locator("[data-contextual-module-back]:visible");
-  await expect(back).toHaveCount(1);
-  await expect(page.locator("[data-compact-header-actions] [data-contextual-module-back]")).toHaveCount(0);
-  await expect.poll(() => back.evaluate(el => {
-    const wrapper = el.parentElement, rect = el.getBoundingClientRect();
-    const nav = document.querySelector("[data-mobile-bottom-nav]");
-    const sidebar = document.querySelector(".dtsc-desktop-sidebar");
-    const visible = node => node && getComputedStyle(node).visibility !== "hidden" && getComputedStyle(node).display !== "none" && node.getBoundingClientRect().height > 0;
-    const dockTop = visible(nav) ? nav.getBoundingClientRect().top : innerHeight;
-    const left = visible(sidebar) ? sidebar.getBoundingClientRect().right : 0;
-    return getComputedStyle(wrapper).position === "fixed" &&
-      rect.width >= 44 && rect.height >= 44 &&
-      rect.left >= left && rect.left <= left + 32 && rect.right <= innerWidth &&
-      rect.bottom <= dockTop - 4 && dockTop - rect.bottom < 80 &&
-      el.contains(document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2));
-  })).toBe(true);
-  return back;
-}
 
 async function assertWholeWords(launcher) {
   const failures = await launcher.locator("[data-module-launcher-label]").evaluateAll(labels =>
@@ -181,60 +162,159 @@ test.describe("#1264 module launcher and safe return", () => {
         const relationHeader = page.locator("[data-workspace-module-header]");
         await expect(relationHeader).toHaveCount(1);
         await expect(relationHeader.locator("[data-compact-header-actions]")).toBeVisible();
-        await expect(relationHeader.locator("[data-workspace-back-action] > button")).toBeVisible();
         // Preserve the header layout contract used by Relations 2.0 at <=420px.
         await expect(relationHeader.locator(":scope > div:first-child h1")).toBeVisible();
         if (width <= 414) {
           await expect.poll(()=>relationHeader.locator(":scope > div:first-child").evaluate(el=>getComputedStyle(el).flexWrap)).toBe("wrap");
         }
-        await assertFloatingBack(page);
+        await expectHeaderBack(page);
         await expect(page.getByRole("heading", { level: 1, name: "Relations avec les entreprises", exact: true })).toHaveCount(1);
         await expect(relationHeader.getByRole("link", { name: "Guide des Relations", exact: true })).toHaveAttribute("href", "/help/standard?guide=company-relationships");
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
         if (width === 390) await page.screenshot({ path: testInfo.outputPath("relationships-single-header.png"), fullPage: true });
         for (const route of ["/notifications", "/billing", "/announcements"]) {
           await page.goto(baseUrl + route, { waitUntil: "domcontentloaded" });
-          const back = await assertFloatingBack(page);
-          await expect(page.locator("[data-workspace-module-header] [data-workspace-back-action] > button")).toBeVisible();
-          if (width === 390 || width === 1440) await page.screenshot({path:testInfo.outputPath("floating-back-"+route.slice(1)+"-"+width+".png")});
+          await expectHeaderBack(page);
+          if (width === 390 || width === 1440) await page.screenshot({path:testInfo.outputPath("header-back-"+route.slice(1)+"-"+width+".png")});
           if (route === "/notifications" && width === 390) {
             const input = page.locator("form input[name=q]").first();
             await input.focus();
-            await expect(back).toBeHidden();
+            await expect(page.locator("html")).toHaveAttribute("data-dtsc-mobile-input", "active");
+            // Typing never takes the return away.
+            await expectHeaderBack(page);
             await input.blur();
-            await assertFloatingBack(page);
-            // A taller dock must move the floating return, not cover it.
-            // This synthetic geometry exercise complements the real viewports.
-            await page.evaluate(()=>window.scrollTo(0,0));
+            await expect(page.locator("html")).not.toHaveAttribute("data-dtsc-mobile-input", "active");
             const dock=page.locator("[data-mobile-bottom-nav]");
             await expect(dock).toBeVisible();
-            await assertFloatingBack(page);
-            const before=await back.boundingBox();
-            expect(before).not.toBeNull();
+            // A taller dock pushes the quick actions up and never reaches the return.
+            // This synthetic geometry exercise complements the real viewports.
+            const hub=page.locator("[data-floating-action-hub]");
+            await expect(hub).toHaveAttribute("data-floating-action-hub-visible","true");
+            const gap=async()=>{const [bar,actions]=await Promise.all([dock.boundingBox(),hub.boundingBox()]);return bar&&actions?bar.y-(actions.y+actions.height):-1;};
+            await expect.poll(gap).toBeGreaterThanOrEqual(4);
+            const before=await hub.boundingBox();
             const oldPadding=await dock.evaluate(el=>{const old=el.style.paddingTop;el.style.paddingTop="40px";return old;});
             try {
-              await assertFloatingBack(page);
-              await expect.poll(async()=> (await back.boundingBox()).y).toBeLessThan(before.y-16);
-              await page.screenshot({path:testInfo.outputPath("floating-back-tall-dock.png")});
+              await expect.poll(async()=> (await hub.boundingBox()).y).toBeLessThan(before.y-16);
+              await expect.poll(gap).toBeGreaterThanOrEqual(4);
+              await expectHeaderBack(page);
+              await page.screenshot({path:testInfo.outputPath("header-back-tall-dock.png")});
             } finally { await dock.evaluate((el,value)=>{el.style.paddingTop=value;},oldPadding); }
-            await assertFloatingBack(page);
+            // Nor does scrolling, which hides the dock only.
+            await page.evaluate(()=>{const room=document.createElement("div");room.id="qa-scroll-room";room.style.height="2000px";document.querySelector(".dtsc-private-main").append(room);window.scrollTo(0,900);});
+            await expect(page.locator("html")).toHaveAttribute("data-private-mobile-nav", "hidden");
+            await expect(dock).toBeHidden();
+            await expectHeaderBack(page);
+            await page.screenshot({path:testInfo.outputPath("header-back-scrolled.png")});
           }
         }
       } finally { await context.close(); }
     });
   }
 
-  test("floating return follows the requested internal destination", async ({ browser }) => {
+  test("the return follows the requested internal destination", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
     try {
       const page = await context.newPage();
       const destination="/modules?group=PILOTAGE";
       await page.goto(baseUrl+"/notifications?returnTo="+encodeURIComponent(destination));
-      const back=await assertFloatingBack(page);
+      const back=await expectHeaderBack(page);
       await back.focus();
       await expect(back).toBeFocused();
       await back.press("Enter");
       await expect(page).toHaveURL(baseUrl+destination);
+      // A root screen shows no return, but the next screen comes back to it.
+      await page.locator('[data-mobile-top-nav] a[href="/notifications"]').click();
+      await expect(page).toHaveURL(baseUrl+"/notifications");
+      await (await expectHeaderBack(page)).click();
+      await expect(page).toHaveURL(baseUrl+destination);
+    } finally { await context.close(); }
+  });
+
+  for (const { name, width, height, insets } of [
+    { name: "portrait", width: 393, height: 852, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
+    { name: "landscape", width: 852, height: 393, insets: { top: 0, right: 59, bottom: 21, left: 59 } },
+  ]) {
+    test(`#1347 the header and the page stay clear of the notch in ${name}`, async ({ browser, browserName }, testInfo) => {
+      const context = await browser.newContext({ viewport: { width, height }, storageState, hasTouch: true });
+      try {
+        const page = await context.newPage();
+        // Only Chromium can simulate a notch. WebKit runs the same path without one; the owner checks a real iPhone.
+        const notch = browserName === "chromium" ? insets : { top: 0, right: 0, bottom: 0, left: 0 };
+        if (browserName === "chromium") {
+          const session = await context.newCDPSession(page);
+          await session.send("Emulation.setSafeAreaInsetsOverride", { insets });
+        }
+        for (const route of ["/notifications", "/enterprise-links", "/support"]) {
+          await page.goto(baseUrl + route, { waitUntil: "domcontentloaded" });
+          await expectHeaderBack(page, notch);
+          const title = await page.getByRole("heading", { level: 1 }).first().boundingBox();
+          expect(title.x, route).toBeGreaterThanOrEqual(notch.left);
+          expect(title.x + title.width, route).toBeLessThanOrEqual(width - notch.right);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(2);
+          await page.screenshot({ path: testInfo.outputPath(`notch-${name}-${route.slice(1)}.png`) });
+        }
+        await page.goto(baseUrl + "/notifications", { waitUntil: "domcontentloaded" });
+        const labels = page.locator("[data-mobile-bottom-nav] a");
+        await expect(labels.first()).toBeVisible();
+        for (const box of await labels.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().toJSON()))) {
+          expect(box.left).toBeGreaterThanOrEqual(notch.left);
+          expect(box.right).toBeLessThanOrEqual(width - notch.right);
+          expect(box.bottom).toBeLessThanOrEqual(height - notch.bottom);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+      } finally { await context.close(); }
+    });
+  }
+
+  test("#1347 one header row, and an account menu which holds the session controls", async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, storageState, hasTouch: true });
+    try {
+      const page = await context.newPage();
+      // Root screens have no parent: the logo takes the place of the return.
+      for (const route of ["/modules?group=PILOTAGE", "/dashboard"]) {
+        await page.goto(baseUrl + route, { waitUntil: "domcontentloaded" });
+        await expect(page.locator("[data-contextual-module-back]:visible")).toHaveCount(0);
+        await expect(page.locator("[data-mobile-top-nav] img").first()).toBeVisible();
+      }
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`${baseUrl}/notifications`, { waitUntil: "domcontentloaded" });
+        const header = page.locator("[data-mobile-top-nav]");
+        expect((await header.boundingBox()).height).toBeLessThanOrEqual(64);
+        const targets = await header.locator("a, button").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+        for (const box of targets) {
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.right).toBeLessThanOrEqual(width);
+        }
+        const trigger = header.locator("[data-mobile-account-trigger]");
+        await expect(trigger).toBeEnabled();
+        const dialog = page.getByRole("dialog", { name: "Compte et espace", exact: true });
+        await expect(async () => {
+          if (!(await dialog.isVisible())) await trigger.press("Enter", { timeout: 2_000 });
+          await expect(dialog).toBeVisible({ timeout: 2_000 });
+        }).toPass({ timeout: 20_000 });
+        const menu = dialog.locator("[data-mobile-system-menu]");
+        const switcher = menu.locator("[data-workspace-context-switcher] select");
+        await expect(switcher).toHaveValue(organizationId);
+        // The former sideways rail promised 82 % of the screen: the menu keeps at least as much, entirely visible.
+        const room = await menu.locator("[data-workspace-context-switcher]").boundingBox();
+        expect(room.width).toBeGreaterThanOrEqual(width * 0.82);
+        expect(room.x).toBeGreaterThanOrEqual(0);
+        expect(room.x + room.width).toBeLessThanOrEqual(width);
+        for (const name of ["Tableau de bord", "Profil", "Actualiser", "Déconnexion"]) {
+          const row = menu.getByText(name, { exact: true }).last();
+          await expect(row).toBeVisible();
+        }
+        for (const height of await menu.locator("a, button").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height))) expect(height).toBeGreaterThanOrEqual(44);
+        await page.screenshot({ path: testInfo.outputPath(`account-menu-${width}.png`) });
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await expectHeaderBack(page);
+      }
     } finally { await context.close(); }
   });
 
@@ -280,7 +360,7 @@ test.describe("#1264 module launcher and safe return", () => {
       await back.click();
       await expect(section).toHaveCount(0);
       await expect(page.locator("#new-ticket")).toBeVisible();
-      await assertFloatingBack(page);
+      await expectHeaderBack(page);
     } finally { await context.close(); }
   });
 });

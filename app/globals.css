@@ -1296,17 +1296,11 @@
       will-change: opacity, transform;
     }
 
-    html[data-private-mobile-nav="hidden"] [data-mobile-top-nav] {
+    /* The header carries the return: only a full-screen conversation, which owns its return, may hide it. */
+    html[data-private-mobile-nav="hidden"][data-dtsc-conversation-immersive="active"] [data-mobile-top-nav] {
       opacity: 0;
       pointer-events: none;
-      transform: translateY(calc(-100% - 0.75rem)) !important;
-      filter: blur(3px);
-    }
-
-    html[data-private-mobile-nav="hidden"] [data-mobile-bottom-nav] {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(calc(100% + 1.25rem)) !important;
+      transform: translateY(-100%) !important;
       filter: blur(3px);
     }
   }
@@ -1327,12 +1321,6 @@
     }
   }
 }
-
-/* #884: one return action per screen. The shared module header owns its own. */
-.dtsc-private-main:has([data-workspace-module-header]) > [data-module-back-fallback] { display: none; }
-
-/* #884: Support renders its own shell; avoid duplicate visible back buttons in module pages. */
-.dtsc-support-main:has([data-workspace-module-header]) > [data-support-back-fallback] { display: none; }
 
 /* Public editorial pages: an open, readable surface instead of nested cards. */
 .dtsc-article-reader {

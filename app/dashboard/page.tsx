@@ -289,7 +289,7 @@ export default async function DashboardPage({ searchParams }: { searchParams?: P
   const fallback = <p role="status" className="py-3 text-sm text-dtsc-muted">{dashboard.loading}</p>;
 
   return (
-    <AppShell user={user} verifiedSession={session} precomputed={{
+    <AppShell user={user} hideContextualBack verifiedSession={session} precomputed={{
       enterpriseShell: context.client ? composition.shell : undefined,
       unreadNotifications: workspace.account.unreadNotificationCount,
       pendingEnterpriseInvitations: workspace.account.pendingInvitationCount,

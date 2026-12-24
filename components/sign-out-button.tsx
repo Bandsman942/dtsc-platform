@@ -2,13 +2,17 @@
 
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { getSignInUrl } from "@/lib/domains";
+import { translate } from "@/lib/i18n";
 import { getCurrentPushSubscription } from "@/lib/push/client";
 import { broadcastBrowserSessionLogout } from "@/lib/session-client";
 
-export function SignOutButton() {
+/** The only sign-out of the connected shell. With a class name, a labelled row for a menu. */
+export function SignOutButton({ className }: { className?: string }) {
   const router = useRouter();
+  const label = translate(useAppLocale(), "common.signOut");
 
   async function signOut() {
     const subscription = await getCurrentPushSubscription().catch(() => null);
@@ -35,12 +39,14 @@ export function SignOutButton() {
     <Button
       type="button"
       variant="ghost"
-      size="icon"
+      size={className ? "default" : "icon"}
       onClick={signOut}
-      className="text-slate-500 hover:bg-slate-100 hover:text-[#001736]"
-      aria-label="Déconnexion"
+      className={className || "text-dtsc-muted"}
+      aria-label={label}
+      title={label}
     >
-      <LogOut className="h-4 w-4" />
+      <LogOut className={className ? "size-5" : "size-4"} aria-hidden="true" />
+      {className ? label : null}
     </Button>
   );
 }

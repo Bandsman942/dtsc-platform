@@ -1,8 +1,5 @@
 import type { Prisma } from "@prisma/client";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { translate } from "@/lib/i18n";
 import { AnnouncementDeepLinkActivator } from "@/components/announcements/announcement-deep-link-activator";
 import { AnnouncementMediaEnhancer } from "@/components/announcements/announcement-media-enhancer";
@@ -113,7 +110,7 @@ export default async function AnnouncementDetailPage({ params, searchParams }: P
   return (
     <AppShell user={user}>
       <ModuleWorkspace density="compact" className="mx-auto max-w-4xl">
-        <ModuleHeader compact hideBack title={translate(user.locale, "announcements.pageTitle")} primaryAction={<Button asChild variant="ghost" size="icon" className="min-h-11 min-w-11"><Link href="/announcements" aria-label={translate(user.locale, "announcements.firstPage")}><ArrowLeft className="h-5 w-5" /></Link></Button>} />
+        <ModuleHeader compact title={translate(user.locale, "announcements.pageTitle")} />
         <ModuleContent density="compact">
           <ModuleSection presentation="inline" hideHeading className="border-0 bg-transparent p-0 sm:p-0" title={announcement.title}>
             <div data-announcement-media-root className="min-w-0">

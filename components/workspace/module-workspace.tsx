@@ -3,7 +3,6 @@
 import { ArrowLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
-import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
 import { ModuleRefreshButton } from "@/components/workspace/module-refresh-button";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
@@ -45,7 +44,6 @@ export function ModuleHeader({
   primaryAction,
   secondaryActions,
   className,
-  hideBack = false,
   compact = false,
 }: {
   eyebrow?: ReactNode;
@@ -55,7 +53,6 @@ export function ModuleHeader({
   primaryAction?: ReactNode;
   secondaryActions?: ReactNode;
   className?: string;
-  hideBack?: boolean;
   compact?: boolean;
 }) {
   const locale = useAppLocale();
@@ -149,7 +146,6 @@ export function ModuleHeader({
           {primaryAction ? <div data-workspace-primary-action className={cn("min-w-0", compact && "!w-auto")}>{primaryAction}</div> : null}
         </div>
       </div>
-      {!hideBack ? <div data-workspace-back-action className="min-w-0"><ContextualBackButton /></div> : null}
     </header>
   );
 }

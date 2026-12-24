@@ -98,11 +98,11 @@ ok(!settingsPanel.includes('label="Langue"'), "Settings language label must come
 
 const mobileShell = read("components/dtsc/mobile-shell.tsx");
 includesAll(mobileShell, [
-  "data-mobile-system-rail",
-  "data-horizontal-rail",
-  "variant=\"mobileRail\"",
+  "data-mobile-system-menu",
+  "variant=\"menu\"",
   'if (groupCode === "PILOTAGE") return 0',
 ], "mobile shell");
+ok(!mobileShell.includes("data-horizontal-rail"), "The mobile header is one row: nothing is hidden behind a horizontal scroll (#1347).");
 ok(!mobileShell.includes("QuickChip"), "Top mobile header must not duplicate primary module-group navigation.");
 ok(!mobileShell.includes("visibleGroups.map"), "Top mobile header must not enumerate primary module groups.");
 ok(!/MobileBottomNavigation\(\{[\s\S]*?unreadNotifications/.test(mobileShell), "Bottom navigation must not accept the global notification counter after deduplication.");

@@ -155,7 +155,6 @@ Décisions du propriétaire du 23 décembre 2026, suivies par [#1329](https://gi
 
 | Décision | Règle actuelle, valable jusqu'à la livraison |
 | --- | --- |
-| Retour dans l'en-tête, accessible sur iPhone | Retour flottant, D2-09 |
 | Accent choisi par chaque entreprise cliente | Accent DTSC unique livré. La couleur de l'entreprise s'applique aux repères, sans validation serveur ni adaptation au mode sombre |
 
 L'accent d'une entreprise ne remplace jamais l'action principale ni les couleurs d'état.
@@ -189,7 +188,7 @@ Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais.
 - Couleur attendue dans un navigateur : `designRgb("action", "dark")`, lue dans le CSS. Le contrôle de dérive compare ce CSS au tableau des couleurs.
 - Élément à trouver dans une page : un rôle, un libellé ou un attribut `data-*`, jamais une classe visuelle.
 - Audit d’accessibilité d’une page entière : appeler `settled(page)` de `tests/e2e/support/settled.mjs` d’abord. Un texte mesuré pendant son fondu a presque la couleur du fond.
-- Un changement de comportement, comme la place du bouton Retour, modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
+- Un changement de comportement modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
 
 ## Contrat normatif Design 2.0 (version 2.0)
 
@@ -252,11 +251,19 @@ Adopter les orientations éprouvées par Annonces 2.0 comme méthode de concepti
 - **Polish / audit** : revue visuelle rendue aux huit largeurs D2-02, zoom 200 %, FR/EN, deux thèmes, clavier/tactile, Axe, budgets de bundle, états réseau et données denses. Documenter les écarts, la preuve et le statut par contrôle (PASSED/FAILED/NOT_EXECUTED). Ne pas déclarer l'exécution d'une commande Impeccable lorsque le skill n'est pas installé; l'application manuelle de la méthode ne remplace pas l'audit rendu.
 - **Calendrier** : une grille/agenda centrale, en-tête compact de période, aujourd'hui/précédent/suivant, choix de vue, fuseau explicite ; couleurs d'événement sémantiques et libellés lisibles, pas de faux créneau ni de total exhaustif sur résultat borné. Toute projection ERP demeure en lecture depuis sa source autorisée ; aucune duplication d'événement ou droit implicite.
 
-### D2-09 — Retour flottant canonique (#1302, normatif)
+### D2-09 — Retour dans l’en-tête (#1347, normatif)
 
-Règle en vigueur jusqu’à la livraison du retour dans l’en-tête (#1329).
+Remplace le retour flottant de #1302.
 
-Sur tous les modules standards, y compris Notifications, Relations, Abonnement et Annonces, le retour de route unique est flottant en bas à gauche hors rail des actions du header, quelle que soit la densité. Sur desktop, il suit le bord gauche du contenu après la sidebar (déployée/repliée) ; sur mobile, il surplombe la barre de groupes selon sa hauteur mesurée, avec marge et safe areas. Le bouton reste opaque, nommé FR/EN, cible 44px minimum, focus visible ; réserve de scroll en bas. Les hubs racines qui n'ont pas de parent, les retours internes de fiches/assistants/modales et les parcours immersifs/POS explicitement propriétaires de leur navigation restent des exceptions ; masquer le retour de route pendant clavier mobile ou dialogue. Réutiliser ContextualBackButton et ses garanties historiques (sessionStorage local, returnTo sûr, restauration scroll, garde saisies), sans nouveau registre ni droit. Contrôler géométrie, hit-test, unicité et absence d'interception des modales aux huit largeurs et zoom 200%. Cette décision remplace le retour inline des headers compacts de v1.38.1.
+- **Place** : un seul retour de route, en haut à gauche de l’en-tête de l’application, de la Console et de Support. `AppShell` et `SupportProductShell` le rendent. Un module, un `ModuleHeader` ou une page n’en ajoute jamais.
+- **Accès** : cible de 44 × 44 px, hors encoche et zones de sécurité, en portrait et en paysage. L’en-tête reste à l’écran pendant le défilement et la saisie. Le retour s’affiche sans attendre une animation. Le geste de retour natif d’iOS reste libre.
+- **Forme** : flèche seule sur téléphone, flèche et « Retour » sur ordinateur, nom accessible en français et en anglais.
+- **Écrans racines** : Tableau de bord et `/modules` n’ont pas de parent. Ils montrent le logo, avec `hideContextualBack`.
+- **Exceptions** : Chatbot, Collaborateurs, Assistant IA entreprise et point de vente possèdent leur navigation. Une fiche, un assistant ou un dialogue garde son retour interne. Derrière une section plein écran, le retour de route est masqué.
+- **Comportement** : réutiliser `ContextualBackButton` et ses garanties : pile de navigation propre à l’onglet, `returnTo` interne et sûr, position de défilement, avertissement avant de perdre une saisie. Aucun nouveau registre ni droit.
+- **Contrôle** : `scripts/qa-mobile-header-1347.mjs` tient la liste des écrans sans retour et refuse une règle CSS qui le déplace ou le masque. `expectHeaderBack` (`tests/e2e/support/header-back.mjs`) mesure sa place, sa cible et son accès.
+
+Une barre collante dans une page se place sous l’en-tête : `top-[var(--dtsc-app-header-height,0px)]`, jamais `top-0`.
 
 ### Déclencheurs d’actions secondaires « … » (DTSC #1304)
 

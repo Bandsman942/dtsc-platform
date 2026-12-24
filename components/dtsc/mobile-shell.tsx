@@ -3,18 +3,20 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { Bell, Blocks, Gauge, LifeBuoy, LogOut, MessagesSquare, ShieldCheck } from "lucide-react";
-import type { ElementType } from "react";
+import { Bell, Blocks, CircleUserRound, Gauge, House, LifeBuoy, MessagesSquare, ShieldCheck } from "lucide-react";
+import { useState, type ElementType } from "react";
 import type { UserRole } from "@prisma/client";
 import { MobileAvatar } from "@/components/dtsc/ui-components";
 import { EnterpriseCommandTrigger } from "@/components/enterprise/enterprise-command-palette";
 import { useCollaborationPresenceLease } from "@/components/dtsc/use-collaboration-presence-lease";
 import { OrganizationContextSwitcher } from "@/components/layout/organization-context-switcher";
+import { SignOutButton } from "@/components/sign-out-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Dialog } from "@/components/ui/dialog";
+import { ContextualBackButton } from "@/components/workspace/contextual-back-button";
 import { ModuleRefreshButton } from "@/components/workspace/module-refresh-button";
 import { canAccessAdministration } from "@/lib/admin-access";
-import { getDashboardUrl, getSignInUrl } from "@/lib/domains";
+import { getDashboardUrl } from "@/lib/domains";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { translate } from "@/lib/i18n";
 import {
@@ -43,6 +45,9 @@ const ICON_BY_GROUP: Record<ModuleNavigationGroupCode, ElementType> = {
   DTSC_INTERNAL: ShieldCheck,
 };
 
+const HEADER_CONTROL = "flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
+const ACCOUNT_MENU_ROW = "flex h-auto min-h-12 w-full items-center justify-start gap-3 rounded-control border-0 bg-transparent px-3 text-body font-medium text-dtsc-ink shadow-none transition-colors hover:translate-y-0 hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&_svg]:size-5";
+
 function groupIsActive(pathname: string, selectedGroup: string | null, groupCode: ModuleNavigationGroupCode) {
   return (pathname === "/modules" && selectedGroup === groupCode) || moduleNavigationGroupOwnsPath(groupCode, pathname);
 }
@@ -54,6 +59,7 @@ export function MobilePwaHeader({
   organizationOptions = [],
   productBranding = "Espace SaaS",
   showEnterpriseCommand = false,
+  showBack = false,
 }: {
   user: MobileShellUser;
   unreadNotifications: number;
@@ -61,79 +67,75 @@ export function MobilePwaHeader({
   organizationOptions?: Array<{ id: string; label: string; role?: string | null }>;
   productBranding?: string;
   showEnterpriseCommand?: boolean;
+  /** A root screen has no parent: it shows the logo instead. */
+  showBack?: boolean;
 }) {
   const locale = user.locale || "fr";
   const copy = getExperienceCopy(locale).mobile;
+  const [menuOpen, setMenuOpen] = useState(false);
   useCollaborationPresenceLease();
 
-  async function signOut() {
-    const response = await fetch("/api/auth/sign-out", { method: "POST" });
-    const body = (await response.json().catch(() => null)) as { redirectTo?: string } | null;
-    window.location.href = body?.redirectTo || getSignInUrl();
-  }
+  const workspaceName = organizationOptions.find((organization) => organization.id === currentOrganizationId)?.label || copy.personalWorkspace;
 
   return (
-    <motion.header
-      data-mobile-top-nav
-      initial={{ opacity: 0, y: -14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, ease: "easeOut" }}
-      className="sticky top-0 z-40 border-b border-white/14 bg-dtsc-surface/78 px-4 py-3 shadow-[0_16px_50px_rgba(0,23,54,0.10)] backdrop-blur-2xl lg:hidden"
-    >
-      <div className="flex min-w-0 items-center justify-between gap-2 min-[380px]:gap-3">
-        <Link href={getDashboardUrl()} className="flex min-w-0 flex-1 items-center gap-2 min-[380px]:gap-3" aria-label={copy.homeAria}>
-          <span className="relative flex h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-white/20 bg-dtsc-navy shadow-[0_18px_45px_rgba(0,43,91,0.25)]">
-            <Image src="/dtsc-logo.png" alt="Logo DTSC" fill sizes="44px" className="object-cover" priority />
-            <span className="animate-dtsc-online-pulse absolute bottom-0.5 right-0.5 z-20 h-3.5 w-3.5 rounded-full border-2 border-dtsc-surface bg-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.9)]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block whitespace-nowrap text-base font-black tracking-tight text-dtsc-ink">DTSC</span>
-            <span className="hidden max-w-[9rem] truncate text-[0.62rem] font-black uppercase leading-4 tracking-[0.14em] text-cyan-800 min-[380px]:block dark:text-cyan-200">{productBranding}</span>
-          </span>
-        </Link>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <ModuleRefreshButton compact />
-          <ThemeToggle />
-          <Link
-            href="/notifications"
-            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.98]"
-            aria-label={translate(locale, "navigation.notifications")}
-          >
-            <Bell className="h-4 w-4" />
-            {unreadNotifications > 0 ? (
-              <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.62rem] font-black text-dtsc-on-accent">
-                {unreadNotifications > 99 ? "99+" : unreadNotifications}
-              </span>
-            ) : null}
+    <header data-mobile-top-nav className="sticky top-0 z-40 border-b border-dtsc-border bg-dtsc-surface lg:hidden">
+      <div className="flex min-h-14 min-w-0 items-center gap-1">
+        {showBack ? (
+          <div data-app-header-back className="shrink-0"><ContextualBackButton compact /></div>
+        ) : (
+          <Link href={getDashboardUrl()} className={HEADER_CONTROL} aria-label={copy.homeAria}>
+            <span className="relative block h-9 w-9 overflow-hidden rounded-control bg-dtsc-navy">
+              <Image src="/dtsc-logo.png" alt="" fill sizes="36px" className="object-cover" priority />
+            </span>
           </Link>
-          <MobileAvatar src={user.avatarUrl} name={user.name} online />
-        </div>
-      </div>
-
-      <div
-        data-mobile-system-rail
-        data-horizontal-rail
-        className="mt-3 flex min-w-0 snap-x items-start gap-2 overflow-x-auto pb-1 scrollbar-hide"
-      >
-        {showEnterpriseCommand ? <EnterpriseCommandTrigger locale={locale} variant="rail" /> : null}
-        {organizationOptions.length > 0 ? (
-          <OrganizationContextSwitcher
-            currentOrganizationId={currentOrganizationId || null}
-            organizations={organizationOptions}
-            variant="mobileRail"
-          />
-        ) : null}
+        )}
         <button
           type="button"
-          onClick={() => void signOut()}
-          className="flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-2xl border border-dtsc-border/70 bg-dtsc-page/72 px-3 py-2 text-xs font-black text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.98]"
+          data-mobile-workspace-name
+          onClick={() => setMenuOpen(true)}
+          aria-haspopup="dialog"
+          className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center rounded-control px-1.5 text-left transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
         >
-          <LogOut className="h-3.5 w-3.5" />
-          {translate(locale, "common.signOut")}
+          <span className="w-full truncate text-body font-semibold text-dtsc-ink">{workspaceName}</span>
+          <span className="w-full truncate text-caption text-dtsc-muted">{productBranding}</span>
+        </button>
+        {showEnterpriseCommand ? <EnterpriseCommandTrigger locale={locale} variant="icon" /> : null}
+        <Link href="/notifications" className={cn(HEADER_CONTROL, "relative")} aria-label={translate(locale, "navigation.notifications")}>
+          <Bell className="h-5 w-5" aria-hidden="true" />
+          {unreadNotifications > 0 ? (
+            <span className="absolute right-0 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">
+              {unreadNotifications > 99 ? "99+" : unreadNotifications}
+            </span>
+          ) : null}
+        </Link>
+        <button type="button" data-mobile-account-trigger onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-label={copy.openAccountMenu} className={HEADER_CONTROL}>
+          <MobileAvatar src={user.avatarUrl} name={user.name} className="h-9 w-9 rounded-full border-0 bg-dtsc-soft bg-none text-meta font-semibold text-dtsc-ink shadow-none" />
         </button>
       </div>
-    </motion.header>
+
+      <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title={copy.accountMenu} description={`${user.name} · ${user.email}`} className="sm:max-w-md">
+        <div data-mobile-system-menu className="grid min-w-0 gap-1">
+          {organizationOptions.length > 0 ? (
+            <div className="mb-2">
+              <OrganizationContextSwitcher
+                currentOrganizationId={currentOrganizationId || null}
+                organizations={organizationOptions}
+                variant="menu"
+              />
+            </div>
+          ) : null}
+          <Link href={getDashboardUrl()} onClick={() => setMenuOpen(false)} className={ACCOUNT_MENU_ROW}>
+            <House className="h-5 w-5 shrink-0" aria-hidden="true" />{translate(locale, "navigation.dashboard")}
+          </Link>
+          <Link href="/profile" onClick={() => setMenuOpen(false)} className={ACCOUNT_MENU_ROW}>
+            <CircleUserRound className="h-5 w-5 shrink-0" aria-hidden="true" />{translate(locale, "navigation.profile")}
+          </Link>
+          <ModuleRefreshButton className={ACCOUNT_MENU_ROW} />
+          <ThemeToggle className={ACCOUNT_MENU_ROW} />
+          <SignOutButton className={ACCOUNT_MENU_ROW} />
+        </div>
+      </Dialog>
+    </header>
   );
 }
 
@@ -177,11 +179,10 @@ export function MobileBottomNavigation({
   return (
     <nav
       data-mobile-bottom-nav
-      className="fixed inset-x-3 bottom-3 z-40 rounded-[1.75rem] border border-dtsc-border bg-dtsc-surface px-2 py-2 shadow-[0_24px_90px_rgba(0,23,54,0.28)] lg:hidden"
-      style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-dtsc-border bg-dtsc-surface lg:hidden"
       aria-label={copy.navigation}
     >
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${groups.length}, minmax(0, 1fr))` }}>
         {groups.map((group) => {
           const active = groupIsActive(pathname, selectedGroup, group.code);
           const Icon = ICON_BY_GROUP[group.code];
@@ -195,21 +196,20 @@ export function MobileBottomNavigation({
               href={getModuleNavigationGroupHref(group.code)}
               title={title}
               className={cn(
-                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[0.61rem] font-black transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus active:scale-[0.97]",
-                active ? "bg-cyan-400/14 text-cyan-800 dark:text-cyan-200" : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-blue",
+                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-control py-1.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus",
+                active ? "font-semibold text-dtsc-blue" : "font-medium text-dtsc-muted hover:text-dtsc-ink",
               )}
               aria-current={active ? "page" : undefined}
             >
-              {active ? <motion.span layoutId="mobile-nav-active" className="absolute inset-0 rounded-2xl border border-cyan-300/40" transition={{ type: "spring", stiffness: 460, damping: 34 }} /> : null}
-              <span className="relative z-10">
-                <Icon className="h-5 w-5" />
+              <span className={cn("relative flex h-7 w-14 items-center justify-center rounded-full", active && "bg-dtsc-selected")}>
+                <Icon className="h-5 w-5" aria-hidden="true" />
                 {badge > 0 ? (
-                  <span className="absolute -right-2 -top-2 flex min-w-4 items-center justify-center rounded-full bg-cyan-400 px-1 text-[0.54rem] font-black text-dtsc-on-accent">
+                  <span className="absolute -top-1 left-8 flex h-5 min-w-5 items-center justify-center rounded-full bg-dtsc-accent px-1 text-caption font-semibold text-dtsc-accent-text">
                     {badge > 99 ? "99+" : badge}
                   </span>
                 ) : null}
               </span>
-              <span className="relative z-10 max-w-full truncate">{getModuleNavigationGroupLabel(group, locale, true)}</span>
+              <span className="max-w-full truncate">{getModuleNavigationGroupLabel(group, locale, true)}</span>
             </Link>
           );
         })}

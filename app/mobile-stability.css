@@ -309,8 +309,74 @@
   }
 }
 
+/* #1347 — the header carries the route return, so it stays on screen and out of the notch. Everything that
+ * sticks, scrolls to an anchor or receives focus starts below it. */
+html:has([data-mobile-top-nav]) {
+  --dtsc-app-header-height: calc(3.5rem + 1px + env(safe-area-inset-top, 0px));
+  scroll-padding-top: calc(var(--dtsc-app-header-height) + 0.75rem);
+}
+
+html:has([data-support-header]) {
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top, 0px));
+}
+
+[data-mobile-top-nav],
+[data-app-desktop-header],
+[data-support-header] {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 [data-mobile-top-nav] {
-  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-right: max(0.25rem, env(safe-area-inset-right, 0px));
+  padding-left: max(0.25rem, env(safe-area-inset-left, 0px));
+}
+
+[data-mobile-bottom-nav] {
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* A surface that covers the header sticks to its own top. */
+[data-workspace-section-open="true"],
+[role="dialog"] {
+  --dtsc-app-header-height: 0px;
+}
+
+/* Behind a full-screen section, only the return of that section stays reachable. */
+html:has([data-workspace-section-open="true"]) [data-app-header-back] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dtsc-private-main,
+.dtsc-support-main,
+[data-support-header] > div {
+  padding-right: max(var(--dtsc-page-gutter), env(safe-area-inset-right, 0px));
+  padding-left: max(var(--dtsc-page-gutter), env(safe-area-inset-left, 0px));
+}
+
+/* The arrow lines up with the page while its 44 px target starts earlier, never inside the notch. */
+[data-support-header]:has([data-app-header-back]) > div {
+  padding-left: max(calc(var(--dtsc-page-gutter) - 0.75rem), env(safe-area-inset-left, 0px));
+}
+
+html {
+  --dtsc-page-gutter: 1rem;
+}
+
+@media (min-width: 640px) {
+  html {
+    --dtsc-page-gutter: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  html {
+    --dtsc-page-gutter: 2rem;
+  }
+
+  html:has([data-mobile-top-nav]) {
+    --dtsc-app-header-height: calc(4rem + 1px + env(safe-area-inset-top, 0px));
+  }
 }
 
 @media (max-width: 767px) {
@@ -412,7 +478,8 @@
   /* Keep the global quick-action trigger above the private navigation dock.
    * The clearance includes the navigation dock, its edge margin and the safe area. */
   html:has([data-mobile-bottom-nav]) [data-floating-action-hub] {
-    bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    bottom: max(calc(4.5rem + env(safe-area-inset-bottom, 0px)), calc(var(--dtsc-mobile-nav-height, 0px) + 0.75rem));
+    right: max(1rem, env(safe-area-inset-right, 0px));
   }
 
   html[data-private-mobile-nav="hidden"] [data-mobile-bottom-nav],
@@ -432,51 +499,22 @@
   touch-action: pan-x pan-y !important;
 }
 
-/* #1302 — single canonical route return, independent of header density.
- * Use the actual mobile dock height (observed by the existing chrome controller).
- * The fixed control lives outside the header action rail. Local modal/immersive
- * returns remain separate, with the route return hidden behind them. */
-html {
-  --dtsc-floating-back-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-}
-
-:is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]):has(> [data-contextual-module-back]) {
-  position: fixed;
-  left: calc(var(--dtsc-desktop-sidebar-width, 0px) + max(0.75rem, env(safe-area-inset-left, 0px)));
-  bottom: var(--dtsc-floating-back-bottom);
-  z-index: 45;
-  margin: 0;
-}
-
-:is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]) > [data-contextual-module-back] {
-  min-height: 44px;
-  min-width: 44px;
-  background: var(--dtsc-surface);
-  box-shadow: 0 4px 16px rgba(0, 23, 54, 0.18);
-}
-
-html:has([data-workspace-section-open="true"], [role="dialog"][aria-modal="true"]:not([hidden])) :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback]) {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.dtsc-support-main:has([data-contextual-module-back]),
-.dtsc-private-main:has([data-contextual-module-back]) {
+/* Room for the quick actions at the end of a page. */
+.dtsc-private-main {
   padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 1023px) {
-  html:has([data-mobile-bottom-nav]):not([data-private-mobile-nav="hidden"]) {
-    /* Dock is bottom-3, so 1.25rem provides its offset and an 8px gap. */
-    --dtsc-floating-back-bottom: max(calc(var(--dtsc-mobile-nav-height, 6rem) + 1.25rem), calc(1.25rem + env(safe-area-inset-bottom, 0px)));
+  html:has([data-mobile-bottom-nav]) {
+    scroll-padding-bottom: calc(var(--dtsc-mobile-nav-height, 3.5rem) + 1rem);
   }
 
-  html[data-dtsc-mobile-input="active"] :is([data-workspace-back-action], [data-module-back-fallback], [data-support-back-fallback], [data-workspace-section-return-dock]) {
+  html[data-dtsc-mobile-input="active"] [data-workspace-section-return-dock] {
     visibility: hidden;
     pointer-events: none;
   }
 
-  .dtsc-private-main:has([data-contextual-module-back]) {
+  .dtsc-private-main {
     /* The dock is measured after hydration. A clearance that shrank then moved the end of the page
        under the finger, and the tap was lost: it can only grow from its first value. */
     padding-bottom: max(calc(9rem + env(safe-area-inset-bottom, 0px)), calc(max(var(--dtsc-mobile-nav-height, 6rem), 6rem) + 5rem));
@@ -539,23 +577,7 @@ html:has([data-workspace-section-open="true"], [role="dialog"][aria-modal="true"
   }
 }
 
-/* Company has a compact header. Keep space for the shared back dock and focused controls. */
+/* Company has a compact header. */
 .dtsc-private-main:has(.company-workspace) {
   padding-top: .5rem;
-}
-.company-workspace :is(a, button, input, select, textarea) {
-  scroll-margin-block: 5rem calc(var(--dtsc-floating-back-bottom, 1rem) + 4rem);
-}
-@media (max-width: 479px) {
-  .company-workspace [data-workspace-back-action] > [data-contextual-module-back] {
-    width: 2.75rem;
-    padding-inline: 0;
-    justify-content: center;
-  }
-  .company-workspace [data-contextual-module-back] > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-  }
 }
