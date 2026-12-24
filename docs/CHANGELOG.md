@@ -1,4 +1,4 @@
-## 2026-12-24 — v1.48.0 candidate — Navigation et retour dans l’en-tête (#1347)
+## 2026-12-24 — v1.49.0 candidate — Navigation et retour dans l’en-tête (#1347)
 
 - Le bouton Retour est en haut à gauche, dans l’en-tête, sur téléphone et ordinateur. Il ne couvre plus le contenu, reste accessible au défilement et pendant la saisie, et évite l’encoche des iPhones.
 - En-tête mobile d’une seule rangée : retour, entreprise active, recherche, notifications et compte. Le menu du compte réunit le changement d’espace, le profil, l’actualisation, le thème et la déconnexion.
