@@ -394,7 +394,7 @@ export function EnterpriseCrmWorkspace({ organizationId, organizationName, defin
       footer={detailLead && leadActions(detailLead).length ? <RecordFooter label={t("crm.leadActions")} actions={leadActions(detailLead)} next={detailLead.status === "QUALIFIED" ? "convert" : NEXT_LEAD[detailLead.status]?.[0]} busy={busy} onClose={closeLead} /> : undefined}>
       {detailLead ? <div className="grid min-w-0 gap-5">
         {message ? <ProfessionalError message={message} /> : null}
-        <RegisterStanding amount={detailLead.expectedValue === null ? undefined : professionalErpMoney(detailLead.expectedValue, detailLead.currency, locale)}><StatusBadge tone={statusTone(detailLead.status)}>{leadLabel(detailLead.status)}</StatusBadge></RegisterStanding>
+        <RegisterStanding inRecord amount={detailLead.expectedValue === null ? undefined : professionalErpMoney(detailLead.expectedValue, detailLead.currency, locale)}><StatusBadge tone={statusTone(detailLead.status)}>{leadLabel(detailLead.status)}</StatusBadge></RegisterStanding>
         <RecordFacts facts={[
           { label: t("crm.nextActionField"), value: <NextActionValue record={detailLead} locale={locale} empty={t("common.notScheduled")} /> },
           { label: t("crm.email"), value: detailLead.email || t("common.notProvided") },
@@ -407,7 +407,7 @@ export function EnterpriseCrmWorkspace({ organizationId, organizationName, defin
       footer={detailOpportunity ? <RecordFooter label={t("crm.opportunityActions")} actions={opportunityActions(detailOpportunity)} next={canWrite ? NEXT_STAGE[detailOpportunity.status]?.[0] ?? "manage" : "manage"} busy={busy} onClose={closeOpportunity} /> : undefined}>
       {detailOpportunity ? <div className="grid min-w-0 gap-5">
         {message ? <ProfessionalError message={message} /> : null}
-        <RegisterStanding amount={detailOpportunity.estimatedValue === null ? undefined : professionalErpMoney(detailOpportunity.estimatedValue, detailOpportunity.currency, locale)}><StatusBadge tone={statusTone(detailOpportunity.status)}>{stageLabel(detailOpportunity.status)}</StatusBadge></RegisterStanding>
+        <RegisterStanding inRecord amount={detailOpportunity.estimatedValue === null ? undefined : professionalErpMoney(detailOpportunity.estimatedValue, detailOpportunity.currency, locale)}><StatusBadge tone={statusTone(detailOpportunity.status)}>{stageLabel(detailOpportunity.status)}</StatusBadge></RegisterStanding>
         <RecordFacts facts={[
           { label: t("crm.nextActionField"), value: <NextActionValue record={detailOpportunity} locale={locale} empty={t("common.notScheduled")} /> },
           { label: t("crm.expectedClose"), value: professionalErpDate(detailOpportunity.expectedCloseDate, locale) },

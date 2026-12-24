@@ -223,7 +223,7 @@ export function EnterpriseCatalogWorkspace({ organizationId, organizationName, d
     <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.name || t("catalog.detail")} description={detail ? [professionalErpEnumLabel(locale, "itemType", detail.itemType), detail.code].join(" · ") : undefined} className="max-w-3xl"
       footer={detail && canWrite ? <Button variant="outline" onClick={() => openEdit(detail)}><Pencil aria-hidden="true" />{t("catalog.editItem")}</Button> : undefined}>
       {detail ? <div role="group" aria-label={t("catalog.detail")} tabIndex={0} className="grid min-w-0 gap-6 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
-        <RegisterStanding amount={price(detail)}><StatusBadge tone={detail.status === "ACTIVE" ? "success" : "neutral"}>{statusLabel(detail.status)}</StatusBadge></RegisterStanding>
+        <RegisterStanding inRecord amount={price(detail)}><StatusBadge tone={detail.status === "ACTIVE" ? "success" : "neutral"}>{statusLabel(detail.status)}</StatusBadge></RegisterStanding>
         <RecordFacts facts={[
           { label: t("catalog.costDetail"), value: professionalErpMoney(detail.indicativeCost, detail.currency, locale) },
           { label: t("catalog.tax"), value: detail.taxable ? `${t("catalog.taxableValue")}${detail.taxCode ? ` · ${detail.taxCode}` : ""}` : t("catalog.notTaxable") },

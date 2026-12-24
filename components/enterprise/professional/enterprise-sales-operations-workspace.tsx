@@ -548,7 +548,7 @@ export function EnterpriseSalesOperationsWorkspace({
   const plural = (count: number) => (locale === "en" ? count === 1 : count < 2) ? "" : "s";
   const feedbackInDialog = createOpen || fulfillTarget || quoteActionTarget || quoteDetail || orderDetail;
   /** The two figures looked for first, at the same place on every line: how much, and where it stands. */
-  const standing = (document: { status: string; totalAmount: string | number; currency: string }, alert?: string) => <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+  const standing = (document: { status: string; totalAmount: string | number; currency: string }, alert?: string, inRecord = false) => <span className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1${inRecord ? "" : " sm:justify-end"}`}>
     <span className="min-w-0 text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</span>
     <StatusBadge tone={statusTone(document.status)}>{statusLabel(document.status)}</StatusBadge>
     {alert ? <StatusBadge tone="danger">{alert}</StatusBadge> : null}
@@ -671,7 +671,7 @@ export function EnterpriseSalesOperationsWorkspace({
         footer={quoteDetail ? detailFooter(t("sales.quoteActions"), quoteActions(quoteDetail), () => setQuoteDetail(null)) : undefined}>
         {quoteDetail ? <div role="group" aria-label={t("sales.quoteDetail")} tabIndex={0} className="grid min-w-0 gap-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           {message ? <ProfessionalError message={message} /> : null}
-          <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>
+          <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined, true)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>
           <BusinessList ariaLabel={t("sales.quoteLines")}>{quoteDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={`${displayQuantity(item.quantity, item.unitConversionJson?.sourceCode)} × ${professionalErpMoney(item.unitPrice, quoteDetail.currency, locale)}`} status={<span className="text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(item.lineTotal, quoteDetail.currency, locale)}</span>} />)}</BusinessList>
           {amounts(quoteDetail)}
           <p className="text-meta text-dtsc-muted">{t("sales.printHelp")}</p>
@@ -681,7 +681,7 @@ export function EnterpriseSalesOperationsWorkspace({
       <Dialog open={Boolean(orderDetail)} onClose={() => { if (!busy) setOrderDetail(null); }} title={orderDetail?.title || t("sales.orderDetail")} description={orderDetail ? `${customer(orderDetail)} · ${orderDetail.reference}` : undefined} className="max-w-3xl"
         footer={orderDetail ? detailFooter(t("sales.orderActions"), orderActions(orderDetail), () => setOrderDetail(null)) : undefined}>
         {orderDetail ? <div className="grid min-w-0 gap-4">
-          <div className="grid min-w-0 gap-1">{standing(orderDetail, orderDeliveryIsLate(orderDetail) ? t("sales.late") : undefined)}{orderDetail.expectedFulfillmentAt ? <p className="text-meta text-dtsc-muted">{t("sales.expectedOn", { date: professionalErpDate(orderDetail.expectedFulfillmentAt, locale) })}</p> : null}</div>
+          <div className="grid min-w-0 gap-1">{standing(orderDetail, orderDeliveryIsLate(orderDetail) ? t("sales.late") : undefined, true)}{orderDetail.expectedFulfillmentAt ? <p className="text-meta text-dtsc-muted">{t("sales.expectedOn", { date: professionalErpDate(orderDetail.expectedFulfillmentAt, locale) })}</p> : null}</div>
           <BusinessList ariaLabel={t("sales.orderQuantities")}>{orderDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={t("sales.orderedDelivered", { ordered: displayQuantity(item.quantityOrdered, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code), fulfilled: displayQuantity(item.quantityFulfilled, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })} status={<StatusBadge tone={Number(item.quantityRemaining) > 0 ? "warning" : "success"}>{Number(item.quantityRemaining) > 0 ? t("sales.remaining", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) }) : statusLabel("FULFILLED")}</StatusBadge>} />)}</BusinessList>
           {orderDetail.fulfillments.length ? <section className="min-w-0"><h3 className="mb-2 text-heading text-dtsc-ink">{t("sales.recordedDeliveries")}</h3><BusinessList ariaLabel={t("sales.recordedDeliveries")}>{orderDetail.fulfillments.map((delivery) => <BusinessListItem key={delivery.id} title={delivery.reference} meta={professionalErpDate(delivery.createdAt, locale)} />)}</BusinessList></section> : null}
           {amounts(orderDetail)}

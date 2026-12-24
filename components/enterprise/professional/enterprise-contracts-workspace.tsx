@@ -214,9 +214,9 @@ export function EnterpriseContractsWorkspace({ organizationId, organizationName,
   const period = (contract: Contract) => contract.startDate && contract.endDate ? t("contracts.fromTo", { start: professionalErpDate(contract.startDate, locale), end: professionalErpDate(contract.endDate, locale) })
     : contract.endDate ? t("contracts.until", { end: professionalErpDate(contract.endDate, locale) }) : contract.startDate ? t("contracts.since", { start: professionalErpDate(contract.startDate, locale) }) : t("contracts.noPeriod");
   /** How much, where it stands, and what waits for this person. */
-  const standing = (contract: Contract) => {
+  const standing = (contract: Contract, inRecord = false) => {
     const deadline = contractDeadline(contract);
-    return <RegisterStanding amount={contract.indicativeAmount === null ? undefined : professionalErpMoney(contract.indicativeAmount, contract.currency, locale)}>
+    return <RegisterStanding inRecord={inRecord} amount={contract.indicativeAmount === null ? undefined : professionalErpMoney(contract.indicativeAmount, contract.currency, locale)}>
       <StatusBadge tone={statusTone(contract.status)}>{statusLabel(contract.status)}</StatusBadge>
       {contract.capabilities.canDecide ? <StatusBadge tone="warning">{t("contracts.decisionRequired")}</StatusBadge> : null}
       {deadline ? <StatusBadge tone={deadline === "OVER" ? "danger" : "warning"}>{t(deadline === "OVER" ? "contracts.endOver" : "contracts.endSoon")}</StatusBadge> : null}
@@ -277,7 +277,7 @@ export function EnterpriseContractsWorkspace({ organizationId, organizationName,
     </ErpDesign2RegisterSection>
     <RegisterPager page={page} pageCount={collection.error ? 1 : collection.pagination.pageCount} onPage={setPage} />
     <p className="text-meta text-dtsc-muted">{nonprofit ? t("contracts.ngoDescription") : locale === "en" ? definition.descriptionEn : definition.descriptionFr}</p>
-    <CommercialDesign2Connections locale={locale} items={[{ module: "CRM_CUSTOMERS", labelFr: "Clients et tiers", labelEn: "Customers and parties" }, { module: "CRM_PIPELINE", labelFr: "Prospects et opportunités", labelEn: "Leads and opportunities" }, { module: "SALES_QUOTES_ORDERS", labelFr: "Devis et commandes", labelEn: "Quotes and orders" }, { module: "DOCUMENTS", labelFr: "Documents privés", labelEn: "Private documents" }]} />
+    <CommercialDesign2Connections locale={locale} items={[{ module: "CRM_CUSTOMERS", labelFr: "Clients et tiers", labelEn: "Customers and parties" }, { module: "CRM_PIPELINE", labelFr: "Prospects et opportunités", labelEn: "Prospects and opportunities" }, { module: "SALES_QUOTES_ORDERS", labelFr: "Devis et commandes", labelEn: "Quotes and orders" }, { module: "DOCUMENTS", labelFr: "Documents privés", labelEn: "Private documents" }]} />
     <ProfessionalHelp moduleCode="CONTRACTS" />
 
     <ContractFormDialog open={createOpen} onClose={() => { if (!busy) setCreateOpen(false); }} title={t("contracts.new")} formId="contract-create-form" onSubmit={createContract} lookups={lookups} currencies={currencies} message={message} busy={busy} locale={locale} nonprofit={nonprofit} />
@@ -286,7 +286,7 @@ export function EnterpriseContractsWorkspace({ organizationId, organizationName,
     <Dialog open={Boolean(detail)} onClose={closeDetail} title={detail?.title || t("contracts.fallback")} description={detail ? `${partyName(detail)} · ${detail.reference}` : undefined} className="max-w-3xl"
       footer={detail && contractActions(detail).length ? <RecordFooter label={t("contracts.actions")} actions={contractActions(detail)} next={NEXT_STEP[detail.status]} onClose={closeDetail} /> : undefined}>
       {detail ? <div className="grid min-w-0 gap-6">
-        {standing(detail)}
+        {standing(detail, true)}
         <RecordFacts facts={[
           { label: t("contracts.type"), value: typeLabel(detail.contractType) },
           { label: t("contracts.period"), value: period(detail) },

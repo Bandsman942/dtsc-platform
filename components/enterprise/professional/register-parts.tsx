@@ -11,9 +11,9 @@ export function knownTotal<V>(collection: { loading: boolean; error: string; ite
   return collection.error || (collection.loading && !collection.items.length) ? undefined : value;
 }
 
-/** The two things looked for first, at the same place on every line: how much, and where it stands. */
-export function RegisterStanding({ amount, children }: { amount?: ReactNode; children?: ReactNode }) {
-  return <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+/** The two things looked for first, at the same place on every line: how much, and where it stands. `inRecord`: at the top of a record, with its text. */
+export function RegisterStanding({ amount, children, inRecord = false }: { amount?: ReactNode; children?: ReactNode; inRecord?: boolean }) {
+  return <span className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1${inRecord ? "" : " sm:justify-end"}`}>
     {amount !== undefined ? <span className="min-w-0 text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{amount}</span> : null}
     {children}
   </span>;
