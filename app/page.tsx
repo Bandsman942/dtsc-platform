@@ -7,10 +7,15 @@ import { LazyPublicAgent } from "@/components/public/lazy-public-agent";
 import { PublicLink } from "@/components/public/public-link";
 import { PublicSection, publicAction, publicColumn } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
+import { LogoStrip } from "@/components/public/site/logo-strip";
+import { PublicQuestions } from "@/components/public/site/public-questions";
+import { Testimonials } from "@/components/public/site/testimonials";
 import { PublicPWAInstallCard } from "@/components/pwa/public-pwa-install-card";
 import { getAppBaseUrl, getDashboardUrl } from "@/lib/domains";
 import { publicDocumentationHomeCopy } from "@/lib/public-documentation-home-i18n";
+import { getSiteContent } from "@/lib/public-content/get-site-content";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
+import { siteSectionsCopy } from "@/lib/public-i18n/site-sections";
 import { getPublicLocale } from "@/lib/public-locale";
 import { publicPageMetadata } from "@/lib/public-page-metadata";
 import { cn } from "@/lib/utils";
@@ -22,6 +27,8 @@ const covers = { health: "bg-dtsc-navy", retail: "bg-dtsc-gold", insurance: "bg-
 export default async function HomePage() {
   const lang = await getPublicLocale();
   const copy = publicHomeCopy[lang];
+  const site = await getSiteContent(lang);
+  const siteCopy = siteSectionsCopy[lang];
   const docCopy = publicDocumentationHomeCopy[lang];
 
   return (
@@ -39,9 +46,12 @@ export default async function HomePage() {
               <p className="max-w-[42rem] text-pretty leading-7 sm:text-xl sm:leading-8">{copy.hero.lead}</p>
               <PublicLink locale={lang} href="/contact" className={cn(publicAction.gold, "min-h-14")}>{copy.hero.action}</PublicLink>
             </div>
-            <div className="mt-9 lg:mt-12"><LedgerCarousel copy={copy.ledger} /></div>
+            <div className="mt-9 lg:mt-12"><LedgerCarousel copy={{ ...copy.ledger, pages: site.registers }} /></div>
           </div>
         </div>
+
+        <LogoStrip title={siteCopy.clients} titleId="site-clients" logos={site.clients} copy={siteCopy} />
+        <LogoStrip title={siteCopy.partners} titleId="site-partners" logos={site.partners} copy={siteCopy} />
 
         <PublicSection ground="mist" titleId="home-needs">
           <h2 id="home-needs" className="dtsc-h2 max-w-[15em]">{copy.needs.title}</h2>
@@ -119,6 +129,9 @@ export default async function HomePage() {
             </ol>
           </div>
         </PublicSection>
+
+        <PublicQuestions title={siteCopy.questions.home} items={site.questions.home} />
+        <Testimonials items={site.testimonials} copy={siteCopy} locale={lang} />
       </div>
 
       <LazyPublicAgent locale={lang} />

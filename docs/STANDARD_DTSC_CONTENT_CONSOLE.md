@@ -3,3 +3,46 @@
 Les publications ont un cycle `DRAFT`, `PUBLISHED`, `ARCHIVED`, une locale, un historique `PublicPublicationVersion` et une prévisualisation protégée utilisant le rendu HTML assaini. Une suppression Console archive ; elle ne détruit pas l’historique.
 
 Les bannières conservent audience, surfaces, période, priorité, CTA, dismissals et état. Les statistiques affichées proviennent des dismissals persistés. Aucune campagne newsletter n’est envoyée sans le moteur existant et ses contrôles.
+
+## Site public (#1379)
+
+Administration DTSC → Contenus et engagement → « Site public ». Quatre sections, chacune avec son adresse, son historique et sa publication.
+
+| Section | Contenu | Où | Limites |
+| --- | --- | --- | --- |
+| Registres défilants | onglet, titre, colonnes, 3 à 6 lignes, signalements, dates | haut de l’accueil | 5 affichés ; un au moins, sans dates |
+| Clients et partenaires | nom, logo, lien, date de l’accord | sous le haut de l’accueil, une rangée par type | défilement avec Pause à partir de 6, ligne fixe en dessous |
+| Témoignages | texte, personne, fonction, entreprise, portrait, date de l’accord | bas de l’accueil | 3 affichés |
+| Questions fréquentes | question, réponse, page | accueil ou Tarifs | 40 |
+
+| Élément | Où |
+| --- | --- |
+| Champs, contrôles, ce qu’une page reçoit | `lib/public-content/site-content.ts` |
+| Lecture par les pages | `getSiteContent(locale)` dans `lib/public-content/get-site-content.ts` |
+| Enregistrement | `PUT /api/admin/publications`, table `DtscPublicSiteContent`, une ligne par section |
+| Éditeur et aperçu | `components/admin/site-content/` |
+| Sections du site | `components/public/site/`, `components/public/home/ledger-carousel.tsx` |
+
+### Règles
+
+- Une section sans élément affiché ne laisse rien sur la page, pas même son titre. Aucun logo, témoignage ou chiffre n’est livré ni inventé.
+- Un logo ou un témoignage affiché porte la date d’un accord écrit, dans le formulaire comme sur le serveur. Sans elle, il se garde masqué.
+- Un partenaire a signé un accord avec DTSC. Un outil que DTSC utilise n’est pas un partenaire.
+- `publicSiteContent()` est la seule sortie vers une page : ni élément masqué, ni date d’accord, ni élément hors dates. L’aperçu l’utilise aussi, avec les composants du site.
+- Un registre reste un exemple : le site écrit toujours « Exemple, données fictives ». Jamais les chiffres d’un client.
+- Les nombres d’un registre se saisissent une fois, à la française. La page en anglais écrit « 1,180 » pour « 1 180 ».
+- Anglais incomplet : l’élément est signalé, et la page en anglais montre tout l’élément en français, avec `lang="fr"`.
+- Une image est réduite dans le navigateur. Un SVG est converti en image : aucun code n’est envoyé ni servi.
+- Lire exige `CONSOLE_CONTENT_READ`, publier `CONSOLE_CONTENT_MANAGE`, la même origine et un motif. `PlatformSettingHistory` garde l’avant et l’après, le journal d’audit garde l’auteur et le nombre d’éléments.
+- Base indisponible : la page garde le dernier contenu lu, sinon les registres d’origine et aucune autre section.
+
+`scripts/qa-public-site-content-1379.mjs` et `tests/e2e/issue-1379-public-site-content.spec.mjs` contrôlent ces règles.
+
+### Recette
+
+- [ ] Ajouter un logo sans date d’accord : le champ est signalé. Mettre la date, garder, publier avec un motif : la rangée apparaît sur l’accueil.
+- [ ] Masquer ce logo et publier : la rangée et son titre disparaissent.
+- [ ] Modifier le titre d’un registre, ouvrir l’aperçu sur téléphone puis sur ordinateur, publier, vérifier l’accueil.
+- [ ] Dans « … », Versions précédentes, reprendre le contenu d’origine et publier.
+- [ ] Ajouter une question sur la page Tarifs, sans anglais : elle apparaît en français sur les deux versions.
+- [ ] Relire l’espace en anglais, sur téléphone et en sombre.

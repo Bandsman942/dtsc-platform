@@ -27,3 +27,5 @@ Un dashboard, un chatbot, un ERP ou une application est une réalisation rattach
 ## Preuves
 
 Aucun logo client, témoignage, chiffre, certification ou résultat ne peut être publié sans source réelle et autorisation. Les projets doivent indiquer leur niveau de preuve : concept, prototype, projet interne, démonstration, projet client autorisé ou cas publié.
+
+Dans Administration DTSC, « Site public » refuse d’afficher un logo ou un témoignage sans la date de l’accord écrit ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
