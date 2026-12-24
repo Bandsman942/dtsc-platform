@@ -153,7 +153,7 @@ const checks = {
       ["inventory.newTransferTitle", "Nouveau transfert de stock", "New inventory transfer"],
       ["inventory.newCountTitle", "Nouvelle campagne d’inventaire", "New inventory count campaign"],
       ["inventory.controlledAdjustment", "Ajustement contrôlé", "Controlled adjustment"],
-      ["inventory.descriptionSuffix", "Les mouvements restent idempotents, isolés par entreprise et protégés contre le stock négatif.", "Movements remain idempotent, isolated by company and protected against negative inventory."],
+      ["inventory.descriptionSuffix", "Chaque mouvement est enregistré une seule fois, reste propre à l’entreprise et est contrôlé contre le stock négatif.", "Each movement is recorded only once, stays within the company and is checked against negative stock."],
     ]) {
       needLocalized({ ui: content.inventory, key: localized[0], fr: content.operationsFr, frValue: localized[1], en: content.operationsEn, enValue: localized[2], scope: "Stock professionnel localisé" });
     }

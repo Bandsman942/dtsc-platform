@@ -26,10 +26,8 @@ type ProfessionalErpSupplementKey =
   | "common.submitting"
   | "common.saving"
   | "inventory.rejectionReasonRequired"
-  | "inventory.pendingAdjustments"
   | "inventory.tabAdjustments"
   | "inventory.adjustmentSection"
-  | "inventory.adjustmentDescription"
   | "inventory.adjustmentsAria"
   | "inventory.adjustmentActions"
   | "inventory.noAdjustment"
@@ -57,7 +55,24 @@ type ProfessionalErpSupplementKey =
   | "inventory.batchExpiryHelp"
   | "inventory.batchExpiryApply"
   | "inventory.batchExpiryClear"
-  | "inventory.batchExpiryActive";
+  | "inventory.batchExpiryActive"
+  | "inventory.batchPanes"
+  | "inventory.batchPane"
+  | "inventory.rulesPane"
+  | "inventory.batchIsolated"
+  | "inventory.batchUndated"
+  | "inventory.batchDisposal"
+  | "inventory.batchExpiringSoon"
+  | "inventory.batchDateOrder"
+  | "inventory.batchActions"
+  | "inventory.batchOpenTrace"
+  | "inventory.ruleMinimum"
+  | "inventory.ruleReorder"
+  | "inventory.ruleLots"
+  | "inventory.ruleExpiry"
+  | "inventory.ruleNone"
+  | "inventory.ruleActions"
+  | "inventory.ruleEdit";
 type ProfessionalErpAliasKey =
   | "assets.plannedAt"
   | "assets.dueAt"
@@ -107,10 +122,8 @@ const professionalSupplements: Record<ProfessionalErpLocale, Record<Professional
     "common.submitting": "Envoi…",
     "common.saving": "Enregistrement…",
     "inventory.rejectionReasonRequired": "Un motif est obligatoire pour rejeter l’opération.",
-    "inventory.pendingAdjustments": "Ajustements en attente",
     "inventory.tabAdjustments": "Ajustements",
     "inventory.adjustmentSection": "Ajustements de stock contrôlés",
-    "inventory.adjustmentDescription": "Chaque ajustement est revu indépendamment avant de modifier le journal de stock.",
     "inventory.adjustmentsAria": "Ajustements de stock",
     "inventory.adjustmentActions": "Actions de l’ajustement",
     "inventory.noAdjustment": "Aucun ajustement",
@@ -139,6 +152,23 @@ const professionalSupplements: Record<ProfessionalErpLocale, Record<Professional
     "inventory.batchExpiryApply": "Appliquer",
     "inventory.batchExpiryClear": "Toutes les dates",
     "inventory.batchExpiryActive": "Péremptions filtrées",
+    "inventory.batchPanes": "Lots et règles",
+    "inventory.batchPane": "Lots",
+    "inventory.rulesPane": "Règles par article",
+    "inventory.batchIsolated": "Isolés",
+    "inventory.batchUndated": "Sans date",
+    "inventory.batchDisposal": "Destructions à attester",
+    "inventory.batchExpiringSoon": "Sous 30 jours",
+    "inventory.batchDateOrder": "La date de fin précède la date de début.",
+    "inventory.batchActions": "Actions du lot {{number}}",
+    "inventory.batchOpenTrace": "Voir les mouvements de {{name}}, lot {{number}}",
+    "inventory.ruleMinimum": "Seuil {{value}}",
+    "inventory.ruleReorder": "réapprovisionnement {{value}}",
+    "inventory.ruleLots": "suivi par lot",
+    "inventory.ruleExpiry": "péremption obligatoire",
+    "inventory.ruleNone": "Aucune règle",
+    "inventory.ruleActions": "Actions pour {{name}}",
+    "inventory.ruleEdit": "Modifier les règles de {{name}}",
   },
   en: {
     "common.loadFailed": "Unable to load data.",
@@ -162,10 +192,8 @@ const professionalSupplements: Record<ProfessionalErpLocale, Record<Professional
     "common.submitting": "Submitting…",
     "common.saving": "Saving…",
     "inventory.rejectionReasonRequired": "A rejection reason is required.",
-    "inventory.pendingAdjustments": "Pending adjustments",
     "inventory.tabAdjustments": "Adjustments",
     "inventory.adjustmentSection": "Controlled stock adjustments",
-    "inventory.adjustmentDescription": "Every adjustment is independently reviewed before the stock journal is changed.",
     "inventory.adjustmentsAria": "Stock adjustments",
     "inventory.adjustmentActions": "Adjustment actions",
     "inventory.noAdjustment": "No adjustment",
@@ -194,6 +222,23 @@ const professionalSupplements: Record<ProfessionalErpLocale, Record<Professional
     "inventory.batchExpiryApply": "Apply",
     "inventory.batchExpiryClear": "All dates",
     "inventory.batchExpiryActive": "Expiry dates filtered",
+    "inventory.batchPanes": "Batches and rules",
+    "inventory.batchPane": "Batches",
+    "inventory.rulesPane": "Item rules",
+    "inventory.batchIsolated": "Isolated",
+    "inventory.batchUndated": "No expiry date",
+    "inventory.batchDisposal": "Disposals to attest",
+    "inventory.batchExpiringSoon": "Within 30 days",
+    "inventory.batchDateOrder": "The end date is before the start date.",
+    "inventory.batchActions": "Actions for batch {{number}}",
+    "inventory.batchOpenTrace": "View the movements of {{name}}, batch {{number}}",
+    "inventory.ruleMinimum": "Threshold {{value}}",
+    "inventory.ruleReorder": "reorder {{value}}",
+    "inventory.ruleLots": "batch tracking",
+    "inventory.ruleExpiry": "expiry date required",
+    "inventory.ruleNone": "No rule",
+    "inventory.ruleActions": "Actions for {{name}}",
+    "inventory.ruleEdit": "Edit the rules of {{name}}",
   },
 };
 

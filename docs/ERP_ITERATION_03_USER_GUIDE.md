@@ -55,7 +55,7 @@ La réception prépare le rapprochement futur commande-réception-facture.
 
 ## Transférer du stock
 
-1. Ouvrir **Stock, transferts et inventaires**.
+1. Ouvrir **Stock & logistique**, puis l’onglet **Transferts**.
 2. Cliquer **Nouveau transfert**.
 3. Sélectionner un entrepôt source et un entrepôt cible distincts.
 4. Sélectionner l’article, les emplacements et la quantité.
@@ -64,12 +64,24 @@ La réception prépare le rapprochement futur commande-réception-facture.
 
 ## Effectuer un inventaire
 
-1. Cliquer **Nouvel inventaire**.
+1. Dans l’onglet **Inventaires**, cliquer **Nouvel inventaire**.
 2. Définir l’entrepôt et le type de comptage.
 3. Sélectionner l’approbateur.
 4. Saisir les quantités comptées.
 5. Comparer le théorique et le réel.
 6. Faire valider les écarts.
+
+## Suivre les lots et les péremptions
+
+1. Ouvrir l’onglet **Lots**. Les puces donnent le nombre de lots périmés, proches de la péremption, isolés ou rappelés.
+2. Toucher un lot pour voir ses mouvements. Le menu « … » permet de modifier sa qualité.
+3. Dans **Règles par article**, régler le seuil, le suivi par lot et la date obligatoire.
+4. **Retours isolés** ouvre les marchandises gardées hors vente.
+
+## Exporter et lire les totaux
+
+1. Au-dessus de la liste, ouvrir le menu « … ».
+2. Choisir **Totaux par unité** ou **Exporter**, en Excel, CSV ou PDF. Les filtres en cours s’appliquent.
 
 Les ajustements créent des mouvements traçables ; ils ne modifient jamais silencieusement l’historique.
 

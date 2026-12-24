@@ -301,6 +301,12 @@
     width: 100%;
     justify-content: center;
   }
+
+  /* A single "…" stays at the end of its line instead of taking a line of its own. */
+  [data-business-list-actions]:has(> [data-action-menu]:only-child) {
+    display: flex;
+    width: auto;
+  }
 }
 
 @supports not (overflow: clip) {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, ClipboardCheck, Eye, PackageSearch, Truck, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, ClipboardCheck, Eye, PackageSearch, Sigma, Truck, XCircle } from "lucide-react";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import {
   professionalErpDate,
@@ -23,18 +24,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { notifyToast } from "@/lib/client-toast";
+import { InventoryQuantityTotalsDialog } from "@/components/enterprise/professional/inventory-quantity-totals-dialog";
 import { InventoryStockGovernance } from "@/components/enterprise/professional/inventory-stock-governance";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ErpDesign2Metric, ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
-import { ModuleContent, ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { FilterChip } from "@/components/workspace/view-switch";
+import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 import type { InventoryQuantityTotal } from "@/lib/enterprise/inventory/availability-analytics";
 import type { TransferUnitConversion } from "@/lib/enterprise/inventory/transfer-unit-conversion";
-import { inventoryQuantityMetricLabel, inventoryQuantityExportValue, inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
+import { inventoryQuantityExportValue, inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventoryQuantity } from "@/lib/enterprise/inventory/quantity-display";
 
 type Member = { id: string; label: string; role: string; positionTitle: string | null };
 type Warehouse = { id: string; code: string; name: string; siteId: string };
@@ -107,7 +109,18 @@ type Adjustment = {
 };
 type DecisionTarget = { kind: "TRANSFER" | "COUNT" | "ADJUSTMENT"; entity: Transfer | Count | Adjustment; decision: "APPROVE" | "REJECT" };
 
-const INVENTORY_STATUSES = ["PENDING_APPROVAL", "SUBMITTED", "IN_TRANSIT", "COMPLETED", "REJECTED", "CANCELLED"];
+const INVENTORY_TABS = ["STOCK", "LOTS", "TRANSFERS", "COUNTS", "ADJUSTMENTS"] as const;
+type InventoryTab = (typeof INVENTORY_TABS)[number];
+/** The parameter of `enterpriseApprovalTargetDeepLink` that names the operation to open. */
+const DETAIL_PARAMETER: Partial<Record<InventoryTab, string>> = { TRANSFERS: "transfer", COUNTS: "count", ADJUSTMENTS: "adjustment" };
+const PENDING_STATUS: Partial<Record<InventoryTab, string>> = { TRANSFERS: "PENDING_APPROVAL", COUNTS: "SUBMITTED", ADJUSTMENTS: "PENDING_APPROVAL" };
+
+/** The statuses an operation can really take: a count is submitted, a transfer travels. */
+const INVENTORY_STATUSES: Partial<Record<InventoryTab, string[]>> = {
+  TRANSFERS: ["PENDING_APPROVAL", "IN_TRANSIT", "COMPLETED", "REJECTED", "CANCELLED"],
+  COUNTS: ["SUBMITTED", "COMPLETED", "REJECTED", "CANCELLED"],
+  ADJUSTMENTS: ["PENDING_APPROVAL", "COMPLETED", "REJECTED", "CANCELLED"],
+};
 
 function statusTone(status: string) {
   if (["APPROVED", "COMPLETED", "CLOSED"].includes(status)) return "success" as const;
@@ -116,7 +129,19 @@ function statusTone(status: string) {
   return "neutral" as const;
 }
 
-export function EnterpriseInventoryOperationsWorkspace({ organizationId, organizationName, definition }: { organizationId: string; organizationName: string; definition: EnterpriseModuleDefinition }) {
+const ACTION_ICONS = { transfer: Truck, count: ClipboardCheck, adjustment: PackageSearch } as const;
+function MainActionIcon({ kind }: { kind: keyof typeof ACTION_ICONS }) {
+  const Icon = ACTION_ICONS[kind];
+  return <Icon aria-hidden="true" />;
+}
+
+/** Nothing recorded yet, or nothing left by the filters: two different messages. */
+function NoResult({ filtered, title, description }: { filtered: boolean; title: string; description: string }) {
+  const locale = useProfessionalErpLocale();
+  return <EmptyState compact title={filtered ? professionalErpT(locale, "inventory.noMatch") : title} description={filtered ? professionalErpT(locale, "inventory.noMatchDescription") : description} />;
+}
+
+export function EnterpriseInventoryOperationsWorkspace({ organizationId, organizationName }: { organizationId: string; organizationName: string; definition: EnterpriseModuleDefinition }) {
   const locale = useProfessionalErpLocale();
   const t = useCallback((key: Parameters<typeof professionalErpT>[1], values?: Record<string, string | number>) => professionalErpT(locale, key, values), [locale]);
   const suffix = (count: number) => (count === 1 ? "" : "s");
@@ -134,7 +159,12 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     return `${formatted} ${symbol || ""}`.trim() + warning;
   };
   const memberLabel = (item: Member) => `${item.label} · ${item.positionTitle || professionalErpEnumLabel(locale, "role", item.role)}`;
-  const [tab, setTab] = useState("STOCK");
+  // The address holds the view: approvals, alerts and notifications lead to the right one, and a reload keeps it.
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab") as InventoryTab | null;
+  const tab: InventoryTab = searchParams.has("lotId") || searchParams.has("custodyId") ? "LOTS" : requestedTab && INVENTORY_TABS.includes(requestedTab) ? requestedTab : "STOCK";
+  const requestedDetailId = searchParams.get(DETAIL_PARAMETER[tab] || "");
+  const openedDetailId = useRef<string | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [stockWarehouseId, setStockWarehouseId] = useState("");
@@ -144,6 +174,8 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [lookups, setLookups] = useState<Lookups>({ members: [], warehouses: [], locations: [], inventoryItems: [] });
+  const [mainActionSlot, setMainActionSlot] = useState<HTMLElement | null>(null);
+  const [totalsOpen, setTotalsOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [countOpen, setCountOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -207,26 +239,43 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     return () => { active = false; };
   }, [organizationId, refreshKey, t]);
 
-  const params = useMemo(() => {
-    const value = new URLSearchParams({ page: String(page), pageSize: "25" });
+  // The search and the filters belong to the open view: the other tabs keep their real totals.
+  const paramsFor = (view: InventoryTab) => {
+    const active = tab === view;
+    const value = new URLSearchParams({ page: String(active ? page : 1), pageSize: "25" });
+    if (!active) return value;
     if (search.trim()) value.set("search", search.trim());
-    if (status && tab !== "STOCK") value.set("status", status);
-    if (dateFrom && tab !== "STOCK") value.set("dateFrom", dateFrom);
-    if (dateTo && tab !== "STOCK") value.set("dateTo", dateTo);
+    if (view === "STOCK") {
+      if (stockWarehouseId) value.set("warehouseId", stockWarehouseId);
+      if (stockLowOnly) value.set("lowStock", "true");
+      return value;
+    }
+    if (status) value.set("status", status);
+    if (dateFrom) value.set("dateFrom", dateFrom);
+    if (dateTo) value.set("dateTo", dateTo);
     return value;
-  }, [page, search, status, dateFrom, dateTo, tab]);
-  const stockParams = useMemo(() => {
-    const value = new URLSearchParams({ page: String(page), pageSize: "25" });
-    if (search.trim()) value.set("search", search.trim());
-    if (stockWarehouseId) value.set("warehouseId", stockWarehouseId);
-    if (stockLowOnly) value.set("lowStock", "true");
-    return value;
-  }, [page, search, stockWarehouseId, stockLowOnly]);
-  const stock = useProfessionalCollection<InventoryItem, StockAnalytics>({ endpoint: `/api/enterprise/${organizationId}/inventory`, params: stockParams, refreshKey });
-  const transfers = useProfessionalCollection<Transfer>({ endpoint: `/api/enterprise/${organizationId}/stock-transfers`, params, refreshKey });
-  const counts = useProfessionalCollection<Count>({ endpoint: `/api/enterprise/${organizationId}/inventory-counts`, params, refreshKey });
-  const adjustments = useProfessionalCollection<Adjustment>({ endpoint: `/api/enterprise/${organizationId}/stock-adjustments`, params, refreshKey });
-  const activeCollection = tab === "STOCK" ? stock : tab === "TRANSFERS" ? transfers : tab === "COUNTS" ? counts : adjustments;
+  };
+  const stock = useProfessionalCollection<InventoryItem, StockAnalytics>({ endpoint: `/api/enterprise/${organizationId}/inventory`, params: paramsFor("STOCK"), refreshKey });
+  const transfers = useProfessionalCollection<Transfer>({ endpoint: `/api/enterprise/${organizationId}/stock-transfers`, params: paramsFor("TRANSFERS"), refreshKey });
+  const counts = useProfessionalCollection<Count>({ endpoint: `/api/enterprise/${organizationId}/inventory-counts`, params: paramsFor("COUNTS"), refreshKey });
+  const adjustments = useProfessionalCollection<Adjustment>({ endpoint: `/api/enterprise/${organizationId}/stock-adjustments`, params: paramsFor("ADJUSTMENTS"), refreshKey });
+  const activeCollection = tab === "TRANSFERS" ? transfers : tab === "COUNTS" ? counts : tab === "ADJUSTMENTS" ? adjustments : stock;
+  const operations: Array<Transfer | Count | Adjustment> = tab === "TRANSFERS" ? transfers.items : tab === "COUNTS" ? counts.items : tab === "ADJUSTMENTS" ? adjustments.items : [];
+  const requestedDetail = requestedDetailId ? operations.find((item) => item.id === requestedDetailId) : undefined;
+  useEffect(() => {
+    if (!requestedDetail || openedDetailId.current === requestedDetail.id) return;
+    openedDetailId.current = requestedDetail.id;
+    setDetail(requestedDetail);
+  }, [requestedDetail]);
+
+  function resetFilters() { setStatus(""); setStockWarehouseId(""); setStockLowOnly(false); setDateFrom(""); setDateTo(""); setPage(1); }
+  function openTab(next: InventoryTab) {
+    if (next === tab) return;
+    resetFilters();
+    setSearch("");
+    // `null`: with the state of the router itself, Next.js would not pass the new address on to `useSearchParams`.
+    window.history.replaceState(null, "", next === "STOCK" ? window.location.pathname : `${window.location.pathname}?tab=${next}`);
+  }
 
   const sourceLocations = lookups.locations.filter((item) => item.warehouseId === sourceWarehouseId);
   const destinationLocations = lookups.locations.filter((item) => item.warehouseId === destinationWarehouseId);
@@ -271,14 +320,14 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
           ...(selectedTransferConversion ? { sourceUnitId: selectedTransferConversion.sourceUnitId, expectedConversionVersion: selectedTransferConversion.version } : {}),
         }],
       });
-      setTransferOpen(false); resetTransfer(); setTab("TRANSFERS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.transferSubmitted"), "success");
+      setTransferOpen(false); resetTransfer(); openTab("TRANSFERS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.transferSubmitted"), "success");
     } catch (error) { notifyToast({ title: t("inventory.transferCreateFailed"), description: error instanceof Error ? error.message : t("inventory.transferCreateFailed"), tone: "error" }); }
     finally { setSubmitting(false); }
   }
 
-  function transferLineQuantity(line: TransferLine) {
+  function transferLineQuantity(line: TransferLine, withUnit = true) {
     const conversion = line.unitConversionJson;
-    if (!conversion) return quantity(line.quantity);
+    if (!conversion) return quantity(line.quantity, withUnit ? unitsByItem.get(line.inventoryItemId)?.symbol : undefined);
     return t("inventory.transferConversionDetail", {
       source: quantity(conversion.sourceQuantity, conversion.sourceCode, conversion.sourceScale),
       stock: quantity(line.quantity, conversion.targetCode, conversion.targetScale),
@@ -302,7 +351,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
         notes: String(form.get("notes") || "") || null,
         lines: [{ inventoryItemId: String(form.get("inventoryItemId") || ""), countedQuantity, notes: String(form.get("lineNotes") || "") || null }],
       });
-      setCountOpen(false); resetCount(); setTab("COUNTS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.countCreated"), "success");
+      setCountOpen(false); resetCount(); openTab("COUNTS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.countCreated"), "success");
     } catch (error) { notifyToast({ title: t("inventory.countCreateFailed"), description: error instanceof Error ? error.message : t("inventory.countCreateFailed"), tone: "error" }); }
     finally { setSubmitting(false); }
   }
@@ -326,7 +375,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
         approverUserId: String(form.get("approverUserId") || ""),
         idempotencyKey: crypto.randomUUID(),
       });
-      setAdjustOpen(false); resetAdjustment(); setTab("ADJUSTMENTS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.adjustmentPending"), "success");
+      setAdjustOpen(false); resetAdjustment(); openTab("ADJUSTMENTS"); setRefreshKey((value) => value + 1); notifyToast(t("inventory.adjustmentPending"), "success");
     } catch (error) { notifyToast({ title: t("inventory.adjustmentCreateFailed"), description: error instanceof Error ? error.message : t("inventory.adjustmentCreateFailed"), tone: "error" }); }
     finally { setSubmitting(false); }
   }
@@ -401,59 +450,83 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     ] : []),
   ];
 
+  // The person who opens an operation from an approval decides from there, with the actions of its menu.
+  const detailActions = (detail && "sourceWarehouse" in detail ? transferActions(detail) : detail && "countType" in detail ? countActions(detail) : detail && "adjustmentType" in detail ? adjustmentActions(detail) : [])
+    .filter((action) => action.id !== "open").sort((left, right) => Number(Boolean(right.destructive)) - Number(Boolean(left.destructive)));
   const stockStatusLabel = (low: boolean, available: number) => low ? t("inventory.lowStock") : available > 0 ? t("inventory.available") : locale === "en" ? "No sellable stock" : "Aucun stock vendable";
-  const inventoryStatusItems = [{ id: "", label: t("inventory.allStatuses") }, ...INVENTORY_STATUSES.map((id) => ({ id, label: professionalErpEnumLabel(locale, "inventoryStatus", id) }))];
+  const inventoryStatusItems = [{ id: "", label: t("inventory.allStatuses") }, ...(INVENTORY_STATUSES[tab] || []).map((id) => ({ id, label: professionalErpEnumLabel(locale, "inventoryStatus", id) }))];
   const countTypeItems = ["FULL", "CYCLE", "SPOT"].map((id) => ({ id, label: professionalErpEnumLabel(locale, "countType", id) }));
   const adjustmentItems = ["IN", "OUT"].map((id) => ({ id, label: professionalErpEnumLabel(locale, "adjustmentType", id) }));
   const warehouseItems = [{ id: "", label: t("inventory.select") }, ...lookups.warehouses.map((item) => ({ id: item.id, label: `${item.code} · ${item.name}` }))];
   const inventoryItemChoices = [{ id: "", label: t("inventory.select") }, ...lookups.inventoryItems.map((item) => ({ id: item.id, label: `${item.code}${item.sku ? ` / ${item.sku}` : ""} · ${item.name}` }))];
   const approverItems = [{ id: "", label: t("inventory.selectOtherPerson") }, ...lookups.members.map((item) => ({ id: item.id, label: memberLabel(item) }))];
 
+  const sectionTitle = tab === "STOCK" ? t("inventory.stockSection") : tab === "TRANSFERS" ? t("inventory.transferSection") : tab === "COUNTS" ? t("inventory.countSection") : t("inventory.adjustmentSection");
+  const warehouseLabel = lookups.warehouses.find((item) => item.id === stockWarehouseId)?.name || t("inventory.selectedWarehouse");
+  const statusLabel = inventoryStatusItems.find((item) => item.id === status)?.label || status;
+  const quickStatuses = [PENDING_STATUS[tab], ...(tab === "TRANSFERS" ? ["IN_TRANSIT"] : [])].filter((value): value is string => Boolean(value));
+  const periodLabel = [dateFrom, dateTo].filter(Boolean).map((value) => professionalErpDate(value, locale)).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  // A total that has not been read is left out: a zero would be a false figure.
+  const known = <V,>(collection: { loading: boolean; error: string; items: unknown[] }, value: V) => collection.error || (collection.loading && !collection.items.length) ? undefined : value;
+  const chip = (label: string, count?: number) => count === undefined ? label : `${label} · ${count}`;
+  const pending = (view: InventoryTab, count = 0) => tab !== view && count > 0 ? t("inventory.waiting", { count }) : undefined;
+  const applied = [
+    ...(tab === "STOCK" && stockWarehouseId ? [{ key: "warehouse", label: warehouseLabel, onRemove: () => { setStockWarehouseId(""); setPage(1); } }] : []),
+    ...(status && !quickStatuses.includes(status) ? [{ key: "status", label: statusLabel, onRemove: () => { setStatus(""); setPage(1); } }] : []),
+    ...(dateFrom || dateTo ? [{ key: "period", label: periodLabel, onRemove: () => { setDateFrom(""); setDateTo(""); setPage(1); } }] : []),
+  ];
+  const creation = {
+    transfer: { label: t("inventory.newTransfer"), open: () => setTransferOpen(true) },
+    count: { label: t("inventory.newCount"), open: () => setCountOpen(true) },
+    adjustment: { label: t("inventory.adjustment"), open: () => setAdjustOpen(true) },
+  };
+  // One main action, the one of the open view. "Lots" puts its own in the same place.
+  const mainAction = tab === "LOTS" ? null : tab === "COUNTS" ? "count" : tab === "ADJUSTMENTS" ? "adjustment" : "transfer";
+
   return <ModuleWorkspace density="compact">
-    <ModuleHeader
-      eyebrow={t("inventory.eyebrow", { organization: organizationName })}
+    <ModuleHeader compact
       title={t("inventory.title")}
-      description={`${locale === "en" ? definition.descriptionEn : definition.descriptionFr} ${t("inventory.descriptionSuffix")}`}
-      count={t("inventory.count", { count: stock.pagination.total, suffix: suffix(stock.pagination.total) })}
-      primaryAction={<div data-responsive-actions><Button variant="outline" onClick={() => setAdjustOpen(true)}><PackageSearch className="h-4 w-4" />{t("inventory.adjustment")}</Button><Button variant="outline" onClick={() => setCountOpen(true)}><ClipboardCheck className="h-4 w-4" />{t("inventory.newCount")}</Button><Button onClick={() => setTransferOpen(true)}><Truck className="h-4 w-4" />{t("inventory.newTransfer")}</Button></div>}
+      primaryAction={mainAction ? <Button onClick={creation[mainAction].open} className="min-w-11"><MainActionIcon kind={mainAction} /><span className="max-[374px]:sr-only">{creation[mainAction].label}</span></Button> : <div ref={setMainActionSlot} />}
+      secondaryActions={<>{(["adjustment", "count", "transfer"] as const).filter((kind) => kind !== mainAction).map((kind) => <Button key={kind} variant="outline" onClick={creation[kind].open}><MainActionIcon kind={kind} />{creation[kind].label}</Button>)}</>}
     />
-    <ModuleMetrics className="lg:[&>div]:grid-cols-5" label={t("inventory.metrics")}><ErpDesign2Metric tone="sky" label={t("inventory.trackedItems")} value={stock.pagination.total} /><ErpDesign2Metric tone="rose" label={t("inventory.lowStock")} value={stock.metrics.lowStockCount || 0} hint={locale === "en" ? "Physical threshold · all matching items" : "Seuil physique · tous les articles filtrés"} /><ErpDesign2Metric tone="teal" label={t("inventory.warehouses")} value={stock.metrics.warehouseCount || 0} /><ErpDesign2Metric tone="amber" label={t("inventory.pendingTransfers")} value={transfers.metrics.pending || 0} /><ErpDesign2Metric tone="violet" label={t("inventory.pendingAdjustments")} value={adjustments.metrics.pending || 0} /></ModuleMetrics>
-    <ModuleToolbar
-      search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("inventory.search")} />}
-      controls={<><ProfessionalTabs value={tab} onChange={(value) => { setTab(value); setStatus(""); setPage(1); }} items={[{ id: "STOCK", label: t("inventory.tabStock"), count: stock.pagination.total }, { id: "TRANSFERS", label: t("inventory.tabTransfers"), count: transfers.pagination.total }, { id: "COUNTS", label: t("inventory.tabCounts"), count: counts.pagination.total }, { id: "ADJUSTMENTS", label: t("inventory.tabAdjustments"), count: adjustments.pagination.total }]} /></>}
-      summary={t("inventory.mobileSummary")}
-    />
-    <ModuleContent density="compact">
-      <InventoryStockGovernance organizationId={organizationId} organizationName={organizationName} locale={locale} warehouses={lookups.warehouses} />
-      <ErpDesign2RegisterSection id="inventory-operation-register" title={tab === "STOCK" ? t("inventory.stockSection") : tab === "TRANSFERS" ? t("inventory.transferSection") : tab === "COUNTS" ? t("inventory.countSection") : t("inventory.adjustmentSection")} description={tab === "STOCK" ? t("inventory.stockDescription") : tab === "TRANSFERS" ? t("inventory.transferDescription") : tab === "COUNTS" ? t("inventory.countDescription") : t("inventory.adjustmentDescription")}>
-        {tab === "STOCK" ? <div className="mb-3 flex min-w-0 max-w-full flex-wrap items-end gap-3">
-          <label className="grid min-w-0 max-w-full gap-1 text-xs font-bold text-dtsc-muted">{locale === "en" ? "Stock warehouse" : "Dépôt du stock"}
-            <select data-testid="inventory-register-warehouse" value={stockWarehouseId} onChange={(event) => { setStockWarehouseId(event.target.value); setPage(1); }} className="min-h-11 min-w-0 w-full max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink">
-              <option value="">{locale === "en" ? "All authorized warehouses" : "Tous les dépôts autorisés"}</option>
-              {lookups.warehouses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
-            </select>
-          </label>
-          <label className="flex min-h-11 min-w-0 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={stockLowOnly} onChange={(event) => { setStockLowOnly(event.target.checked); setPage(1); }} className="h-4 w-4 shrink-0 accent-sky-600" />{locale === "en" ? "Low physical stock only" : "Stock physique faible uniquement"}</label>
-        </div> : null}
-        {tab === "STOCK" && !stock.loading && !stock.error ? <div className="grid min-w-0 gap-3" data-inventory-quantity-totals>
-          {stock.extra.quantityTotals?.length ? <ModuleMetrics label={locale === "fr" ? "Quantités filtrées, toutes pages" : "Filtered quantities, all pages"}>{stock.extra.quantityTotals.map(row => <ErpDesign2Metric key={`${row.unitId}:${row.metric}`} tone="teal" label={`${inventoryQuantityMetricLabel(row.metric,locale)} · ${row.unit}`} value={quantity(row.value,row.unit,row.decimalScale)} hint={row.precisionMismatch ? (locale === "fr" ? "Précision historique à vérifier" : "Historical precision needs review") : locale === "fr" ? "Toutes les pages filtrées" : "All filtered pages"} />)}</ModuleMetrics> : <p className="text-sm text-dtsc-muted">{locale === "fr" ? "Aucune quantité dans le résultat filtré." : "No quantities in the filtered result."}</p>}
-          <details className="min-w-0 rounded-xl border border-dtsc-border p-3"><summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{locale === "fr" ? "Comparer avec le général et la page" : "Compare general and page totals"}</summary>
-            {([["general",stock.extra.generalQuantityTotals],["page",stock.extra.pageQuantityTotals]] as const).map(([scope,rows])=><ModuleMetrics key={scope} label={scope === "general" ? (locale === "fr" ? "Général autorisé sans filtres" : "Authorized general totals without filters") : (locale === "fr" ? "Page affichée" : "Displayed page")}>{(rows||[]).map(row=><ErpDesign2Metric key={`${row.unitId}:${row.metric}`} tone="slate" label={`${inventoryQuantityMetricLabel(row.metric,locale)} · ${row.unit}`} value={quantity(row.value,row.unit,row.decimalScale)} hint={scope === "general" ? (locale === "fr" ? "Sans filtres, dépôts autorisés" : "Without filters, authorized warehouses") : (locale === "fr" ? "Page affichée uniquement" : "Displayed page only")} />)}</ModuleMetrics>)}
-          </details>
-        </div> : null}
-        <ErpDesign2RegisterTools locale={locale} organizationName={organizationName}
-          title={tab === "STOCK" ? t("inventory.stockSection") : tab === "TRANSFERS" ? t("inventory.transferSection") : tab === "COUNTS" ? t("inventory.countSection") : t("inventory.adjustmentSection")}
+    <ProfessionalTabs label={t("inventory.views")} value={tab} onChange={openTab} items={[
+      { id: "STOCK", label: t("inventory.tabStock"), count: known(stock, stock.pagination.total) },
+      { id: "LOTS", label: t("inventory.tabLots") },
+      { id: "TRANSFERS", label: t("inventory.tabTransfers"), count: known(transfers, transfers.pagination.total), attention: pending("TRANSFERS", transfers.metrics.pending) },
+      { id: "COUNTS", label: t("inventory.tabCounts"), count: known(counts, counts.pagination.total), attention: pending("COUNTS", counts.metrics.pending) },
+      { id: "ADJUSTMENTS", label: t("inventory.tabAdjustments"), count: known(adjustments, adjustments.pagination.total), attention: pending("ADJUSTMENTS", adjustments.metrics.pending) },
+    ]} />
+    {tab === "LOTS" ? <InventoryStockGovernance key={`${searchParams.get("lotId") || ""}:${searchParams.get("custodyId") || ""}`} organizationId={organizationId} organizationName={organizationName} locale={locale} warehouses={lookups.warehouses} mainActionSlot={mainActionSlot} /> : <>
+      <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
+        search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={tab === "STOCK" ? t("inventory.search") : tab === "ADJUSTMENTS" ? t("inventory.searchAdjustment") : t("inventory.searchReference")} />}
+        controls={<ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={sectionTitle}
           endpoint={`/api/enterprise/${organizationId}/${tab === "STOCK" ? "inventory" : tab === "TRANSFERS" ? "stock-transfers" : tab === "COUNTS" ? "inventory-counts" : "stock-adjustments"}`}
           filters={tab === "STOCK" ? { search, warehouseId: stockWarehouseId, lowStock: stockLowOnly ? "true" : "" } : { search, status, dateFrom, dateTo }}
-          reportFilters={tab === "STOCK" ? [
-            ...(search.trim() ? [{ label: locale === "en" ? "Search" : "Recherche", value: search.trim() }] : []),
-            { label: locale === "en" ? "Warehouse" : "Dépôt", value: stockWarehouseId ? lookups.warehouses.find((item) => item.id === stockWarehouseId)?.name || (locale === "en" ? "Selected warehouse" : "Dépôt sélectionné") : (locale === "en" ? "All authorized warehouses" : "Tous les dépôts autorisés") },
-            ...(stockLowOnly ? [{ label: locale === "en" ? "Physical threshold" : "Seuil physique", value: locale === "en" ? "Low stock only" : "Stock faible uniquement" }] : []),
-          ] : undefined}
+          reportFilters={[
+            ...(search.trim() ? [{ label: t("inventory.reportSearch"), value: search.trim() }] : []),
+            ...(tab === "STOCK" ? [{ label: t("inventory.reportWarehouse"), value: stockWarehouseId ? warehouseLabel : t("inventory.allWarehouses") }] : []),
+            ...(tab === "STOCK" && stockLowOnly ? [{ label: t("inventory.reportThreshold"), value: t("inventory.lowStockOnly") }] : []),
+            ...(status ? [{ label: t("inventory.reportStatus"), value: statusLabel }] : []),
+            ...(periodLabel ? [{ label: t("inventory.reportPeriod"), value: periodLabel }] : []),
+          ]}
           status={status} statuses={tab !== "STOCK" ? inventoryStatusItems : undefined}
           onStatusChange={tab !== "STOCK" ? (value) => { setStatus(value); setPage(1); } : undefined}
           dateFrom={dateFrom} dateTo={dateTo}
           onDateChange={tab !== "STOCK" ? (from, to) => { setDateFrom(from); setDateTo(to); setPage(1); } : undefined}
+          folded={{
+            applied, onReset: resetFilters, resultCount: activeCollection.pagination.total,
+            quick: tab === "STOCK"
+              ? <FilterChip active={stockLowOnly} onSelect={() => { setStockLowOnly((value) => !value); setPage(1); }}>{chip(t("inventory.lowStock"), known(stock, stock.metrics.lowStockCount || 0))}</FilterChip>
+              : quickStatuses.map((value) => <FilterChip key={value} active={status === value} onSelect={() => { setStatus(status === value ? "" : value); setPage(1); }}>{value === PENDING_STATUS[tab] ? chip(t("inventory.toValidate"), known(activeCollection, activeCollection.metrics.pending || 0)) : professionalErpEnumLabel(locale, "inventoryStatus", value)}</FilterChip>),
+            filters: tab === "STOCK" ? <>
+              <Field label={t("inventory.reportWarehouse")}><select data-testid="inventory-register-warehouse" value={stockWarehouseId} onChange={(event) => { setStockWarehouseId(event.target.value); setPage(1); }} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink md:text-sm">
+                <option value="">{t("inventory.allWarehouses")}</option>
+                {lookups.warehouses.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}
+              </select></Field>
+              <label className="flex min-h-11 min-w-0 items-center gap-3 text-body text-dtsc-ink"><input type="checkbox" checked={stockLowOnly} onChange={(event) => { setStockLowOnly(event.target.checked); setPage(1); }} className="size-5 shrink-0" />{t("inventory.lowStockOnly")}</label>
+            </> : undefined,
+            menu: tab === "STOCK" ? [{ key: "totals", label: t("inventory.totals"), icon: Sigma, onSelect: () => setTotalsOpen(true) }] : [],
+          }}
           columns={tab === "STOCK" ? [
             { key: "code", labelFr: "Code", labelEn: "Code", get: (row) => String((row.catalogItem as InventoryItem["catalogItem"] | null)?.code || "") },
             { key: "sku", labelFr: "SKU", labelEn: "SKU", get: (row) => String((row.catalogItem as InventoryItem["catalogItem"] | null)?.sku || "") },
@@ -471,7 +544,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
             { key: "requested", labelFr: "Date de demande", labelEn: "Requested at", get: row => String(row.requestedAt || "") },
             { key: "quantities", labelFr: "Articles et quantités", labelEn: "Items and quantities", get: row => ((row.lines || []) as TransferLine[]).map(line => {
               const item = line.inventoryItem?.catalogItem;
-              return [item?.code, item?.name, transferLineQuantity(line)].filter(Boolean).join(" · ");
+              return [item?.code, item?.name, transferLineQuantity(line, false)].filter(Boolean).join(" · ");
             }).join(" | ") },
           ] : [
             { key: "reference", labelFr: "Référence / Code", labelEn: "Reference / Code", get: (row) => String(row.reference || (row.catalogItem as { code?: string } | null)?.code || "") },
@@ -484,18 +557,28 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
             { key: "available", labelFr: "Disponible", labelEn: "Available stock", get: (row) => Number(row.quantityAvailable || 0) },
             { key: "quantity", labelFr: "Quantité ajustée", labelEn: "Adjusted quantity", get: (row) => Number(row.quantity || 0) },
             { key: "requested", labelFr: "Date de demande", labelEn: "Requested at", get: (row) => String(row.requestedAt || row.createdAt || "") },
-          ]} />
-         {activeCollection.error ? <ProfessionalError message={activeCollection.error} /> : activeCollection.loading ? <ProfessionalLoading /> : tab === "STOCK" ? (
-          stock.items.length ? <BusinessList ariaLabel={t("inventory.stockAria")}>{stock.items.map((item) => <BusinessListItem key={item.id} title={`${item.catalogItem.code} · ${item.catalogItem.name}`} status={<StatusBadge tone={item.isLowStock ? "danger" : item.quantityAvailable > 0 ? "success" : "warning"}>{stockStatusLabel(item.isLowStock, item.quantityAvailable)}</StatusBadge>} meta={`${t("inventory.availableQuantity", { value: quantity(item.quantityAvailableExact ?? item.quantityAvailable, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale) })} · ${t("inventory.reservedQuantity", { value: quantity(item.quantityReservedExact ?? item.quantityReserved, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale) })}`} description={item.balances.map((balance) => `${balance.warehouse.name}${balance.storageLocation ? ` / ${balance.storageLocation.name}` : ""}: ${quantity(balance.quantityOnHand, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale)}`).join(" · ") || t("inventory.noBalance")} onOpen={() => setDetail(item)} openLabel={t("inventory.openStock", { name: item.catalogItem.name })} />)}</BusinessList> : <EmptyState compact title={t("inventory.noTrackedItem")} description={t("inventory.noTrackedItemDescription")} />
+          ]} />}
+      />
+      <ErpDesign2RegisterSection id="inventory-operation-register" hideHeading title={sectionTitle}>
+        <div id="inventory-items" className="scroll-mt-24">
+        {activeCollection.error ? <ProfessionalError message={activeCollection.error} /> : activeCollection.loading ? <ProfessionalLoading /> : tab === "STOCK" ? (
+          stock.items.length ? <BusinessList ariaLabel={t("inventory.stockAria")}>{stock.items.map((item) => <BusinessListItem key={item.id} title={item.catalogItem.name}
+            status={<span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end"><span className="min-w-0 break-words text-body font-semibold tabular-nums text-dtsc-ink">{t("inventory.availableQuantity", { value: quantity(item.quantityAvailableExact ?? item.quantityAvailable, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale) })}</span>{item.isLowStock || item.quantityAvailable <= 0 ? <StatusBadge tone={item.isLowStock ? "danger" : "warning"}>{stockStatusLabel(item.isLowStock, item.quantityAvailable)}</StatusBadge> : null}</span>}
+            meta={`${item.catalogItem.code} · ${t("inventory.reservedQuantity", { value: quantity(item.quantityReservedExact ?? item.quantityReserved, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale) })}`}
+            description={item.balances.map((balance) => `${balance.warehouse.name}${balance.storageLocation ? ` / ${balance.storageLocation.name}` : ""} : ${quantity(balance.quantityOnHand, item.catalogItem.unitOfMeasure?.symbol, item.catalogItem.unitOfMeasure?.decimalScale)}`).join(" · ") || t("inventory.noBalance")} onOpen={() => setDetail(item)} openLabel={t("inventory.openStock", { name: item.catalogItem.name })} />)}</BusinessList> : <NoResult filtered={Boolean(search.trim() || stockWarehouseId || stockLowOnly)} title={t("inventory.noTrackedItem")} description={t("inventory.noTrackedItemDescription")} />
         ) : tab === "TRANSFERS" ? (
-          transfers.items.length ? <BusinessList ariaLabel={t("inventory.transfersAria")}>{transfers.items.map((item) => <BusinessListItem key={item.id} title={item.reference} leading={<Truck className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${item.sourceWarehouse.name} → ${item.destinationWarehouse.name}`} description={`${t("inventory.lines", { count: item.lines.length, suffix: suffix(item.lines.length) })} · ${t("inventory.requestedOn", { date: professionalErpDate(item.requestedAt, locale) })}`} onOpen={() => setDetail(item)} actions={<ContextActions label={t("inventory.transferActions")} actions={transferActions(item)} />} />)}</BusinessList> : <EmptyState compact title={t("inventory.noTransfer")} description={t("inventory.noTransferDescription")} />
+          transfers.items.length ? <BusinessList ariaLabel={t("inventory.transfersAria")}>{transfers.items.map((item) => <BusinessListItem key={item.id} title={item.reference} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${item.sourceWarehouse.name} → ${item.destinationWarehouse.name}`} description={`${t("inventory.lines", { count: item.lines.length, suffix: suffix(item.lines.length) })} · ${t("inventory.requestedOn", { date: professionalErpDate(item.requestedAt, locale) })}`} onOpen={() => setDetail(item)} openLabel={t("inventory.openOperation", { reference: item.reference })} actions={<ContextActions label={t("inventory.transferActions")} actions={transferActions(item)} />} />)}</BusinessList> : <NoResult filtered={Boolean(search.trim() || applied.length || status)} title={t("inventory.noTransfer")} description={t("inventory.noTransferDescription")} />
         ) : tab === "COUNTS" ? (
-          counts.items.length ? <BusinessList ariaLabel={t("inventory.countsAria")}>{counts.items.map((item) => <BusinessListItem key={item.id} title={item.reference} leading={<ClipboardCheck className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${lookups.warehouses.find((warehouse) => warehouse.id === item.warehouseId)?.name || t("inventory.warehouse")} · ${professionalErpEnumLabel(locale, "countType", item.countType)}`} description={t("inventory.countedItems", { count: item.lines.length, suffix: suffix(item.lines.length) })} onOpen={() => setDetail(item)} actions={<ContextActions label={t("inventory.countActions")} actions={countActions(item)} />} />)}</BusinessList> : <EmptyState compact title={t("inventory.noCount")} description={t("inventory.noCountDescription")} />
-        ) : adjustments.items.length ? <BusinessList ariaLabel={t("inventory.adjustmentsAria")}>{adjustments.items.map((item) => <BusinessListItem key={item.id} title={item.reference} leading={<PackageSearch className="h-5 w-5 text-dtsc-blue" />} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${item.inventoryItem?.catalogItem?.code || "—"} · ${item.inventoryItem?.catalogItem?.name || t("inventory.item")}`} description={`${item.lossReason ? (locale==="fr"?"Perte de stock":"Stock loss") : professionalErpEnumLabel(locale, "adjustmentType", item.adjustmentType)} · ${quantity(item.quantity)} · ${item.reason}`} onOpen={() => setDetail(item)} actions={<ContextActions label={t("inventory.adjustmentActions")} actions={adjustmentActions(item)} />} />)}</BusinessList> : <EmptyState compact title={t("inventory.noAdjustment")} description={t("inventory.noAdjustmentDescription")} />}
+          counts.items.length ? <BusinessList ariaLabel={t("inventory.countsAria")}>{counts.items.map((item) => <BusinessListItem key={item.id} title={item.reference} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${lookups.warehouses.find((warehouse) => warehouse.id === item.warehouseId)?.name || t("inventory.warehouse")} · ${professionalErpEnumLabel(locale, "countType", item.countType)}`} description={t("inventory.countedItems", { count: item.lines.length, suffix: suffix(item.lines.length) })} onOpen={() => setDetail(item)} openLabel={t("inventory.openOperation", { reference: item.reference })} actions={<ContextActions label={t("inventory.countActions")} actions={countActions(item)} />} />)}</BusinessList> : <NoResult filtered={Boolean(search.trim() || applied.length || status)} title={t("inventory.noCount")} description={t("inventory.noCountDescription")} />
+        ) : adjustments.items.length ? <BusinessList ariaLabel={t("inventory.adjustmentsAria")}>{adjustments.items.map((item) => <BusinessListItem key={item.id} title={item.reference} status={<StatusBadge tone={statusTone(item.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", item.status)}</StatusBadge>} meta={`${item.inventoryItem?.catalogItem?.code || "—"} · ${item.inventoryItem?.catalogItem?.name || t("inventory.item")}`} description={`${item.lossReason ? (locale==="fr"?"Perte de stock":"Stock loss") : professionalErpEnumLabel(locale, "adjustmentType", item.adjustmentType)} · ${quantity(item.quantity, unitsByItem.get(item.inventoryItemId)?.symbol)} · ${item.reason}`} onOpen={() => setDetail(item)} openLabel={t("inventory.openOperation", { reference: item.reference })} actions={<ContextActions label={t("inventory.adjustmentActions")} actions={adjustmentActions(item)} />} />)}</BusinessList> : <NoResult filtered={Boolean(search.trim() || applied.length || status)} title={t("inventory.noAdjustment")} description={t("inventory.noAdjustmentDescription")} />}
+        </div>
       </ErpDesign2RegisterSection>
       {activeCollection.pagination.pageCount > 1 ? <div className="flex items-center justify-between gap-2 text-sm text-dtsc-muted"><span>{t("common.page", { current: page, total: activeCollection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{t("common.previous")}</Button><Button variant="outline" disabled={page >= activeCollection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{t("common.next")}</Button></div></div> : null}
-      <ProfessionalHelp moduleCode="INVENTORY_LOGISTICS" />
-    </ModuleContent>
+    </>}
+    <p className="text-meta text-dtsc-muted">{t("inventory.descriptionSuffix")}</p>
+    <ProfessionalHelp moduleCode="INVENTORY_LOGISTICS" />
+
+    <InventoryQuantityTotalsDialog open={totalsOpen} onClose={() => setTotalsOpen(false)} locale={locale} totals={stock.extra} warehouseCount={stock.metrics.warehouseCount || 0} format={(row) => quantity(row.value, row.unit, row.decimalScale)} />
 
     <Dialog presentation="editor" open={transferOpen} onClose={() => { setTransferOpen(false); resetTransfer(); }} title={t("inventory.newTransferTitle")} description={t("inventory.newTransferDescription")} className="max-w-4xl"><form onSubmit={createTransfer} className="grid gap-5"><ProfessionalFormSection title={t("inventory.route")}><Field label={t("inventory.sourceWarehouse")}><NativeSelect name="sourceWarehouseId" required value={sourceWarehouseId} onChange={setSourceWarehouseId} items={warehouseItems} /></Field><Field label={t("inventory.targetWarehouse")}><NativeSelect name="destinationWarehouseId" required value={destinationWarehouseId} onChange={setDestinationWarehouseId} items={warehouseItems.filter((item) => !item.id || item.id !== sourceWarehouseId)} /></Field><Field label={t("inventory.approver")}><NativeSelect name="approverUserId" required items={approverItems} /></Field><Field label={t("inventory.reason")}><Input name="notes" /></Field></ProfessionalFormSection><ProfessionalFormSection title={t("inventory.itemAndQuantity")}><Field label={t("inventory.item")}><NativeSelect name="inventoryItemId" required value={transferInventoryId} onChange={setTransferInventoryId} items={inventoryItemChoices} /></Field>{transferConversions.length ? <Field label={t("inventory.transferInputUnit")} help={selectedTransferConversion ? t("inventory.transferConversionRatio", {
           source: selectedTransferConversion.sourceCode, target: selectedTransferConversion.targetCode,
@@ -527,7 +610,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
       </form>
     </Dialog>
 
-    <Dialog presentation="editor" open={Boolean(detail)} onClose={() => setDetail(null)} title={detail && "reference" in detail ? detail.reference : detail && "catalogItem" in detail ? detail.catalogItem.name : t("inventory.operationalDetail")} className="max-w-4xl">{detail && "catalogItem" in detail ? <BusinessList ariaLabel={t("inventory.balancesAria")}>{detail.balances.map((balance) => <BusinessListItem key={balance.id} title={`${balance.warehouse.code} · ${balance.warehouse.name}`} meta={balance.storageLocation ? `${balance.storageLocation.code} · ${balance.storageLocation.name}` : t("inventory.noLocation")} description={balance.stockLot ? `${t("inventory.lot", { number: balance.stockLot.lotNumber })}${balance.stockLot.expiryDate ? ` · ${t("inventory.expiresOn", { date: professionalErpDate(balance.stockLot.expiryDate, locale) })}` : ""}` : t("inventory.noLot")} status={<StatusBadge>{quantity(balance.quantityOnHand, detail.catalogItem.unitOfMeasure?.symbol, detail.catalogItem.unitOfMeasure?.decimalScale)}</StatusBadge>} />)}</BusinessList> : detail && "sourceWarehouse" in detail ? <div className="grid gap-4"><p className="text-sm text-dtsc-muted">{detail.sourceWarehouse.name} → {detail.destinationWarehouse.name}</p><BusinessList ariaLabel={t("inventory.transferLines")}>{detail.lines.map((line) => <BusinessListItem key={line.id} title={lookups.inventoryItems.find((item) => item.id === line.inventoryItemId)?.name || t("inventory.item")} description={transferLineQuantity(line)} />)}</BusinessList></div> : detail && "countType" in detail ? <BusinessList ariaLabel={t("inventory.inventoryVariances")}>{detail.lines.map((line) => <BusinessListItem key={line.id} title={lookups.inventoryItems.find((item) => item.id === line.inventoryItemId)?.name || t("inventory.item")} meta={`${t("inventory.theoretical", { value: quantity(line.expectedQuantity) })} · ${t("inventory.counted", { value: line.countedQuantity == null ? "—" : quantity(line.countedQuantity) })}`} status={<StatusBadge tone={Number(line.varianceQuantity || 0) === 0 ? "success" : "warning"}>{t("inventory.variance", { value: line.varianceQuantity == null ? "—" : quantity(line.varianceQuantity) })}</StatusBadge>} />)}</BusinessList> : detail && "adjustmentType" in detail ? <div className="grid gap-3 text-sm"><p><strong>{t("inventory.item")}:</strong> {detail.inventoryItem?.catalogItem?.name || lookups.inventoryItems.find((item) => item.id === detail.inventoryItemId)?.name || "—"}</p><p><strong>{t("inventory.direction")}:</strong> {professionalErpEnumLabel(locale, "adjustmentType", detail.adjustmentType)}</p><p><strong>{t("inventory.quantity")}:</strong> {quantity(detail.quantity)}</p><p><strong>{t("inventory.reason")}:</strong> {detail.reason}</p><StatusBadge tone={statusTone(detail.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", detail.status)}</StatusBadge></div> : null}</Dialog>
+    <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail && "reference" in detail ? detail.reference : detail && "catalogItem" in detail ? detail.catalogItem.name : t("inventory.operationalDetail")} footer={detailActions.length ? detailActions.map((action) => <Button key={action.id} type="button" variant={action.destructive ? "outline" : "default"} className={action.destructive ? "text-dtsc-danger" : undefined} onClick={() => { setDetail(null); action.onSelect(); }}>{action.label}</Button>) : undefined}>{detail && "status" in detail ? <div className="mb-3"><StatusBadge tone={statusTone(detail.status)}>{professionalErpEnumLabel(locale, "inventoryStatus", detail.status)}</StatusBadge></div> : null}{detail && "catalogItem" in detail ? <BusinessList ariaLabel={t("inventory.balancesAria")}>{detail.balances.map((balance) => <BusinessListItem key={balance.id} title={`${balance.warehouse.code} · ${balance.warehouse.name}`} meta={balance.storageLocation ? `${balance.storageLocation.code} · ${balance.storageLocation.name}` : t("inventory.noLocation")} description={balance.stockLot ? `${t("inventory.lot", { number: balance.stockLot.lotNumber })}${balance.stockLot.expiryDate ? ` · ${t("inventory.expiresOn", { date: professionalErpDate(balance.stockLot.expiryDate, locale) })}` : ""}` : t("inventory.noLot")} status={<StatusBadge>{quantity(balance.quantityOnHand, detail.catalogItem.unitOfMeasure?.symbol, detail.catalogItem.unitOfMeasure?.decimalScale)}</StatusBadge>} />)}</BusinessList> : detail && "sourceWarehouse" in detail ? <div className="grid gap-4"><p className="text-sm text-dtsc-muted">{detail.sourceWarehouse.name} → {detail.destinationWarehouse.name}</p><BusinessList ariaLabel={t("inventory.transferLines")}>{detail.lines.map((line) => <BusinessListItem key={line.id} title={lookups.inventoryItems.find((item) => item.id === line.inventoryItemId)?.name || t("inventory.item")} description={transferLineQuantity(line)} />)}</BusinessList></div> : detail && "countType" in detail ? <BusinessList ariaLabel={t("inventory.inventoryVariances")}>{detail.lines.map((line) => <BusinessListItem key={line.id} title={lookups.inventoryItems.find((item) => item.id === line.inventoryItemId)?.name || t("inventory.item")} meta={`${t("inventory.theoretical", { value: quantity(line.expectedQuantity, unitsByItem.get(line.inventoryItemId)?.symbol) })} · ${t("inventory.counted", { value: line.countedQuantity == null ? "—" : quantity(line.countedQuantity, unitsByItem.get(line.inventoryItemId)?.symbol) })}`} status={<StatusBadge tone={Number(line.varianceQuantity || 0) === 0 ? "success" : "warning"}>{t("inventory.variance", { value: line.varianceQuantity == null ? "—" : quantity(line.varianceQuantity, unitsByItem.get(line.inventoryItemId)?.symbol) })}</StatusBadge>} />)}</BusinessList> : detail && "adjustmentType" in detail ? <div className="grid gap-3 text-sm"><p><strong>{t("inventory.item")}:</strong> {detail.inventoryItem?.catalogItem?.name || lookups.inventoryItems.find((item) => item.id === detail.inventoryItemId)?.name || "—"}</p><p><strong>{t("inventory.direction")}:</strong> {professionalErpEnumLabel(locale, "adjustmentType", detail.adjustmentType)}</p><p><strong>{t("inventory.quantity")}:</strong> {quantity(detail.quantity, unitsByItem.get(detail.inventoryItemId)?.symbol)}</p><p><strong>{t("inventory.reason")}:</strong> {detail.reason}</p></div> : null}</Dialog>
 
     <Dialog open={Boolean(decisionTarget)} onClose={() => !submitting && setDecisionTarget(null)} title={decisionTarget?.decision === "APPROVE" ? t("inventory.reviewApprove") : t("inventory.reviewReject")} description={t("inventory.decisionReviewDescription")} presentation="editor">
       {decisionTarget ? <form onSubmit={decide} className="grid gap-4"><div className="rounded-xl border border-dtsc-border bg-dtsc-page p-4 text-sm"><strong>{"reference" in decisionTarget.entity ? decisionTarget.entity.reference : "—"}</strong><p className="mt-1 text-dtsc-muted">{decisionTarget.kind === "TRANSFER" ? t("inventory.transferKind") : decisionTarget.kind === "COUNT" ? t("inventory.countKind") : t("inventory.adjustmentKind")}</p>
@@ -539,7 +622,7 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     <Dialog open={Boolean(receiptTarget)} onClose={() => !submitting && setReceiptTarget(null)} title={locale === "fr" ? "Réception physique du transfert" : "Physical transfer receipt"} description={locale === "fr" ? "Confirmez uniquement les marchandises réellement reçues. Cette action ajoutera le stock à la boutique destinataire et sera journalisée." : "Confirm only goods that were physically received. This adds stock to the destination and is recorded in the audit trail."} presentation="editor">
       {receiptTarget ? <form onSubmit={receiveTransfer} className="grid gap-4">
         <div className="rounded-xl border border-dtsc-border bg-dtsc-page p-4 text-sm text-dtsc-ink">
-          <p className="font-bold">{receiptTarget.reference}</p>
+          <p className="font-semibold">{receiptTarget.reference}</p>
           <p className="mt-2 text-dtsc-muted">{receiptTarget.sourceWarehouse.name} → {receiptTarget.destinationWarehouse.name}</p>
           {receiptTarget.lines.map((line) => <p key={line.id} className="mt-2">{lookups.inventoryItems.find((item) => item.id === line.inventoryItemId)?.name || line.inventoryItemId} · {transferLineQuantity(line)}</p>)}
         </div>

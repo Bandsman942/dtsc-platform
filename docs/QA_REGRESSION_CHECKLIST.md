@@ -1,3 +1,16 @@
+## Stock et onglets de l’ERP au nouveau design · #1366
+
+- [ ] Sur téléphone, ouvrir Stock : au moins trois articles entiers avec leur quantité disponible.
+- [ ] « Stock faible », puis Filtres avec un dépôt : le nombre de résultats suit, la puce se retire. « … » ouvre les totaux et les exports.
+- [ ] Chaque vue garde son adresse après rechargement. Chercher dans Stock ne change pas les totaux des autres onglets.
+- [ ] « Actualiser » relit la liste après un mouvement fait sur un autre appareil. Même contrôle dans un autre module ERP.
+- [ ] Ouvrir une validation de transfert, d’inventaire et d’ajustement : l’opération s’ouvre, puis se valide ou se refuse avec motif.
+- [ ] Lots : une alerte, un lot, sa traçabilité, sa qualité ; un lot rappelé montre toujours son motif. Règles par article : seuil, suivi, répartition historique.
+- [ ] Créer un transfert, un inventaire, un ajustement et un lot : mêmes champs, mêmes contrôles, mêmes refus qu’avant.
+- [ ] Un collaborateur limité à une boutique ne voit que ses dépôts. Sans droit d’administration du stock, les règles restent en lecture.
+- [ ] Onglets de Ventes, Achats, Finance, Ressources humaines, Gaming et boutique : la sélection se distingue de l’action principale.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Tableau de bord au nouveau design · #1363
 
 - [ ] Sur téléphone, ouvrir l’application : le salut, puis au moins trois actions entières. Toucher une ligne n’importe où ouvre l’élément.

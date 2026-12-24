@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { readFile } from "node:fs/promises";
+import { expectMetricRailKeyboard } from "./support/metrics.mjs";
+import { expectTotalsFit, withStockExport, withStockFilters, withStockTotals } from "./support/stock.mjs";
 
 const prisma = new PrismaClient();
 const baseUrl = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -618,11 +620,13 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         const registerBody=await registerResponse.json();
         await expect(stockRegister.getByText(locale === "fr" ? "Aucun stock vendable" : "No sellable stock", { exact: true })).toBeVisible();
         async function downloadRegister(format) {
-          const downloaded = page.waitForEvent("download");
-          await stockRegister.getByRole("button", { name: format, exact: true }).click();
-          const file = await downloaded;
-          expect(await file.failure()).toBeNull();
-          return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+          return withStockExport(page, locale, async (dialog) => {
+            const downloaded = page.waitForEvent("download");
+            await dialog.getByRole("button", { name: format, exact: true }).click();
+            const file = await downloaded;
+            expect(await file.failure()).toBeNull();
+            return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+          });
         }
         const csv = await downloadRegister("CSV");
         expect(csv.name).toMatch(/\.csv$/i);
@@ -641,8 +645,10 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         for(const row of registerBody.generalQuantityTotals)expect(rows.some(line=>line.startsWith(`"${locale==="fr"?"Total général autorisé sans filtres":"Authorized general total without filters"} · ${metricLabels[row.metric]} · ${row.unit}","${row.value} ${row.unit}${row.precisionMismatch?(locale==="fr"?" · Précision à vérifier":" · Precision needs review"):""}"`))).toBe(true);
         expect(rows.at(-2).startsWith(`"${locale === "fr" ? "Recherche" : "Search"}","${key}"`)).toBe(true);
         expect(rows.at(-1).startsWith(locale === "fr" ? '"Dépôt","Tous les dépôts autorisés"' : '"Warehouse","All authorized warehouses"')).toBe(true);
-        const quantityCards=page.locator("[data-inventory-quantity-totals]").getByRole("region",{name:locale==="fr"?"Quantités filtrées, toutes pages":"Filtered quantities, all pages",exact:true});
-        for(const metric of Object.values(metricLabels))await expect(quantityCards.getByText(`${metric} · ${unit.symbol||unit.name}`,{exact:true})).toBeVisible();
+        await withStockTotals(page, locale, async (dialog) => {
+          const quantityCards=dialog.locator("[data-inventory-quantity-totals]").getByRole("region",{name:locale==="fr"?"Quantités filtrées, toutes pages":"Filtered quantities, all pages",exact:true});
+          for(const metric of Object.values(metricLabels))await expect(quantityCards.getByText(`${metric} · ${unit.symbol||unit.name}`,{exact:true})).toBeVisible();
+        });
         await page.screenshot({path:test.info().outputPath(`1228-stock-${locale}-${theme}-${widths[0]}.png`),fullPage:true});
         if (locale === "en") {
           const xlsx = await downloadRegister("Excel");
@@ -653,14 +659,15 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
           expect(pdf.name).toMatch(/\.pdf$/i);
           expect(pdf.bytes.subarray(0, 5).toString()).toBe("%PDF-");
         }
-        const warehouseFilter = stockRegister.getByTestId("inventory-register-warehouse");
         const scopedQuery = page.waitForResponse(response => {
           const url = new URL(response.url());
           return url.pathname === "/api/enterprise/" + organizationId + "/inventory" &&
             url.searchParams.get("warehouseId") === fixture.warehouseId && url.searchParams.get("search") === key;
         });
-        await warehouseFilter.selectOption(fixture.warehouseId);
-        const scopedStock = await scopedQuery;
+        const scopedStock = await withStockFilters(page, locale, async (dialog) => {
+          await dialog.getByTestId("inventory-register-warehouse").selectOption(fixture.warehouseId);
+          return scopedQuery;
+        });
         expect(scopedStock.ok()).toBeTruthy();
         const scopedBody=await scopedStock.json();
         expect(scopedBody.items).toEqual([]);
@@ -672,10 +679,24 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         expect(scopedRows[1]).toBe(Array(8).fill('""').join(","));
         expect(scopedRows[4].startsWith(locale==="fr"?'"Enregistrements","0"':'"Records","0"')).toBe(true);
         expect(scopedRows.some(line=>line.startsWith(locale==="fr"?'"Sous-total filtré':'"Filtered subtotal'))).toBe(false);
-        await warehouseFilter.selectOption("");
+        const unscopedQuery = () => page.waitForResponse(response => {
+          const url = new URL(response.url());
+          return url.pathname === "/api/enterprise/" + organizationId + "/inventory" && url.searchParams.get("search") === key && !url.searchParams.get("warehouseId");
+        });
+        await withStockFilters(page, locale, (dialog) => Promise.all([unscopedQuery(), dialog.getByTestId("inventory-register-warehouse").selectOption("")]));
+        // #1366: the refresh of the header reads the list again, with its filters.
+        const refreshedQuery = unscopedQuery();
+        await page.locator("[data-workspace-refresh-action] button").click();
+        expect((await refreshedQuery).ok()).toBeTruthy();
+        // The view is in the address: a reload keeps it.
+        const batchesTab = page.locator("[data-professional-tabs]").getByRole("button", { name: locale === "fr" ? "Lots" : "Batches", exact: true });
+        await batchesTab.click();
+        await expect(page).toHaveURL(/\/INVENTORY_LOGISTICS\?tab=LOTS$/);
+        await page.reload();
+        await expect(batchesTab).toHaveAttribute("aria-pressed", "true");
         const governance = page.getByTestId("inventory-stock-governance");
         await expect(governance.getByRole("heading", { name: locale === "fr" ? "Règles de stock, lots et péremptions" : "Stock rules, batches and expiry", exact: true })).toBeVisible();
-        await governance.getByRole("button", { name: locale === "fr" ? "Gérer" : "Manage", exact: true }).click();
+        await governance.getByRole("button", { name: locale === "fr" ? "Règles par article" : "Item rules", exact: true }).click();
         const rulesQuery = page.waitForResponse(response => {
           const url = new URL(response.url());
           return url.pathname === "/api/enterprise/" + organizationId + "/inventory" && url.searchParams.get("search") === key + "-no-match";
@@ -690,7 +711,7 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
           await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { message: "Inventory page overflow at " + width + "px (" + locale + ", " + theme + ")" }).toBeLessThanOrEqual(2);
         }
         await page.setViewportSize({ width: 320, height: 844 });
-        await governance.getByRole("button", { name: locale === "fr" ? "Enregistrer un lot" : "Register batch", exact: true }).click();
+        await page.getByRole("button", { name: locale === "fr" ? "Enregistrer un lot" : "Register batch", exact: true }).click();
         const dialog = page.getByRole("dialog", { name: locale === "fr" ? "Enregistrer un lot" : "Register a batch" });
         await expect(dialog).toBeVisible();
         const itemSelect = dialog.locator('select[name="inventoryItemId"]');
@@ -765,6 +786,8 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
           const scopes=page.locator("[data-commercial-amount-scopes]");await expect(scopes).toBeVisible();
           await expect(scopes).toContainText(locale==="fr"?"22,14":"22.14");
           await scopes.locator("summary").click();await expect(scopes).toContainText(locale==="fr"?"sans filtres":"without filters");await expect(scopes).toContainText(locale==="fr"?"page affichée":"Displayed page");
+          // The keyboard contract of the rail of indicators, formerly read on Stock (#1366): here it must overflow at 320 px.
+          if(width===320)await expectMetricRailKeyboard(page,scopes.getByRole("group").first());
           const download=page.waitForEvent("download");const exportRoot=moduleCode==="SALES_QUOTES_ORDERS"?page.locator("[data-workspace-toolbar]"):page.locator("[data-purchase-design2]");await exportRoot.getByRole("button",{name:"CSV",exact:true}).click();const file=await download;expect(await file.failure()).toBeNull();
           const exportNotice=page.getByRole("status").filter({hasText:locale==="fr"?"téléchargées en CSV":"downloaded as CSV"});
           await expect(exportNotice.getByText(locale==="fr"?"Succès":"Success",{exact:true})).toBeVisible();
@@ -1022,31 +1045,19 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         const query=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname===`/api/enterprise/${organizationId}/inventory`&&url.searchParams.get("search")===key;});
         await page.locator("[data-workspace-toolbar]").getByRole("textbox").fill(key);const response=await query;expect(response.ok(),await response.text()).toBe(true);
         const body=await response.json();expect(body.items[0].quantityOnHandExact).toBe("999999999999999.999999");expect(body.items[0].quantityReservedExact).toBe("0.000001");expect(body.items[0].quantityAvailableExact).toBe("999999999999999.999998");
-        const totals=page.locator("[data-inventory-quantity-totals]").getByRole("region",{name:locale==="fr"?"Quantités filtrées, toutes pages":"Filtered quantities, all pages",exact:true});
+        await withStockTotals(page, locale, async (totalsDialog) => {
+        const totals=totalsDialog.locator("[data-inventory-quantity-totals]").getByRole("region",{name:locale==="fr"?"Quantités filtrées, toutes pages":"Filtered quantities, all pages",exact:true});
         await expect(totals).toContainText(locale==="fr"?"999 999 999 999 999,999999 q":"999,999,999,999,999.999999 q");
         await expect(totals).toContainText(locale==="fr"?"0,000001 q":"0.000001 q");
         await expect(totals).toContainText(locale==="fr"?"999 999 999 999 999,999998 q":"999,999,999,999,999.999998 q");
         for(const width of [320,360,375,390,414,768,1024,1440]){
           await page.setViewportSize({width,height:900});await expect(page.locator("html")).toHaveClass(new RegExp("\\b"+theme+"\\b"));
-          const rail=totals.getByRole("group");
-          if(await rail.evaluate(element=>element.scrollWidth>element.clientWidth)){
-            const atEnd=()=>rail.evaluate(element=>element.scrollLeft+element.clientWidth>=element.scrollWidth-2);
-            const atStart=()=>rail.evaluate(element=>element.scrollLeft<=2);
-            await rail.focus();
-            await page.keyboard.press("Home");
-            await expect.poll(atStart).toBe(true);
-            for(let i=0;i<14;i++)await page.keyboard.press("ArrowRight");
-            await expect.poll(atEnd).toBe(true);
-            for(let i=0;i<14;i++)await page.keyboard.press("ArrowLeft");
-            await expect.poll(atStart).toBe(true);
-            await page.keyboard.press("End");
-            await expect.poll(atEnd).toBe(true);
-            await page.keyboard.press("Home");
-            await expect.poll(atStart).toBe(true);
-          }
+          // #1366: the totals are a list in a dialog. Nothing is hidden sideways any more, at any width.
+          await expectTotalsFit(totalsDialog);
           expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
           await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:testInfo.outputPath(`1228-stock-capacity-${locale}-${theme}-${width}.png`),fullPage:true});
         }
+        });
       }
       const stockForms = [
         { button: "New transfer", title: "New inventory transfer", field: "quantity" },

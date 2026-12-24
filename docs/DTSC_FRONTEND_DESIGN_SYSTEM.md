@@ -139,10 +139,14 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359 et #1363, modules de référence : Notifications et Tableau de bord.
+Livré par #1359, #1363 et #1366, modules de référence : Notifications, Tableau de bord et Stock.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
+- **Onglets de l'ERP** : `ProfessionalTabs`, cinq vues ou plus sur un rail. Même couleur de sélection, 44 px. `attention` signale par un point ce qui attend dans un autre onglet, avec son texte pour le lecteur d'écran. L'onglet ouvert reste dans l'adresse (`?tab=`).
+- **Deux volets d'une même vue** : `ViewSwitch` avec `onSelect`.
+- **Outils d'une liste** : `ListTools`, une ligne juste au-dessus de la liste : puces, « Filtres », puis « … » pour les exports et les totaux. Dans une liste ERP, un choix du panneau agit tout de suite et le bouton annonce « Afficher 12 résultats ». Un registre `ErpDesign2RegisterTools` l'adopte avec `folded`.
+- **Portée d'un filtre** : la vue ouverte. Les totaux des autres onglets ne bougent pas. Un total qui n'a pas été lu ne s'affiche pas : jamais de faux zéro.
 - **Couleur** : un choix actif prend `dtsc-selected`. L'action principale et l'accent ne marquent jamais un onglet ni un filtre.
 - **Choisir des lignes** : les cases apparaissent après « Sélectionner », dans une barre collée sous l'en-tête. Échap ou « Terminer » en sort, et le focus revient au bouton.
 - **Filtre sans adresse** : quand le choix ne change que la page, `FilterRail inPage` et `FilterChip onSelect`. Un filtre se place à côté de ce qu'il filtre, jamais en tête de page.
@@ -151,8 +155,11 @@ Livré par #1359 et #1363, modules de référence : Notifications et Tableau de 
 - **Valeur à surveiller** : `text-dtsc-danger` ou `text-dtsc-warning` dès qu'elle dépasse zéro, avec un libellé qui dit le problème. Un domaine métier n'a pas de couleur propre.
 - **Actualiser** : un seul bouton, celui de `ModuleHeader`. Une vue qui lit ses propres données écoute `MODULE_REFRESH_EVENT`.
 - **Indicateurs** : pas de bande d'indicateurs quand les puces donnent déjà les mêmes totaux.
+- **Action principale** : une seule, celle de la vue ouverte. Les autres créations sont secondaires, dans « … » sur téléphone.
+- **Ligne d'une liste ERP** : `BusinessListItem`. Le nom d'abord, puis la valeur cherchée avec son unité. Un badge seulement s'il y a quelque chose à surveiller. Un rappel, un blocage ou un motif va dans `meta`, jamais dans `description`, qui se coupe à deux lignes. Un menu « … » seul reste au bout de la ligne, sur téléphone aussi.
+- **Lien vers une opération** : il ouvre la bonne vue et l'opération, avec ses actions.
 
-`scripts/qa-notifications-design-1359.mjs` et `scripts/qa-dashboard-design-1363.mjs` contrôlent ces règles dans les deux modules. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs` et `scripts/qa-stock-design-1366.mjs` contrôlent ces règles dans les trois modules. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 

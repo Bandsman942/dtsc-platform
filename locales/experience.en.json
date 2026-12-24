@@ -508,5 +508,16 @@
     },
     "selectedOne": "{count} selected",
     "selectedMany": "{count} selected"
+  },
+  "listTools": {
+    "filters": "Filters",
+    "reset": "Reset",
+    "showResult": "Show {count} result",
+    "showResults": "Show {count} results",
+    "more": "Export and other actions",
+    "export": "Export…",
+    "exportTitle": "Export the list",
+    "removeFilter": "Remove the filter: {label}",
+    "status": "Status"
   }
 }

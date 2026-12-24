@@ -2,7 +2,8 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useRef } from "react";
-import { ChoiceChip, PlaceFields, type DashboardCopyTexts, type DashboardPlace } from "@/components/dashboard/dashboard-indicators";
+import { PlaceFields, type DashboardCopyTexts, type DashboardPlace } from "@/components/dashboard/dashboard-indicators";
+import { ChoiceChip } from "@/components/workspace/view-switch";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { dashboardPeriods, type DashboardPreferences, type DashboardWidgetId, type DashboardZone } from "@/lib/dashboard/registry";

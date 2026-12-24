@@ -43,8 +43,8 @@ Ce snapshot est une photographie à sa génération, distincte du dashboard rafr
 | Écran | Données autorisées | Ce qui reste interdit |
 | --- | --- | --- |
 | Catalogue article/service | Désignation, identité, SKU, nature et prix, caractère stockable | Définir un lot, une date de péremption ou créer une quantité pendant l'édition du catalogue |
-| Inventaire · Règles de stock | Seuil bas, quantité cible, suivi par lot, suivi d'expiration | Désactiver le suivi en présence de lots enregistrés |
-| Inventaire · Lots par dépôt | Numéro unique article/dépôt, fabrication, péremption, statut disponible/bloqué/quarantaine, observations | Écrire directement une quantité dans un lot ; changer son identité après création |
+| Stock · Lots · Règles par article | Seuil bas, quantité cible, suivi par lot, suivi d'expiration | Désactiver le suivi en présence de lots enregistrés |
+| Stock · Lots | Numéro unique article/dépôt, fabrication, péremption, statut disponible/bloqué/quarantaine, observations | Écrire directement une quantité dans un lot ; changer son identité après création |
 | Inventaire · Opérations | Entrées/réceptions/ajustements validés, réservations, sorties, transferts, inventaires | Mouvement silencieux depuis un formulaire catalogue ou de lot |
 
 Les APIs utilisent le tenant, les droits `INVENTORY_LOGISTICS`, la portée de dépôt RETAIL, le contrôle même-origine, la révision optimiste et l'audit. Les lots historiques ne sont pas modifiés et aucune migration/destruction n'est nécessaire. Les dates de péremption et l'obligation de lot s'appliquent aux lots nouvellement enregistrés ; les mécanismes existants des mouvements, FIFO/FEFO et de quarantaine restent à tester avec les cas métier avant qualification.
@@ -58,7 +58,7 @@ Les APIs utilisent le tenant, les droits `INVENTORY_LOGISTICS`, la portée de d�
 5. Vérifier les indicateurs de dépenses approuvées, créances échues, écritures postées, les alertes orange/rouge et la note **résultat provisoire non certifié**. Ne jamais interpréter une vente sans coût valorisé comme une marge certifiée.
 6. Exporter les mêmes filtres vers CSV, Excel et PDF : enseigne, devise, titres, colonnes, nombres et réserve de certification cohérents. Enregistrer le rapport dans `REPORTS`, le rouvrir et le réexporter. Sans droit REPORTS, la création doit être refusée.
 7. Ouvrir les **paramètres** du dashboard : changer période et seuil de créance/péremption ; enregistrer, rafraîchir puis rouvrir pour vérifier la persistance. Un collaborateur non administrateur ne doit pas accéder aux paramètres.
-8. Modifier un article stockable dans le **Catalogue** : aucun champ lot/péremption/seuil/quantité de réapprovisionnement. Accéder à **Inventaire → Règles de stock, lots et péremptions** ; chercher l'article (y compris au-delà de 50 articles), configurer seuil, suivi lot et péremption.
+8. Modifier un article stockable dans le **Catalogue** : aucun champ lot/péremption/seuil/quantité de réapprovisionnement. Accéder à **Stock → Lots → Règles par article** ; chercher l'article (y compris au-delà de 50 articles), configurer seuil, suivi lot et péremption.
 9. Enregistrer un lot pour le dépôt Gombe et sa péremption. Vérifier qu'il affiche **zéro quantité** avant une réception réelle validée, puis que les balances évoluent uniquement avec le mouvement. Empêcher doublon numéro article/dépôt, lot sans suivi, dates incohérentes, désactivation du suivi avec lot existant et accès depuis une boutique non autorisée.
 10. Valider en navigateur desktop et mobile avec langues FR/EN, mode clair/sombre, filtres et actions au clavier ; vérifier qu'aucun écran ne coupe le tableau ou les graphiques.
 
