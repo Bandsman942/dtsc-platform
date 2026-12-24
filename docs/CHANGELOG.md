@@ -1,3 +1,11 @@
+## 2026-12-24 — v1.52.0 candidate — Notifications au nouveau design (#1359)
+
+- La liste passe en premier : sur téléphone, au moins trois notifications entières à l’ouverture, contre aucune avant. Recherche, filtres et dates tiennent sur une ligne ; le panneau Filtres garde les 27 choix.
+- Chaque type de notification a un libellé en français et en anglais. Avant, 33 types sur 37 montraient leur code, comme « Enterprise Task ».
+- Les cases à cocher apparaissent après « Sélectionner ». « Vider les notifications » passe dans le menu « … » et demande toujours une confirmation. Nouveau : marquer la page affichée comme lue.
+- « À traiter » suit la même composition. Toute la ligne s’ouvre et porte le nom de la tâche. Une échéance ne supprime plus la catégorie choisie.
+- Le bleu marine ne sert plus d’onglet ni de filtre dans ce module. Les droits, les alertes, la conservation et les liens ne changent pas. Aucune migration.
+
 ## 2026-12-24 — v1.51.0 candidate — Accent de couleur par entreprise (#1351)
 
 - Administration entreprise, Paramètres : chaque entreprise choisit sa couleur exacte, avec un aperçu en clair et en sombre, et peut revenir à l’accent DTSC. Avant, huit couleurs seulement.

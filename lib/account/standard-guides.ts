@@ -78,7 +78,8 @@ export const STANDARD_PERSONAL_WORKSPACE_GUIDES: Record<StandardGuideSlug, Stand
     title: "Guide des Notifications",
     summary: "Rechercher, filtrer, lire et ouvrir les objets précis liés aux événements du compte.",
     sections: [
-      { title: "Recherche et pagination", steps: ["Utilisez la recherche serveur pour limiter l’historique chargé.", "Parcourez les pages sans charger toutes les notifications en mémoire.", "Les filtres rapides s’appliquent à la page actuellement chargée."] },
+      { title: "Recherche et pagination", steps: ["Utilisez la recherche serveur pour limiter l’historique chargé.", "Parcourez les pages sans charger toutes les notifications en mémoire.", "Les filtres portent sur toutes les notifications conservées. Le bouton Filtres contient les catégories et la période."] },
+      { title: "Sélection et classement", steps: ["Touchez Sélectionner, choisissez des lignes, puis marquez-les comme lues ou archivez-les.", "Le menu « … » de la liste marque toute la page affichée comme lue.", "Vider les notifications se trouve dans ce menu et demande une confirmation."] },
       { title: "Liens profonds", steps: ["Cliquez sur une notification pour ouvrir l’objet concerné.", "L’accès est revérifié au moment de l’ouverture.", "Si l’objet n’est plus accessible, revenez au centre de notifications ou au Dashboard."] },
       { title: "Visibilité globale", steps: ["Les invitations et demandes d’une entreprise non encore rejointe restent visibles depuis le compte personnel.", "Les notifications privées d’une organisation restent filtrées par contexte et membership.", "La suppression d’une notification ne supprime jamais son objet métier."] },
     ],

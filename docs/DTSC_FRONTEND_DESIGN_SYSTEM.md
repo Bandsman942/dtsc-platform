@@ -137,6 +137,19 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 - Le bord d’un champ atteint un contraste de 3 sur la page, la surface et le fond discret : `#868983` en clair, `#707885` en sombre. `app/globals.css` l’applique à tout champ natif, même quand sa classe est `border-dtsc-border`. Les séparateurs gardent leur trait discret.
 - Un bouton secondaire garde un trait discret : son libellé suffit à le reconnaître.
 
+## Vues, filtres et sélection
+
+Livré par #1359, module de référence : Notifications.
+
+- **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
+- **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
+- **Couleur** : un choix actif prend `dtsc-selected`. L'action principale et l'accent ne marquent jamais un onglet ni un filtre.
+- **Choisir des lignes** : les cases apparaissent après « Sélectionner », dans une barre collée sous l'en-tête. Échap ou « Terminer » en sort, et le focus revient au bouton.
+- **Ligne** : toute la surface ouvre l'élément, et le lien porte son nom. Les actions secondaires sont dans « … ». Une action destructive sur toute la liste est dans un menu, avec confirmation.
+- **Indicateurs** : pas de bande d'indicateurs quand les puces donnent déjà les mêmes totaux.
+
+`scripts/qa-notifications-design-1359.mjs` contrôle ces règles dans Notifications. Les autres modules les adoptent dans leur propre lot.
+
 ## Dialogues
 
 Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une classe `max-w-*` passée par l'appelant la remplace. Il prend la hauteur de son contenu, jusqu’à celle de l’écran. Les dialogues hauts et les éditeurs occupent la largeur disponible. Sur mobile, tous utilisent la largeur de l'écran, moins une marge.
