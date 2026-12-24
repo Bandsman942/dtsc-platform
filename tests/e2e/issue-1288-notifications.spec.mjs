@@ -10,7 +10,7 @@ const base=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const org=process.env.E2E_ORGANIZATION_ID;
 const headers={origin:base,referer:base+"/notifications"};
 test("Notifications 2.0: server pagination, scope, read idempotency and mobile feed",async({browser},testInfo)=>{
-  test.setTimeout(240000);
+  test.setTimeout(900000);
   const url=new URL(process.env.DATABASE_URL||"postgresql://invalid.invalid/invalid");
   if(process.env.CI!=="true"||!["localhost","127.0.0.1"].includes(url.hostname)||url.pathname!=="/dtsc_browser_acceptance"||!["localhost","127.0.0.1"].includes(new URL(base).hostname)||org!=="e2e-erp-professional-org")throw Error("Disposable CI fixture required");
   const db=new PrismaClient();const ctx=await browser.newContext({viewport:{width:390,height:844}});
@@ -128,6 +128,7 @@ test("Notifications 2.0: server pagination, scope, read idempotency and mobile f
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(detail).toBeFocused();
     await verifyNotificationZoom(ctx,location,testInfo);
+    await searchSelectionFailure(page,location);
     await verifySelection(page,db,location);
     // Explicit batch state: a mixed unauthorized batch must change nothing.
     const batch=(action,ids)=>ctx.request.patch(base+"/api/notifications",{headers,data:{action,ids}});
@@ -326,6 +327,26 @@ async function recordPointer(page){
 async function expectSelected(page,status,text){
   try{await expect(status).toHaveText(text);}
   catch(error){console.log("#1372 selection trail",JSON.stringify(await page.evaluate(()=>window.selectionTrail)));throw error;}
+}
+
+// TEMPORARY (#1372): looks for the failure many times. Removed before the review.
+async function searchSelectionFailure(page,location){
+  let failures=0;const rounds=150;
+  for(let round=0;round<rounds;round++){
+    await page.goto(location);
+    const ids=await page.locator("[data-notification-id]").evaluateAll(items=>items.slice(0,2).map(item=>item.dataset.notificationId));
+    const start=page.getByRole("button",{name:"Sélectionner",exact:true});
+    await recordPointer(page);await start.click();
+    const bar=page.locator("[data-notification-selection]");
+    await bar.getByRole("checkbox",{name:"Sélectionner cette page",exact:true}).check();
+    await expect(bar.getByRole("status")).toHaveText("30 sélectionnées");
+    await page.keyboard.press("Escape");await expect(bar).toHaveCount(0);await start.click();
+    for(const id of ids)await page.locator(`[data-notification-id="${id}"] [data-notification-title]`).click();
+    await page.waitForTimeout(60);
+    const text=await bar.getByRole("status").innerText();
+    if(text!=="2 sélectionnées"){failures++;if(failures<6)console.log("#1372 round",round,text,JSON.stringify(await page.evaluate(()=>window.selectionTrail)).slice(-6000));}
+  }
+  console.log("#1372 search:",failures,"failures in",rounds,"rounds");
 }
 
 // #1359: checkboxes on request, for the chosen rows only; the bar stays under the header.
