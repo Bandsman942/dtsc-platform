@@ -1,3 +1,10 @@
+## 2026-12-24 — v1.48.0 candidate — Toutes les pages commerciales en anglais (#1343)
+
+- Secteurs, Projets, À propos, Contact, BI et KPI, IA en entreprise et Data en Afrique suivent la langue choisie, titres et formulaire compris.
+- À propos : missions de l’équipe en anglais, photos sans texte français pour les visiteurs anglophones.
+- L’avis « page en français » ne reste que sur les pages légales. Les textes français ne changent pas. [Règles et recette](PUBLIC_CONTENT_LANGUAGES.md).
+- Libellés du formulaire de contact et langue des articles : #1344. Aucune migration.
+
 ## 2026-12-23 — v1.47.0 candidate — Composants partagés du nouveau design (#1340)
 
 - Boutons principaux identiques partout, y compris en Pharmacie et en Santé, où ils se voyaient mal en mode sombre.

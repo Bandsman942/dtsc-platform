@@ -1,7 +1,7 @@
 import { frenchOnlyNotice } from "@/lib/public-i18n/shared";
 import { getPublicLocale, type PublicLocale } from "@/lib/public-locale";
 
-/** Tells an English-speaking visitor that the page below still only exists in French. */
+/** Tells an English-speaking visitor that the page below still only exists in French (legal pages). */
 export async function PublicLanguageNotice({ contentLocale }: { contentLocale: PublicLocale }) {
   if (contentLocale !== "fr" || (await getPublicLocale()) !== "en") return null;
   return (

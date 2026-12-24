@@ -30,13 +30,13 @@ export const dtsc = {
   businessModel:
     "Un accompagnement flexible autour des 7 leviers numériques officiels, avec cadrage, exécution, formation et suivi des gains mesurables.",
   organizationRoles: [
-    { title: "Chief Executive Officer — CEO", mission: "Définit la vision stratégique, représente DTSC et supervise les objectifs globaux." },
-    { title: "Chief Operations Officer — COO", mission: "Transforme la stratégie en actions concrètes et coordonne l'exécution." },
-    { title: "Chief Technical Officer — CTO", mission: "Pilote la stratégie technologique, la sécurité et l'évolutivité des solutions." },
-    { title: "Human Resources and Chief Financial Officer — HR & CFO", mission: "Assure la gestion administrative, financière et humaine." },
-    { title: "Legal Advisor — LA", mission: "Sécurise les contrats, la conformité et les engagements de DTSC." },
-    { title: "Management & Projects Officer — MPO", mission: "Cadre, suit et coordonne les projets numériques." },
-    { title: "Supply Chain Officer — SCO", mission: "Gère les achats, fournisseurs, stocks, actifs et besoins logistiques." },
+    { title: "Chief Executive Officer — CEO", mission: "Définit la vision stratégique, représente DTSC et supervise les objectifs globaux.", missionEn: "Defines the strategic vision, represents DTSC and oversees its overall objectives." },
+    { title: "Chief Operations Officer — COO", mission: "Transforme la stratégie en actions concrètes et coordonne l'exécution.", missionEn: "Turns strategy into concrete action and coordinates execution." },
+    { title: "Chief Technical Officer — CTO", mission: "Pilote la stratégie technologique, la sécurité et l'évolutivité des solutions.", missionEn: "Leads the technology strategy, security and scalability of our solutions." },
+    { title: "Human Resources and Chief Financial Officer — HR & CFO", mission: "Assure la gestion administrative, financière et humaine.", missionEn: "Handles administrative, financial and human resources management." },
+    { title: "Legal Advisor — LA", mission: "Sécurise les contrats, la conformité et les engagements de DTSC.", missionEn: "Secures DTSC’s contracts, compliance and commitments." },
+    { title: "Management & Projects Officer — MPO", mission: "Cadre, suit et coordonne les projets numériques.", missionEn: "Scopes, follows and coordinates digital projects." },
+    { title: "Supply Chain Officer — SCO", mission: "Gère les achats, fournisseurs, stocks, actifs et besoins logistiques.", missionEn: "Manages purchasing, suppliers, stock, assets and logistics needs." },
   ],
   advantages: [
     "Décisions guidées par des indicateurs fiables",

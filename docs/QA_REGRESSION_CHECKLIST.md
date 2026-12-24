@@ -1,3 +1,7 @@
+## Pages commerciales en anglais, suite · #1343
+
+- [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : Secteurs, Projets, À propos, Contact, BI et KPI, IA en entreprise et Data en Afrique en anglais puis en français, envoi du formulaire et avis des pages légales.
+
 ## Composants partagés · #1340
 
 - [ ] Pharmacie et Santé, en clair puis en sombre : bouton principal visible, formulaire, liste et fiche.

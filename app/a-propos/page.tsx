@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { CorporatePage } from "@/components/public/corporate-page";
-import { publicLongPages } from "@/lib/public-site";
 import { dtsc } from "@/lib/dtsc";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
+import { getPublicLongPage } from "@/lib/public-site-en";
 
-export const metadata: Metadata = {
-  title: "À propos de DTSC — performance numérique mesurable depuis Kinshasa",
-  description: "Découvrez la vision, l'origine, la méthode et l'organisation de DTSC autour des 7 leviers numériques pour les entreprises africaines.",
-  alternates: { canonical: "/a-propos" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...publicPagesMetadata[locale].about, alternates: { canonical: "/a-propos" } };
+}
 
-export default function AProposPage() {
+export default async function AProposPage() {
+  const locale = await getPublicLocale();
   return (
     <>
-      <CorporatePage page={publicLongPages.about} />
+      <CorporatePage page={getPublicLongPage("about", locale)} contentLocale={locale} />
       <script
         type="application/ld+json"
         suppressHydrationWarning
@@ -24,7 +26,7 @@ export default function AProposPage() {
             alternateName: dtsc.name,
             url: `https://${dtsc.website}`,
             email: dtsc.email,
-            slogan: dtsc.slogan,
+            slogan: { fr: dtsc.slogan, en: dtsc.sloganEn }[locale],
             address: dtsc.location,
           }),
         }}

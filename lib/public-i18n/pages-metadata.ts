@@ -1,0 +1,80 @@
+// Titles and descriptions of the public pages (browser tab, search results, link previews).
+const fr = {
+  services: {
+    title: "Services DTSC — 7 leviers numériques pour booster votre entreprise",
+    description: "Découvrez les 7 leviers numériques DTSC: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
+  },
+  solutions: {
+    title: "Solutions DTSC — cas d'usage IA, Data & BI et Solutions digitales",
+    description: "Solutions DTSC présentées comme cas d'application des 7 leviers: chatbot, dashboard, application web, assistant documentaire, workflow, marketing et supports imprimés.",
+  },
+  secteurs: {
+    title: "Secteurs DTSC — santé, assurances, PME, ONG, éducation, finance et administration",
+    description: "Secteurs accompagnés par DTSC avec les 7 leviers numériques adaptés aux douleurs, solutions possibles, premiers projets et résultats attendus.",
+  },
+  projets: {
+    title: "Projets DTSC — démonstrations et projets numériques prêts à cadrer",
+    description: "Projets types DTSC rattachés aux 7 leviers numériques: dashboard exécutif, chatbot IA, clinique digitalisée, reporting ONG, audit, formation et supports commerciaux.",
+  },
+  about: {
+    title: "À propos de DTSC — performance numérique mesurable depuis Kinshasa",
+    description: "Découvrez la vision, l'origine, la méthode et l'organisation de DTSC autour des 7 leviers numériques pour les entreprises africaines.",
+  },
+  contact: {
+    title: "Contact DTSC — transformer un besoin en résultat mesurable",
+    description: "Présentez votre contexte à DTSC. Nous identifions le levier numérique prioritaire, le premier livrable utile et le résultat à mesurer.",
+  },
+  bi: {
+    title: "BI, KPI et reporting — tableaux de bord utiles avec DTSC",
+    description: "Comprendre données, KPI, reporting et dashboards pour choisir des indicateurs fiables, éviter les erreurs fréquentes et former les équipes.",
+  },
+  ai: {
+    title: "IA en entreprise — cas d'usage utiles, prudents et mesurables",
+    description: "Comprendre l'IA utile en entreprise: chatbot, assistant documentaire, automatisation intelligente, validation humaine, sécurité et premiers cas d'usage.",
+  },
+  data: {
+    title: "Data en Afrique — structurer les données pour mieux décider",
+    description: "Comprendre pourquoi la data devient stratégique en Afrique et comment DTSC relie Data & BI, audit et indicateurs pour PME, santé, assurances et ONG.",
+  },
+};
+
+const en: typeof fr = {
+  services: {
+    title: "DTSC services — 7 digital services to grow your business",
+    description: "Discover the 7 DTSC digital services: Data & BI, Artificial intelligence, Digital solutions, Audit & optimization, Training, Digital marketing and Digital printing.",
+  },
+  solutions: {
+    title: "DTSC solutions — AI, Data & BI and digital use cases",
+    description: "DTSC solutions shown as applications of our 7 services: chatbot, dashboard, web application, document assistant, workflow, marketing and printed materials.",
+  },
+  secteurs: {
+    title: "Industries — healthcare, insurance, SMEs, NGOs, education, finance and government",
+    description: "Industries supported by DTSC, with 7 digital services adapted to their challenges, possible solutions, first projects and expected results.",
+  },
+  projets: {
+    title: "DTSC projects — demonstrations and digital projects ready to scope",
+    description: "Sample DTSC projects attached to our 7 digital services: executive dashboard, AI chatbot, digital clinic, NGO reporting, audit, training and sales materials.",
+  },
+  about: {
+    title: "About DTSC — measurable digital performance from Kinshasa",
+    description: "Discover the vision, origin, method and organization of DTSC, built around 7 digital services for African businesses.",
+  },
+  contact: {
+    title: "Contact DTSC — turn a need into a measurable result",
+    description: "Tell DTSC about your situation. We identify the priority digital service, the first useful deliverable and the result to measure.",
+  },
+  bi: {
+    title: "BI, KPIs and reporting — useful dashboards with DTSC",
+    description: "Understand data, KPIs, reporting and dashboards to choose reliable indicators, avoid common mistakes and train your teams.",
+  },
+  ai: {
+    title: "AI for business — useful, careful and measurable use cases",
+    description: "Understand useful AI for business: chatbot, document assistant, smart automation, human approval, security and first use cases.",
+  },
+  data: {
+    title: "Data in Africa — structure your data to decide better",
+    description: "Understand why data is becoming strategic in Africa and how DTSC connects Data & BI, audits and indicators for SMEs, healthcare, insurance and NGOs.",
+  },
+};
+
+export const publicPagesMetadata = { fr, en };

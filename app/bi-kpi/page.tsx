@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { InfoPage } from "@/components/public/info-page";
-import { publicPages } from "@/lib/public-content";
+import { getPublicPage } from "@/lib/public-content-en";
+import { publicPagesMetadata } from "@/lib/public-i18n/pages-metadata";
+import { getPublicLocale } from "@/lib/public-locale";
 
-export const metadata: Metadata = {
-  title: "BI, KPI et reporting — tableaux de bord utiles avec DTSC",
-  description: "Comprendre données, KPI, reporting et dashboards pour choisir des indicateurs fiables, éviter les erreurs fréquentes et former les équipes.",
-  alternates: { canonical: "/bi-kpi" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getPublicLocale();
+  return { ...publicPagesMetadata[locale].bi, alternates: { canonical: "/bi-kpi" } };
+}
 
-export default function BiKpiPage() {
-  return <InfoPage {...publicPages.bi} />;
+export default async function BiKpiPage() {
+  const locale = await getPublicLocale();
+  return <InfoPage {...getPublicPage("bi", locale)} contentLocale={locale} />;
 }

@@ -221,40 +221,6 @@ export const publicPages: Record<string, PublicPageContent> = {
       { label: "Contacter DTSC", href: "/contact" },
     ],
   },
-  sectors: {
-    eyebrow: "Marchés cibles",
-    title: "Secteurs accompagnés",
-    intro:
-      "DTSC cible les assurances, cliniques, pharmacies et PME: des organisations où les 7 leviers numériques peuvent produire des gains rapides.",
-    narrative:
-      "Le marché africain présente encore de fortes différences de maturité numérique, mais aussi une opportunité majeure pour les organisations capables de structurer leurs informations et d'améliorer leur service. DTSC adapte ses 7 leviers aux secteurs où les opérations sont fréquentes, les données nombreuses et les décisions quotidiennes importantes: Data & BI, Intelligence artificielle, Solutions digitales, Audit & optimisation, Formations, Marketing digital et Imprimerie numérique.",
-    imageAlt: "Secteurs professionnels accompagnés par DTSC",
-    highlights: [
-      { label: "Santé", value: "Cliniques" },
-      { label: "Finance", value: "Assurances" },
-      { label: "Croissance", value: "PME" },
-    ],
-    sections: [
-      {
-        heading: "Assurances",
-        text:
-          "Les assurances ont besoin d'une vision claire sur les portefeuilles, les sinistres, les ventes, les renouvellements et les anomalies. DTSC applique surtout les leviers Data & BI, Audit & optimisation, Solutions digitales et Marketing digital pour construire des dashboards de pilotage, des outils de suivi commercial et des indicateurs de performance par produit, canal ou équipe.",
-        bullets: ["Suivi portefeuille et renouvellements", "Analyse sinistres et anomalies", "Performance commerciale", "Segmentation clients"],
-      },
-      {
-        heading: "Cliniques et pharmacies",
-        text:
-          "Dans la santé, l'enjeu est double: améliorer l'organisation interne et renforcer la qualité de service. Les cliniques peuvent suivre l'activité, les files d'attente, la facturation, les indicateurs médicaux et la disponibilité des ressources. Les pharmacies peuvent mieux gérer les stocks, les ruptures, les ventes, les marges et les commandes.",
-        bullets: ["Suivi activité et facturation", "Gestion stocks et ruptures", "Tableaux de bord médicaux", "Optimisation des coûts"],
-      },
-      {
-        heading: "PME et organisations en croissance",
-        text:
-          "Les PME ont souvent besoin d'exemples rapides, abordables et adaptés: visibilité marketing, formulaires de collecte, workflows numériques, tableaux de bord financiers, applications web et support client. DTSC les rattache aux leviers Marketing digital, Solutions digitales, Data & BI, Intelligence artificielle ou Audit & optimisation selon le gain recherché.",
-        bullets: ["Marketing digital et acquisition", "Applications web comme Solutions digitales", "Workflows numériques", "Reporting dirigeant dans Data & BI"],
-      },
-    ],
-  },
 };
 
 export const legalPages: Record<string, PublicPageContent> = {
