@@ -60,3 +60,7 @@ TELCO : même filtre civil dateFrom/dateTo, compatible avec les anciens paramèt
 Quality Gates obligatoires : test PostgreSQL #1198, test contrat #1198, tests ERP, Telco, Finance, migration, typage, lint, régression, build. Matrice réelle de recette : `docs/OWNER_E2E_1198_COMMERCIAL_DESIGN2.md`.
 
 **Aucun E2E navigateur n'est réputé réussi uniquement par la QA statique.** OWNER_E2E final BON du propriétaire attendu sur SHA final avant toute fusion. Après fusion main seulement, production Vercel automatique sans preview ou `--prod` manuel.
+
+## Évolution #1370
+
+Clients, Catalogue, Opportunités et Contrats passent à `ErpDesign2RegisterTools` replié : mêmes dates, mêmes exports, mêmes colonnes, mais la liste vient en premier et les indicateurs deviennent les totaux des vues et des filtres. `CommercialDesign2Controls` reste pour l’historique de Télécom et de Mobile Money, avec les puces du design system. `CommercialDesign2Connections` devient une ligne de liens après la liste. Contrôles : `scripts/qa-commercial-design-1370.mjs`.

@@ -81,7 +81,7 @@ check(contracts.includes('professionalErpEnumLabel(locale, "approvalStatus"'), "
 const catalog = read("components/enterprise/professional/enterprise-catalog-workspace.tsx");
 check(catalog.includes('professionalErpEnumLabel(locale, "itemType"'), "Catalog item types must be projected canonically");
 check(catalog.includes("unitCategoryLabel"), "Catalog unit categories must use localized controlled labels");
-check(catalog.includes("professionalErpDate(price.effectiveFrom, locale)"), "Catalog price history dates must be locale-aware");
+check(catalog.includes("professionalErpDate(entry.effectiveFrom, locale)"), "Catalog price history dates must be locale-aware");
 
 const sales = read("components/enterprise/professional/enterprise-sales-operations-workspace.tsx");
 check(!sales.includes("QUOTE_STATUS_LABELS"), "Sales must not keep a local quote-status dictionary");

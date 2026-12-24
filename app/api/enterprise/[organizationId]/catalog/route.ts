@@ -40,16 +40,17 @@ export async function GET(req: Request, { params }: Params) {
   const itemType = url.searchParams.get("itemType")?.trim().toUpperCase() || "";
   const categoryId = url.searchParams.get("categoryId")?.trim() || "";
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
-  const where: Prisma.EnterpriseCatalogItemWhereInput = {
+  // Every filter except the view: the total of a view is the total of the list it opens.
+  const searched: Prisma.EnterpriseCatalogItemWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
     archivedAt: null,
     ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { code: { contains: search, mode: "insensitive" } }, { sku: { contains: search, mode: "insensitive" } }] } : {}),
-    ...(itemType ? { itemType } : {}),
     ...(categoryId ? { categoryId } : {}),
     ...(status ? { status } : {}),
   };
-  const [items, total, products, services, tracked, units, categories] = await Promise.all([
+  const where: Prisma.EnterpriseCatalogItemWhereInput = { ...searched, ...(itemType ? { itemType } : {}) };
+  const [items, total, products, services, tracked, units, categories, typeGroups] = await Promise.all([
     prisma.enterpriseCatalogItem.findMany({ where, orderBy: [{ name: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { category: { select: { id: true, code: true, name: true } }, unitOfMeasure: { select: { id: true, code: true, name: true, symbol: true, decimalScale: true } }, inventoryItems: { select: { id: true, minimumQuantity: true, reorderQuantity: true, lotTracking: true, expiryTracking: true } }, prices: { where: { archivedAt: null }, orderBy: { effectiveFrom: "desc" }, take: 8 } } }),
     prisma.enterpriseCatalogItem.count({ where }),
     prisma.enterpriseCatalogItem.count({ where: { organizationId, archivedAt: null, itemType: "PRODUCT", status: "ACTIVE" } }),
@@ -57,6 +58,11 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseCatalogItem.count({ where: { organizationId, archivedAt: null, trackInventory: true, status: "ACTIVE" } }),
     prisma.enterpriseUnitOfMeasure.findMany({ where: { organizationId, archivedAt: null, status: "ACTIVE" }, orderBy: { code: "asc" }, take: 100 }),
     prisma.enterpriseCatalogCategory.findMany({ where: { organizationId, archivedAt: null, status: "ACTIVE" }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], take: 200 }),
+    prisma.enterpriseCatalogItem.groupBy({ by: ["itemType"], where: searched, _count: { _all: true } }),
+  ]);
+  const viewTotals: Record<string, number> = Object.fromEntries([
+    ["ALL", typeGroups.reduce((sum, group) => sum + group._count._all, 0)],
+    ...typeGroups.map((group) => [group.itemType, group._count._all]),
   ]);
   const lotScope = await retailSitesForCapability(organizationId, session.userId, "MANAGE_STOCK").catch(() => null);
   const warehouses = lotScope ? await prisma.enterpriseWarehouse.findMany({
@@ -64,7 +70,7 @@ export async function GET(req: Request, { params }: Params) {
     orderBy: { name: "asc" }, take: 100, select: { id: true, name: true, code: true, site: { select: { name: true } } },
   }) : [];
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "catalog", page } });
-  return NextResponse.json({ items, units, categories, warehouses, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { products, services, tracked }, canManage: access.canManage, canWrite: access.canWrite });
+  return NextResponse.json({ items, units, categories, warehouses, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { products, services, tracked }, viewTotals, canManage: access.canManage, canWrite: access.canWrite });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -4,7 +4,7 @@ import { inventoryQuantityStep, isInventoryQuantityInputValid, localizeInventory
 import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Boxes, CheckCircle2, Coins, Eye, PackageCheck, Plus, Printer, Send, ShoppingCart, XCircle } from "lucide-react";
+import { Boxes, CalendarX, CheckCircle2, Coins, Eye, PackageCheck, Plus, Printer, Send, ShoppingCart, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
@@ -41,6 +41,7 @@ import { ModuleHeader, ModuleToolbar, ModuleWorkspace } from "@/components/works
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { FilterChip } from "@/components/workspace/view-switch";
 import { orderDeliveryIsLate, quoteValidityIsOver } from "@/lib/enterprise/crm-sales/deadlines";
+import { estimateQuote } from "@/lib/enterprise/crm-sales/quote-estimate";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 
 type SalesUnitOption = {
@@ -120,7 +121,7 @@ type Warehouse = { id: string; code: string; name: string };
 type Lookups = { parties: Party[]; warehouses: Warehouse[]; currencies: string[] };
 
 type SalesAnalytics = MonetaryScopes & { generalMetrics?: Record<string, number> };
-type QuoteActionTarget = { quote: Quote; targetStatus: "REJECTED" | "CANCELLED" };
+type QuoteActionTarget = { quote: Quote; targetStatus: "REJECTED" | "EXPIRED" | "CANCELLED" };
 
 const QUOTE_STATUSES = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED", "CONVERTED", "CANCELLED"] as const;
 const ORDER_STATUSES = ["DRAFT", "PENDING_APPROVAL", "CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED", "FULFILLED", "CLOSED", "CANCELLED"] as const;
@@ -498,6 +499,8 @@ export function EnterpriseSalesOperationsWorkspace({
       ...(quote.status === "SENT" ? [
         { id: "accept", label: t("sales.markAccepted"), icon: CheckCircle2, onSelect: () => void transitionQuote(quote, "ACCEPTED") },
         { id: "reject", label: t("sales.markRejected"), icon: XCircle, destructive: true, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "REJECTED" }) },
+        // Nothing expires by itself: the person closes the quote once its last day is over.
+        ...(quoteValidityIsOver(quote) ? [{ id: "expire", label: t("sales.markExpired"), icon: CalendarX, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "EXPIRED" }) }] : []),
       ] : []),
       ...(quote.status === "ACCEPTED" ? [{ id: "convert", label: t("sales.convertOrder"), icon: ShoppingCart, onSelect: () => void convertQuote(quote) }] : []),
       ...(["DRAFT", "SENT", "ACCEPTED"].includes(quote.status) ? [{ id: "cancel", label: t("sales.cancel"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => setQuoteActionTarget({ quote, targetStatus: "CANCELLED" }) }] : []),
@@ -545,7 +548,7 @@ export function EnterpriseSalesOperationsWorkspace({
   const plural = (count: number) => (locale === "en" ? count === 1 : count < 2) ? "" : "s";
   const feedbackInDialog = createOpen || fulfillTarget || quoteActionTarget || quoteDetail || orderDetail;
   /** The two figures looked for first, at the same place on every line: how much, and where it stands. */
-  const standing = (document: { status: string; totalAmount: string | number; currency: string }, alert?: string) => <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end">
+  const standing = (document: { status: string; totalAmount: string | number; currency: string }, alert?: string, inRecord = false) => <span className={`flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1${inRecord ? "" : " sm:justify-end"}`}>
     <span className="min-w-0 text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</span>
     <StatusBadge tone={statusTone(document.status)}>{statusLabel(document.status)}</StatusBadge>
     {alert ? <StatusBadge tone="danger">{alert}</StatusBadge> : null}
@@ -554,6 +557,8 @@ export function EnterpriseSalesOperationsWorkspace({
     {([["sales.subtotal", document.subtotalAmount], ["sales.discountTotal", document.discountAmount], ["sales.taxTotal", document.taxAmount]] as const).map(([label, value]) => <div key={label} className="flex min-w-0 flex-wrap justify-between gap-x-4"><dt>{t(label)}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(value, document.currency, locale)}</dd></div>)}
     <div className="flex min-w-0 flex-wrap justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><dt>{t("sales.documentTotal")}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{professionalErpMoney(document.totalAmount, document.currency, locale)}</dd></div>
   </dl>;
+
+  const estimate = createOpen ? estimateQuote(lines) : null;
 
   return (
     <ModuleWorkspace density="compact">
@@ -654,6 +659,11 @@ export function EnterpriseSalesOperationsWorkspace({
               <Button type="button" variant="outline" onClick={() => setLines((current) => [...current, newLine(current.length)])}><Plus className="h-4 w-4" />{t("sales.addLine")}</Button>
             </div>
           </ProfessionalFormSection>
+          <section aria-label={t("sales.estimate")} aria-live="polite" aria-atomic="true" data-quote-estimate className="min-w-0 border-t border-dtsc-border pt-4">
+            <h3 className="mb-2 text-heading text-dtsc-ink">{t("sales.estimate")}</h3>
+            {estimate ? amounts({ subtotalAmount: estimate.subtotal, discountAmount: estimate.discount, taxAmount: estimate.tax, totalAmount: estimate.total, currency: quoteCurrency }) : <p className="text-meta text-dtsc-muted">{t("sales.estimateIncomplete")}</p>}
+            <p className="mt-2 text-meta text-dtsc-muted">{t("sales.estimateHelp")}</p>
+          </section>
         </form>
       </Dialog>
 
@@ -661,7 +671,7 @@ export function EnterpriseSalesOperationsWorkspace({
         footer={quoteDetail ? detailFooter(t("sales.quoteActions"), quoteActions(quoteDetail), () => setQuoteDetail(null)) : undefined}>
         {quoteDetail ? <div role="group" aria-label={t("sales.quoteDetail")} tabIndex={0} className="grid min-w-0 gap-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           {message ? <ProfessionalError message={message} /> : null}
-          <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>
+          <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined, true)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>
           <BusinessList ariaLabel={t("sales.quoteLines")}>{quoteDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={`${displayQuantity(item.quantity, item.unitConversionJson?.sourceCode)} × ${professionalErpMoney(item.unitPrice, quoteDetail.currency, locale)}`} status={<span className="text-body font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{professionalErpMoney(item.lineTotal, quoteDetail.currency, locale)}</span>} />)}</BusinessList>
           {amounts(quoteDetail)}
           <p className="text-meta text-dtsc-muted">{t("sales.printHelp")}</p>
@@ -671,7 +681,7 @@ export function EnterpriseSalesOperationsWorkspace({
       <Dialog open={Boolean(orderDetail)} onClose={() => { if (!busy) setOrderDetail(null); }} title={orderDetail?.title || t("sales.orderDetail")} description={orderDetail ? `${customer(orderDetail)} · ${orderDetail.reference}` : undefined} className="max-w-3xl"
         footer={orderDetail ? detailFooter(t("sales.orderActions"), orderActions(orderDetail), () => setOrderDetail(null)) : undefined}>
         {orderDetail ? <div className="grid min-w-0 gap-4">
-          <div className="grid min-w-0 gap-1">{standing(orderDetail, orderDeliveryIsLate(orderDetail) ? t("sales.late") : undefined)}{orderDetail.expectedFulfillmentAt ? <p className="text-meta text-dtsc-muted">{t("sales.expectedOn", { date: professionalErpDate(orderDetail.expectedFulfillmentAt, locale) })}</p> : null}</div>
+          <div className="grid min-w-0 gap-1">{standing(orderDetail, orderDeliveryIsLate(orderDetail) ? t("sales.late") : undefined, true)}{orderDetail.expectedFulfillmentAt ? <p className="text-meta text-dtsc-muted">{t("sales.expectedOn", { date: professionalErpDate(orderDetail.expectedFulfillmentAt, locale) })}</p> : null}</div>
           <BusinessList ariaLabel={t("sales.orderQuantities")}>{orderDetail.items.map((item) => <BusinessListItem key={item.id} title={item.description} meta={t("sales.orderedDelivered", { ordered: displayQuantity(item.quantityOrdered, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code), fulfilled: displayQuantity(item.quantityFulfilled, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) })} status={<StatusBadge tone={Number(item.quantityRemaining) > 0 ? "warning" : "success"}>{Number(item.quantityRemaining) > 0 ? t("sales.remaining", { remaining: displayQuantity(item.quantityRemaining, item.unitConversionJson?.sourceCode ?? item.catalogUnit?.code) }) : statusLabel("FULFILLED")}</StatusBadge>} />)}</BusinessList>
           {orderDetail.fulfillments.length ? <section className="min-w-0"><h3 className="mb-2 text-heading text-dtsc-ink">{t("sales.recordedDeliveries")}</h3><BusinessList ariaLabel={t("sales.recordedDeliveries")}>{orderDetail.fulfillments.map((delivery) => <BusinessListItem key={delivery.id} title={delivery.reference} meta={professionalErpDate(delivery.createdAt, locale)} />)}</BusinessList></section> : null}
           {amounts(orderDetail)}

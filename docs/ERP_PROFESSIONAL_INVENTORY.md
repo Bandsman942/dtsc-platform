@@ -67,3 +67,7 @@ Cycle prévu : Brouillon/Soumission → Validation → Transit → Réception �
 ## Maturité
 
 `PROFESSIONAL_READY` après les contrôles automatisés et déploiement ; validation fonctionnelle manuelle encore requise.
+
+## Décisions affichées selon le droit · #1370
+
+Les listes de transferts, d’inventaires et d’ajustements renvoient `canDecide` par ligne : validateur désigné, droit d’administrer et d’approuver, site autorisé. Valider sa propre demande suit la règle de l’entreprise ; une perte demande toujours une seconde personne. `canReceive` suit le droit d’écriture et les droits sur le site de destination. Ces champs n’accordent rien : les routes de décision et de réception vérifient tout de nouveau.

@@ -9,6 +9,7 @@ import { retailErrorResponse } from "@/lib/enterprise/retail/http";
 import { retailStockTransferVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { mayDecideInventoryOperation, readInventoryDecisionActor } from "@/lib/enterprise/inventory/decision-rights";
 import { stockTransferCreateSchema } from "@/lib/enterprise/inventory/schemas";
 import { createEnterpriseStockTransfer } from "@/lib/enterprise/inventory/service";
 import { prisma } from "@/lib/prisma";
@@ -53,12 +54,12 @@ export async function GET(req: Request, { params }: Params) {
       { ...(status ? { status } : {}), ...(warehouseId ? { OR: [{ sourceWarehouseId: warehouseId }, { destinationWarehouseId: warehouseId }] } : {}), ...(search ? { reference: { contains: search, mode: "insensitive" } } : {}), ...((dates.from || dates.to) ? { requestedAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}) },
     ],
   };
-  const [items, total, pending, completed] = await Promise.all([
+  const [rows, total, pending, completed] = await Promise.all([
     prisma.enterpriseStockTransfer.findMany({
       where, orderBy: [{ requestedAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
       include: {
-        sourceWarehouse: { select: { id: true, code: true, name: true } },
-        destinationWarehouse: { select: { id: true, code: true, name: true } },
+        sourceWarehouse: { select: { id: true, code: true, name: true, siteId: true } },
+        destinationWarehouse: { select: { id: true, code: true, name: true, siteId: true } },
         lines: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { inventoryItem: { select: { catalogItem: { select: { code: true, name: true } } } } } },
       },
     }),
@@ -66,6 +67,14 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseStockTransfer.count({ where: { AND: [baseWhere, { status: "PENDING_APPROVAL" }] } }),
     prisma.enterpriseStockTransfer.count({ where: { AND: [baseWhere, { status: "COMPLETED" }] } }),
   ]);
+  const actor = await readInventoryDecisionActor(organizationId, session.userId, access.canAdminister, rows);
+  const siteAllows = (siteId: string | null, siteIds: string[]) => !scope.isolationEnabled || Boolean(siteId && siteIds.includes(siteId));
+  const items = rows.map((item) => ({
+    ...item,
+    canDecide: mayDecideInventoryOperation(item, actor, siteAllows(item.sourceWarehouse.siteId, scope.transferSiteIds)),
+    canReceive: item.status === "IN_TRANSIT" && access.canWrite
+      && siteAllows(item.destinationWarehouse.siteId, scope.manageableSiteIds) && siteAllows(item.destinationWarehouse.siteId, scope.transferSiteIds),
+  }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "stock-transfers", page } });
   return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { pending, completed }, canManage: access.canManage && !scope.isolationEnabled });
 }

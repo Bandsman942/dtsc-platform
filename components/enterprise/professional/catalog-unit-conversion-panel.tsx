@@ -147,7 +147,7 @@ function ConversionHistory({ endpoint, catalogItemId, source, locale }: { endpoi
   }
   return <div className="grid min-w-0 gap-3">
     {catalog ? <p className="break-words text-sm"><strong>{t.stock} :</strong> {catalog.unitOfMeasure.name} ({catalog.unitOfMeasure.code}) · {catalog.unitOfMeasure.decimalScale} {t.precision}</p> : null}
-    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold text-dtsc-ink">{t.history}</h4><Button type="button" variant="outline" size="sm" disabled={history.loading || busy || previewBusy} onClick={() => { setPreview(null); setPage(1); setRevision(value => value + 1); }}><RefreshCw className="h-4 w-4" />{t.refresh}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold text-dtsc-ink">{t.history}</h4><Button type="button" variant="outline" disabled={history.loading || busy || previewBusy} onClick={() => { setPreview(null); setPage(1); setRevision(value => value + 1); }}><RefreshCw className="h-4 w-4" />{t.refresh}</Button></div>
     {history.error ? <ProfessionalError message={history.error} notify={false} /> : !settled ? <ProfessionalLoading /> : <>
       {history.items.length ? <BusinessList ariaLabel={t.history}>{history.items.map((row, index) => <BusinessListItem key={row.id}
         title={`1 ${row.sourceCode} = ${localizeInventoryQuantity(row.factor, locale)} ${row.targetCode}`}

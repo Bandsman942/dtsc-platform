@@ -113,5 +113,9 @@
   "sales.amountsFiltered": "Sous-totaux filtrés (toutes les pages)",
   "sales.amountsGeneral": "Totaux généraux (sans filtres)",
   "sales.amountsPage": "Sous-totaux de la page affichée",
-  "sales.amountsEmpty": "Aucun montant."
+  "sales.amountsEmpty": "Aucun montant.",
+  "sales.markExpired": "Marquer expiré…",
+  "sales.estimate": "Total estimé",
+  "sales.estimateIncomplete": "Complétez la quantité et le prix de chaque ligne pour voir le total.",
+  "sales.estimateHelp": "Estimation pendant la saisie. Le total du devis est calculé de nouveau à l’enregistrement."
 }

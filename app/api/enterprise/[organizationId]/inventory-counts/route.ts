@@ -9,6 +9,7 @@ import { retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access
 import { requireRetailWarehouseCapability } from "@/lib/enterprise/retail/site-access";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { mayDecideInventoryOperation, readInventoryDecisionActor } from "@/lib/enterprise/inventory/decision-rights";
 import { inventoryCountCreateSchema } from "@/lib/enterprise/inventory/schemas";
 import { createEnterpriseInventoryCount } from "@/lib/enterprise/inventory/service";
 import { prisma } from "@/lib/prisma";
@@ -37,12 +38,14 @@ export async function GET(req: Request, { params }: Params) {
   const warehouseId = url.searchParams.get("warehouseId")?.trim() || "";
   // InventoryCount stores warehouseId as a scalar (no Prisma warehouse
   // relation). Resolve authorized warehouse IDs before filtering any rows.
-  const scopedWarehouseIds = scope.isolationEnabled
-    ? (await prisma.enterpriseWarehouse.findMany({
+  const scopedWarehouses = scope.isolationEnabled
+    ? await prisma.enterpriseWarehouse.findMany({
         where: { organizationId, siteId: { in: scope.siteIds }, archivedAt: null },
-        select: { id: true },
-      })).map((warehouse) => warehouse.id)
+        select: { id: true, siteId: true },
+      })
     : [];
+  const scopedWarehouseIds = scopedWarehouses.map((warehouse) => warehouse.id);
+  const manageableWarehouseIds = new Set(scopedWarehouses.filter((warehouse) => scope.manageableSiteIds.includes(warehouse.siteId)).map((warehouse) => warehouse.id));
   const siteScope: Prisma.EnterpriseInventoryCountWhereInput = scope.isolationEnabled
     ? { warehouseId: { in: scopedWarehouseIds } }
     : {};
@@ -50,12 +53,14 @@ export async function GET(req: Request, { params }: Params) {
   const where: Prisma.EnterpriseInventoryCountWhereInput = {
     AND: [baseWhere, { ...(status ? { status } : {}), ...(warehouseId ? { warehouseId } : {}), ...(search ? { reference: { contains: search, mode: "insensitive" } } : {}), ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}) }],
   };
-  const [items, total, pending, completed] = await Promise.all([
+  const [rows, total, pending, completed] = await Promise.all([
     prisma.enterpriseInventoryCount.findMany({ where, orderBy: [{ createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { lines: { orderBy: { createdAt: "asc" } } } }),
     prisma.enterpriseInventoryCount.count({ where }),
     prisma.enterpriseInventoryCount.count({ where: { AND: [baseWhere, { status: "SUBMITTED" }] } }),
     prisma.enterpriseInventoryCount.count({ where: { AND: [baseWhere, { status: "COMPLETED" }] } }),
   ]);
+  const actor = await readInventoryDecisionActor(organizationId, session.userId, access.canAdminister, rows);
+  const items = rows.map((item) => ({ ...item, canDecide: mayDecideInventoryOperation(item, actor, !scope.isolationEnabled || manageableWarehouseIds.has(item.warehouseId)) }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "inventory-counts", page } });
   return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { pending, completed }, canManage: access.canManage && !scope.isolationEnabled });
 }

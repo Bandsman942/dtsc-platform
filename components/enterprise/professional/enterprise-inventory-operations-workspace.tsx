@@ -69,6 +69,9 @@ type TransferLine = {
   inventoryItem?: { catalogItem: { code: string; name: string } };
 };
 type Transfer = {
+  /** Read from the server for this person: the named approver, and the staff of the destination. */
+  canDecide?: boolean;
+  canReceive?: boolean;
   id: string;
   reference: string;
   status: string;
@@ -80,6 +83,7 @@ type Transfer = {
   lines: TransferLine[];
 };
 type Count = {
+  canDecide?: boolean;
   id: string;
   reference: string;
   status: string;
@@ -93,6 +97,7 @@ type Count = {
   lines: Array<{ id: string; inventoryItemId: string; expectedQuantity: string | number; countedQuantity: string | number | null; varianceQuantity: string | number | null }>;
 };
 type Adjustment = {
+  canDecide?: boolean;
   lossReason?: string | null;
   id: string;
   reference: string;
@@ -428,24 +433,25 @@ export function EnterpriseInventoryOperationsWorkspace({ organizationId, organiz
     } finally { setSubmitting(false); }
   }
 
+  // The server says for each operation whether this person may decide or receive, and checks it again on the way.
   const transferActions = (item: Transfer): BusinessContextAction[] => [
     { id: "open", label: t("inventory.open"), icon: Eye, onSelect: () => setDetail(item) },
-    ...(item.status === "IN_TRANSIT" ? [{ id: "receive", label: locale === "fr" ? "Confirmer la réception" : "Confirm receipt", icon: CheckCircle2, onSelect: () => setReceiptTarget(item) }] : []),
-    ...(item.status === "PENDING_APPROVAL" ? [
+    ...(item.status === "IN_TRANSIT" && item.canReceive ? [{ id: "receive", label: locale === "fr" ? "Confirmer la réception" : "Confirm receipt", icon: CheckCircle2, onSelect: () => setReceiptTarget(item) }] : []),
+    ...(item.status === "PENDING_APPROVAL" && item.canDecide ? [
       { id: "approve", label: t("inventory.approve"), icon: CheckCircle2, onSelect: () => review("TRANSFER", item, "APPROVE") },
       { id: "reject", label: t("inventory.reject"), icon: XCircle, destructive: true, onSelect: () => review("TRANSFER", item, "REJECT") },
     ] : []),
   ];
   const countActions = (item: Count): BusinessContextAction[] => [
     { id: "open", label: t("inventory.open"), icon: Eye, onSelect: () => setDetail(item) },
-    ...(item.status === "SUBMITTED" ? [
+    ...(item.status === "SUBMITTED" && item.canDecide ? [
       { id: "approve", label: t("inventory.approveVariances"), icon: CheckCircle2, onSelect: () => review("COUNT", item, "APPROVE") },
       { id: "reject", label: t("inventory.reject"), icon: XCircle, destructive: true, onSelect: () => review("COUNT", item, "REJECT") },
     ] : []),
   ];
   const adjustmentActions = (item: Adjustment): BusinessContextAction[] => [
     { id: "open", label: t("inventory.open"), icon: Eye, onSelect: () => setDetail(item) },
-    ...(item.status === "PENDING_APPROVAL" ? [
+    ...(item.status === "PENDING_APPROVAL" && item.canDecide ? [
       { id: "approve", label: t("inventory.approve"), icon: CheckCircle2, onSelect: () => review("ADJUSTMENT", item, "APPROVE") },
       { id: "reject", label: t("inventory.reject"), icon: XCircle, destructive: true, onSelect: () => review("ADJUSTMENT", item, "REJECT") },
     ] : []),

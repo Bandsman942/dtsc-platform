@@ -61,8 +61,8 @@ for (const call of ["quoteValidityIsOver(quote)", "quoteValidityIsOver(quoteDeta
 // 5. Rights and statuses. The real functions: a reader opens, prints and consults, nothing else.
 const actionsOf = (name, document, canWrite) => {
   const source = page.match(new RegExp(` {2}function ${name}\\([\\s\\S]*?\\n {2}\\}\\n`))[0];
-  const scope = { t: (key) => key, quotes: { canWrite }, orders: { canWrite }, orderBatchCopy: () => ({ linked: "linked" }), locale: "fr", DELIVERABLE_STATUSES: ["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"],
-    ...Object.fromEntries(["Eye", "Printer", "Send", "CheckCircle2", "XCircle", "ShoppingCart", "Boxes", "PackageCheck"].map((icon) => [icon, icon])) };
+  const scope = { t: (key) => key, quotes: { canWrite }, orders: { canWrite }, quoteValidityIsOver, orderBatchCopy: () => ({ linked: "linked" }), locale: "fr", DELIVERABLE_STATUSES: ["CONFIRMED", "IN_FULFILLMENT", "PARTIALLY_FULFILLED"],
+    ...Object.fromEntries(["Eye", "Printer", "Send", "CheckCircle2", "XCircle", "ShoppingCart", "Boxes", "PackageCheck", "CalendarX"].map((icon) => [icon, icon])) };
   return new Function(...Object.keys(scope), `${compile(source)}; return ${name}(${JSON.stringify(document)}).map((action) => action.id);`)(...Object.values(scope));
 };
 const quoteSteps = { DRAFT: ["send", "cancel"], SENT: ["accept", "reject", "cancel"], ACCEPTED: ["convert", "cancel"], REJECTED: [], EXPIRED: [], CONVERTED: [], CANCELLED: [] };

@@ -10,7 +10,10 @@ const files = [
 const failures = [];
 for (const name of files) {
   const content = fs.readFileSync(`components/enterprise/professional/${name}`, "utf8");
-  if (!content.includes("ModuleMetrics")) failures.push(`${name}: rail KPI absent`);
+  // #1370: the band of figures gave way to the list. Its counts are now those of the views or of the quick filters.
+  const listFirst = name !== "enterprise-sites-workspace.tsx";
+  if (!listFirst && !content.includes("ModuleMetrics")) failures.push(`${name}: rail KPI absent`);
+  if (listFirst && (!content.includes("knownTotal(") || !content.includes("<ErpDesign2RegisterSection") || !content.includes("folded={{"))) failures.push(`${name}: totaux, liste ou filtres repliés absents`);
   if (!content.includes("data-responsive-actions") && !content.includes("sticky bottom-0") && !content.includes('presentation="editor"')) failures.push(`${name}: actions mobiles absentes`);
   if (content.includes("w-screen")) failures.push(`${name}: w-screen interdit`);
 }

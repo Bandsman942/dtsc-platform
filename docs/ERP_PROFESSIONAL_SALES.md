@@ -73,3 +73,8 @@ Toutes les opérations vérifient session, contexte, organisation, membership, a
 - Matrice détaillée `docs/OWNER_E2E_SALES_DESIGN2_1195.md` : 15 états de documents (7 devis, 8 commandes), deux entreprises, quatre rôles, 320–1024 px, FR/EN, mode clair/sombre, CSV/XLSX/PDF, Factures clients et stocks.
 - Ne pas fusionner avant Quality Gates vertes sur SHA final **et** validation explicite `E2E final #<PR> BON`. Production uniquement après merge sur main, via Vercel automatique, sans preview ni déploiement manuel.
 - Pas de migration Prisma, de nouvelle variable Vercel ni de backfill.
+
+## Devis expiré et total pendant la saisie · #1370
+
+- « Marquer expiré » apparaît sur un devis envoyé dont le dernier jour est passé, avec une confirmation. C’est la transition `SENT → EXPIRED`, déjà connue du serveur. Rien n’expire tout seul, et accepter reste possible.
+- Le total estimé suit les lignes pendant la saisie : sous-total, remise puis taxe, arrondis au centime ligne par ligne, comme `createEnterpriseQuote`. Il n’est jamais envoyé.

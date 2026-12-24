@@ -51,11 +51,14 @@ assert.match(read("app/api/enterprise/[organizationId]/administration/route.ts")
 const partyRoute = read("app/api/enterprise/[organizationId]/business-parties/route.ts");
 for (const role of ["DONOR", "PARTNER"]) assert.ok(partyRoute.includes('roleCode: "' + role + '", status: "ACTIVE", archivedAt: null'));
 const customerUi = read("components/enterprise/professional/enterprise-customers-workspace.tsx");
-assert.ok(customerUi.includes('customers.tabDonors') && customerUi.includes('collection.metrics.donors') && customerUi.includes('collection.metrics.partners'));
+// #1370: donors and partners are two views, with the total of the list each one opens.
+assert.match(customerUi, /nonprofit \? \[\{ id: "DONOR", label: t\("customers\.tabDonors"\) \}\]/);
+assert.match(customerUi, /\{ id: "PARTNER", label: t\("customers\.tabPartners"\) \}\]\s*\.map\(\(view\) => \(\{ \.\.\.view, count: viewTotal\(view\.id\) \}\)\)/);
+assert.match(partyRoute, /roleGroups\.map\(\(group\) => \[group\.roleCode, group\._count\._all\]\)/);
 assert.ok(customerUi.includes('nonprofit ? "PARTNER" : "PROSPECT"'));
 for (const lang of ["fr","en"]) {
  const dict=JSON.parse(read("locales/professional-erp."+lang+".json"));
- for (const key of ["role.DONOR","customers.ngoTitle","customers.tabDonors","customers.metricActiveDonors","customers.metricActivePartners"]) assert.ok(dict[key],key);
+ for (const key of ["role.DONOR","customers.ngoTitle","customers.tabDonors","customers.tabPartners"]) assert.ok(dict[key],key);
 }
 const projectRoute = read("app/api/enterprise/[organizationId]/projects/route.ts");
 assert.ok(projectRoute.includes('...(projectType ? { projectType } : {})'));

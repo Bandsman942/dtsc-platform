@@ -5,6 +5,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { OPEN_OPPORTUNITY_STATUSES } from "@/lib/enterprise/crm-sales/constants";
 import { opportunityCreateSchema } from "@/lib/enterprise/crm-sales/schemas";
 import { createEnterpriseOpportunity } from "@/lib/enterprise/crm-sales/service";
 import { notifyUser } from "@/lib/notifications";
@@ -43,28 +44,35 @@ export async function GET(req: Request, { params }: Params) {
     error: "COMMERCIAL_SEARCH_TOO_BROAD", message: "Trop de clients correspondent. Affinez votre recherche.",
   }, { status: 422 });
   const customerIds = customerMatches.map((item) => item.id);
-  const where: Prisma.EnterpriseOpportunityWhereInput = {
+  const id = url.searchParams.get("id")?.trim() || "";
+  const openOnly = url.searchParams.get("scope")?.trim().toUpperCase() === "OPEN";
+  // Every filter except the stage: the pipeline counts and adds up all of its records, not only the page.
+  const searched: Prisma.EnterpriseOpportunityWhereInput = {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     organizationId,
     archivedAt: null,
     ...(search ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { reference: { contains: search, mode: "insensitive" } }, ...(customerIds.length ? [{ businessPartyId: { in: customerIds } }] : [])] } : {}),
-    ...(status ? { status } : {}),
     ...(ownerUserId ? { ownerUserId } : {}),
     ...(businessPartyId ? { businessPartyId } : {}),
+    ...(id ? { id } : {}),
   };
-  const [rawItems, total, open, proposal, won, lost] = await Promise.all([
+  const where: Prisma.EnterpriseOpportunityWhereInput = { ...searched, ...(status ? { status } : openOnly ? { status: { in: [...OPEN_OPPORTUNITY_STATUSES] } } : {}) };
+  const [rawItems, total, open, proposal, won, lost, stageGroups] = await Promise.all([
     prisma.enterpriseOpportunity.findMany({ where, orderBy: [{ expectedCloseDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { quotes: { select: { id: true, reference: true, status: true, totalAmount: true, currency: true }, orderBy: { createdAt: "desc" }, take: 3 } } }),
     prisma.enterpriseOpportunity.count({ where }),
-    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: { in: ["OPEN", "QUALIFIED", "PROPOSAL", "NEGOTIATION"] } } }),
+    prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: { in: [...OPEN_OPPORTUNITY_STATUSES] } } }),
     prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "PROPOSAL" } }),
     prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "WON" } }),
     prisma.enterpriseOpportunity.count({ where: { organizationId, archivedAt: null, status: "LOST" } }),
+    prisma.enterpriseOpportunity.groupBy({ by: ["status", "currency"], where: searched, _count: { _all: true }, _sum: { estimatedValue: true } }),
   ]);
+  // One amount per stage and per currency: two currencies are never added together, and an unknown value stays unknown.
+  const stageTotals = stageGroups.map((group) => ({ status: group.status, currency: group.currency, count: group._count._all, amount: group._sum.estimatedValue?.toFixed() ?? null }));
   const parties = await prisma.enterpriseBusinessParty.findMany({ where: { organizationId, id: { in: [...new Set(rawItems.map((item) => item.businessPartyId))] } }, select: { id: true, code: true, legalName: true, displayName: true } });
   const partyById = new Map(parties.map((party) => [party.id, party]));
   const items = rawItems.map((item) => ({ ...item, businessParty: partyById.get(item.businessPartyId) || null }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "opportunities", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { open, proposal, won, lost }, canManage: access.canManage });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { open, proposal, won, lost }, stageTotals, canManage: access.canManage });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -841,9 +841,8 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         await page.goto("/enterprise-modules/CATALOG");
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await page.getByPlaceholder(french ? "Nom, référence ou SKU…" : "Name, reference or SKU…").fill(key);
-        const register = french ? "Catalogue opérationnel" : "Operational catalog";
-        await page.getByRole("button", { name: new RegExp(register) }).click({ timeout: 15_000 });
-        await page.getByRole("dialog", { name: register, exact: true })
+        // #1370: the items are in the page, no card to open first.
+        await page.locator("#catalog-items")
           .getByRole("button", { name: `${french ? "Ouvrir" : "Open"} ${key}`, exact: true }).click({ timeout: 15_000 });
         const panel = page.getByRole("region", { name: french ? "Conversions d’unités" : "Unit conversions", exact: true });
         const search = french ? "Rechercher une unité" : "Search units";
@@ -945,6 +944,90 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
         await prisma.enterpriseModule.update({ where, data: { isEnabled: previousModule.isEnabled } });
       } else {
         await prisma.enterpriseModule.deleteMany({ where: { organizationId, moduleCode } });
+      }
+    }
+  });
+
+  test("#1370 commercial registers count what they list and open the record of a notification", async ({ page }) => {
+    test.setTimeout(120_000);
+    await signIn(page);
+    const key = `E2E-1370-${Date.now()}`;
+    const base = `/api/enterprise/${organizationId}`;
+    const modules = ["CRM_CUSTOMERS", "CRM_PIPELINE", "CONTRACTS", "CATALOG"];
+    const previous = await prisma.enterpriseModule.findMany({ where: { organizationId, moduleCode: { in: modules } }, select: { moduleCode: true, isEnabled: true } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: fixture.userId }, select: { locale: true } });
+    const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
+    const own = { organizationId, createdByUserId: fixture.userId };
+    try {
+      for (const [index, moduleCode] of modules.entries()) await prisma.enterpriseModule.upsert({
+        where: { organizationId_moduleCode: { organizationId, moduleCode } }, update: { isEnabled: true },
+        create: { organizationId, moduleCode, labelFr: moduleCode, labelEn: moduleCode, moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "STARTER", sortOrder: 1370 + index },
+      });
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: "fr" } });
+      const party = await prisma.enterpriseBusinessParty.create({ data: { ...own, code: key, partyType: "ORGANIZATION", legalName: key, normalizedName: key.toLowerCase(), status: "INACTIVE", roles: { create: [{ roleCode: "CUSTOMER", createdByUserId: fixture.userId }] } } });
+      await prisma.enterpriseOpportunity.createMany({ data: [
+        ...Array.from({ length: 52 }, (_, index) => ({ ...own, reference: `${key}-O${index}`, businessPartyId: party.id, name: `${key} ${index}`, status: "OPEN", currency: "USD", estimatedValue: "10.01", expectedCloseDate: day(index) })),
+        { ...own, reference: `${key}-CDF`, businessPartyId: party.id, name: `${key} francs`, status: "OPEN", currency: "CDF", estimatedValue: "5000" },
+        { ...own, reference: `${key}-WON`, businessPartyId: party.id, name: `${key} gagnée`, status: "WON", currency: "USD", estimatedValue: "7", expectedCloseDate: day(-400) },
+      ] });
+      await prisma.enterpriseContract.createMany({ data: [["SOON", "ACTIVE", 10], ["OVER", "ACTIVE", -3], ["FAR", "ACTIVE", 200], ["DRAFT", "DRAFT", 5]].map(([suffix, status, end]) => ({ ...own, reference: `${key}-${suffix}`, businessPartyId: party.id, contractType: "SERVICE", title: `${key} ${suffix}`, status, endDate: day(end) })) });
+
+      // The stages count and add up every record, beyond the 50 of a page, one amount per currency.
+      const stages = await apiGet(page, `${base}/opportunities?page=1&pageSize=50&scope=OPEN&search=${key}`);
+      expect(stages.response.status(), JSON.stringify(stages.body)).toBe(200);
+      expect(stages.body.items).toHaveLength(50);
+      expect(stages.body.pagination.total).toBe(53);
+      expect(stages.body.stageTotals.map((group) => `${group.status} ${group.currency} ${group.count} ${group.amount}`).sort()).toEqual(["OPEN CDF 1 5000", "OPEN USD 52 520.52", "WON USD 1 7"]);
+      // A view counts its own list, an inactive record included.
+      const parties = await apiGet(page, `${base}/business-parties?page=1&pageSize=20&role=PROSPECT&search=${key}`);
+      expect(parties.body.items).toHaveLength(0);
+      expect(parties.body.viewTotals).toEqual({ ALL: 1, ORGANIZATION: 1, CUSTOMER: 1 });
+      expect((await apiGet(page, `${base}/business-parties?page=1&pageSize=20&status=ACTIVE&search=${key}`)).body.viewTotals.ALL).toBe(0);
+      const contracts = await apiGet(page, `${base}/contracts?page=1&pageSize=50&scope=TO_RENEW&search=${key}`);
+      expect(contracts.body.items.map((item) => item.reference).sort()).toEqual([`${key}-OVER`, `${key}-SOON`]);
+      expect(contracts.body.statusTotals).toEqual({ ACTIVE: 3, DRAFT: 1, TO_RENEW: 2 });
+      const catalog = await apiGet(page, `${base}/catalog?page=1&pageSize=5&itemType=SERVICE`);
+      expect(catalog.body.viewTotals.ALL).toBe(await prisma.enterpriseCatalogItem.count({ where: { organizationId, archivedAt: null } }));
+      expect(catalog.body.viewTotals.SERVICE ?? 0).toBe(catalog.body.pagination.total);
+
+      // A notification opens its record, even beyond the first page. Closing it clears the address.
+      const last = await prisma.enterpriseOpportunity.findFirstOrThrow({ where: { organizationId, reference: `${key}-O51` } });
+      await page.goto(`/enterprise-modules/CRM_PIPELINE?opportunity=${last.id}&section=next-action`);
+      const record = page.getByRole("dialog", { name: last.name, exact: true });
+      await expect(record).toBeVisible();
+      await expect(record.getByRole("button", { name: "Marquer qualifiée", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(record).toBeHidden();
+      await expect(page).toHaveURL((url) => !url.searchParams.has("opportunity"));
+      await page.getByPlaceholder("Prospect, opportunité, référence…").fill(key);
+      const open = page.locator('[data-pipeline-stage="OPEN"]');
+      await expect(open.getByRole("heading", { level: 3 })).toHaveText("Ouverte · 53");
+      await expect(open).toContainText(/520,52/);
+      await open.getByRole("button", { name: "Tout voir · 53", exact: true }).click();
+      await expect(page).toHaveURL(/view=OPPORTUNITIES/);
+      await expect(page.getByText("Page 1 sur 2", { exact: true })).toBeVisible();
+      await page.goto("/enterprise-modules/CONTRACTS?contract=e2e-unknown");
+      await expect(page.locator("main").getByText("Cette fiche n’existe plus, ou vous n’y avez pas accès.", { exact: true })).toBeVisible();
+
+      // Stock: only the named approver sees the decision, and the server says so line by line.
+      const transfer = { organizationId, sourceWarehouseId: fixture.warehouseId, destinationWarehouseId: fixture.secondWarehouseId, requestedByUserId: "e2e-other-person", status: "PENDING_APPROVAL" };
+      await prisma.enterpriseStockTransfer.createMany({ data: [
+        { ...transfer, reference: `${key}-MINE`, approvedByUserId: fixture.userId }, { ...transfer, reference: `${key}-THEIRS`, approvedByUserId: "e2e-third-person" },
+        { ...transfer, reference: `${key}-WAY`, approvedByUserId: "e2e-third-person", status: "IN_TRANSIT" },
+      ] });
+      const transfers = await apiGet(page, `${base}/stock-transfers?page=1&pageSize=20&search=${key}`);
+      expect(transfers.response.status(), JSON.stringify(transfers.body)).toBe(200);
+      expect(Object.fromEntries(transfers.body.items.map((item) => [item.reference.replace(`${key}-`, ""), [item.canDecide, item.canReceive]]))).toEqual({ MINE: [true, false], THEIRS: [false, false], WAY: [false, true] });
+    } finally {
+      await prisma.user.update({ where: { id: fixture.userId }, data: { locale: user.locale } });
+      await prisma.enterpriseStockTransfer.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
+      await prisma.enterpriseContract.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
+      await prisma.enterpriseOpportunity.deleteMany({ where: { organizationId, reference: { startsWith: key } } });
+      await prisma.enterpriseBusinessParty.deleteMany({ where: { organizationId, code: key } });
+      for (const moduleCode of modules) {
+        const before = previous.find((entry) => entry.moduleCode === moduleCode);
+        if (before) await prisma.enterpriseModule.update({ where: { organizationId_moduleCode: { organizationId, moduleCode } }, data: { isEnabled: before.isEnabled } });
+        else await prisma.enterpriseModule.deleteMany({ where: { organizationId, moduleCode } });
       }
     }
   });

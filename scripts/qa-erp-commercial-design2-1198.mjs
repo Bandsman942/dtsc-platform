@@ -47,8 +47,14 @@ check("Direct sales order already follows the valid nested Prisma contract", dir
   /items: \{\s*create: input\.items\.map/, /lineSubtotal:/, /lineTotal:/,
 ]);
 check("Design 2.0 shares real export services and accessible date/status controls", controls, [
-  /FinanceDateFilter/, /FinanceExportControls/, /data-horizontal-rail/, /aria-pressed/,
+  /FinanceDateFilter/, /FinanceExportControls/, /<FilterRail inPage label=/, /<FilterChip key=/,
   /CommercialDesign2Connections/, /focus-visible:ring/, /max-w-full/,
+]);
+check("The shared chips keep the rail, the pressed state, the focus and a 44 px target", read("components/workspace/view-switch.tsx"), [
+  /data-horizontal-rail/, /aria-pressed/, /focus-visible:ring-2/, /min-h-11/,
+]);
+check("The folded register keeps the same date filter and the same export service", read("components/enterprise/professional/erp-design2-register.tsx"), [
+  /<FinanceDateFilter/, /<FinanceExportControls endpoint=\{endpoint\}/, /filters=\{filters\}/, /columns=\{columns\}/,
 ]);
 check("Full filtered export reads paginated authenticated APIs, never just visible rows", exports, [
   /pageSize: "100"/, /for \(let start = 2; start <= pages/, /total > 1000/,
@@ -60,9 +66,8 @@ for (const [module, path, ui] of routes) {
     /createdAt: \{/, /dates\.from/, /dates\.to/, /organizationId/,
   ]);
   check(module + " UI has Design 2.0, exports and source links", read(ui), [
-    /CommercialDesign2Controls/, /CommercialDesign2Connections/,
-    /FinanceExportColumn/, /dateFrom/, /dateTo/, /ModuleWorkspace density="compact"/,
-    /border-l-(?:emerald|sky|amber|indigo|slate)-500/,
+    /<ErpDesign2RegisterTools/, /CommercialDesign2Connections/, /columns=\{exportColumns\}/, /filters=\{exportFilters\}/,
+    /FinanceExportColumn/, /dateFrom=\{dateFrom\}/, /dateTo=\{dateTo\}/, /ModuleWorkspace density="compact"/, /<ErpDesign2RegisterSection/,
   ]);
 }
 check("Telco History uses the complete canonical API rather than dashboard.recent", telcoUi, [
