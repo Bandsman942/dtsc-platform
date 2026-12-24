@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Ce document est la seule référence du langage visuel DTSC : couleurs, texte, formes, ombres et mouvement. Il s'applique à Public, Account, App, Console et Support. Il décrit ce que le code livre aujourd'hui. Les décisions non livrées sont regroupées dans [Décisions adoptées](#décisions-adoptées-non-livrées).
+Ce document est la seule référence du langage visuel DTSC : couleurs, texte, formes, ombres et mouvement. Il s'applique à Public, Account, App, Console et Support. Il décrit ce que le code livre aujourd'hui. Les lots à venir sont suivis dans [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329).
 
 ## Références et autorité
 
@@ -149,15 +149,16 @@ Sans largeur déclarée, `Dialog` mesure 672 px au plus sur ordinateur. Une clas
 
 Tout contrôle interactif possède un nom accessible, un focus visible et une cible d'au moins 44 × 44 px. Le système reste utilisable à 320 px, au zoom 200 % et sans souris.
 
-## Décisions adoptées, non livrées
+## Accent d'une entreprise
 
-Décisions du propriétaire du 23 décembre 2026, suivies par [#1329](https://github.com/Bandsman942/dtsc-platform/issues/1329). Elles guident les prochains lots. Jusqu'à leur livraison, les règles ci-dessus et D2-01 à D2-09 restent en vigueur.
+Livré par #1351. Chaque entreprise cliente choisit sa couleur dans Administration entreprise, Paramètres.
 
-| Décision | Règle actuelle, valable jusqu'à la livraison |
-| --- | --- |
-| Accent choisi par chaque entreprise cliente | Accent DTSC unique livré. La couleur de l'entreprise s'applique aux repères, sans validation serveur ni adaptation au mode sombre |
-
-L'accent d'une entreprise ne remplace jamais l'action principale ni les couleurs d'état.
+- **Portée** : les repères `dtsc-accent` du menu, de la barre mobile, des onglets d'administration, des compteurs, des progressions et des initiales, dialogues compris. Jamais l'action principale, le focus ni un état.
+- **Contraste** : `lib/company-accent.ts` garde la couleur exacte quand elle atteint 3 sur les quatre fonds du thème. Sinon il prend la nuance visible la plus proche. Le texte posé dessus est blanc ou noir, à 4,5 au moins. L'original reste enregistré.
+- **Isolation** : `AppShell` applique la couleur de la seule entreprise active, sur la racine du document. L'espace personnel, l'organisation interne DTSC, la Console et Support gardent l'accent DTSC.
+- **Sans choix** : une valeur vide, ou l'ancienne valeur par défaut `#0057b8`, donne l'accent DTSC.
+- **Lecture** : `companyAccent(brandingJson)` est le seul moyen de lire la couleur. Une valeur qui n'est pas hexadécimale est ignorée.
+- **Contrôle** : `scripts/qa-company-accent-1351.mjs` calcule 4 096 couleurs dans les deux thèmes et compare les fonds utilisés au CSS.
 
 ## Contrôle automatique de dérive
 

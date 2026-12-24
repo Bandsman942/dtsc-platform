@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Sparkles } from "lucide-react";
-import type { CSSProperties } from "react";
 import type { UserRole } from "@prisma/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -29,6 +28,7 @@ import { getSession } from "@/lib/auth";
 import type { SessionPayload } from "@/lib/session";
 import { createAppShellPerformanceRecorder } from "@/lib/app-shell-performance";
 import { getUnreadCollaborationMessageCount } from "@/lib/collaboration";
+import { companyAccent, companyAccentCss } from "@/lib/company-accent";
 import { getCurrentHostType, getDashboardUrl, getProductBranding } from "@/lib/domains";
 import { dtsc } from "@/lib/dtsc";
 import { getPendingEnterpriseInvitationCount } from "@/lib/enterprise-invitations";
@@ -43,13 +43,6 @@ import { getVisibleNotificationWhereForSession } from "@/lib/notification-access
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getVisiblePromotionalBannersForUser } from "@/lib/promotional-banners";
-import { readableTextOn } from "@/lib/readable-text";
-
-function brandingColor(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const primaryColor = (value as Record<string, unknown>).primaryColor;
-  return typeof primaryColor === "string" && /^#[0-9a-f]{6}$/i.test(primaryColor) ? primaryColor : null;
-}
 
 export async function AppShell({
   children,
@@ -176,10 +169,8 @@ export async function AppShell({
   const activeOrganizationLogoUrl = activeOrganization
     ? organizationLogoProxyUrl(activeOrganization.id, activeOrganization.logoUrl)
     : null;
-  const primaryColor = organizationContext ? brandingColor(activeOrganization?.brandingJson) : null;
-  const enterpriseBrandStyle = primaryColor
-    ? ({ "--dtsc-accent": primaryColor, "--dtsc-accent-text": readableTextOn(primaryColor) } as CSSProperties)
-    : undefined;
+  // Only the active company brings its colour: personal, internal and other workspaces keep the DTSC accent.
+  const accent = organizationContext && activeOrganization?.organizationType !== "DTSC_INTERNAL" ? companyAccent(activeOrganization?.brandingJson) : null;
   const enterpriseContext =
     organizationContext && activeOrganizationId
       ? {
@@ -196,7 +187,8 @@ export async function AppShell({
 
   return (
     <LocaleProvider locale={user.locale}>
-      <div data-enterprise-ai-page={enterpriseAiImmersive ? "true" : undefined} lang={user.locale === "en" ? "en" : "fr"} style={enterpriseBrandStyle} className="min-h-screen bg-dtsc-page text-dtsc-ink dtsc-mobile-mesh">
+      <div data-enterprise-ai-page={enterpriseAiImmersive ? "true" : undefined} lang={user.locale === "en" ? "en" : "fr"} className="min-h-screen bg-dtsc-page text-dtsc-ink dtsc-mobile-mesh">
+        {accent ? <style data-company-accent={accent}>{companyAccentCss(accent)}</style> : null}
         <NavigationProgress locale={user.locale} />
         <SessionTimeoutGuard />
         <AppResumeSync pushEnabled={Boolean(user.pushNotificationsEnabled)} initialUnreadCount={unreadNotifications} />
@@ -233,7 +225,7 @@ export async function AppShell({
           <Link href={getDashboardUrl()} aria-label={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} title={user.locale === "en" ? "DTSC home" : "Accueil DTSC"} className="dtsc-sidebar-collapsed-only mb-3 min-h-11 items-center justify-center rounded-xl text-dtsc-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             <Image src="/dtsc-logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-xl object-cover" />
           </Link>
-          <div className="dtsc-sidebar-expanded-only mt-3 inline-flex w-fit items-center rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-cyan-800 dark:text-cyan-200">
+          <div className="dtsc-sidebar-expanded-only mt-3 inline-flex w-fit items-center rounded-full border border-dtsc-border bg-dtsc-page px-3 py-1 text-caption font-semibold text-dtsc-muted">
             {productBranding}
           </div>
           {organizationContext && activeOrganization ? (

@@ -306,6 +306,26 @@
       "saveProfile": "Save profile"
     }
   },
+  "companyAccent": {
+    "legend": "Company colour",
+    "help": "It marks the signposts of your workspace: menu, counters, progress. Buttons and status colours do not change.",
+    "dtsc": "DTSC accent",
+    "custom": "Another colour",
+    "code": "Colour code",
+    "codeHelp": "Example: #1A7F5A",
+    "codeInvalid": "Enter a code such as #1A7F5A.",
+    "reset": "Back to the DTSC accent",
+    "preview": "Preview",
+    "light": "Light mode",
+    "dark": "Dark mode",
+    "kept": "Your colour, unchanged.",
+    "darker": "Darkened to stay visible on a light background.",
+    "lighter": "Lightened to stay visible on a dark background.",
+    "sampleMenu": "Dashboard",
+    "sampleProgress": "Progress",
+    "applied": "Company colour",
+    "appliedDtsc": "DTSC accent"
+  },
   "mobile": {
     "homeAria": "DTSC Platform home",
     "switchWorkspace": "Switch workspace",

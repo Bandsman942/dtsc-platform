@@ -1,3 +1,11 @@
+## Accent de couleur par entreprise · #1351
+
+- [ ] Administration entreprise, Paramètres, Configurer : choisir la couleur de la marque, comparer les deux aperçus, enregistrer. Menu, compteurs et onglets la prennent, en clair et en sombre.
+- [ ] Une couleur très claire (jaune) et une très foncée (marine) : repères visibles dans les deux thèmes, message d’ajustement dans l’aperçu.
+- [ ] Entreprise avec un logo : enregistrer un autre paramètre sans renvoyer le logo. Le logo reste.
+- [ ] Revenir à l’accent DTSC. Passer à une autre entreprise, puis à l’espace personnel : chacun garde sa propre couleur.
+- [ ] Un membre sans droit d’administration ne peut pas changer la couleur.
+
 ## Adresses anglaises du site · #1349
 
 - [ ] [Recette](PUBLIC_CONTENT_LANGUAGES.md) : `/en` et adresses françaises, menu, recherche, bouton FR / EN, aperçu d’un lien partagé, puis connexion et tableau de bord.

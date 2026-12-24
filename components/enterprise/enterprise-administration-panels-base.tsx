@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, Info as InfoIcon, LockKeyhole, Pencil, Plus, ShieldCheck, Upload, X } from "lucide-react";
+import { ChevronRight, ExternalLink, Info as InfoIcon, LockKeyhole, Pencil, Plus, ShieldCheck, Upload, X } from "lucide-react";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { TimeZoneCombobox } from "@/components/ui/timezone-combobox";
@@ -11,6 +11,9 @@ import { normalizeTaxCountryCode, taxCountryOptions } from "@/lib/enterprise/acc
 import { EnterpriseAdminExportMenu, EnterpriseAdminListToolbar, EnterpriseAdminPagination } from "@/components/enterprise/enterprise-admin-list-toolbar";
 import type { ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { CompanyAccentField } from "@/components/enterprise/company-accent-field";
+import { companyAccent } from "@/lib/company-accent";
+import { getExperienceCopy } from "@/lib/experience-i18n";
 import type {
   EnterpriseAdminOrganization,
   EnterpriseAuditItem,
@@ -22,17 +25,6 @@ import type {
   EnterprisePendingActionItem,
   EnterpriseSecurityPolicyItem,
 } from "@/lib/enterprise/enterprise-admin-types";
-
-const BRAND_COLORS = [
-  { value: "#0057B8", fr: "Bleu", en: "Blue" },
-  { value: "#0891B2", fr: "Cyan", en: "Cyan" },
-  { value: "#0F766E", fr: "Sarcelle", en: "Teal" },
-  { value: "#15803D", fr: "Vert", en: "Green" },
-  { value: "#7C3AED", fr: "Violet", en: "Violet" },
-  { value: "#BE123C", fr: "Framboise", en: "Crimson" },
-  { value: "#C2410C", fr: "Orange", en: "Orange" },
-  { value: "#334155", fr: "Ardoise", en: "Slate" },
-] as const;
 
 function isEnglish(locale?: string | null) { return locale === "en"; }
 function t(locale: string | null | undefined, fr: string, en: string) { return isEnglish(locale) ? en : fr; }
@@ -73,7 +65,7 @@ function Help({ children }: { children: React.ReactNode }) {
 
 function Overlay({ title, description, children, onClose, fullScreen = false, locale }: { title: string; description?: string; children: React.ReactNode; onClose: () => void; fullScreen?: boolean; locale?: string | null }) {
   return (
-    <div className="fixed inset-0 z-[90] flex bg-slate-950/55 p-0 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[1000] flex bg-slate-950/55 p-0 backdrop-blur-sm sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className={`flex w-full flex-col overflow-hidden border border-dtsc-border bg-dtsc-surface shadow-2xl ${fullScreen ? "h-full rounded-none sm:rounded-3xl" : "m-auto max-h-[94dvh] max-w-3xl rounded-none sm:rounded-3xl"}`}>
         <div className="flex items-start justify-between gap-4 border-b border-dtsc-border p-4 sm:p-5">
           <div><h3 className="text-xl font-black text-dtsc-ink">{title}</h3>{description ? <p className="mt-1 text-sm leading-6 text-dtsc-muted">{description}</p> : null}</div>
@@ -327,13 +319,13 @@ function DepartmentForm({ locale, title, description, departments, members, curr
 }
 
 export function EnterpriseAdministrationBrandingPanel({ organization, locale }: { organization: EnterpriseAdminOrganization; locale?: string | null }) {
-  const router = useRouter(); const runSubmission = useFormSubmissionGuard(); const [open, setOpen] = useState(false); const [message, setMessage] = useState(""); const [color, setColor] = useState(stringValue(objectValue(organization.brandingJson).primaryColor, "#0057B8")); const [previewUrl, setPreviewUrl] = useState(organization.logoUrl || ""); useToastMessage(message);
+  const router = useRouter(); const runSubmission = useFormSubmissionGuard(); const [open, setOpen] = useState(false); const [message, setMessage] = useState(""); const [color, setColor] = useState(companyAccent(organization.brandingJson) ?? ""); const [previewUrl, setPreviewUrl] = useState(organization.logoUrl || ""); useToastMessage(message);
   const settings = objectValue(organization.settingsJson); const health = objectValue(settings.health); const pharmacy = objectValue(settings.pharmacy);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     await runSubmission(form, async () => {
-      setMessage(""); const fd = new FormData(form); let logoUrl = organization.logoUrl || ""; const file = fd.get("logo");
+      setMessage(""); const fd = new FormData(form); let logoUrl: string | undefined; const file = fd.get("logo");
       if (file instanceof File && file.size > 0) {
         const upload = new FormData(); upload.set("logo", file);
         const uploadResponse = await fetch(`/api/enterprise/${organization.id}/administration/logo`, { method: "POST", body: upload });
@@ -349,10 +341,10 @@ export function EnterpriseAdministrationBrandingPanel({ organization, locale }: 
       const response = await fetch(`/api/enterprise/${organization.id}/administration`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const body = await response.json().catch(() => null) as { message?: string } | null;
       if (!response.ok) { setMessage(clientMessage(locale, body?.message, "Les paramètres n’ont pas été enregistrés. Corrigez les champs indiqués puis réessayez.", "Settings were not saved. Correct the indicated fields and try again.")); return; }
-      setPreviewUrl(logoUrl); setMessage(t(locale, "Paramètres enregistrés. Le logo et la couleur sont maintenant appliqués à l’environnement de l’entreprise.", "Settings saved. The logo and color now apply to the company workspace.")); setOpen(false); router.refresh();
+      if (logoUrl) setPreviewUrl(logoUrl); setMessage(t(locale, "Paramètres enregistrés. Le logo et la couleur sont maintenant appliqués à l’environnement de l’entreprise.", "Settings saved. The logo and color now apply to the company workspace.")); setOpen(false); router.refresh();
     });
   }
-  return <><div className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3">{previewUrl ? <img src={previewUrl} alt="" className="h-14 w-14 rounded-2xl border border-dtsc-border object-contain bg-white p-1" /> : <div className="grid h-14 w-14 place-items-center rounded-2xl bg-dtsc-page font-black text-dtsc-muted">{organization.name.slice(0, 2).toUpperCase()}</div>}<div><p className="font-black text-dtsc-ink">{t(locale, "Identité et paramètres généraux", "Identity and general settings")}</p><p className="mt-1 text-sm text-dtsc-muted">{organization.name}</p><div className="mt-2 flex items-center gap-2 text-xs font-bold text-dtsc-muted"><span className="h-4 w-4 rounded-full border border-black/10" style={{ background: color }} />{t(locale, "Couleur appliquée", "Applied color")}</div></div></div><button type="button" onClick={() => setOpen(true)} className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-sm font-black text-dtsc-action-text">{t(locale, "Configurer", "Configure")}</button></div></div>{open ? <Overlay locale={locale} title={t(locale, "Paramètres généraux de l’entreprise", "Company general settings")} description={t(locale, "Le formulaire reste ouvert si une étape échoue. Il se ferme uniquement après l’enregistrement complet.", "The form stays open if any step fails. It closes only after a complete save.")} onClose={() => setOpen(false)}><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-black text-dtsc-ink">{t(locale, "Nom affiché", "Display name")}<input name="displayName" required defaultValue={organization.name} className="mt-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /><Help>{t(locale, "Ce nom apparaît dans l’espace et les documents de l’entreprise.", "This name appears in the company workspace and documents.")}</Help></label><label className="text-sm font-black text-dtsc-ink">{t(locale, "Logo", "Logo")}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-2 text-sm" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) setPreviewUrl(URL.createObjectURL(file)); }} /><Help>{t(locale, "Choisissez un PNG, JPG ou WebP depuis votre appareil, maximum 2 Mo.", "Choose PNG, JPG or WebP from your device, maximum 2 MB.")}</Help></label><fieldset className="sm:col-span-2"><legend className="text-sm font-black text-dtsc-ink">{t(locale, "Couleur principale", "Primary color")}</legend><div className="mt-2 flex flex-wrap gap-3">{BRAND_COLORS.map((option) => <button key={option.value} type="button" onClick={() => setColor(option.value)} className={`grid h-12 w-12 place-items-center rounded-2xl border-2 ${color === option.value ? "border-dtsc-ink" : "border-transparent"}`} style={{ background: option.value }} aria-label={isEnglish(locale) ? option.en : option.fr}>{color === option.value ? <Check className="h-5 w-5 text-white" /> : null}</button>)}</div><Help>{t(locale, "Le choix est visuel : aucune valeur technique de couleur n’est demandée.", "The choice is visual: no technical color value is required.")}</Help></fieldset><label className="text-sm font-black text-dtsc-ink">{t(locale, "Pays", "Country")}<select name="country" defaultValue={normalizeTaxCountryCode(organization.country) || organization.country || ""} className="mt-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3">
+  return <><div className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4"><div className="flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-3">{previewUrl ? <img src={previewUrl} alt="" className="h-14 w-14 rounded-2xl border border-dtsc-border object-contain bg-white p-1" /> : <div className="grid h-14 w-14 place-items-center rounded-2xl bg-dtsc-page font-black text-dtsc-muted">{organization.name.slice(0, 2).toUpperCase()}</div>}<div><p className="font-black text-dtsc-ink">{t(locale, "Identité et paramètres généraux", "Identity and general settings")}</p><p className="mt-1 text-sm text-dtsc-muted">{organization.name}</p><div className="mt-2 flex items-center gap-2 text-xs font-bold text-dtsc-muted"><span className="h-4 w-4 rounded-full bg-dtsc-accent" aria-hidden="true" />{companyAccent(organization.brandingJson) ? getExperienceCopy(locale).companyAccent.applied : getExperienceCopy(locale).companyAccent.appliedDtsc}</div></div></div><button type="button" onClick={() => { setColor(companyAccent(organization.brandingJson) ?? ""); setOpen(true); }} className="min-h-11 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-sm font-black text-dtsc-action-text">{t(locale, "Configurer", "Configure")}</button></div></div>{open ? <Overlay locale={locale} title={t(locale, "Paramètres généraux de l’entreprise", "Company general settings")} description={t(locale, "Le formulaire reste ouvert si une étape échoue. Il se ferme uniquement après l’enregistrement complet.", "The form stays open if any step fails. It closes only after a complete save.")} onClose={() => setOpen(false)}><form onSubmit={submit} className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-black text-dtsc-ink">{t(locale, "Nom affiché", "Display name")}<input name="displayName" required defaultValue={organization.name} className="mt-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3" /><Help>{t(locale, "Ce nom apparaît dans l’espace et les documents de l’entreprise.", "This name appears in the company workspace and documents.")}</Help></label><label className="text-sm font-black text-dtsc-ink">{t(locale, "Logo", "Logo")}<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-2 text-sm" onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) setPreviewUrl(URL.createObjectURL(file)); }} /><Help>{t(locale, "Choisissez un PNG, JPG ou WebP depuis votre appareil, maximum 2 Mo.", "Choose PNG, JPG or WebP from your device, maximum 2 MB.")}</Help></label><CompanyAccentField value={color} onChange={setColor} companyName={organization.name} locale={locale} /><label className="text-sm font-black text-dtsc-ink">{t(locale, "Pays", "Country")}<select name="country" defaultValue={normalizeTaxCountryCode(organization.country) || organization.country || ""} className="mt-2 min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3">
     <option value="">{t(locale, "Choisir un pays", "Choose a country")}</option>
     {organization.country && !normalizeTaxCountryCode(organization.country) ? <option value={organization.country}>{organization.country} · {t(locale, "À normaliser", "Needs normalization")}</option> : null}
     {taxCountryOptions(isEnglish(locale) ? "en" : "fr").map((country) => <option value={country.code} key={country.code}>{country.label}</option>)}

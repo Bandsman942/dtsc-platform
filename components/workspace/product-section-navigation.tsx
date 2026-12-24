@@ -220,14 +220,14 @@ function ProductSectionLink({
           : "border-dtsc-border bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft"
       )}
     >
-      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", active ? "bg-dtsc-surface text-dtsc-blue" : "bg-dtsc-soft text-dtsc-blue")}>
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", active ? "bg-dtsc-surface text-dtsc-accent" : "bg-dtsc-soft text-dtsc-blue")}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block break-words text-body font-semibold">{section.label}</span>
         <span className={cn("mt-1 line-clamp-2 block text-meta text-dtsc-muted")}>{section.description}</span>
       </span>
-      <ChevronRight className={cn("h-4 w-4 shrink-0 transition group-hover:translate-x-0.5", active ? "text-dtsc-blue" : "text-dtsc-muted")} aria-hidden="true" />
+      <ChevronRight className={cn("h-4 w-4 shrink-0 transition group-hover:translate-x-0.5", active ? "text-dtsc-accent" : "text-dtsc-muted")} aria-hidden="true" />
     </Link>
   );
 }
