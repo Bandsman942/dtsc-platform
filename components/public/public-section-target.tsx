@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 /**
- * A link such as /services#audit-optimisation first shows app/loading.tsx, where the section does not exist yet:
+ * A link such as /services#audit-optimisation can show a page whose section does not exist yet:
  * Next.js then stays at the top. Mounted with the public header, this reaches the section once the page is there.
  */
 export function PublicSectionTarget() {
