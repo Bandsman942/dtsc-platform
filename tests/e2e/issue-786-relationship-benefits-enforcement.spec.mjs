@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { PrismaClient } from "@prisma/client";
 import { readFileSync } from "node:fs";
 

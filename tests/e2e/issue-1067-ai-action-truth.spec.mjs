@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 
 // Read-only synthetic acceptance: never send real mail or create real tickets
 // from an automated test. Mutations are covered through explicit owner E2E

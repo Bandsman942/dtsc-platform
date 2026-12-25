@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { PrismaClient } from "@prisma/client";
 
 const required = ["E2E_BASE_URL", "E2E_ORGANIZATION_ID", "E2E_ADMIN_EMAIL", "E2E_ADMIN_PASSWORD"];
