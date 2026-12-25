@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T20:06:43.638Z",
+  "generatedAt": "2026-12-24T23:35:31.581Z",
   "baselineCommit": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187",
   "baselineSourceFiles": 915,
-  "currentSourceFiles": 874,
-  "freedSourceFiles": 41,
-  "pages": 87,
+  "currentSourceFiles": 873,
+  "freedSourceFiles": 42,
+  "pages": 86,
   "routeHandlers": 787,
   "apiHandlers": 786,
   "enterpriseApiHandlers": 514,
@@ -55,7 +55,7 @@
     "configuredCeiling": 900,
     "minimumFreed": 40,
     "effectiveCeiling": 875,
-    "remainingSourceFiles": 1
+    "remainingSourceFiles": 2
   },
   "vercelBuildCapacity": {
     "rules": null,

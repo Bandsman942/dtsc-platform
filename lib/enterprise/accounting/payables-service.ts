@@ -6,6 +6,8 @@ import { normalizeTaxCountryCode } from "@/lib/enterprise/accounting/tax-jurisdi
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertActiveClientOrganization, financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
+import { concurrentEditError, INVOICE_EDITABLE_STATUSES } from "@/lib/enterprise/accounting/invoice-edit";
+import { assertSupplierInvoiceSources } from "@/lib/enterprise/accounting/invoice-source-validation";
 import { calculatePurchaseReceiptMatch } from "@/lib/enterprise/accounting/purchase-receipt-match";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import type { supplierInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
@@ -126,9 +128,9 @@ async function evaluateThreeWayMatch(
   });
 }
 
-export async function createSupplierInvoice(organizationId: string, actorUserId: string, input: SupplierInvoiceInput) {
-  return prisma.$transaction(async (tx) => {
-    await assertActiveClientOrganization(tx, organizationId);
+/** Everything a supplier invoice is checked against and worth, from what the person entered. Shared by its creation and its
+ * modification. `invoiceId`: the one being modified, which may keep the expense it already holds. */
+async function prepareSupplierInvoiceTx(tx: Prisma.TransactionClient, organizationId: string, input: SupplierInvoiceInput, invoiceId?: string) {
     const supplier = await tx.enterpriseSupplier.findFirst({ where: { id: input.supplierId, organizationId, status: { in: ["ACTIVE", "APPROVED"] }, archivedAt: null } });
     if (!supplier) throw new EnterpriseAccountingError("SUPPLIER_INVALID", 409);
     if (input.businessPartyId) {
@@ -136,7 +138,7 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
       if (!supplierParty) throw new EnterpriseAccountingError("SUPPLIER_PARTY_INVALID", 409);
     }
     if (input.expenseId) {
-      const expense = await tx.enterpriseExpense.findFirst({ where: { id: input.expenseId, organizationId, status: "APPROVED", accountedAt: null, supplierInvoiceId: null } });
+      const expense = await tx.enterpriseExpense.findFirst({ where: { id: input.expenseId, organizationId, status: "APPROVED", accountedAt: null, ...(invoiceId ? { OR: [{ supplierInvoiceId: null }, { supplierInvoiceId: invoiceId }] } : { supplierInvoiceId: null }) } });
       if (!expense) throw new EnterpriseAccountingError("EXPENSE_ALREADY_ACCOUNTED_OR_INVALID", 409);
       if (expense.currency !== input.currencyCode) throw new EnterpriseAccountingError("EXPENSE_INVOICE_CURRENCY_MISMATCH", 409);
     }
@@ -146,10 +148,9 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
     const grandTotal = money(sumDecimals(calculated.map((item) => item.totalAmount)));
     if (!grandTotal.greaterThan(0)) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_TOTAL_INVALID", 400);
     const match = await evaluateThreeWayMatch(tx, organizationId, input, calculated, subtotal, taxTotal);
-    const invoice = await tx.enterpriseSupplierInvoice.create({
+    return {
+      grandTotal,
       data: {
-        organizationId,
-        number: financeReference("BILL"),
         supplierId: input.supplierId,
         businessPartyId: input.businessPartyId || null,
         purchaseId: input.purchaseId || null,
@@ -164,7 +165,6 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
         taxTotal,
         grandTotal,
         outstandingAmount: grandTotal,
-        createdByUserId: actorUserId,
         items: {
           create: calculated.map((item) => ({
             catalogItemId: item.catalogItemId || null,
@@ -191,12 +191,54 @@ export async function createSupplierInvoice(organizationId: string, actorUserId:
         },
         ...(match ? { threeWayMatch: { create: { purchaseId: input.purchaseId || null, purchaseReceiptId: input.purchaseReceiptId || null, quantityVariance: match.quantityVariance, lineMatchJson: match.lineMatchJson, priceVariance: match.priceVariance, taxVariance: match.taxVariance, currencyMatches: true, supplierMatches: true, withinTolerance: match.withinTolerance, status: match.withinTolerance ? "MATCHED" : "VARIANCE", checkedAt: new Date() } } } : {}),
       },
+    };
+}
+
+export async function createSupplierInvoice(organizationId: string, actorUserId: string, input: SupplierInvoiceInput) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveClientOrganization(tx, organizationId);
+    const { data, grandTotal } = await prepareSupplierInvoiceTx(tx, organizationId, input);
+    const invoice = await tx.enterpriseSupplierInvoice.create({
+      data: { organizationId, number: financeReference("BILL"), createdByUserId: actorUserId, ...data },
       include: { items: true, threeWayMatch: true },
     });
     if (input.expenseId) await tx.enterpriseExpense.update({ where: { id: input.expenseId }, data: { accountingTreatment: "SUPPLIER_INVOICE_PROJECTION", supplierInvoiceId: invoice.id, updatedByUserId: actorUserId, revision: { increment: 1 } } });
     await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseSupplierInvoice", entityId: invoice.id, eventType: "SUPPLIER_INVOICE_CREATED", summary: `Supplier invoice ${invoice.number} created`, actorUserId, toStatus: "DRAFT", metadataJson: { total: grandTotal.toFixed(), currency: invoice.currencyCode, matchStatus: invoice.threeWayMatch?.status || null } });
     return invoice;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+/**
+ * A supplier invoice corrected by its author, as a draft or after a refusal. It keeps its number; amounts, and the match
+ * with the purchase and its receipts, are worked out again, so an accepted variance has to be accepted again. The review
+ * and the approval start over (#1384).
+ */
+export async function updateSupplierInvoice(organizationId: string, invoiceId: string, actorUserId: string, input: SupplierInvoiceInput & { revision: number }) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveClientOrganization(tx, organizationId);
+    await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseSupplierInvoice" WHERE id = ${invoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+    const invoice = await tx.enterpriseSupplierInvoice.findFirst({ where: { id: invoiceId, organizationId, archivedAt: null } });
+    if (!invoice) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_NOT_FOUND", 404);
+    if (invoice.createdByUserId !== actorUserId) throw new EnterpriseAccountingError("INVOICE_EDIT_AUTHOR_ONLY", 403);
+    if (invoice.revision !== input.revision) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_REVISION_CONFLICT", 409, { currentRevision: invoice.revision });
+    if (!INVOICE_EDITABLE_STATUSES.includes(invoice.status)) throw new EnterpriseAccountingError("INVOICE_NOT_EDITABLE", 409);
+    await assertSupplierInvoiceSources(tx, organizationId, input);
+    const { data, grandTotal } = await prepareSupplierInvoiceTx(tx, organizationId, input, invoice.id);
+    await tx.enterpriseSupplierInvoiceItem.deleteMany({ where: { organizationId, supplierInvoiceId: invoice.id } });
+    await tx.enterpriseThreeWayMatch.deleteMany({ where: { organizationId, supplierInvoiceId: invoice.id } });
+    const updated = await tx.enterpriseSupplierInvoice.update({
+      where: { id: invoice.id },
+      data: { ...data, status: "DRAFT", reviewedByUserId: null, approvedByUserId: null, approvedAt: null, taxRecoveryVerifiedAt: null, taxRecoveryVerifiedByUserId: null, revision: { increment: 1 } },
+      include: { items: true, threeWayMatch: true },
+    });
+    // The expense this invoice accounts for: the former one is free again, the new one is held, or neither moves.
+    if (invoice.expenseId !== updated.expenseId) {
+      if (invoice.expenseId) await tx.enterpriseExpense.updateMany({ where: { id: invoice.expenseId, organizationId, supplierInvoiceId: invoice.id, accountedAt: null }, data: { accountingTreatment: "UNCLASSIFIED", supplierInvoiceId: null, updatedByUserId: actorUserId, revision: { increment: 1 } } });
+      if (updated.expenseId) await tx.enterpriseExpense.update({ where: { id: updated.expenseId }, data: { accountingTreatment: "SUPPLIER_INVOICE_PROJECTION", supplierInvoiceId: invoice.id, updatedByUserId: actorUserId, revision: { increment: 1 } } });
+    }
+    await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseSupplierInvoice", entityId: invoice.id, eventType: "SUPPLIER_INVOICE_UPDATED", summary: `Supplier invoice ${invoice.number} updated`, actorUserId, fromStatus: invoice.status, toStatus: "DRAFT", metadataJson: { previousTotal: invoice.grandTotal.toFixed(), previousCurrency: invoice.currencyCode, total: grandTotal.toFixed(), currency: updated.currencyCode, matchStatus: updated.threeWayMatch?.status || null } });
+    return updated;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => { throw concurrentEditError(error, "SUPPLIER_INVOICE_REVISION_CONFLICT"); });
 }
 
 export async function transitionSupplierInvoice(

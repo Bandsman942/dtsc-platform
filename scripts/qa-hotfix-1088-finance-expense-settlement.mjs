@@ -15,7 +15,10 @@ const postingService = read("lib/enterprise/accounting/posting-service.ts");
 const details = read("app/api/enterprise/[organizationId]/expenses/[id]/route.ts");
 const budgetDetails = read("app/api/enterprise/[organizationId]/budgets/[id]/route.ts");
 const selectors = read("app/api/enterprise/[organizationId]/budgets/references/route.ts");
-const financeUi = read("components/enterprise/core-v2/enterprise-finance-workspace-hotfix.tsx");
+// #1384: the wording lives in the catalogue, and the record of an expense renders it by its key.
+const financeRecords = read("components/enterprise/core-v2/enterprise-finance-workspace-hotfix.tsx") + read("components/enterprise/core-v2/finance-budget-records.tsx");
+const financeCopy = JSON.parse(read("locales/enterprise-finance.fr.json"));
+const financeUi = Object.entries(financeCopy).filter(([key]) => financeRecords.includes(`t("${key}")`)).map(([, text]) => text).join("\n");
 const financeGuide = read("lib/user-guides/iteration06-guides.ts");
 
 for (const column of ["fundingFinancialAccountId", "beneficiaryEmployeeId", "settlementMode", "paymentDueDate", "preferredFinancialAccountId"]) {

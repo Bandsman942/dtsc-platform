@@ -16,7 +16,7 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     ACTIVE: "Actif", INACTIVE: "Inactif", SUSPENDED: "Suspendu", OPEN: "Ouverte", CLOSING: "Clôture en préparation", PENDING_VALIDATION: "En attente de validation",
     VALIDATED: "Validée", SOFT_CLOSED: "Clôture provisoire", CLOSED: "Fermé", LOCKED: "Verrouillé", PREPARED: "Préparé", IN_PROGRESS: "En cours",
     COMPLETED: "Terminé", EXECUTED: "Exécuté", FAILED: "Échec", IMPORTED: "Importé", READY: "Prêt", BLOCKED: "Bloqué", PUBLISHED: "Publié", DEPRECATED: "Remplacé",
-    REOPENED: "Réouvert", VARIANCE: "Écart à vérifier", OVERRIDDEN: "Écart validé", MATCHED: "Rapproché", UNMATCHED: "À rapprocher", PENDING: "En attente", PLANNED: "Planifié"
+    FROZEN: "Gelé", REVISED: "Révisé", PREPARING: "En préparation", CORRECTION_REQUESTED: "Correction demandée", REOPENED: "Réouvert", VARIANCE: "Écart à vérifier", OVERRIDDEN: "Écart validé", MATCHED: "Rapproché", UNMATCHED: "À rapprocher", PENDING: "En attente", PLANNED: "Planifié"
   },
   en: {
     RESOLVED_CANONICAL: "Explained by a linked operation",
@@ -27,7 +27,7 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     CONFIRMED: "Confirmed", PARTIALLY_ALLOCATED: "Partially allocated", ALLOCATED: "Allocated", UNALLOCATED: "Unallocated", RECONCILED: "Reconciled", UNRECONCILED: "Unreconciled",
     REVERSED: "Reversed", ACTIVE: "Active", INACTIVE: "Inactive", SUSPENDED: "Suspended", OPEN: "Open", CLOSING: "Closing", PENDING_VALIDATION: "Pending validation",
     VALIDATED: "Validated", SOFT_CLOSED: "Soft closed", CLOSED: "Closed", LOCKED: "Locked", PREPARED: "Prepared", IN_PROGRESS: "In progress", COMPLETED: "Completed",
-    EXECUTED: "Executed", FAILED: "Failed", IMPORTED: "Imported", READY: "Ready", BLOCKED: "Blocked", PUBLISHED: "Published", DEPRECATED: "Superseded", REOPENED: "Reopened",
+    FROZEN: "Frozen", REVISED: "Revised", PREPARING: "Preparing", CORRECTION_REQUESTED: "Correction requested", EXECUTED: "Executed", FAILED: "Failed", IMPORTED: "Imported", READY: "Ready", BLOCKED: "Blocked", PUBLISHED: "Published", DEPRECATED: "Superseded", REOPENED: "Reopened",
     VARIANCE: "Variance to review", OVERRIDDEN: "Variance approved", MATCHED: "Matched", UNMATCHED: "To reconcile", PENDING: "Pending", PLANNED: "Planned"
   }
 };
@@ -130,6 +130,9 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     SALES_INVOICE_REVISION_CONFLICT: "Cette facture client a changé entre-temps. Actualisez les données avant de réessayer.",
     SALES_INVOICE_TRANSITION_INVALID: "Cette action n’est pas autorisée dans l’état actuel de la facture. Actualisez la facture puis vérifiez son statut.",
     SALES_INVOICE_SUBMITTER_MISMATCH: "Seule la personne qui a préparé cette facture peut la soumettre à validation.",
+    INVOICE_EDIT_AUTHOR_ONLY: "Seule la personne qui a préparé cette facture peut la modifier.",
+    INVOICE_NOT_EDITABLE: "Cette facture est déjà en validation, approuvée ou comptabilisée : elle ne peut plus être modifiée.",
+    INVOICE_MANAGED_BY_SOURCE: "Cette facture vient d’un autre module (caisse, pharmacie, santé ou gaming). Corrigez-la dans ce module.",
     CASH_SESSION_NOT_FOUND: "Cette session de caisse n’existe pas ou n’est plus disponible.",
     CASH_SESSION_ALREADY_ACTIVE: "Une caisse est déjà ouverte ou en cours de clôture sur ce compte pour ce caissier. Utilisez cette caisse ou terminez sa clôture avant d’en ouvrir une autre.",
     CASH_SESSION_CONFLICT: "Cette caisse a changé entre-temps. Actualisez les données avant de réessayer.",
@@ -286,6 +289,9 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     SALES_INVOICE_REVISION_CONFLICT: "This customer invoice changed in the meantime. Refresh the data before trying again.",
     SALES_INVOICE_TRANSITION_INVALID: "This action is not allowed in the invoice’s current state. Refresh the invoice and check its status.",
     SALES_INVOICE_SUBMITTER_MISMATCH: "Only the person who prepared this invoice can submit it for approval.",
+    INVOICE_EDIT_AUTHOR_ONLY: "Only the person who prepared this invoice can edit it.",
+    INVOICE_NOT_EDITABLE: "This invoice is already awaiting approval, approved or posted: it can no longer be edited.",
+    INVOICE_MANAGED_BY_SOURCE: "This invoice comes from another module (till, pharmacy, health or gaming). Correct it in that module.",
     CASH_SESSION_NOT_FOUND: "This cash session does not exist or is no longer available.",
     CASH_SESSION_ALREADY_ACTIVE: "A cash session is already open or closing on this account for this cashier. Use that session or finish closing it before opening another one.",
     CASH_SESSION_CONFLICT: "This cash session changed in the meantime. Refresh the data before trying again.",

@@ -4,8 +4,9 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { assertSupplierInvoiceSources } from "@/lib/enterprise/accounting/invoice-source-validation";
-import { createSupplierInvoice } from "@/lib/enterprise/accounting/payables-service";
-import { supplierInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
+import { createSupplierInvoice, updateSupplierInvoice } from "@/lib/enterprise/accounting/payables-service";
+import { supplierInvoiceCreateSchema, supplierInvoiceUpdateSchema } from "@/lib/enterprise/accounting/schemas";
+import { INVOICE_EDITABLE_STATUSES, invoiceEditContext } from "@/lib/enterprise/accounting/invoice-edit";
 import { prisma } from "@/lib/prisma";
 import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals, invoiceIsLate, settlementIsLate, supplierIdsNamed, supplierNames } from "@/lib/enterprise/accounting/finance-list-context";
 import { supplierReturnFinanceProjectionTx, supplierReturnPayableCapacity } from "@/lib/enterprise/accounting/supplier-return-credit-reconciliation";
@@ -96,6 +97,7 @@ export async function GET(req: Request, { params }: Params) {
     ...item,partyName:names.get(item.supplierId)||null,isLate:settlementIsLate(item,today),refusal:facts.refusal(item.id),pendingApproverName:facts.approverName(item.id),supplierReturn,supplierReturnReservedAmount:capacity.reserved.toFixed(),supplierReturnAllocatableAmount:capacity.available.toFixed(),
     capabilities: {
       canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.createdByUserId === auth.session.userId,
+      canEdit: capabilities.canCreate && INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId,
       canReview: capabilities.canApprove && item.status === "PENDING_REVIEW" && reviewIds.has(item.id),
       canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && approvalIds.has(item.id),
       canReject: capabilities.canApprove && ((item.status === "PENDING_REVIEW" && reviewIds.has(item.id)) || (item.status === "PENDING_APPROVAL" && approvalIds.has(item.id))),
@@ -104,8 +106,11 @@ export async function GET(req: Request, { params }: Params) {
     },
   }; });
 
+  // The form of a modification asks for one record, with the names of everything it holds.
+  const editable = recordId && url.searchParams.get("edit") === "true" && resultItems[0]?.capabilities.canEdit ? items[0] : null;
+  const edit = editable ? await invoiceEditContext(organizationId, editable, url.searchParams.get("lang") === "en" ? "en" : "fr") : undefined;
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "supplier-invoices", page, recordId: Boolean(recordId), workflowPending } });
-  return NextResponse.json({ items: resultItems, filteredTotals: filtered.flatMap(row => [
+  return NextResponse.json({ items: resultItems, edit, filteredTotals: filtered.flatMap(row => [
       { currencyCode: row.currencyCode, status: row.status, metric: "invoiceTotal", amount: row._sum.grandTotal?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "tax", amount: row._sum.taxTotal?.toFixed() ?? "0" },
       { currencyCode: row.currencyCode, status: row.status, metric: "paid", amount: row._sum.amountPaid?.toFixed() ?? "0" },
@@ -129,5 +134,24 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, invoice }, { status: 201 });
   } catch (error) {
     return financeErrorResponse(error, "SUPPLIER_INVOICE_CREATE_FAILED");
+  }
+}
+
+/** Corrects an invoice that was not issued yet. The invoice is named in the body: it is the same document, saved again. */
+export async function PATCH(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  const { organizationId } = await params;
+  const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_PAYABLES", "create", { mutation: true, limit: 100 });
+  if (!auth.ok) return auth.response;
+  const parsed = supplierInvoiceUpdateSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "SUPPLIER_INVOICES_INPUT_INVALID", req);
+  const { invoiceId, ...input } = parsed.data;
+  try {
+    const invoice = await updateSupplierInvoice(organizationId, invoiceId, auth.session.userId, input);
+    await writeAuditLog({ userId: auth.session.userId, action: "ENTERPRISE_SUPPLIER_INVOICE_UPDATED", entity: "EnterpriseSupplierInvoice", entityId: invoice.id, request: req, metadata: { organizationId, number: invoice.number, total: invoice.grandTotal.toFixed(), currency: invoice.currencyCode, revision: input.revision } });
+    await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "supplier-invoices", action: "UPDATE" } });
+    return NextResponse.json({ ok: true, invoice });
+  } catch (error) {
+    return financeErrorResponse(error, "SUPPLIER_INVOICE_UPDATE_FAILED");
   }
 }

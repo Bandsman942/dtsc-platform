@@ -6,7 +6,7 @@ import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 
 export type ServerPagination = { page: number; pageSize: number; total: number; pageCount: number };
-export type ServerCollectionMeta = Partial<MonetaryScopes> & { canManage?: boolean; canCreate?: boolean; currentUserId?: string; metrics?: Record<string, number>; statusTotals?: Record<string, number>; canWrite?: boolean; canCreateInvoice?: boolean; latestGeneratedAt?: string | null };
+export type ServerCollectionMeta = Partial<MonetaryScopes> & { canManage?: boolean; canCreate?: boolean; currentUserId?: string; metrics?: Record<string, number>; statusTotals?: Record<string, number>; canWrite?: boolean; canPost?: boolean; canCreateInvoice?: boolean; latestGeneratedAt?: string | null };
 
 export function useEnterpriseV2Collection<T>({ endpoint, params, refreshKey = 0 }: { endpoint: string; params: URLSearchParams; refreshKey?: number }) {
   const [items, setItems] = useState<T[]>([]);
@@ -32,7 +32,7 @@ export function useEnterpriseV2Collection<T>({ endpoint, params, refreshKey = 0 
       if (response.ok && body?.items && body.pagination) {
         setItems(body.items);
         setPagination(body.pagination);
-        setMeta({ canManage: body.canManage, canCreate: body.canCreate, currentUserId: body.currentUserId, metrics: body.metrics, statusTotals: body.statusTotals, canWrite: body.canWrite, canCreateInvoice: body.canCreateInvoice, latestGeneratedAt: body.latestGeneratedAt, filteredTotals: body.filteredTotals, generalTotals: body.generalTotals, pageTotals: body.pageTotals });
+        setMeta({ canManage: body.canManage, canCreate: body.canCreate, currentUserId: body.currentUserId, metrics: body.metrics, statusTotals: body.statusTotals, canWrite: body.canWrite, canPost: body.canPost, canCreateInvoice: body.canCreateInvoice, latestGeneratedAt: body.latestGeneratedAt, filteredTotals: body.filteredTotals, generalTotals: body.generalTotals, pageTotals: body.pageTotals });
       } else {
         setError(body?.message || "LOAD_FAILED");
       }

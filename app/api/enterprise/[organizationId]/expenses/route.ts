@@ -3,12 +3,15 @@ import { NextResponse } from "next/server";
 import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { commercialAmountTotals, commercialPageTotals } from "@/lib/enterprise/common/analytics";
 import { getSession } from "@/lib/auth";
+import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
+import { financeTargetsToDecide, financeViewTotals, supplierIdsNamed } from "@/lib/enterprise/accounting/finance-list-context";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterpriseExpenseVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { validateFinanceDocumentIds } from "@/lib/enterprise/finance/document-visibility";
 import { createEnterpriseExpense } from "@/lib/enterprise/finance/expense-service";
+import { DIRECT_EXPENSE_TO_POST, expenseCapabilities, financeRecordFacts } from "@/lib/enterprise/finance/record-context";
 import { enterpriseExpenseCreateSchema } from "@/lib/enterprise/finance/validators";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -38,11 +41,13 @@ export async function GET(req: Request, { params }: Params) {
   const purchaseId = url.searchParams.get("purchaseId")?.trim();
   const currency = url.searchParams.get("currency")?.trim().toUpperCase();
   const search = url.searchParams.get("search")?.trim();
+  const id = url.searchParams.get("id")?.trim();
+  const scope = url.searchParams.get("scope")?.trim() || "";
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
   const visibility = enterpriseExpenseVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
   const filters: Prisma.EnterpriseExpenseWhereInput[] = [visibility];
-  if (status) filters.push({ status });
+  if (id) filters.push({ id });
   if (category) filters.push({ category });
   if (supplierId) filters.push({ supplierId });
   if (departmentId) filters.push({ departmentId });
@@ -50,12 +55,27 @@ export async function GET(req: Request, { params }: Params) {
   if (budgetId) filters.push({ budgetLine: { budgetId } });
   if (purchaseId) filters.push({ purchaseId });
   if (currency) filters.push({ currency });
-  if (search) filters.push({ OR: [{ reference: { contains: search, mode: "insensitive" } }, { title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }] });
+  if (search) filters.push({ OR: [{ reference: { contains: search, mode: "insensitive" } }, { title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }, { supplierId: { in: await supplierIdsNamed(organizationId, search) } }] });
   if (from || to) filters.push({ expenseDate: { ...(from ? { gte: new Date(from) } : {}), ...(to ? { lte: new Date(to) } : {}) } });
   if (dates.from || dates.to) filters.push({ expenseDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } });
 
+  const [toDecide, postingAccess] = await Promise.all([
+    access.canApprove ? financeTargetsToDecide(organizationId, session.userId, "EnterpriseExpense") : [],
+    getEnterpriseAccountingAccess({ session, organizationId, moduleCode: "FINANCE_PAYABLES", action: "post" }),
+  ]);
+  const views: Record<string, Prisma.EnterpriseExpenseWhereInput> = {
+    TO_DECIDE: { status: "PENDING_APPROVAL", id: { in: toDecide } },
+    TO_POST: DIRECT_EXPENSE_TO_POST,
+    UNBUDGETED: { budgetLineId: null },
+  };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseExpenseWhereInput = { AND: [...filters] };
+  if (status) filters.push({ status });
+  if (scope) filters.push(views[scope]);
+
   const where: Prisma.EnterpriseExpenseWhereInput = { AND: filters };
-  const [rows, total, filteredGroups, generalGroups] = await prisma.$transaction(async (tx) => {
+  const [rows, total, filteredGroups, generalGroups, statuses, ...viewCounts] = await prisma.$transaction(async (tx) => {
     const aggregate = (scope: Prisma.EnterpriseExpenseWhereInput) => tx.enterpriseExpense.groupBy({
       by: ["currency", "status"],
       where: scope,
@@ -77,20 +97,17 @@ export async function GET(req: Request, { params }: Params) {
       tx.enterpriseExpense.count({ where }),
       filters.length === 1 ? general : aggregate(where),
       general,
+      tx.enterpriseExpense.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+      ...Object.values(views).map((view) => tx.enterpriseExpense.count({ where: { AND: [searched, view] } })),
     ]);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
-  const items = rows.map((item) => {
-    const canOwn = access.canManage || item.createdByUserId === session.userId || item.requestedByUserId === session.userId;
-    return {
-      ...item,
-      budgetStatus: item.budgetLineId ? "BUDGETED" : "UNBUDGETED",
-      capabilities: {
-        canSubmit: access.canSubmit && canOwn && item.status === "DRAFT",
-        canCancel: access.canSubmit && canOwn && item.status === "DRAFT",
-        canReopen: access.canSubmit && canOwn && item.status === "REJECTED",
-      },
-    };
-  });
+  const factsOf = await financeRecordFacts(organizationId, session.userId, "EnterpriseExpense", access.canApprove, rows);
+  const items = rows.map((item) => ({
+    ...item,
+    budgetStatus: item.budgetLineId ? "BUDGETED" : "UNBUDGETED",
+    capabilities: expenseCapabilities(access, session.userId, item),
+    ...factsOf(item),
+  }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "expenses", page, pageSize } });
   return NextResponse.json({
     items,
@@ -98,6 +115,8 @@ export async function GET(req: Request, { params }: Params) {
     filteredTotals: commercialAmountTotals(filteredGroups.map(({ currency, status, _sum }) => ({ currency, status, _sum: { totalAmount: _sum.amount } }))),
     generalTotals: commercialAmountTotals(generalGroups.map(({ currency, status, _sum }) => ({ currency, status, _sum: { totalAmount: _sum.amount } }))),
     pageTotals: commercialPageTotals(rows.map(({ currency, status, amount }) => ({ currency, status, totalAmount: amount }))),
+    statusTotals: financeViewTotals(statuses, Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]]))),
+    canPost: Boolean(postingAccess),
     canManage: access.canManage,
     canCreate: access.canCreate,
   });

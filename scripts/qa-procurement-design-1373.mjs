@@ -130,8 +130,8 @@ assert.match(purchases, /\["purchase", "returnMovement", "recordId", "entityType
 for (const [page, type] of [[suppliers, "EnterpriseSupplier"], [contracts, "EnterpriseContract"], [read(`${PRO}enterprise-crm-workspace.tsx`), "EnterpriseLead"], [read(`${PRO}enterprise-crm-workspace.tsx`), "EnterpriseOpportunity"]]) assert.match(page, new RegExp(`entityType: "${type}"`), type);
 const invoices = read(`${PRO}enterprise-finance-invoices-workspace.tsx`);
 assert.match(invoices, /const linkedPurchaseId = !isReceivables && canCreate \? searchParams\.get\("purchaseId"\)/);
-assert.match(invoices, /name="supplierId" initialId=\{linkedSupplierId\}/);
-assert.match(invoices, /name="purchaseId" initialId=\{linkedPurchaseId\}/);
+assert.match(invoices, /name="supplierId" initialId=\{(?:editing \? undefined : )?linkedSupplierId\}/);
+assert.match(invoices, /name="purchaseId" initialId=\{(?:editing \? undefined : )?linkedPurchaseId\}/);
 const options = read(`${API}finance/reference-options/route.ts`);
 assert.equal(options.match(/where: \{ organizationId, [^\n]*\.\.\.\(id \? \{ id \} : \{\}\)/g).length, 2, "one supplier or one purchase, of this company only");
 

@@ -65,3 +65,7 @@ Pour un **achat d’accessoires en stock**, ne comptabilisez pas une charge Inte
 - [ ] Lancer Prisma (génération/validation), TypeScript, lint, QA #1088 et régressions, CI, puis obtenir la décision humaine « E2E final BON ».
 
 **Politique :** branche dédiée → Quality Gates → recette propriétaire → merge sur `main` seulement après feu vert ; la Production Vercel suit exclusivement le merge `main`.
+
+## 5. Écran depuis #1384
+
+Budgets et Dépenses sont deux onglets d’un même écran, avec la liste à l’ouverture. Le parcours décrit plus haut ne change pas. « À comptabiliser » réunit les dépenses directes approuvées sans écriture. Un brouillon se modifie depuis sa fiche. Voir `docs/ENTERPRISE_FINANCE_AND_REPORTING.md`.

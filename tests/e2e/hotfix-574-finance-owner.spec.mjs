@@ -149,11 +149,20 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
         "pendingReconciliations",
         "invoicesToPost",
         "pendingApprovals",
+        // #1384: what is late, and what waits for this very person.
+        "lateReceivables",
+        "latePayables",
+        "approvalsToDecide",
       ]) {
         expect(Number.isFinite(summary[metric]), `Résumé Finance invalide pour ${metric}: ${JSON.stringify(summary)}`).toBeTruthy();
       }
 
       await expect(page.getByText(/Vue d’ensemble financière|Finance overview/i).first()).toBeVisible();
+      // #1384: the figure counted a status that no reconciliation ever has, and stayed at zero.
+      expect(summary.pendingReconciliations).toBe(await prisma.enterpriseReconciliationSession.count({ where: { organizationId, status: "PENDING_VALIDATION" } }));
+      const late = await (await context.request.get(`${baseUrl}/api/enterprise/${organizationId}/receivables?page=1&overdue=true`)).json();
+      expect(summary.lateReceivables).toBe(late.pagination.total);
+      await expect(page.locator("[data-finance-figure]").filter({ hasText: /Créances ouvertes|Open receivables/ })).toContainText(String(summary.openReceivables));
       await expect(page.getByText(/pageSize=100|lastErrorMessage|FINANCE_OVERVIEW_SUMMARY_FAILED/i)).toHaveCount(0);
       await assertHealthyMobilePage(page, pageErrors);
     } finally {
@@ -165,13 +174,14 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
     const { context, page, pageErrors } = await openAuthenticatedMobilePage(browser, "/enterprise-modules/FINANCE_BUDGETS");
     try {
       const budgetsPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/budgets?`) && response.request().method() === "GET");
-      const expensesPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/expenses?`) && response.request().method() === "GET");
       await page.goto(`${baseUrl}/enterprise-modules/FINANCE_BUDGETS`);
       expect((await budgetsPromise).ok()).toBeTruthy();
-      expect((await expensesPromise).ok()).toBeTruthy();
 
-      const budgetsSection = await openFinanceSection(page, /^Budgets$/i);
-      await budgetsSection.getByRole("button", { name: /Nouveau budget|New budget/i }).click();
+      // #1384: the list is in the page, no card to open first.
+      const register = page.locator("[data-erp-design2-register]").first();
+      await expect(register).toBeVisible();
+      await expect(page.locator('[data-workspace-section-open="false"]')).toHaveCount(0);
+      await page.getByRole("button", { name: /Nouveau budget|New budget/i }).click();
       const budgetDialog = page.getByRole("dialog", { name: /Nouveau budget|New budget/i });
       await expect(budgetDialog).toBeVisible();
       await setNamedControl(budgetDialog, "title", budgetTitle);
@@ -190,12 +200,33 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await budgetDialog.getByRole("button", { name: /Créer le brouillon|Create draft/i }).click();
       const createBudgetResponse = await createBudgetPromise;
       expect(createBudgetResponse.ok(), await createBudgetResponse.text()).toBeTruthy();
-      await expect(budgetsSection.getByText(budgetTitle, { exact: false }).first()).toBeVisible();
-      await budgetsSection.locator("[data-workspace-section-back]").click();
-      await expect(budgetsSection).toHaveCount(0);
+      const budgetRow = register.locator("[data-business-list-item]").filter({ hasText: budgetTitle });
+      await expect(budgetRow).toBeVisible();
 
-      const expensesSection = await openFinanceSection(page, /^(Dépenses|Expenses)$/i);
-      await expensesSection.getByRole("button", { name: /Nouvelle dépense|New expense/i }).click();
+      // #1384: a draft is modified on the screen; its number stays, its version moves.
+      const draft = await prisma.enterpriseBudget.findFirst({ where: { organizationId, title: budgetTitle }, include: { lines: true } });
+      await page.goto(`${baseUrl}/enterprise-modules/FINANCE_BUDGETS?budget=${encodeURIComponent(draft.id)}`);
+      const budgetRecord = page.getByRole("dialog", { name: draft.reference, exact: true });
+      await expect(budgetRecord).toContainText("Ligne de recette OWNER_E2E");
+      await budgetRecord.getByRole("button", { name: /Actions sur le budget|Budget actions/ }).click();
+      await page.getByRole("menuitem", { name: /^(Modifier|Edit)$/ }).click();
+      const editDialog = page.getByRole("dialog", { name: /Modifier le budget|Edit budget/ });
+      await expect(editDialog.locator('input[name="title"]')).toHaveValue(budgetTitle);
+      await editDialog.locator("[data-budget-line] input[type=number]").first().fill("1250.75");
+      const updateBudgetPromise = page.waitForResponse((response) => response.url().endsWith(`/budgets/${draft.id}`) && response.request().method() === "PATCH");
+      await editDialog.getByRole("button", { name: /Enregistrer les modifications|Save changes/ }).click();
+      const updateBudgetResponse = await updateBudgetPromise;
+      expect(updateBudgetResponse.ok(), await updateBudgetResponse.text()).toBeTruthy();
+      const updated = await prisma.enterpriseBudget.findFirst({ where: { id: draft.id }, include: { lines: true } });
+      expect({ reference: updated.reference, status: updated.status, revision: updated.revision, lines: updated.lines.length }).toEqual({ reference: draft.reference, status: "DRAFT", revision: draft.revision + 1, lines: 1 });
+      expect(Number(updated.lines[0].plannedAmount)).toBe(1250.75);
+      const budgetViews = await (await context.request.get(`${baseUrl}/api/enterprise/${organizationId}/budgets?page=1&search=${encodeURIComponent(budgetTitle)}`)).json();
+      expect(budgetViews.statusTotals).toEqual({ DRAFT: 1, TO_DECIDE: 0 });
+
+      const expensesPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/expenses?`) && response.request().method() === "GET");
+      await page.goto(`${baseUrl}/enterprise-modules/FINANCE_BUDGETS?tab=expenses`);
+      expect((await expensesPromise).ok()).toBeTruthy();
+      await page.getByRole("button", { name: /Nouvelle dépense|New expense/i }).click();
       const expenseDialog = page.getByRole("dialog", { name: /Nouvelle dépense|New expense/i });
       await expect(expenseDialog).toBeVisible();
       await setNamedControl(expenseDialog, "title", expenseTitle);
@@ -210,7 +241,14 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       await expenseDialog.getByRole("button", { name: /Créer le brouillon|Create draft/i }).click();
       const createExpenseResponse = await createExpensePromise;
       expect(createExpenseResponse.ok(), await createExpenseResponse.text()).toBeTruthy();
-      await expect(expensesSection.getByText(expenseTitle, { exact: false }).first()).toBeVisible();
+      await expect(register.locator("[data-business-list-item]").filter({ hasText: expenseTitle })).toBeVisible();
+      const expenseViews = await context.request.get(`${baseUrl}/api/enterprise/${organizationId}/expenses?page=1&search=${encodeURIComponent(expenseTitle)}`);
+      expect(expenseViews.ok(), await expenseViews.text()).toBeTruthy();
+      expect((await expenseViews.json()).statusTotals).toEqual({ DRAFT: 1, TO_DECIDE: 0, TO_POST: 0, UNBUDGETED: 1 });
+      const savedExpense = await prisma.enterpriseExpense.findFirst({ where: { organizationId, title: expenseTitle } });
+      const expenseUpdate = await context.request.patch(`${baseUrl}/api/enterprise/${organizationId}/expenses/${savedExpense.id}`, { data: { revision: savedExpense.revision, amount: 130.25 }, headers: { origin: baseUrl } });
+      expect(expenseUpdate.ok(), await expenseUpdate.text()).toBeTruthy();
+      expect(Number((await prisma.enterpriseExpense.findUnique({ where: { id: savedExpense.id } })).amount)).toBe(130.25);
 
       expect(await prisma.enterpriseBudget.count({ where: { organizationId, title: budgetTitle, status: "DRAFT" } })).toBe(1);
       expect(await prisma.enterpriseExpense.count({ where: { organizationId, title: expenseTitle, status: "DRAFT", currency: "USD" } })).toBe(1);

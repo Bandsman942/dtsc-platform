@@ -100,6 +100,34 @@ export function EnterpriseModuleWorkspace({
       : null;
   const guide = iteration06Guide || getIteration04UserGuide(guideCode);
 
+  const availableActions = activityBlocks.length > 0 ? (
+    <ModuleSection title={tw("availableActions")} count={`${activityBlocks.length}`}>
+      <BusinessList ariaLabel={tw("availableActions")}>
+        {activityBlocks.map((block) => (
+          <BusinessListItem
+            key={block.id}
+            title={isEnglish ? block.labelEn : block.labelFr}
+            actions={(
+              <Link
+                href={`/enterprise-activities?block=${encodeURIComponent(block.blockCode)}`}
+                aria-label={`${tw("open")} ${isEnglish ? block.labelEn : block.labelFr}`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-dtsc-blue hover:bg-dtsc-soft"
+              >
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          />
+        ))}
+      </BusinessList>
+    </ModuleSection>
+  ) : null;
+
+  // Budgets and expenses are a register of their own: its list comes first, the guide and the related actions after it (#1384).
+  if (enterpriseModule.code === "FINANCE_BUDGETS") return (
+    <EnterpriseFinanceWorkspace organizationId={organizationId} organizationName={organizationName} members={activeMembers.map((member) => ({ id: member.user.id, label: member.user.name }))} departments={departmentChoices} canCreate={canCreate} canManage={canManage} canApprove={capabilities.canApprove} locale={locale} legacyRecords={coreRecords.filter((record) => ["BUDGET", "EXPENSE"].includes(record.recordType))}
+      description={enterpriseModule.description} footer={<>{guide ? <ContextualUserGuide guide={guide} compact /> : null}{availableActions}</>} />
+  );
+
   return (
     <ModuleWorkspace density={["TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS", "MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
       <ModuleHeader
@@ -168,8 +196,6 @@ export function EnterpriseModuleWorkspace({
             <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
             <EnterprisePurchasesWorkspace organizationId={organizationId} members={memberChoices} departments={departmentChoices} capabilities={capabilities} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "PURCHASE")} />
           </div>
-        ) : enterpriseModule.code === "FINANCE_BUDGETS" ? (
-          <EnterpriseFinanceWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords.filter((record) => ["BUDGET", "EXPENSE"].includes(record.recordType))} />
         ) : enterpriseModule.code === "REPORTS" ? (
           <EnterpriseReportsWorkspace organizationId={organizationId} organizationName={organizationName} organizationLogoUrl={organizationLogoUrl} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "REPORT")} />
         ) : enterpriseModule.code === "WORKFLOWS" ? (
@@ -203,27 +229,7 @@ export function EnterpriseModuleWorkspace({
           </ModuleSection>
         )}
 
-        {activityBlocks.length > 0 ? (
-          <ModuleSection title={tw("availableActions")} count={`${activityBlocks.length}`}>
-            <BusinessList ariaLabel={tw("availableActions")}>
-              {activityBlocks.map((block) => (
-                <BusinessListItem
-                  key={block.id}
-                  title={isEnglish ? block.labelEn : block.labelFr}
-                  actions={(
-                    <Link
-                      href={`/enterprise-activities?block=${encodeURIComponent(block.blockCode)}`}
-                      aria-label={`${tw("open")} ${isEnglish ? block.labelEn : block.labelFr}`}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-dtsc-blue hover:bg-dtsc-soft"
-                    >
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  )}
-                />
-              ))}
-            </BusinessList>
-          </ModuleSection>
-        ) : null}
+        {availableActions}
       </ModuleContent>
     </ModuleWorkspace>
   );

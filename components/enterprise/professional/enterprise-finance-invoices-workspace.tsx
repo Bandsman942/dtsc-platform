@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, ChevronDown, Coins, Eye, FileMinus2, FileText, Plus, Printer, Send, ShieldCheck, ShoppingCart, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Coins, Eye, FileMinus2, FileText, Pencil, Plus, Printer, Send, ShieldCheck, ShoppingCart, Trash2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
@@ -9,7 +9,7 @@ import { knownTotal, RecordFacts, RecordFooter, RegisterPager, RegisterStanding,
 import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
 import { FinanceAmountsDialog } from "@/components/enterprise/professional/finance-amounts-dialog";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
-import { FinanceReferenceSelect } from "@/components/enterprise/core-v2/finance-reference-select";
+import { FinanceReferenceSelect, type FinanceReferenceOption } from "@/components/enterprise/core-v2/finance-reference-select";
 import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
 import {
   FinanceCollaboration,
@@ -59,6 +59,7 @@ type Props = {
 };
 
 type RecordCapabilities = {
+  canEdit?: boolean;
   canSubmit?: boolean;
   canReview?: boolean;
   canApprove?: boolean;
@@ -119,6 +120,15 @@ type InvoiceLine = {
   taxCalculationMode: "NET" | "SEQUENTIAL";
   taxEvidenceReference: string;
   taxRecoveryRequested: boolean;
+  /** The line of an invoice being modified: its choices by name, and what the form does not show but must not lose. */
+  saved?: { catalogItem: FinanceReferenceOption | null; expenseAccount: FinanceReferenceOption | null; kept: Record<string, string> };
+};
+type ReferenceName = "customer" | "supplier" | "salesOrder" | "fulfillment" | "contract" | "purchase" | "purchaseReceipt" | "expense" | "asset" | "project";
+/** An invoice as it was saved, for its author to correct. Given by the server only when it can be. */
+type InvoiceEdit = {
+  id: string; revision: number; invoiceDate: string; dueDate: string | null; currencyCode: string; paymentTerms: string; notes: string;
+  references: Record<ReferenceName, FinanceReferenceOption | null>;
+  items: Array<Omit<InvoiceLine, "key" | "catalogItemId" | "expenseAccountId" | "saved"> & { id: string; catalogItem: FinanceReferenceOption | null; expenseAccount: FinanceReferenceOption | null; kept: Record<string, string> }>;
 };
 type AvailableTax = { id: string; code: string; nameFr: string; nameEn: string; taxTreatment: string; category: string };
 type RecordKind = "invoice" | "credit" | "balance";
@@ -130,7 +140,7 @@ type InvoiceTab = "invoices" | "balances" | "credits";
 const tabOfAddress = (value: string | null): InvoiceTab => value === "credits" ? "credits" : ["balances", "ageing", "overdue", "to-pay"].includes(value || "") ? "balances" : "invoices";
 /** Balances open on what is left to settle; a settled one is a filter away. */
 const defaultView: Record<InvoiceTab, string> = { invoices: "", balances: "OPEN", credits: "" };
-const viewOfAddress = (value: string | null) => value === "overdue" ? "LATE" : value === "to-approve" ? "WORKFLOW" : defaultView[tabOfAddress(value)];
+const viewOfAddress = (value: string | null) => value === "overdue" ? "LATE" : value === "to-approve" ? "WORKFLOW" : value === "to-post" ? "APPROVED" : defaultView[tabOfAddress(value)];
 /** Not statuses: what waits for this person, and what should already be settled. The server counts them. */
 const SERVER_VIEWS = ["TO_DECIDE", "LATE"];
 const AGE_VIEWS = ["TO_DUE", "D1_30", "D31_60", "D61_90", "D90_PLUS"];
@@ -237,6 +247,8 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
   const [refundBankValid,setRefundBankValid]=useState(false);
   const [refundKey,setRefundKey]=useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  /** The invoice being modified. Without it, the form creates one. */
+  const [editing, setEditing] = useState<InvoiceEdit | null>(null);
   const [actionTarget, setActionTarget] = useState<ActionTarget | null>(null);
   const [creditTarget, setCreditTarget] = useState<InvoiceRecord | null>(null);
   const [lines, setLines] = useState<InvoiceLine[]>([newLine(0)]);
@@ -265,6 +277,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     setActionTarget(null);
     setCreditTarget(null);
     setCreateOpen(false);
+    setEditing(null);
     setBusy(false);
   }, [organizationId]);
 
@@ -356,12 +369,34 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
 
   function resetCreate() {
     if (linkedPurchaseId) replaceAddress((params) => { params.delete("purchaseId"); params.delete("supplierId"); });
+    setEditing(null);
     setLines([newLine(0)]);
     setSelectedPartyId("");
     setSelectedSupplierId("");
     setSelectedSupplierPartyId("");
     setSelectedOrderId("");
     setSelectedPurchaseId("");
+  }
+
+  /** The form opens with the invoice as it stands now, names included: a field left as it is keeps what it held. */
+  async function startEdit(record: InvoiceRecord) {
+    if (busy) return;
+    setBusy(true); setErrorMessage("");
+    try {
+      const response = await fetch(`${recordEndpoint("invoice")}?${new URLSearchParams({ recordId: record.id, edit: "true", lang: locale, page: "1", pageSize: "5" })}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null) as { edit?: InvoiceEdit; error?: string; message?: string } | null;
+      if (!response.ok || !body?.edit) throw new Error(body?.error || "INVOICE_NOT_EDITABLE");
+      const { edit } = body;
+      closeRecord(); resetCreate();
+      setSelectedPartyId(edit.references.customer?.id || "");
+      setSelectedOrderId(edit.references.salesOrder?.id || "");
+      setSelectedSupplierId(edit.references.supplier?.id || "");
+      setSelectedSupplierPartyId(edit.references.supplier?.businessPartyId || "");
+      setSelectedPurchaseId(edit.references.purchase?.id || "");
+      setLines(edit.items.map(({ id, catalogItem, expenseAccount, kept, ...line }) => ({ ...line, key: id, catalogItemId: catalogItem?.id || "", expenseAccountId: expenseAccount?.id || "", saved: { catalogItem, expenseAccount, kept } })));
+      setEditing(edit); setCreateOpen(true);
+    } catch (error) { setErrorMessage(safeFinanceError(error, recordUnavailable, locale)); }
+    finally { setBusy(false); }
   }
 
   function updateLine(key: string, patch: Partial<InvoiceLine>) {
@@ -378,11 +413,12 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       currencyCode: String(form.get("currencyCode") || "").toUpperCase(),
       projectId: String(form.get("projectId") || "") || undefined,
       items: lines.map((line) => ({
+        ...line.saved?.kept,
         catalogItemId: line.catalogItemId || undefined,
         description: line.description,
         quantity: line.quantity,
         unitPrice: line.unitPrice,
-        discountAmount: line.discountAmount,
+        discountAmount: isReceivables ? line.discountAmount : "0",
         expenseAccountId: !isReceivables && line.expenseAccountId ? line.expenseAccountId : undefined,
         taxCodeId: line.taxCodeId || undefined,
         additionalTaxCodeIds: line.additionalTaxCodeIds.length ? line.additionalTaxCodeIds : undefined,
@@ -409,10 +445,15 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       assetId: String(form.get("assetId") || "") || undefined,
     };
     try {
-      await financeMutation(`/api/enterprise/${organizationId}/${isReceivables ? "sales-invoices" : "supplier-invoices"}`, payload);
-      setCreateOpen(false); resetCreate(); setRefreshKey((value) => value + 1); setMessage(t("invoiceSavedDraft"));
+      const path = `/api/enterprise/${organizationId}/${isReceivables ? "sales-invoices" : "supplier-invoices"}`;
+      if (editing) await financeMutation(path, { ...payload, invoiceId: editing.id, revision: editing.revision }, "PATCH");
+      else await financeMutation(path, payload);
+      const editedId = editing?.id;
+      setCreateOpen(false); resetCreate(); setRefreshKey((value) => value + 1); setMessage(t(editedId ? "invoiceUpdated" : "invoiceSavedDraft"));
+      // A corrected invoice opens again: submitting it is the next step.
+      if (editedId) void openLinkedInvoice(editedId);
     } catch (error) {
-      setErrorMessage(safeFinanceError(error, t("creationFailed"), locale));
+      setErrorMessage(safeFinanceError(error, t(editing ? "saveFailed" : "creationFailed"), locale));
     } finally { setBusy(false); }
   }
 
@@ -543,10 +584,12 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       ...(isReceivables && kind !== "credit" && invoiceId ? [{ id: "print", label: t("printInvoicePreview"), icon: Printer, onSelect: () => printCustomerInvoice(invoiceId) }] : []),
       ...(!isReceivables && kind === "invoice" && detail.purchaseId ? [{ id: "purchase", label: t("openPurchase"), icon: ShoppingCart, onSelect: () => { window.location.href = `/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(String(detail.purchaseId))}`; } }] : []),
       ...steps.map((action) => ({ id: action.action, label: action.label, icon: action.icon, destructive: "destructive" in action ? action.destructive : undefined, onSelect: () => setActionTarget({ record: detail, action: action.action, kind: kind === "credit" ? "credit" as const : "invoice" as const }) })),
+      ...(kind === "invoice" && detail.capabilities?.canEdit ? [{ id: "edit", label: t("edit"), icon: Pencil, onSelect: () => void startEdit(detail) }] : []),
       ...(kind === "invoice" && detail.capabilities?.canCreateCredit ? [{ id: "credit", label: t("createCreditNote"), icon: FileMinus2, onSelect: () => setCreditTarget(detail) }] : []),
     ];
   };
-  const nextStepOf = (actions: BusinessContextAction[], kind: RecordKind) => kind === "balance" ? "invoice" : nextSteps.find((step) => actions.some((action) => action.id === step));
+  /** A refused invoice is corrected before it is sent again. */
+  const nextStepOf = (actions: BusinessContextAction[], kind: RecordKind, status?: string) => kind === "balance" ? "invoice" : status === "REJECTED" && actions.some((action) => action.id === "edit") ? "edit" : nextSteps.find((step) => actions.some((action) => action.id === step));
 
   /** How much, where it stands, and what waits for this person. */
   const standing = (record: InvoiceRecord, kind: RecordKind, inRecord = false) => <RegisterStanding inRecord={inRecord} amount={money(kind === "balance" ? record.outstandingAmount : record.grandTotal, record)}>
@@ -567,7 +610,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
   };
 
   const estimate = createOpen ? estimateQuote(lines.map((line) => ({ quantity: line.quantity, unitPrice: line.unitPrice, discountRate: "0", taxRate: "0" }))) : null;
-  const discounts = lines.reduce((sum, line) => sum + Math.round(Number(line.discountAmount || 0) * 100), 0);
+  const discounts = isReceivables ? lines.reduce((sum, line) => sum + Math.round(Number(line.discountAmount || 0) * 100), 0) : 0;
   const beforeTax = estimate && Number.isFinite(discounts) ? Math.round(Number(estimate.subtotal) * 100) - discounts : null;
   const detail = open?.record || null;
   const detailKind: RecordKind = open?.kind || "invoice";
@@ -622,40 +665,41 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     {moduleDescription}
     <ProfessionalHelp moduleCode={moduleCode} />
 
-    <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); resetCreate(); } }} title={t(isReceivables ? "newCustomerInvoice" : "newSupplierInvoice")} presentation="editor" className="h-[96dvh] max-w-5xl"
-      footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => { setCreateOpen(false); resetCreate(); }}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-form" disabled={busy}>{busy ? t("saving") : t("saveDraft")}</Button></>}>
-      <form id="finance-invoice-form" onSubmit={createInvoice} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-5" data-dtsc-guided-form="finance-invoice">
+    <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); resetCreate(); } }} title={t(editing ? (isReceivables ? "editCustomerInvoice" : "editSupplierInvoice") : isReceivables ? "newCustomerInvoice" : "newSupplierInvoice")} presentation="editor" className="h-[96dvh] max-w-5xl"
+      footer={<><Button type="button" variant="outline" disabled={busy} onClick={() => { setCreateOpen(false); resetCreate(); }}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-form" disabled={busy}>{busy ? t("saving") : t(editing ? "saveChanges" : "saveDraft")}</Button></>}>
+      <form key={editing?.id || "new"} id="finance-invoice-form" onSubmit={createInvoice} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-5" data-dtsc-guided-form="finance-invoice">
         {dialogError}
+        {editing ? <p className="rounded-control bg-dtsc-soft px-3 py-2 text-meta text-dtsc-ink">{t("invoiceEditHelp")}</p> : null}
         <ProfessionalFormSection title={t("partyAndSource")}>
           {isReceivables ? <>
-            <Field label={t("customer")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="customer" name="businessPartyId" label={t("customer")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedPartyId(option?.id || ""); setSelectedOrderId(""); }} /></Field>
-            <Field label={t("sourceOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="sales-order" name="salesOrderId" label={t("sourceOrder")} locale={rawLocale} parentId={selectedPartyId} disabled={busy} onOptionChange={(option) => setSelectedOrderId(option?.id || "")} /></Field>
-            <Field label={t("sourceFulfillment")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="fulfillment" name="fulfillmentId" label={t("sourceFulfillment")} locale={rawLocale} parentId={selectedOrderId} disabled={busy} /></Field>
-            <Field label={t("sourceContract")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="contract" name="contractId" label={t("sourceContract")} locale={rawLocale} parentId={selectedPartyId} disabled={busy} /></Field>
+            <Field label={t("customer")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="customer" initialOption={editing?.references.customer} name="businessPartyId" label={t("customer")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedPartyId(option?.id || ""); setSelectedOrderId(""); }} /></Field>
+            <Field label={t("sourceOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="sales-order" initialOption={editing?.references.salesOrder} name="salesOrderId" label={t("sourceOrder")} locale={rawLocale} parentId={selectedPartyId} disabled={busy} onOptionChange={(option) => setSelectedOrderId(option?.id || "")} /></Field>
+            <Field label={t("sourceFulfillment")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="fulfillment" initialOption={editing?.references.fulfillment} name="fulfillmentId" label={t("sourceFulfillment")} locale={rawLocale} parentId={selectedOrderId} disabled={busy} /></Field>
+            <Field label={t("sourceContract")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" kind="contract" initialOption={editing?.references.contract} name="contractId" label={t("sourceContract")} locale={rawLocale} parentId={selectedPartyId} disabled={busy} /></Field>
           </> : <>
-            <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="supplier" name="supplierId" initialId={linkedSupplierId} label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedSupplierId(option?.id || ""); setSelectedSupplierPartyId(option?.businessPartyId || ""); setSelectedPurchaseId(""); }} /></Field>
-            <Field label={t("sourcePurchaseOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase" name="purchaseId" initialId={linkedPurchaseId} label={t("sourcePurchaseOrder")} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} onOptionChange={(option) => setSelectedPurchaseId(option?.id || "")} /></Field>
-            <Field label={t("sourceReceipt")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase-receipt" name="purchaseReceiptId" label={t("sourceReceipt")} locale={rawLocale} parentId={selectedPurchaseId} disabled={busy || !selectedPurchaseId} /></Field>
-            <Field label={locale === "en" ? "Approved expense" : "Dépense approuvée"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense" name="expenseId" label={locale === "en" ? "approved expense" : "dépense approuvée"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
-            <Field label={locale === "en" ? "Related asset" : "Actif lié"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="asset" name="assetId" label={locale === "en" ? "related asset" : "actif lié"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
+            <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="supplier" name="supplierId" initialId={editing ? undefined : linkedSupplierId} initialOption={editing?.references.supplier} label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { setSelectedSupplierId(option?.id || ""); setSelectedSupplierPartyId(option?.businessPartyId || ""); setSelectedPurchaseId(""); }} /></Field>
+            <Field label={t("sourcePurchaseOrder")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase" name="purchaseId" initialId={editing ? undefined : linkedPurchaseId} initialOption={editing?.references.purchase} label={t("sourcePurchaseOrder")} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} onOptionChange={(option) => setSelectedPurchaseId(option?.id || "")} /></Field>
+            <Field label={t("sourceReceipt")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="purchase-receipt" initialOption={editing?.references.purchaseReceipt} name="purchaseReceiptId" label={t("sourceReceipt")} locale={rawLocale} parentId={selectedPurchaseId} disabled={busy || !selectedPurchaseId} /></Field>
+            <Field label={locale === "en" ? "Approved expense" : "Dépense approuvée"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense" initialOption={editing?.references.expense} name="expenseId" label={locale === "en" ? "approved expense" : "dépense approuvée"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
+            <Field label={locale === "en" ? "Related asset" : "Actif lié"}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="asset" initialOption={editing?.references.asset} name="assetId" label={locale === "en" ? "related asset" : "actif lié"} locale={rawLocale} parentId={selectedSupplierId} disabled={busy} /></Field>
           </>}
-          <Field label={t("project")}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="project" name="projectId" label={t("project")} locale={rawLocale} disabled={busy} /></Field>
+          <Field label={t("project")}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="project" initialOption={editing?.references.project} name="projectId" label={t("project")} locale={rawLocale} disabled={busy} /></Field>
         </ProfessionalFormSection>
         <ProfessionalFormSection title={t("datesAndTerms")}>
-          <Field label={t("invoiceDate")}><Input name="invoiceDate" type="date" defaultValue={businessContext?.businessDate || ""} required disabled={busy} /></Field>
-          <Field label={t("dueDate")}><Input name="dueDate" type="date" disabled={busy} /></Field>
-          <Field label={t("currency")}><Input name="currencyCode" defaultValue={businessContext?.functionalCurrencyCode || ""} maxLength={3} required disabled={busy} /></Field>
-          {isReceivables ? <Field label={t("paymentTerms")}><Input name="paymentTerms" disabled={busy} /></Field> : null}
+          <Field label={t("invoiceDate")}><Input name="invoiceDate" type="date" defaultValue={editing ? editing.invoiceDate.split("T")[0] : businessContext?.businessDate || ""} required disabled={busy} /></Field>
+          <Field label={t("dueDate")}><Input name="dueDate" type="date" defaultValue={editing?.dueDate?.split("T")[0]} disabled={busy} /></Field>
+          <Field label={t("currency")}><Input name="currencyCode" defaultValue={editing?.currencyCode || businessContext?.functionalCurrencyCode || ""} maxLength={3} required disabled={busy} /></Field>
+          {isReceivables ? <Field label={t("paymentTerms")}><Input name="paymentTerms" defaultValue={editing?.paymentTerms} disabled={busy} /></Field> : null}
         </ProfessionalFormSection>
         <ProfessionalFormSection title={t("invoiceLines")}>
           {taxSelectorMessage ? <p role="status" className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-meta text-dtsc-warning md:col-span-2">{taxSelectorMessage}</p> : null}
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:col-span-2">{lines.map((line, index) => <div key={line.key} data-invoice-line className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-b border-dtsc-border pb-4 md:grid-cols-12">
-            <div className="md:col-span-4"><Field label={`${t("productOrService")} ${index + 1}`}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="catalog-item" name={`catalog-${line.key}`} label={t("productOrService")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { catalogItemId: option?.id || "", ...(option ? { description: option.label, unitPrice: option.amount !== null && option.amount !== undefined ? String(option.amount) : line.unitPrice } : {}) })} /></Field></div>
+            <div className="md:col-span-4"><Field label={`${t("productOrService")} ${index + 1}`}><FinanceReferenceSelect organizationId={organizationId} moduleCode={moduleCode} kind="catalog-item" initialOption={line.saved?.catalogItem} name={`catalog-${line.key}`} label={t("productOrService")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { catalogItemId: option?.id || "", ...(line.saved ? { taxCodeId: "", additionalTaxCodeIds: [] } : {}), ...(option ? { description: option.label, unitPrice: option.amount !== null && option.amount !== undefined ? String(option.amount) : line.unitPrice } : {}) })} /></Field></div>
             <div className="md:col-span-4"><Field label={`${t("description")} ${index + 1}`}><Input value={line.description} onChange={(event) => updateLine(line.key, { description: event.target.value })} required disabled={busy} /></Field></div>
-            {!isReceivables ? <div className="md:col-span-4"><Field label={t("expense")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense-account" name={`expenseAccount-${line.key}`} label={t("expense")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { expenseAccountId: option?.id || "" })} /></Field></div> : null}
+            {!isReceivables ? <div className="md:col-span-4"><Field label={t("expense")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" kind="expense-account" initialOption={line.saved?.expenseAccount} name={`expenseAccount-${line.key}`} label={t("expense")} locale={rawLocale} disabled={busy} onOptionChange={(option) => updateLine(line.key, { expenseAccountId: option?.id || "" })} /></Field></div> : null}
             <div className="md:col-span-2"><Field label={t("quantityShort")}><Input type="number" min="0.000001" step="0.000001" value={line.quantity} onChange={(event) => updateLine(line.key, { quantity: event.target.value })} required disabled={busy} /></Field></div>
-            <div className="md:col-span-2"><Field label={t("price")}><Input type="number" min="0" step="0.01" value={line.unitPrice} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} required disabled={busy} /></Field></div>
-            <div className="md:col-span-2"><Field label={t("discount")}><Input type="number" min="0" step="0.01" value={line.discountAmount} onChange={(event) => updateLine(line.key, { discountAmount: event.target.value })} disabled={busy} /></Field></div>
+            <div className="md:col-span-2"><Field label={t("price")}><Input type="number" min="0" step={line.saved ? "any" : "0.01"} value={line.unitPrice} onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })} required disabled={busy} /></Field></div>
+            {isReceivables ? <div className="md:col-span-2"><Field label={t("discount")}><Input type="number" min="0" step="0.01" value={line.discountAmount} onChange={(event) => updateLine(line.key, { discountAmount: event.target.value })} disabled={busy} /></Field></div> : null}
             <details className="group min-w-0 md:col-span-12">
               <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control text-body font-semibold text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden">{t("lineTaxOptions")}<ChevronDown aria-hidden="true" className="size-4 text-dtsc-muted transition-transform group-open:rotate-180" /></summary>
               <div className="mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-12">
@@ -685,12 +729,12 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
           {beforeTax !== null && beforeTax >= 0 ? <p className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 text-body font-semibold text-dtsc-ink"><span>{t("estimateBeforeTax")}</span><span className="tabular-nums [overflow-wrap:anywhere]">{new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", { minimumFractionDigits: 2 }).format(beforeTax / 100)}</span></p> : <p className="text-meta text-dtsc-muted">{t("estimateIncomplete")}</p>}
           <p className="mt-1 text-meta text-dtsc-muted">{t("estimateBeforeTaxHelp")}</p>
         </section>
-        {isReceivables ? <ProfessionalFormSection title={t("notes")}><Field label={t("internalNotes")}><textarea name="notes" rows={4} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /></Field></ProfessionalFormSection> : null}
+        {isReceivables ? <ProfessionalFormSection title={t("notes")}><Field label={t("internalNotes")}><textarea name="notes" defaultValue={editing?.notes} rows={4} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /></Field></ProfessionalFormSection> : null}
       </form>
     </Dialog>
 
     <Dialog open={Boolean(open)} onClose={closeRecord} title={detail ? financeRecordTitle(detail, locale) : ""} description={detail?.partyName || undefined} className="max-w-3xl"
-      footer={detail && detailActions.length ? <RecordFooter label={t("recordActions")} actions={detailActions} next={nextStepOf(detailActions, detailKind)} busy={busy} onClose={closeRecord} /> : undefined}>
+      footer={detail && detailActions.length ? <RecordFooter label={t("recordActions")} actions={detailActions} next={nextStepOf(detailActions, detailKind, detail.status)} busy={busy} onClose={closeRecord} /> : undefined}>
       {detail ? <div role="group" aria-label={t("financeDetails")} tabIndex={0} data-finance-record className="grid min-w-0 gap-5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
         {dialogError}
         {standing(detail, detailKind, true)}

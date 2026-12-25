@@ -26,7 +26,15 @@ Créer le paiement avec compte, tiers, date, montant, devise et référence. Apr
 
 La liste s'affiche à l'ouverture. Chercher un nom de client, de fournisseur ou un numéro. **À valider**, **En retard**, **À confirmer** et **À affecter** montrent ce qui attend ; leur nombre est celui de la liste. **Filtres** ouvre les statuts, les tranches de retard et la période. **…** donne les montants par statut et les exports.
 
-Une facture refusée porte son motif en haut de sa fiche. Une facture client peut être soumise de nouveau.
+Une facture refusée porte son motif en haut de sa fiche.
+
+## Modifier une facture
+
+Tant qu’elle n’est ni soumise ni émise, ouvrir la facture puis **Modifier**. Une facture refusée se corrige de la même façon : elle redevient un brouillon et doit être validée de nouveau. Seule la personne qui l’a créée peut la modifier. Une facture venue de la caisse, de la pharmacie ou de la santé se corrige dans ce module.
+
+## Suivre les budgets et les dépenses
+
+**Budgets et dépenses** a deux onglets. **À valider** montre ce qui attend votre décision, **À comptabiliser** les dépenses approuvées sans écriture, **Sans budget** celles qui n’ont pas de ligne. Un brouillon se modifie depuis sa fiche ou depuis « … ». Annuler, geler et clore demandent une confirmation.
 
 ## Créer un compte et effectuer un transfert
 

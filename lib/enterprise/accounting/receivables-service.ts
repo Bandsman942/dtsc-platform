@@ -7,6 +7,8 @@ import { normalizeTaxCountryCode } from "@/lib/enterprise/accounting/tax-jurisdi
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertActiveClientOrganization, financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
+import { concurrentEditError, INVOICE_EDITABLE_STATUSES, salesInvoicesManagedElsewhere } from "@/lib/enterprise/accounting/invoice-edit";
+import { assertSalesInvoiceSources } from "@/lib/enterprise/accounting/invoice-source-validation";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import type { creditNoteCreateSchema, salesInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
@@ -86,11 +88,9 @@ async function calculateItems(
   return calculated;
 }
 
-// The transaction-scoped variant lets sector adapters create their *link* to
-// the canonical Finance invoice atomically. A failure must not strand an
-// unlinked invoice or create a second invoice authority.
-export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: SalesInvoiceInput, siteId?: string | null) {
-    await assertActiveClientOrganization(tx, organizationId);
+/** Everything a customer invoice is checked against and worth, from what the person entered. Shared by its creation and its
+ * modification, so that a corrected invoice obeys the same rules. `invoiceId`: the one being modified. */
+async function prepareSalesInvoiceTx(tx: Prisma.TransactionClient, organizationId: string, input: SalesInvoiceInput, siteId?: string | null, invoiceId?: string) {
     const customer = await tx.enterpriseBusinessParty.findFirst({
       where: { id: input.businessPartyId, organizationId, status: "ACTIVE", archivedAt: null, roles: { some: { roleCode: "CUSTOMER", status: "ACTIVE", archivedAt: null } } },
       select: { id: true },
@@ -99,7 +99,7 @@ export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organiz
     if (input.salesOrderId) {
       const order = await tx.enterpriseSalesOrder.findFirst({ where: { id: input.salesOrderId, organizationId, businessPartyId: input.businessPartyId, status: { in: ["CONFIRMED", "PARTIALLY_FULFILLED", "FULFILLED", "CLOSED"] } } });
       if (!order) throw new EnterpriseAccountingError("SALES_ORDER_NOT_INVOICEABLE", 409);
-      const duplicate = await tx.enterpriseSalesInvoice.findFirst({ where: { organizationId, salesOrderId: input.salesOrderId, status: { notIn: ["CANCELLED", "VOIDED"] } } });
+      const duplicate = await tx.enterpriseSalesInvoice.findFirst({ where: { organizationId, salesOrderId: input.salesOrderId, status: { notIn: ["CANCELLED", "VOIDED"] }, ...(invoiceId ? { id: { not: invoiceId } } : {}) } });
       if (duplicate) throw new EnterpriseAccountingError("SALES_ORDER_ALREADY_INVOICED", 409, { invoiceId: duplicate.id });
     }
     const calculated = await calculateItems(tx, organizationId, input.invoiceDate, input.items, siteId);
@@ -108,10 +108,9 @@ export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organiz
     const taxTotal = money(sumDecimals(calculated.map((item) => item.taxAmount)));
     const grandTotal = money(sumDecimals(calculated.map((item) => item.totalAmount)));
     if (!grandTotal.greaterThan(0)) throw new EnterpriseAccountingError("SALES_INVOICE_TOTAL_INVALID", 400);
-    const invoice = await tx.enterpriseSalesInvoice.create({
+    return {
+      grandTotal,
       data: {
-        organizationId,
-        number: financeReference("INV"),
         businessPartyId: input.businessPartyId,
         salesOrderId: input.salesOrderId || null,
         fulfillmentId: input.fulfillmentId || null,
@@ -127,7 +126,6 @@ export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organiz
         outstandingAmount: grandTotal,
         paymentTerms: input.paymentTerms || null,
         notes: input.notes || null,
-        createdByUserId: actorUserId,
         items: {
           create: calculated.map((item) => ({
             catalogItemId: item.catalogItemId || null,
@@ -150,6 +148,17 @@ export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organiz
           })),
         },
       },
+    };
+}
+
+// The transaction-scoped variant lets sector adapters create their *link* to
+// the canonical Finance invoice atomically. A failure must not strand an
+// unlinked invoice or create a second invoice authority.
+export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: SalesInvoiceInput, siteId?: string | null) {
+    await assertActiveClientOrganization(tx, organizationId);
+    const { data, grandTotal } = await prepareSalesInvoiceTx(tx, organizationId, input, siteId);
+    const invoice = await tx.enterpriseSalesInvoice.create({
+      data: { organizationId, number: financeReference("INV"), createdByUserId: actorUserId, ...data },
       include: { items: true },
     });
     await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseSalesInvoice", entityId: invoice.id, eventType: "SALES_INVOICE_CREATED", summary: `Customer invoice ${invoice.number} created`, actorUserId, toStatus: "DRAFT", metadataJson: { total: grandTotal.toFixed(), currency: invoice.currencyCode } });
@@ -161,6 +170,33 @@ export async function createSalesInvoice(organizationId: string, actorUserId: st
     (tx) => createSalesInvoiceTx(tx, organizationId, actorUserId, input),
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+}
+
+/**
+ * An invoice that was not issued yet, corrected by its author. It keeps its number, every amount is worked out again, and
+ * it goes back to a draft: whatever was decided was about another content (#1384).
+ */
+export async function updateSalesInvoice(organizationId: string, invoiceId: string, actorUserId: string, input: SalesInvoiceInput & { revision: number }) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveClientOrganization(tx, organizationId);
+    await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseSalesInvoice" WHERE id = ${invoiceId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+    const invoice = await tx.enterpriseSalesInvoice.findFirst({ where: { id: invoiceId, organizationId, archivedAt: null } });
+    if (!invoice) throw new EnterpriseAccountingError("SALES_INVOICE_NOT_FOUND", 404);
+    if (invoice.createdByUserId !== actorUserId) throw new EnterpriseAccountingError("INVOICE_EDIT_AUTHOR_ONLY", 403);
+    if (invoice.revision !== input.revision) throw new EnterpriseAccountingError("SALES_INVOICE_REVISION_CONFLICT", 409, { currentRevision: invoice.revision });
+    if (!INVOICE_EDITABLE_STATUSES.includes(invoice.status)) throw new EnterpriseAccountingError("INVOICE_NOT_EDITABLE", 409);
+    if ((await salesInvoicesManagedElsewhere(tx, organizationId, [invoice.id])).has(invoice.id)) throw new EnterpriseAccountingError("INVOICE_MANAGED_BY_SOURCE", 409);
+    await assertSalesInvoiceSources(tx, organizationId, input);
+    const { data, grandTotal } = await prepareSalesInvoiceTx(tx, organizationId, input, null, invoice.id);
+    await tx.enterpriseSalesInvoiceItem.deleteMany({ where: { organizationId, salesInvoiceId: invoice.id } });
+    const updated = await tx.enterpriseSalesInvoice.update({
+      where: { id: invoice.id },
+      data: { ...data, status: "DRAFT", approvedAt: null, approvedByUserId: null, revision: { increment: 1 } },
+      include: { items: true },
+    });
+    await publishFinanceEvent(tx, { organizationId, entityType: "EnterpriseSalesInvoice", entityId: invoice.id, eventType: "SALES_INVOICE_UPDATED", summary: `Customer invoice ${invoice.number} updated`, actorUserId, fromStatus: invoice.status, toStatus: "DRAFT", metadataJson: { previousTotal: invoice.grandTotal.toFixed(), previousCurrency: invoice.currencyCode, total: grandTotal.toFixed(), currency: updated.currencyCode } });
+    return updated;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => { throw concurrentEditError(error, "SALES_INVOICE_REVISION_CONFLICT"); });
 }
 
 export async function transitionSalesInvoice(
