@@ -51,6 +51,9 @@ model EnterpriseEmployee {
   @@index([organizationId, siteId, employmentStatus])
   @@index([organizationId, businessPartyId])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterprisePersonBusinessReferences EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_employee")
 }
 
 model EnterpriseEmploymentContract {

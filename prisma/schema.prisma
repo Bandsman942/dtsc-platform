@@ -282,6 +282,36 @@ model User {
   @@index([status])
   @@index([createdAt])
   @@index([lastSeenAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  accountConsentRecords AccountConsentRecord[] @relation("AccountConsentRecord_userId")
+  calendarExternalSyncStates CalendarExternalSyncState[] @relation("CalendarExternalSyncState_userId")
+  calendarResources CalendarResource[] @relation("CalendarResource_createdById")
+  calendarResourceReservations CalendarResourceReservation[] @relation("CalendarResourceReservation_requestedById")
+  calendarSlotSuggestions CalendarSlotSuggestion[] @relation("CalendarSlotSuggestion_requestedById")
+  dtscIndividualPermissionGrantGrantedBys DtscIndividualPermissionGrant[] @relation("DtscIndividualPermissionGrant_grantedById")
+  dtscIndividualPermissionGrantRevokedBys DtscIndividualPermissionGrant[] @relation("DtscIndividualPermissionGrant_revokedById")
+  dtscIndividualPermissionGrantUsers DtscIndividualPermissionGrant[] @relation("DtscIndividualPermissionGrant_userId")
+  enterpriseDocumentVersionComparisons EnterpriseDocumentVersionComparison[] @relation("EnterpriseDocumentVersionComparison_requestedById")
+  enterpriseIdentityConsentRecords EnterpriseIdentityConsentRecord[] @relation("EnterpriseIdentityConsentRecord_userId")
+  enterpriseIdentityLinkInitiatedByUsers EnterpriseIdentityLink[] @relation("EnterpriseIdentityLink_initiatedByUserId")
+  enterpriseIdentityLinkReviewedByUsers EnterpriseIdentityLink[] @relation("EnterpriseIdentityLink_reviewedByUserId")
+  enterpriseIdentityLinkUsers EnterpriseIdentityLink[] @relation("EnterpriseIdentityLink_userId")
+  enterpriseIdentityLinkEvents EnterpriseIdentityLinkEvent[] @relation("EnterpriseIdentityLinkEvent_actorUserId")
+  enterprisePersonBusinessReferenceCreatedByUsers EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_createdByUserId")
+  enterprisePersonBusinessReferenceUpdatedByUsers EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_updatedByUserId")
+  enterprisePersonIdentityCreatedByUsers EnterprisePersonIdentity[] @relation("EnterprisePersonIdentity_createdByUserId")
+  enterprisePersonIdentityUpdatedByUsers EnterprisePersonIdentity[] @relation("EnterprisePersonIdentity_updatedByUserId")
+  operationalChecklistItemCompletedBys OperationalChecklistItem[] @relation("OperationalChecklistItem_completedById")
+  operationalChecklistItemCreatedBys OperationalChecklistItem[] @relation("OperationalChecklistItem_createdById")
+  operationalSlaInstances OperationalSlaInstance[] @relation("OperationalSlaInstance_responsibleUserId")
+  operationalSlaPolicys OperationalSlaPolicy[] @relation("OperationalSlaPolicy_createdById")
+  operationalStatusTransitions OperationalStatusTransition[] @relation("OperationalStatusTransition_actorUserId")
+  passwordResetTokens PasswordResetToken[] @relation("PasswordResetToken_userId")
+  mcpUserOAuthConnections McpUserOAuthConnection[]
+  mcpUserOAuthStates      McpUserOAuthState[]
+  @@index([publicProfileConsent], map: "User_publicProfileConsent_idx")
+  @@index([avatarStoragePath], map: "User_avatarStoragePath_idx")
 }
 
 
@@ -1010,6 +1040,40 @@ model Organization {
   @@index([sectorId])
   @@index([sectorCode])
   @@index([createdByDtscUserId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  calendarExternalSyncStates CalendarExternalSyncState[] @relation("CalendarExternalSyncState_organizationId")
+  calendarResources CalendarResource[] @relation("CalendarResource_organizationId")
+  calendarResourceReservations CalendarResourceReservation[] @relation("CalendarResourceReservation_organizationId")
+  calendarSlotSuggestions CalendarSlotSuggestion[] @relation("CalendarSlotSuggestion_organizationId")
+  enterpriseDocumentIndexStates EnterpriseDocumentIndexState[] @relation("EnterpriseDocumentIndexState_organizationId")
+  enterpriseDocumentVersionComparisons EnterpriseDocumentVersionComparison[] @relation("EnterpriseDocumentVersionComparison_organizationId")
+  enterpriseDomainEvents EnterpriseDomainEvent[] @relation("EnterpriseDomainEvent_organizationId")
+  enterprisePersonIdentitys EnterprisePersonIdentity[] @relation("EnterprisePersonIdentity_organizationId")
+  enterpriseSectorCutoverStates EnterpriseSectorCutoverState[] @relation("EnterpriseSectorCutoverState_organizationId")
+  enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_organizationId")
+  enterpriseSectorSyncStates EnterpriseSectorSyncState[] @relation("EnterpriseSectorSyncState_organizationId")
+  enterpriseWorkflowDefinitions EnterpriseWorkflowDefinition[] @relation("EnterpriseWorkflowDefinition_organizationId")
+  healthBillingExtensions HealthBillingExtension[] @relation("HealthBillingExtension_organizationId")
+  healthInsuranceProviderExtensions HealthInsuranceProviderExtension[] @relation("HealthInsuranceProviderExtension_organizationId")
+  healthInsuranceReceivableExtensions HealthInsuranceReceivableExtension[] @relation("HealthInsuranceReceivableExtension_organizationId")
+  healthInvoicePayerComponents HealthInvoicePayerComponent[] @relation("HealthInvoicePayerComponent_organizationId")
+  healthPatientFinancialProfiles HealthPatientFinancialProfile[] @relation("HealthPatientFinancialProfile_organizationId")
+  healthPayerAllocations HealthPayerAllocation[] @relation("HealthPayerAllocation_organizationId")
+  healthPaymentExtensions HealthPaymentExtension[] @relation("HealthPaymentExtension_organizationId")
+  healthServiceCatalogExtensions HealthServiceCatalogExtension[] @relation("HealthServiceCatalogExtension_organizationId")
+  operationalSlaInstances OperationalSlaInstance[] @relation("OperationalSlaInstance_organizationId")
+  operationalSlaPolicys OperationalSlaPolicy[] @relation("OperationalSlaPolicy_organizationId")
+  pharmacyCashExtensions PharmacyCashExtension[] @relation("PharmacyCashExtension_organizationId")
+  pharmacyInvoiceExtensions PharmacyInvoiceExtension[] @relation("PharmacyInvoiceExtension_organizationId")
+  pharmacyPaymentExtensions PharmacyPaymentExtension[] @relation("PharmacyPaymentExtension_organizationId")
+  pharmacyProductExtensions PharmacyProductExtension[] @relation("PharmacyProductExtension_organizationId")
+  pharmacyPurchaseExtensions PharmacyPurchaseExtension[] @relation("PharmacyPurchaseExtension_organizationId")
+  pharmacyReceiptExtensions PharmacyReceiptExtension[] @relation("PharmacyReceiptExtension_organizationId")
+  pharmacySalesExtensions PharmacySalesExtension[] @relation("PharmacySalesExtension_organizationId")
+  pharmacySupplierExtensions PharmacySupplierExtension[] @relation("PharmacySupplierExtension_organizationId")
+  mcpUserOAuthConnections McpUserOAuthConnection[]
+  mcpUserOAuthStates      McpUserOAuthState[]
 }
 
 model BusinessSector {
@@ -1445,6 +1509,9 @@ model HealthPatient {
   @@index([organizationId, phonePrimary])
   @@index([organizationId, status, createdAt])
   @@index([createdById, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthPatientFinancialProfile HealthPatientFinancialProfile? @relation("HealthPatientFinancialProfile_healthPatientId")
 }
 
 model HealthPatientEvent {
@@ -2250,6 +2317,9 @@ model HealthBillingServiceCatalog {
   @@unique([organizationId, code])
   @@unique([organizationId, id])
   @@index([organizationId, isActive, category, sortOrder])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthServiceCatalogExtensions HealthServiceCatalogExtension[] @relation("HealthServiceCatalogExtension_healthBillingServiceCatalogId_fke")
 }
 
 model HealthMedicalInvoice {
@@ -2313,6 +2383,10 @@ model HealthMedicalInvoice {
   @@index([organizationId, consultationId])
   @@index([organizationId, status, invoiceDate])
   @@index([organizationId, dueDate])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthBillingExtension HealthBillingExtension? @relation("HealthBillingExtension_healthMedicalInvoiceId")
+  healthInvoicePayerComponents HealthInvoicePayerComponent[] @relation("HealthInvoicePayerComponent_healthMedicalInvoiceId")
 }
 
 model HealthMedicalInvoiceItem {
@@ -2377,6 +2451,9 @@ model HealthMedicalInvoicePayment {
   @@unique([organizationId, receiptNumber])
   @@index([organizationId, invoiceId, paymentDate])
   @@index([organizationId, paymentDate, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthPaymentExtensions HealthPaymentExtension[] @relation("HealthPaymentExtension_healthMedicalInvoicePaymentId")
 }
 
 model HealthMedicalInvoiceEvent {
@@ -2438,6 +2515,9 @@ model HealthInsuranceProvider {
   @@unique([organizationId, id])
   @@index([organizationId, name, status])
   @@index([organizationId, providerType, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthInsuranceProviderExtensions HealthInsuranceProviderExtension[] @relation("HealthInsuranceProviderExtension_healthInsuranceProviderId")
 }
 
 model HealthPatientInsuranceCoverage {
@@ -2546,6 +2626,9 @@ model HealthCoverageRequest {
   @@index([organizationId, invoiceId])
   @@index([organizationId, consultationId])
   @@index([organizationId, status, priority, requestDate])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthInsuranceReceivableExtension HealthInsuranceReceivableExtension? @relation("HealthInsuranceReceivableExtension_coverageRequestId")
 }
 
 model HealthCoverageRequestEvent {
@@ -2980,6 +3063,9 @@ model PharmacyProduct {
   @@index([organizationId, category, status])
   @@index([organizationId, pharmaceuticalForm])
   @@index([organizationId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyProductExtensions PharmacyProductExtension[] @relation("PharmacyProductExtension_pharmacyProductId")
 }
 
 model PharmacyBatch {
@@ -3256,6 +3342,9 @@ model PharmacySupplier {
   @@unique([organizationId, supplierCode])
   @@index([organizationId, status, name])
   @@index([organizationId, supplierType])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacySupplierExtensions PharmacySupplierExtension[] @relation("PharmacySupplierExtension_pharmacySupplierId")
 }
 
 model PharmacySupplierProduct {
@@ -3352,6 +3441,9 @@ model PharmacyPurchaseOrder {
   @@index([organizationId, status, expectedDeliveryDate])
   @@index([organizationId, supplierId])
   @@index([organizationId, requestId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPurchaseExtensions PharmacyPurchaseExtension[] @relation("PharmacyPurchaseExtension_pharmacyPurchaseOrderId")
 }
 
 model PharmacyPurchaseOrderLine {
@@ -3471,6 +3563,10 @@ model PharmacyReceipt {
   @@index([organizationId, status, receivedAt])
   @@index([organizationId, supplierId])
   @@index([organizationId, purchaseOrderId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPurchaseExtensions PharmacyPurchaseExtension[] @relation("PharmacyPurchaseExtension_pharmacyReceiptId")
+  pharmacyReceiptExtensions PharmacyReceiptExtension[] @relation("PharmacyReceiptExtension_pharmacyReceiptId")
 }
 
 model PharmacyReceiptLine {
@@ -3776,6 +3872,12 @@ model PharmacySale {
   @@index([organizationId, prescriptionId])
   @@index([organizationId, cashSessionId])
   @@index([organizationId, invoiceId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPaymentExtensions PharmacyPaymentExtension[] @relation("PharmacyPaymentExtension_pharmacySaleId")
+  pharmacyRefundExtensions PharmacyRefundExtension[] @relation("PharmacyRefundExtension_pharmacySaleId")
+  invoice PharmacyInvoice? @relation("PharmacySale_invoiceId", fields: [invoiceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "PharmacySale_invoiceId_fkey")
+  pharmacySalesExtensions PharmacySalesExtension[] @relation("PharmacySalesExtension_pharmacySaleId")
 }
 
 model PharmacySaleLine {
@@ -3831,6 +3933,9 @@ model PharmacySaleRefund {
 
   @@index([organizationId, saleId])
   @@index([organizationId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyRefundExtensions PharmacyRefundExtension[] @relation("PharmacyRefundExtension_pharmacySaleRefundId")
 }
 
 model PharmacySaleRefundLine {
@@ -3925,6 +4030,9 @@ model PharmacyCashSession {
   @@unique([organizationId, cashSessionNumber])
   @@index([organizationId, status, openedAt])
   @@index([organizationId, cashierId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyCashExtensions PharmacyCashExtension[] @relation("PharmacyCashExtension_pharmacyCashSessionId")
 }
 
 model PharmacyPayment {
@@ -3963,6 +4071,9 @@ model PharmacyPayment {
   @@index([organizationId, saleId])
   @@index([organizationId, invoiceId])
   @@index([organizationId, paymentMethod, paymentDate])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPaymentExtensions PharmacyPaymentExtension[] @relation("PharmacyPaymentExtension_pharmacyPaymentId")
 }
 
 model PharmacyInvoice {
@@ -3993,6 +4104,11 @@ model PharmacyInvoice {
 
   @@unique([organizationId, invoiceNumber])
   @@index([organizationId, status, invoiceDate])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyInvoiceExtensions PharmacyInvoiceExtension[] @relation("PharmacyInvoiceExtension_pharmacyInvoiceId")
+  pharmacyPaymentExtensions PharmacyPaymentExtension[] @relation("PharmacyPaymentExtension_pharmacyInvoiceId")
+  pharmacySales PharmacySale[] @relation("PharmacySale_invoiceId")
 }
 
 model PharmacyCashReceipt {
@@ -4056,6 +4172,9 @@ model PharmacyRefund {
   @@unique([organizationId, refundNumber])
   @@index([organizationId, saleId, status])
   @@index([organizationId, cashSessionId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyRefundExtensions PharmacyRefundExtension[] @relation("PharmacyRefundExtension_pharmacyRefundId")
 }
 
 model PharmacyCashDiscrepancy {
@@ -5128,6 +5247,7 @@ model NewsletterSubscriber {
 
   @@index([status, createdAt])
   @@index([convertedUserId])
+  @@index([source, status], map: "NewsletterSubscriber_source_status_idx")
 }
 
 model ContactMessage {
@@ -5401,6 +5521,7 @@ model Announcement {
   @@index([authorOrganizationId])
   @@index([deletedAt, archivedAt])
   @@index([authorId])
+  @@index([createdAt], map: "Announcement_createdAt_idx")
 }
 
 model AnnouncementComment {
@@ -5746,6 +5867,10 @@ model HrcfoEmployee {
   @@index([positionCode])
   @@index([managerUserId])
   @@index([createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  dtscIndividualPermissionGrants DtscIndividualPermissionGrant[] @relation("DtscIndividualPermissionGrant_employeeId")
+  operationalStatusTransitions OperationalStatusTransition[] @relation("OperationalStatusTransition_actorEmployeeId")
 }
 
 model HrcfoBudget {
@@ -6494,6 +6619,9 @@ model InternalCalendarEvent {
   @@index([departmentId, startDateTime])
   @@index([sourceModule, sourceEntityType, sourceEntityId])
   @@index([createdBy, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  calendarResourceReservations CalendarResourceReservation[] @relation("CalendarResourceReservation_eventId")
 }
 
 model InternalCalendarEventParticipant {
@@ -6659,6 +6787,12 @@ model CollaborationGroup {
   @@index([organizationId, groupType, status])
   @@index([contextType, status, lastActivityAt])
   @@index([meetingId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  collaborationGroupExperience CollaborationGroupExperience? @relation("CollaborationGroupExperience_groupId")
+  collaborationGroupPreferences CollaborationGroupPreference[] @relation("CollaborationGroupPreference_groupId")
+  collaborationGroupStorys CollaborationGroupStory[] @relation("CollaborationGroupStory_groupId")
+  collaborationVoiceMessages CollaborationVoiceMessage[] @relation("CollaborationVoiceMessage_groupId")
 }
 
 model CollaborationGroupMember {
@@ -6743,6 +6877,9 @@ model CollaborationGroupMessage {
   @@index([threadRootId, createdAt])
   @@index([authorId, createdAt])
   @@index([sharedChatbotConversationId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  collaborationVoiceMessage CollaborationVoiceMessage? @relation("CollaborationVoiceMessage_messageId")
 }
 
 model CollaborationGroupCall {

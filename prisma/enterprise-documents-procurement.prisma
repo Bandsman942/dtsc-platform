@@ -33,6 +33,10 @@ model EnterpriseDocument {
   @@index([organizationId, expiresAt])
   @@index([organizationId, sourceEntityType, sourceEntityId])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseDocumentIndexStates EnterpriseDocumentIndexState[] @relation("EnterpriseDocumentIndexState_documentId")
+  enterpriseDocumentVersionComparisons EnterpriseDocumentVersionComparison[] @relation("EnterpriseDocumentVersionComparison_documentId")
 }
 
 model EnterpriseDocumentVersion {
@@ -55,6 +59,11 @@ model EnterpriseDocumentVersion {
   @@unique([organizationId, id])
   @@index([organizationId, documentId, createdAt])
   @@index([organizationId, checksum])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseDocumentIndexStates EnterpriseDocumentIndexState[] @relation("EnterpriseDocumentIndexState_versionId")
+  enterpriseDocumentVersionComparisonLeftVersions EnterpriseDocumentVersionComparison[] @relation("EnterpriseDocumentVersionComparison_leftVersionId")
+  enterpriseDocumentVersionComparisonRightVersions EnterpriseDocumentVersionComparison[] @relation("EnterpriseDocumentVersionComparison_rightVersionId")
 }
 
 model EnterpriseDocumentAccess {
@@ -174,6 +183,9 @@ model EnterprisePurchase {
   @@index([organizationId, expectedAt])
   @@index([organizationId, sourceEntityType, sourceEntityId])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPurchaseExtensions PharmacyPurchaseExtension[] @relation("PharmacyPurchaseExtension_enterprisePurchaseId")
 }
 
 model EnterprisePurchaseItem {
@@ -217,6 +229,10 @@ model EnterprisePurchaseReceipt {
   @@unique([organizationId, reference])
   @@index([organizationId, purchaseId, receivedAt])
   @@index([organizationId, receivedByUserId, receivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyPurchaseExtensions PharmacyPurchaseExtension[] @relation("PharmacyPurchaseExtension_enterpriseReceiptId")
+  pharmacyReceiptExtensions PharmacyReceiptExtension[] @relation("PharmacyReceiptExtension_enterpriseReceiptId")
 }
 
 model EnterprisePurchaseReceiptItem {

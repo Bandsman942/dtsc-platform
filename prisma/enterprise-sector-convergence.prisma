@@ -27,6 +27,9 @@ model EnterpriseSectorSyncState {
   @@index([organizationId, sector, status, updatedAt])
   @@index([organizationId, requiresManualAction, status])
   @@index([organizationId, targetEntityType, targetEntityId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("EnterpriseSectorSyncState_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseSectorSyncState_organizationId_fkey")
 }
 
 model EnterpriseSectorCutoverState {
@@ -50,6 +53,9 @@ model EnterpriseSectorCutoverState {
   @@unique([organizationId, id])
   @@unique([organizationId, sector, domainCode])
   @@index([organizationId, status, updatedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("EnterpriseSectorCutoverState_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseSectorCutoverState_organizationId_fkey")
 }
 
 model PharmacyProductExtension {
@@ -70,6 +76,11 @@ model PharmacyProductExtension {
   @@unique([organizationId, catalogItemId])
   @@unique([organizationId, historicalKey])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  catalogItem EnterpriseCatalogItem @relation("PharmacyProductExtension_catalogItemId", fields: [organizationId, catalogItemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyProductExtension_catalogItemId_fkey")
+  organization Organization @relation("PharmacyProductExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyProductExtension_organizationId_fkey")
+  pharmacyProduct PharmacyProduct @relation("PharmacyProductExtension_pharmacyProductId", fields: [pharmacyProductId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyProductExtension_pharmacyProductId_fkey")
 }
 
 model PharmacySupplierExtension {
@@ -92,6 +103,11 @@ model PharmacySupplierExtension {
   @@unique([organizationId, enterpriseSupplierId])
   @@unique([organizationId, historicalKey])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  businessParty EnterpriseBusinessParty @relation("PharmacySupplierExtension_businessPartyId", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacySupplierExtension_businessPartyId_fkey")
+  organization Organization @relation("PharmacySupplierExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacySupplierExtension_organizationId_fkey")
+  pharmacySupplier PharmacySupplier @relation("PharmacySupplierExtension_pharmacySupplierId", fields: [pharmacySupplierId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacySupplierExtension_pharmacySupplierId_fkey")
 }
 
 model PharmacyPurchaseExtension {
@@ -114,6 +130,14 @@ model PharmacyPurchaseExtension {
   @@unique([organizationId, pharmacyReceiptId])
   @@unique([organizationId, enterpriseReceiptId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterprisePurchase EnterprisePurchase @relation("PharmacyPurchaseExtension_enterprisePurchaseId", fields: [enterprisePurchaseId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPurchaseExtension_enterprisePurchaseId_fkey")
+  enterpriseReceipt EnterprisePurchaseReceipt? @relation("PharmacyPurchaseExtension_enterpriseReceiptId", fields: [enterpriseReceiptId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPurchaseExtension_enterpriseReceiptId_fkey")
+  organization Organization @relation("PharmacyPurchaseExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyPurchaseExtension_organizationId_fkey")
+  pharmacyPurchaseOrder PharmacyPurchaseOrder @relation("PharmacyPurchaseExtension_pharmacyPurchaseOrderId", fields: [pharmacyPurchaseOrderId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPurchaseExtension_pharmacyPurchaseOrderId_fkey")
+  pharmacyReceipt PharmacyReceipt? @relation("PharmacyPurchaseExtension_pharmacyReceiptId", fields: [pharmacyReceiptId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPurchaseExtension_pharmacyReceiptId_fkey")
+  pharmacyReceiptExtensions PharmacyReceiptExtension[] @relation("PharmacyReceiptExtension_purchaseExtensionId")
 }
 
 model PharmacySalesExtension {
@@ -134,6 +158,11 @@ model PharmacySalesExtension {
   @@unique([organizationId, salesInvoiceId])
   @@index([organizationId, businessPartyId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("PharmacySalesExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacySalesExtension_organizationId_fkey")
+  pharmacySale PharmacySale @relation("PharmacySalesExtension_pharmacySaleId", fields: [pharmacySaleId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacySalesExtension_pharmacySaleId_fkey")
+  salesInvoice EnterpriseSalesInvoice @relation("PharmacySalesExtension_salesInvoiceId", fields: [organizationId, salesInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacySalesExtension_salesInvoiceId_fkey")
 }
 
 model PharmacyInvoiceExtension {
@@ -151,6 +180,11 @@ model PharmacyInvoiceExtension {
   @@unique([organizationId, pharmacyInvoiceId])
   @@unique([organizationId, salesInvoiceId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("PharmacyInvoiceExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyInvoiceExtension_organizationId_fkey")
+  pharmacyInvoice PharmacyInvoice @relation("PharmacyInvoiceExtension_pharmacyInvoiceId", fields: [pharmacyInvoiceId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyInvoiceExtension_pharmacyInvoiceId_fkey")
+  salesInvoice EnterpriseSalesInvoice @relation("PharmacyInvoiceExtension_salesInvoiceId", fields: [organizationId, salesInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyInvoiceExtension_salesInvoiceId_fkey")
 }
 
 model PharmacyPaymentExtension {
@@ -170,6 +204,13 @@ model PharmacyPaymentExtension {
   @@unique([organizationId, pharmacyPaymentId])
   @@unique([organizationId, paymentId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("PharmacyPaymentExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyPaymentExtension_organizationId_fkey")
+  payment EnterprisePayment @relation("PharmacyPaymentExtension_paymentId", fields: [organizationId, paymentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPaymentExtension_paymentId_fkey")
+  pharmacyInvoice PharmacyInvoice? @relation("PharmacyPaymentExtension_pharmacyInvoiceId", fields: [pharmacyInvoiceId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPaymentExtension_pharmacyInvoiceId_fkey")
+  pharmacyPayment PharmacyPayment @relation("PharmacyPaymentExtension_pharmacyPaymentId", fields: [pharmacyPaymentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPaymentExtension_pharmacyPaymentId_fkey")
+  pharmacySale PharmacySale? @relation("PharmacyPaymentExtension_pharmacySaleId", fields: [pharmacySaleId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyPaymentExtension_pharmacySaleId_fkey")
 }
 
 model PharmacyCashExtension {
@@ -187,6 +228,11 @@ model PharmacyCashExtension {
   @@unique([organizationId, pharmacyCashSessionId])
   @@unique([organizationId, cashSessionId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  cashSession EnterpriseCashSession @relation("PharmacyCashExtension_cashSessionId", fields: [organizationId, cashSessionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyCashExtension_cashSessionId_fkey")
+  organization Organization @relation("PharmacyCashExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyCashExtension_organizationId_fkey")
+  pharmacyCashSession PharmacyCashSession @relation("PharmacyCashExtension_pharmacyCashSessionId", fields: [pharmacyCashSessionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyCashExtension_pharmacyCashSessionId_fkey")
 }
 
 model PharmacyRefundExtension {
@@ -210,6 +256,13 @@ model PharmacyRefundExtension {
   @@index([organizationId, pharmacySaleId])
   @@index([organizationId, salesCreditNoteId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  payment EnterprisePayment @relation("PharmacyRefundExtension_paymentId", fields: [organizationId, paymentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyRefundExtension_paymentId_fkey")
+  pharmacyRefund PharmacyRefund? @relation("PharmacyRefundExtension_pharmacyRefundId", fields: [pharmacyRefundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyRefundExtension_pharmacyRefundId_fkey")
+  pharmacySale PharmacySale @relation("PharmacyRefundExtension_pharmacySaleId", fields: [pharmacySaleId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyRefundExtension_pharmacySaleId_fkey")
+  pharmacySaleRefund PharmacySaleRefund? @relation("PharmacyRefundExtension_pharmacySaleRefundId", fields: [pharmacySaleRefundId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyRefundExtension_pharmacySaleRefundId_fkey")
+  salesCreditNote EnterpriseSalesCreditNote? @relation("PharmacyRefundExtension_salesCreditNoteId", fields: [organizationId, salesCreditNoteId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyRefundExtension_salesCreditNoteId_fkey")
 }
 
 model EnterpriseSectorInventoryEvent {
@@ -245,6 +298,13 @@ model EnterpriseSectorInventoryEvent {
   @@index([organizationId, sector, status, createdAt])
   @@index([organizationId, catalogItemId])
   @@index([organizationId, journalEntryId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  catalogItem EnterpriseCatalogItem @relation("EnterpriseSectorInventoryEvent_catalogItemId", fields: [organizationId, catalogItemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseSectorInventoryEvent_catalogItemId_fkey")
+  inventoryItem EnterpriseInventoryItem? @relation("EnterpriseSectorInventoryEvent_inventoryItemId", fields: [organizationId, inventoryItemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseSectorInventoryEvent_inventoryItemId_fkey")
+  journalEntry EnterpriseJournalEntry? @relation("EnterpriseSectorInventoryEvent_journalEntryId", fields: [organizationId, journalEntryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseSectorInventoryEvent_journalEntryId_fkey")
+  organization Organization @relation("EnterpriseSectorInventoryEvent_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseSectorInventoryEvent_organizationId_fkey")
+  valuation EnterpriseInventoryAccountingEvent? @relation("EnterpriseSectorInventoryEvent_valuationId", fields: [organizationId, valuationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseSectorInventoryEvent_valuationId_fkey")
 }
 
 model HealthPatientFinancialProfile {
@@ -268,6 +328,12 @@ model HealthPatientFinancialProfile {
   @@unique([organizationId, businessPartyId])
   @@unique([organizationId, migrationKey])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthBillingExtensions HealthBillingExtension[] @relation("HealthBillingExtension_patientFinancialProfileId")
+  businessParty EnterpriseBusinessParty @relation("HealthPatientFinancialProfile_businessPartyId", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPatientFinancialProfile_businessPartyId_fkey")
+  healthPatient HealthPatient @relation("HealthPatientFinancialProfile_healthPatientId", fields: [organizationId, healthPatientId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPatientFinancialProfile_healthPatientId_fkey")
+  organization Organization @relation("HealthPatientFinancialProfile_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthPatientFinancialProfile_organizationId_fkey")
 }
 
 model HealthServiceCatalogExtension {
@@ -287,6 +353,11 @@ model HealthServiceCatalogExtension {
   @@unique([organizationId, healthBillingServiceCatalogId])
   @@unique([organizationId, catalogItemId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  catalogItem EnterpriseCatalogItem @relation("HealthServiceCatalogExtension_catalogItemId", fields: [organizationId, catalogItemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthServiceCatalogExtension_catalogItemId_fkey")
+  healthBillingServiceCatalog HealthBillingServiceCatalog @relation("HealthServiceCatalogExtension_healthBillingServiceCatalogId_fke", fields: [healthBillingServiceCatalogId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "HealthServiceCatalogExtension_healthBillingServiceCatalogId_fke")
+  organization Organization @relation("HealthServiceCatalogExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthServiceCatalogExtension_organizationId_fkey")
 }
 
 model HealthBillingExtension {
@@ -310,6 +381,12 @@ model HealthBillingExtension {
   @@unique([organizationId, salesInvoiceId])
   @@index([organizationId, patientFinancialProfileId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthMedicalInvoice HealthMedicalInvoice @relation("HealthBillingExtension_healthMedicalInvoiceId", fields: [organizationId, healthMedicalInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthBillingExtension_healthMedicalInvoiceId_fkey")
+  organization Organization @relation("HealthBillingExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthBillingExtension_organizationId_fkey")
+  patientFinancialProfile HealthPatientFinancialProfile @relation("HealthBillingExtension_patientFinancialProfileId", fields: [organizationId, patientFinancialProfileId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthBillingExtension_patientFinancialProfileId_fkey")
+  salesInvoice EnterpriseSalesInvoice @relation("HealthBillingExtension_salesInvoiceId", fields: [organizationId, salesInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthBillingExtension_salesInvoiceId_fkey")
 }
 
 model HealthInvoicePayerComponent {
@@ -336,6 +413,15 @@ model HealthInvoicePayerComponent {
   @@index([organizationId, businessPartyId, status])
   @@index([organizationId, salesInvoiceId])
   @@index([organizationId, receivableId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthInsuranceReceivableExtension HealthInsuranceReceivableExtension? @relation("HealthInsuranceReceivableExtension_payerComponentId")
+  businessParty EnterpriseBusinessParty @relation("HealthInvoicePayerComponent_businessPartyId", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInvoicePayerComponent_businessPartyId_fkey")
+  healthMedicalInvoice HealthMedicalInvoice @relation("HealthInvoicePayerComponent_healthMedicalInvoiceId", fields: [organizationId, healthMedicalInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInvoicePayerComponent_healthMedicalInvoiceId_fkey")
+  organization Organization @relation("HealthInvoicePayerComponent_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthInvoicePayerComponent_organizationId_fkey")
+  receivable EnterpriseReceivable? @relation("HealthInvoicePayerComponent_receivableId", fields: [organizationId, receivableId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInvoicePayerComponent_receivableId_fkey")
+  salesInvoice EnterpriseSalesInvoice @relation("HealthInvoicePayerComponent_salesInvoiceId", fields: [organizationId, salesInvoiceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInvoicePayerComponent_salesInvoiceId_fkey")
+  healthPayerAllocations HealthPayerAllocation[] @relation("HealthPayerAllocation_payerComponentId")
 }
 
 model HealthInsuranceReceivableExtension {
@@ -362,6 +448,12 @@ model HealthInsuranceReceivableExtension {
   @@unique([organizationId, payerComponentId])
   @@index([organizationId, insurerBusinessPartyId, claimStatus])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  coverageRequest HealthCoverageRequest @relation("HealthInsuranceReceivableExtension_coverageRequestId", fields: [organizationId, coverageRequestId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInsuranceReceivableExtension_coverageRequestId_fkey")
+  insurerBusinessParty EnterpriseBusinessParty @relation("HealthInsuranceReceivableExtension_insurerBusinessPartyId", fields: [organizationId, insurerBusinessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInsuranceReceivableExtension_insurerBusinessPartyId_fkey")
+  organization Organization @relation("HealthInsuranceReceivableExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthInsuranceReceivableExtension_organizationId_fkey")
+  payerComponent HealthInvoicePayerComponent @relation("HealthInsuranceReceivableExtension_payerComponentId", fields: [organizationId, payerComponentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInsuranceReceivableExtension_payerComponentId_fkey")
 }
 
 model HealthPaymentExtension {
@@ -382,6 +474,12 @@ model HealthPaymentExtension {
   @@unique([organizationId, paymentId])
   @@index([organizationId, payerBusinessPartyId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthMedicalInvoicePayment HealthMedicalInvoicePayment @relation("HealthPaymentExtension_healthMedicalInvoicePaymentId", fields: [healthMedicalInvoicePaymentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPaymentExtension_healthMedicalInvoicePaymentId_fkey")
+  organization Organization @relation("HealthPaymentExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthPaymentExtension_organizationId_fkey")
+  payerBusinessParty EnterpriseBusinessParty @relation("HealthPaymentExtension_payerBusinessPartyId", fields: [organizationId, payerBusinessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPaymentExtension_payerBusinessPartyId_fkey")
+  payment EnterprisePayment @relation("HealthPaymentExtension_paymentId", fields: [organizationId, paymentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPaymentExtension_paymentId_fkey")
 }
 
 model HealthPayerAllocation {
@@ -398,4 +496,9 @@ model HealthPayerAllocation {
   @@unique([organizationId, payerComponentId, paymentAllocationId])
   @@index([organizationId, payerComponentId, status])
   @@index([organizationId, paymentAllocationId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("HealthPayerAllocation_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthPayerAllocation_organizationId_fkey")
+  payerComponent HealthInvoicePayerComponent @relation("HealthPayerAllocation_payerComponentId", fields: [organizationId, payerComponentId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPayerAllocation_payerComponentId_fkey")
+  paymentAllocation EnterprisePaymentAllocation @relation("HealthPayerAllocation_paymentAllocationId", fields: [organizationId, paymentAllocationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthPayerAllocation_paymentAllocationId_fkey")
 }

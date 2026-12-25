@@ -29,6 +29,9 @@ model EnterpriseInventoryItem {
   @@index([organizationId, status])
   @@index([organizationId, minimumQuantity])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_inventoryItemId")
 }
 
 model EnterpriseStockLot {

@@ -36,6 +36,18 @@ model EnterpriseBusinessParty {
   @@index([organizationId, registrationId])
   @@index([organizationId, primaryEmail])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterprisePersonBusinessReferences EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_org_party")
+  enterpriseRetailCustomerProfile EnterpriseRetailCustomerProfile? @relation("EnterpriseRetailCustomerProfile_party")
+  enterpriseRetailLoyaltyAccounts EnterpriseRetailLoyaltyAccount[] @relation("EnterpriseRetailLoyaltyAccount_customer")
+  enterpriseRetailStoredValueAccounts EnterpriseRetailStoredValueAccount[] @relation("EnterpriseRetailStoredValueAccount_customer")
+  healthInsuranceProviderExtension HealthInsuranceProviderExtension? @relation("HealthInsuranceProviderExtension_businessPartyId")
+  healthInsuranceReceivableExtensions HealthInsuranceReceivableExtension[] @relation("HealthInsuranceReceivableExtension_insurerBusinessPartyId")
+  healthInvoicePayerComponents HealthInvoicePayerComponent[] @relation("HealthInvoicePayerComponent_businessPartyId")
+  healthPatientFinancialProfile HealthPatientFinancialProfile? @relation("HealthPatientFinancialProfile_businessPartyId")
+  healthPaymentExtensions HealthPaymentExtension[] @relation("HealthPaymentExtension_payerBusinessPartyId")
+  pharmacySupplierExtension PharmacySupplierExtension? @relation("PharmacySupplierExtension_businessPartyId")
 }
 
 model EnterpriseBusinessPartyRole {
@@ -79,6 +91,9 @@ model EnterpriseBusinessPartyContact {
   @@index([organizationId, businessPartyId, isPrimary])
   @@index([organizationId, normalizedValue])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterprisePersonBusinessReferences EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_contact")
 }
 
 model EnterpriseBusinessPartyAddress {
@@ -198,6 +213,11 @@ model EnterpriseCatalogItem {
   @@index([organizationId, normalizedName, status])
   @@index([organizationId, trackInventory, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_catalogItemId")
+  healthServiceCatalogExtension HealthServiceCatalogExtension? @relation("HealthServiceCatalogExtension_catalogItemId")
+  pharmacyProductExtension PharmacyProductExtension? @relation("PharmacyProductExtension_catalogItemId")
 }
 
 // Product-specific direct conversion, versioned without overwriting the previous factor.
@@ -247,6 +267,9 @@ model EnterpriseCatalogPrice {
   @@index([organizationId, catalogItemId, priceType, status])
   @@index([organizationId, effectiveFrom, effectiveUntil])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseRetailPriceConditions EnterpriseRetailPriceCondition[] @relation("EnterpriseRetailPriceCondition_catalogPrice")
 }
 
 model EnterpriseSite {
@@ -283,6 +306,9 @@ model EnterpriseSite {
   @@index([organizationId, siteType, status])
   @@index([organizationId, managerUserId, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseRetailDeviceProfiles EnterpriseRetailDeviceProfile[] @relation("EnterpriseRetailDeviceProfile_site")
 }
 
 model EnterpriseWarehouse {

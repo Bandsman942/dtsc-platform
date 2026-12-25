@@ -9,6 +9,15 @@
 - Accueil de la Console : « Messages du site à traiter » dans les décisions en attente, et l’état des e-mails mesuré sur les envois réels du site.
 - Réservé aux administrateurs, comme les prospects de la newsletter. Migration additive, aucune nouvelle route. [Règles et recette](STANDARD_DTSC_CONTENT_CONSOLE.md#messages-du-site-1393).
 
+## 2026-12-25 — v1.66.5 candidate — Base : index, unicités et clés étrangères manquants
+
+- Une migration crée les 67 contraintes d’unicité, 171 index et 69 clés étrangères que le schéma Prisma déclarait mais qu’aucune migration n’avait créés (CRM, ventes, RH, paie, stock, projets, immobilisations). Deux devis, bulletins ou matricules ne peuvent plus porter la même référence dans une entreprise, et une ligne ne peut plus pointer vers un employé, un article ou un entrepôt d’une autre entreprise.
+- La migration est idempotente. Les 5 clés étrangères que les migrations créaient déjà sous un autre comportement restent dans la dette. Les données de production ont été contrôlées le 25 déc. 2026 : aucun doublon, aucune ligne orpheline.
+- `prisma/migration-drift-baseline.sql` perd les 307 écarts corrigés (1 283 → 976 lignes de dette).
+- Le schéma Prisma déclare maintenant ce que la base contient déjà : les tables `McpUserOAuthConnection` et `McpUserOAuthState` (lues en SQL brut par `lib/ai/mcp/oauth-store.ts`), 160 clés étrangères comme relations nommées, 5 index et 2 unicités. Les 5 clés étrangères redéfinies prennent `onUpdate: NoAction`, comme en base. Aucune migration pour cette partie : la base ne change pas.
+- La dette passe de 976 à 797 lignes. Restent les renommages d’index, les valeurs par défaut et les 2 index vectoriels `ivfflat`, que Prisma ne sait pas décrire.
+- `lib/enterprise/identity-links/service.ts` type la mise à jour des liens d’identité avec `EnterpriseIdentityLinkUncheckedUpdateManyInput`, car `userId` et `reviewedByUserId` sont désormais des relations. Pas d’autre changement de code applicatif, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.4 candidate — Correctif : clics et actualisations sans effet depuis Next.js 15.5 (#1402)
 
 - Depuis la version 1.66.1, choisir un filtre pouvait rester sans effet ou ramener en haut de la page, et un écran pouvait garder l’ancienne donnée après un enregistrement. Corrigé partout.

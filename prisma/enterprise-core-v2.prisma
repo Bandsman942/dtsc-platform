@@ -29,6 +29,13 @@ model EnterpriseTask {
   @@index([organizationId, sourceEntityType, sourceEntityId])
   @@index([organizationId, parentTaskId])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseMeetingActions EnterpriseMeetingAction[] @relation("EnterpriseMeetingAction_task")
+  enterpriseTaskBlockers EnterpriseTaskBlocker[] @relation("EnterpriseTaskBlocker_task")
+  enterpriseTaskChecklistItems EnterpriseTaskChecklistItem[] @relation("EnterpriseTaskChecklistItem_task")
+  enterpriseTaskDependencyPredecessors EnterpriseTaskDependency[] @relation("EnterpriseTaskDependency_predecessor")
+  enterpriseTaskDependencySuccessors EnterpriseTaskDependency[] @relation("EnterpriseTaskDependency_successor")
 }
 
 model EnterpriseRequest {
@@ -88,6 +95,10 @@ model EnterpriseApproval {
   @@index([organizationId, workflowStepRunId, status])
   @@index([organizationId, requestedAt])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseApprovalDecisions EnterpriseApprovalDecision[] @relation("EnterpriseApprovalDecision_approval")
+  enterpriseApprovalSubmissionVersions EnterpriseApprovalSubmissionVersion[] @relation("EnterpriseApprovalSubmissionVersion_approval")
 }
 
 model EnterpriseMeeting {
@@ -139,6 +150,11 @@ model EnterpriseMeeting {
   @@index([organizationId, status, startAt])
   @@index([organizationId, sourceEntityType, sourceEntityId])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseMeetingActions EnterpriseMeetingAction[] @relation("EnterpriseMeetingAction_meeting")
+  enterpriseMeetingAgendaItems EnterpriseMeetingAgendaItem[] @relation("EnterpriseMeetingAgendaItem_meeting")
+  enterpriseMeetingMinutesVersions EnterpriseMeetingMinutesVersion[] @relation("EnterpriseMeetingMinutesVersion_meeting")
 }
 
 model EnterpriseMeetingParticipant {
@@ -221,7 +237,7 @@ model EnterpriseMeetingLobbyEntry {
   requestedAt DateTime @default(now())
   decidedAt DateTime?
   decidedByUserId String?
-  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingLobbyEntry_meeting_fkey")
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "EnterpriseMeetingLobbyEntry_meeting_fkey")
   @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingLobbyEntry_scope_key")
   @@index([organizationId, meetingId, status, requestedAt], map: "EnterpriseMeetingLobbyEntry_queue_idx")
 }
@@ -236,7 +252,7 @@ model EnterpriseMeetingPrivateNote {
   revision Int @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, map: "EnterpriseMeetingPrivateNote_meeting_fkey")
+  meeting EnterpriseMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "EnterpriseMeetingPrivateNote_meeting_fkey")
   @@unique([organizationId, meetingId, userId], map: "EnterpriseMeetingPrivateNote_scope_key")
 }
 

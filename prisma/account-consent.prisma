@@ -12,4 +12,7 @@ model AccountConsentRecord {
   @@unique([userId, consentType, documentVersion], map: "AccountConsentRecord_user_type_version_key")
   @@index([userId, acceptedAt], map: "AccountConsentRecord_user_accepted_idx")
   @@index([consentType, documentVersion, acceptedAt], map: "AccountConsentRecord_type_version_accepted_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  user User @relation("AccountConsentRecord_userId", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "AccountConsentRecord_userId_fkey")
 }
