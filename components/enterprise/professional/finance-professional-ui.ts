@@ -51,6 +51,7 @@ const METRIC_LABELS: Record<FinanceLocale, Record<string, string>> = {
 
 const ENUM_LABELS: Record<FinanceLocale, Record<string, string>> = {
   fr: {
+    PAYMENT: "Paiement", TILL: "Vente en caisse", MOBILE_MONEY_COUNTER: "Guichet Mobile Money", RETAIL_POS_SALE: "Vente en caisse", RETAIL_POS_REFUND: "Remboursement en caisse", RETAIL_POS_REVERSAL: "Vente en caisse annulée", BANK_CHARGE: "Frais bancaires",
     WEIGHTED_AVERAGE: "Coût moyen pondéré", FIFO: "Premier entré, premier sorti", CASH: "Caisse", BANK: "Compte bancaire", MOBILE_MONEY: "Portefeuille électronique",
     CLEARING: "Compte de transit", INBOUND: "Encaissement", OUTBOUND: "Décaissement", CUSTOMER_PAYMENT: "Encaissement client", SUPPLIER_PAYMENT: "Paiement fournisseur", SUPPLIER_RETURN_REFUND: "Remboursement reçu du fournisseur",
     CUSTOMER_REFUND: "Remboursement client", SUPPLIER_REFUND: "Remboursement fournisseur", PAYROLL_PAYMENT: "Paiement de paie", EXPENSE_SETTLEMENT: "Règlement d’une dépense comptabilisée", EXPENSE_REIMBURSEMENT: "Remboursement de dépense",
@@ -64,6 +65,7 @@ const ENUM_LABELS: Record<FinanceLocale, Record<string, string>> = {
     BALANCE_SHEET: "Bilan", INCOME_STATEMENT: "Compte de résultat", DEBIT: "Débit", CREDIT_BALANCE: "Crédit"
   },
   en: {
+    PAYMENT: "Payment", TILL: "Till sale", MOBILE_MONEY_COUNTER: "Mobile Money counter", RETAIL_POS_SALE: "Till sale", RETAIL_POS_REFUND: "Till refund", RETAIL_POS_REVERSAL: "Till sale cancelled", BANK_CHARGE: "Bank charges",
     WEIGHTED_AVERAGE: "Weighted average", FIFO: "First in, first out", CASH: "Cash", BANK: "Bank account", MOBILE_MONEY: "Electronic wallet", CLEARING: "Clearing account",
     INBOUND: "Receipt", OUTBOUND: "Disbursement", CUSTOMER_PAYMENT: "Customer receipt", SUPPLIER_PAYMENT: "Supplier payment", SUPPLIER_RETURN_REFUND: "Supplier return refund received", CUSTOMER_REFUND: "Customer refund", SUPPLIER_REFUND: "Supplier refund",
     PAYROLL_PAYMENT: "Payroll payment", EXPENSE_SETTLEMENT: "Posted expense settlement", EXPENSE_REIMBURSEMENT: "Expense reimbursement", TAX_PAYMENT: "Tax payment", REFUND: "Refund", TRANSFER: "Transfer", FUNDING: "Funding", FUNDING_REVERSAL: "Funding reversal", CAPITAL_CONTRIBUTION: "Capital contribution", SHAREHOLDER_ADVANCE: "Shareholder advance", LOAN_DRAW: "Loan proceeds", OTHER: "Other",
@@ -135,6 +137,36 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     INVOICE_MANAGED_BY_SOURCE: "Cette facture vient d’un autre module (caisse, pharmacie, santé ou gaming). Corrigez-la dans ce module.",
     CASH_SESSION_NOT_FOUND: "Cette session de caisse n’existe pas ou n’est plus disponible.",
     CASH_SESSION_ALREADY_ACTIVE: "Une caisse est déjà ouverte ou en cours de clôture sur ce compte pour ce caissier. Utilisez cette caisse ou terminez sa clôture avant d’en ouvrir une autre.",
+    SALES_INVOICE_CANCEL_ACTOR_FORBIDDEN: "Seule la personne qui a créé cette facture peut l’annuler.",
+    SUPPLIER_INVOICE_CANCEL_ACTOR_FORBIDDEN: "Seule la personne qui a créé cette facture peut l’annuler.",
+    CASH_SESSION_NOT_OWNED: "Seul le caissier qui a ouvert cette session peut la clôturer.",
+    CASH_RECOUNT_STORE_CLOSE_PENDING: "La clôture journalière de la boutique attend encore une décision. Attendez-la avant de recompter cette caisse.",
+    BANK_STATEMENT_ACCOUNT_INVALID: "Choisissez un compte bancaire actif, dans la devise du relevé.",
+    FUNDING_TYPE_INVALID: "Choisissez la nature du financement.",
+    RECONCILIATION_ACCOUNT_INVALID: "Ce compte n’est pas disponible pour un rapprochement. Choisissez un compte actif de vos boutiques.",
+    RECONCILIATION_STATEMENT_INVALID: "Ce relevé n’est pas encore complètement importé, ou il est déjà rapproché.",
+    RECONCILIATION_STATEMENT_NOT_READY: "Ce relevé n’est pas encore complètement importé, ou il est déjà rapproché.",
+    RECONCILIATION_DIFFERENCE_UNRESOLVED: "Le solde du relevé et celui de vos comptes ne sont pas encore égaux. Rapprochez ou enregistrez les opérations manquantes, puis soumettez.",
+    RECONCILIATION_AMOUNT_EXCEEDS_BANK_LINE: "Le montant dépasse ce qui reste à rapprocher sur cette ligne du relevé.",
+    RECONCILIATION_AMOUNT_EXCEEDS_TRANSACTION: "Le montant dépasse ce qui reste à rapprocher sur ce mouvement.",
+    RECONCILIATION_AMOUNT_INVALID: "Saisissez un montant supérieur à zéro.",
+    RECONCILIATION_BANK_LINE_INVALID: "Cette ligne du relevé est déjà rapprochée ou hors de la période. Choisissez-en une autre.",
+    RECONCILIATION_TRANSACTION_INVALID: "Ce mouvement est déjà rapproché, ou n’appartient pas au compte ou à la période.",
+    RECONCILIATION_PAYMENT_INVALID: "Ce paiement n’est pas confirmé, ou n’appartient pas au compte ou à la période.",
+    RECONCILIATION_LINKED_PAYMENT_INVALID: "Le paiement de ce mouvement n’est pas confirmé, ou sa date est hors de la période.",
+    RECONCILIATION_JOURNAL_ENTRY_INVALID: "Cette écriture ne correspond pas au mouvement choisi.",
+    RECONCILIATION_MATCH_TARGET_CONFLICT: "Le paiement choisi n’est pas celui de ce mouvement.",
+    RECONCILIATION_MATCH_TARGET_REQUIRED: "Choisissez la ligne du relevé et le mouvement qui lui correspond.",
+    RECONCILIATION_EVIDENCE_REQUIRED: "Choisissez la ligne du relevé et le mouvement qui lui correspond. Pour une caisse, un comptage signé est nécessaire.",
+    RECONCILIATION_DIRECTION_MISMATCH: "Une entrée ne peut correspondre qu’à une entrée, et une sortie à une sortie.",
+    RECONCILIATION_DUPLICATE_MATCH: "Cette ligne ou ce mouvement est déjà réservé par un rapprochement.",
+    RECONCILIATION_STATEMENT_ALREADY_USED: "Un rapprochement existe déjà pour ce relevé.",
+    RECONCILIATION_PERIOD_MISMATCH: "La période doit être exactement celle du relevé.",
+    RECONCILIATION_CASH_SESSIONS_UNRESOLVED: "Clôturez d’abord toutes les sessions de cette caisse et expliquez leurs écarts.",
+    RECONCILIATION_SESSION_NOT_FOUND: "Ce rapprochement est introuvable ou n’appartient pas à vos boutiques.",
+    RECONCILIATION_NOT_FOUND: "Ce rapprochement est introuvable ou n’appartient pas à vos boutiques.",
+    RECONCILIATION_SESSION_NOT_OPEN: "Ce rapprochement n’est plus ouvert aux modifications.",
+    RECONCILIATION_SUBMITTER_MISMATCH: "Seule la personne qui a préparé ce rapprochement peut le soumettre ou l’annuler.",
     CASH_SESSION_CONFLICT: "Cette caisse a changé entre-temps. Actualisez les données avant de réessayer.",
     CASH_REJECTION_REASON_REQUIRED: "Indiquez un motif de refus d’au moins 4 caractères.",
     CASH_COUNT_TOTAL_MISMATCH: "Le total du comptage physique ne correspond pas au montant de clôture saisi.",
@@ -294,6 +326,36 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     INVOICE_MANAGED_BY_SOURCE: "This invoice comes from another module (till, pharmacy, health or gaming). Correct it in that module.",
     CASH_SESSION_NOT_FOUND: "This cash session does not exist or is no longer available.",
     CASH_SESSION_ALREADY_ACTIVE: "A cash session is already open or closing on this account for this cashier. Use that session or finish closing it before opening another one.",
+    SALES_INVOICE_CANCEL_ACTOR_FORBIDDEN: "Only the person who created this invoice can cancel it.",
+    SUPPLIER_INVOICE_CANCEL_ACTOR_FORBIDDEN: "Only the person who created this invoice can cancel it.",
+    CASH_SESSION_NOT_OWNED: "Only the cashier who opened this session can close it.",
+    CASH_RECOUNT_STORE_CLOSE_PENDING: "The daily close of the shop is still waiting for a decision. Wait for it before counting this till again.",
+    BANK_STATEMENT_ACCOUNT_INVALID: "Choose an active bank account in the currency of the statement.",
+    FUNDING_TYPE_INVALID: "Choose the funding type.",
+    RECONCILIATION_ACCOUNT_INVALID: "This account cannot be reconciled. Choose an active account of your shops.",
+    RECONCILIATION_STATEMENT_INVALID: "This statement is not fully imported yet, or it is already reconciled.",
+    RECONCILIATION_STATEMENT_NOT_READY: "This statement is not fully imported yet, or it is already reconciled.",
+    RECONCILIATION_DIFFERENCE_UNRESOLVED: "The statement balance and your book balance are not equal yet. Match or record the missing operations, then submit.",
+    RECONCILIATION_AMOUNT_EXCEEDS_BANK_LINE: "The amount is higher than what is left to match on this statement line.",
+    RECONCILIATION_AMOUNT_EXCEEDS_TRANSACTION: "The amount is higher than what is left to match on this transaction.",
+    RECONCILIATION_AMOUNT_INVALID: "Enter an amount above zero.",
+    RECONCILIATION_BANK_LINE_INVALID: "This statement line is already matched or outside the period. Choose another one.",
+    RECONCILIATION_TRANSACTION_INVALID: "This transaction is already matched, or does not belong to the account or the period.",
+    RECONCILIATION_PAYMENT_INVALID: "This payment is not confirmed, or does not belong to the account or the period.",
+    RECONCILIATION_LINKED_PAYMENT_INVALID: "The payment behind this transaction is not confirmed, or its date is outside the period.",
+    RECONCILIATION_JOURNAL_ENTRY_INVALID: "This journal entry does not match the chosen transaction.",
+    RECONCILIATION_MATCH_TARGET_CONFLICT: "The chosen payment is not the one of this transaction.",
+    RECONCILIATION_MATCH_TARGET_REQUIRED: "Choose the statement line and the transaction that matches it.",
+    RECONCILIATION_EVIDENCE_REQUIRED: "Choose the statement line and the transaction that matches it. For a till, a signed count is required.",
+    RECONCILIATION_DIRECTION_MISMATCH: "An inflow can only match an inflow, and an outflow an outflow.",
+    RECONCILIATION_DUPLICATE_MATCH: "This line or transaction is already held by a reconciliation.",
+    RECONCILIATION_STATEMENT_ALREADY_USED: "A reconciliation already exists for this statement.",
+    RECONCILIATION_PERIOD_MISMATCH: "The period must be exactly the one of the statement.",
+    RECONCILIATION_CASH_SESSIONS_UNRESOLVED: "Close every session of this till and explain their differences first.",
+    RECONCILIATION_SESSION_NOT_FOUND: "This reconciliation cannot be found or does not belong to your shops.",
+    RECONCILIATION_NOT_FOUND: "This reconciliation cannot be found or does not belong to your shops.",
+    RECONCILIATION_SESSION_NOT_OPEN: "This reconciliation can no longer be changed.",
+    RECONCILIATION_SUBMITTER_MISMATCH: "Only the person who prepared this reconciliation can submit or cancel it.",
     CASH_SESSION_CONFLICT: "This cash session changed in the meantime. Refresh the data before trying again.",
     CASH_REJECTION_REASON_REQUIRED: "Enter a rejection reason with at least 4 characters.",
     CASH_COUNT_TOTAL_MISMATCH: "The physical cash count does not match the closing amount entered.",
@@ -440,6 +502,16 @@ export function financeEnumLabel(value: string, locale: FinanceLocale = "fr") {
   const normalized = value.trim();
   if (!normalized) return "";
   return ENUM_LABELS[locale][normalized] || (locale === "fr" ? "Autre catégorie" : "Other category");
+}
+
+/** A movement of the treasury, in words: the counters of the shops write their own detailed types. */
+export function treasuryMovementLabel(type: string, locale: FinanceLocale = "fr") {
+  const known = ENUM_LABELS[locale][type.trim()];
+  if (known) return known;
+  const cancelled = /REVERSAL/.test(type);
+  if (/TELCO_TOPUP/.test(type)) return locale === "en" ? (cancelled ? "Airtime top-up cancelled" : "Airtime top-up") : cancelled ? "Recharge téléphonique annulée" : "Recharge téléphonique";
+  if (/MOBILE_MONEY/.test(type)) return locale === "en" ? (cancelled ? "Mobile Money operation cancelled" : "Mobile Money operation") : cancelled ? "Opération Mobile Money annulée" : "Opération Mobile Money";
+  return locale === "en" ? "Other movement" : "Autre mouvement";
 }
 
 export function financeStatusTone(status?: string): StatusBadgeTone {

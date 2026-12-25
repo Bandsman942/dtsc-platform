@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
 import { createFundingOperation } from "@/lib/enterprise/accounting/funding-service";
+import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { fundingOperationCreateSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { prisma } from "@/lib/prisma";
 
@@ -20,22 +21,29 @@ export async function GET(req: Request, { params }: Params) {
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
   const fundingType = url.searchParams.get("fundingType")?.trim() || undefined;
-  const where: Prisma.EnterpriseFundingOperationWhereInput = {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const toDecide = auth.access.capabilities.canApprove ? await financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseFundingOperation") : [];
+  const views: Record<string, Prisma.EnterpriseFundingOperationWhereInput> = { TO_DECIDE: { status: "DRAFT", id: { in: toDecide } } };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseFundingOperationWhereInput = {
     organizationId,
     ...(dates.from || dates.to ? { operationDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status ? { status } : {}),
     ...(fundingType ? { fundingType } : {}),
     ...(search ? {
       OR: [
         { number: { contains: search, mode: "insensitive" } },
         { reference: { contains: search, mode: "insensitive" } },
         { description: { contains: search, mode: "insensitive" } },
+        { financialAccount: { code: { contains: search, mode: "insensitive" } } },
+        { financialAccount: { name: { contains: search, mode: "insensitive" } } },
       ],
     } : {}),
   };
+  const where: Prisma.EnterpriseFundingOperationWhereInput = { AND: [searched, scope ? views[scope] : status ? { status } : {}] };
 
-  const [rawItems, total] = await Promise.all([
+  const [rawItems, total, statuses, toDecideCount] = await Promise.all([
     prisma.enterpriseFundingOperation.findMany({
       where,
       orderBy: [{ operationDate: "desc" }, { createdAt: "desc" }],
@@ -48,7 +56,10 @@ export async function GET(req: Request, { params }: Params) {
       },
     }),
     prisma.enterpriseFundingOperation.count({ where }),
+    prisma.enterpriseFundingOperation.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseFundingOperation.count({ where: { AND: [searched, views.TO_DECIDE] } }),
   ]);
+  const facts = await financeDecisionFacts(organizationId, ["EnterpriseFundingOperation"], rawItems);
 
   const ids = rawItems.map((item) => item.id);
   const approvals = ids.length
@@ -76,6 +87,8 @@ export async function GET(req: Request, { params }: Params) {
     const assigned = approval?.status === "PENDING" && approval.approverUserId === auth.session.userId;
     return {
       ...item,
+      pendingApproverName: approval?.status === "PENDING" ? names.get(approval.approverUserId) || null : null,
+      refusal: facts.refusal(item.id),
       approval: approval ? {
         id: approval.id,
         approverUserId: approval.approverUserId,
@@ -94,7 +107,7 @@ export async function GET(req: Request, { params }: Params) {
   });
 
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "funding-operations", recordId: recordId || null } });
-  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) } });
+  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) }, statusTotals: financeViewTotals(statuses, { TO_DECIDE: toDecideCount }) });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -5,6 +5,7 @@ import { authorizeFinanceRequest, financeListParams } from "@/lib/enterprise/acc
 import { readTreasuryBalanceAt } from "@/lib/enterprise/accounting/treasury-balance-at";
 import { directionalAmountTotals, directionalPageTotals } from "@/lib/enterprise/common/analytics";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
+import { treasuryMovementFilter } from "@/lib/enterprise/accounting/treasury-movement-types";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -32,16 +33,17 @@ export async function GET(req: Request, { params }: Params) {
   const to = validDate(closingDate);
   if (to) to.setHours(23, 59, 59, 999);
 
-  const where: Prisma.EnterpriseTreasuryTransactionWhereInput = {
+  /** Every filter of the person except the direction: the count of a direction is the length of its list. */
+  const searched: Prisma.EnterpriseTreasuryTransactionWhereInput = {
     organizationId,
     ...(status ? { status } : {}),
     ...(accountId ? { financialAccountId: accountId } : {}),
-    ...(transactionType ? { transactionType } : {}),
-    ...(direction ? { direction } : {}),
+    ...treasuryMovementFilter(transactionType),
     ...(currencyCode ? { currencyCode } : {}),
     ...((from || to) ? { transactionDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
-    ...(search ? { reference: { contains: search, mode: "insensitive" } } : {}),
+    ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { payment: { number: { contains: search, mode: "insensitive" } } }] } : {}),
   };
+  const where: Prisma.EnterpriseTreasuryTransactionWhereInput = { ...searched, ...(direction ? { direction } : {}) };
 
   const result = await prisma.$transaction(async (tx) => {
     const aggregateByDirection = (scope: Prisma.EnterpriseTreasuryTransactionWhereInput) => tx.enterpriseTreasuryTransaction.groupBy({
@@ -50,7 +52,7 @@ export async function GET(req: Request, { params }: Params) {
       _sum: { amount: true },
     });
     const general = aggregateByDirection({ organizationId });
-    const [rawItems, total, filteredGroups, generalGroups, balanceAt] = await Promise.all([
+    const [rawItems, total, filteredGroups, generalGroups, balanceAt, directions] = await Promise.all([
       tx.enterpriseTreasuryTransaction.findMany({
         where,
         orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }, { id: "desc" }],
@@ -68,6 +70,7 @@ export async function GET(req: Request, { params }: Params) {
       accountId && isValidEnterpriseActivityCivilDate(closingDate)
         ? readTreasuryBalanceAt(tx, organizationId, accountId, closingDate, new Date(startedAt))
         : null,
+      tx.enterpriseTreasuryTransaction.groupBy({ by: ["direction"], where: searched, _count: { _all: true } }),
     ]);
     const transferIds = [...new Set(rawItems.map((item) => item.transferId).filter((id): id is string => Boolean(id)))];
     const transfers = transferIds.length ? await tx.enterpriseAccountTransfer.findMany({
@@ -82,6 +85,7 @@ export async function GET(req: Request, { params }: Params) {
     return {
       items,
       pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
+      statusTotals: Object.fromEntries(directions.map((group) => [group.direction, group._count._all])),
       ...(balanceAt ? { metrics: { treasuryBalanceAt: balanceAt } } : {}),
       filteredTotals: directionalAmountTotals(filteredGroups.map((group) => ({ ...group, amount: group._sum.amount }))),
       generalTotals: directionalAmountTotals(generalGroups.map((group) => ({ ...group, amount: group._sum.amount }))),

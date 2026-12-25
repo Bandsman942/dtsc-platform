@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, ChevronDown, Coins, Eye, FileMinus2, FileText, Pencil, Plus, Printer, Send, ShieldCheck, ShoppingCart, Trash2, XCircle } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, Coins, Eye, FileMinus2, FileText, Pencil, Plus, Printer, Send, ShieldCheck, ShoppingCart, Trash2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
@@ -65,6 +65,7 @@ type RecordCapabilities = {
   canApprove?: boolean;
   canReject?: boolean;
   canPost?: boolean;
+  canCancel?: boolean;
   canCreateCredit?: boolean;
 };
 import type { PurchaseReceiptMatchDetails } from "@/lib/enterprise/accounting/purchase-receipt-match";
@@ -166,12 +167,16 @@ function actionLabel(action: string, locale: FinanceLocale) {
   if (action === "REQUEST_CORRECTION") return invoiceT(locale, "actionRequestCorrection");
   if (action === "ISSUE") return invoiceT(locale, "actionIssueAndPost");
   if (action === "POST") return invoiceT(locale, "post");
+  if (action === "CANCEL") return invoiceT(locale, "cancelInvoice");
   if (action === "REVIEW") return locale === "en" ? "Review" : "Revoir";
   return action;
 }
 
 function invoiceTransitionActions(status: string | undefined, locale: FinanceLocale, isReceivables: boolean) {
-  if (status === "DRAFT" || status === "REJECTED") return [{ action: "SUBMIT", label: actionLabel("SUBMIT", locale), icon: Send }];
+  if (status === "DRAFT" || status === "REJECTED") return [
+    { action: "SUBMIT", label: actionLabel("SUBMIT", locale), icon: Send },
+    { action: "CANCEL", label: actionLabel("CANCEL", locale), icon: Ban, destructive: true },
+  ];
   if (isReceivables && status === "PENDING_APPROVAL") return [
     { action: "APPROVE", label: actionLabel("APPROVE", locale), icon: CheckCircle2 },
     { action: "REQUEST_CORRECTION", label: actionLabel("REQUEST_CORRECTION", locale), icon: Send },
@@ -219,6 +224,7 @@ function capabilityAllowsAction(record: InvoiceRecord, action: string) {
   if (action === "APPROVE") return Boolean(caps.canApprove);
   if (action === "REJECT") return Boolean(caps.canReject);
   if (action === "REQUEST_CORRECTION") return Boolean(caps.canReject);
+  if (action === "CANCEL") return Boolean(caps.canCancel);
   if (action === "POST" || action === "ISSUE") return Boolean(caps.canPost);
   return false;
 }
@@ -477,7 +483,7 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     setBusy(true); setErrorMessage("");
     try {
       await financeMutation(path, payload);
-      setActionTarget(null); closeRecord(); setRefreshKey((value) => value + 1); setMessage(t("invoiceWorkflowUpdated"));
+      setActionTarget(null); closeRecord(); setRefreshKey((value) => value + 1); setMessage(t(action === "CANCEL" ? "invoiceCancelled" : "invoiceWorkflowUpdated"));
     } catch (error) {
       setErrorMessage(safeFinanceError(error, t("transitionFailed"), locale));
     } finally { setBusy(false); }
@@ -583,9 +589,10 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
       ...(kind !== "invoice" && invoiceId ? [{ id: "invoice", label: t("openLinkedInvoice"), icon: FileText, onSelect: () => void openLinkedInvoice(invoiceId) }] : []),
       ...(isReceivables && kind !== "credit" && invoiceId ? [{ id: "print", label: t("printInvoicePreview"), icon: Printer, onSelect: () => printCustomerInvoice(invoiceId) }] : []),
       ...(!isReceivables && kind === "invoice" && detail.purchaseId ? [{ id: "purchase", label: t("openPurchase"), icon: ShoppingCart, onSelect: () => { window.location.href = `/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(String(detail.purchaseId))}`; } }] : []),
-      ...steps.map((action) => ({ id: action.action, label: action.label, icon: action.icon, destructive: "destructive" in action ? action.destructive : undefined, onSelect: () => setActionTarget({ record: detail, action: action.action, kind: kind === "credit" ? "credit" as const : "invoice" as const }) })),
+      ...steps.filter((action) => action.action !== "CANCEL").map((action) => ({ id: action.action, label: action.label, icon: action.icon, destructive: "destructive" in action ? action.destructive : undefined, onSelect: () => setActionTarget({ record: detail, action: action.action, kind: kind === "credit" ? "credit" as const : "invoice" as const }) })),
       ...(kind === "invoice" && detail.capabilities?.canEdit ? [{ id: "edit", label: t("edit"), icon: Pencil, onSelect: () => void startEdit(detail) }] : []),
       ...(kind === "invoice" && detail.capabilities?.canCreateCredit ? [{ id: "credit", label: t("createCreditNote"), icon: FileMinus2, onSelect: () => setCreditTarget(detail) }] : []),
+      ...steps.filter((action) => action.action === "CANCEL").map((action) => ({ id: action.action, label: action.label, icon: action.icon, destructive: true, separatorBefore: true, onSelect: () => { setErrorMessage(""); setActionTarget({ record: detail, action: action.action, kind: "invoice" as const }); } })),
     ];
   };
   /** A refused invoice is corrected before it is sent again. */
@@ -850,11 +857,11 @@ export function EnterpriseFinanceInvoicesWorkspace(props: Props) {
     </Dialog>
 
     <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? `${actionLabel(actionTarget.action, locale)} · ${String(actionTarget.record.number || actionTarget.record.reference || "")}` : ""} description={actionTarget?.record.partyName || undefined} className="max-w-xl"
-      footer={actionTarget ? <><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-decision" variant={["REJECT"].includes(actionTarget.action) ? "destructive" : "default"} disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (["POST", "ISSUE"].includes(actionTarget.action) && !canManage)}>{busy ? t("processing") : actionLabel(actionTarget.action, locale)}</Button></> : undefined}>
+      footer={actionTarget ? <><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-invoice-decision" variant={["REJECT", "CANCEL"].includes(actionTarget.action) ? "destructive" : "default"} disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (["POST", "ISSUE"].includes(actionTarget.action) && !canManage)}>{busy ? t("processing") : actionLabel(actionTarget.action, locale)}</Button></> : undefined}>
       {actionTarget ? <form id="finance-invoice-decision" onSubmit={transition} className="grid min-w-0 gap-4">
         {dialogError}
         <p className="text-body font-semibold tabular-nums text-dtsc-ink">{money(actionTarget.record.grandTotal, actionTarget.record)}</p>
-        <p className="text-meta text-dtsc-muted">{t("sodAndPeriodChecked")}</p>
+        <p className="text-meta text-dtsc-muted">{t(actionTarget.action !== "CANCEL" ? "sodAndPeriodChecked" : isReceivables ? "cancelInvoiceHelp" : "cancelSupplierInvoiceHelp")}</p>
         {actionTarget.action === "SUBMIT" && actionTarget.kind === "invoice" && isReceivables && canSubmit ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_RECEIVABLES" locale={rawLocale} label={t("approverField")} /> : null}
         {actionTarget.action === "SUBMIT" && actionTarget.kind === "invoice" && !isReceivables && canSubmit ? <><EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" locale={rawLocale} name="reviewerUserId" label={locale === "en" ? "Reviewer" : "Responsable de revue"} /><EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_PAYABLES" locale={rawLocale} name="approverUserId" label={locale === "en" ? "Final approver" : "Approbateur final"} /></> : null}
         {actionTarget.action === "SUBMIT" && actionTarget.kind === "credit" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={moduleCode} locale={rawLocale} label={t("approverField")} /> : null}

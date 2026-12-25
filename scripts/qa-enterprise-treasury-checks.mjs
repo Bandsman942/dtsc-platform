@@ -140,7 +140,8 @@ requireTokens("app/api/enterprise/[organizationId]/treasury-history/route.ts", [
 requireTokens("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", [
   "ProfessionalTabs",
   "history",
-  "ContextActions",
+  "<FinanceRegister<Account>",
+  "actionsFor={accountActions}",
   "accountNameHelp",
   "ledgerAccountHelp",
   "sourceAccountHelp",
@@ -149,8 +150,11 @@ requireTokens("components/enterprise/professional/enterprise-finance-treasury-wo
   "treasury-history",
   "useOperationalFinanceCollection",
   "fetchOperationalFinanceRecord",
-  'const endpoint = tab === "accounts" ? "financial-accounts" : tab === "funding" ? "funding-operations" : tab === "transfers" ? "account-transfers" : "treasury-history"',
+  'accounts: "financial-accounts", funding: "funding-operations", transfers: "account-transfers", history: "treasury-history"',
+  "const endpoint = `/api/enterprise/${organizationId}/${ENDPOINTS[tab]}`",
 ]);
+// #1389: each line of the shared list carries its actions.
+requireTokens("components/enterprise/professional/finance-register.tsx", ["<ContextActions", "actions={actionsFor(record)}"]);
 requireTokens("components/enterprise/professional/use-operational-finance-collection.ts", [
   "AbortController",
   "signal: controller.signal",
@@ -169,7 +173,7 @@ forbidTokens("components/enterprise/professional/enterprise-finance-treasury-wor
 
 const treasuryWorkspaceSource = fs.readFileSync("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", "utf8");
 const operationalCollectionSource = fs.readFileSync("components/enterprise/professional/use-operational-finance-collection.ts", "utf8");
-if (!treasuryWorkspaceSource.includes('setTab(next as "accounts" | "funding" | "transfers" | "history")')) {
+if (!treasuryWorkspaceSource.includes('type TreasuryTab = "accounts" | "funding" | "transfers" | "history";') || !treasuryWorkspaceSource.includes("onChange={(next) => openTab(next as TreasuryTab)}")) {
   throw new Error("Treasury tab transition must keep the canonical tab state contract, including funding.");
 }
 if (!operationalCollectionSource.includes("return () => controller.abort()") || !operationalCollectionSource.includes("signal: controller.signal")) {

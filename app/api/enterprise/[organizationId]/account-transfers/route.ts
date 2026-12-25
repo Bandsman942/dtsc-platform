@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
+import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { createTreasuryTransfer } from "@/lib/enterprise/accounting/treasury-transfer-service";
 import { accountTransferSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { prisma } from "@/lib/prisma";
@@ -19,14 +20,23 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
-  const where: Prisma.EnterpriseAccountTransferWhereInput = {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const [toDecide, accountsNamed] = await Promise.all([
+    auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseAccountTransfer") : [],
+    search ? prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] }, take: 200, select: { id: true } }) : [],
+  ]);
+  const named = accountsNamed.map((account) => account.id);
+  const views: Record<string, Prisma.EnterpriseAccountTransferWhereInput> = { TO_DECIDE: { status: "DRAFT", id: { in: toDecide } } };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseAccountTransferWhereInput = {
     organizationId,
     ...(dates.from || dates.to ? { transferDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status ? { status } : {}),
-    ...(search ? { number: { contains: search, mode: "insensitive" } } : {}),
+    ...(search ? { OR: [{ number: { contains: search, mode: "insensitive" } }, { sourceFinancialAccountId: { in: named } }, { targetFinancialAccountId: { in: named } }] } : {}),
   };
-  const [rawItems, total] = await Promise.all([
+  const where: Prisma.EnterpriseAccountTransferWhereInput = { AND: [searched, scope ? views[scope] : status ? { status } : {}] };
+  const [rawItems, total, statuses, toDecideCount] = await Promise.all([
     prisma.enterpriseAccountTransfer.findMany({
       where,
       orderBy: [{ transferDate: "desc" }, { createdAt: "desc" }],
@@ -34,7 +44,10 @@ export async function GET(req: Request, { params }: Params) {
       take: recordId ? 1 : pageSize,
     }),
     prisma.enterpriseAccountTransfer.count({ where }),
+    prisma.enterpriseAccountTransfer.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseAccountTransfer.count({ where: { AND: [searched, views.TO_DECIDE] } }),
   ]);
+  const facts = await financeDecisionFacts(organizationId, ["EnterpriseAccountTransfer"], rawItems);
   const accountIds = [...new Set(rawItems.flatMap((item) => [item.sourceFinancialAccountId, item.targetFinancialAccountId]))];
   const transferIds = rawItems.map((item) => item.id);
   const [accounts, approvals] = await Promise.all([
@@ -64,6 +77,8 @@ export async function GET(req: Request, { params }: Params) {
       ...item,
       sourceFinancialAccount: accountById.get(item.sourceFinancialAccountId) || null,
       targetFinancialAccount: accountById.get(item.targetFinancialAccountId) || null,
+      pendingApproverName: approval?.status === "PENDING" ? approverNameById.get(approval.approverUserId) || null : null,
+      refusal: facts.refusal(item.id),
       approval: approval ? {
         id: approval.id,
         approverUserId: approval.approverUserId,
@@ -81,7 +96,7 @@ export async function GET(req: Request, { params }: Params) {
   });
 
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "account-transfers", recordId: recordId || null } });
-  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) } });
+  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) }, statusTotals: financeViewTotals(statuses, { TO_DECIDE: toDecideCount }) });
 }
 
 export async function POST(req: Request, { params }: Params) {

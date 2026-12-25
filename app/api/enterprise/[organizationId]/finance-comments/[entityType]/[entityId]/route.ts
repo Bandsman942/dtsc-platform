@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
+import { visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
 import { prisma } from "@/lib/prisma";
 
 const ENTITY_MODULE = {
@@ -28,7 +29,7 @@ function isFinanceEntityType(value: string): value is FinanceEntityType {
   return Object.prototype.hasOwnProperty.call(ENTITY_MODULE, value);
 }
 
-async function financeEntityExists(organizationId: string, entityType: FinanceEntityType, entityId: string) {
+async function financeEntityExists(organizationId: string, entityType: FinanceEntityType, entityId: string, userId: string) {
   switch (entityType) {
     case "EnterpriseSalesInvoice":
       return Boolean(await prisma.enterpriseSalesInvoice.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
@@ -51,7 +52,7 @@ async function financeEntityExists(organizationId: string, entityType: FinanceEn
     case "EnterpriseBankStatement":
       return Boolean(await prisma.enterpriseBankStatement.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
     case "EnterpriseReconciliationSession":
-      return Boolean(await prisma.enterpriseReconciliationSession.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
+      return Boolean(await prisma.enterpriseReconciliationSession.findFirst({ where: { AND: [await visibleReconciliations(organizationId, userId), { id: entityId }] }, select: { id: true } }));
   }
 }
 
@@ -62,7 +63,7 @@ async function resolveContext(req: Request, raw: { organizationId: string; entit
   const moduleCode = ENTITY_MODULE[raw.entityType];
   const auth = await authorizeFinanceRequest(req, raw.organizationId, moduleCode, mutation ? "update" : "view", mutation ? { mutation: true, limit: 120 } : undefined);
   if (!auth.ok) return auth;
-  if (!(await financeEntityExists(raw.organizationId, raw.entityType, raw.entityId))) {
+  if (!(await financeEntityExists(raw.organizationId, raw.entityType, raw.entityId, auth.session.userId))) {
     return { ok: false as const, response: NextResponse.json({ error: "FINANCE_COMMENT_ENTITY_NOT_FOUND", message: "L’objet financier demandé est introuvable." }, { status: 404 }) };
   }
   return { ok: true as const, auth, entityType: raw.entityType, moduleCode };

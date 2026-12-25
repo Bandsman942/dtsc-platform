@@ -159,9 +159,10 @@ test.describe.serial("Hotfix #659 cash validation, canonical guides and business
     expect(cashSession?.id).toBeTruthy();
 
     await page.goto(`/enterprise-modules/FINANCE_CASH?cashSessionId=${cashSession.id}`);
-    await expect(page.getByText(String(cashSession.number), { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Clôturer la caisse" }).click();
-    await expect(page.getByText("Assistant de clôture de caisse", { exact: true })).toBeVisible();
+    // #1389: the record names its till, then its number; the count opens in its place.
+    await expect(page.getByRole("dialog").getByText(String(cashSession.number))).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Clôturer la caisse" }).click();
+    await expect(page.getByRole("dialog", { name: /^Assistant de clôture de caisse/ })).toBeVisible();
 
     for (const width of [320, 360, 375, 390, 414, 768, 1024]) {
       await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
@@ -243,16 +244,25 @@ test.describe.serial("Hotfix #659 cash validation, canonical guides and business
       expect(firstPage.metrics.open).toBe(102);
       expect(firstPage.metrics.page.open).toBe(25);
       expect(firstPage.filteredTotals).toContainEqual({ currencyCode: "USD", metric: "inbound", amount: "10199999999999999.999898", status: "" });
-      const amounts = page.locator("[data-commercial-amount-scopes]");
-      await expect(amounts).toContainText(/10\D199\D999\D999\D999\D999[,.]999898/);
-      await page.locator("[data-workspace-section-header]").filter({ hasText: "Toutes les sessions" }).click();
-      await expect(page.getByText("102 élément(s) · Page 1/5")).toBeVisible();
-      await expect(page.getByRole("button", { name: new RegExp(sessionIds[101]) })).toBeVisible();
+      // #1389: the list comes first; the amounts and the exports wait in the menu of the list. All of them bear on every page.
+      const tools = page.locator("[data-list-tools]");
+      const more = async (entry) => { await tools.getByRole("button", { name: "Exporter et autres actions" }).click(); await page.getByRole("menuitem", { name: entry }).click(); };
+      const readAmounts = async () => {
+        await more("Montants par statut");
+        const amounts = page.locator("[data-finance-amounts]");
+        await expect(amounts).toContainText(/10\D199\D999\D999\D999\D999[,.]999898/);
+        await page.keyboard.press("Escape");
+        await expect(amounts).toHaveCount(0);
+      };
+      await expect(tools.getByRole("button", { name: /^Ouvertes · 102$/ })).toBeVisible();
+      await readAmounts();
+      await expect(page.getByText("Page 1 sur 5")).toBeVisible();
+      await expect(page.getByRole("button", { name: `Ouvrir ${sessionIds[101]}` })).toBeVisible();
       await page.getByRole("button", { name: "Suivant" }).click();
-      await expect(page.getByText("102 élément(s) · Page 2/5")).toBeVisible();
-      await expect(page.getByRole("button", { name: new RegExp(sessionIds[76]) })).toBeVisible();
-      await page.locator("[data-workspace-section-back]").click();
-      await expect(amounts).toContainText(/10\D199\D999\D999\D999\D999[,.]999898/);
+      await expect(page.getByText("Page 2 sur 5")).toBeVisible();
+      await expect(page.getByRole("button", { name: `Ouvrir ${sessionIds[76]}` })).toBeVisible();
+      await readAmounts();
+      await more("Exporter…");
       async function downloadRegister(format) {
         const download = page.waitForEvent("download");
         await page.getByRole("button", { name: format, exact: true }).click();

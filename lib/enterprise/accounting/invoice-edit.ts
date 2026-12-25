@@ -32,6 +32,14 @@ export async function salesInvoicesManagedElsewhere(db: Prisma.TransactionClient
   return new Set(links.flat().map((link) => link.salesInvoiceId).filter((id): id is string => Boolean(id)));
 }
 
+/** Finance cancels what Finance wrote, and only its author does: a till sale or a care act is cancelled in its own module. */
+export async function assertSalesInvoiceCancellable(organizationId: string, invoiceId: string, actorUserId: string) {
+  const invoice = await prisma.enterpriseSalesInvoice.findFirst({ where: { id: invoiceId, organizationId }, select: { createdByUserId: true } });
+  if (!invoice) throw new EnterpriseAccountingError("SALES_INVOICE_NOT_FOUND", 404);
+  if (invoice.createdByUserId !== actorUserId) throw new EnterpriseAccountingError("SALES_INVOICE_CANCEL_ACTOR_FORBIDDEN", 403);
+  if ((await salesInvoicesManagedElsewhere(prisma, organizationId, [invoiceId])).size) throw new EnterpriseAccountingError("INVOICE_MANAGED_BY_SOURCE", 409);
+}
+
 type Reference = { id: string; label: string; businessPartyId?: string | null };
 type StoredLine = {
   id: string; catalogItemId: string | null; description: string; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountAmount?: Prisma.Decimal;

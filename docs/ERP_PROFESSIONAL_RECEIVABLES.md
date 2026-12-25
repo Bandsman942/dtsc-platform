@@ -36,4 +36,5 @@ Le propriétaire a confirmé le 2 août 2026 la réussite de la campagne E2E aut
 - La fiche montre les lignes, le sous-total, les remises, les taxes, le total, ce qui reste et le motif du dernier refus tant que la facture est chez son auteur.
 - Une facture refusée peut être soumise de nouveau par la personne qui l’a créée. Depuis #1384, un brouillon ou une facture refusée se modifie : `PATCH /sales-invoices` avec `invoiceId` et `revision`, par son auteur. Le numéro reste, la facture redevient un brouillon.
 - `INVOICE_MANAGED_BY_SOURCE` : une facture créée par une caisse, une pharmacie, un dossier de santé, une session de jeu ou un tournoi se corrige dans ce module.
+- Depuis #1389, l’auteur annule un brouillon ou une facture refusée, avec un motif (`capabilities.canCancel`, action `CANCEL`). Refus : `SALES_INVOICE_CANCEL_ACTOR_FORBIDDEN` 403, `INVOICE_MANAGED_BY_SOURCE` 409.
 - Le total avant taxes pendant la saisie est une estimation, jamais envoyée. Les taxes sont calculées par le serveur.

@@ -102,8 +102,9 @@ export async function GET(req: Request, { params }: Params) {
     financeDecisionFacts(organizationId, ["EnterpriseSalesInvoice"], items),
   ]);
   const capabilities = auth.access.capabilities;
-  const ownEditable = capabilities.canCreate ? items.filter((item) => INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId).map((item) => item.id) : [];
-  const managedElsewhere = await salesInvoicesManagedElsewhere(prisma, organizationId, ownEditable);
+  const ownOpen = items.filter((item) => INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId).map((item) => item.id);
+  const managedElsewhere = await salesInvoicesManagedElsewhere(prisma, organizationId, ownOpen);
+  const isOwnDraft = (id: string) => ownOpen.includes(id) && !managedElsewhere.has(id);
   const resultItems = items.map(({ retailCheckout, ...item }) => ({
     ...item,
     partyName: names.get(item.businessPartyId) || null,
@@ -112,7 +113,8 @@ export async function GET(req: Request, { params }: Params) {
     pendingApproverName: item.status === "PENDING_APPROVAL" ? approvers.get(item.id) || null : null,
     capabilities: {
       canSubmit: capabilities.canSubmit && ["DRAFT", "REJECTED"].includes(item.status) && item.createdByUserId === auth.session.userId,
-      canEdit: ownEditable.includes(item.id) && !managedElsewhere.has(item.id),
+      canEdit: capabilities.canCreate && isOwnDraft(item.id),
+      canCancel: capabilities.canSubmit && isOwnDraft(item.id),
       canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canReject: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
       canPost: capabilities.canManage && item.status === "APPROVED",

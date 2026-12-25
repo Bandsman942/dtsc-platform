@@ -1,3 +1,21 @@
+## 2026-12-25 — v1.65.0 candidate — Trésorerie, Caisse, Banque et Rapprochements au nouveau design, factures annulables (#1389)
+
+- Une facture client ou fournisseur en brouillon ou refusée s’annule, avec un motif, par la personne qui l’a créée. Son numéro est conservé. La dépense qu’elle retenait redevient libre.
+- Une facture créée par une caisse, une pharmacie ou un dossier de santé s’annule dans ce module. Avant, l’API laissait toute personne autorisée à soumettre annuler la facture client d’un collègue.
+- Rapprochements : une personne limitée à certaines boutiques ne voit que les comptes de ses boutiques, les rapprochements qu’elle a préparés et ceux dont la décision lui est confiée. La règle vaut pour la liste, la fiche, les lignes, les commentaires et la Vue d’ensemble.
+- Correction : une clôture de caisse refusée n’avait plus aucune suite, et le compte ne pouvait plus jamais être rapproché. Le caissier la recompte.
+- Trésorerie, Caisse, Banque et Rapprochements : la liste s’affiche à l’ouverture, avec des vues dont chaque nombre est celui de sa liste, et une seule étape suivante par fiche.
+- Banque : la fiche montre les lignes du relevé et mène à son rapprochement, déjà rempli. La période vient du relevé.
+- Rapprochements : les correspondances exactes d’abord, puis chaque ligne à rapprocher avec son montant proposé.
+- Correction : un relevé CSV écrit en français était mal lu, à cause des virgules décimales, des dates jour/mois/année et des en-têtes accentués.
+- Correction : un relevé Mobile Money ne pouvait pas être importé depuis l’écran, alors que la plateforme l’acceptait.
+- Correction : dans l’historique de trésorerie, trois filtres sur six ne trouvaient jamais rien, et les ventes en caisse s’appelaient « Autre catégorie ».
+- Correction : refuser un transfert affichait un message d’échec ; soumettre, approuver ou refuser un rapprochement affichait trois fois « terminé ».
+- Correction : le lien d’une décision de rapprochement n’ouvrait pas la fiche.
+- Correction : les erreurs de rapprochement disent ce qui manque, au lieu de « a changé entre-temps ».
+- La référence d’un compte bancaire est masquée partout, y compris dans la fiche d’un relevé.
+- Les règles comptables ne changent pas. Aucune migration.
+
 ## 2026-12-25 — v1.64.0 candidate — Refonte du site public, lot 4 : réalisations, secteurs, équipe (#1387)
 
 - Réalisations : les travaux de DTSC et les projets de clients, avec le problème, le travail fait et le résultat, puis les projets que l’on peut nous confier, présentés comme des propositions.

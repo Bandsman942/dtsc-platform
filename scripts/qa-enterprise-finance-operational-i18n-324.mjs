@@ -56,7 +56,8 @@ check(
   "Factures projette les actions selon la locale et le workflow clients/fournisseurs",
 );
 // #1377: the steps are the entries of a record's menu and its main action; each one shows this label.
-check(/steps\.map\(\(action\) => \(\{ id: action\.action, label: action\.label,/.test(invoice), "Factures rend un libellé client et non le code API");
+// #1389: cancelling stands apart, at the end of the menu, with its label too.
+check((invoice.match(/steps\.filter\([^;]*?\)\.map\(\(action\) => \(\{ id: action\.action, label: action\.label,/g) || []).length === 2, "Factures rend un libellé client et non le code API");
 check(
   invoice.includes('actionLabel(actionTarget.action, locale)'),
   "Le titre du dialogue facture localise l’action depuis le code canonique",

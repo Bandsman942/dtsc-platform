@@ -19,7 +19,7 @@ const registry=execute("lib/user-guides/enterprise-guide-registry.ts",{
 for(const code of ["FINANCE_CASH","FINANCE_BANK","FINANCE_TREASURY","FINANCE_RECONCILIATION"]){
   const fr=registry.getCanonicalEnterpriseUserGuide(code,"fr"),en=registry.getCanonicalEnterpriseUserGuide(code,"en");
   assert.equal(fr.code,code);assert.equal(en.code,code);
-  assert.equal(en.updatedAt,"2026-11-25");assert.equal(fr.updatedAt,en.updatedAt);
+  assert.equal(en.updatedAt,"2026-12-25");assert.equal(fr.updatedAt,en.updatedAt);
   assert.notEqual(fr.title,en.title);assert.notEqual(fr.summary,en.summary);
   assert.equal(en.steps.length,5);
   assert.ok(en.steps.every(step=>step.actions.length>0));

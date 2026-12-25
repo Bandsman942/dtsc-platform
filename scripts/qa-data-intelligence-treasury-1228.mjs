@@ -21,15 +21,24 @@ const rows = [
   { ...localRows[0], id: "other-tenant", organizationId: "different-tenant" },
   { ...localRows[0], id: "transfer", currencyCode: "USD", direction: "OUTBOUND", transactionType: "TRANSFER", transferId: "transfer", amount: new Prisma.Decimal("10") },
   { ...localRows[0], id: "reversed", status: "REVERSED", amount: new Prisma.Decimal("0.000001") },
+  // #1389: what the till, the Mobile Money counter and a payment write.
+  { ...localRows[0], id: "till", currencyCode: "EUR", transactionType: "RETAIL_POS_SALE", amount: new Prisma.Decimal("3") },
+  { ...localRows[0], id: "counter", currencyCode: "EUR", direction: "OUTBOUND", transactionType: "MOBILE_MONEY_DEPOSIT_CASH", amount: new Prisma.Decimal("4") },
+  { ...localRows[0], id: "airtime", currencyCode: "EUR", transactionType: "TELCO_TOPUP_TENDER", amount: new Prisma.Decimal("5") },
+  { ...localRows[0], id: "paid", currencyCode: "EUR", reference: "bank slip", transactionType: "CUSTOMER_PAYMENT", paymentId: "payment", payment: { number: "PAY-27" }, amount: new Prisma.Decimal("6") },
   { ...localRows[0], id: "zero", amount: new Prisma.Decimal(0), currencyCode: "USD" },
 ];
-function matching(where) {
-  return rows.filter((row) => Object.entries(where).every(([key, condition]) => {
+const holds = (row, where) => Object.entries(where).every(([key, condition]) => {
+    if (key === "OR") return condition.some((entry) => holds(row, entry));
+    if (key === "AND") return condition.every((entry) => holds(row, entry));
+    if (key === "payment") return holds({ reference: row.payment?.number || "" }, { reference: condition.number });
+    if (key === "transactionType" && typeof condition === "object") return condition.startsWith ? row.transactionType.startsWith(condition.startsWith) : row.transactionType.includes(condition.contains);
+    if (key === "paymentId" && condition.not === null) return Boolean(row.paymentId);
     if (key === "reference") return row.reference.toLowerCase().includes(condition.contains.toLowerCase());
     if (key === "transactionDate") return (!condition.gte || row.transactionDate >= condition.gte) && (!condition.lte || row.transactionDate <= condition.lte);
     return row[key] === condition;
-  }));
-}
+});
+const matching = (where) => rows.filter((row) => holds(row, where));
 function exactSum(count) {
   const millionths = BigInt(amount.replace(".", "")) * BigInt(count);
   return `${millionths / 1000000n}.${String(millionths % 1000000n).padStart(6, "0").replace(/0+$/, "")}`;
@@ -48,7 +57,14 @@ const tx = {
       assert.equal(where, listFilter);
       return matching(where).length;
     },
-    groupBy: async ({ by, where }) => {
+    groupBy: async ({ by, where, _count }) => {
+      if (_count) {
+        // #1389: the count of a direction is the length of its list, whatever the open one.
+        assert.deepEqual(by, ["direction"]);
+        assert.ok(!("direction" in where));
+        const found = matching(where);
+        return [...new Set(found.map((row) => row.direction))].map((direction) => ({ direction, _count: { _all: found.filter((row) => row.direction === direction).length } }));
+      }
       assert.deepEqual(by, ["currencyCode", "direction", "status"]);
       assert.ok(Object.keys(where).length === 1 || where === listFilter);
       const groups = new Map();
@@ -121,6 +137,14 @@ assert.equal(transferPage.items[0].transfer.number, "TRF-27");
 const empty = await (await request(filters + "&page=99")).json();
 assert.deepEqual(empty.filteredTotals, page1.filteredTotals);
 assert.deepEqual(empty.pageTotals, []);
+// #1389: every choice of the movement filter finds what the counters and the payments really write.
+const found = async (query) => (await (await request(query)).json()).items.map((row) => row.id);
+assert.deepEqual(await found("transactionType=TILL"), ["till"]);
+assert.deepEqual(await found("transactionType=MOBILE_MONEY_COUNTER"), ["counter", "airtime"]);
+assert.deepEqual(await found("transactionType=PAYMENT"), ["paid"]);
+assert.deepEqual(await found("transactionType=MOBILE_MONEY_COUNTER&search=PAY-27"), [], "a family never replaces the search");
+assert.deepEqual(await found("search=pay-27"), ["paid"], "a movement is found by the number of its payment");
+assert.deepEqual((await (await request("currencyCode=EUR&direction=OUTBOUND")).json()).statusTotals, { INBOUND: 3, OUTBOUND: 1 });
 const previousReads = reads;
 assert.equal((await request("", "different-tenant")).status, 403);
 canView = false;

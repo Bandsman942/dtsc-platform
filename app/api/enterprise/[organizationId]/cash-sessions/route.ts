@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
+import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { openCashSession } from "@/lib/enterprise/accounting/treasury-service";
 import { cashSessionOpenSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { prisma } from "@/lib/prisma";
@@ -23,14 +24,23 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
-  const { rawItems, movementsBySession, total, analytics } = await prisma.$transaction(async (tx) => {
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  const capabilities = auth.access.capabilities;
+  const toDecide = capabilities.canApprove ? await financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseCashSession") : [];
+  const views: Record<string, Prisma.EnterpriseCashSessionWhereInput> = {
+    TO_DECIDE: { status: "PENDING_VALIDATION", id: { in: toDecide } },
+    // A closed session whose difference still has to be explained.
+    TO_REVIEW: { status: "CLOSED", discrepancies: { some: { status: "PENDING_QUALIFICATION" } } },
+  };
+  if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  const { rawItems, movementsBySession, total, analytics, statusTotals, siteNames } = await prisma.$transaction(async (tx) => {
     const siteScope = await retailFinanceReadSiteScope(organizationId, auth.session.userId, "CLOSE_CASH", tx);
     const authorizedScope = { organizationId, ...(siteScope !== null ? { siteId: { in: siteScope } } : {}) };
-    const where: Prisma.EnterpriseCashSessionWhereInput = {
+    /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+    const searched: Prisma.EnterpriseCashSessionWhereInput = {
       ...authorizedScope,
       ...(dates.from || dates.to ? { openedAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
       ...(recordId ? { id: recordId } : {}),
-      ...(status ? { status } : {}),
       ...(search ? {
         OR: [
           { number: { contains: search, mode: "insensitive" } },
@@ -40,10 +50,11 @@ export async function GET(req: Request, { params }: Params) {
         ],
       } : {}),
     };
+    const where: Prisma.EnterpriseCashSessionWhereInput = { AND: [searched, scope ? views[scope] : status ? { status } : {}] };
     const general = recordId ? null : cashSessionSummaries(tx, organizationId, authorizedScope);
-    const filtered = recordId || !(dates.from || dates.to || status || search)
+    const filtered = recordId || !(dates.from || dates.to || status || scope || search)
       ? general : cashSessionSummaries(tx, organizationId, where);
-    const [rawItems, filteredResult, generalResult, recordCount] = await Promise.all([
+    const [rawItems, filteredResult, generalResult, recordCount, statuses, ...viewCounts] = await Promise.all([
       tx.enterpriseCashSession.findMany({
         where,
         orderBy: [{ openedAt: "desc" }, { id: "desc" }],
@@ -58,7 +69,11 @@ export async function GET(req: Request, { params }: Params) {
       filtered,
       general,
       recordId ? tx.enterpriseCashSession.count({ where }) : null,
+      recordId ? [] : tx.enterpriseCashSession.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+      ...(recordId ? [] : Object.values(views)).map((view) => tx.enterpriseCashSession.count({ where: { AND: [searched, view] } })),
     ]);
+    const siteIds = [...new Set(rawItems.map((item) => item.siteId).filter((id): id is string => Boolean(id)))];
+    const sites = siteIds.length ? await tx.enterpriseSite.findMany({ where: { organizationId, id: { in: siteIds } }, select: { id: true, name: true } }) : [];
     const pageIds = rawItems.map(item => item.id);
     const pageMovements = pageIds.length ? await tx.enterpriseCashMovement.groupBy({
       by: ["cashSessionId", "currencyCode", "direction"],
@@ -83,8 +98,11 @@ export async function GET(req: Request, { params }: Params) {
         }))),
       ],
     } : {};
-    return { rawItems, movementsBySession, total: filteredResult?.metrics.total ?? recordCount ?? 0, analytics };
+    return { rawItems, movementsBySession, total: filteredResult?.metrics.total ?? recordCount ?? 0, analytics,
+      statusTotals: financeViewTotals(statuses, Object.fromEntries(Object.keys(views).map((name, index) => [name, viewCounts[index] ?? 0]))),
+      siteNames: new Map(sites.map((site) => [site.id, site.name])) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  const facts = await financeDecisionFacts(organizationId, ["EnterpriseCashSession"], rawItems);
   const ids = rawItems.map((item) => item.id);
   const approvals = ids.length ? await prisma.enterpriseApproval.findMany({
     where: {
@@ -114,7 +132,6 @@ export async function GET(req: Request, { params }: Params) {
       ? `${member.user.name || member.user.email} · ${member.positionTitle}`
       : member.user.name || member.user.email,
   ]));
-  const capabilities = auth.access.capabilities;
   const accountingReview = capabilities.canApprove && rawItems.some(item => item.discrepancies.some(d => ["PENDING_QUALIFICATION","APPROVED","POSTED","RESOLVED_CANONICAL"].includes(d.status))) ? await getEnterpriseAccountingAccess({ session: auth.session, organizationId, moduleCode: "FINANCE_ACCOUNTING", action: "manage" }) : null;
   const canonicalAccess=rawItems.some(item=>item.discrepancies.some(d=>["PENDING_QUALIFICATION","RESOLVED_CANONICAL"].includes(d.status)))?await Promise.all([
     getEnterpriseAccountingAccess({session:auth.session,organizationId,moduleCode:"FINANCE_TREASURY",action:"view"}),
@@ -141,6 +158,8 @@ export async function GET(req: Request, { params }: Params) {
       closedByLabel: item.validatedAt ? operatorNames.get(item.validatedByUserId || "") || "—" : null,
       closedAt: item.validatedAt || null,
       currencyCode: item.financialAccount.currencyCode,
+      siteName: item.siteId ? siteNames.get(item.siteId) || null : null,
+      refusal: facts.refusal(item.id),
       openingAmount: item.openingAmount.toFixed(),
       countedClosingAmount: item.countedClosingAmount?.toFixed() ?? null,
       discrepancyAmount: item.discrepancyAmount?.toFixed() ?? null,
@@ -157,6 +176,7 @@ export async function GET(req: Request, { params }: Params) {
       },
       capabilities: {
         canClose: capabilities.canManage && item.cashierUserId === auth.session.userId && item.status === "OPEN",
+        canRecount: capabilities.canManage && item.cashierUserId === auth.session.userId && item.status === "REJECTED",
         canAssignApprover: capabilities.canManage && item.status === "PENDING_VALIDATION" && !approval,
         canApprove: capabilities.canApprove && item.status === "PENDING_VALIDATION" && assignedToCurrentUser,
         canReject: capabilities.canApprove && item.status === "PENDING_VALIDATION" && assignedToCurrentUser,
@@ -166,7 +186,7 @@ export async function GET(req: Request, { params }: Params) {
 
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "cash-sessions", hasSearch: Boolean(search), recordId: recordId || null } });
   return NextResponse.json(
-    { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, ...analytics },
+    { items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, ...analytics, statusTotals },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

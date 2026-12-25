@@ -45,11 +45,11 @@ export type FinanceRefusal = { reason: string; decidedAt: Date | null };
 
 /**
  * Who a record waits for, and why it came back. A refusal is told as long as the record is still in the hands of its
- * author: once it is submitted again, only its history keeps it.
+ * author: once it is submitted again, only its history keeps it. A refused reconciliation goes back "in progress".
  */
 export async function financeDecisionFacts(organizationId: string, targetEntityTypes: string[], items: Array<{ id: string; status: string }>) {
   const waiting = items.filter((item) => item.status.startsWith("PENDING")).map((item) => item.id);
-  const returned = items.filter((item) => ["DRAFT", "REJECTED"].includes(item.status)).map((item) => item.id);
+  const returned = items.filter((item) => ["DRAFT", "REJECTED", "IN_PROGRESS"].includes(item.status)).map((item) => item.id);
   const target = { organizationId, targetEntityType: { in: targetEntityTypes }, archivedAt: null };
   const [pending, refused] = await Promise.all([
     waiting.length ? prisma.enterpriseApproval.findMany({ where: { ...target, targetEntityId: { in: waiting }, status: "PENDING" }, select: { targetEntityId: true, approverUserId: true } }) : [],

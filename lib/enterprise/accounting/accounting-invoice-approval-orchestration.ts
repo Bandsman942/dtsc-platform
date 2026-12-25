@@ -386,7 +386,7 @@ export async function cancelSupplierInvoicePendingReview(
     const invoice = await tx.enterpriseSupplierInvoice.findFirst({ where: { id: invoiceId, organizationId } });
     if (!invoice) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_NOT_FOUND", 404);
     if (invoice.revision !== input.revision) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_REVISION_CONFLICT", 409, { currentRevision: invoice.revision });
-    if (!["DRAFT", "PENDING_REVIEW"].includes(invoice.status)) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_TRANSITION_INVALID", 409);
+    if (!["DRAFT", "REJECTED", "PENDING_REVIEW"].includes(invoice.status)) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_TRANSITION_INVALID", 409);
     if (invoice.createdByUserId !== actorUserId) throw new EnterpriseAccountingError("SUPPLIER_INVOICE_CANCEL_ACTOR_FORBIDDEN", 403);
 
     await cancelPendingAccountingApprovals(tx, {
@@ -396,6 +396,8 @@ export async function cancelSupplierInvoicePendingReview(
       reason: input.reason,
     });
     const updated = await tx.enterpriseSupplierInvoice.update({ where: { id: invoice.id }, data: { status: "CANCELLED", revision: { increment: 1 } } });
+    // The expense it held can be posted, or linked to another invoice, again (#1389).
+    if (invoice.expenseId) await tx.enterpriseExpense.updateMany({ where: { id: invoice.expenseId, organizationId, supplierInvoiceId: invoice.id, accountedAt: null }, data: { accountingTreatment: "UNCLASSIFIED", supplierInvoiceId: null, updatedByUserId: actorUserId, revision: { increment: 1 } } });
     await publishFinanceEvent(tx, {
       organizationId,
       entityType: "EnterpriseSupplierInvoice",

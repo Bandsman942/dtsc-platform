@@ -8,6 +8,14 @@ Les transferts conservent compte source, compte cible, montants, devises, taux �
 
 Workflow : brouillon → approbation → exécution/confirmation → comptabilisation. Les deux côtés du transfert restent visibles et équilibrés.
 
+## Écran depuis #1389
+
+- Onglets Comptes financiers, Financements, Transferts, Historique. Liens : `accountId`, `transfer`, `fundingOperationId`, ou `recordId` avec `entityType`. `#cash-accounts` ouvre les caisses.
+- `statusTotals` compte chaque vue avec la recherche et les filtres en cours. `metrics.balanceTotals` donne le solde par devise des comptes affichés, jamais additionné entre devises.
+- Vues de décision : `scope=TO_DECIDE` sur les transferts et les financements.
+- Historique : `transactionType` accepte un type précis ou une famille (`PAYMENT`, `TRANSFER`, `FUNDING`, `FUNDING_REVERSAL`, `TILL`, `MOBILE_MONEY_COUNTER`). Chaque mouvement mène à sa pièce d’origine.
+- Trésorerie et Banque montrent encore tous les comptes à une personne limitée à certaines boutiques. Cette portée attend une décision du propriétaire.
+
 ## Maturité
 
 `COMMERCIAL_READY` — `commercializable: true`.

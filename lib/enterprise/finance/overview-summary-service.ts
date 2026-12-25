@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { ENTERPRISE_APPROVAL_MODULE_BY_TARGET } from "@/lib/enterprise/approval-targets";
 import { resolveEnterpriseModuleReadiness } from "@/lib/enterprise/module-access";
+import { visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
 import {
@@ -192,7 +193,7 @@ export async function readScopedFinanceOverviewSummary(organizationId: string, u
     seesSuppliers ? prisma.enterprisePayable.count({ where: { organizationId, ...lateBalance(today) } }) : null,
     prisma.enterprisePayment.count({ where: { AND: [{ organizationId, ...TO_ALLOCATE }, paymentScope] } }),
     prisma.enterpriseCashSession.count({ where: { organizationId, status: "OPEN", ...(cash === null ? {} : { siteId: { in: cash } }) } }),
-    prisma.enterpriseReconciliationSession.count({ where: { organizationId, status: "PENDING_VALIDATION", ...accountScope } }),
+    prisma.enterpriseReconciliationSession.count({ where: { AND: [await visibleReconciliations(organizationId, userId), { status: "PENDING_VALIDATION" }] } }),
     prisma.enterpriseSalesInvoice.count({ where: { AND: [{ organizationId, ...TO_POST }, invoiceScope] } }),
     seesSuppliers ? prisma.enterpriseSupplierInvoice.count({ where: { organizationId, ...TO_POST } }) : null,
     prisma.enterpriseApproval.count({ where: { organizationId, status: "PENDING", archivedAt: null, targetEntityType: { in: FINANCE_APPROVAL_TARGETS }, OR: [{ approverUserId: userId }, { requestedByUserId: userId }] } }),

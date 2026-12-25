@@ -145,7 +145,10 @@ test.describe.serial("ERP cross-module Finance acceptance", () => {
       expect(accountResponse.ok()).toBeTruthy();
       const accountPayload = await accountResponse.json();
       expect(accountPayload.items?.some((item) => item.id === createdAccountId && item.name === accountName)).toBeTruthy();
-      await expect(authenticatedPage.getByRole("button", { name: /Comptes financiers 1|Financial accounts 1/i })).toBeVisible();
+      // #1389: the views announce what the search holds, as the server counted it.
+      const tools = authenticatedPage.locator("[data-list-tools]");
+      await expect(tools.getByRole("button", { name: / · 1$/ })).toHaveCount(1);
+      await expect(authenticatedPage.locator("[data-treasury-balances]")).toContainText(/(^|\D)12(\D|$)/);
 
       const historyTab = authenticatedPage.getByRole("button", { name: /^(Historique|History)$/i });
       const transfersTab = authenticatedPage.getByRole("button", { name: /^(Transferts|Transfers)$/i });
@@ -155,6 +158,8 @@ test.describe.serial("ERP cross-module Finance acceptance", () => {
       await expect(historyTab).toHaveAttribute("aria-pressed", "true");
       await expect(authenticatedPage.getByText("Application error: a client-side exception has occurred")).toHaveCount(0);
 
+      // The account and the date are chosen among the filters; the export waits in the menu of the list.
+      await tools.getByRole("button", { name: /^(Filtres|Filters)/ }).click();
       await authenticatedPage.getByRole("textbox", { name: /^(Rechercher Compte|Search Account)$/i }).fill(accountName);
       await authenticatedPage.locator('select[name="historyAccountId"]').selectOption(createdAccountId);
       const organization = await prisma.organization.findUniqueOrThrow({ where: { id: organizationId }, select: { timezone: true } });
@@ -168,7 +173,10 @@ test.describe.serial("ERP cross-module Finance acceptance", () => {
       await authenticatedPage.getByLabel(/Calendrier de la date de début|Start date calendar/i).fill(orgDate);
       const snapshot = (await (await balanceResponse).json()).metrics.treasuryBalanceAt;
       expect(snapshot).toMatchObject({ accountId: createdAccountId, currencyCode: currency.code, amount: "12.000001", status: "AVAILABLE" });
-      await expect(authenticatedPage.getByText(/Solde opérationnel au|Operating balance as of/i)).toBeVisible();
+      await authenticatedPage.keyboard.press("Escape");
+      await expect(authenticatedPage.locator("[data-treasury-balance-at]")).toContainText(/(?:Solde opérationnel au|Operating balance as of)[\s\S]*12[,.]000001/i);
+      await tools.getByRole("button", { name: /^(Exporter et autres actions|Export and other actions)$/ }).click();
+      await authenticatedPage.getByRole("menuitem", { name: /^(Exporter|Export)…$/ }).click();
       async function downloadHistory(format) {
         const downloaded = authenticatedPage.waitForEvent("download");
         await authenticatedPage.getByRole("button", { name: format, exact: true }).click();
@@ -186,6 +194,7 @@ test.describe.serial("ERP cross-module Finance acceptance", () => {
       expect(pdf.slice(0, 5)).toBe("%PDF-");
       expect(pdf).toMatch(/(?:Solde opérationnel au|Operating balance as of)[\s\S]{0,300}12[,.]000001/i);
 
+      await authenticatedPage.keyboard.press("Escape");
       await transfersTab.click();
       await expect(transfersTab).toHaveAttribute("aria-pressed", "true");
       const secondHistoryResponse = authenticatedPage.waitForResponse((response) => response.url().includes("/treasury-history?") && response.request().method() === "GET");

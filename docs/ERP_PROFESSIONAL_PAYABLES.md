@@ -34,3 +34,4 @@ La campagne E2E authentifiée a été déclarée entièrement réussie par le pr
 - Le contrôle commande-réception-facture, le retour fournisseur et la créance sur fournisseur restent dans la fiche.
 - Depuis #1384, une facture en brouillon ou refusée se modifie : `PATCH /supplier-invoices` avec `invoiceId` et `revision`, par la personne qui l’a créée. Le contrôle commande-réception-facture est recalculé, la revue et l’approbation recommencent. Une facture refusée ne se soumet qu’après cette correction.
 - La dépense liée est réservée à la facture ; la retirer la libère.
+- Depuis #1389, l’auteur annule une facture en brouillon ou refusée, avec un motif (`capabilities.canCancel`, action `CANCEL`). La dépense non comptabilisée est libérée.
