@@ -484,6 +484,7 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
     const send = async (method, path, data) => { const response = await context.request[method](`${api}/${path}`, { data, headers: { origin: baseUrl } }); return { status: response.status(), body: await response.json().catch(() => null) }; };
     const customer = `e2e-1384-customer-${suffix}`;
     const expenseId = `e2e-1384-expense-${suffix}`;
+    const pharmacyInvoiceId = `e2e-1384-pharmacy-${suffix}`;
     const created = { sales: "", supplier: "" };
     const line = (description, quantity, unitPrice, more = {}) => ({ description, quantity, unitPrice, ...more });
     try {
@@ -516,7 +517,8 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       // Issued: too late. Written by another module: corrected there.
       const issued = await send("patch", "sales-invoices", { ...sales, invoiceId: ids.salesInvoice, revision: 1 });
       expect([issued.status, issued.body.error]).toEqual([409, "INVOICE_NOT_EDITABLE"]);
-      await prisma.pharmacyInvoiceExtension.create({ data: { organizationId, pharmacyInvoiceId: `e2e-1384-${suffix}`, salesInvoiceId: created.sales } });
+      await prisma.pharmacyInvoice.create({ data: { id: pharmacyInvoiceId, organizationId, invoiceNumber: pharmacyInvoiceId, invoiceDate: new Date("2026-09-10T00:00:00.000Z"), subtotal: 170, totalAmount: 170, remainingAmount: 170, createdById: adminUserId } });
+      await prisma.pharmacyInvoiceExtension.create({ data: { organizationId, pharmacyInvoiceId, salesInvoiceId: created.sales } });
       const managed = await send("patch", "sales-invoices", { ...sales, invoiceId: created.sales, revision: row.revision });
       expect([managed.status, managed.body.error]).toEqual([409, "INVOICE_MANAGED_BY_SOURCE"]);
       expect((await (await context.request.get(`${api}/sales-invoices?page=1&recordId=${created.sales}&edit=true`)).json()).items[0].capabilities.canEdit).toBe(false);
@@ -559,6 +561,7 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       await prisma.enterpriseExpense.deleteMany({ where: { organizationId, id: expenseId } }).catch(() => undefined);
       await prisma.enterpriseSupplierInvoice.deleteMany({ where: { organizationId, id: created.supplier } }).catch(() => undefined);
       await prisma.pharmacyInvoiceExtension.deleteMany({ where: { organizationId, salesInvoiceId: created.sales } }).catch(() => undefined);
+      await prisma.pharmacyInvoice.deleteMany({ where: { organizationId, id: pharmacyInvoiceId } }).catch(() => undefined);
       await prisma.enterpriseSalesInvoice.deleteMany({ where: { organizationId, id: created.sales } }).catch(() => undefined);
       await prisma.enterpriseBusinessPartyRole.deleteMany({ where: { organizationId, businessPartyId: customer } }).catch(() => undefined);
       await prisma.enterpriseBusinessParty.deleteMany({ where: { organizationId, id: customer } }).catch(() => undefined);

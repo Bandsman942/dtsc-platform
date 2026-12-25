@@ -13,7 +13,7 @@
 - Correction : une prévision vidée s’efface. Un budget dont les lignes n’ont pas changé garde ses alertes.
 - Correction : les liens de Validations et des autres modules ouvrent le budget ou la dépense.
 - Correction : annuler, geler ou clore demande une confirmation. Ces actions partaient en un geste.
-- Correction : la liste des responsables contient toutes les personnes de l’entreprise, 500 au plus, au lieu des 80 dernières.
+- Correction : la liste des responsables contient toutes les personnes de l’entreprise, 500 au plus, au lieu des 20 dernières.
 - Correction : un nouveau budget prend la devise de l’entreprise, plus « USD » d’office.
 - Les achats et dépenses affichés dans une fiche budget suivent les droits de leurs propres listes.
 - Les règles comptables ne changent pas. Aucune migration.
