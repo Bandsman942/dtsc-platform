@@ -354,6 +354,8 @@ jobs:
         run: pnpm prisma:generate
       - name: Apply migrations from scratch
         run: pnpm prisma:deploy
+      - name: Migration drift ratchet (schema vs migrations)
+        run: pnpm qa:migration-drift
       - name: "NGO #1273 migrated PostgreSQL funding and program safety"
         run: |
           node scripts/qa-ngo-funding-postgres-1273.mjs
