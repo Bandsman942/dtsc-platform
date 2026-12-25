@@ -184,7 +184,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370, #1373 et #1377, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs et Paiements.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377 et #1384, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -218,9 +218,12 @@ Livré par #1359, #1363, #1366, #1368, #1370, #1373 et #1377, modules de référ
 - **Sens d’un montant** : un encaissement porte « + », un décaissement « − ». Ce qui reste à régler ou à affecter se dit à part ; il ne remplace jamais le montant.
 - **Retour à l’auteur** : un dossier refusé garde son motif en haut de la fiche et du formulaire. S’il peut être repris, sa seule action principale est « Corriger » ou « Soumettre », et la validation recommence entière.
 - **Recherche** : une seule lecture, 300 ms après la dernière lettre.
+- **Vue d’ensemble d’un domaine** : ce qui attend la personne, puis la situation, puis la configuration repliée. Une étape bloquante passe en tête. Chaque chiffre ouvre la liste qu’il compte, avec les mêmes droits. Un chiffre à zéro ne prend pas de place dans les actions ; un chiffre interdit est absent, jamais à zéro.
+- **Modifier une pièce** : le formulaire de création, rempli. Il attend que chaque choix enregistré soit connu par son nom. Modifier une pièce refusée la remet en brouillon, et l’écran le dit avant l’enregistrement.
+- **Formulaire long** : l’essentiel visible, le reste dans des blocs repliés, nommés d’après leur contenu. Un bloc replié garde ce qui y est saisi.
 - **Action vers un autre module** : elle arrive sur le formulaire déjà rempli, et ne s'affiche que si la personne y a le droit d'écrire.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs` et `scripts/qa-finance-operations-design-1377.mjs` contrôlent ces règles dans les douze modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs`, `scripts/qa-finance-operations-design-1377.mjs` et `scripts/qa-finance-steering-design-1384.mjs` contrôlent ces règles dans les quatorze modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 

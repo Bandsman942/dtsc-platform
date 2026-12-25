@@ -111,8 +111,11 @@ const expenseRoute = read("app/api/enterprise/[organizationId]/expenses/route.ts
 const budgetActionRoute = read("app/api/enterprise/[organizationId]/budgets/[id]/actions/route.ts");
 const expenseActionRoute = read("app/api/enterprise/[organizationId]/expenses/[id]/actions/route.ts");
 const reportGenerateRoute = read("app/api/enterprise/[organizationId]/reports/generate/route.ts");
-ok(budgetRoute.includes("capabilities") && budgetRoute.includes("canCreateRevision") && budgetRoute.includes("canFreeze") && budgetRoute.includes("access.canSubmit"), "Budget list must expose permission-aware server-derived action capabilities.");
-ok(expenseRoute.includes("capabilities") && expenseRoute.includes("canSubmit") && expenseRoute.includes("canReopen") && expenseRoute.includes("access.canSubmit"), "Expense list must expose permission-aware server-derived action capabilities.");
+// #1384: the list and the record share one answer, given by the same server functions.
+const recordContext = read("lib/enterprise/finance/record-context.ts");
+const [budgetRights, expenseRights] = [recordContext.slice(recordContext.indexOf("function budgetCapabilities"), recordContext.indexOf("function expenseCapabilities")), recordContext.slice(recordContext.indexOf("function expenseCapabilities"), recordContext.indexOf("SPECIALIZED_EXPENSE_CATEGORIES"))];
+ok(budgetRoute.includes("capabilities: budgetCapabilities(access, session.userId, budget)") && budgetRights.includes("canCreateRevision") && budgetRights.includes("canFreeze") && budgetRights.includes("access.canSubmit"), "Budget list must expose permission-aware server-derived action capabilities.");
+ok(expenseRoute.includes("capabilities: expenseCapabilities(access, session.userId, item)") && expenseRights.includes("canSubmit") && expenseRights.includes("canReopen") && expenseRights.includes("access.canSubmit"), "Expense list must expose permission-aware server-derived action capabilities.");
 ok(budgetRoute.includes('action: "submit"') && expenseRoute.includes('action: "submit"') && reportGenerateRoute.includes('action: "submit"'), "Budget, expense and report creation must use the canonical create/submit capability instead of requiring update permission.");
 ok(budgetActionRoute.includes("BUDGET_MANAGEMENT_ACTIONS") && budgetActionRoute.includes('? "manage" : "submit"'), "Budget management transitions must require manage while owner workflow transitions require submit.");
 ok(expenseActionRoute.includes('parsed.data.action === "ARCHIVE" ? "manage" : "submit"'), "Expense archival must require manage while owner workflow transitions require submit.");
@@ -124,10 +127,11 @@ const reportsWorkspace = read("components/enterprise/core-v2/enterprise-reports-
 const overviewWorkspace = read("components/enterprise/professional/enterprise-finance-overview-workspace.tsx");
 ok(financeEntry.includes("EnterpriseFinanceWorkspaceHotfix") && financeEntry.includes('"use client"'), "FINANCE_BUDGETS entry point must route through the hotfix workspace without losing the client boundary.");
 ok(financeWorkspace.includes("BusinessList") && financeWorkspace.includes("Planifié") && financeWorkspace.includes("Disponible"), "Finance workspace must use the mobile-first business list and budget position UI.");
-ok(financeWorkspace.includes("FinanceReferenceSelect") && financeWorkspace.includes('presentation="editor"'), "Finance forms must use searchable references and the mobile editor dialog contract.");
+const financeForms = [read("components/enterprise/core-v2/finance-budget-form.tsx"), read("components/enterprise/core-v2/finance-expense-form.tsx")];
+ok(financeWorkspace.includes("<BudgetFormDialog") && financeWorkspace.includes("<ExpenseFormDialog") && financeForms.every((form) => form.includes("FinanceReferenceSelect") && form.includes('presentation="editor"')), "Finance forms must use searchable references and the mobile editor dialog contract.");
 ok(financeWorkspace.includes('useToastMessage(message, "success")') && financeWorkspace.includes('useToastMessage(errorMessage, "error")'), "Finance workspace must keep success and error feedback on distinct global toast channels.");
 ok(financeWorkspace.includes("busyAction") && financeWorkspace.includes("disabled={busy}"), "Finance mutations must expose busy/disabled states against double submission.");
-ok(!financeWorkspace.includes("pageSize=100&status=ACTIVE") && !financeWorkspace.includes("pageSize=100"), "Finance reference selectors must not rely on the first 100 records.");
+ok([financeWorkspace, ...financeForms].every((source) => !source.includes("pageSize=100&status=ACTIVE") && !source.includes("pageSize=100")), "Finance reference selectors must not rely on the first 100 records.");
 ok(financeReferenceSelect.includes("pageSize") && financeReferenceSelect.includes("search") && financeReferenceSelect.includes("organizationId"), "Finance reference selector must search paginated tenant-scoped endpoints.");
 
 ok(overviewWorkspace.includes("/finance/overview-summary") && overviewWorkspace.includes("invoicesToPost") && overviewWorkspace.includes("pendingApprovals"), "Finance overview must use the authoritative server summary and render the repaired KPIs.");

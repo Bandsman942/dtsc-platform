@@ -31,7 +31,11 @@ for (const file of uiWorkspaces) {
   const page = read(file);
   const throughTools = ["<ErpDesign2RegisterTools", "onDateChange={", "columns={exportColumns}", "endpoint={"].every((token) => page.includes(token));
   const content = throughTools ? page + read("components/enterprise/professional/erp-design2-register.tsx") : page;
-  assert.ok(content.includes("FinanceDateFilter"), `${file}: date filter missing`);
+  // #1384: the overview is the position of the moment. It drew a date filter that was always disabled; it now says so in its export.
+  if (file.includes("overview-workspace.tsx")) {
+    assert.ok(!content.includes("FinanceDateFilter") && content.includes('financeT(locale, "snapshotNote")'), `${file}: a live position must say that it has no past period, without a dead filter`);
+    assert.match(read("locales/enterprise-finance.fr.json"), /"snapshotNote": "[^"]*sans période historique/);
+  } else assert.ok(content.includes("FinanceDateFilter"), `${file}: date filter missing`);
   assert.ok(content.includes("FinanceExportControls") || file.includes("overview-workspace.tsx") && content.includes("downloadSnapshot"), `${file}: enterprise export missing`);
 }
 const dateEndpoints = ["sales-invoices", "supplier-invoices", "sales-credit-notes", "supplier-credit-notes", "receivables", "payables", "payments", "budgets", "expenses", "financial-accounts", "funding-operations", "account-transfers", "cash-sessions", "bank-statements", "reconciliations", "taxes", "financial-close", "financial-statements", "asset-accounting", "journal-entries"];

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
@@ -8,6 +9,7 @@ import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/l
 import { createEnterpriseBudget } from "@/lib/enterprise/finance/budget-service";
 import { budgetRegisterPageTotals, budgetRegisterTotals } from "@/lib/enterprise/finance/budget-register-analytics";
 import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
+import { budgetCapabilities, financeRecordFacts } from "@/lib/enterprise/finance/record-context";
 import { enterpriseBudgetCreateSchema } from "@/lib/enterprise/finance/validators";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -32,11 +34,14 @@ export async function GET(req: Request, { params }: Params) {
   const currency = url.searchParams.get("currency")?.trim().toUpperCase();
   const departmentId = url.searchParams.get("departmentId")?.trim();
   const search = url.searchParams.get("search")?.trim();
+  const id = url.searchParams.get("id")?.trim();
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  if (scope && scope !== "TO_DECIDE") return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
   const visibility = enterpriseBudgetVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
   const filters: Prisma.EnterpriseBudgetWhereInput[] = [visibility];
-  if (status) filters.push({ status });
+  if (id) filters.push({ id });
   if (currency) filters.push({ currency });
   if (departmentId) filters.push({ departmentId });
   if (search) filters.push({ OR: [{ reference: { contains: search, mode: "insensitive" } }, { title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }] });
@@ -45,9 +50,15 @@ export async function GET(req: Request, { params }: Params) {
   if (dates.from) filters.push({ periodEnd: { gte: dates.from } });
   if (dates.to) filters.push({ periodStart: { lte: dates.to } });
 
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseBudgetWhereInput = { AND: [...filters] };
+  const toDecide: Prisma.EnterpriseBudgetWhereInput = { status: "PENDING_APPROVAL", id: { in: access.canApprove ? await financeTargetsToDecide(organizationId, session.userId, "EnterpriseBudget") : [] } };
+  if (status) filters.push({ status });
+  if (scope) filters.push(toDecide);
+
   const where: Prisma.EnterpriseBudgetWhereInput = { AND: filters };
-  const { items, total, currencies, ...totals } = await prisma.$transaction(async (tx) => {
-    const [budgets, total, currencies] = await Promise.all([
+  const { rows, total, currencies, statusTotals, ...totals } = await prisma.$transaction(async (tx) => {
+    const [budgets, total, currencies, statuses, decisions] = await Promise.all([
       tx.enterpriseBudget.findMany({
         where,
         orderBy: [{ periodStart: "desc" }, { createdAt: "desc" }, { id: "desc" }],
@@ -58,13 +69,14 @@ export async function GET(req: Request, { params }: Params) {
       tx.enterpriseBudget.findMany({
         where: visibility, distinct: ["currency"], select: { currency: true }, orderBy: { currency: "asc" }, take: 50,
       }),
+      tx.enterpriseBudget.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+      tx.enterpriseBudget.count({ where: { AND: [searched, toDecide] } }),
     ]);
     const positions = await getBudgetRegisterPositions(tx, organizationId, budgets.map(budget => budget.id));
     const generalTotals = await budgetRegisterTotals(tx, organizationId, visibility);
     const filteredTotals = filters.length === 1 ? generalTotals : await budgetRegisterTotals(tx, organizationId, where);
-    const items = budgets.map((budget) => {
+    const rows = budgets.map((budget) => {
       const position = positions.get(budget.id)!;
-      const canOwn = access.canManage || budget.createdByUserId === session.userId;
       return {
         ...budget,
         plannedAmount: position.planned,
@@ -72,20 +84,15 @@ export async function GET(req: Request, { params }: Params) {
         actualAmount: position.actual,
         availableAmount: position.available,
         lineCount: position.lineCount,
-        capabilities: {
-          canSubmit: access.canSubmit && canOwn && budget.status === "DRAFT",
-          canCancel: access.canSubmit && canOwn && budget.status === "DRAFT",
-          canReopen: access.canSubmit && canOwn && ["REJECTED", "CORRECTION_REQUESTED"].includes(budget.status),
-          canFreeze: access.canManage && budget.status === "ACTIVE",
-          canCreateRevision: access.canManage && ["ACTIVE", "FROZEN", "CLOSED"].includes(budget.status),
-          canClose: access.canManage && ["ACTIVE", "FROZEN"].includes(budget.status),
-        },
+        capabilities: budgetCapabilities(access, session.userId, budget),
       };
     });
-    return { items, total, currencies, generalTotals, filteredTotals, pageTotals: budgetRegisterPageTotals(budgets, positions) };
+    return { rows, total, currencies, statusTotals: financeViewTotals(statuses, { TO_DECIDE: decisions }), generalTotals, filteredTotals, pageTotals: budgetRegisterPageTotals(budgets, positions) };
   }, { isolationLevel: "RepeatableRead", timeout: 15000 });
+  const factsOf = await financeRecordFacts(organizationId, session.userId, "EnterpriseBudget", access.canApprove, rows);
+  const items = rows.map((row) => ({ ...row, ...factsOf(row) }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "budgets", page, pageSize } });
-  return NextResponse.json({ items, ...totals, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, currencies: currencies.map((item) => item.currency), canManage: access.canManage, canCreate: access.canCreate });
+  return NextResponse.json({ items, ...totals, statusTotals, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, currencies: currencies.map((item) => item.currency), canManage: access.canManage, canCreate: access.canCreate });
 }
 
 export async function POST(req: Request, { params }: Params) {

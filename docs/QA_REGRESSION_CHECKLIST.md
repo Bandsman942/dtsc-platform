@@ -2,6 +2,22 @@
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1387) : Secteurs, Réalisations, À propos ; membre, projet et photo ajoutés dans la Console, puis masqués.
 
+## Vue d’ensemble, Budgets et dépenses, modification des factures · #1384
+
+- [ ] Facture client en brouillon : « Modifier », changer une quantité, ajouter une ligne, enregistrer. Le numéro reste, le total suit, le statut est « Brouillon ».
+- [ ] Facture refusée, client puis fournisseur : le motif est visible dans le formulaire, l’enregistrer en fait un brouillon, une nouvelle validation complète est nécessaire.
+- [ ] Un collègue ne voit pas « Modifier » sur la facture d’un autre. Une facture de caisse ou de pharmacie ne se modifie pas dans Finance.
+- [ ] Deux personnes ou deux onglets modifient la même facture : le second enregistrement est refusé avec un message clair, rien n’est écrasé.
+- [ ] Facture fournisseur liée à une dépense : la garder, la changer, la retirer. La dépense retirée peut être reliée à une autre facture.
+- [ ] Vue d’ensemble : chaque nombre est celui de la liste qu’il ouvre, dont « Rapprochements à valider », « Créances en retard » et « Dettes en retard ».
+- [ ] Une personne limitée à une boutique voit les totaux de sa boutique. Une personne sans accès à Paiements ne voit pas le chiffre des paiements.
+- [ ] Entreprise non configurée : l’étape manquante est en tête, « Configurer » ouvre un formulaire rempli.
+- [ ] Budgets : créer, modifier un brouillon, soumettre, refuser avec motif, reprendre, approuver, geler, créer une révision, clore.
+- [ ] Dépenses : créer, modifier, joindre un document, soumettre, approuver, comptabiliser, régler en deux fois.
+- [ ] Ouvrir un budget et une dépense depuis Validations et depuis un achat.
+- [ ] Export de la situation, des budgets et des dépenses.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Refonte du site public, lot 3 · #1383
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1383) : Services, les sept pages, DTSC Platform, Tarifs, repères des services dans la Console, anciennes adresses.

@@ -203,6 +203,10 @@ export const supplierInvoiceCreateSchema = z.object({
   items: z.array(invoiceItemSchema).min(1).max(500),
 });
 
+/** The whole invoice as the form shows it, with the version it was read at: a field left out is a field emptied. */
+export const salesInvoiceUpdateSchema = salesInvoiceCreateSchema.extend({ invoiceId: z.string().min(1).max(191), revision: revisionSchema });
+export const supplierInvoiceUpdateSchema = supplierInvoiceCreateSchema.extend({ invoiceId: z.string().min(1).max(191), revision: revisionSchema });
+
 export const invoiceTransitionSchema = z.object({
   action: z.enum(["SUBMIT", "REVIEW", "APPROVE", "ISSUE", "POST", "REJECT", "CANCEL", "VOID"]),
   reason: z.string().trim().min(4).max(1000).optional(),

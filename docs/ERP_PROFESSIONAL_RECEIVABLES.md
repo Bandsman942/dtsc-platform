@@ -34,5 +34,6 @@ Le propriétaire a confirmé le 2 août 2026 la réussite de la campagne E2E aut
 - `scope=TO_DECIDE` : factures dont la personne est le validateur désigné. `scope=LATE` : reste à encaisser après l’échéance, au jour UTC, comme les tranches des soldes. Le statut ne change pas de lui-même.
 - `?invoice=<id>` ou `invoiceId`, `?creditNote=<id>` ou `creditNoteId`, et `?recordId=<id>&entityType=EnterpriseSalesInvoice|EnterpriseSalesCreditNote|EnterpriseReceivable` ouvrent la fiche avec les droits de la liste.
 - La fiche montre les lignes, le sous-total, les remises, les taxes, le total, ce qui reste et le motif du dernier refus tant que la facture est chez son auteur.
-- Une facture refusée peut être soumise de nouveau par la personne qui l’a créée. Ses lignes ne peuvent pas encore être modifiées après l’enregistrement.
+- Une facture refusée peut être soumise de nouveau par la personne qui l’a créée. Depuis #1384, un brouillon ou une facture refusée se modifie : `PATCH /sales-invoices` avec `invoiceId` et `revision`, par son auteur. Le numéro reste, la facture redevient un brouillon.
+- `INVOICE_MANAGED_BY_SOURCE` : une facture créée par une caisse, une pharmacie, un dossier de santé, une session de jeu ou un tournoi se corrige dans ce module.
 - Le total avant taxes pendant la saisie est une estimation, jamais envoyée. Les taxes sont calculées par le serveur.
