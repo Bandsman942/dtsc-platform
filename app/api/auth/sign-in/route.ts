@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { signInSchema } from "@/lib/validators";
-import { verifyPassword } from "@/lib/security";
+import { hashPassword, passwordNeedsRehash, verifyPassword } from "@/lib/security";
 import { clearSessionCookie, setSessionCookie } from "@/lib/auth";
 import { clearMfaChallengeCookie, createMfaChallenge } from "@/lib/auth/mfa-challenge";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -49,6 +49,15 @@ export async function POST(req: Request) {
 
   if (!user || !verifyPassword(body.data.password, user.passwordHash)) {
     return NextResponse.json({ error: "Adresse email ou mot de passe incorrect." }, { status: 401 });
+  }
+
+  if (passwordNeedsRehash(user.passwordHash)) {
+    // Only after a verified password: re-hash with the current iteration count.
+    // The guard on the old hash keeps a concurrent password change intact.
+    await prisma.user.updateMany({
+      where: { id: user.id, passwordHash: user.passwordHash },
+      data: { passwordHash: hashPassword(body.data.password) },
+    }).catch(() => null);
   }
 
   if (user.status !== "ACTIVE") {

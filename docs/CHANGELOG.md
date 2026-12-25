@@ -1,3 +1,13 @@
+## 2026-12-25 — v1.66.2 candidate — Sécurité lot B : dépendances, CSP, mots de passe et configuration (#1399)
+
+- Dépendances : zod 4.6, parse5 8.1 pour le nettoyage du HTML, et des versions corrigées de 13 paquets indirects (dompurify, postcss, cross-spawn, minimatch, js-yaml et d’autres). Il ne reste aucune faille critique ni élevée hors de trois exceptions documentées.
+- La CI bloque désormais toute nouvelle faille critique ou élevée dans le fichier de verrouillage (`pnpm qa:dependency-advisories`).
+- En production, la politique de sécurité du contenu n’autorise plus `eval` dans les scripts.
+- L’enregistrement des visites du site public est limité par adresse ; au-delà, la visite n’est pas comptée et la page ne voit aucune erreur.
+- Les nouveaux mots de passe sont hachés avec 600 000 itérations. Un mot de passe plus ancien reste valable et passe à la nouvelle règle à la connexion suivante.
+- `env.example` documente les secrets des tâches planifiées et la clé de chiffrement MFA, et ne répète plus la clé HIRMS.
+- Aucune migration, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.1 candidate — Sécurité lot A : paiements, Next.js et sessions (#1396)
 
 - Paiements MaishaPay : sans secret configuré, chaque notification est refusée. Avant, une notification sans secret pouvait activer un abonnement.
