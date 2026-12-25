@@ -31,3 +31,44 @@ model AiMcpAuditEvent {
   @@index([userId, organizationId, createdAt])
   @@index([dtscToolCode, status, createdAt])
 }
+
+// Per-user MCP OAuth tables, created by migrations 20260811010000_add_mcp_user_oauth
+// and 20261013010000_mcp_personal_oauth_scope. lib/ai/mcp/oauth-store.ts reads and
+// writes them with raw SQL; they are declared here so the schema matches the database.
+model McpUserOAuthConnection {
+  id                   String        @id
+  userId               String
+  organizationId       String?
+  serverCode           String
+  encryptedCredentials String
+  grantedScopes        String[]      @default([])
+  expiresAt            DateTime?
+  connectedAt          DateTime      @default(now())
+  refreshedAt          DateTime?
+  revokedAt            DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @default(now())
+  organization         Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([userId, organizationId, serverCode], map: "McpUserOAuthConnection_user_org_server_key")
+  @@index([organizationId, serverCode], map: "McpUserOAuthConnection_org_server_idx")
+  @@index([userId, revokedAt], map: "McpUserOAuthConnection_user_revoked_idx")
+}
+
+model McpUserOAuthState {
+  id                String        @id
+  state             String        @unique
+  userId            String
+  organizationId    String?
+  serverCode        String
+  encryptedVerifier String
+  redirectPath      String        @default("/ai/apps")
+  expiresAt         DateTime
+  consumedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  organization      Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId, expiresAt], map: "McpUserOAuthState_user_expires_idx")
+}

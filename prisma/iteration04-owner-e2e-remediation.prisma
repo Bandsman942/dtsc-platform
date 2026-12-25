@@ -20,6 +20,12 @@ model DtscIndividualPermissionGrant {
   @@index([employeeId, permissionCode, revokedAt])
   @@index([scopeType, scopeValue, permissionCode])
   @@index([validUntil, revokedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  employee HrcfoEmployee? @relation("DtscIndividualPermissionGrant_employeeId", fields: [employeeId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "DtscIndividualPermissionGrant_employeeId_fkey")
+  grantedBy User @relation("DtscIndividualPermissionGrant_grantedById", fields: [grantedById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "DtscIndividualPermissionGrant_grantedById_fkey")
+  revokedBy User? @relation("DtscIndividualPermissionGrant_revokedById", fields: [revokedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "DtscIndividualPermissionGrant_revokedById_fkey")
+  user User @relation("DtscIndividualPermissionGrant_userId", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "DtscIndividualPermissionGrant_userId_fkey")
 }
 
 model OperationalChecklistItem {
@@ -40,6 +46,10 @@ model OperationalChecklistItem {
   @@index([organizationId, objectType, objectId, deletedAt])
   @@index([objectType, objectId, position])
   @@index([completed, completedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  completedBy User? @relation("OperationalChecklistItem_completedById", fields: [completedById], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "OperationalChecklistItem_completedById_fkey")
+  createdBy User @relation("OperationalChecklistItem_createdById", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "OperationalChecklistItem_createdById_fkey")
 }
 
 model OperationalStatusTransition {
@@ -57,6 +67,10 @@ model OperationalStatusTransition {
 
   @@index([organizationId, objectType, objectId, createdAt])
   @@index([actorUserId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  actorEmployee HrcfoEmployee? @relation("OperationalStatusTransition_actorEmployeeId", fields: [actorEmployeeId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "OperationalStatusTransition_actorEmployeeId_fkey")
+  actorUser User @relation("OperationalStatusTransition_actorUserId", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "OperationalStatusTransition_actorUserId_fkey")
 }
 
 model CalendarResource {
@@ -76,6 +90,11 @@ model CalendarResource {
 
   @@unique([organizationId, name, resourceType])
   @@index([organizationId, resourceType, isActive, archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  createdBy User @relation("CalendarResource_createdById", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "CalendarResource_createdById_fkey")
+  organization Organization @relation("CalendarResource_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarResource_organizationId_fkey")
+  calendarResourceReservations CalendarResourceReservation[] @relation("CalendarResourceReservation_resourceId")
 }
 
 model CalendarResourceReservation {
@@ -95,6 +114,12 @@ model CalendarResourceReservation {
   @@unique([resourceId, eventId])
   @@index([organizationId, resourceId, startsAt, endsAt, status])
   @@index([eventId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  event InternalCalendarEvent @relation("CalendarResourceReservation_eventId", fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarResourceReservation_eventId_fkey")
+  organization Organization @relation("CalendarResourceReservation_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarResourceReservation_organizationId_fkey")
+  requestedBy User @relation("CalendarResourceReservation_requestedById", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "CalendarResourceReservation_requestedById_fkey")
+  resource CalendarResource @relation("CalendarResourceReservation_resourceId", fields: [resourceId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarResourceReservation_resourceId_fkey")
 }
 
 model CalendarExternalSyncState {
@@ -114,6 +139,10 @@ model CalendarExternalSyncState {
   @@unique([organizationId, userId, provider])
   @@index([organizationId, provider, status])
   @@index([userId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("CalendarExternalSyncState_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarExternalSyncState_organizationId_fkey")
+  user User @relation("CalendarExternalSyncState_userId", fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarExternalSyncState_userId_fkey")
 }
 
 model CalendarSlotSuggestion {
@@ -133,6 +162,10 @@ model CalendarSlotSuggestion {
 
   @@index([organizationId, requestedById, createdAt])
   @@index([status, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("CalendarSlotSuggestion_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarSlotSuggestion_organizationId_fkey")
+  requestedBy User @relation("CalendarSlotSuggestion_requestedById", fields: [requestedById], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CalendarSlotSuggestion_requestedById_fkey")
 }
 
 model EnterpriseDocumentIndexState {
@@ -154,6 +187,11 @@ model EnterpriseDocumentIndexState {
   @@unique([organizationId, documentId, versionId])
   @@index([organizationId, status, updatedAt])
   @@index([documentId, versionId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  document EnterpriseDocument @relation("EnterpriseDocumentIndexState_documentId", fields: [documentId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentIndexState_documentId_fkey")
+  organization Organization @relation("EnterpriseDocumentIndexState_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentIndexState_organizationId_fkey")
+  version EnterpriseDocumentVersion? @relation("EnterpriseDocumentIndexState_versionId", fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentIndexState_versionId_fkey")
 }
 
 model EnterpriseDocumentVersionComparison {
@@ -175,6 +213,13 @@ model EnterpriseDocumentVersionComparison {
 
   @@unique([documentId, leftVersionId, rightVersionId])
   @@index([organizationId, status, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  document EnterpriseDocument @relation("EnterpriseDocumentVersionComparison_documentId", fields: [documentId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentVersionComparison_documentId_fkey")
+  leftVersion EnterpriseDocumentVersion @relation("EnterpriseDocumentVersionComparison_leftVersionId", fields: [leftVersionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentVersionComparison_leftVersionId_fkey")
+  organization Organization @relation("EnterpriseDocumentVersionComparison_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentVersionComparison_organizationId_fkey")
+  requestedBy User @relation("EnterpriseDocumentVersionComparison_requestedById", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseDocumentVersionComparison_requestedById_fkey")
+  rightVersion EnterpriseDocumentVersion @relation("EnterpriseDocumentVersionComparison_rightVersionId", fields: [rightVersionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDocumentVersionComparison_rightVersionId_fkey")
 }
 
 model OperationalSlaPolicy {
@@ -195,6 +240,11 @@ model OperationalSlaPolicy {
   updatedAt         DateTime  @updatedAt
 
   @@index([organizationId, objectType, isActive, archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  operationalSlaInstances OperationalSlaInstance[] @relation("OperationalSlaInstance_policyId")
+  createdBy User @relation("OperationalSlaPolicy_createdById", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "OperationalSlaPolicy_createdById_fkey")
+  organization Organization? @relation("OperationalSlaPolicy_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OperationalSlaPolicy_organizationId_fkey")
 }
 
 model OperationalSlaInstance {
@@ -218,4 +268,9 @@ model OperationalSlaInstance {
   @@unique([policyId, objectType, objectId])
   @@index([organizationId, status, dueAt])
   @@index([responsibleUserId, status, dueAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization? @relation("OperationalSlaInstance_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OperationalSlaInstance_organizationId_fkey")
+  policy OperationalSlaPolicy @relation("OperationalSlaInstance_policyId", fields: [policyId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OperationalSlaInstance_policyId_fkey")
+  responsibleUser User? @relation("OperationalSlaInstance_responsibleUserId", fields: [responsibleUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "OperationalSlaInstance_responsibleUserId_fkey")
 }

@@ -16,6 +16,12 @@ model PharmacyReceiptExtension {
   @@unique([organizationId, enterpriseReceiptId])
   @@index([organizationId, purchaseExtensionId])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseReceipt EnterprisePurchaseReceipt @relation("PharmacyReceiptExtension_enterpriseReceiptId", fields: [enterpriseReceiptId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyReceiptExtension_enterpriseReceiptId_fkey")
+  organization Organization @relation("PharmacyReceiptExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "PharmacyReceiptExtension_organizationId_fkey")
+  pharmacyReceipt PharmacyReceipt @relation("PharmacyReceiptExtension_pharmacyReceiptId", fields: [pharmacyReceiptId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyReceiptExtension_pharmacyReceiptId_fkey")
+  purchaseExtension PharmacyPurchaseExtension @relation("PharmacyReceiptExtension_purchaseExtensionId", fields: [organizationId, purchaseExtensionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "PharmacyReceiptExtension_purchaseExtensionId_fkey")
 }
 
 model HealthInsuranceProviderExtension {
@@ -36,4 +42,9 @@ model HealthInsuranceProviderExtension {
   @@unique([organizationId, businessPartyId])
   @@unique([organizationId, migrationKey])
   @@index([organizationId, syncStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  businessParty EnterpriseBusinessParty @relation("HealthInsuranceProviderExtension_businessPartyId", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInsuranceProviderExtension_businessPartyId_fkey")
+  healthInsuranceProvider HealthInsuranceProvider @relation("HealthInsuranceProviderExtension_healthInsuranceProviderId", fields: [healthInsuranceProviderId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "HealthInsuranceProviderExtension_healthInsuranceProviderId_fkey")
+  organization Organization @relation("HealthInsuranceProviderExtension_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "HealthInsuranceProviderExtension_organizationId_fkey")
 }

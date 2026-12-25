@@ -297,6 +297,9 @@ model EnterpriseJournalEntry {
   @@index([organizationId, status, accountingDate])
   @@index([organizationId, journalId, accountingDate])
   @@index([organizationId, sourceEntityType, sourceEntityId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_journalEntryId")
 }
 
 model EnterpriseJournalLine {
@@ -437,6 +440,12 @@ model EnterpriseSalesInvoice {
   @@index([organizationId, businessPartyId, status])
   @@index([organizationId, dueDate, status])
   @@index([organizationId, salesOrderId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthBillingExtension HealthBillingExtension? @relation("HealthBillingExtension_salesInvoiceId")
+  healthInvoicePayerComponents HealthInvoicePayerComponent[] @relation("HealthInvoicePayerComponent_salesInvoiceId")
+  pharmacyInvoiceExtension PharmacyInvoiceExtension? @relation("PharmacyInvoiceExtension_salesInvoiceId")
+  pharmacySalesExtension PharmacySalesExtension? @relation("PharmacySalesExtension_salesInvoiceId")
 }
 
 model EnterpriseSalesInvoiceItem {
@@ -495,6 +504,9 @@ model EnterpriseSalesCreditNote {
   @@unique([organizationId, id])
   @@unique([organizationId, number])
   @@index([organizationId, salesInvoiceId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyRefundExtensions PharmacyRefundExtension[] @relation("PharmacyRefundExtension_salesCreditNoteId")
 }
 
 model EnterpriseSalesCreditNoteItem {
@@ -540,6 +552,9 @@ model EnterpriseReceivable {
   @@unique([organizationId, salesInvoiceId])
   @@index([organizationId, businessPartyId, status])
   @@index([organizationId, dueDate, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthInvoicePayerComponents HealthInvoicePayerComponent[] @relation("HealthInvoicePayerComponent_receivableId")
 }
 
 model EnterpriseReceivableAllocation {
@@ -744,6 +759,8 @@ model EnterpriseSupplierClaimCompensation {
   @@unique([organizationId, idempotencyKey], map: "supplier_comp_idempotency_key")
   @@index([organizationId, claimId, status], map: "supplier_comp_claim_status_idx")
   @@index([organizationId, payableId, status], map: "supplier_comp_payable_status_idx")
+  @@unique([organizationId, postingJournalEntryId], map: "supplier_comp_posting_journal_key")
+  @@unique([organizationId, reversalJournalEntryId], map: "supplier_comp_reversal_journal_key")
 }
 
 model EnterprisePayableAllocation {
@@ -862,6 +879,11 @@ model EnterprisePayment {
   @@index([organizationId, cashSessionId])
   @@index([organizationId, expenseId, status])
   @@index([organizationId, supplierReturnClaimId, status], map: "supplier_claim_refund_status_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthPaymentExtension HealthPaymentExtension? @relation("HealthPaymentExtension_paymentId")
+  pharmacyPaymentExtension PharmacyPaymentExtension? @relation("PharmacyPaymentExtension_paymentId")
+  pharmacyRefundExtension PharmacyRefundExtension? @relation("PharmacyRefundExtension_paymentId")
 }
 
 model EnterprisePaymentAllocation {
@@ -884,6 +906,9 @@ model EnterprisePaymentAllocation {
   @@index([organizationId, paymentId, status])
   @@index([organizationId, receivableId])
   @@index([organizationId, payableId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  healthPayerAllocations HealthPayerAllocation[] @relation("HealthPayerAllocation_paymentAllocationId")
 }
 
 model EnterprisePaymentEvent {
@@ -1069,6 +1094,9 @@ model EnterpriseCashSession {
   @@unique([organizationId, number])
   @@index([organizationId, cashierUserId, status])
   @@index([organizationId, financialAccountId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  pharmacyCashExtension PharmacyCashExtension? @relation("PharmacyCashExtension_cashSessionId")
 }
 
 model EnterpriseCashMovement {
@@ -1432,6 +1460,9 @@ model EnterpriseInventoryAccountingEvent {
   @@unique([organizationId, stockMovementId, eventType])
   @@index([organizationId, inventoryItemId, status])
   @@index([organizationId, returnOriginEventId], map: "inventory_exact_return_origin_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_valuationId")
 }
 
 /// Append-only evidence for a future, atomic nonrecoverable acquisition-cost posting.
