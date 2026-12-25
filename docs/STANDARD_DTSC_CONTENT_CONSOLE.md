@@ -6,7 +6,7 @@ Les bannières conservent audience, surfaces, période, priorité, CTA, dismissa
 
 ## Site public (#1379)
 
-Administration DTSC → Contenus et engagement → « Site public ». Cinq sections, chacune avec son adresse, son historique et sa publication.
+Administration DTSC → Contenus et engagement → « Site public ». Neuf sections, chacune avec son adresse, son historique et sa publication.
 
 | Section | Contenu | Où | Limites |
 | --- | --- | --- | --- |
@@ -15,6 +15,10 @@ Administration DTSC → Contenus et engagement → « Site public ». Cinq secti
 | Témoignages | texte, personne, fonction, entreprise, portrait, date de l’accord | bas de l’accueil | 3 affichés |
 | Questions fréquentes | question, réponse, page | accueil, DTSC Platform ou Tarifs | 40 |
 | Repères des services (#1383) | délai habituel, prix de départ, exemple réel | page du service choisi, « En pratique » | un élément par service |
+| Réalisations (#1387) | travail de DTSC ou d’un client, service, titre, problème, travail fait, résultat, photo, lien, date de l’accord | Réalisations | 300, affichées par six |
+| Projets proposés (#1387) | projet, utilité, pour qui, service | bas de Réalisations | 100 |
+| Équipe (#1387) | nom, fonction, présentation, portrait, profil professionnel, date de l’accord | À propos | 60 |
+| Photos des pages (#1387) | page ou secteur, photo, description, légende | À propos et Secteurs | une par endroit |
 
 | Élément | Où |
 | --- | --- |
@@ -31,6 +35,10 @@ Administration DTSC → Contenus et engagement → « Site public ». Cinq secti
 - Un partenaire a signé un accord avec DTSC. Un outil que DTSC utilise n’est pas un partenaire.
 - `publicSiteContent()` est la seule sortie vers une page : ni élément masqué, ni date d’accord, ni élément hors dates. L’aperçu l’utilise aussi, avec les composants du site.
 - Un service affiché porte au moins un repère. Un champ vide ne laisse rien sur la page. DTSC n’écrit que ce qu’elle peut tenir ; un client nommé dans un exemple a donné son accord écrit.
+- Un projet de client affiché porte le nom que le client accepte et la date de son accord écrit. Un membre de l’équipe affiché porte la date de son accord écrit.
+- Un membre sans portrait garde ses initiales. Sans membre affiché, À propos présente les fonctions de DTSC.
+- Une photo est décrite pour les personnes qui ne la voient pas. Jamais de photo de banque d’images ni d’image créée par IA.
+- « Contenu d’origine » se reprend pour les registres, les réalisations et les projets proposés.
 - Un registre reste un exemple : le site écrit toujours « Exemple, données fictives ». Jamais les chiffres d’un client.
 - Les nombres d’un registre se saisissent une fois, à la française. La page en anglais écrit « 1,180 » pour « 1 180 ».
 - Anglais incomplet : l’élément est signalé, et la page en anglais montre tout l’élément en français, avec `lang="fr"`.

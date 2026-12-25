@@ -85,7 +85,7 @@ test("a logo needs its written agreement, then shows on the home page", async ({
   await signIn(context, "admin");
   await page.goto(base + "/admin/public-site", { waitUntil: "load" });
   const index = page.locator("[data-site-content-index]");
-  await expect(index.getByText("Section masquée")).toHaveCount(4);
+  await expect(index.getByText("Section masquée")).toHaveCount(6);
   await expect(index.getByText("3 affichés")).toBeVisible();
   await index.getByRole("link", { name: "Clients et partenaires" }).click();
   await expect(page.getByText("Aucun logo affiché : cette rangée n’apparaît pas sur le site.")).toHaveCount(2);
@@ -304,13 +304,98 @@ test("the usual time, starting price and real example of a service are entered i
   await site.close();
 });
 
+test("a member of the team, a client project and a photo are entered in the Console", async ({ page, context, browser }) => {
+  test.setTimeout(240000);
+  const site = await visitor(browser);
+  const about = await site.newPage();
+  await about.goto(base + "/a-propos", { waitUntil: "load" });
+  await expect(about.locator("#team").getByRole("heading", { name: "Direction générale" }), "the functions stay until a person is shown").toBeVisible();
+  await expect(about.locator("[data-page-photo]")).toHaveCount(0);
+
+  await signIn(context, "admin");
+  await context.route("**/api/admin/publications/images", (route) => route.fulfill({ status: 201, json: { ok: true, url: imageUrl(1) } }));
+  const upload = (dialog) => dialog.locator("[data-site-image-input]").setInputFiles({ name: "photo.webp", mimeType: "image/webp", buffer: picture });
+  const keep = (dialog) => dialog.getByRole("button", { name: "Garder dans la liste" }).click();
+
+  await page.goto(editor("team"), { waitUntil: "load" });
+  await page.getByRole("button", { name: "Ajouter un membre" }).click();
+  let dialog = page.getByRole("dialog", { name: "Ajouter un membre" });
+  await upload(dialog);
+  await expect(dialog.getByRole("button", { name: "Remplacer l’image" })).toBeVisible();
+  await dialog.getByLabel("Nom et prénom").fill("QA Membre");
+  await dialog.getByLabel("Fonction en français").fill("QA direction");
+  await dialog.getByLabel("Présentation en français").fill("QA première phrase.\n\nQA seconde phrase.");
+  await keep(dialog);
+  await expect(dialog.getByText("Indiquez la date de l’accord écrit, ou masquez cet élément.")).toBeVisible();
+  await dialog.getByLabel("Date de l’accord écrit").fill(AGREED);
+  await keep(dialog);
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Aperçu" }).click();
+  await expect(page.frameLocator("[data-site-preview]").getByRole("heading", { name: "QA Membre" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Aperçu" }).getByRole("button", { name: "Fermer" }).click();
+  expect(await publish(page)).toContain("QA Membre");
+
+  await page.goto(editor("projects"), { waitUntil: "load" });
+  await expect(page.getByRole("button", { name: "Ouvrir DTSC Platform" })).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter une réalisation" }).click();
+  dialog = page.getByRole("dialog", { name: "Ajouter une réalisation" });
+  await dialog.getByLabel("Titre en français").fill("QA projet");
+  await dialog.getByLabel("Client, comme il accepte d’être nommé").fill("QA Pharmacie");
+  await dialog.getByLabel("Date de l’accord écrit").fill(AGREED);
+  await dialog.getByLabel("Le problème en français").fill("QA problème");
+  await dialog.getByLabel("Ce que vous avez fait en français").fill("QA travail");
+  await dialog.locator('[name="site.link"]').fill("dtsc-platform.com");
+  await keep(dialog);
+  await expect(dialog.getByText("Collez l’adresse complète, qui commence par https://.")).toBeVisible();
+  await dialog.locator('[name="site.link"]').fill("/services/formations");
+  await keep(dialog);
+  await expect(dialog).toHaveCount(0);
+  await publish(page);
+  const statuses = [
+    await put(context, "photos", 0, [{ id: "a", visible: true, place: "about", picture: imageUrl(1), altFr: "QA équipe", altEn: "QA team", captionFr: "QA légende", captionEn: null }, { id: "s", visible: true, place: "sante", picture: imageUrl(2), altFr: "QA comptoir", altEn: null, captionFr: null, captionEn: null }]),
+  ];
+  expect(statuses.map((response) => response.status())).toEqual([200]);
+
+  await about.reload({ waitUntil: "load" });
+  await expect(about.getByRole("heading", { name: "QA Membre" })).toBeVisible();
+  await expect(about.getByAltText("Portrait de QA Membre")).toBeVisible();
+  await expect(about.getByText("QA seconde phrase.").first()).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Direction générale" })).toHaveCount(0);
+  await expect(about.getByAltText("QA équipe")).toBeVisible();
+  expect((await about.content()).includes(AGREED), "the agreement date stays in the Console").toBe(false);
+  for (const width of [320, 1440]) {
+    await about.setViewportSize({ width, height: 900 });
+    expect(await about.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px`).toBeLessThanOrEqual(1);
+    await audit(about, "main");
+  }
+  await about.goto(base + "/secteurs#sante", { waitUntil: "load" });
+  await expect(about.getByAltText("QA comptoir")).toBeVisible();
+  await about.goto(base + "/projets", { waitUntil: "load" });
+  const project = about.locator("[data-project]", { hasText: "QA projet" });
+  await expect(project).toContainText("QA Pharmacie");
+  await expect(project.getByRole("link", { name: /^Voir ce projet/ })).toHaveAttribute("href", "/services/formations");
+  await expect(about.getByRole("heading", { name: "Avec nos clients" })).toBeVisible();
+
+  // More than a page can show at once: the next ones open on demand, and can be sorted by service.
+  const work = (n) => ({ id: `m${n}`, visible: true, origin: "client", service: n % 2 ? "data" : "training", titleFr: `QA lot ${n}`, titleEn: null, client: "QA", picture: null, problemFr: "QA", problemEn: null, workFr: "QA", workEn: null, resultFr: null, resultEn: null, link: null, agreedOn: AGREED });
+  expect((await put(context, "projects", 1, Array.from({ length: 20 }, (_, n) => work(n)))).status()).toBe(200);
+  await about.reload({ waitUntil: "load" });
+  await expect(about.locator("[data-project]:visible")).toHaveCount(6);
+  await expect(async () => { await about.getByRole("button", { name: "Voir les suivantes (14)" }).click(); await expect(about.locator("[data-project]:visible")).toHaveCount(12, { timeout: 1000 }); }).toPass();
+  await about.getByRole("group", { name: "Filtrer par service" }).getByRole("button", { name: "Formations" }).click();
+  await expect(about.locator("[data-project]:visible")).toHaveCount(6);
+  await expect(about.getByRole("button", { name: "Voir les suivantes (4)" })).toBeVisible();
+  await expect(about.getByRole("heading", { name: "Notre propre travail" }), "an empty part leaves no title").toHaveCount(0);
+  await site.close();
+});
+
 test("the editor is readable in English, on every width and in both themes", async ({ page, context }) => {
   test.setTimeout(240000);
   await signIn(context, "other");
   for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"], [1440, "dark"]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    for (const section of ["registers", "logos", "testimonials", "questions", "services"]) {
+    for (const section of ["registers", "logos", "testimonials", "questions", "services", "projects", "ideas", "team", "photos"]) {
       await page.goto(editor(section), { waitUntil: "load" });
       const form = page.locator("[data-site-content-form]");
       await expect(form.getByRole("button", { name: "Publish", exact: true })).toBeVisible();

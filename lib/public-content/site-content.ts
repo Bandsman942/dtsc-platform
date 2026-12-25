@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { LedgerPage } from "@/lib/public-i18n/home";
 import type { PublicLocale } from "@/lib/public-locale";
-import { serviceIds, type ServiceId } from "@/lib/public-urls";
+import { photoPlaces, serviceIds, type PhotoPlace, type ServiceId } from "@/lib/public-urls";
 
 /**
  * Sections of the public site that the Console edits. This file holds the checks, shared by the form and the server,
  * and what a page may show: a hidden item, an agreement date or a scheduled date never reaches a visitor.
  */
-export const siteSections = ["registers", "logos", "testimonials", "questions", "services"] as const;
+export const siteSections = ["registers", "logos", "testimonials", "questions", "services", "projects", "ideas", "team", "photos"] as const;
 export type SiteSection = (typeof siteSections)[number];
 
 export const siteLimits = {
@@ -16,6 +16,11 @@ export const siteLimits = {
   testimonials: { stored: 30, visible: 3 },
   questions: { stored: 40, visible: 40 },
   services: { stored: serviceIds.length, visible: serviceIds.length },
+  // Far above what a page needs: these lists only have a limit so that one request stays reasonable.
+  projects: { stored: 300, visible: 300 },
+  ideas: { stored: 100, visible: 100 },
+  team: { stored: 60, visible: 60 },
+  photos: { stored: photoPlaces.length, visible: photoPlaces.length },
 } as const satisfies Record<SiteSection, { stored: number; visible: number }>;
 
 /** Day in Kinshasa (UTC+1, no daylight saving time). */
@@ -33,6 +38,10 @@ const link = z.string().trim().max(300, "TOO_LONG").refine((value) => {
 }, "LINK");
 /** Only an image sent through the Console. */
 const image = z.string().regex(/^\/api\/public\/publication-images\/publications\/[A-Za-z0-9_-]{1,120}\/[a-f0-9-]{36}\.(?:png|jpg|webp)(?:\?v=\d{1,16})?$/, "IMAGE");
+/** The screens of DTSC Platform delivered with the site. The English page shows the English one. */
+const ownScreen = z.string().regex(/^\/brand\/dtsc-platform-(?:dashboard|stock)-fr\.webp$/, "IMAGE");
+/** A page of this site, or a complete https address. */
+const pageOrLink = z.union([z.string().trim().regex(/^\/(?:[a-z0-9-]+\/?)*$/), link], { error: "LINK" });
 const base = { id: z.string().regex(/^[a-z0-9-]{1,40}$/, "ID"), visible: z.boolean() };
 
 type Missing = { visible: boolean } & Record<string, unknown>;
@@ -101,7 +110,52 @@ const serviceItem = z.object({
   if (item.visible && !item.delayFr && !item.priceFr && !item.exampleFr) context.addIssue({ code: "custom", path: ["delayFr"], message: "ONE_FACT" });
 });
 
-export const siteItemSchemas = { registers: registerItem, logos: logoItem, testimonials: testimonialItem, questions: questionItem, services: serviceItem } as const;
+/** A piece of work really delivered. The one of a client needs a name to give and a written agreement. */
+export const projectOrigins = ["own", "client"] as const;
+const projectItem = z.object({
+  ...base,
+  origin: z.enum(projectOrigins),
+  service: optional(z.enum(serviceIds)),
+  titleFr: text(80), titleEn: optional(text(80)),
+  client: optional(text(80)),
+  picture: optional(z.union([image, ownScreen], { error: "IMAGE" })),
+  problemFr: paragraph(400), problemEn: optional(paragraph(400)),
+  workFr: paragraph(600), workEn: optional(paragraph(600)),
+  resultFr: optional(paragraph(400)), resultEn: optional(paragraph(400)),
+  link: optional(pageOrLink),
+  agreedOn: agreement,
+}).strict().superRefine((item, context) => {
+  if (item.origin === "client") requiredWhenVisible({ client: "REQUIRED", agreedOn: "AGREEMENT" })(item, context);
+});
+
+/** A project a visitor can ask for. Never presented as delivered. */
+const ideaItem = z.object({
+  ...base,
+  service: z.enum(serviceIds),
+  titleFr: text(80), titleEn: optional(text(80)),
+  purposeFr: text(120), purposeEn: optional(text(120)),
+  audienceFr: text(80), audienceEn: optional(text(80)),
+}).strict();
+
+const teamItem = z.object({
+  ...base,
+  name: text(80),
+  roleFr: text(80), roleEn: optional(text(80)),
+  bioFr: optional(paragraph(500)), bioEn: optional(paragraph(500)),
+  portrait: optional(image),
+  profile: optional(link),
+  agreedOn: agreement,
+}).strict().superRefine(requiredWhenVisible({ agreedOn: "AGREEMENT" }));
+
+const photoItem = z.object({
+  ...base,
+  place: z.enum(photoPlaces),
+  picture: optional(image),
+  altFr: text(140), altEn: optional(text(140)),
+  captionFr: optional(text(120)), captionEn: optional(text(120)),
+}).strict().superRefine(requiredWhenVisible({ picture: "PHOTO_REQUIRED" }));
+
+export const siteItemSchemas = { registers: registerItem, logos: logoItem, testimonials: testimonialItem, questions: questionItem, services: serviceItem, projects: projectItem, ideas: ideaItem, team: teamItem, photos: photoItem } as const;
 export type SiteItems = { [S in SiteSection]: Array<z.infer<(typeof siteItemSchemas)[S]>> };
 export type SiteItem<S extends SiteSection = SiteSection> = SiteItems[S][number];
 
@@ -111,13 +165,16 @@ const sectionSchema = <S extends SiteSection>(section: S) => z.array(siteItemSch
   const items = value as Array<{ id: string; visible: boolean }>;
   if (new Set(items.map(({ id }) => id)).size !== items.length) context.addIssue({ code: "custom", message: "ID" });
   if (items.filter(({ visible }) => visible).length > siteLimits[section].visible) context.addIssue({ code: "custom", message: "TOO_MANY_VISIBLE" });
-  if (section === "services") (value as Array<{ service: ServiceId }>).forEach(({ service }, index, all) => {
-    if (all.findIndex((other) => other.service === service) < index) context.addIssue({ code: "custom", path: [index, "service"], message: "SERVICE_TWICE" });
+  const once = <K extends string>(field: K, message: string) => (value as Array<Record<K, string>>).forEach((item, index, all) => {
+    if (all.findIndex((other) => other[field] === item[field]) < index) context.addIssue({ code: "custom", path: [index, field], message });
   });
+  if (section === "services") once("service", "SERVICE_TWICE");
+  if (section === "photos") once("place", "PLACE_TWICE");
   if (section === "registers" && !items.some(always)) context.addIssue({ code: "custom", message: "ONE_REGISTER" });
 });
 export const siteSectionSchemas = {
   registers: sectionSchema("registers"), logos: sectionSchema("logos"), testimonials: sectionSchema("testimonials"), questions: sectionSchema("questions"), services: sectionSchema("services"),
+  projects: sectionSchema("projects"), ideas: sectionSchema("ideas"), team: sectionSchema("team"), photos: sectionSchema("photos"),
 } as const;
 
 /** `{ "2.agreedOn": "AGREEMENT", "": "TOO_MANY_VISIBLE" }`: the form finds the item and the field again. */
@@ -148,7 +205,12 @@ export type LogoView = Shown & { name: string; image: string; link: string | nul
 export type TestimonialView = Shown & { quote: string; person: string; role: string; company: string; photo: string | null };
 export type QuestionView = Shown & { question: string; answer: string[] };
 export type ServiceFactsView = Shown & { delay: string | null; price: string | null; example: string[] };
-export type SiteContent = { registers: LedgerPage[]; clients: LogoView[]; partners: LogoView[]; testimonials: TestimonialView[]; questions: Record<QuestionPage, QuestionView[]>; services: Partial<Record<ServiceId, ServiceFactsView>> };
+export type ProjectView = Shown & { title: string; client: string | null; service: ServiceId | null; picture: string | null; problem: string[]; work: string[]; result: string[]; link: string | null };
+export type IdeaView = Shown & { service: ServiceId; title: string; purpose: string; audience: string };
+export type MemberView = Shown & { name: string; role: string; bio: string[]; portrait: string | null; profile: string | null };
+export type PhotoView = Shown & { picture: string; alt: string; caption: string | null };
+export type SiteContent = { registers: LedgerPage[]; clients: LogoView[]; partners: LogoView[]; testimonials: TestimonialView[]; questions: Record<QuestionPage, QuestionView[]>; services: Partial<Record<ServiceId, ServiceFactsView>>;
+  projects: Record<(typeof projectOrigins)[number], ProjectView[]>; ideas: IdeaView[]; team: MemberView[]; photos: Partial<Record<PhotoPlace, PhotoView>> };
 
 /** « 1 180 » is written « 1,180 » in English, « 12,50 » is « 12.50 ». Anything else is a word: unchanged. */
 const englishFigure = (value: string) => /^-?\d{1,3}(?:[ \u00a0\u202f]?\d{3})*(?:,\d+)?$/.test(value) ? value.replace(",", ".").replace(/[ \u00a0\u202f]/g, ",") : value;
@@ -191,6 +253,32 @@ export function toServiceFacts(item: SiteItem<"services">, locale: PublicLocale)
   return { id: item.id, ...lang, delay: fact(item.delayFr, item.delayEn), price: fact(item.priceFr, item.priceEn), example: fact(item.exampleFr, item.exampleEn)?.split(/\n+/) ?? [] };
 }
 
+const paragraphs = (value: string | null) => value?.split(/\n+/) ?? [];
+
+export function toProject(item: SiteItem<"projects">, locale: PublicLocale): ProjectView {
+  const { pick, lang } = wording(item, locale);
+  return {
+    id: item.id, ...lang, title: pick(item.titleFr, item.titleEn), client: item.origin === "client" ? item.client : null, service: item.service, link: item.link,
+    picture: locale === "en" && item.picture ? item.picture.replace(/^(\/brand\/.*)-fr\.webp$/, "$1-en.webp") : item.picture,
+    problem: paragraphs(pick(item.problemFr, item.problemEn)), work: paragraphs(pick(item.workFr, item.workEn)), result: paragraphs(item.resultFr && pick(item.resultFr, item.resultEn)),
+  };
+}
+
+export function toIdea(item: SiteItem<"ideas">, locale: PublicLocale): IdeaView {
+  const { pick, lang } = wording(item, locale);
+  return { id: item.id, ...lang, service: item.service, title: pick(item.titleFr, item.titleEn), purpose: pick(item.purposeFr, item.purposeEn), audience: pick(item.audienceFr, item.audienceEn) };
+}
+
+export function toMember(item: SiteItem<"team">, locale: PublicLocale): MemberView {
+  const { pick, lang } = wording(item, locale);
+  return { id: item.id, ...lang, name: item.name, role: pick(item.roleFr, item.roleEn), bio: paragraphs(item.bioFr && pick(item.bioFr, item.bioEn)), portrait: item.portrait, profile: item.profile };
+}
+
+export function toPhoto(item: SiteItem<"photos">, locale: PublicLocale): PhotoView {
+  const { pick, lang } = wording(item, locale);
+  return { id: item.id, ...lang, picture: item.picture ?? "", alt: pick(item.altFr, item.altEn), caption: item.captionFr && pick(item.captionFr, item.captionEn) };
+}
+
 export const toLogo = ({ id, name, image: file, link: href }: SiteItem<"logos">): LogoView[] => (file ? [{ id, name, image: file, link: href }] : []);
 
 /** Exactly what the site shows today. The preview of the Console uses it too. */
@@ -204,5 +292,15 @@ export function publicSiteContent(items: SiteItems, locale: PublicLocale, today 
     testimonials: visible(items.testimonials).slice(0, siteLimits.testimonials.visible).map((item) => toTestimonial(item, locale)),
     questions: Object.fromEntries(questionPages.map((page) => [page, visible(items.questions).filter((item) => item.page === page).map((item) => toQuestion(item, locale))])) as SiteContent["questions"],
     services: Object.fromEntries(visible(items.services).map((item) => [item.service, toServiceFacts(item, locale)])),
+    projects: Object.fromEntries(projectOrigins.map((origin) => [origin, visible(items.projects).filter((item) => item.origin === origin).map((item) => toProject(item, locale))])) as SiteContent["projects"],
+    ideas: visible(items.ideas).map((item) => toIdea(item, locale)),
+    team: visible(items.team).map((item) => toMember(item, locale)),
+    photos: Object.fromEntries(visible(items.photos).filter((item) => item.picture).map((item) => [item.place, toPhoto(item, locale)])),
   };
+}
+
+/** How many items a visitor sees in one section. */
+export function shownItems(content: SiteContent, section: SiteSection): number {
+  if (section === "logos") return content.clients.length + content.partners.length;
+  return Object.values(content[section]).flat().length;
 }

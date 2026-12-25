@@ -15,6 +15,7 @@ import {
   Target,
 } from "lucide-react";
 import { platformCopy } from "@/lib/public-i18n/platform";
+import { sectorsCopy } from "@/lib/public-i18n/sectors";
 import { servicesCopy } from "@/lib/public-i18n/services";
 import { serviceIds, serviceSlugs } from "@/lib/public-urls";
 import { ContactNewsletterSection } from "@/components/public/contact-newsletter-section";
@@ -49,15 +50,18 @@ const proofs = [
   { key: "decision", icon: CheckCircle2 },
 ] as const;
 
-/** « Demander une proposition » on a service page opens the form with that service as its subject. */
-function subjectOf(service: string | string[] | undefined, locale: PublicLocale) {
+/** A service page or an industry opens the form with its name as the subject. Anything else is ignored. */
+function subjectOf({ service, sector }: Query, locale: PublicLocale) {
   if (service === "dtsc-platform") return platformCopy[locale].subject;
+  const industry = sectorsCopy[locale].items.find(({ id }) => id === sector);
+  if (industry) return sectorsCopy[locale].subject.replace("{0}", industry.name);
   const id = serviceIds.find((item) => serviceSlugs[item] === service);
   return servicesCopy[locale].items.find((item) => item.id === id)?.name;
 }
+type Query = { service?: string | string[]; sector?: string | string[] };
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ service?: string | string[] }> }) {
-  const [locale, identity, { service }] = await Promise.all([getPublicLocale(), getDtscIdentity(), searchParams]);
+export default async function ContactPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const [locale, identity, query] = await Promise.all([getPublicLocale(), getDtscIdentity(), searchParams]);
   const copy = contactPageCopy[locale];
   const qualificationCards = needs.map((need) => ({ ...need, ...copy.needs[need.key] }));
   const cards = filledRows(qualificationCards.length);
@@ -206,7 +210,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
             {copy.form.text}
           </p>
         </div>
-        <ContactNewsletterSection contactEmail={identity.email} subject={subjectOf(service, locale)} locale={locale} />
+        <ContactNewsletterSection contactEmail={identity.email} subject={subjectOf(query, locale)} locale={locale} />
       </section>
 
       <section className="dtsc-public-band-soft border-t border-dtsc-border">

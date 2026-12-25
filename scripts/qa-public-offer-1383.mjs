@@ -9,7 +9,7 @@ const { servicesCopy } = await import("../lib/public-i18n/services.ts");
 const { platformCopy } = await import("../lib/public-i18n/platform.ts");
 const { publicHomeCopy } = await import("../lib/public-i18n/home.ts");
 const { serviceIds, servicePath } = await import("../lib/public-urls.ts");
-const { issueCodes, publicSiteContent, siteSectionSchemas } = await import("../lib/public-content/site-content.ts");
+const { issueCodes, publicSiteContent, siteSections, siteSectionSchemas } = await import("../lib/public-content/site-content.ts");
 const { defaultRegisters } = await import("../lib/public-content/default-registers.ts");
 const read = (path) => readFileSync(path, "utf8");
 
@@ -39,7 +39,7 @@ assert.deepEqual(codes([{ ...facts, delayFr: " ", exampleFr: null }]), { "0.dela
 assert.deepEqual(codes([{ ...facts, visible: false, delayFr: null, exampleFr: null }]), {}, "a draft can wait");
 assert.deepEqual(codes([facts, { ...facts, id: "g" }]), { "1.service": "SERVICE_TWICE" });
 assert.ok(!siteSectionSchemas.services.safeParse([{ ...facts, service: "unknown" }]).success);
-const shown = (items, locale) => publicSiteContent({ registers: defaultRegisters, logos: [], testimonials: [], questions: [], services: items }, locale).services;
+const shown = (items, locale) => publicSiteContent({ ...Object.fromEntries(siteSections.map((section) => [section, []])), registers: defaultRegisters, services: items }, locale).services;
 assert.deepEqual(shown([{ ...facts, visible: false }], "fr"), {});
 assert.deepEqual(shown([facts], "fr"), { training: { id: "f", delay: "Deux semaines", price: null, example: ["Un.", "Deux."] } });
 assert.equal(shown([facts], "en").training.lang, "fr", "a missing translation shows the French text, declared as French");

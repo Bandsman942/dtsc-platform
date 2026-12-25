@@ -1,3 +1,7 @@
+## Refonte du site public, lot 4 · #1387
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1387) : Secteurs, Réalisations, À propos ; membre, projet et photo ajoutés dans la Console, puis masqués.
+
 ## Vue d’ensemble, Budgets et dépenses, modification des factures · #1384
 
 - [ ] Facture client en brouillon : « Modifier », changer une quantité, ajouter une ligne, enregistrer. Le numéro reste, le total suit, le statut est « Brouillon ».

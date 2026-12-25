@@ -5,18 +5,25 @@ import { createPortal } from "react-dom";
 import { previewFontStyles } from "@/components/admin/site-content/preview-fonts";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { LedgerCarousel } from "@/components/public/home/ledger-carousel";
-import { publicColumn } from "@/components/public/public-section";
+import { publicColumn, PublicSection } from "@/components/public/public-section";
+import { PagePhoto } from "@/components/public/site/page-photo";
+import { ProjectIdeas } from "@/components/public/site/project-ideas";
+import { ProjectList } from "@/components/public/site/project-list";
+import { Team } from "@/components/public/site/team";
 import { LogoStrip } from "@/components/public/site/logo-strip";
 import { ServiceFacts } from "@/components/public/site/service-facts";
 import { PublicQuestions } from "@/components/public/site/public-questions";
 import { Testimonials } from "@/components/public/site/testimonials";
 import { Dialog } from "@/components/ui/dialog";
 import { ViewSwitch } from "@/components/workspace/view-switch";
-import { publicSiteContent, type SiteItems, type SiteSection } from "@/lib/public-content/site-content";
+import { publicSiteContent, shownItems, siteSections, type SiteItems, type SiteSection } from "@/lib/public-content/site-content";
+import { aboutCopy } from "@/lib/public-i18n/about";
 import { publicHomeCopy } from "@/lib/public-i18n/home";
+import { projectsCopy } from "@/lib/public-i18n/projects";
 import { servicesCopy } from "@/lib/public-i18n/services";
 import { siteSectionsCopy } from "@/lib/public-i18n/site-sections";
 import type { PublicLocale } from "@/lib/public-locale";
+import { photoPlaces } from "@/lib/public-urls";
 import { cn } from "@/lib/utils";
 
 const SCREENS = { phone: { width: 390, height: 700 }, computer: { width: 1280, height: 800 } } as const;
@@ -54,9 +61,10 @@ export function SitePreview({ section, items, onClose }: { section: SiteSection;
     setBody(page.body);
   }
 
-  const content = publicSiteContent({ registers: [], logos: [], testimonials: [], questions: [], services: [], [section]: items } as unknown as SiteItems, locale);
+  const content = publicSiteContent({ ...Object.fromEntries(siteSections.map((id) => [id, []])), [section]: items } as unknown as SiteItems, locale);
   const copy = siteSectionsCopy[locale];
-  const shown = content.registers.length + content.clients.length + content.partners.length + content.testimonials.length + Object.values(content.questions).flat().length + Object.keys(content.services).length;
+  const projects = projectsCopy[locale];
+  const shown = shownItems(content, section);
 
   return (
     <Dialog open title={tr("Aperçu")} onClose={onClose} className="max-w-6xl">
@@ -72,7 +80,7 @@ export function SitePreview({ section, items, onClose }: { section: SiteSection;
         </div>
       </div>
       {body ? createPortal(
-        <div lang={locale} className="dtsc-public-header min-h-screen bg-dtsc-page text-lg leading-7 text-dtsc-ink">
+        <div lang={locale} onClickCapture={(event) => { if ((event.target as Element).closest("a")) event.preventDefault(); }} className="dtsc-public-header min-h-screen bg-dtsc-page text-lg leading-7 text-dtsc-ink">
           {content.registers.length ? <div className="dtsc-cloth"><div className={cn(publicColumn, "pt-10")}><LedgerCarousel copy={{ ...publicHomeCopy[locale].ledger, pages: content.registers }} /></div></div> : null}
           <LogoStrip title={copy.clients} titleId="preview-clients" logos={content.clients} copy={copy} />
           <LogoStrip title={copy.partners} titleId="preview-partners" logos={content.partners} copy={copy} />
@@ -81,6 +89,15 @@ export function SitePreview({ section, items, onClose }: { section: SiteSection;
           <PublicQuestions title={copy.questions.platform} items={content.questions.platform} />
           <PublicQuestions title={copy.questions.pricing} items={content.questions.pricing} />
           {servicesCopy[locale].items.map(({ id, name }) => { const facts = content.services[id]; return facts ? <ServiceFacts key={id} id={id} facts={facts} copy={{ ...servicesCopy[locale].page.facts, title: name }} /> : null; })}
+          {(["client", "own"] as const).map((origin) => content.projects[origin].length ? (
+            <PublicSection key={origin} ground="mist" titleId={`preview-${origin}`}>
+              <h2 id={`preview-${origin}`} className="dtsc-h2">{origin === "own" ? projects.own : projects.clients}</h2>
+              <ProjectList items={content.projects[origin]} copy={projects} locale={locale} />
+            </PublicSection>
+          ) : null)}
+          {content.ideas.length ? <PublicSection ground="paper" titleId="preview-ideas"><h2 id="preview-ideas" className="dtsc-h2">{projects.ideas.title}</h2><ProjectIdeas items={content.ideas} copy={projects.ideas} locale={locale} titleId="preview-ideas" /></PublicSection> : null}
+          {content.team.length ? <PublicSection ground="mist" titleId="preview-team"><h2 id="preview-team" className="dtsc-h2">{aboutCopy[locale].team.title}</h2><Team members={content.team} copy={aboutCopy[locale].team} locale={locale} /></PublicSection> : null}
+          {photoPlaces.map((place) => { const photo = content.photos[place]; return photo ? <div key={place} className={cn(publicColumn, "py-8")}><PagePhoto photo={photo} sizes="100vw" className={place === "about" ? "aspect-[4/3]" : "aspect-[16/9]"} /></div> : null; })}
         </div>, body) : null}
     </Dialog>
   );

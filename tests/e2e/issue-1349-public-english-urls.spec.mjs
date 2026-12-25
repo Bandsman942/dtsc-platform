@@ -74,7 +74,7 @@ test.describe("browser in English", () => {
     const menu = page.getByRole("navigation", { name: "Main navigation" });
     await menu.getByRole("link", { name: "Our work" }).click();
     await expect(page).toHaveURL(base + "/en/projets");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Applications of the 7 DTSC digital services.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What we have built, and what we can build for you.");
     await expect(menu.getByRole("link", { name: "Our work" })).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: "Search the DTSC website" }).click();
     await page.getByRole("dialog").getByRole("textbox").fill("pricing");

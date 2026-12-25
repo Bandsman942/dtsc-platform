@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 export const generateMetadata = (): Promise<Metadata> => publicPageMetadata("/", { fr: publicHomeCopy.fr.metadata, en: publicHomeCopy.en.metadata });
 
-const covers = { health: "bg-dtsc-navy", retail: "bg-dtsc-gold", insurance: "bg-dtsc-bordeaux-cover" } as const;
+const covers = { sante: "bg-dtsc-navy", commerce: "bg-dtsc-gold", assurances: "bg-dtsc-bordeaux-cover" } as const;
 
 export default async function HomePage() {
   const lang = await getPublicLocale();
@@ -104,7 +104,7 @@ export default async function HomePage() {
                 <div className={cn("dtsc-notebook min-h-64 py-8 pl-12 pr-6 md:min-h-80 lg:pl-14 lg:pr-9", covers[item.id as keyof typeof covers])}>
                   <p className="dtsc-hand rounded-label border-[3px] border-double border-dtsc-gold bg-dtsc-surface px-5 py-4 text-base leading-9">{item.quote}</p>
                 </div>
-                <h3 className="dtsc-h3 mt-5">{item.name}</h3>
+                <h3 className="dtsc-h3 mt-5"><PublicLink locale={lang} href={item.href} className="hover:underline hover:decoration-dtsc-gold hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dtsc-focus">{item.name}</PublicLink></h3>
                 <p className="mt-2 text-dtsc-muted">{item.text}</p>
               </article>
             ))}

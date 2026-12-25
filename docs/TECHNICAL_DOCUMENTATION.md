@@ -40,6 +40,8 @@
 
 > **Pages de l’offre · #1383** — `serviceSlugs` (`lib/public-urls.ts`) donne l’adresse des sept services, `app/services/[slug]` les affiche, `servicesCopy` porte leurs textes pour toute la plateforme. `replacedPublicPath()` et le middleware redirigent en 308 les pages retirées. La section `services` de `DtscPublicSiteContent` porte délai, prix de départ et exemple ; `publicSiteContent()` les donne par service. `COMMERCIAL_COPY` écrit les textes des offres dans les mots du client. [Règles et recette](PUBLIC_NAVIGATION_V2.md#pages-de-loffre-1383).
 
+> **Preuves du site · #1387** — Réalisations, projets proposés, équipe et photos sont des sections de `DtscPublicSiteContent` : schémas et vues dans `lib/public-content/site-content.ts`, contenu d’origine dans `default-projects.ts`. `photoPlaces` et `sectorIds` (`lib/public-urls.ts`) donnent les endroits et les ancres. Pages : `app/projets`, `app/secteurs`, `app/a-propos`. [Règles et recette](PUBLIC_NAVIGATION_V2.md#pages-des-preuves-1387).
+
 > **Menus de navigation du site · #1330, #1374** — Sept liens directs, sans panneau. `components/public/public-links.ts` est la seule liste des pages pour l’en-tête, le menu mobile et le pied de page ; `within` rattache une page à son entrée. Une fenêtre `fixed` s’ouvre avec `createPortal`, hors de l’en-tête. `scripts/qa-public-navigation-1330.mjs` vérifie ces règles et qu’aucune page n’est perdue.
 
 > **Liens vers les API · #1326** — Une route `/api/` s’ouvre avec `<a>`. `<Link>` la précharge dès qu’il est visible et exécute la demande sans clic. `scripts/qa-api-links-1326.mjs` le vérifie.

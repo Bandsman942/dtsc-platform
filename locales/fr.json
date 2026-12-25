@@ -1196,6 +1196,14 @@
       "siteQuestionsText": "Les questions et réponses de l’accueil, de DTSC Platform et des Tarifs.",
       "siteServices": "Repères des services",
       "siteServicesText": "Le délai habituel, le prix de départ et un exemple réel, sur la page de chaque service.",
+      "siteProjects": "Réalisations",
+      "siteProjectsText": "Les travaux de DTSC et les projets de clients, sur la page Réalisations. Ajoutez-en autant que nécessaire.",
+      "siteIdeas": "Projets proposés",
+      "siteIdeasText": "Les projets qu’un visiteur peut vous confier, en bas de la page Réalisations.",
+      "siteTeam": "Équipe",
+      "siteTeamText": "Le portrait, la fonction et la présentation de chaque membre, sur la page À propos.",
+      "sitePhotos": "Photos des pages",
+      "sitePhotosText": "La photo de la page À propos et celle de chaque secteur.",
       "siteShown": "{0} affichés",
       "siteShownOne": "1 affiché",
       "siteHidden": "Section masquée",
@@ -1264,7 +1272,7 @@
       },
       "public-site": {
         "label": "Site public",
-        "description": "Accueil, clients, témoignages, questions et services"
+        "description": "Accueil, clients, réalisations, équipe et photos"
       },
       "users": {
         "label": "Utilisateurs & accès",

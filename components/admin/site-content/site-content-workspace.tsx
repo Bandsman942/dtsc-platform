@@ -6,13 +6,15 @@ import { getPublicUrl } from "@/lib/domains";
 import { translate } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 import { getSiteRecords, originalSiteItems, siteSettingCode } from "@/lib/public-content/get-site-content";
-import { publicSiteContent, readSiteItems, siteSections, type SiteItem, type SiteItems, type SiteSection } from "@/lib/public-content/site-content";
+import { publicSiteContent, readSiteItems, shownItems, siteSections, type SiteItem, type SiteItems, type SiteSection } from "@/lib/public-content/site-content";
 import { publicHref } from "@/lib/public-urls";
 import { formatUserDateTime } from "@/lib/user-format";
 
 const focusOf = (section: SiteSection) => `site-${section}`;
 const labelOf = (section: SiteSection) => `site${section[0].toUpperCase()}${section.slice(1)}`;
 const VERSIONS = 10;
+/** Where a visitor sees the section. The others are on the home page. */
+const pageOf: Partial<Record<SiteSection, string>> = { services: "/services", projects: "/projets", ideas: "/projets", team: "/a-propos", photos: "/a-propos" };
 
 /** « Site public »: the list of editable sections, or the editor of the one asked for in the address. */
 export async function SiteContentWorkspace({ focus, user, canManage }: { focus: string | null; user: Parameters<typeof formatUserDateTime>[1] & { locale?: string | null }; canManage: boolean }) {
@@ -23,10 +25,7 @@ export async function SiteContentWorkspace({ focus, user, canManage }: { focus: 
 
   if (!section) {
     const shown = publicSiteContent(Object.fromEntries(siteSections.map((id) => [id, records[id].items])) as SiteItems, locale);
-    const counts: Record<SiteSection, number> = {
-      registers: shown.registers.length, logos: shown.clients.length + shown.partners.length,
-      testimonials: shown.testimonials.length, questions: Object.values(shown.questions).flat().length, services: Object.keys(shown.services).length,
-    };
+    const counts = Object.fromEntries(siteSections.map((id) => [id, shownItems(shown, id)])) as Record<SiteSection, number>;
     return <SiteContentIndex sections={siteSections.map((id) => ({
       id, href: getConsoleSectionHref("public-site", { focus: focusOf(id) }), title: t(labelOf(id)), meta: t(`${labelOf(id)}Text`),
       shown: counts[id] > 0, badge: counts[id] ? t(counts[id] === 1 ? "siteShownOne" : "siteShown").replace("{0}", String(counts[id])) : t("siteHidden"),
@@ -52,8 +51,8 @@ export async function SiteContentWorkspace({ focus, user, canManage }: { focus: 
         revision={record.revision}
         lastChange={record.updatedAt ? { date: formatUserDateTime(record.updatedAt, user), author: nameOf(record.updatedById) } : null}
         versions={versions}
-        original={section === "registers" && record.revision ? originalSiteItems("registers") : null}
-        siteHref={getPublicUrl(publicHref(section === "services" ? "/services" : "/", locale))}
+        original={record.revision && originalSiteItems(section).length ? originalSiteItems(section) as SiteItem[] : null}
+        siteHref={getPublicUrl(publicHref(pageOf[section] ?? "/", locale))}
         canEdit={canManage}
       />
     </ConsoleSubsection>

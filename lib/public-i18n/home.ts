@@ -1,6 +1,7 @@
 // Homepage wording. French and English keep the same keys, links and number of items (qa-public-english-content).
 // The three registers are an example: the page says so next to them. Never replace them with a client's figures.
 // The Console can publish others (lib/public-content): these ones are shown until then.
+import { sectorsCopy, type PublicSector } from "@/lib/public-i18n/sectors";
 import { servicesCopy, type PublicService } from "@/lib/public-i18n/services";
 import { servicePath } from "@/lib/public-urls";
 
@@ -67,6 +68,10 @@ const needs = (services: PublicService[], link: string, expert: ClientNeed): Cli
   ...services.map(({ id, quote, name, answer, receive }) => ({ id, quote, name, answer, receive, href: servicePath(id), link })),
   expert,
 ];
+/** Three of the seven industries, with a line of their own. Their sentence and their name are those of /secteurs. */
+const industries = (sectors: PublicSector[], texts: Partial<Record<PublicSector["id"], string>>) =>
+  sectors.flatMap(({ id, quote, name }) => (texts[id] ? [{ id, quote, name, text: texts[id], href: `/secteurs#${id}` }] : []));
+
 const frNeeds = needs(servicesCopy.fr.items, servicesCopy.fr.see, {
   id: "expert", quote: "« Je ne sais pas par où commencer. »", name: "Parler à un expert", answer: "Racontez-nous une journée de travail. Nous repérons avec vous le premier point à régler.",
   receive: ["Un premier échange", "Une réponse claire, même si vous n’avez pas besoin de nous", "Une proposition écrite"], href: "/contact", link: "Nous écrire",
@@ -116,11 +121,11 @@ const fr = {
   },
   industries: {
     title: "Chaque métier a son cahier. Nous connaissons les vôtres.",
-    items: [
-      { id: "health", quote: "« Le médicament manque, et on l’apprend devant le patient. »", name: "Santé et pharmacies", text: "Dates de péremption, ruptures, caisse et dossiers patients suivis sans cahier." },
-      { id: "retail", quote: "« Trois caisses, trois totaux. Lequel est le bon ? »", name: "Commerce et distribution", text: "Plusieurs boutiques et plusieurs caisses, en dollars et en francs congolais." },
-      { id: "insurance", quote: "« Un contrat expire et personne n’a appelé le client. »", name: "Assurances", text: "Contrats à renouveler, sinistres en attente et factures médicales à contrôler." },
-    ],
+    items: industries(sectorsCopy.fr.items, {
+      sante: "Dates de péremption, ruptures, caisse et dossiers patients suivis sans cahier.",
+      commerce: "Plusieurs boutiques et plusieurs caisses, en dollars et en francs congolais.",
+      assurances: "Contrats à renouveler, sinistres en attente et factures médicales à contrôler.",
+    }),
     all: "Voir les sept secteurs",
   },
   method: {
@@ -177,11 +182,11 @@ const en: typeof fr = {
   },
   industries: {
     title: "Every trade has its notebook. We know yours.",
-    items: [
-      { id: "health", quote: "“The medicine is out of stock, and we find out in front of the patient.”", name: "Healthcare and pharmacies", text: "Expiry dates, shortages, cash and patient files, followed without a notebook." },
-      { id: "retail", quote: "“Three tills, three totals. Which one is right?”", name: "Retail and distribution", text: "Several shops and several tills, in US dollars and Congolese francs." },
-      { id: "insurance", quote: "“A contract expires and nobody called the client.”", name: "Insurance", text: "Contracts to renew, pending claims and medical bills to check." },
-    ],
+    items: industries(sectorsCopy.en.items, {
+      sante: "Expiry dates, shortages, cash and patient files, followed without a notebook.",
+      commerce: "Several shops and several tills, in US dollars and Congolese francs.",
+      assurances: "Contracts to renew, pending claims and medical bills to check.",
+    }),
     all: "See the seven industries",
   },
   method: {

@@ -17,7 +17,7 @@ const image = "/api/public/publication-images/publications/qa-user/11111111-1111
 const logo = { id: "a", visible: true, kind: "client", name: "QA A", image, link: "https://example.com/", agreedOn: "2026-01-02" };
 const testimonial = { id: "t", visible: true, quoteFr: "Texte", quoteEn: null, person: "QA", roleFr: "Gérante", roleEn: null, company: "QA", photo: null, agreedOn: "2026-01-02" };
 const question = { id: "q", visible: true, page: "home", questionFr: "Combien ?", questionEn: "How much?", answerFr: "Une ligne.\n\nUne autre.", answerEn: "One line." };
-const everything = (values) => ({ registers: defaultRegisters, logos: [], testimonials: [], questions: [], services: [], ...values });
+const everything = (values) => ({ ...Object.fromEntries(siteSections.map((section) => [section, []])), registers: defaultRegisters, ...values });
 
 // 1. Before the first change, the site shows exactly the registers written in the code, and no other section.
 assert.deepEqual(codes("registers", defaultRegisters), {});

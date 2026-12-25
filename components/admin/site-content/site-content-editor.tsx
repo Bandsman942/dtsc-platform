@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SiteItemDialog } from "@/components/admin/site-content/site-item-dialog";
-import { blankItem, groupOf, nameOf, pictureOf, siteErrors, siteWording, tooManyVisible } from "@/components/admin/site-content/site-wording";
+import { blankItem, groupOf, nameOf, pictureOf, serviceName, siteErrors, siteWording, tooManyVisible } from "@/components/admin/site-content/site-wording";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -67,6 +67,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
   }, [dirty, router, tr]);
 
   const problem = (code: string) => tr(code === "TOO_MANY_VISIBLE" ? tooManyVisible[section] : siteErrors[code] ?? "Vérifiez ce champ.");
+  const label = (item: SiteItem) => nameOf(item, locale) ?? tr("Page À propos");
   const replace = (item: SiteItem) => setItems((current) => (current.some(({ id }) => id === item.id) ? current.map((entry) => (entry.id === item.id ? item : entry)) : [...current, item]));
 
   function toggle(item: SiteItem) {
@@ -102,7 +103,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
     const answer = await confirmSensitiveAction({
       title: tr("Publier cette section ?"),
       description: [
-        shown.length ? tr("Le site montrera tout de suite : {0}.", [shown.map((item) => nameOf(item, locale)).join(", ")]) : tr("Aucun élément affiché : la section disparaît du site tout de suite."),
+        shown.length ? tr("Le site montrera tout de suite : {0}.", [shown.length > 8 ? tr("{0} et {1} autres", [shown.slice(0, 8).map(label).join(", "), shown.length - 8]) : shown.map(label).join(", ")]) : tr("Aucun élément affiché : la section disparaît du site tout de suite."),
         untranslated ? tr("Version anglaise manquante pour {0} : la page en anglais montrera le texte français.", [untranslated]) : "",
       ].filter(Boolean).join(" "),
       confirmLabel: tr("Publier"), cancelLabel: tr("Annuler"), reason: { label: tr("Motif"), minLength: 3 },
@@ -128,19 +129,24 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
 
   function row(item: SiteItem, position: number, last: number) {
     const picture = pictureOf(item);
+    const shape = "image" in item ? "h-12 w-20 dtsc-logo-label" : "photo" in item || "portrait" in item ? "h-14 w-11 bg-dtsc-soft" : "picture" in item ? "h-12 w-20 bg-dtsc-soft" : null;
     const before = published.find(({ id }) => id === item.id);
     const scheduled = "from" in item && item.visible && ((item.from && item.from > today) || (item.until && item.until < today));
-    const name = nameOf(item, locale);
+    const name = label(item);
+    const agreed = (value: string | null) => value ? tr("accord du {0}", [shortDate(value)]) : tr("sans accord écrit");
     const meta = "tabFr" in item ? [item.titleFr, item.from ? tr("à partir du {0}", [shortDate(item.from)]) : "", item.until ? tr("jusqu’au {0}", [shortDate(item.until)]) : ""]
-      : "kind" in item ? [item.link?.replace(/^https:\/\//, ""), item.agreedOn ? tr("accord du {0}", [shortDate(item.agreedOn)]) : tr("sans accord écrit")]
-      : "person" in item ? [`${item.roleFr}, ${item.company}`, item.agreedOn ? tr("accord du {0}", [shortDate(item.agreedOn)]) : tr("sans accord écrit")]
-      : "service" in item ? [item.delayFr, item.priceFr] : [];
+      : "kind" in item ? [item.link?.replace(/^https:\/\//, ""), agreed(item.agreedOn)]
+      : "person" in item ? [`${item.roleFr}, ${item.company}`, agreed(item.agreedOn)]
+      : "delayFr" in item ? [item.delayFr, item.priceFr]
+      : "problemFr" in item ? [item.service && serviceName(item.service, locale), ...(item.origin === "client" ? [item.client, agreed(item.agreedOn)] : [])]
+      : "purposeFr" in item ? [serviceName(item.service, locale), item.audienceFr]
+      : "bioFr" in item ? [item.roleFr, agreed(item.agreedOn)] : [];
     return (
       <BusinessListItem
         key={item.id}
         className="px-4 sm:px-6"
-        leading={"image" in item || "photo" in item ? (
-          <span className={`relative block overflow-hidden rounded-control border border-dtsc-border ${"image" in item ? "h-12 w-20 dtsc-logo-label" : "h-14 w-11 bg-dtsc-soft"}`}>
+        leading={shape ? (
+          <span className={`relative block overflow-hidden rounded-control border border-dtsc-border ${shape}`}>
             {picture ? <Image src={picture} alt="" fill sizes="80px" unoptimized className={"image" in item ? "object-contain p-1" : "object-cover"} /> : null}
           </span>
         ) : undefined}
@@ -148,7 +154,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
         openLabel={tr("Ouvrir {0}", [name])}
         onOpen={() => setEditing({ item, isNew: false, errors: {} })}
         meta={meta.filter(Boolean).join(" · ")}
-        description={"quoteFr" in item ? item.quoteFr : "answerFr" in item ? item.answerFr : "exampleFr" in item ? item.exampleFr ?? undefined : undefined}
+        description={"quoteFr" in item ? item.quoteFr : "answerFr" in item ? item.answerFr : "exampleFr" in item ? item.exampleFr ?? undefined : "problemFr" in item ? item.problemFr : "purposeFr" in item ? item.purposeFr : "bioFr" in item ? item.bioFr ?? undefined : "altFr" in item ? item.altFr : undefined}
         status={<span className="flex flex-wrap gap-1.5">
           <StatusBadge tone={item.visible && !scheduled ? "success" : "neutral"}>{scheduled ? tr("Hors dates") : item.visible ? tr("Affiché") : tr("Masqué")}</StatusBadge>
           {same(item, before) ? null : <StatusBadge tone="warning">{before ? tr("Modifié, non publié") : tr("Nouveau, non publié")}</StatusBadge>}
@@ -208,7 +214,7 @@ export function SiteContentEditor({ section, items: published, revision, lastCha
                 status={index === 0 ? <StatusBadge tone="success">{tr("En ligne")}</StatusBadge> : undefined}
                 actions={canEdit && index > 0 ? <Button type="button" variant="outline" onClick={() => take(version.items)}>{tr("Reprendre")}</Button> : undefined} />
             ))}
-            {original ? <BusinessListItem title={tr("Contenu d’origine")} meta={tr("Les trois registres livrés avec le site")} actions={canEdit ? <Button type="button" variant="outline" onClick={() => take(original)}>{tr("Reprendre")}</Button> : undefined} /> : null}
+            {original ? <BusinessListItem title={tr("Contenu d’origine")} meta={tr("Ce qui est livré avec le site")} actions={canEdit ? <Button type="button" variant="outline" onClick={() => take(original)}>{tr("Reprendre")}</Button> : undefined} /> : null}
           </BusinessList>
         ) : <p className="text-body text-dtsc-muted">{tr("Aucune version pour l’instant : elles apparaissent ici après chaque publication.")}</p>}
       </Dialog>
