@@ -30,13 +30,15 @@ export default async function NotFound() {
       </main>
     );
   }
+  // French unless the person chose English: the products never follow the browser.
+  const product = publicSharedCopy[cookieStore.get("dtsc_locale")?.value === "en" ? "en" : "fr"].productNotFound;
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-dtsc-page px-4 text-dtsc-ink">
       <div className="dtsc-panel max-w-md p-8 text-center">
         <p className="text-sm font-semibold text-dtsc-muted">404</p>
-        <h1 className="mt-3 text-3xl font-semibold text-dtsc-ink">Page introuvable</h1>
-        <p className="mt-4 text-dtsc-muted">La ressource demandée n’existe pas ou n’est plus disponible.</p>
-        <Button asChild className="mt-6"><Link href={getDashboardUrl()}>Retour au tableau de bord</Link></Button>
+        <h1 className="mt-3 text-3xl font-semibold text-dtsc-ink">{product.title}</h1>
+        <p className="mt-4 text-dtsc-muted">{product.text}</p>
+        <Button asChild className="mt-6"><Link href={getDashboardUrl()}>{product.back}</Link></Button>
       </div>
       <div className="mt-8"><DtscFooter compact /></div>
     </main>

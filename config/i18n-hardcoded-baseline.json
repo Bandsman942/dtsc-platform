@@ -3,7 +3,6 @@
   "policy": "Counts may only decrease. New or modified interfaces must use the established FR/EN translation mechanism.",
   "files": {
     "app/page.tsx": 15,
-    "app/not-found.tsx": 2,
     "app/enterprise-admin/page.tsx": 1,
     "app/contact/page.tsx": 9,
     "app/offline/page.tsx": 10,

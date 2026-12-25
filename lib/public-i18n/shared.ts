@@ -5,6 +5,8 @@ const fr = {
     text: "L’adresse a changé, ou elle contient une erreur. Voici où aller.",
     links: { home: "Accueil", services: "Services", resources: "Ressources", contact: "Contact" },
   },
+  /** The same page inside the products, for a person who has a dashboard. */
+  productNotFound: { title: "Page introuvable", text: "Cette page n’existe pas, ou votre compte n’y a pas accès.", back: "Retour au tableau de bord" },
   offline: {
     metadata: { title: "Hors ligne", description: "Cette page s’affiche quand la connexion est coupée." },
     title: "Vous êtes hors ligne.",
@@ -20,6 +22,7 @@ const en: typeof fr = {
     text: "The address has changed, or it contains a mistake. Here is where to go.",
     links: { home: "Home", services: "Services", resources: "Resources", contact: "Contact" },
   },
+  productNotFound: { title: "Page not found", text: "This page does not exist, or your account cannot open it.", back: "Back to the dashboard" },
   offline: {
     metadata: { title: "Offline", description: "This page appears when the connection is lost." },
     title: "You are offline.",
