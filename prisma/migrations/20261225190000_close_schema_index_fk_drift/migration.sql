@@ -1,6 +1,9 @@
 -- Lot 1b de l'audit backend : crée les contraintes d'unicité, index et clés étrangères
 -- déclarés dans le schéma Prisma mais jamais créés par les migrations précédentes
--- (voir prisma/migration-drift-baseline.sql). Idempotent : la production en possède déjà une partie.
+-- (voir prisma/migration-drift-baseline.sql). Idempotent : les objets déjà présents sont sautés.
+-- Les 5 clés étrangères de la baseline qui existent déjà sous le même nom avec une autre définition
+-- (AssistantArtifactDraft, AssistantPrivateResearchCheckpoint, EnterpriseMeetingLobbyEntry,
+-- EnterpriseMeetingPrivateNote) restent dans la baseline : leur redéfinition est hors de ce lot.
 -- Les données de production ont été vérifiées le 2026-12-25 : aucun doublon, aucune ligne orpheline.
 
 -- 1. Contraintes d'unicité (prérequis des clés étrangères composites)
@@ -248,24 +251,6 @@ CREATE INDEX IF NOT EXISTS "PharmacySupplierExtension_organizationId_syncStatus_
 -- 3. Clés étrangères
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AssistantArtifactDraft_enterpriseMessageId_fkey' AND conrelid = '"AssistantArtifactDraft"'::regclass) THEN
-    ALTER TABLE "AssistantArtifactDraft" ADD CONSTRAINT "AssistantArtifactDraft_enterpriseMessageId_fkey" FOREIGN KEY ("enterpriseMessageId") REFERENCES "EnterpriseAiMessage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-  END IF;
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AssistantArtifactDraft_personalMessageId_fkey' AND conrelid = '"AssistantArtifactDraft"'::regclass) THEN
-    ALTER TABLE "AssistantArtifactDraft" ADD CONSTRAINT "AssistantArtifactDraft_personalMessageId_fkey" FOREIGN KEY ("personalMessageId") REFERENCES "Message"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-  END IF;
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'AssistantPrivateResearchCheckpoint_enterpriseMessageId_fkey' AND conrelid = '"AssistantPrivateResearchCheckpoint"'::regclass) THEN
-    ALTER TABLE "AssistantPrivateResearchCheckpoint" ADD CONSTRAINT "AssistantPrivateResearchCheckpoint_enterpriseMessageId_fkey" FOREIGN KEY ("enterpriseMessageId") REFERENCES "EnterpriseAiMessage"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-  END IF;
-END $$;
-DO $$
-BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EnterpriseAsset_organizationId_categoryId_fkey' AND conrelid = '"EnterpriseAsset"'::regclass) THEN
     ALTER TABLE "EnterpriseAsset" ADD CONSTRAINT "EnterpriseAsset_organizationId_categoryId_fkey" FOREIGN KEY ("organizationId", "categoryId") REFERENCES "EnterpriseAssetCategory"("organizationId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
   END IF;
@@ -448,18 +433,6 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EnterpriseLeaveRequest_organizationId_employeeId_fkey' AND conrelid = '"EnterpriseLeaveRequest"'::regclass) THEN
     ALTER TABLE "EnterpriseLeaveRequest" ADD CONSTRAINT "EnterpriseLeaveRequest_organizationId_employeeId_fkey" FOREIGN KEY ("organizationId", "employeeId") REFERENCES "EnterpriseEmployee"("organizationId", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
-  END IF;
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EnterpriseMeetingLobbyEntry_meeting_fkey' AND conrelid = '"EnterpriseMeetingLobbyEntry"'::regclass) THEN
-    ALTER TABLE "EnterpriseMeetingLobbyEntry" ADD CONSTRAINT "EnterpriseMeetingLobbyEntry_meeting_fkey" FOREIGN KEY ("meetingId") REFERENCES "EnterpriseMeeting"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-  END IF;
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'EnterpriseMeetingPrivateNote_meeting_fkey' AND conrelid = '"EnterpriseMeetingPrivateNote"'::regclass) THEN
-    ALTER TABLE "EnterpriseMeetingPrivateNote" ADD CONSTRAINT "EnterpriseMeetingPrivateNote_meeting_fkey" FOREIGN KEY ("meetingId") REFERENCES "EnterpriseMeeting"("id") ON DELETE CASCADE ON UPDATE CASCADE;
   END IF;
 END $$;
 DO $$
