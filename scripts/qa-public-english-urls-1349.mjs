@@ -120,7 +120,7 @@ assert.doesNotMatch(read("app/layout.tsx"), /canonical/, "A canonical address in
 assert.match(read("app/sitemap.ts"), /isTranslatedPublicPath\(route\.path\)[\s\S]*publicLanguageAlternates\(route\.path\)/);
 
 // 5. Links inside the public website keep the language.
-for (const file of ["app/page.tsx", "app/services/page.tsx", "app/services/[slug]/page.tsx", "app/dtsc-platform/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "app/ressources/page.tsx", "app/ressources/[slug]/page.tsx", "app/secteurs/page.tsx", "app/projets/page.tsx", "app/a-propos/page.tsx", "components/public/site/sector-finder.tsx", "components/public/info-page.tsx", "components/public/public-nav.tsx", "components/public/public-shell.tsx", "components/public/public-site-search.tsx"]) {
+for (const file of ["app/page.tsx", "app/services/page.tsx", "app/services/[slug]/page.tsx", "app/dtsc-platform/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "app/ressources/page.tsx", "app/ressources/[slug]/page.tsx", "app/secteurs/page.tsx", "app/projets/page.tsx", "app/a-propos/page.tsx", "components/public/site/sector-finder.tsx", "app/data-afrique/page.tsx", "app/not-found.tsx", "components/public/site/reading-header.tsx", "components/public/public-nav.tsx", "components/public/public-shell.tsx", "components/public/public-site-search.tsx"]) {
   assert.doesNotMatch(read(file), /<Link\s[^>]*?href=(?:"\/|\{link\.href\}|\{result\.href\}|\{"\/)|<DtscLogo href="|action="\//, `${file}: use PublicLink or publicHref.`);
 }
 assert.match(read("components/public/public-nav.tsx"), /splitPublicPath\(usePathname\(\)\)/);

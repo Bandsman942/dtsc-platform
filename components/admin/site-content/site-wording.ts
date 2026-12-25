@@ -41,7 +41,7 @@ export const siteWording: Record<SiteSection, Wording> = {
   registers: { add: "Ajouter un registre", edit: "Modifier le registre", empty: "Aucun registre.", groups: [{ key: "", title: null }] },
   logos: { add: "Ajouter un logo", edit: "Modifier le logo", empty: "Aucun logo affiché : cette rangée n’apparaît pas sur le site.", groups: [{ key: "client", title: "Clients" }, { key: "partner", title: "Partenaires" }] },
   testimonials: { add: "Ajouter un témoignage", edit: "Modifier le témoignage", empty: "Aucun témoignage affiché : cette section n’apparaît pas sur le site.", groups: [{ key: "", title: null }] },
-  questions: { add: "Ajouter une question", edit: "Modifier la question", empty: "Aucune question affichée : cette section n’apparaît pas sur la page.", groups: [{ key: "home", title: "Page d’accueil" }, { key: "platform", title: "Page DTSC Platform" }, { key: "pricing", title: "Page Tarifs" }] },
+  questions: { add: "Ajouter une question", edit: "Modifier la question", empty: "Aucune question affichée : cette section n’apparaît pas sur la page.", groups: [{ key: "home", title: "Page d’accueil" }, { key: "platform", title: "Page DTSC Platform" }, { key: "pricing", title: "Page Tarifs" }, { key: "contact", title: "Page Contact" }] },
   services: { add: "Ajouter les repères d’un service", edit: "Modifier les repères", empty: "Aucun repère affiché : les pages de service ne montrent ni délai, ni prix, ni exemple.", groups: [{ key: "", title: null }] },
   projects: { add: "Ajouter une réalisation", edit: "Modifier la réalisation", empty: "Aucune réalisation affichée : cette partie n’apparaît pas sur la page.", groups: [{ key: "own", title: "Travaux de DTSC" }, { key: "client", title: "Projets de clients" }] },
   ideas: { add: "Ajouter un projet proposé", edit: "Modifier le projet proposé", empty: "Aucun projet proposé : cette partie n’apparaît pas sur la page.", groups: [{ key: "", title: null }] },
@@ -51,7 +51,7 @@ export const siteWording: Record<SiteSection, Wording> = {
 
 export const groupOf = (item: SiteItem) => ("kind" in item ? item.kind : "origin" in item ? item.origin : "page" in item ? item.page : "");
 export const serviceName = (id: ServiceId, locale: "fr" | "en") => servicesCopy[locale].items.find((service) => service.id === id)?.name ?? id;
-export const placeName = (place: PhotoPlace, locale: "fr" | "en") => sectorsCopy[locale].items.find((sector) => sector.id === place)?.name ?? null;
+export const placeName = (place: PhotoPlace, locale: "fr" | "en") => place === "data" ? { fr: "Data en Afrique", en: "Data in Africa" }[locale] : sectorsCopy[locale].items.find((sector) => sector.id === place)?.name ?? null;
 /** `null`: the page « À propos », named by the caller in the language of the Console. */
 export function nameOf(item: SiteItem, locale: "fr" | "en"): string | null {
   if ("place" in item) return placeName(item.place, locale);

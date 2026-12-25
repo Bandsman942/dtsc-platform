@@ -29,7 +29,7 @@ for (const file of [
 
 for (const file of [
   "app/ressources/[slug]/page.tsx",
-  "app/ressources/page.tsx",
+  "components/public/site/page-photo.tsx",
   "components/enterprise/enterprise-invitations-client.tsx",
   "components/layout/app-shell.tsx",
   "components/public/publication-engagement.tsx",

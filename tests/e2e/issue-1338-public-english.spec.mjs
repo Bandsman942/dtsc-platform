@@ -12,8 +12,8 @@ const pages = [
   { path: "/secteurs", en: "Your trade has its rules. The tool must follow them.", fr: "Votre métier a ses règles. L’outil doit les suivre.", title: "Industries: healthcare, retail, insurance, NGOs, education, finance, government | DTSC" },
   { path: "/projets", en: "What we have built, and what we can build for you.", fr: "Ce que nous avons construit, et ce que nous pouvons construire pour vous.", title: "Our work: what DTSC has built | DTSC" },
   { path: "/a-propos", en: "A firm in Kinshasa that works with your real notebooks.", fr: "Un cabinet de Kinshasa qui travaille avec vos vrais cahiers.", title: "About DTSC: a firm based in Kinshasa | DTSC" },
-  { path: "/contact", en: "Let’s turn your need into a measurable result.", fr: "Transformons votre besoin en résultat mesurable.", title: "Contact DTSC — turn a need into a measurable result | DTSC" },
-  { path: "/data-afrique", en: "Data in Africa", fr: "Data en Afrique", title: "Data in Africa — structure your data to decide better | DTSC" },
+  { path: "/contact", en: "Write the first line.", fr: "Écrivez la première ligne.", title: "Contact: write or talk to DTSC | DTSC" },
+  { path: "/data-afrique", en: "Your data is already there. It needs to be put in order.", fr: "Vos données sont déjà là. Il faut les mettre en ordre.", title: "Data in Africa: put your figures in order | DTSC" },
   { path: "/conditions-utilisation", en: "Terms of use", fr: "Conditions d’utilisation", title: "DTSC Platform terms of use | DTSC" },
   { path: "/politique-confidentialite", en: "Privacy policy", fr: "Politique de confidentialité", title: "DTSC privacy policy | DTSC" },
   { path: "/politique-cookies", en: "Cookie policy", fr: "Politique des cookies", title: "DTSC cookie policy | DTSC" },
@@ -98,16 +98,13 @@ test.describe("English visitor", () => {
 
   test("forms and assistant answer in English", async ({ page }) => {
     await page.route("**/api/public/contact", (route) => route.fulfill({ status: 503, json: {} }));
-    for (const [path, message] of [["/contact", "A test message from the contact page."]]) {
-      await page.goto(english(path), { waitUntil: "load" });
-      await page.getByPlaceholder("Full name").first().fill("Test Visitor");
-      await page.getByPlaceholder("Work email").first().fill("visitor@example.test");
-      await page.getByPlaceholder("Subject").fill("Question");
-      await page.getByPlaceholder(/^Describe your context/).fill(message);
-      await page.getByRole("button", { name: "Send to DTSC" }).click();
-      await expect(page.getByRole("dialog", { name: "Contact DTSC" })).toContainText(/could not be sent right now.*@/);
-      await page.keyboard.press("Escape");
-    }
+    await page.goto(english("/contact"), { waitUntil: "load" });
+    await page.getByLabel("My name is").fill("Test Visitor");
+    await page.getByLabel("Reach me at").fill("visitor@example.test");
+    await page.getByLabel(/^What I want to add/).fill("A test message from the contact page.");
+    await page.getByRole("button", { name: "Ask for a call back" }).click();
+    await expect(page.locator("form").getByRole("alert")).toContainText(/was not sent.*@/);
+    await expect(page.getByLabel(/^What I want to add/), "nothing is lost").toHaveValue("A test message from the contact page.");
 
     // The home page leads to that form.
     await page.goto(english("/"), { waitUntil: "load" });

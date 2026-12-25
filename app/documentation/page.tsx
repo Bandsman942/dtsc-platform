@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Code2, ExternalLink, Search, ShieldCheck } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { publicFontStyles } from "@/components/public/public-fonts";
+import { publicAction, publicColumn, PublicPageHeader } from "@/components/public/public-section";
+import { LogoLabel } from "@/components/public/public-shell";
 import { getAppBaseUrl, getCurrentHostType, getDocsBaseUrl, getPublicBaseUrl, getPublicUrl, getSupportBaseUrl } from "@/lib/domains";
 import { identityCopyright } from "@/lib/identity/dtsc-identity";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { publicHref } from "@/lib/public-urls";
 import { getPublicDocumentation, PUBLIC_DOCUMENTATION, type DocumentationLanguage } from "@/lib/public-documentation";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const [requestHeaders, params] = await Promise.all([
@@ -35,62 +39,56 @@ const translations = {
   fr: {
     label: "Documentation DTSC",
     headline: "Apprendre DTSC Platform, à votre rythme.",
-    subtitle: "Des parcours clairs pour les utilisateurs, les entreprises et les développeurs. Seules les capacités vérifiées sont présentées comme disponibles.",
+    subtitle: "Des guides courts. Choisissez un sujet, suivez les étapes.",
     users: "Guides utilisateurs",
-    developers: "Développeurs & intégrations",
-    all: "Tout parcourir",
-    search: "Rechercher",
-    searchPlaceholder: "Rechercher un guide ou un sujet…",
-    searchLabel: "Rechercher dans la documentation",
+    developers: "Développeurs",
+    all: "Tout",
+    search: "Chercher",
+    searchLabel: "Chercher un guide",
     intro: "Choisissez un sujet",
-    introDescription: "Explorez les guides classés par usage ou ouvrez un article pour suivre ses étapes.",
-    steps: "Étapes essentielles",
-    notice: "À savoir",
-    back: "Revenir au catalogue",
+    steps: "Étapes",
+    notice: "À savoir.",
+    back: "Tous les guides",
     openHelp: "Ouvrir l’aide dans l’application",
-    app: "Accéder à l’application",
+    app: "Ouvrir l’application",
     support: "Contacter le support",
     website: "Site DTSC",
-    empty: "Aucun guide ne correspond à votre recherche.",
-    reset: "Effacer les filtres",
-    counts: "guides documentaires",
-    developerWarning: "Les API applicatives internes ne sont pas une API publique partenaire. L’accès API externe et son contrat sont en préparation.",
-    verify: "Les droits, plans, paramètres et maturités métier déterminent les fonctions réellement accessibles.",
-    groups: { bases: "Premiers pas", compte: "Compte et assistance", collaboration: "Collaboration", erp: "Gestion d’entreprise", dev: "Intégration & API future" },
+    empty: "Aucun guide sur ce sujet. Essayez un mot plus court.",
+    reset: "Tout afficher",
+    count: ["guide", "guides"],
+    developerWarning: "DTSC Platform n’a pas encore d’accès public pour les développeurs : il est en préparation.",
+    verify: "Ce que vous voyez dépend de votre offre, de votre rôle et des modules activés par votre entreprise.",
+    groups: { bases: "Premiers pas", compte: "Compte et assistance", collaboration: "Travailler à plusieurs", erp: "Gérer l’entreprise", dev: "Développeurs" },
     otherLanguage: "EN, English version",
     guides: "Tous les guides",
     home: "Accueil documentation",
-    official: "Documentation publique vérifiée",
   },
   en: {
     label: "DTSC Documentation",
     headline: "Learn DTSC Platform at your own pace.",
-    subtitle: "Clear paths for users, businesses and developers. Only verified capabilities are presented as available.",
+    subtitle: "Short guides. Choose a topic, follow the steps.",
     users: "User guides",
-    developers: "Developers & integrations",
-    all: "Browse all",
+    developers: "Developers",
+    all: "All",
     search: "Search",
-    searchPlaceholder: "Find a guide or topic…",
-    searchLabel: "Search the documentation",
+    searchLabel: "Search for a guide",
     intro: "Choose a topic",
-    introDescription: "Browse guides by use case or open an article to follow its steps.",
-    steps: "Essential steps",
-    notice: "Please note",
-    back: "Back to catalog",
+    steps: "Steps",
+    notice: "Please note.",
+    back: "All guides",
     openHelp: "Open help inside the app",
     app: "Open the application",
     support: "Contact support",
     website: "DTSC website",
-    empty: "No guides match your search.",
-    reset: "Clear filters",
-    counts: "documentation guides",
-    developerWarning: "Internal application APIs are not a public partner API. External API access and contracts are being prepared.",
-    verify: "Permissions, plans, configuration and business maturity control what is actually accessible.",
-    groups: { bases: "Get started", compte: "Account & help", collaboration: "Collaboration", erp: "Business management", dev: "Integrations & future API" },
+    empty: "No guide on this topic. Try a shorter word.",
+    reset: "Show everything",
+    count: ["guide", "guides"],
+    developerWarning: "DTSC Platform has no public access for developers yet: it is being prepared.",
+    verify: "What you see depends on your plan, your role and the modules your company has enabled.",
+    groups: { bases: "Get started", compte: "Account and help", collaboration: "Working together", erp: "Running the company", dev: "Developers" },
     otherLanguage: "FR, version française",
     guides: "All guides",
     home: "Documentation home",
-    official: "Verified public documentation",
   },
 } as const;
 
@@ -137,15 +135,18 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
   });
   const categories = ["bases", "compte", "collaboration", "erp", "dev"] as const;
 
+  const headerLink = "inline-flex min-h-11 items-center rounded-label px-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus";
+  const chip = (active: boolean) => cn("inline-flex min-h-11 items-center rounded-label border px-4 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus", active ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-muted bg-dtsc-surface text-dtsc-ink hover:bg-dtsc-soft");
+
   const guideList = article ? (
-    <ul className="grid gap-4">
+    <ul className="grid gap-5">
       {categories.map((category) => (
         <li key={category}>
-          <p className="dtsc-label text-dtsc-muted">{t.groups[category]}</p>
-          <ul className="mt-1">
+          <p className="text-base font-semibold text-dtsc-gold-text">{t.groups[category]}</p>
+          <ul>
             {PUBLIC_DOCUMENTATION.filter((item) => item.group === category).map((item) => (
-              <li key={item.slug}>
-                <Link href={link({ lang, guide: item.slug })} aria-current={item.slug === article.slug ? "page" : undefined} className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-sm leading-5 transition-colors hover:bg-dtsc-soft hover:text-dtsc-blue focus-visible:outline-2 focus-visible:outline-dtsc-focus ${item.slug === article.slug ? "bg-dtsc-soft font-semibold text-dtsc-blue" : "text-dtsc-ink"}`}>
+              <li key={item.slug} className="border-b border-dtsc-ledger">
+                <Link href={link({ lang, guide: item.slug })} aria-current={item.slug === article.slug ? "page" : undefined} className={cn("flex min-h-12 items-center px-3 py-2 text-base leading-6 transition-colors focus-visible:outline-2 focus-visible:outline-dtsc-focus", item.slug === article.slug ? "bg-dtsc-action font-semibold text-dtsc-action-text" : "text-dtsc-ink hover:bg-dtsc-soft")}>
                   {item[lang].title}
                 </Link>
               </li>
@@ -157,130 +158,114 @@ export default async function DocumentationPage({ searchParams }: PageProps) {
   ) : null;
 
   return (
-    <main className="min-h-screen w-full min-w-0 max-w-full bg-dtsc-page text-dtsc-ink" lang={lang}>
-      <header className="border-b border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <Link href={link({ lang })} className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus" aria-label={t.home}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
-            <span className="min-w-0 break-words text-base tracking-tight sm:text-lg">{t.label}</span>
+    <main className="min-h-screen overflow-x-clip bg-dtsc-page text-lg leading-7 text-dtsc-ink" lang={lang}>
+      <style dangerouslySetInnerHTML={{ __html: publicFontStyles }} />
+      <header className="dtsc-public-header dtsc-cloth border-b border-dtsc-gold">
+        <div className={cn(publicColumn, "flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5")}>
+          <Link href={link({ lang })} className="flex min-w-0 items-center gap-4 rounded-label font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus" aria-label={t.home}>
+            <LogoLabel name={identity.name} priority />
+            <span className="min-w-0 max-sm:sr-only">{t.label}</span>
           </Link>
-          <nav aria-label={t.label} className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-            <Link href={getPublicUrl(publicHref("/", lang))} className="min-h-11 rounded-xl px-3 py-3 text-dtsc-muted hover:text-dtsc-blue">{t.website}</Link>
-            <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className="min-h-11 rounded-xl bg-dtsc-action px-4 py-3 font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">{t.app}</Link>
-            <Link href={link({ lang: lang === "fr" ? "en" : "fr", ...(article ? { guide: article.slug } : { audience, q }) })} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-3 font-semibold text-dtsc-ink" lang={lang === "fr" ? "en" : "fr"} aria-label={t.otherLanguage}>
+          <nav aria-label={t.label} className="flex min-w-0 flex-wrap items-center gap-1">
+            <Link href={getPublicUrl(publicHref("/", lang))} className={cn(headerLink, "text-white hover:text-dtsc-gold-action")}>{t.website}</Link>
+            <Link href={link({ lang: lang === "fr" ? "en" : "fr", ...(article ? { guide: article.slug } : { audience, q }) })} className={cn(headerLink, "text-white hover:text-dtsc-gold-action")} lang={lang === "fr" ? "en" : "fr"} aria-label={t.otherLanguage}>
               {lang === "fr" ? "EN" : "FR"}
             </Link>
+            <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className={cn(headerLink, "bg-dtsc-gold-action font-semibold text-dtsc-on-accent hover:bg-dtsc-gold-action-hover max-sm:hidden")}>{t.app}</Link>
           </nav>
         </div>
       </header>
 
-      {article ? null : (
-        <section className="border-b border-dtsc-border bg-dtsc-surface">
-          <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-10 sm:px-6 sm:py-14">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue"><ShieldCheck className="h-4 w-4" aria-hidden="true" />{t.official}</p>
-            <h1 className="mt-3 max-w-4xl break-words text-3xl font-bold leading-tight tracking-tight sm:text-5xl">{t.headline}</h1>
-            <p className="mt-4 max-w-3xl text-base leading-7 text-dtsc-muted sm:text-lg">{t.subtitle}</p>
-          </div>
-        </section>
-      )}
-
-      <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-9 sm:px-6">
-        {article ? (
-          <div className="grid min-w-0 gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-            <nav aria-label={t.guides} className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">{guideList}</nav>
-            <details key={article.slug} className="group min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface lg:hidden">
-              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden">
-                {t.guides}<ChevronDown className="h-5 w-5 text-dtsc-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
-              </summary>
-              <nav aria-label={t.guides} className="border-t border-dtsc-border p-3">{guideList}</nav>
-            </details>
-            <section aria-labelledby="article-title" className="min-w-0">
-              <Link href={link({ lang, audience: article.audience })} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t.back}</Link>
-              <div className="mt-5 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm sm:p-9">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-dtsc-blue">{t.groups[article.group]}</p>
-                <h1 id="article-title" className="mt-3 break-words text-2xl font-bold sm:text-4xl">{article[lang].title}</h1>
-                <p className="mt-4 max-w-3xl text-base leading-8 text-dtsc-muted">{article[lang].summary}</p>
-                <h2 className="mt-8 text-lg font-bold">{t.steps}</h2>
-                <ol className="mt-4 space-y-4">
-                  {article[lang].steps.map((step, index) => (
-                    <li key={index} className="flex min-w-0 items-start gap-4 rounded-xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-7">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-dtsc-action hover:bg-dtsc-action-hover font-bold text-dtsc-action-text">{index + 1}</span>
-                      <span className="min-w-0 break-words">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-                <aside className="mt-7 rounded-xl border border-cyan-200 bg-cyan-50 p-5 text-sm leading-7 text-slate-800 dark:border-cyan-900 dark:bg-slate-800 dark:text-slate-100">
-                  <p className="font-bold">{t.notice}</p>
-                  <p className="mt-1">{article[lang].notice}</p>
-                </aside>
-                <div className="mt-8 flex flex-wrap gap-3" data-responsive-actions>
-                  {article.audience === "users" ? (
-                    <Link href={getAppBaseUrl() + (article.group === "erp" ? "/help/enterprise" : "/help/standard")} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action px-4 py-3 text-sm font-semibold text-dtsc-action-text hover:bg-dtsc-action-hover">{t.openHelp}<ExternalLink className="h-4 w-4" aria-hidden="true" /></Link>
-                  ) : (
-                    <Link href={link({ lang, guide: "api-feuille-de-route" })} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text">{t.developers}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-                  )}
-                  <Link href={getSupportBaseUrl() + "/support"} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dtsc-border px-4 py-3 text-sm font-semibold">{t.support}</Link>
-                </div>
-              </div>
-            </section>
-          </div>
-        ) : (
-          <>
-            <div className="flex min-w-0 flex-wrap gap-2" role="navigation" aria-label={t.intro}>
-              {([
-                ["all", t.all, BookOpen],
-                ["users", t.users, BookOpen],
-                ["developers", t.developers, Code2],
-              ] as const).map(([value, label, Icon]) => (
-                <Link key={value} href={link({ lang, audience: value, q })} aria-current={audience === value ? "page" : undefined} className={audience === value ? "inline-flex min-h-11 items-center gap-2 rounded-full bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text" : "inline-flex min-h-11 items-center gap-2 rounded-full border border-dtsc-border bg-dtsc-surface px-4 py-3 text-sm font-semibold hover:bg-dtsc-soft"}>
-                  <Icon className="h-4 w-4" aria-hidden="true" />{label}
-                </Link>
+      {article ? (
+        <div className={cn(publicColumn, "grid gap-x-14 gap-y-6 py-8 sm:py-12 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start")}>
+          <nav aria-label={t.guides} className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">{guideList}</nav>
+          <details key={article.slug} className="group min-w-0 rounded-label border border-dtsc-muted bg-dtsc-surface lg:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden">
+              {t.guides}<ChevronDown className="h-5 w-5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+            </summary>
+            <nav aria-label={t.guides} className="border-t border-dtsc-ledger p-4">{guideList}</nav>
+          </details>
+          <section aria-labelledby="article-title" className="min-w-0 border-t-2 border-dtsc-bordeaux bg-dtsc-surface px-5 py-7 sm:p-10 xl:p-14">
+            <Link href={link({ lang, audience: article.audience })} className={cn(publicAction.link, "text-base max-lg:hidden")}>{t.back}</Link>
+            <p className="mt-3 font-semibold text-dtsc-gold-text max-lg:mt-0">{t.groups[article.group]}</p>
+            <h1 id="article-title" className="dtsc-h2 mt-1.5 break-words">{article[lang].title}</h1>
+            <p className="mt-4 max-w-[44rem] text-xl leading-8 text-dtsc-muted">{article[lang].summary}</p>
+            <h2 className="sr-only">{t.steps}</h2>
+            <ol className="mt-8 max-w-[46rem]">
+              {article[lang].steps.map((step, index) => (
+                <li key={index} className="flex min-w-0 items-baseline gap-5 border-t border-dtsc-ledger py-5 sm:gap-7">
+                  <span aria-hidden="true" className="dtsc-hand w-8 shrink-0 text-2xl leading-8">{index + 1}</span>
+                  <span className="min-w-0 break-words">{step}</span>
+                </li>
               ))}
+            </ol>
+            <p className="mt-2 max-w-[46rem] bg-dtsc-warning-soft px-5 py-4"><strong className="font-semibold">{t.notice}</strong> {article[lang].notice}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              {article.audience === "users" ? (
+                <Link href={getAppBaseUrl() + (article.group === "erp" ? "/help/enterprise" : "/help/standard")} className={publicAction.navy}>{t.openHelp}</Link>
+              ) : null}
+              <Link href={getSupportBaseUrl() + "/support"} className={publicAction.link}>{t.support}</Link>
             </div>
-            <form action={basePath} method="get" role="search" className="mt-6 flex w-full min-w-0 max-w-2xl items-center gap-2">
-              <input type="hidden" name="lang" value={lang} />
-              {audience !== "all" ? <input type="hidden" name="audience" value={audience} /> : null}
-              <label htmlFor="documentation-search" className="sr-only">{t.searchLabel}</label>
-              <input id="documentation-search" type="search" name="q" defaultValue={q} maxLength={80} placeholder={t.searchPlaceholder} className="min-h-11 w-full min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-4 text-sm focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
-              <button type="submit" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-sm font-semibold text-dtsc-action-text"><Search className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">{t.search}</span></button>
-            </form>
+          </section>
+        </div>
+      ) : (
+        <>
+          <PublicPageHeader title={t.headline} lead={t.subtitle} />
+          <div className={cn(publicColumn, "py-10 sm:py-14 lg:py-16")}>
+            <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-12 gap-y-6">
+              <div className="flex min-w-0 flex-wrap gap-2" role="navigation" aria-label={t.intro}>
+                {([["all", t.all], ["users", t.users], ["developers", t.developers]] as const).map(([value, label]) => (
+                  <Link key={value} href={link({ lang, audience: value, q })} aria-current={audience === value ? "page" : undefined} className={chip(audience === value)}>{label}</Link>
+                ))}
+              </div>
+              <form action={basePath} method="get" role="search" className="flex w-full min-w-0 max-w-[30rem] items-end gap-2.5">
+                <input type="hidden" name="lang" value={lang} />
+                {audience !== "all" ? <input type="hidden" name="audience" value={audience} /> : null}
+                <label className="min-w-0 flex-1 font-semibold">{t.searchLabel}
+                  <input type="search" name="q" defaultValue={q} maxLength={80} className="mt-1.5 block h-12 w-full min-w-0 rounded-label border border-dtsc-muted bg-dtsc-surface px-3 font-normal text-dtsc-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus" />
+                </label>
+                <button type="submit" className={cn(publicAction.navy, "shrink-0 px-4 sm:px-6")}>{t.search}</button>
+              </form>
+            </div>
 
-            <div className="mt-8 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
-              <p>{t.verify}</p><p className="mt-1 font-semibold">{t.developerWarning}</p>
-            </div>
-            <section aria-labelledby="catalog-title" className="mt-10 min-w-0">
+            <section aria-labelledby="catalog-title" className="mt-12 min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div><h2 id="catalog-title" className="text-2xl font-bold">{t.intro}</h2><p className="mt-1 text-sm text-dtsc-muted">{t.introDescription}</p></div>
-                <span className="text-sm text-dtsc-muted">{filtered.length} {t.counts}</span>
+                <h2 id="catalog-title" className="dtsc-h2">{t.intro}</h2>
+                <span className="text-dtsc-muted" role="status">{filtered.length} {t.count[filtered.length > 1 ? 1 : 0]}</span>
               </div>
               {filtered.length ? categories.map((category) => {
                 const entries = filtered.filter((item) => item.group === category);
                 if (!entries.length) return null;
                 return (
-                  <div key={category} className="mt-9 min-w-0">
-                    <h3 className="text-lg font-bold">{t.groups[category]}</h3>
-                    <div className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
+                  <div key={category} className="mt-9 grid min-w-0 gap-x-12 gap-y-3 border-t-2 border-dtsc-bordeaux pt-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                    <h3 className="text-xl font-semibold text-dtsc-gold-text">{t.groups[category]}</h3>
+                    <ul className="min-w-0">
                       {entries.map((entry) => (
-                        <Link key={entry.slug} href={link({ lang, guide: entry.slug })} className="group block min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-surface p-5 shadow-sm transition hover:border-cyan-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-dtsc-focus">
-                          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-blue">{entry.audience === "users" ? <BookOpen className="h-5 w-5" aria-hidden="true" /> : <Code2 className="h-5 w-5" aria-hidden="true" />}</span>
-                          <h4 className="mt-3 break-words text-lg font-semibold group-hover:text-dtsc-blue">{entry[lang].title}</h4>
-                          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{entry[lang].summary}</p>
-                          <span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue">{t.steps}<ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
-                        </Link>
+                        <li key={entry.slug} className="border-b border-dtsc-ledger">
+                          <Link href={link({ lang, guide: entry.slug })} className="group block min-w-0 py-4 focus-visible:outline-2 focus-visible:outline-dtsc-focus">
+                            <strong className="block break-words text-xl font-semibold leading-7 group-hover:underline group-hover:underline-offset-4">{entry[lang].title}</strong>
+                            <span className="mt-1 block text-dtsc-muted">{entry[lang].summary}</span>
+                          </Link>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </div>
                 );
-              }) : <p className="mt-8 rounded-xl border border-dtsc-border bg-dtsc-surface p-6 text-sm">{t.empty} <Link className="font-semibold text-dtsc-blue underline" href={link({ lang })}>{t.reset}</Link></p>}
+              }) : <p className="mt-8 border-t-2 border-dtsc-bordeaux py-7 text-xl">{t.empty} <Link className={publicAction.link} href={link({ lang })}>{t.reset}</Link></p>}
             </section>
-          </>
-        )}
-      </div>
+            <p className="mt-10 bg-dtsc-warning-soft px-5 py-4 text-base leading-7">{t.verify} {t.developerWarning}</p>
+          </div>
+        </>
+      )}
 
-      <footer className="mt-8 border-t border-dtsc-border bg-dtsc-surface">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-7 text-sm text-dtsc-muted sm:px-6">
-          <span>{identityCopyright(identity, lang)}</span>
-          <div className="flex flex-wrap gap-4"><Link href={link({ lang })} className="inline-flex min-h-11 items-center hover:text-dtsc-blue">{t.home}</Link><Link href={getSupportBaseUrl() + "/support"} className="inline-flex min-h-11 items-center hover:text-dtsc-blue">{t.support}</Link></div>
+      <footer className="dtsc-cloth border-t-[3px] border-double border-dtsc-gold">
+        <div className={cn(publicColumn, "flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-7 text-base")}>
+          <p className="text-dtsc-cloth-muted">{identityCopyright(identity, lang)}</p>
+          <div className="flex flex-wrap gap-x-6">
+            <Link href={link({ lang })} className={cn(headerLink, "px-0 text-white hover:text-dtsc-gold-action")}>{t.home}</Link>
+            <Link href={getSupportBaseUrl() + "/support"} className={cn(headerLink, "px-0 text-white hover:text-dtsc-gold-action")}>{t.support}</Link>
+            <Link href={getAppBaseUrl() || "https://app.dtsc-platform.com"} className={cn(headerLink, "px-0 text-white hover:text-dtsc-gold-action sm:hidden")}>{t.app}</Link>
+          </div>
         </div>
       </footer>
     </main>

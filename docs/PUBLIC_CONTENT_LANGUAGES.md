@@ -10,7 +10,7 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 | Bouton FR / EN | Même page dans l’autre langue, choix gardé dans `dtsc_locale` |
 | `/` à l’arrivée sur le site | Redirection vers `/en` si le choix enregistré, sinon le navigateur, est l’anglais |
 | Autre page française, visiteur qui préfère l’anglais | Bandeau `EnglishVersionNotice`, sans redirection |
-| `/en/ressources` | Menus et filtres en anglais, adresse canonique française |
+| `/en/ressources` et ses articles | Menus, filtres, dates et commentaires en anglais ; articles dans leur langue ; adresse canonique française |
 | `/documentation` | Garde son paramètre `lang` |
 
 - `lib/public-urls.ts` contient toutes les règles. Une nouvelle page publique s’ajoute à sa liste et à la règle `/:page(…)` du middleware.
@@ -22,22 +22,19 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 
 | Contenu | Fichier |
 | --- | --- |
-| Accueil, Tarifs, Contact, cadre des autres pages, formulaires, assistant, titres | `lib/public-i18n/*.ts` |
-| Services, Solutions, Secteurs, Projets, À propos en français | `lib/public-site.ts` |
-| Les mêmes en anglais | `lib/public-site-en.ts` et `lib/public-site-company-en.ts` |
-| BI, IA et Data | `lib/public-content.ts` et `lib/public-content-en.ts` |
+| Toutes les pages, un fichier par page, français et anglais côte à côte | `lib/public-i18n/*.ts` |
+| Contenu saisi dans la Console | [Site public](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379) |
 | Pages légales | `lib/legal`, voir [Textes légaux](LEGAL_TEXTS.md) |
-| Missions de l’équipe | `lib/dtsc.ts` (`mission`, `missionEn`) |
 | Nom et description des offres | Console, traduits par `lib/billing/offer-texts-en.ts` |
 
 - Le français et l'anglais ont les mêmes clés, le même nombre d'éléments et les mêmes liens.
 - Aucun texte visible dans les pages ni dans les composants.
 - Un visuel qui contient du texte français n'apparaît pas dans une page anglaise.
-- Les « 7 leviers » se disent « 7 digital services » en anglais.
+- DTSC a des services, jamais des « leviers ». Leurs noms viennent de `lib/public-i18n/services.ts`, pour les pages comme pour les assistants.
 
 ## Liens vers une section
 
-Chaque section de Services et Solutions a un `id` identique dans les deux langues. `PublicSectionTarget`, monté avec l’en-tête public, atteint la section une fois l’écran de chargement remplacé par la page.
+Chaque section liée a un `id` identique dans les deux langues. `PublicSectionTarget`, monté avec l’en-tête public, atteint la section une fois l’écran de chargement remplacé par la page.
 
 ## Pages légales
 

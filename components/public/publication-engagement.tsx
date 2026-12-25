@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { UserRole } from "@prisma/client";
 import { Copy, MessageCircle, Pencil, Reply, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { publicAction } from "@/components/public/public-section";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
-import { formatEnumLabel } from "@/lib/labels";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
+import { publicationDate, resourcesCopy } from "@/lib/public-i18n/resources";
+import type { PublicLocale } from "@/lib/public-locale";
+import { cn } from "@/lib/utils";
 
 type PublicationComment = {
   id: string;
@@ -43,13 +46,18 @@ export function PublicationEngagement({
   reactions,
   currentUser,
   commentEditWindowMinutes,
+  signInHref,
+  locale,
 }: {
   publicationId: string;
   comments: PublicationComment[];
   reactions: PublicationReaction[];
   currentUser: CurrentUser;
   commentEditWindowMinutes: number;
+  signInHref: string;
+  locale: PublicLocale;
 }) {
+  const copy = resourcesCopy[locale].comments;
   const router = useRouter();
   const [feedback, setFeedback] = useState("");
   const [replyingTo, setReplyingTo] = useState<PublicationComment | null>(null);
@@ -83,7 +91,7 @@ export function PublicationEngagement({
   async function createComment(event: React.FormEvent<HTMLFormElement>, parentId?: string) {
     event.preventDefault();
     if (!currentUser) {
-      setFeedback("Connectez-vous pour commenter cette publication.");
+      setFeedback(copy.errors.signInToComment);
       return;
     }
 
@@ -100,13 +108,13 @@ export function PublicationEngagement({
       setReplyingTo(null);
       router.refresh();
     } else {
-      setFeedback("Impossible de publier ce commentaire.");
+      setFeedback(copy.errors.comment);
     }
   }
 
   async function react(value: 1 | -1) {
     if (!currentUser) {
-      setFeedback("Connectez-vous pour réagir à cette publication.");
+      setFeedback(copy.errors.signInToReact);
       return;
     }
 
@@ -119,7 +127,7 @@ export function PublicationEngagement({
     if (response.ok) {
       router.refresh();
     } else {
-      setFeedback("Impossible d'enregistrer cette réaction.");
+      setFeedback(copy.errors.react);
     }
   }
 
@@ -140,7 +148,7 @@ export function PublicationEngagement({
       setEditingComment(null);
       router.refresh();
     } else {
-      setFeedback("La période de modification de ce commentaire est terminée.");
+      setFeedback(copy.errors.edit);
     }
   }
 
@@ -154,7 +162,7 @@ export function PublicationEngagement({
       setDeletingComment(null);
       router.refresh();
     } else {
-      setFeedback("Seul l'administrateur peut supprimer un commentaire.");
+      setFeedback(copy.errors.remove);
     }
   }
 
@@ -174,135 +182,112 @@ export function PublicationEngagement({
     const canEdit = isAdmin || (currentUser?.id === comment.user.id && isInsideEditWindow(comment.createdAt, commentEditWindowMinutes));
 
     return (
-      <div key={comment.id} className={`${depth > 0 ? "ml-6 border-l border-dtsc-border pl-4" : ""}`}>
-        <div data-publication-comment-id={comment.id} className={`relative rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 pr-16 transition ${highlightedCommentId === comment.id ? "dtsc-message-focus-pulse" : ""}`}>
-          <div className="flex items-start gap-3">
-            <div className="flex gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-dtsc-soft text-xs font-black text-dtsc-blue">
-                {comment.user.avatarUrl ? <Image src={comment.user.avatarUrl} alt="" width={40} height={40} unoptimized className="h-full w-full object-cover" /> : comment.user.name.slice(0, 2).toUpperCase()}
-              </span>
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.12em] text-dtsc-blue">{comment.user.name} · {formatEnumLabel(comment.user.role)}</p>
-                {parentComment && (
-                  <button type="button" onClick={() => jumpToComment(parentComment.id)} className="mt-2 block w-full rounded-xl border-l-4 border-cyan-300 bg-dtsc-page p-2 text-left text-xs text-dtsc-muted transition hover:border-emerald-300">
-                    <span className="block font-black text-dtsc-blue">{parentComment.user.name}</span>
-                    <span className="mt-1 line-clamp-2 block">{parentComment.content}</span>
-                  </button>
-                )}
-                <p className="mt-1 text-sm leading-6 text-dtsc-muted">{comment.content}</p>
-                <p className="mt-2 text-xs font-bold text-dtsc-muted">{new Date(comment.createdAt).toLocaleString("fr-FR")}</p>
-              </div>
+      <div key={comment.id} className={depth > 0 ? "ml-3 border-l border-dtsc-ledger pl-4 sm:ml-6 sm:pl-5" : undefined}>
+        <div data-publication-comment-id={comment.id} className={cn("relative border-t border-dtsc-ledger py-5 pr-14 transition", highlightedCommentId === comment.id && "dtsc-message-focus-pulse")}>
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-label bg-dtsc-soft text-base font-semibold">
+              {comment.user.avatarUrl ? <Image src={comment.user.avatarUrl} alt="" width={44} height={44} unoptimized className="h-full w-full object-cover" /> : comment.user.name.slice(0, 2).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="break-words font-semibold">{comment.user.name} <span className="font-normal text-dtsc-muted">· {formatEnumLabelForLocale(comment.user.role, locale)}</span></p>
+              {parentComment && (
+                <button type="button" onClick={() => jumpToComment(parentComment.id)} className="mt-2 block min-h-11 w-full bg-dtsc-soft px-3 py-2 text-left text-base leading-6 text-dtsc-muted transition-colors hover:text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">
+                  <span className="block font-semibold text-dtsc-ink">{parentComment.user.name}</span>
+                  <span className="line-clamp-2 break-words">{parentComment.content}</span>
+                </button>
+              )}
+              <p className="mt-1 whitespace-pre-line break-words">{comment.content}</p>
+              <p className="mt-1.5 text-base text-dtsc-muted">{publicationDate(comment.createdAt, locale, true)}</p>
             </div>
-            <ActionMenu
-              className="absolute right-3 top-3"
-              label="Actions du commentaire"
-              items={[
-                ...(currentUser ? [{ key: "reply", label: "Répondre", icon: Reply, onSelect: () => setReplyingTo(comment) }] : []),
-                { key: "copy", label: "Copier le texte", icon: Copy, onSelect: () => copyText(comment.content) },
-                ...(canEdit ? [{ key: "edit", label: "Modifier", icon: Pencil, onSelect: () => setEditingComment(comment) }] : []),
-                ...(isAdmin ? [{ key: "delete", label: "Supprimer", icon: Trash2, destructive: true, onSelect: () => setDeletingComment(comment) }] : []),
-              ]}
-            />
           </div>
+          <ActionMenu
+            className="absolute right-0 top-4"
+            label={copy.menu}
+            items={[
+              ...(currentUser ? [{ key: "reply", label: copy.reply, icon: Reply, onSelect: () => setReplyingTo(comment) }] : []),
+              { key: "copy", label: copy.copy, icon: Copy, onSelect: () => copyText(comment.content) },
+              ...(canEdit ? [{ key: "edit", label: copy.edit, icon: Pencil, onSelect: () => setEditingComment(comment) }] : []),
+              ...(isAdmin ? [{ key: "delete", label: copy.remove, icon: Trash2, destructive: true, onSelect: () => setDeletingComment(comment) }] : []),
+            ]}
+          />
         </div>
-        {replies.length > 0 && <div className="mt-3 space-y-3">{replies.map((reply) => renderComment(reply, depth + 1))}</div>}
+        {replies.map((reply) => renderComment(reply, depth + 1))}
       </div>
     );
   }
 
+  const reaction = "inline-flex min-h-11 items-center gap-2 rounded-label border px-4 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus";
   return (
-    <section className="mt-8 rounded-3xl border border-dtsc-border bg-dtsc-page p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-800 dark:text-cyan-300">Échanges lecteurs</p>
-          <h2 className="mt-1 text-2xl font-black text-dtsc-ink">Réactions et commentaires</h2>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => react(1)} variant="outline" className={`rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft ${currentReaction === 1 ? "ring-2 ring-cyan-400" : ""}`}>
-            <ThumbsUp className="h-4 w-4" />
-            {likes}
-          </Button>
-          <Button type="button" onClick={() => react(-1)} variant="outline" className={`rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft ${currentReaction === -1 ? "ring-2 ring-cyan-400" : ""}`}>
-            <ThumbsDown className="h-4 w-4" />
-            {dislikes}
-          </Button>
-          <Button type="button" onClick={() => setCommentsOpen((value) => !value)} variant="outline" className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-            <MessageCircle className="h-4 w-4" />
-            {commentsOpen ? "Masquer" : `${comments.length} commentaires`}
-          </Button>
-        </div>
+    <section aria-labelledby="publication-comments" className="mt-14 border-t-[3px] border-double border-dtsc-gold pt-7">
+      <h2 id="publication-comments" className="text-2xl font-semibold leading-8">{copy.title}</h2>
+      <div className="mt-4 flex flex-wrap gap-2.5">
+        {([[1, copy.useful, ThumbsUp, likes], [-1, copy.notUseful, ThumbsDown, dislikes]] as const).map(([value, label, Icon, count]) => (
+          <button key={value} type="button" onClick={() => react(value)} aria-pressed={currentReaction === value} className={cn(reaction, currentReaction === value ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-muted hover:bg-dtsc-soft")}>
+            <Icon className="h-4 w-4" aria-hidden="true" />{label} <span>{count}</span>
+          </button>
+        ))}
+        <button type="button" onClick={() => setCommentsOpen((value) => !value)} aria-expanded={commentsOpen} data-publication-comments-toggle className={cn(reaction, "border-dtsc-muted hover:bg-dtsc-soft")}>
+          <MessageCircle className="h-4 w-4" aria-hidden="true" />{commentsOpen ? copy.hide : copy.show.replace("{0}", String(comments.length))}
+        </button>
       </div>
 
       {commentsOpen && (
-        <>
-          <div className="mt-5 max-h-[34rem] space-y-3 overflow-y-auto pr-1">
-            {rootComments.length > 6 && (
-              <ListControls
-                query={commentList.query}
-                onQueryChange={commentList.setQuery}
-                page={commentList.page}
-                pageCount={commentList.pageCount}
-                totalCount={commentList.totalCount}
-                filteredCount={commentList.filteredCount}
-                placeholder="Rechercher dans les commentaires..."
-                onPageChange={commentList.setPage}
-              />
-            )}
-            {commentList.paginatedItems.map((comment) => renderComment(comment))}
-            {!commentList.filteredCount && rootComments.length > 0 && (
-              <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucun commentaire ne correspond à votre recherche.</p>
-            )}
-            {!comments.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucun commentaire pour le moment.</p>}
-          </div>
-
+        <div className="mt-6">
+          {rootComments.length > 6 && (
+            <ListControls query={commentList.query} onQueryChange={commentList.setQuery} page={commentList.page} pageCount={commentList.pageCount} totalCount={commentList.totalCount} filteredCount={commentList.filteredCount} placeholder={copy.search} onPageChange={commentList.setPage} />
+          )}
+          {commentList.paginatedItems.map((comment) => renderComment(comment))}
+          {!commentList.filteredCount && rootComments.length > 0 ? <p className="text-dtsc-muted">{copy.noMatch}</p> : null}
+          {!comments.length ? <p className="text-dtsc-muted">{copy.none}</p> : null}
           {currentUser ? (
-            <form onSubmit={(event) => createComment(event)} className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <Input name="content" placeholder="Ajouter un commentaire professionnel..." required />
-              <Button>Commenter</Button>
+            <form onSubmit={(event) => createComment(event)} className="mt-6 grid gap-3">
+              <label className="font-semibold">{copy.field}<textarea name="content" rows={3} required className="mt-1.5 block w-full rounded-label border border-dtsc-muted bg-dtsc-surface p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus" /></label>
+              <button type="submit" className={cn(publicAction.navy, "justify-self-start")}>{copy.submit}</button>
             </form>
           ) : (
-            <p className="mt-5 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm font-bold text-dtsc-muted">
-              Connectez-vous à DTSC Platform pour commenter, répondre ou réagir.
-            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <p className="min-w-0 basis-full text-dtsc-muted sm:basis-auto">{copy.signInText}</p>
+              <a href={signInHref} className={publicAction.link}>{copy.signIn}</a>
+            </div>
           )}
-        </>
+        </div>
       )}
 
-      <Dialog open={Boolean(replyingTo)} title="Répondre au commentaire" onClose={() => setReplyingTo(null)}>
+      <Dialog open={Boolean(replyingTo)} title={copy.replyTitle} onClose={() => setReplyingTo(null)}>
         {replyingTo && (
           <form onSubmit={(event) => createComment(event, replyingTo.id)} className="space-y-3">
             <p className="rounded-xl bg-dtsc-page p-3 text-sm leading-6 text-dtsc-muted">{replyingTo.content}</p>
-            <textarea name="content" className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" placeholder="Votre réponse..." required />
-            <Button>Répondre</Button>
+            <textarea name="content" className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" aria-label={copy.replyField} required />
+            <Button>{copy.reply}</Button>
           </form>
         )}
       </Dialog>
 
-      <Dialog open={Boolean(editingComment)} title="Modifier le commentaire" onClose={() => setEditingComment(null)}>
+      <Dialog open={Boolean(editingComment)} title={copy.editTitle} onClose={() => setEditingComment(null)}>
         {editingComment && (
           <form onSubmit={updateComment} className="space-y-3">
-            <textarea name="content" defaultValue={editingComment.content} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" required />
-            <Button>Enregistrer</Button>
+            <textarea name="content" defaultValue={editingComment.content} aria-label={copy.field} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 py-2 text-sm text-dtsc-ink" required />
+            <Button>{copy.save}</Button>
           </form>
         )}
       </Dialog>
 
       <Dialog
         open={Boolean(deletingComment)}
-        title="Supprimer le commentaire"
+        title={copy.removeTitle}
         onClose={() => setDeletingComment(null)}
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setDeletingComment(null)} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue hover:bg-dtsc-soft">
-              Annuler
+              {copy.cancel}
             </Button>
             <Button type="button" variant="destructive" onClick={deleteComment} className="rounded-xl">
-              Supprimer
+              {copy.remove}
             </Button>
           </>
         }
       >
-        <p className="text-sm leading-7 text-dtsc-muted">Cette action est réservée à l&apos;administrateur et supprimera aussi les réponses associées.</p>
+        <p className="text-sm leading-7 text-dtsc-muted">{copy.removeText}</p>
       </Dialog>
 
     </section>

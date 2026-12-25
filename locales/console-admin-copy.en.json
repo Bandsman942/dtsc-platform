@@ -1036,5 +1036,12 @@
   "Aucun membre affiché : la page À propos présente seulement les fonctions de DTSC.": "No member shown: the About page only presents the functions of DTSC.",
   "Ajouter une photo": "Add a photo",
   "Modifier la photo": "Edit the photo",
-  "Aucune photo affichée : les pages gardent leur texte, sans emplacement vide.": "No photo shown: the pages keep their text, with no empty frame."
+  "Aucune photo affichée : les pages gardent leur texte, sans emplacement vide.": "No photo shown: the pages keep their text, with no empty frame.",
+  "Page Contact": "Contact page",
+  "Horaires en français": "Opening hours in French",
+  "Horaires en anglais": "Opening hours in English",
+  "Par exemple : du lundi au vendredi, de 8 h à 17 h. Vide, rien ne s’affiche.": "For example: Monday to Friday, 8 am to 5 pm. Left empty, nothing is shown.",
+  "Délai de réponse en français": "Reply time in French",
+  "Délai de réponse en anglais": "Reply time in English",
+  "Par exemple : dans la journée. Écrivez seulement ce que DTSC tient toujours.": "For example: the same day. Write only what DTSC always keeps to."
 }

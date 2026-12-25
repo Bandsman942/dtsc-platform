@@ -26,6 +26,7 @@ export const publicNavigationCopy = {
       callText: "Quelques lignes suffisent. Pas besoin de cahier des charges.",
       expert: "Parler à un expert",
       whatsapp: "Écrire sur WhatsApp",
+      whatsappMessage: "Bonjour DTSC. Je voudrais en parler avec quelqu’un.",
     },
   },
   en: {
@@ -55,6 +56,7 @@ export const publicNavigationCopy = {
       callText: "A few lines are enough. No specification needed.",
       expert: "Talk to an expert",
       whatsapp: "Write on WhatsApp",
+      whatsappMessage: "Hello DTSC. I would like to talk it over with someone.",
     },
   },
 } as const;

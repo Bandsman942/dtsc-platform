@@ -1,4 +1,4 @@
-const STATIC_CACHE = "dtsc-static-v10-20261224";
+const STATIC_CACHE = "dtsc-static-v11-20261225";
 const OFFLINE_URL = "/offline.html";
 const IDENTITY_URL = "/api/public/contact";
 const STATIC_PATH_PREFIXES = ["/_next/static/", "/icons/"];
@@ -6,7 +6,7 @@ const STATIC_FILE_PATTERN = /\.(?:js|css|png|jpg|jpeg|webp|avif|svg|ico|woff2?)$
 const PRIVATE_PATH_PREFIXES = ["/api/", "/auth/", "/dashboard", "/chat", "/calendar", "/activities", "/collaborators", "/admin", "/profile", "/settings", "/support", "/notifications", "/announcements", "/billing", "/company", "/documents", "/session-expired"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll([OFFLINE_URL, "/dtsc-logo.png", "/icons/icon-192x192.png", "/icons/icon-512x512.png", "/icons/notification-badge.png"])));
+  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll([OFFLINE_URL, "/dtsc-logo.png", "/brand/dtsc-logo-label.webp", "/icons/icon-192x192.png", "/icons/icon-512x512.png", "/icons/notification-badge.png"])));
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {

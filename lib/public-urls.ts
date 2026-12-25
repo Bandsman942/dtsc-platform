@@ -22,8 +22,8 @@ export const servicePath = (id: ServiceId) => `/services/${serviceSlugs[id]}` as
 export const sectorIds = ["sante", "commerce", "assurances", "ong", "education", "finance", "administration"] as const;
 export type SectorId = (typeof sectorIds)[number];
 
-/** Where a photo of the Console goes: the page « À propos », or one industry. One photo each. */
-export const photoPlaces = ["about", ...sectorIds] as const;
+/** Where a photo of the Console goes: the page « À propos », « Data en Afrique », or one industry. One photo each. */
+export const photoPlaces = ["about", "data", ...sectorIds] as const;
 export type PhotoPlace = (typeof photoPlaces)[number];
 
 /** Pages that no longer exist. Their address leads for good to the page that took over. */

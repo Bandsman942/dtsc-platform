@@ -12,17 +12,11 @@ DTSC doit exprimer conseil, technologie, data, IA, rigueur, confiance, proximit�
 - L’accent d’une entreprise cliente est décrit dans la [hiérarchie des produits](DTSC_PRODUCT_VISUAL_HIERARCHY.md).
 - S’inspirer d’un produit du marché porte sur ses principes : calme, hiérarchie, espace. Son nom, son logo et ses personnages ne sont jamais repris.
 
-## Sept leviers
+## Services
 
-1. Data & BI
-2. Intelligence artificielle
-3. Solutions digitales
-4. Audit & optimisation
-5. Formations
-6. Marketing digital
-7. Imprimerie numérique
+DTSC a sept services : données et tableaux de bord, intelligence artificielle, applications sur mesure, audit et organisation, formations, marketing digital, imprimerie numérique. `lib/public-i18n/services.ts` les décrit une fois, pour les pages et pour les assistants.
 
-Un dashboard, un chatbot, un ERP ou une application est une réalisation rattachée à ces leviers, pas un huitième levier.
+Un tableau de bord, un chatbot, un ERP ou une application est un travail rattaché à l’un de ces services, pas un huitième service.
 
 ## Preuves
 

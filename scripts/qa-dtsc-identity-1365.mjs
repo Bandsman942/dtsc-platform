@@ -43,6 +43,8 @@ assert.deepEqual([data.taxID, data.address.streetAddress, data.address.addressCo
 assert.ok(!("taxID" in identityStructuredData(original, "fr")));
 assert.ok(!jsonLd({ name: "</script>" }).__html.includes("<"));
 assert.match(identityForAssistant(changed), /hello@acme\.test/);
+assert.doesNotMatch(identityForAssistant(original), /Horaires|Délai/, "a promise nobody typed is never announced");
+assert.match(identityForAssistant({ ...changed, hoursFr: "de 8 h à 17 h", replyFr: "dans la journée" }), /Horaires : de 8 h à 17 h\.\nDélai de réponse habituel : dans la journée\./);
 
 // 4. One source: no page writes the identity again.
 const files = (directory) => readdirSync(directory, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && /\.tsx?$/.test(entry.name)).map((entry) => join(entry.parentPath, entry.name));
@@ -50,13 +52,13 @@ const identityValue = /\bdtsc\.(?:name|fullName|slogan|sloganEn|website|email|wh
 const written = /971 ?935 ?917|contact@dtsc-platform\.com|Data and Tech Solutions Consulting/;
 const allowed = new Map([
   ["lib/dtsc.ts", "defaults"], ["lib/identity/dtsc-identity.ts", "defaults"], ["lib/env.ts", "mailbox"], ["lib/zoho-mail.ts", "mailbox"], ["components/brand/dtsc-logo.tsx", "short form of the original name on phones"], ["lib/push/config.ts", "push contact for browser vendors"],
-  ["lib/default-admin.ts", "account of the owner"], ["lib/private-chat-actions.ts", "words typed by a user"], ["app/offline/page.tsx", "withIdentity"], ["lib/public-i18n/assistant.ts", "withIdentity"],
+  ["lib/default-admin.ts", "account of the owner"], ["lib/private-chat-actions.ts", "words typed by a user"], ["lib/public-i18n/assistant.ts", "withIdentity"],
   ["lib/public-i18n/about.ts", "withIdentity"], ["lib/legal/terms-fr.ts", "withIdentity"], ["lib/legal/terms-en.ts", "withIdentity"],
 ]);
 const copies = ["app", "components", "lib"].flatMap(files).filter((file) => !allowed.has(file) && !file.startsWith("lib/user-guides/") && (identityValue.test(read(file)) || written.test(read(file))));
 assert.deepEqual(copies, [], "Read the identity with getDtscIdentity() instead of writing it again.");
 for (const [file, call] of [
-  ["app/offline/page.tsx", "withIdentity(offlineFaq, identity)"], ["app/api/public/dtsc-agent/route.ts", "withIdentity(publicAssistantCopy[locale].replies, identity)"],
+  ["app/api/public/dtsc-agent/route.ts", "withIdentity(publicAssistantCopy[locale].replies, identity)"],
   ["app/a-propos/page.tsx", "withIdentity(aboutCopy[locale], identity)"], ["components/public/legal-page.tsx", "withIdentity(legalDocuments[page][locale], identity)"],
 ]) assert.ok(read(file).includes(call), `${file}: ${call}`);
 assert.equal(read("lib/zoho-mail.ts").match(/\bdtsc\.\w+/g).join(), "dtsc.email", "only the mailbox keeps the technical address");

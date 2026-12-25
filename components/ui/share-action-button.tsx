@@ -11,6 +11,7 @@ export function ShareActionButton({
   text,
   url,
   label = "Partager",
+  copiedLabel = "Lien copié",
   className,
   variant = "outline",
   size,
@@ -19,6 +20,7 @@ export function ShareActionButton({
   text?: string;
   url: string;
   label?: string;
+  copiedLabel?: string;
   className?: string;
   variant?: ComponentProps<typeof Button>["variant"];
   size?: ComponentProps<typeof Button>["size"];
@@ -41,7 +43,7 @@ export function ShareActionButton({
   return (
     <Button type="button" variant={variant} size={size} onClick={share} className={cn("rounded-xl", className)}>
       {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-      {!iconOnly && (copied ? "Lien copié" : label)}
+      {!iconOnly && (copied ? copiedLabel : label)}
     </Button>
   );
 }

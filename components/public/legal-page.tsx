@@ -1,6 +1,7 @@
-import { ArrowUpRight, ChevronDown, Scale } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { LegalTranslationNotice } from "@/components/public/public-language-notice";
 import { PublicLink } from "@/components/public/public-link";
+import { PublicPageHeader } from "@/components/public/public-section";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { ACCOUNT_LEGAL_DOCUMENT_VERSION } from "@/lib/account-consent";
 import { identityLocation, identityWhatsappHref, withIdentity, type DtscIdentity } from "@/lib/identity/dtsc-identity";
@@ -13,7 +14,7 @@ import type { PublicLocale } from "@/lib/public-locale";
 import { cn } from "@/lib/utils";
 
 const paths: Record<LegalPageKey, string> = { terms: "/conditions-utilisation", privacy: "/politique-confidentialite", cookies: "/politique-cookies" };
-const focus = "rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
+const focus = "rounded-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
 const column = "mx-auto w-full max-w-[92rem] px-4 sm:px-6 lg:px-8";
 
 /** Terms, privacy and cookies: contents, numbered articles, legal references next to each one, identity of DTSC. */
@@ -29,32 +30,30 @@ export async function LegalPage({ page, locale }: { page: LegalPageKey; locale: 
       <PublicHeader />
       <LegalTranslationNotice />
 
-      <section className="border-b border-dtsc-border bg-dtsc-surface">
-        <div className={cn(column, "py-12 lg:py-16")}>
-          <p className="dtsc-label flex items-center gap-2 text-dtsc-blue"><Scale className="h-4 w-4" aria-hidden="true" />{copy.label}</p>
-          <h1 className="dtsc-h1 mt-4 max-w-4xl">{document.title}</h1>
-          <p className="dtsc-body-lg mt-5 max-w-3xl text-dtsc-muted">{document.intro}</p>
-          <ul className="mt-6 flex flex-wrap gap-2 text-sm text-dtsc-muted">
-            {[copy.version.replace("{version}", ACCOUNT_LEGAL_DOCUMENT_VERSION), copy.effective.replace("{date}", date), copy.law].map((item) => (
-              <li key={item} className="rounded-full border border-dtsc-border bg-dtsc-page px-3 py-1.5">{item}</li>
+      <PublicPageHeader title={document.title} lead={document.intro} before={
+        <nav aria-label={copy.pagesLabel} className="mb-8 lg:mb-12">
+          <ul className="flex flex-wrap gap-2">
+            {(Object.keys(paths) as LegalPageKey[]).map((key) => (
+              <li key={key}>
+                <PublicLink href={paths[key]} locale={locale} aria-current={key === page ? "page" : undefined}
+                  className={cn("inline-flex min-h-11 items-center rounded-label border px-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus", key === page ? "border-dtsc-gold-action text-dtsc-gold-action" : "border-dtsc-cloth-rule text-white hover:border-white")}>
+                  {copy.pages[key]}
+                </PublicLink>
+              </li>
             ))}
           </ul>
-          <nav aria-label={copy.pagesLabel} className="mt-8 flex flex-wrap gap-2">
-            {(Object.keys(paths) as LegalPageKey[]).map((key) => (
-              <PublicLink key={key} href={paths[key]} locale={locale} aria-current={key === page ? "page" : undefined}
-                className={cn("inline-flex min-h-11 items-center px-4 text-sm font-semibold", focus, key === page ? "bg-dtsc-selected text-dtsc-ink" : "text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink")}>
-                {copy.pages[key]}
-              </PublicLink>
-            ))}
-          </nav>
-        </div>
-      </section>
+        </nav>
+      }>
+        <ul className="flex flex-wrap gap-x-7 gap-y-1 text-base text-dtsc-cloth-muted">
+          {[copy.version.replace("{version}", ACCOUNT_LEGAL_DOCUMENT_VERSION), copy.effective.replace("{date}", date), copy.law].map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </PublicPageHeader>
 
       <section aria-labelledby="legal-essentials" className={cn(column, "pt-10 lg:pt-14")}>
         <h2 id="legal-essentials" className="dtsc-h3">{copy.essentials}</h2>
-        <ul className="mt-5 grid gap-px overflow-hidden rounded-group border border-dtsc-border bg-dtsc-border sm:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
+        <ul className="mt-5 grid gap-px overflow-hidden rounded-label border border-dtsc-border bg-dtsc-border sm:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">
           {document.essentials.map((item) => (
-            <li key={item.title} className="bg-dtsc-surface p-5">
+            <li key={item.title} className="border-t-2 border-dtsc-bordeaux bg-dtsc-surface p-5">
               <p className="font-semibold">{item.title}</p>
               <p className="mt-1.5 text-sm leading-6 text-dtsc-muted">{item.text}</p>
             </li>
@@ -64,7 +63,7 @@ export async function LegalPage({ page, locale }: { page: LegalPageKey; locale: 
 
       <div className={cn(column, "grid gap-8 py-10 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14 lg:py-14")}>
         <aside>
-          <details className="group rounded-group border border-dtsc-border bg-dtsc-surface lg:hidden">
+          <details className="group rounded-label border border-dtsc-border bg-dtsc-surface lg:hidden">
             <summary className={cn("flex min-h-12 cursor-pointer list-none items-center justify-between px-4 font-semibold [&::-webkit-details-marker]:hidden", focus)}>
               {copy.contents}<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
@@ -131,7 +130,7 @@ function Block({ block }: { block: LegalBlock }) {
   }
   // On a phone each row becomes a card. The explicit roles keep it a table for screen readers.
   return (
-    <table role="table" className="block w-full overflow-hidden rounded-group border border-dtsc-border bg-dtsc-surface text-left text-sm leading-6 md:table md:border-separate md:border-spacing-0">
+    <table role="table" className="block w-full overflow-hidden rounded-label border border-dtsc-border bg-dtsc-surface text-left text-sm leading-6 md:table md:border-separate md:border-spacing-0">
       <caption className="sr-only">{block.caption}</caption>
       <thead role="rowgroup" className="sr-only md:not-sr-only md:table-header-group">
         <tr role="row">{block.head.map((label) => <th key={label} role="columnheader" scope="col" className="bg-dtsc-soft px-4 py-3 font-semibold">{label}</th>)}</tr>
@@ -184,7 +183,7 @@ function Identity({ identity, locale }: { identity: DtscIdentity; locale: Public
     <section id="contact-legal" aria-labelledby="legal-identity" className="scroll-mt-24 border-b border-dtsc-border py-10">
       <h2 id="legal-identity" className="dtsc-h3">{copy.title}</h2>
       <p className="mt-2 text-dtsc-muted">{copy.text}</p>
-      <dl className="mt-5 divide-y divide-dtsc-border rounded-group border border-dtsc-border bg-dtsc-surface px-4 text-sm sm:px-5">
+      <dl className="mt-5 divide-y divide-dtsc-border rounded-label border border-dtsc-border bg-dtsc-surface px-4 text-sm sm:px-5">
         {rows.filter(([, value]) => value).map(([label, value, href]) => (
           <div key={label} className="grid gap-1 py-3 sm:grid-cols-[13rem_1fr] sm:items-center">
             <dt className="text-dtsc-muted">{label}</dt>

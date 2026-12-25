@@ -185,7 +185,7 @@ export function SiteItemDialog({ section, others, item, isNew, canEdit, initialE
             </div>
           </> : null}
           {"questionFr" in draft ? <>
-            {choice("page", tr("Page"), [["home", tr("Page d’accueil")], ["platform", tr("Page DTSC Platform")], ["pricing", tr("Page Tarifs")]])}
+            {choice("page", tr("Page"), [["home", tr("Page d’accueil")], ["platform", tr("Page DTSC Platform")], ["pricing", tr("Page Tarifs")], ["contact", tr("Page Contact")]])}
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
               {pair("question", tr("Question"), { required: true, max: 140 })}
               {pair("answer", tr("Réponse"), { required: true, max: 900, rows: 7 })}

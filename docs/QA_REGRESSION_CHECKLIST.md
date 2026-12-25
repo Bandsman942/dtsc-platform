@@ -1,3 +1,7 @@
+## Refonte du site public, lot 5 · #1391
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1391) : message avec un téléphone seul, WhatsApp, horaires et délai saisis puis vidés, article en anglais, adresse inconnue.
+
 ## Trésorerie, Caisse, Banque, Rapprochements, annulation des factures · #1389
 
 - [ ] Facture client en brouillon puis refusée, facture fournisseur refusée liée à une dépense : « Annuler la facture » demande un motif. La dépense peut ensuite recevoir une autre facture.

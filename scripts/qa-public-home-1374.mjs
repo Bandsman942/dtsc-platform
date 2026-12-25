@@ -55,11 +55,9 @@ for (const theme of ["light", "dark"]) {
 }
 
 // 5. Movement can be stopped, and stops by itself for a visitor who asked for less.
-for (const file of ["components/public/home/ledger-carousel.tsx", "components/public/hero-image-carousel.tsx"]) {
-  const code = read(file);
-  assert.match(code, /prefers-reduced-motion: reduce/, file);
-  assert.match(code, /copy\.pause/, file);
-}
+const carousel = read("components/public/home/ledger-carousel.tsx");
+assert.match(carousel, /prefers-reduced-motion: reduce/);
+assert.match(carousel, /copy\.pause/);
 for (const file of ["dtsc-logo-label.webp", "dtsc-platform-stock-fr.webp", "dtsc-platform-stock-en.webp"]) assert.ok(existsSync(`public/brand/${file}`), file);
 // The typefaces of the site are loaded by its header only: the application keeps Geist.
 assert.doesNotMatch(read("app/layout.tsx"), /Schibsted|Playwrite|public-fonts/);

@@ -20,10 +20,7 @@ export function PublicationCommentDeepLink({ commentId }: { commentId?: string |
       }
 
       if (attempts === 0) {
-        const commentsButton = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find((button) =>
-          /commentaire/i.test(button.textContent || ""),
-        );
-        commentsButton?.click();
+        document.querySelector<HTMLButtonElement>('[data-publication-comments-toggle][aria-expanded="false"]')?.click();
       }
 
       attempts += 1;

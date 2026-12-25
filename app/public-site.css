@@ -183,23 +183,3 @@ a:is(:hover, :focus-visible) > .dtsc-client-label img { filter: none; }
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.1) 0 1px, transparent 1px 3px);
 }
-
-/* A list of cards without a hole: the last row shares the whole width. */
-.dtsc-filled-rows {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 2rem;
-}
-
-.dtsc-filled-rows > * {
-  min-width: 0;
-  flex: 1 1 100%;
-}
-
-@media (min-width: 48rem) {
-  .dtsc-filled-rows > * { flex-basis: calc(50% - 2rem); }
-}
-
-@media (min-width: 80rem) {
-  .dtsc-filled-rows > * { flex-basis: calc(100% / var(--dtsc-row-items, 4) - 2rem); }
-}

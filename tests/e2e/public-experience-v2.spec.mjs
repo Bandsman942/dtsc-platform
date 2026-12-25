@@ -21,9 +21,11 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
       seoJson: { title: "DTSC E2E SEO preview", description: "Extrait SEO validé pour la publication DTSC." },
       content: '<h2>Analyse</h2><h3>Application</h3><p>Contenu et <a href="https://example.org">lien externe</a>.</p><figure><img src="/dtsc-logo.png" alt="Diagramme DTSC"></figure><script>alert(1)</script>',
     } });
+    // A category without a publication is not offered: the filters need a guide to lead to.
+    await prisma.publicPublication.create({ data: { slug: slug + "-guide", title: "Guide de démonstration", excerpt: "Un guide pour les filtres.", category: "GUIDE", published: true, publishedAt: new Date(0), content: "Un guide." } });
   });
   test.afterAll(async () => {
-    await prisma.publicPublication.deleteMany({ where: { slug } });
+    await prisma.publicPublication.deleteMany({ where: { slug: { startsWith: slug } } });
     await prisma.$disconnect();
   });
   for (const width of widths) {
@@ -65,7 +67,7 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await expect(page.getByRole("link", { name: new RegExp(title) }).first()).toBeVisible();
     await page.getByRole("link", { name: /Guides/i }).first().click();
     await expect(page).toHaveURL(/category=GUIDE/);
-    await expect(page.getByText(/Aucune publication trouvée|No publications found/)).toBeVisible();
+    await expect(page.getByText(/Rien de publié sur ce sujet|Nothing published on this topic/)).toBeVisible();
   });
   test("every page of the desktop menu is one press away, with a keyboard, a mouse or a finger", async ({ page, browser }) => {
     test.setTimeout(120_000);

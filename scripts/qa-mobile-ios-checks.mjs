@@ -108,7 +108,7 @@ check(
 
 check(
   "service worker rafraîchit les assets stables en arrière-plan",
-  containsAll(serviceWorker, ["event.waitUntil(networkResponse", "cache.put(request, responseClone)", "return cachedResponse", "dtsc-static-v10-20261224"])
+  containsAll(serviceWorker, ["event.waitUntil(networkResponse", "cache.put(request, responseClone)", "return cachedResponse", "dtsc-static-v11-20261225"])
 );
 
 check(

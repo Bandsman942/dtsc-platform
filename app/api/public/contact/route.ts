@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const contactMessage = await prisma.contactMessage.create({
     data: {
       name: body.data.name,
-      email: body.data.email,
+      email: body.data.email || null,
       phone: body.data.phone || null,
       companyName: body.data.companyName || null,
       subject: body.data.subject,
@@ -44,15 +44,15 @@ export async function POST(req: Request) {
     subject: body.data.subject,
     to: [env.DTSC_CONTACT_EMAIL],
     fromName: body.data.name,
-    fromEmail: body.data.email,
-    replyTo: body.data.email,
+    fromEmail: body.data.email || undefined,
+    replyTo: body.data.email || undefined,
     source: body.data.source || "landing-contact",
     message: [
       body.data.message,
       "",
       "Coordonnées visiteur:",
       `Nom: ${body.data.name}`,
-      `Email: ${body.data.email}`,
+      `Email: ${body.data.email || "Non renseigné"}`,
       `Téléphone: ${body.data.phone || "Non renseigné"}`,
       `Entreprise: ${body.data.companyName || "Non renseignée"}`,
       `ID message: ${contactMessage.id}`,

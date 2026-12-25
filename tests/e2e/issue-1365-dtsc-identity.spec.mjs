@@ -58,11 +58,14 @@ test("a change made in the Console shows on every public page", async ({ page, c
   await form.getByLabel("Nom complet").fill("Data and Tech Solutions & Co");
   await form.getByLabel("WhatsApp", { exact: false }).first().fill("+243 900 000 001");
   await form.getByLabel("Ville").fill("Lubumbashi");
+  await form.getByLabel("Horaires en français").fill("Du lundi au vendredi, de 8 h à 17 h");
+  await form.getByLabel("Délai de réponse en français").fill("dans la journée");
+  await form.getByLabel("Délai de réponse en anglais").fill("the same day");
   await form.getByLabel("Slogan en anglais").fill("QA slogan");
   await form.getByLabel("RCCM").fill("QA-RCCM-TEST");
   await form.getByRole("button", { name: "Publier" }).click();
   const dialog = page.getByRole("dialog", { name: "Publier ces changements ?" });
-  await expect(dialog).toContainText("Nom complet, Slogan en anglais, E-mail public, WhatsApp, Ville, RCCM");
+  await expect(dialog).toContainText("Nom complet, Slogan en anglais, E-mail public, WhatsApp, Horaires en français, Délai de réponse en français, Délai de réponse en anglais, Ville, RCCM");
   await expect(dialog.getByRole("button", { name: "Publier" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("Essai automatique");
   await dialog.getByRole("button", { name: "Publier" }).click();
@@ -91,8 +94,14 @@ test("a change made in the Console shows on every public page", async ({ page, c
   await expect(legal.getByText("Forme juridique")).toHaveCount(0);
   await expect(site.locator("main article").first()).toContainText("basé à Lubumbashi");
   await expect(site.locator("#reclamation")).toContainText("ceux de Kinshasa");
+  await site.goto(base + "/contact", { waitUntil: "load" });
+  await expect(site.getByText("Du lundi au vendredi, de 8 h à 17 h")).toBeVisible();
+  await expect(site.getByText("Délai habituel : dans la journée.")).toBeVisible();
+  await site.goto(base + "/en/contact", { waitUntil: "load" });
+  await expect(site.locator('dd[lang="fr"]'), "hours without a translation are declared as French").toHaveText("Du lundi au vendredi, de 8 h à 17 h");
+  await expect(site.getByText("Usual reply time: the same day.")).toBeVisible();
   await site.goto(base + "/offline", { waitUntil: "load" });
-  await expect(site.getByText("Email: bonjour@example.test")).toBeVisible();
+  await expect(site.getByRole("link", { name: "bonjour@example.test" })).toBeVisible();
   const contacts = await (await visitor.request.get(base + "/api/public/contact")).json();
   expect(contacts).toEqual({ fullName: "Data and Tech Solutions & Co", slogan: "Le numérique au service de votre performance", email: "bonjour@example.test", whatsapp: "+243 900 000 001", website: "dtsc-platform.com" });
   await visitor.close();
@@ -100,7 +109,7 @@ test("a change made in the Console shows on every public page", async ({ page, c
   const [history] = await db.platformSettingHistory.findMany({ where: { settingCode: "DTSC_PUBLIC_IDENTITY", actorUserId: `${prefix}-admin` } });
   expect(history.reason).toBe("Essai automatique");
   expect(history.previousValue.email).toBe("contact@dtsc-platform.com");
-  expect(history.nextValue).toEqual({ email: "bonjour@example.test", fullName: "Data and Tech Solutions & Co", whatsapp: "+243 900 000 001", city: "Lubumbashi", sloganEn: "QA slogan", tradeRegister: "QA-RCCM-TEST" });
+  expect(history.nextValue).toEqual({ email: "bonjour@example.test", fullName: "Data and Tech Solutions & Co", whatsapp: "+243 900 000 001", city: "Lubumbashi", sloganEn: "QA slogan", tradeRegister: "QA-RCCM-TEST", hoursFr: "Du lundi au vendredi, de 8 h à 17 h", replyFr: "dans la journée", replyEn: "the same day" });
 });
 
 test("permissions, origin and simultaneous changes are checked", async ({ browser }) => {

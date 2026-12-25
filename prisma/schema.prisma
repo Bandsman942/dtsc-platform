@@ -5133,7 +5133,7 @@ model NewsletterSubscriber {
 model ContactMessage {
   id          String   @id @default(cuid())
   name        String
-  email       String
+  email       String?
   phone       String?
   companyName String?
   subject     String

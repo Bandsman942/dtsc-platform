@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const grounds = {
@@ -30,11 +30,6 @@ export function PublicSection({ ground, id, titleId, className, children }: { gr
       <div className={cn(publicColumn, "py-14 sm:py-20 lg:py-24", className)}>{children}</div>
     </section>
   );
-}
-
-/** Cards on complete rows, three or four across: never a single card alone on the last one. */
-export function filledRows(count: number) {
-  return { className: "dtsc-filled-rows", style: { "--dtsc-row-items": count % 4 === 1 || count % 3 === 0 ? 3 : 4 } as CSSProperties };
 }
 
 /** The opening of every inner page: cover cloth, one title, a few lines, one main action at most. `overlap` leaves room for a sheet laid over its edge. */

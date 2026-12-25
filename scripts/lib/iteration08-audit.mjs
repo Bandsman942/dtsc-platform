@@ -9,7 +9,7 @@ const forbidText = (file, needles) => { const content = read(file); for (const n
 
 export function runIteration08Audit(scope = "all") {
   const enabled = (name) => scope === "all" || scope === name;
-  if (enabled("design-system")) { requireText("app/design-system.css", ["--dtsc-brand-primary", "--dtsc-background", "--dtsc-focus", "prefers-reduced-motion", ".dtsc-display", ".dtsc-animated-gradient", ".dtsc-mobile-menu"]); requireText("docs/DTSC_FRONTEND_DESIGN_SYSTEM.md", ["Tokens sémantiques", "Typographie", "Motion"]); }
+  if (enabled("design-system")) { requireText("app/design-system.css", ["--dtsc-brand-primary", "--dtsc-background", "--dtsc-focus", "prefers-reduced-motion", ".dtsc-display"]); forbidText("app/design-system.css", [".dtsc-animated-gradient", ".dtsc-mobile-menu"]); requireText("app/public-site.css", [".dtsc-cloth", ".dtsc-ledger", "prefers-reduced-motion"]); requireText("docs/DTSC_FRONTEND_DESIGN_SYSTEM.md", ["Tokens sémantiques", "Typographie", "Motion"]); }
   if (enabled("brand-tokens")) forbidText("lib/dtsc.ts", ["DtscAdmin2026!", 'password: process.env.DEFAULT_ADMIN_PASSWORD ||']);
   if (enabled("public-layout")) { requireText("components/public/public-shell.tsx", ["PublicHeader", "PublicNav", "dtsc-public-header"]); requireText("components/public/public-search-dialog.tsx", ["role=\"dialog\"", "PublicSiteSearch"]); forbidText("components/public/public-shell.tsx", ["<PublicSiteSearch />"]); }
   if (enabled("public-i18n")) requireText("components/layout/product-preferences-controls.tsx", ["dtsc_locale", '"fr"', '"en"']);
