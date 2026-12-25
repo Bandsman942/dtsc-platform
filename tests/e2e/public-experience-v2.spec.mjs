@@ -69,6 +69,23 @@ test.describe.serial("PUBLIC-UX-07 public experience", () => {
     await expect(page).toHaveURL(/category=GUIDE/);
     await expect(page.getByText(/Rien de publié sur ce sujet|Nothing published on this topic/)).toBeVisible();
   });
+  test("#1402 a filter always answers and keeps the reader in place", async ({ browser }) => {
+    // The defect touched about two presses in five, each time on a page just opened: eight pages leave it no chance.
+    for (let turn = 0; turn < 8; turn += 1) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", serviceWorkers: "block" });
+      try {
+        const page = await context.newPage();
+        await page.goto(origin + "/ressources?category=ARTICLE", { waitUntil: "load" });
+        const guides = page.locator("[data-horizontal-rail]").getByRole("link", { name: /Guides/i });
+        await guides.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(turn * 150);
+        await guides.click();
+        await expect(page, `page ${turn + 1}`).toHaveURL(/category=GUIDE/, { timeout: 5_000 });
+        await expect(guides).toHaveAttribute("aria-current", "page");
+        await expect(guides).toBeInViewport({ timeout: 2_000 });
+      } finally { await context.close(); }
+    }
+  });
   test("every page of the desktop menu is one press away, with a keyboard, a mouse or a finger", async ({ page, browser }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });

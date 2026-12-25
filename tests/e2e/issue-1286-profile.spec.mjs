@@ -179,7 +179,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
     await expect(page.locator("[data-profile-handle]")).toHaveText("@"+handle);
     const accepted=await db.collaborationContactRequest.create({data:{requesterId:b.id,targetUserId:fixture.id,status:"ACCEPTED",respondedAt:new Date()}});requestId=accepted.id;
     const target=base+"/profile?profileId="+encodeURIComponent(fixture.id);
-    // Root loading.tsx streams the shell before asynchronous notFound().
+    // A shell streamed before an asynchronous notFound() answers 200.
     // A transport 200 is acceptable ONLY for an actual streamed 404, never
     // for a rendered profile. Check the browser and the entire HTML/RSC body.
     const assertProfileDenied = async (ctx) => {
