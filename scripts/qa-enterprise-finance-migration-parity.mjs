@@ -9,6 +9,7 @@ if (!shadowDatabaseUrl) {
 const accountingSchemas = [
   "prisma/enterprise-accounting.prisma",
   "prisma/enterprise-accounting-periodic.prisma",
+  "prisma/enterprise-finance-member-scope.prisma",
 ].map((path) => readFileSync(path, "utf8")).join("\n");
 const financeModels = new Set(
   [...accountingSchemas.matchAll(/^model\s+(\w+)\s*\{/gm)].map((match) => match[1]),

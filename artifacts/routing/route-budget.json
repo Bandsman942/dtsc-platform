@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-25T02:27:55.319Z",
+  "generatedAt": "2026-12-25T11:07:11.023Z",
   "baselineCommit": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187",
   "baselineSourceFiles": 915,
-  "currentSourceFiles": 873,
-  "freedSourceFiles": 42,
+  "currentSourceFiles": 874,
+  "freedSourceFiles": 41,
   "pages": 86,
-  "routeHandlers": 787,
-  "apiHandlers": 786,
-  "enterpriseApiHandlers": 514,
+  "routeHandlers": 788,
+  "apiHandlers": 787,
+  "enterpriseApiHandlers": 515,
   "groupCounts": {
     "admin": 80,
     "enterprise/retail": 79,
     "collaborators": 48,
     "enterprise/pharmacy": 41,
     "enterprise/healthcare": 37,
+    "enterprise/administration": 20,
     "account": 19,
-    "enterprise/administration": 19,
     "calendar": 14,
     "ai": 12,
     "announcements": 12,
@@ -55,7 +55,7 @@
     "configuredCeiling": 900,
     "minimumFreed": 40,
     "effectiveCeiling": 875,
-    "remainingSourceFiles": 2
+    "remainingSourceFiles": 1
   },
   "vercelBuildCapacity": {
     "rules": null,

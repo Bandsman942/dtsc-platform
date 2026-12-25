@@ -1,0 +1,17 @@
+// The owner of the company decides who sees the money of every shop and the
+// central accounts. One explicit decision per collaborator; it never adds a
+// role: what a person may do in Finance stays the business of their module.
+model EnterpriseFinanceMemberScope {
+  id              String   @id @default(cuid())
+  organizationId  String
+  userId          String
+  scope           String
+  decidedByUserId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  member OrganizationMember @relation(fields: [organizationId, userId], references: [organizationId, userId], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId, scope])
+}

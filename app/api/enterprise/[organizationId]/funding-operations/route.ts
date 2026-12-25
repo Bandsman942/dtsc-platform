@@ -5,6 +5,7 @@ import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse
 import { createFundingOperation } from "@/lib/enterprise/accounting/funding-service";
 import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { fundingOperationCreateSchema } from "@/lib/enterprise/accounting/treasury-schemas";
+import { assertFinancialAccounts, visibleFinancialAccountIds, visibleFundingOperations } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -23,6 +24,8 @@ export async function GET(req: Request, { params }: Params) {
   const fundingType = url.searchParams.get("fundingType")?.trim() || undefined;
   const scope = url.searchParams.get("scope")?.trim() || "";
   const toDecide = auth.access.capabilities.canApprove ? await financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseFundingOperation") : [];
+  const [visible, ownAccounts] = await Promise.all([visibleFundingOperations(organizationId, auth.session.userId), visibleFinancialAccountIds(organizationId, auth.session.userId)]);
+  const mine = (accountId: string) => ownAccounts === null || ownAccounts.includes(accountId);
   const views: Record<string, Prisma.EnterpriseFundingOperationWhereInput> = { TO_DECIDE: { status: "DRAFT", id: { in: toDecide } } };
   if (scope && !views[scope]) return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
   /** Every filter of the person except the view itself: the count of a view is the length of its list. */
@@ -41,7 +44,7 @@ export async function GET(req: Request, { params }: Params) {
       ],
     } : {}),
   };
-  const where: Prisma.EnterpriseFundingOperationWhereInput = { AND: [searched, scope ? views[scope] : status ? { status } : {}] };
+  const where: Prisma.EnterpriseFundingOperationWhereInput = { AND: [visible, searched, scope ? views[scope] : status ? { status } : {}] };
 
   const [rawItems, total, statuses, toDecideCount] = await Promise.all([
     prisma.enterpriseFundingOperation.findMany({
@@ -56,8 +59,8 @@ export async function GET(req: Request, { params }: Params) {
       },
     }),
     prisma.enterpriseFundingOperation.count({ where }),
-    prisma.enterpriseFundingOperation.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
-    prisma.enterpriseFundingOperation.count({ where: { AND: [searched, views.TO_DECIDE] } }),
+    prisma.enterpriseFundingOperation.groupBy({ by: ["status"], where: { AND: [visible, searched] }, _count: { _all: true } }),
+    prisma.enterpriseFundingOperation.count({ where: { AND: [visible, searched, views.TO_DECIDE] } }),
   ]);
   const facts = await financeDecisionFacts(organizationId, ["EnterpriseFundingOperation"], rawItems);
 
@@ -100,8 +103,8 @@ export async function GET(req: Request, { params }: Params) {
       capabilities: {
         canApprove: Boolean(capabilities.canApprove && item.status === "DRAFT" && assigned),
         canReject: Boolean(capabilities.canApprove && item.status === "DRAFT" && assigned),
-        canConfirm: Boolean(capabilities.canWrite && item.status === "APPROVED" && item.initiatedByUserId !== auth.session.userId && item.approvedByUserId !== auth.session.userId),
-        canReverse: Boolean(capabilities.canManage && item.status === "CONFIRMED" && item.initiatedByUserId !== auth.session.userId && item.approvedByUserId !== auth.session.userId && item.confirmedByUserId !== auth.session.userId),
+        canConfirm: Boolean(mine(item.financialAccountId) && capabilities.canWrite && item.status === "APPROVED" && item.initiatedByUserId !== auth.session.userId && item.approvedByUserId !== auth.session.userId),
+        canReverse: Boolean(mine(item.financialAccountId) && capabilities.canManage && item.status === "CONFIRMED" && item.initiatedByUserId !== auth.session.userId && item.approvedByUserId !== auth.session.userId && item.confirmedByUserId !== auth.session.userId),
       },
     };
   });
@@ -119,6 +122,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "FUNDING_OPERATION_INPUT_INVALID");
 
   try {
+    await assertFinancialAccounts(organizationId, auth.session.userId, [parsed.data.financialAccountId]);
     const funding = await createFundingOperation(organizationId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,

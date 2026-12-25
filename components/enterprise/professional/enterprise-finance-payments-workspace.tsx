@@ -7,6 +7,7 @@ import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterp
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { FinanceReferenceSelect } from "@/components/enterprise/core-v2/finance-reference-select";
 import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
+import { FinanceRefusalNote } from "@/components/enterprise/professional/finance-register";
 import { FinanceAmountsDialog } from "@/components/enterprise/professional/finance-amounts-dialog";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 import { knownTotal, RecordFacts, RecordFooter, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
@@ -49,6 +50,7 @@ type Props = {
 type PaymentCapabilities = {
   canSubmit?: boolean;
   canApprove?: boolean;
+  canReject?: boolean;
   canCancel?: boolean;
   canConfirm?: boolean;
   canReconcile?: boolean;
@@ -84,6 +86,8 @@ type Payment = FinanceRecord & {
   partyName?: string | null;
   accountName?: string | null;
   pendingApproverName?: string | null;
+  /** Why its approver sent it back. */
+  refusal?: { reason: string } | null;
   capabilities?: PaymentCapabilities;
   confirmation?: PaymentConfirmationState;
 };
@@ -107,6 +111,7 @@ function paymentActions(record: Payment, locale: FinanceLocale) {
   const actions: Array<{ action: string; label: string; icon: typeof Send; destructive?: boolean }> = [];
   if (caps.canSubmit) actions.push({ action: "SUBMIT", label: financeT(locale, "actionSubmit"), icon: Send });
   if (caps.canApprove) actions.push({ action: "APPROVE", label: financeT(locale, "actionApprove"), icon: CheckCircle2 });
+  if (caps.canReject) actions.push({ action: "REJECT", label: financeT(locale, "actionReject"), icon: XCircle, destructive: true });
   if (caps.canCancel) actions.push({ action: "CANCEL", label: financeT(locale, "actionCancel"), icon: XCircle, destructive: true });
   if (caps.canConfirm) actions.push({ action: "CONFIRM", label: financeT(locale, "actionConfirm"), icon: ShieldCheck });
   if (caps.canReconcile) actions.push({ action: "RECONCILE", label: financeT(locale, "actionMarkReconciled"), icon: CheckCircle2 });
@@ -407,6 +412,7 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
       {detail ? <div role="group" aria-label={t("financeDetails")} tabIndex={0} data-finance-record className="grid min-w-0 gap-5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
         {dialogError}
         {standing(detail, true)}
+        <FinanceRefusalNote locale={locale} refusal={detail.refusal} />
         {waitingFor(detail) ? <p className="text-body text-dtsc-muted">{waitingFor(detail)}</p> : null}
         {detail.status === "APPROVED" && (detail.confirmation?.ready || detail.confirmation?.blockerCode || detail.confirmation?.noticeCode) ? <div
           data-payment-confirmation-guidance
@@ -446,7 +452,7 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
     </Dialog>
 
     <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? `${actionTarget.label} · ${actionTarget.record.number}` : ""} description={actionTarget?.record.partyName || undefined} className="max-w-xl"
-      footer={actionTarget ? <><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-payment-decision" variant={["CANCEL", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(actionTarget.action) ? "destructive" : "default"} disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (actionTarget.action === "CONFIRM" && !canWrite) || (["RECONCILE", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(actionTarget.action) && !canManage)}>{busy ? t("processing") : actionTarget.action === "CANCEL" ? t("confirmAction") : actionTarget.label}</Button></> : undefined}>
+      footer={actionTarget ? <><Button type="button" variant="outline" disabled={busy} onClick={() => setActionTarget(null)}>{t("cancel")}</Button><Button type="submit" form="finance-payment-decision" variant={["REJECT", "CANCEL", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(actionTarget.action) ? "destructive" : "default"} disabled={busy || (actionTarget.action === "APPROVE" && !canApprove) || (actionTarget.action === "CONFIRM" && !canWrite) || (["RECONCILE", "REVERSE", "REVERSE_SUPPLIER_REFUND"].includes(actionTarget.action) && !canManage)}>{busy ? t("processing") : actionTarget.action === "CANCEL" ? t("confirmAction") : actionTarget.label}</Button></> : undefined}>
       {actionTarget ? <form id="finance-payment-decision" onSubmit={transition} className="grid min-w-0 gap-4">
         {dialogError}
         <p className="text-body font-semibold tabular-nums text-dtsc-ink">{financeMoney(actionTarget.record.amount, actionTarget.record.currencyCode, locale)}</p>
@@ -457,7 +463,7 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
           <p className="text-meta text-dtsc-ink">{t("supplierRefundCorrectionHelp")}</p>
           <Field label={t("supplierRefundCorrectionDate")}><Input name="accountingDate" type="date" defaultValue={businessContext?.businessDate || ""} min={actionTarget.record.paymentDate.slice(0,10)} max={businessContext?.businessDate || undefined} required disabled={busy} /></Field>
           <Field label={t("supplierRefundCorrectionReason")}><textarea name="reason" minLength={8} maxLength={500} rows={4} required disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /></Field>
-        </section> : ["CANCEL", "REVERSE"].includes(actionTarget.action) ? <Field label={t("decisionReasonComment")}><textarea name="reason" minLength={4} rows={4} required disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /><p className="mt-2 text-meta text-dtsc-muted">{t("rejectionReasonMinimumHint")}</p></Field> : <Field label={t("decisionReasonComment")}><textarea name="reason" rows={3} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /><p className="mt-2 text-meta text-dtsc-muted">{t("decisionCommentOptionalHint")}</p></Field>}
+        </section> : ["REJECT", "CANCEL", "REVERSE"].includes(actionTarget.action) ? <Field label={t("decisionReasonComment")}><textarea name="reason" minLength={4} rows={4} required disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /><p className="mt-2 text-meta text-dtsc-muted">{t("rejectionReasonMinimumHint")}</p></Field> : <Field label={t("decisionReasonComment")}><textarea name="reason" rows={3} disabled={busy} className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm" /><p className="mt-2 text-meta text-dtsc-muted">{t("decisionCommentOptionalHint")}</p></Field>}
         <FinanceCriticalStepUpFields action={actionTarget.action} locale={locale} />
       </form> : null}
     </Dialog>

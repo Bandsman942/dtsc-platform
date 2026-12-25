@@ -40,9 +40,11 @@ for (const key of [
 ]) check(typeof financeFr[key] === "string" && typeof financeEn[key] === "string", `Canonical #322 Finance key missing in FR/EN: ${key}`);
 
 const modulePage = read("components/enterprise/enterprise-finance-module-page.tsx");
-check(modulePage.includes('import { translateEnterpriseFinance } from "@/lib/i18n"'), "Finance module entry must import the canonical Enterprise Finance translator");
-check(modulePage.includes('t("exchangeRatesTitle")'), "Finance Treasury banner title must come from enterprise-finance catalog");
-check(modulePage.includes('t("exchangeRatesDescription")'), "Finance Treasury banner description must come from enterprise-finance catalog");
+// #1392: the banner above the Treasury left the page. The way to the exchange rates stands in the menu of the Treasury, and its screen keeps the title and the description.
+const treasury = read("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx");
+const exchangeRates = read("components/enterprise/professional/enterprise-exchange-rates-workspace.tsx");
+check(treasury.includes("/exchange-rates") && treasury.includes("translateEnterpriseFinance"), "The Treasury must keep a translated way to the exchange rates");
+check(exchangeRates.includes("translateExchangeRate") && exchangeRates.includes('title={t("title")}') && exchangeRates.includes('description={t("description")}'), "Exchange-rate title and description must come from their catalog");
 check(!modulePage.includes("Taux de change et consolidation multi-devise"), "Finance module entry must not keep the French exchange-rate title inline");
 check(!modulePage.includes("Exchange rates and multi-currency consolidation"), "Finance module entry must not keep the English exchange-rate title inline");
 for (const contract of [

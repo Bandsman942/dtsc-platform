@@ -84,6 +84,7 @@ export function ModuleHeader({
     };
   }, [moreOpen]);
 
+  // A compact title keeps its words whole: when the longest one has no room left, the actions go to the line below.
   return (
     <header
       data-workspace-module-header
@@ -93,8 +94,8 @@ export function ModuleHeader({
         className,
       )}
     >
-      <div className={cn("flex min-w-0 max-w-full", compact ? "flex-row items-center justify-between gap-2" : "flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4")}>
-        <div className={cn("min-w-0 max-w-4xl", compact ? "flex-1" : "lg:flex-[1_1_16rem]")}>
+      <div className={cn("flex min-w-0 max-w-full", compact ? "flex-row flex-wrap items-center justify-between gap-2" : "flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-4")}>
+        <div className={cn("min-w-0 max-w-4xl", compact ? "!min-w-min flex-1 basis-0" : "lg:flex-[1_1_16rem]")}>
           {eyebrow ? (
             <div className="mb-0.5 text-meta text-dtsc-muted">
               {eyebrow}

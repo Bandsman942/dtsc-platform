@@ -4,11 +4,14 @@ import { getSession } from "@/lib/auth";
 import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
 import type { EnterpriseFinanceAction, EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { companyWideFinanceAllowed } from "@/lib/enterprise/finance-company-scope";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 
 const FINANCE_ERROR_MESSAGES: Record<string, string> = {
+  FINANCE_GLOBAL_ACCESS_REQUIRED: "Cet écran montre les comptes de toute l’entreprise. Demandez au propriétaire de vous donner l’accès à toutes les finances, dans Administration entreprise.",
+  TREASURY_ACCOUNT_SITE_REQUIRED: "Choisissez l’une de vos boutiques pour ce compte. Un compte central est réservé aux personnes qui ont accès à toutes les finances.",
   SYCEBNL_WORKING_INPUT_INVALID: "Vérifiez les rubriques et justificatifs de la feuille de travail.",
   SYCEBNL_CASH_FLOW_LIMIT: "La revue dépasse 2 000 écritures de trésorerie. Aucun résultat tronqué n’a été produit.",
   SYCEBNL_MIGRATION_SOURCE_CHANGED: "Le grand livre ou le référentiel a changé. Rechargez la période et préparez un nouveau dossier.",
@@ -381,6 +384,7 @@ export async function authorizeFinanceRequest(
   if (!limited.ok) return { ok: false as const, response: NextResponse.json({ error: "Too many requests", message: "Trop de tentatives ont été effectuées. Réessayez plus tard." }, { status: 429 }) };
   const access = await getEnterpriseAccountingAccess({ session, organizationId, moduleCode, action });
   if (!access) return { ok: false as const, response: NextResponse.json({ error: "Forbidden", message: "Vous ne disposez pas de la permission Finance nécessaire pour cette action." }, { status: 403 }) };
+  if (!await companyWideFinanceAllowed(organizationId, session.userId, moduleCode)) return { ok: false as const, response: NextResponse.json({ error: "FINANCE_GLOBAL_ACCESS_REQUIRED", message: FINANCE_ERROR_MESSAGES.FINANCE_GLOBAL_ACCESS_REQUIRED }, { status: 403 }) };
   return { ok: true as const, session, access };
 }
 

@@ -29,6 +29,8 @@ Le détail affiche compte masqué, période, soldes, lignes, statut de rapproche
 - `lib/enterprise/accounting/bank-statement-csv.ts` lit le CSV d’Excel en français (`;`, virgule décimale, `31/12/2026`, en-têtes accentués) et en anglais. Une date illisible arrête la lecture et donne le numéro de la ligne.
 - Le choix du compte propose les comptes bancaires et les portefeuilles Mobile Money.
 
+- Depuis #1392, la liste, la fiche, l’import et le modèle suivent les comptes de la personne. Voir [Trésorerie](ERP_PROFESSIONAL_TREASURY.md#qui-voit-quoi-depuis-1392).
+
 ## Maturité
 
 `COMMERCIAL_READY` — `commercializable: true` pour le format CSV officiellement supporté.

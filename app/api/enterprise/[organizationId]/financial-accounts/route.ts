@@ -5,6 +5,7 @@ import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse
 import { createManagedFinancialAccount } from "@/lib/enterprise/accounting/financial-account-service";
 import { financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { financialAccountCreateSchema } from "@/lib/enterprise/accounting/treasury-schemas";
+import { assertAccountSite, visibleFinancialAccounts } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 
@@ -23,7 +24,7 @@ export async function GET(req: Request, { params }: Params) {
   const accountType = url.searchParams.get("accountType")?.trim() || undefined;
   /** Every filter of the person except the view itself: the count of a view is the length of its list. */
   const searched: Prisma.EnterpriseFinancialAccountWhereInput = {
-    organizationId,
+    ...await visibleFinancialAccounts(organizationId, auth.session.userId),
     ...(dates.from || dates.to ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     archivedAt: null,
     ...(recordId ? { id: recordId } : {}),
@@ -131,6 +132,7 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = financialAccountCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "FINANCIAL_ACCOUNT_INPUT_INVALID");
   try {
+    await assertAccountSite(organizationId, auth.session.userId, parsed.data.siteId);
     const account = await createManagedFinancialAccount(organizationId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,

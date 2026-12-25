@@ -19,11 +19,11 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
-  const where: Prisma.EnterpriseTaxCodeWhereInput = {
+  /** Every filter of the person except the status: the count of a status is the length of its list. */
+  const searched: Prisma.EnterpriseTaxCodeWhereInput = {
     organizationId,
     ...(dates.from || dates.to ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status === "ACTIVE" ? { isActive: true } : status === "INACTIVE" ? { isActive: false } : {}),
     ...(search ? { OR: [
       { code: { contains: search, mode: "insensitive" } },
       { nameFr: { contains: search, mode: "insensitive" } },
@@ -32,7 +32,8 @@ export async function GET(req: Request, { params }: Params) {
       { jurisdiction: { contains: search, mode: "insensitive" } },
     ] } : {}),
   };
-  const [items, total] = await Promise.all([
+  const where: Prisma.EnterpriseTaxCodeWhereInput = { AND: [searched, status === "ACTIVE" ? { isActive: true } : status === "INACTIVE" ? { isActive: false } : {}] };
+  const [items, total, active] = await Promise.all([
     prisma.enterpriseTaxCode.findMany({
       where,
       orderBy: { code: "asc" },
@@ -41,9 +42,10 @@ export async function GET(req: Request, { params }: Params) {
       include: { rates: { orderBy: { effectiveFrom: "desc" } }, rules: true, payableAccount: { select: { code: true, nameFr: true, nameEn: true } }, recoverableAccount: { select: { code: true, nameFr: true, nameEn: true } } },
     }),
     prisma.enterpriseTaxCode.count({ where }),
+    prisma.enterpriseTaxCode.groupBy({ by: ["isActive"], where: searched, _count: { _all: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "taxes", recordId: recordId || null, hasSearch: Boolean(search) } });
-  return NextResponse.json({ items: items.map((item) => ({ ...item, status: item.isActive ? "ACTIVE" : "INACTIVE" })), pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) }, disclaimer: "Operational configurable tax summaries; jurisdiction-specific legal filing is not automated." });
+  return NextResponse.json({ items: items.map((item) => ({ ...item, status: item.isActive ? "ACTIVE" : "INACTIVE" })), pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) }, statusTotals: Object.fromEntries(active.map((group) => [group.isActive ? "ACTIVE" : "INACTIVE", group._count._all])), disclaimer: "Operational configurable tax summaries; jurisdiction-specific legal filing is not automated." });
 }
 
 export async function POST(req: Request, { params }: Params) {

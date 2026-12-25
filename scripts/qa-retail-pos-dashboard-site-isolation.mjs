@@ -30,11 +30,13 @@ const db = {
   organizationMember: { findFirst: async () => access.member },
   enterpriseRetailConfiguration: { findUnique: async () => ({ settingsJson: access.settings }) },
   enterpriseRetailSiteAssignment: { findMany: async () => access.rows },
+  enterpriseFinanceMemberScope: { findUnique: async () => null, findFirst: async () => null },
 };
 class EnterpriseRetailError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
 const policy = compile("lib/enterprise/retail/site-access.ts", {
   "@/lib/prisma": { prisma: db },
   "@/lib/enterprise/retail/errors": { EnterpriseRetailError },
+  "@/lib/enterprise/finance-member-scope": compile("lib/enterprise/finance-member-scope.ts", { "@/lib/prisma": { prisma: db } }),
 });
 const scope = await policy.retailPosDashboardSiteScope("tenant", "cashier");
 assert.equal(scope.isolationEnabled, true);

@@ -6,7 +6,7 @@ import { assertPublicFetchUrl, isPublicIp } from "./mcp-public-stdio-security.mj
 const read = (name) => fs.readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
 const must = (source, expression, reason) => assert.match(source, expression, reason);
 const label = read("lib/enterprise/accounting/narrative-i18n.ts");
-const accountingUi = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
+const accountingUi = ["enterprise-finance-accounting-workspace", "accounting-registers", "accounting-entry-record"].map((name) => read(`components/enterprise/professional/${name}.tsx`)).join("\n"); // #1392: one screen, three files
 const legacyAccounting = read("components/enterprise/professional/enterprise-accounting-workspace.tsx");
 const financeHotfixAccounting = read("components/enterprise/professional/enterprise-finance-accounting-workspace-hotfix.tsx");
 const consolePanel = read("components/admin/console-ai-mcp-panel.tsx");

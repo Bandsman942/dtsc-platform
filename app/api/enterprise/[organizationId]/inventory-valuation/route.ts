@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { inventoryValuationQuerySchema } from "@/lib/enterprise/accounting/finance-domain-schemas";
 import { authorizeFinanceRequest, financeListParams } from "@/lib/enterprise/accounting/http";
+import { financeMemberDecision } from "@/lib/enterprise/finance-member-scope";
 import { retailErrorResponse } from "@/lib/enterprise/retail/http";
 import { retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
@@ -26,7 +27,8 @@ export async function GET(req: Request, { params }: Params) {
   // Valuation uses an aggregate raw-SQL pipeline. Until a validated
   // warehouse-scoped version exists, isolated Retail operators must never
   // obtain a consolidated cross-shop cost or stock figure through Finance.
-  try {
+  // The owner may name someone who sees the costs of every shop (#1392).
+  if (!(await financeMemberDecision(organizationId, auth.session.userId)).global) try {
     const scope = await retailInventoryVisibleSites(organizationId, auth.session.userId);
     if (scope.isolationEnabled) {
       return NextResponse.json({ error: "RETAIL_SITE_ACCESS_DENIED" }, { status: 403 });

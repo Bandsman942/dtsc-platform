@@ -11,6 +11,7 @@ import {
   financialAccountUpdateSchema,
 } from "@/lib/enterprise/accounting/treasury-schemas";
 
+import { assertAccountSite, assertFinancialAccounts } from "@/lib/enterprise/accounting/treasury-access";
 type Params = { params: Promise<{ organizationId: string; accountId: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -21,6 +22,8 @@ export async function PATCH(req: Request, { params }: Params) {
   const parsed = financialAccountUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "FINANCIAL_ACCOUNT_UPDATE_INPUT_INVALID");
   try {
+    await assertFinancialAccounts(organizationId, auth.session.userId, [accountId]);
+    if (parsed.data.siteId !== undefined) await assertAccountSite(organizationId, auth.session.userId, parsed.data.siteId);
     const account = await updateManagedFinancialAccount(organizationId, accountId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,
@@ -45,6 +48,7 @@ export async function DELETE(req: Request, { params }: Params) {
   const parsed = financialAccountArchiveSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "FINANCIAL_ACCOUNT_ARCHIVE_INPUT_INVALID");
   try {
+    await assertFinancialAccounts(organizationId, auth.session.userId, [accountId]);
     const account = await archiveManagedFinancialAccount(organizationId, accountId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,

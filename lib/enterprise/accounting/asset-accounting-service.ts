@@ -197,7 +197,7 @@ export async function disposeEnterpriseAsset(
       where: { id: profileId, organizationId, status: "ACTIVE" },
       include: { schedules: { where: { status: "POSTED", scheduledDate: { lte: input.disposalDate } } }, disposals: true },
     });
-    if (!profile || profile.disposals.length) throw new EnterpriseAccountingError("ASSET_NOT_DISPOSABLE", 409);
+    if (!profile || profile.disposals.some((disposal) => disposal.status !== "CANCELLED")) throw new EnterpriseAccountingError("ASSET_NOT_DISPOSABLE", 409);
     if (input.proceedsCurrencyCode !== profile.currencyCode) {
       throw new EnterpriseAccountingError("ASSET_DISPOSAL_CURRENCY_MISMATCH", 409);
     }
@@ -243,4 +243,71 @@ export async function disposeEnterpriseAsset(
     });
     return disposal;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+/** A prepared disposal has moved nothing yet: it is cancelled, kept in the history, and its asset can be disposed of again. */
+export async function cancelAssetDisposal(organizationId: string, profileId: string, disposalId: string, actorUserId: string, input: { revision: number; reason: string }) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseAssetDisposal" WHERE id = ${disposalId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+    const disposal = await tx.enterpriseAssetDisposal.findFirst({ where: { id: disposalId, organizationId, assetAccountingProfileId: profileId } });
+    if (!disposal) throw new EnterpriseAccountingError("ASSET_DISPOSAL_NOT_FOUND", 404);
+    if (disposal.revision !== input.revision) throw new EnterpriseAccountingError("ASSET_DISPOSAL_REVISION_CONFLICT", 409, { currentRevision: disposal.revision });
+    if (disposal.status !== "DRAFT") throw new EnterpriseAccountingError("ASSET_DISPOSAL_NOT_CANCELLABLE", 409);
+    const cancelled = await tx.enterpriseAssetDisposal.update({ where: { id: disposal.id }, data: { status: "CANCELLED", revision: { increment: 1 } } });
+    await publishFinanceEvent(tx, {
+      organizationId,
+      entityType: "EnterpriseAssetDisposal",
+      entityId: disposal.id,
+      eventType: "ASSET_DISPOSAL_CANCELLED",
+      summary: "Asset disposal cancelled",
+      actorUserId,
+      fromStatus: "DRAFT",
+      toStatus: "CANCELLED",
+      metadataJson: { reason: input.reason.slice(0, 500) },
+    });
+    return cancelled;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+/** Every disposal, whatever the asset, with the name of its asset, its entry and the reason it was prepared for. */
+export async function listAssetDisposals(organizationId: string, input: { page: number; pageSize: number; status?: string; search?: string; recordId?: string; from?: Date | null; to?: Date | null; canManage: boolean; canWrite: boolean }) {
+  const named = input.search ? await prisma.enterpriseAsset.findMany({
+    where: { organizationId, OR: [{ code: { contains: input.search, mode: "insensitive" } }, { name: { contains: input.search, mode: "insensitive" } }, { serialNumber: { contains: input.search, mode: "insensitive" } }] },
+    select: { id: true }, take: 1000,
+  }) : [];
+  /** Every filter of the person except the status: the count of a status is the length of its list. */
+  const searched: Prisma.EnterpriseAssetDisposalWhereInput = {
+    organizationId,
+    ...(input.recordId ? { id: input.recordId } : {}),
+    ...(input.from || input.to ? { disposalDate: { ...(input.from ? { gte: input.from } : {}), ...(input.to ? { lte: input.to } : {}) } } : {}),
+    ...(input.search ? { profile: { assetId: { in: named.map((asset) => asset.id) } } } : {}),
+  };
+  const where: Prisma.EnterpriseAssetDisposalWhereInput = { AND: [searched, input.status ? { status: input.status } : {}] };
+  const [rows, total, statuses] = await Promise.all([
+    prisma.enterpriseAssetDisposal.findMany({ where, orderBy: [{ disposalDate: "desc" }, { createdAt: "desc" }], skip: input.recordId ? 0 : (input.page - 1) * input.pageSize, take: input.pageSize, include: { profile: { select: { id: true, assetId: true, currencyCode: true } } } }),
+    prisma.enterpriseAssetDisposal.count({ where }),
+    prisma.enterpriseAssetDisposal.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+  ]);
+  const [assets, entries, events] = rows.length ? await Promise.all([
+    prisma.enterpriseAsset.findMany({ where: { organizationId, id: { in: rows.map((row) => row.profile.assetId) } }, select: { id: true, code: true, name: true } }),
+    prisma.enterpriseJournalEntry.findMany({ where: { organizationId, id: { in: rows.flatMap((row) => row.journalEntryId ? [row.journalEntryId] : []) } }, select: { id: true, number: true } }),
+    prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterpriseAssetDisposal", eventType: "ASSET_DISPOSAL_PREPARED", entityId: { in: rows.map((row) => row.id) } }, select: { entityId: true, metadataJson: true } }),
+  ]) : [[], [], []];
+  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+  const numberById = new Map(entries.map((entry) => [entry.id, entry.number]));
+  const reasonOf = (id: string) => {
+    const metadata = events.find((event) => event.entityId === id)?.metadataJson;
+    return metadata && typeof metadata === "object" && !Array.isArray(metadata) && typeof metadata.reason === "string" ? metadata.reason : null;
+  };
+  return {
+    items: rows.map((row) => ({
+      ...row,
+      asset: assetById.get(row.profile.assetId) || null,
+      journalEntryNumber: row.journalEntryId ? numberById.get(row.journalEntryId) || null : null,
+      reason: reasonOf(row.id),
+      capabilities: { canPost: input.canManage && row.status === "DRAFT", canCancel: input.canWrite && row.status === "DRAFT" },
+    })),
+    pagination: { page: input.recordId ? 1 : input.page, pageSize: input.pageSize, total, pageCount: Math.max(1, Math.ceil(total / input.pageSize)) },
+    statusTotals: Object.fromEntries(statuses.map((group) => [group.status, group._count._all])),
+  };
 }

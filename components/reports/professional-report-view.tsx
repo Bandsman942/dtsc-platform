@@ -124,15 +124,14 @@ export function ProfessionalReportView({
             <div
               aria-hidden="true"
               className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover text-sm font-black text-dtsc-action-text"
-              style={accent ? { backgroundColor: accent } : undefined}
+              style={accent ? { backgroundColor: accent, color: "#ffffff" } : undefined}
             >
               DT
             </div>
           )}
           <div className="min-w-0">
             <p
-              className="truncate text-xs font-black uppercase tracking-[0.16em] text-dtsc-blue"
-              style={accent ? { color: accent } : undefined}
+              className="truncate text-meta font-medium text-dtsc-muted"
             >
               {model.organizationName || "DTSC Platform"}
             </p>
@@ -328,7 +327,7 @@ export function ProfessionalReportView({
           </div>
 
           {visibleRows.length ? (
-            <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-dtsc-border">
+            <div role="region" aria-label={model.title} tabIndex={0} data-horizontal-rail className="max-w-full overflow-x-auto overscroll-x-contain rounded-xl border border-dtsc-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
               <table className="min-w-full text-left text-sm">
                 <thead className="bg-dtsc-soft">
                   <tr>

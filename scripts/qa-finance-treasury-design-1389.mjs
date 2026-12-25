@@ -126,7 +126,7 @@ assert.deepEqual(treasuryMovementFilter(undefined), {});
 assert.deepEqual(treasuryMovementFilter("TILL"), { AND: [{ transactionType: { startsWith: "RETAIL_POS_" } }] });
 assert.deepEqual(treasuryMovementFilter("RETAIL_POS_SALE"), { transactionType: "RETAIL_POS_SALE" }, "a detailed type still works");
 for (const family of ["PAYMENT", "TILL", "MOBILE_MONEY_COUNTER"]) assert.deepEqual(Object.keys(treasuryMovementFilter(family)), ["AND"], `${family} never replaces the search`);
-const words = load(`${PRO}finance-professional-ui.ts`, { "@/components/ui/toast": {}, "@/lib/i18n": {}, "@/lib/enterprise/accounting/money-format": {} });
+const words = load(`${PRO}finance-professional-ui.ts`, { "@/components/enterprise/professional/finance-compliance-errors": load(`${PRO}finance-compliance-errors.ts`), "@/components/ui/toast": {}, "@/lib/i18n": {}, "@/lib/enterprise/accounting/money-format": {} });
 for (const locale of ["fr", "en"]) for (const type of [...TREASURY_MOVEMENT_FAMILIES, "CUSTOMER_PAYMENT", "RETAIL_POS_SALE", "RETAIL_POS_REFUND", "RETAIL_POS_REVERSAL", "TELCO_TOPUP_TENDER", "TELCO_TOPUP_REVERSAL_FLOAT", "MOBILE_MONEY_DEPOSIT_CASH", "HISTORICAL_MOBILE_MONEY_WITHDRAWAL_FLOAT", "MOBILE_MONEY_FX_TRANSFER"])
   assert.ok(!/Autre|Other|_/.test(words.treasuryMovementLabel(type, locale)), `${type}: ${words.treasuryMovementLabel(type, locale)}`);
 assert.notEqual(words.treasuryMovementLabel("MOBILE_MONEY_REVERSAL_CASH"), words.treasuryMovementLabel("MOBILE_MONEY_DEPOSIT_CASH"));

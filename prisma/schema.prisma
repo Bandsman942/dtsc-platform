@@ -5077,6 +5077,7 @@ model OrganizationMember {
   healthStaffAssignment HealthStaffAssignment?
   organizationRoleAssignments EnterpriseOrganizationMemberRole[]
   retailSiteAssignments EnterpriseRetailSiteAssignment[]
+  financeScope EnterpriseFinanceMemberScope?
   ngoAssociationAccount EnterpriseNgoAssociationAccount?
 
   @@unique([organizationId, userId])

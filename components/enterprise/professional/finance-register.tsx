@@ -8,7 +8,7 @@ import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-app
 import { ErpDesign2RegisterSection, ErpDesign2RegisterTools } from "@/components/enterprise/professional/erp-design2-register";
 import { FinanceCriticalStepUpFields } from "@/components/enterprise/professional/finance-critical-step-up";
 import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
-import { financeDate, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
+import { financeDate, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
 import type { FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 import { ProfessionalError, ProfessionalLoading, ProfessionalSearch } from "@/components/enterprise/professional/professional-erp-ui";
@@ -17,6 +17,7 @@ import type { useOperationalFinanceCollection } from "@/components/enterprise/pr
 import type { ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { useToastMessage } from "@/components/ui/use-toast-message";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -25,6 +26,28 @@ import { FilterChip } from "@/components/workspace/view-switch";
 import { translateEnterpriseFinance } from "@/lib/i18n";
 
 export const FINANCE_TEXTAREA = "min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm";
+
+/** The whole action from a tablet up, its first word on a phone so that the title stays readable, and only the icon on the narrowest screens. The button carries the whole action as its name. */
+export function HeaderActionLabel({ label }: { label: string }) {
+  return <><span className="max-sm:hidden">{label}</span><span aria-hidden="true" className="max-[374px]:hidden sm:hidden">{label.split(" ")[0]}</span></>;
+}
+
+/** Every write ends the same way: what was done, or why it could not be. The form stays open, as it was, on a failure. */
+export function useFinanceSaver(locale: FinanceLocale) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useToastMessage(message, "success");
+  useToastMessage(error, "error");
+  async function save<R>(write: () => Promise<R>, done: (result: R) => string | void, failure: string) {
+    if (busy) return;
+    setBusy(true); setMessage(""); setError("");
+    try { setMessage(done(await write()) || ""); }
+    catch (cause) { setError(safeFinanceError(cause, failure, locale)); }
+    finally { setBusy(false); }
+  }
+  return { busy, error, setError, setMessage, save };
+}
 
 /** What a person has chosen to look at in one list. Any change goes back to its first page. */
 export function useFinanceRegister(initialView = "") {
@@ -48,7 +71,7 @@ type RowProps = Omit<Parameters<typeof BusinessListItem>[0], "onOpen" | "openLab
 /** A Finance list in the page: search, the views in one tap with the number the server counted, then the lines. */
 export function FinanceRegister<T extends FinanceRecord>({
   id, locale, organizationName, title, searchLabel, endpoint, columns, register, collection, query, extraReportFilters = [],
-  quickViews, statuses, viewName, periodName, filters, onResetFilters, applied = [], menu = [], onAmounts, empty, above, row, nameOf, actionsFor, onOpen,
+  quickViews, statuses, viewName, periodName, filters, onResetFilters, applied = [], menu = [], onAmounts, empty, above, table, row, nameOf, actionsFor, onOpen,
 }: {
   id: string; locale: FinanceLocale; organizationName: string; title: string; searchLabel: string; endpoint: string; columns: FinanceExportColumn[];
   register: FinanceRegisterState; collection: ReturnType<typeof useOperationalFinanceCollection<T>>;
@@ -56,51 +79,59 @@ export function FinanceRegister<T extends FinanceRecord>({
   query: Record<string, string | boolean | undefined>;
   extraReportFilters?: Array<{ label: string; value: string }>;
   quickViews: string[]; statuses: string[]; viewName: (view: string) => string;
-  /** What the dates bear on. */
-  periodName: string;
+  /** What the dates bear on. `null`: this list has no date to search on, and the filter is not drawn. */
+  periodName: string | null;
   filters?: ReactNode; onResetFilters?: () => void; applied?: Array<{ key: string; label: string; onRemove: () => void }>;
   menu?: ActionMenuItem[]; onAmounts?: () => void;
   empty: { title: string; help: string };
   above?: ReactNode;
-  row: (record: T) => RowProps; nameOf: (record: T) => string; actionsFor: (record: T) => BusinessContextAction[]; onOpen: (record: T) => void;
+  /** The same lines in columns, for a screen wide enough to compare them. A phone always reads the list. */
+  table?: (items: T[]) => ReactNode;
+  row: (record: T) => RowProps; nameOf: (record: T) => string; actionsFor: (record: T) => BusinessContextAction[]; onOpen?: (record: T) => void;
 }) {
   const t = (key: Parameters<typeof translateEnterpriseFinance>[1]) => translateEnterpriseFinance(locale, key);
   const { view, search, from, to } = register;
   const period = [from, to].filter(Boolean).map((value) => financeDate(value, locale)).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  /** Nothing to filter: the menu stands beside the search instead of taking a line of its own. */
+  const bare = !quickViews.length && !statuses.length && !filters && periodName === null;
   const filtered = Boolean(search.trim() || view || from || to || applied.length);
   const sent = Object.fromEntries(Object.entries({ ...query, search: search.trim() }).filter(([, value]) => value).map(([key, value]) => [key, String(value)]));
+  const searchField = <ProfessionalSearch value={search} onChange={register.setSearch} label={searchLabel} placeholder={searchLabel} />;
+  const tools = <ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={title}
+    subtitleFr="DTSC Platform · Comptabilité & conformité" subtitleEn="DTSC Platform · Accounting & compliance"
+    endpoint={endpoint} columns={columns} filters={sent}
+    reportFilters={[
+      ...(search.trim() ? [{ label: professionalErpT(locale, "common.reportSearch"), value: search.trim() }] : []),
+      ...(view ? [{ label: t(statuses.includes(view) ? "status" : "listView"), value: viewName(view) }] : []),
+      ...(period ? [{ label: periodName || t("period"), value: period }] : []),
+      ...extraReportFilters,
+    ]}
+    status={view} onStatusChange={register.selectView}
+    statuses={statuses.length ? [{ id: "", label: t("allStatuses") }, ...statuses.map((value) => ({ id: value, label: viewName(value) }))] : undefined}
+    dateFrom={from} dateTo={to} onDateChange={periodName === null ? undefined : register.setPeriod}
+    folded={{
+      applied: [
+        ...(view && !quickViews.includes(view) ? [{ key: "status", label: viewName(view), onRemove: () => register.selectView("") }] : []),
+        ...(period ? [{ key: "period", label: period, onRemove: () => register.setPeriod("", "") }] : []),
+        ...applied,
+      ],
+      resultCount: collection.pagination.total, filters,
+      onReset: () => { register.restart(); if (search) register.setSearch(search); onResetFilters?.(); },
+      quick: quickViews.map((entry) => { const count = knownTotal(collection, collection.statusTotals[entry] ?? 0); return <FilterChip key={entry} active={view === entry} onSelect={() => register.selectView(view === entry ? "" : entry)}>{viewName(entry)}{count === undefined ? "" : ` · ${count}`}</FilterChip>; }),
+      menu: [...menu, ...(onAmounts ? [{ key: "amounts", label: professionalErpT(locale, "sales.amounts"), icon: Coins, onSelect: onAmounts }] : [])],
+    }} />;
   return <>
-    <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
-      search={<ProfessionalSearch value={search} onChange={register.setSearch} label={searchLabel} placeholder={searchLabel} />}
-      controls={<ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={title}
-        subtitleFr="DTSC Platform · Comptabilité & conformité" subtitleEn="DTSC Platform · Accounting & compliance"
-        endpoint={endpoint} columns={columns} filters={sent}
-        reportFilters={[
-          ...(search.trim() ? [{ label: professionalErpT(locale, "common.reportSearch"), value: search.trim() }] : []),
-          ...(view ? [{ label: t(statuses.includes(view) ? "status" : "listView"), value: viewName(view) }] : []),
-          ...(period ? [{ label: periodName, value: period }] : []),
-          ...extraReportFilters,
-        ]}
-        status={view} onStatusChange={register.selectView}
-        statuses={[{ id: "", label: t("allStatuses") }, ...statuses.map((value) => ({ id: value, label: viewName(value) }))]}
-        dateFrom={from} dateTo={to} onDateChange={register.setPeriod}
-        folded={{
-          applied: [
-            ...(view && !quickViews.includes(view) ? [{ key: "status", label: viewName(view), onRemove: () => register.selectView("") }] : []),
-            ...(period ? [{ key: "period", label: period, onRemove: () => register.setPeriod("", "") }] : []),
-            ...applied,
-          ],
-          resultCount: collection.pagination.total, filters,
-          onReset: () => { register.restart(); if (search) register.setSearch(search); onResetFilters?.(); },
-          quick: quickViews.map((entry) => { const count = knownTotal(collection, collection.statusTotals[entry] ?? 0); return <FilterChip key={entry} active={view === entry} onSelect={() => register.selectView(view === entry ? "" : entry)}>{viewName(entry)}{count === undefined ? "" : ` · ${count}`}</FilterChip>; }),
-          menu: [...menu, ...(onAmounts ? [{ key: "amounts", label: professionalErpT(locale, "sales.amounts"), icon: Coins, onSelect: onAmounts }] : [])],
-        }} />} />
+    {bare ? <div className="flex min-w-0 items-start gap-2"><div className="min-w-0 flex-1">{searchField}</div>{tools}</div>
+      : <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0" search={searchField} controls={tools} />}
     {above}
     <ErpDesign2RegisterSection id={id} hideHeading title={title}>
       {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading />
         : !collection.items.length ? <EmptyState compact title={filtered ? professionalErpT(locale, "sales.noMatch") : empty.title} description={filtered ? professionalErpT(locale, "common.noMatchHelp") : empty.help} />
-          : <BusinessList ariaLabel={title}>{collection.items.map((record) => <BusinessListItem key={record.id} {...row(record)} onOpen={() => onOpen(record)} openLabel={`${t("openRecord")} ${nameOf(record)}`}
-            actions={<ContextActions label={`${t("recordActions")} ${nameOf(record)}`} actions={actionsFor(record)} />} />)}</BusinessList>}
+          : <>
+          {table ? <div data-finance-table className="hidden min-w-0 lg:block">{table(collection.items)}</div> : null}
+          <BusinessList ariaLabel={title} className={table ? "lg:hidden" : undefined}>{collection.items.map((record) => <BusinessListItem key={record.id} {...row(record)} onOpen={onOpen ? () => onOpen(record) : undefined} openLabel={`${t("openRecord")} ${nameOf(record)}`}
+            actions={actionsFor(record).length ? <ContextActions label={`${t("recordActions")} ${nameOf(record)}`} actions={actionsFor(record)} /> : undefined} />)}</BusinessList>
+        </>}
     </ErpDesign2RegisterSection>
     <RegisterPager page={collection.pagination.page} pageCount={collection.pagination.pageCount} onPage={register.setPage} />
   </>;
@@ -150,7 +181,7 @@ export type FinanceDecision = {
   title: string; description?: string; confirmLabel: string; destructive?: boolean;
   /** What will happen, in one sentence. */
   consequence?: string;
-  reason?: "required" | "optional"; reasonMax?: number;
+  reason?: "required" | "optional"; reasonMin?: number; reasonMax?: number;
   /** The module whose approvers are proposed. */
   approver?: Parameters<typeof EnterpriseApproverSelect>[0]["moduleCode"]; approverLabel?: string;
   /** Asks for the password again before the decision. */
@@ -171,8 +202,8 @@ export function FinanceDecisionDialog({ decision, organizationId, locale, rawLoc
       {decision.approver ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={decision.approver} locale={rawLocale} label={decision.approverLabel || t("approverField")} disabled={busy} /> : null}
       {decision.fields}
       {decision.reason ? <Field label={t(decision.reason === "required" ? "reason" : "decisionReasonComment")}>
-        <textarea name="reason" rows={3} minLength={decision.reason === "required" ? 4 : undefined} maxLength={decision.reasonMax || 1000} required={decision.reason === "required"} disabled={busy} className={FINANCE_TEXTAREA} />
-        <p className="mt-2 text-meta text-dtsc-muted">{t(decision.reason === "required" ? "rejectionReasonMinimumHint" : "decisionCommentOptionalHint")}</p>
+        <textarea name="reason" rows={3} minLength={decision.reason === "required" ? decision.reasonMin || 4 : undefined} maxLength={decision.reasonMax || 1000} required={decision.reason === "required"} disabled={busy} className={FINANCE_TEXTAREA} />
+        <p className="mt-2 text-meta text-dtsc-muted">{t(decision.reason !== "required" ? "decisionCommentOptionalHint" : (decision.reasonMin || 4) > 4 ? "reasonEightMinimumHint" : "rejectionReasonMinimumHint")}</p>
       </Field> : null}
       {decision.stepUp ? <FinanceCriticalStepUpFields action={decision.stepUp} locale={rawLocale} /> : null}
     </> : null}

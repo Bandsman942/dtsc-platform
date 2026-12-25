@@ -3,7 +3,8 @@ import { writeApiLog } from "@/lib/audit";
 import { listEnterpriseCurrencies } from "@/lib/enterprise/accounting/currency-service";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
-import { LIVE_RECONCILIATION_STATUSES, reconcilableAccounts, reconciliationSites } from "@/lib/enterprise/accounting/reconciliation-access";
+import { LIVE_RECONCILIATION_STATUSES, reconcilableAccounts } from "@/lib/enterprise/accounting/reconciliation-access";
+import { treasurySites } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 
@@ -51,10 +52,10 @@ export async function GET(req: Request, { params }: Params) {
     if (!KINDS.has(kind) || !kindAllowed(requestedModule, kind)) return NextResponse.json({ error: "Forbidden", message: "Cette référence n’est pas disponible dans ce module Finance." }, { status: 403 });
     const take = 30;
     let items: Array<Record<string, unknown>> = [];
-    // A reconciliation offers only the accounts of this person's shops, and what those accounts hold (#1389).
+    // Every choice offers only the accounts of this person's shops, and what those accounts hold (#1389, #1392).
     const reconciling = requestedModule === "FINANCE_RECONCILIATION";
     if (reconciling && parentId && !await prisma.enterpriseFinancialAccount.findFirst({ where: { AND: [await reconcilableAccounts(organizationId, auth.session.userId), { id: parentId }] }, select: { id: true } })) return NextResponse.json({ items });
-    const sites = reconciling ? await reconciliationSites(organizationId, auth.session.userId) : null;
+    const sites = await treasurySites(organizationId, auth.session.userId, requestedModule === "FINANCE_CASH" ? "OPEN_CASH" : "CLOSE_CASH");
     const ownAccounts = sites === null ? {} : { siteId: { in: sites } };
     if (kind === "financial-account") {
       const accounts = await prisma.enterpriseFinancialAccount.findMany({
@@ -109,6 +110,7 @@ export async function GET(req: Request, { params }: Params) {
           where: {
             organizationId,
             financialAccountId: parentId,
+            financialAccount: ownAccounts,
             status: "OPEN",
             ...(search ? { number: { contains: search, mode: "insensitive" } } : {}),
           },
@@ -132,7 +134,7 @@ export async function GET(req: Request, { params }: Params) {
       items = members.map((member) => ({ id: member.userId, label: member.user.name || member.user.email, email: member.user.email, role: member.role, positionTitle: member.positionTitle }));
     } else if (kind === "site") {
       items = await prisma.enterpriseSite.findMany({
-        where: { organizationId, status: "ACTIVE", archivedAt: null, ...(search ? { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}) },
+        where: { organizationId, status: "ACTIVE", archivedAt: null, ...(sites === null ? {} : { id: { in: sites } }), ...(search ? { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}) },
         orderBy: { name: "asc" },
         take,
         select: { id: true, code: true, name: true },
@@ -216,12 +218,13 @@ export async function GET(req: Request, { params }: Params) {
 
   // Backward-compatible aggregate payload for the legacy Treasury workspace while #580 rolls out.
   if (requestedModule !== "FINANCE_TREASURY") return NextResponse.json({ error: "Bad request" }, { status: 400 });
+  const ownSites = await treasurySites(organizationId, auth.session.userId);
   const [accounts, ledgerAccounts, configuredCurrencies, members, sites] = await Promise.all([
-    prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, status: "ACTIVE", archivedAt: null }, orderBy: [{ accountType: "asc" }, { code: "asc" }], take: 500, select: { id: true, code: true, name: true, accountType: true, currencyCode: true, operationalBalance: true, availableBalance: true, status: true, revision: true } }),
+    prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, status: "ACTIVE", archivedAt: null, ...(ownSites === null ? {} : { siteId: { in: ownSites } }) }, orderBy: [{ accountType: "asc" }, { code: "asc" }], take: 500, select: { id: true, code: true, name: true, accountType: true, currencyCode: true, operationalBalance: true, availableBalance: true, status: true, revision: true } }),
     prisma.enterpriseLedgerAccount.findMany({ where: { organizationId, isActive: true, archivedAt: null, accountSubtype: { in: ["CASH", "BANK", "MOBILE_MONEY", "CLEARING"] } }, orderBy: { code: "asc" }, take: 1000, select: { id: true, code: true, nameFr: true, nameEn: true, accountType: true, accountSubtype: true, currencyCode: true } }),
     listEnterpriseCurrencies(organizationId),
     prisma.organizationMember.findMany({ where: { organizationId, status: "ACTIVE", removedAt: null }, orderBy: { user: { name: "asc" } }, take: 1000, select: { userId: true, role: true, positionTitle: true, user: { select: { name: true, email: true } } } }),
-    prisma.enterpriseSite.findMany({ where: { organizationId, status: "ACTIVE", archivedAt: null }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true } }),
+    prisma.enterpriseSite.findMany({ where: { organizationId, status: "ACTIVE", archivedAt: null, ...(ownSites === null ? {} : { id: { in: ownSites } }) }, orderBy: { name: "asc" }, take: 500, select: { id: true, code: true, name: true } }),
   ]);
   const currencyByCode = new Map<string, { code: string; name: string; symbol: string | null; precision: number }>();
   for (const currency of configuredCurrencies) currencyByCode.set(currency.code, { code: currency.code, name: currency.name, symbol: currency.symbol, precision: currency.precision });

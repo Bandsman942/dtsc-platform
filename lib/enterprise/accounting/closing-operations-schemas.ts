@@ -12,3 +12,9 @@ export const yearEndCloseSchema = z.object({
 export const assetDisposalPostingSchema = z.object({
   revision: z.coerce.number().int().nonnegative(),
 });
+
+export const assetDisposalCancelSchema = z.object({
+  disposalId: z.string().min(1).max(160),
+  revision: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(4).max(500),
+});

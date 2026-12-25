@@ -57,7 +57,8 @@ check(financeFr.functionalCurrencyShopDescription === "Définissez ici la devise
 check(financeEn.functionalCurrencyShopDescription === "Set the functional currency used by Finance and Shop setup here.", "Shop currency configuration guidance must remain explicit in the canonical English Finance catalog");
 
 const accountingOnboarding = read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx");
-for (const marker of ["bg-dtsc-surface", "bg-dtsc-page", "border-dtsc-border", "text-dtsc-ink", "text-dtsc-muted"]) {
+// #1392: the setup is one flat page; its panels of colour come from the role tokens.
+for (const marker of ["bg-dtsc-surface", "bg-dtsc-soft", "border-dtsc-border", "text-dtsc-ink", "text-dtsc-muted"]) {
   check(accountingOnboarding.includes(marker), `Accounting onboarding must use DTSC theme token ${marker}`);
 }
 for (const forbidden of ["bg-card", "bg-background", "text-muted-foreground", "border-border/", "border-destructive", "text-destructive"]) {

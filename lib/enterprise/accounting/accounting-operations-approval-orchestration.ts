@@ -78,6 +78,50 @@ export async function submitFinancialCloseForAssignedApproval(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
+/** The approver sends a close back: the period opens again, and the preparer starts a new close once the reason is dealt with. */
+export async function rejectFinancialCloseAssignedApproval(
+  organizationId: string,
+  closeId: string,
+  actorUserId: string,
+  input: { revision: number; reason: string },
+) {
+  const { approval, decision } = await requireAccountingApprovalDecision({ organizationId, targetEntityType: "EnterpriseFinancialClose", targetEntityId: closeId, actorUserId });
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseFinancialClose" WHERE id = ${closeId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+    const close = await tx.enterpriseFinancialClose.findFirst({ where: { id: closeId, organizationId }, include: { fiscalPeriod: true } });
+    if (!close) throw new EnterpriseAccountingError("FINANCIAL_CLOSE_NOT_FOUND", 404);
+    if (close.revision !== input.revision) throw new EnterpriseAccountingError("FINANCIAL_CLOSE_REVISION_CONFLICT", 409, { currentRevision: close.revision });
+    if (close.status !== "PENDING_APPROVAL") throw new EnterpriseAccountingError("FINANCIAL_CLOSE_NOT_SUBMITTED", 409);
+
+    await decideAccountingApproval(tx, {
+      organizationId,
+      approvalId: approval.id,
+      approvalRevision: approval.revision,
+      actorUserId,
+      status: "REJECTED",
+      decisionComment: input.reason,
+      selfApprovalOverride: decision.selfApprovalOverride,
+    });
+    const updated = await tx.enterpriseFinancialClose.update({ where: { id: close.id }, data: { status: "REJECTED", revision: { increment: 1 } } });
+    if (close.fiscalPeriod.status === "SOFT_CLOSED") await tx.enterpriseFiscalPeriod.update({
+      where: { id: close.fiscalPeriodId },
+      data: { status: "OPEN", softClosedAt: null, updatedByUserId: actorUserId, revision: { increment: 1 } },
+    });
+    await publishFinanceEvent(tx, {
+      organizationId,
+      entityType: "EnterpriseFinancialClose",
+      entityId: close.id,
+      eventType: "FINANCIAL_CLOSE_REJECTED",
+      summary: `Close rejected for ${close.fiscalPeriod.code}`,
+      actorUserId,
+      fromStatus: "PENDING_APPROVAL",
+      toStatus: "REJECTED",
+      metadataJson: { approvalId: approval.id, reason: input.reason.slice(0, 500) },
+    });
+    return updated;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
 export async function approveFinancialCloseAssignedApproval(
   organizationId: string,
   closeId: string,

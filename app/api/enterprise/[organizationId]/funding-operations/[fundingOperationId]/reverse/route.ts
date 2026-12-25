@@ -4,6 +4,7 @@ import { authorizeFinanceRequest, financeErrorResponse, financeValidationErrorRe
 import { reverseFundingOperation } from "@/lib/enterprise/accounting/funding-service";
 import { fundingOperationReverseSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 
+import { assertFundingAccount } from "@/lib/enterprise/accounting/treasury-access";
 type Params = { params: Promise<{ organizationId: string; fundingOperationId: string }> };
 
 export async function POST(req: Request, { params }: Params) {
@@ -14,6 +15,7 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = fundingOperationReverseSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "FUNDING_OPERATION_REVERSAL_INPUT_INVALID");
   try {
+    await assertFundingAccount(organizationId, auth.session.userId, fundingOperationId);
     const funding = await reverseFundingOperation(organizationId, fundingOperationId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,

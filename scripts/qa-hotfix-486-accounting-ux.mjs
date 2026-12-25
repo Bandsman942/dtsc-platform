@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { accountingScreen } from "./lib/finance-accounting-screens.mjs";
 
 function read(path) {
   return fs.readFileSync(path, "utf8");
@@ -9,7 +10,7 @@ function assert(condition, message) {
 }
 
 const modulePage = read("components/enterprise/enterprise-finance-module-page.tsx");
-const workspace = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
+const workspace = accountingScreen();
 const onboarding = read("components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx");
 const professionalUi = read("components/enterprise/professional/professional-erp-ui.tsx");
 const overviewRoute = read("app/api/enterprise/[organizationId]/accounting-professional/route.ts");
@@ -34,14 +35,14 @@ for (const token of [
   "EnterpriseAccountingOnboardingPanel",
   "FinanceAccountingReferenceSelect",
   "useToastMessage",
-  'presentation="editor"',
+  'presentation={editor ? "editor" : undefined}',
   "pagination.pageCount",
   "accounting-query",
   "entry-trace",
-  "capabilities?.canSubmit",
-  "capabilities?.canApprove",
-  "capabilities?.canPost",
-  "capabilities?.canReverse",
+  "can.canSubmit",
+  "can.canApprove",
+  "can.canPost",
+  "can.canReverse",
 ]) assert(workspace.includes(token), `Canonical Accounting contract missing ${token}.`);
 assert(workspace.includes('legacyTab === "entries"') && workspace.includes('legacyTab === "ledger"'), "Canonical Accounting must preserve historical accounting deep links.");
 assert(workspace.includes("canCreate") && workspace.includes("canManage") && workspace.includes("createConfig"), "Canonical Accounting configuration actions must remain permission-gated.");

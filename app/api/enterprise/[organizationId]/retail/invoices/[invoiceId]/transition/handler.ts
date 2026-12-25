@@ -84,7 +84,7 @@ export async function POST(req: Request, { params }: Params) {
     if (["APPROVE", "REJECT", "REQUEST_CORRECTION", "ISSUE"].includes(parsed.data.action) && checkout.invoice.createdByUserId !== auth.session.userId) {
       const title = parsed.data.action === "ISSUE" ? "Facture émise" : parsed.data.action === "APPROVE" ? "Facture approuvée" : parsed.data.action === "REJECT" ? "Facture refusée" : "Correction de facture demandée";
       // Notification delivery is secondary to the committed Finance decision.
-      await notifyUser({ userId: checkout.invoice.createdByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title, body: `Facture ${checkout.invoice.number} : ${title.toLowerCase()}.`, targetUrl: `/enterprise-modules/RETAIL_POS?section=invoices&q=${encodeURIComponent(checkout.invoice.number)}` }).catch(() => {});
+      await notifyUser({ userId: checkout.invoice.createdByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title, body: `Facture ${checkout.invoice.number} : ${title.toLowerCase()}.${["REJECT", "REQUEST_CORRECTION"].includes(parsed.data.action) && parsed.data.reason ? ` ${parsed.data.reason}` : ""}`, targetUrl: `/enterprise-modules/RETAIL_POS?section=invoices&q=${encodeURIComponent(checkout.invoice.number)}` }).catch(() => {});
     }
     await writeApiLog({ request: req, startedAt, statusCode: 200, userId: auth.session.userId, metadata: { organizationId, domain: "retail-checkout-invoices", action: parsed.data.action } });
     return NextResponse.json({ ok: true, invoice }, { headers: { "Cache-Control": "private, no-store" } });

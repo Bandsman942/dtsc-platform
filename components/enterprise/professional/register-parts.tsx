@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { professionalErpT, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,18 @@ export function replaceAddress(change: (params: URLSearchParams) => void) {
   const url = new URL(window.location.href);
   change(url.searchParams);
   window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
+
+/**
+ * The address holds the view, and a tap changes it at once. Next can miss a change made while the page is still starting:
+ * the screen would keep its former view under the new address. What was asked last therefore stays here until Next follows.
+ */
+export function useAddress() {
+  const known = useSearchParams();
+  const former = known.toString();
+  const [asked, setAsked] = useState<{ former: string; params: URLSearchParams } | null>(null);
+  const change = useCallback((update: (params: URLSearchParams) => void) => { replaceAddress(update); setAsked({ former, params: new URLSearchParams(window.location.search) }); }, [former]);
+  return [asked && asked.former === former ? asked.params : known, change] as const;
 }
 
 /**

@@ -10,7 +10,9 @@ import {
   type AccountingQueryFilters,
 } from "@/lib/enterprise/accounting/accounting-query-service";
 import { resolveAccountingSourceLink } from "@/lib/enterprise/accounting/accounting-source-link-registry";
+import { financeDecisionFacts } from "@/lib/enterprise/accounting/finance-list-context";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
+import { accountingDimensionNames } from "@/lib/enterprise/accounting/accounting-dimension-names";
 import { prisma } from "@/lib/prisma";
 import { journalEntryCapabilities } from "@/lib/enterprise/accounting/journal-entry-capabilities";
 
@@ -102,7 +104,13 @@ export async function GET(req: Request, { params }: Params) {
         select: { id: true },
       }));
       const capabilities = journalEntryCapabilities({ entry, actorUserId: auth.session.userId, access: auth.access.capabilities, assigned });
-      data = { entry: { ...entry, capabilities }, sourceLink };
+      const [facts, dimensions, people] = await Promise.all([
+        financeDecisionFacts(organizationId, ["EnterpriseJournalEntry"], [entry]),
+        accountingDimensionNames(prisma, organizationId, entry.lines),
+        prisma.organizationMember.findMany({ where: { organizationId, userId: { in: [entry.preparedByUserId, entry.approvedByUserId, entry.postedByUserId].filter((id): id is string => Boolean(id)) } }, select: { userId: true, user: { select: { name: true, email: true } } } }),
+      ]);
+      const nameOf = (id?: string | null) => { const member = people.find((person) => person.userId === id); return member ? member.user.name || member.user.email : null; };
+      data = { entry: { ...entry, lines: entry.lines.map((line, index) => ({ ...line, dimensionNames: dimensions[index] })), preparedByName: nameOf(entry.preparedByUserId), approvedByName: nameOf(entry.approvedByUserId), postedByName: nameOf(entry.postedByUserId), pendingApproverName: facts.approverName(entry.id), refusal: facts.refusal(entry.id), capabilities }, sourceLink };
     }
 
     await writeApiLog({

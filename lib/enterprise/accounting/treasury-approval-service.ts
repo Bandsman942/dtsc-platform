@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertEnterpriseApprovalDecision } from "@/lib/enterprise/approval-assignment";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 
 async function assertTransferApprovalDecision(
@@ -107,6 +108,7 @@ export async function rejectAssignedAccountTransfer(
       data: { status: "REJECTED", decidedAt: new Date(), decisionComment: reason, revision: { increment: 1 } },
     });
     if (decided.count !== 1) throw new EnterpriseAccountingError("TRANSFER_APPROVAL_CONFLICT", 409);
+    await tellFinanceAuthor(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseAccountTransfer", targetEntityId: transfer.id, recipientUserId: approval.requestedByUserId, actorUserId, reason });
     const updated = await tx.enterpriseAccountTransfer.update({ where: { id: transfer.id }, data: { revision: { increment: 1 } } });
     await publishFinanceEvent(tx, {
       organizationId,

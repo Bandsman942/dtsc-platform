@@ -43,14 +43,21 @@ has("components/enterprise/enterprise-finance-module-page.tsx", /<EnterpriseFina
 has("components/enterprise/enterprise-module-workspace.tsx", /<EnterpriseFinanceRelatedLinks organizationId=\{organizationId\} fromCode="REPORTS"/, "Reports must render permissioned links");
 
 const finance = "components/enterprise/professional/enterprise-finance-advanced-workspace.tsx";
-has(finance, /FORM_GUIDANCE/, "financial creation dialogs must show business guidance");
-has(finance, /aria-pressed=\{status === value\}/, "status rails must be keyboard-accessible");
-has(finance, /t\("acquisitionCost"\)/, "capitalization value must have visible label");
-has(finance, /name="inServiceDate" type="date"/, "asset capitalization must keep service date");
+has(finance, /EnterpriseFinanceTaxWorkspace[\s\S]*EnterpriseFinanceAssetsWorkspace/, "the four compliance screens stay behind their dispatcher");
+// #1392: each creation form carries its own guidance, and every status filter is the shared chip.
+for (const [screen, guidance] of [["tax", /help=\{t\("ratePercentHelp"\)\}/], ["close", /\{t\("prepareCloseHelp"\)\}/], ["statements", /\{t\("newStatementHelp"\)\}/], ["assets", /\{t\("newFixedAssetHelp"\)\}/]]) {
+  has(`components/enterprise/professional/enterprise-finance-${screen}-workspace.tsx`, guidance, "financial creation dialogs must show business guidance");
+  has(`components/enterprise/professional/enterprise-finance-${screen}-workspace.tsx`, /<FinanceRegister/, "status filters must go through the shared register");
+}
+has("components/enterprise/professional/finance-register.tsx", /<FilterChip[^>]*active=\{view === entry\}/, "status rails must be keyboard-accessible");
+has("components/workspace/view-switch.tsx", /aria-pressed=\{/, "status rails must be keyboard-accessible");
+has("components/enterprise/professional/enterprise-finance-assets-workspace.tsx", /<Field label=\{t\("acquisitionCost"\)\}/, "capitalization value must have visible label");
+has("components/enterprise/professional/enterprise-finance-assets-workspace.tsx", /name="inServiceDate" type="date"/, "asset capitalization must keep service date");
 const inventory = "components/enterprise/professional/enterprise-advanced-finance-workspace.tsx";
 has(inventory, /definition\.code === "FINANCE_INVENTORY"/, "stock valuation must explain accounting and physical data boundaries");
 has(inventory, /Live valuation: historical date snapshots are unavailable/, "no fabricated historical valuations");
-has(inventory, /InventoryUnvaluedReceiptsPanel/, "real cost-entry workflow must remain available");
+has("components/enterprise/professional/enterprise-finance-inventory-workspace.tsx", /<InventoryUnvaluedReceiptsPanel/, "real cost-entry workflow must remain available");
+has("components/enterprise/professional/enterprise-finance-inventory-workspace.tsx", /t\("inventoryLiveShort"\)/, "no fabricated historical valuations on the current screen");
 
 const reports = "components/enterprise/core-v2/enterprise-reports-workspace.tsx";
 has(reports, /value\.set\("from", dateFrom\)/, "reports must submit from-date filter");

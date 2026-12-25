@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { financeMemberDecision } from "@/lib/enterprise/finance-member-scope";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 
 export const RETAIL_SITE_STAFF_ROLES = ["MANAGER", "INVOICER", "CASHIER"] as const;
@@ -326,13 +327,16 @@ export async function retailFinanceReadSiteScope(
   organizationId: string,
   userId: string,
   capability: "VIEW_SALES" | "VIEW_STOCK" | "COLLECT_PAYMENT" | "OPEN_CASH" | "CLOSE_CASH",
-  database: RetailSiteAccessReader = prisma,
+  database: RetailSiteAccessReader & Pick<Prisma.TransactionClient, "enterpriseFinanceMemberScope"> = prisma,
 ): Promise<string[] | null> {
   const membership = await database.organizationMember.findFirst({
     where: { organizationId, userId, status: "ACTIVE", removedAt: null }, select: { role: true },
   });
   if (!membership) throw new EnterpriseRetailError("RETAIL_SITE_ACCESS_DENIED", 403);
   if (RETAIL_OWNER_ROLES.has(membership.role)) return null;
+  // The owner names who sees every shop and the central accounts (#1392). It opens money, never stock levels.
+  const decision = await financeMemberDecision(organizationId, userId, database);
+  if (decision.global && capability !== "VIEW_STOCK") return null;
   const assignments = await database.enterpriseRetailSiteAssignment.findMany({
     where: { organizationId, userId },
     select: { siteId: true, isActive: true, roleCode: true, permissionsJson: true },
@@ -342,8 +346,9 @@ export async function retailFinanceReadSiteScope(
   if (!assignments.length) {
     const configuration = await database.enterpriseRetailConfiguration.findUnique({ where: { organizationId }, select: { settingsJson: true } });
     // Once RETAIL isolation is enabled, a Finance module grant alone cannot
-    // disclose every shop's money to an unassigned non-owner.
-    return retailStaffIsolationIsEnabled(configuration?.settingsJson) ? [] : null;
+    // disclose every shop's money to an unassigned non-owner. The same holds
+    // as soon as the owner has chosen who sees everything.
+    return retailStaffIsolationIsEnabled(configuration?.settingsJson) || (decision.chosen && capability !== "VIEW_STOCK") ? [] : null;
   }
   return [...new Set(assignments.filter((assignment) =>
     assignment.isActive && siteStaffCapabilities(assignment.roleCode, assignment.permissionsJson).includes(capability),

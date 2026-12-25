@@ -10,8 +10,13 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_TAX", "view");
   if (!auth.ok) return auth.response;
-  const items = await prisma.enterpriseTaxRule.findMany({ where: { organizationId },
+  const rules = await prisma.enterpriseTaxRule.findMany({ where: { organizationId },
     orderBy: [{ createdAt: "desc" }], take: 100, include: { taxCode: { select: { code: true, nameFr: true, nameEn: true, category: true } } } });
+  // A rule is decided by someone else than its author: the screen offers the decision to that person only.
+  const items = rules.map((rule) => {
+    const criteria = rule.criteriaJson && typeof rule.criteriaJson === "object" && !Array.isArray(rule.criteriaJson) ? rule.criteriaJson : {};
+    return { ...rule, capabilities: { canReview: Boolean(auth.access.capabilities.canManage && criteria.approvalStatus === "DRAFT" && criteria.proposedByUserId !== auth.session.userId) } };
+  });
   return NextResponse.json({ items, legalCertification: "NOT_HOMOLOGATED" });
 }
 

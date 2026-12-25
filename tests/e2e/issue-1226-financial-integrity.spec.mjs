@@ -48,6 +48,20 @@ async function account(type,opening,balance,currencyCode="USD"){
   const id=randomUUID().slice(0,8);
   return prisma.enterpriseFinancialAccount.create({data:{organizationId,code:"H1226-"+id,name:"Synthetic #1226 "+id,accountType:type,currencyCode,openingBalance:opening,operationalBalance:balance,ledgerAccountId:ledger.id,siteId:site.id,status:"ACTIVE"}});
 }
+function daysAround(now){
+  const from=new Date(now);from.setUTCDate(from.getUTCDate()-2);
+  const to=new Date(now);to.setUTCDate(to.getUTCDate()+2);
+  return {from,to};
+}
+/** The seed opens the year and one past month: the month of the test is opened here. */
+async function openPeriod(now){
+  const {from,to}=daysAround(now);
+  const period=await prisma.enterpriseFiscalPeriod.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN",fiscalYear:{status:"OPEN"}},orderBy:{startDate:"desc"}});
+  if(period)return period;
+  const year=await prisma.enterpriseFiscalYear.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN"}});
+  if(!year)throw new Error("Synthetic fiscal year not seeded");
+  return prisma.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:year.id,code:"H1226-"+randomUUID(),startDate:from,endDate:to,status:"OPEN",createdByUserId:owner.id}});
+}
 async function contextPair(browser){
   const a=await signIn(browser,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD);
   const b=await signIn(browser,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD);
@@ -266,6 +280,107 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
       await releaseContext(a);await releaseContext(b);
     }
   });
+  // #1392
+  test("the owner chooses who sees every account, a shop keeps to its own, and a refusal is told once to its author",async({browser})=>{
+    test.setTimeout(150000);
+    const [a,b]=await contextPair(browser);
+    const mark="H1392-"+randomUUID().slice(0,8);
+    let position,ownerPost;const people=[];
+    try{
+      const actions=["view","create","submit","manage"];
+      position=await prisma.enterprisePosition.create({data:{organizationId,positionCode:mark,labelFr:"Finance de boutique",labelEn:"Shop finance",permissionsJson:["treasury","journals"].flatMap(area=>actions.map(action=>"enterprise.finance."+area+"."+action)),isActive:true}});
+      // One sign-in for both roles: first posted to a shop, then without a shop.
+      const person=await prisma.user.create({data:{email:mark.toLowerCase()+"@example.test",name:"Synthetic collaborator "+mark,passwordHash:owner.passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr",startPage:"/dashboard"}});
+      people.push(person.id);
+      await prisma.organizationMember.create({data:{organizationId,userId:person.id,role:"MEMBER",status:"ACTIVE",positionId:position.id,positionCode:position.positionCode,joinedAt:new Date()}});
+      const post=userId=>prisma.enterpriseRetailSiteAssignment.create({data:{organizationId,userId,siteId:site.id,roleCode:"MANAGER",permissionsJson:["CLOSE_CASH","COLLECT_PAYMENT"],isActive:true,createdByUserId:owner.id}});
+      const posted=await post(person.id);
+      // The owner posted to a shop keeps every right on the finances of all the shops.
+      if(!await prisma.enterpriseRetailSiteAssignment.findFirst({where:{organizationId,userId:owner.id}}))ownerPost=(await post(owner.id)).id;
+      const [ours,central]=[await account("BANK",40,40),await account("BANK",900,900)];
+      await prisma.enterpriseFinancialAccount.updateMany({where:{id:{in:[ours.id,central.id]}},data:{name:mark}});
+      await prisma.enterpriseFinancialAccount.update({where:{id:central.id},data:{siteId:null}});
+      await prisma.enterpriseTreasuryTransaction.create({data:{organizationId,financialAccountId:central.id,transactionType:"FUNDING",direction:"INBOUND",amount:"900",currencyCode:"USD",transactionDate:new Date(),status:"CONFIRMED",reference:mark,createdByUserId:owner.id}});
+      const s=await signIn(browser,person.email,process.env.E2E_ADMIN_PASSWORD);
+      const seen=async context=>(await ok(context,"GET",root+"/financial-accounts?search="+mark)).items.map(item=>item.id).sort();
+      const ledgerStatus=async context=>(await call(context,"GET",root+"/journal-entries")).response.status();
+      expect(await seen(a)).toEqual([ours.id,central.id].sort());
+      expect(await seen(s)).toEqual([ours.id]);
+      expect((await ok(s,"GET",root+"/treasury-history?search="+mark)).items).toEqual([]);
+      expect((await ok(a,"GET",root+"/treasury-history?search="+mark)).items).toHaveLength(1);
+      // The ledger tells the whole company: it opens to whoever sees every account.
+      expect([await ledgerStatus(a),await ledgerStatus(s)]).toEqual([200,403]);
+      expect((await call(s,"GET",root+"/journal-entries")).body.error).toBe("FINANCE_GLOBAL_ACCESS_REQUIRED");
+      // Out of sight is out of reach. The approver named is not read yet: the account is refused first.
+      const moved=await call(s,"POST",root+"/account-transfers",{sourceFinancialAccountId:central.id,targetFinancialAccountId:ours.id,sourceAmount:"5",transferDate:new Date().toISOString().slice(0,10),approverUserId:person.id});
+      expect([moved.response.status(),moved.body.error]).toEqual([404,"TREASURY_ACCOUNT_NOT_FOUND"]);
+      const opened=await call(s,"POST",root+"/financial-accounts",{name:mark+" central",accountType:"BANK",currencyCode:"USD",ledgerAccountId:ledger.id});
+      expect([opened.response.status(),opened.body.error]).toEqual([403,"TREASURY_ACCOUNT_SITE_REQUIRED"]);
+
+      // The choice belongs to the administrators of the company.
+      const choice=root+"/administration/finance-access";
+      expect((await call(s,"GET",choice)).response.status()).toBe(403);
+      expect((await call(s,"PUT",choice,{globalUserIds:[person.id],version:null})).response.status()).toBe(403);
+      const first=await ok(a,"GET",choice);
+      expect(first.chosen).toBe(false);
+      expect(first.members.find(row=>row.userId===owner.id)).toMatchObject({always:true});
+      expect(first.members.find(row=>row.userId===person.id)).toMatchObject({always:false,global:false,sites:[site.name]});
+      await ok(a,"PUT",choice,{globalUserIds:[person.id],version:first.version});
+      expect(await seen(s)).toEqual([ours.id,central.id].sort());expect(await ledgerStatus(s)).toBe(200);
+      const stale=await call(a,"PUT",choice,{globalUserIds:[],version:first.version});
+      expect([stale.response.status(),stale.body.error]).toEqual([409,"FINANCE_ACCESS_CONFLICT"]);
+      const stranger=await call(a,"PUT",choice,{globalUserIds:["not-a-member"],version:(await ok(a,"GET",choice)).version});
+      expect([stranger.response.status(),stranger.body.error]).toEqual([409,"FINANCE_ACCESS_MEMBER_INVALID"]);
+      await ok(a,"PUT",choice,{globalUserIds:[],version:(await ok(a,"GET",choice)).version});
+      expect(await seen(s)).toEqual([ours.id]);expect(await ledgerStatus(s)).toBe(403);
+      await prisma.enterpriseRetailSiteAssignment.delete({where:{id:posted.id}});
+      expect(await seen(s)).toEqual([]);expect(await ledgerStatus(s)).toBe(403);
+      // Before any choice, someone without a shop keeps the access of before.
+      await prisma.enterpriseFinanceMemberScope.deleteMany({where:{organizationId}});
+      const open=(await ok(a,"GET",choice)).openByDefault;
+      expect(await seen(s)).toEqual(open?[ours.id,central.id].sort():[]);expect(await ledgerStatus(s)).toBe(open?200:403);
+      await ok(a,"PUT",choice,{globalUserIds:[],version:null});
+      expect(await seen(a)).toEqual([ours.id,central.id].sort());expect(await ledgerStatus(a)).toBe(200);
+      expect(await prisma.auditLog.count({where:{organizationId,action:"ENTERPRISE_FINANCE_ACCESS_CHANGED"}})).toBe(3);
+      const screen=await s.newPage();
+      await screen.goto(base+"/enterprise-modules/FINANCE_ACCOUNTING");
+      await expect(screen.getByText("Accès à toutes les finances nécessaire")).toBeVisible();
+      await screen.close();
+
+      // A refused entry comes back to its author with its reason, is corrected, then cancelled.
+      const now=new Date();
+      const period=await openPeriod(now);
+      const journal=await prisma.enterpriseJournal.create({data:{organizationId,code:mark,nameFr:"Journal à approuver",nameEn:"Journal with approval",journalType:"GENERAL",sequencePrefix:"H92",requiresApproval:true,isActive:true,createdByUserId:owner.id}});
+      const book=(suffix,accountType)=>prisma.enterpriseLedgerAccount.create({data:{organizationId,chartId:ledger.chartId,code:mark+suffix,nameFr:"Compte fictif "+suffix,nameEn:"Synthetic account "+suffix,accountType,currencyCode:"USD",isActive:true,allowDirectPosting:true}});
+      const [asset,income]=[await book("-A","ASSET"),await book("-I","OTHER_INCOME")];
+      const lines=amount=>[{ledgerAccountId:asset.id,debit:amount,credit:"0",transactionCurrencyCode:"USD",transactionAmount:amount},{ledgerAccountId:income.id,debit:"0",credit:amount,transactionCurrencyCode:"USD",transactionAmount:amount}];
+      const draft={journalId:journal.id,fiscalPeriodId:period.id,accountingDate:now.toISOString().slice(0,10),description:mark+" entry"};
+      const entry=(await ok(a,"POST",root+"/journal-entries",{...draft,lines:lines("12")})).entry;
+      const move=(context,data)=>ok(context,"POST",root+"/journal-entries/"+entry.id+"/transition",data);
+      const sent=(await move(a,{action:"SUBMIT",revision:entry.revision,approverUserId:recipient.id})).entry;
+      await move(b,{action:"REJECT",revision:sent.revision,reason:"Synthetic wrong amount"});
+      const notices=await prisma.notification.findMany({where:{organizationId,userId:owner.id,targetUrl:{contains:entry.id}}});
+      expect(notices.map(row=>row.body)).toEqual(["Synthetic wrong amount"]);
+      const back=(await ok(a,"GET",root+"/journal-entries?recordId="+entry.id)).items[0];
+      expect(back).toMatchObject({status:"REJECTED",refusal:{reason:"Synthetic wrong amount"},capabilities:{canEdit:true,canCancel:true}});
+      expect((await call(b,"PATCH",root+"/journal-entries",{...draft,entryId:entry.id,revision:back.revision,lines:lines("13")})).body.error).toBe("JOURNAL_ENTRY_EDIT_ACTOR_FORBIDDEN");
+      const page=await a.newPage();
+      await page.goto(base+notices[0].targetUrl);
+      await expect(page.getByRole("dialog")).toContainText("Synthetic wrong amount");
+      await expect(page.getByRole("dialog").getByRole("button",{name:"Modifier l’écriture",exact:true})).toBeVisible();
+      await page.close();
+      const corrected=(await ok(a,"PATCH",root+"/journal-entries",{...draft,entryId:entry.id,revision:back.revision,lines:lines("13.5")})).entry;
+      expect([corrected.id,corrected.status,Number(corrected.totalDebit)]).toEqual([entry.id,"DRAFT",13.5]);
+      expect(await prisma.enterpriseJournalLine.count({where:{journalEntryId:entry.id}})).toBe(2);
+      expect((await call(a,"PATCH",root+"/journal-entries",{...draft,entryId:entry.id,revision:back.revision,lines:lines("14")})).response.status()).toBe(409);
+      expect((await move(a,{action:"CANCEL",revision:corrected.revision,reason:"Synthetic entry no longer needed"})).entry.status).toBe("CANCELLED");
+    }finally{
+      await prisma.enterpriseFinanceMemberScope.deleteMany({where:{organizationId}});
+      if(ownerPost)await prisma.enterpriseRetailSiteAssignment.delete({where:{id:ownerPost}});
+      await prisma.enterpriseRetailSiteAssignment.updateMany({where:{organizationId,userId:{in:people}},data:{isActive:false}});
+      await releaseContext(a);await releaseContext(b);
+    }
+  });
   test("legacy no-site other product is traced to its exact journal and reversed only by independent cash review",async({browser})=>{
     const [a,b]=await contextPair(browser);
     let c;
@@ -283,14 +398,7 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
       await stepUp(b,process.env.E2E_USER_PASSWORD);
       const approved=(await ok(b,"POST",root+"/cash-sessions/"+opened.id+"/validate",{revision:close.revision,approve:true})).session;
       const discrepancy=await prisma.enterpriseCashDiscrepancy.findFirstOrThrow({where:{organizationId,cashSessionId:opened.id}});
-      const now=new Date(),from=new Date(now);from.setUTCDate(from.getUTCDate()-2);
-      const to=new Date(now);to.setUTCDate(to.getUTCDate()+2);
-      let period=await prisma.enterpriseFiscalPeriod.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN",fiscalYear:{status:"OPEN"}},orderBy:{startDate:"desc"}});
-      if(!period){
-        const year=await prisma.enterpriseFiscalYear.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN"}});
-        if(!year)throw new Error("Synthetic fiscal year not seeded");
-        period=await prisma.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:year.id,code:"H1226-"+randomUUID(),startDate:from,endDate:to,status:"OPEN",createdByUserId:owner.id}});
-      }
+      const now=new Date(),{from,to}=daysAround(now),period=await openPeriod(now);
       const other=await prisma.enterpriseLedgerAccount.create({data:{organizationId,chartId:ledger.chartId,code:"H1226-OTHER-"+randomUUID().slice(0,8),nameFr:"Autres produits fictifs",nameEn:"Synthetic other income",accountType:"OTHER_INCOME",currencyCode:"USD",isActive:true,allowDirectPosting:true}});
       const journal=await prisma.enterpriseJournal.findFirstOrThrow({where:{organizationId,isActive:true}});
       const number="H1226-LEGACY-"+randomUUID().slice(0,8);
@@ -311,7 +419,7 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
       expect(exact[0].capabilities).toMatchObject({canReverse:false,reverseBlockReason:"CASH_VARIANCE_REVIEW_REQUIRED"});
       const page=await c.newPage();
       await page.goto(base+"/enterprise-modules/FINANCE_ACCOUNTING?recordId="+original.id+"&entityType=EnterpriseJournalEntry");
-      await expect(page.getByText("Régularisez cet écart depuis sa session de caisse source.",{exact:false})).toBeVisible();
+      await expect(page.getByRole("dialog").getByText(/se régularise depuis sa session de caisse/)).toBeVisible();
       const endpoint=root+"/cash-sessions/"+opened.id+"/variance-review";
       const correction={discrepancyId:discrepancy.id,revision:approved.revision,decision:"CORRECT_COUNT",verifiedCount:"100",reason:"Synthetic independently verified original count error",evidenceReference:"PV-H1226-TEST",attest:true};
       await stepUp(a,process.env.E2E_ADMIN_PASSWORD);
@@ -627,17 +735,23 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
           const supportTitle=locale==="fr"?"Besoin d’accompagnement":"Get help";
           const openHelp=page.getByRole("region",{name:supportTitle,exact:true}).getByRole("button");
           await expect(openHelp).toHaveAttribute("aria-expanded","false");
-          await openHelp.press("Enter");
           const support=page.getByRole("dialog",{name:supportTitle,exact:true});
-          await expect(support).toBeVisible();
+          // The server shows the button before React holds it: a key pressed in between is lost.
+          await expect(async()=>{
+            if(!(await support.isVisible()))await openHelp.press("Enter",{timeout:2_000});
+            await expect(support).toBeVisible({timeout:2_000});
+          }).toPass({timeout:15_000});
           const back=support.getByRole("link",{name:locale==="fr"?"Revenir au module":"Return to the module",exact:true});
           await expect(back).toHaveAttribute("href","/enterprise-modules/"+module);
           await back.click();
           await expect(page).toHaveURL(base+"/enterprise-modules/"+module);
         }
         await page.goto(base+"/enterprise-modules/RETAIL_DAILY_CLOSE");
-        await page.getByRole("button",{name:locale==="fr"?"Guide utilisateur":"User guide",exact:true}).click();
-        await expect(page.getByRole("dialog",{name:locale==="fr"?"Guide Clôture magasin":"Store daily close guide",exact:true})).toBeVisible();
+        const guideDialog=page.getByRole("dialog",{name:locale==="fr"?"Guide Clôture magasin":"Store daily close guide",exact:true});
+        await expect(async()=>{
+          if(!(await guideDialog.isVisible()))await page.getByRole("button",{name:locale==="fr"?"Guide utilisateur":"User guide",exact:true}).click({timeout:2_000});
+          await expect(guideDialog).toBeVisible({timeout:2_000});
+        }).toPass({timeout:15_000});
       }
     } finally {
       await page.close();

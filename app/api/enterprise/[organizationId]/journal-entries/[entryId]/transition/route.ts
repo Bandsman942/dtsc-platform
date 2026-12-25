@@ -32,7 +32,7 @@ export async function POST(req: Request, { params }: Params) {
       ? await submitJournalEntryForAssignedApproval(organizationId, entryId, auth.session.userId, parsed.data)
       : parsed.data.action === "APPROVE" || parsed.data.action === "REJECT"
         ? await decideJournalEntryAssignedApproval(organizationId, entryId, auth.session.userId, parsed.data)
-        : await transitionJournalEntry(organizationId, entryId, auth.session.userId, parsed.data);
+        : await transitionJournalEntry(organizationId, entryId, auth.session.userId, parsed.data, { canManage: auth.access.capabilities.canManage });
 
     await writeAuditLog({
       userId: auth.session.userId,

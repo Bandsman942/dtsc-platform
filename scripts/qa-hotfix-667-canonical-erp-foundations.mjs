@@ -53,7 +53,8 @@ const requestWrappers = [
 ];
 for (const file of requestWrappers) {
   const content = read(file);
-  check(content.includes("professionalRequest"), `${file} must delegate to the shared Professional API client.`);
+  // #1392: Finance forms write through financeMutation, the shared client that keeps the server code and the follow-up of long jobs.
+  check(content.includes("professionalRequest") || (content.includes("financeMutation(") && !/\bfetch\(/.test(content)), `${file} must delegate to the shared Professional API client.`);
   const functionIndex = content.indexOf("async function requestJson");
   if (functionIndex >= 0) {
     const body = content.slice(functionIndex, functionIndex + 1400);

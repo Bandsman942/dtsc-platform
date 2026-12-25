@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { accountingScreen, downstreamScreens } from "./lib/finance-accounting-screens.mjs";
 
 const failures = [];
 const read = (path) => fs.readFileSync(path, "utf8");
@@ -6,8 +7,8 @@ const ok = (condition, message) => { if (!condition) failures.push(message); };
 const hasAll = (source, tokens, scope) => { for (const token of tokens) ok(source.includes(token), `${scope}: missing ${token}`); };
 
 const modulePage = read("components/enterprise/enterprise-finance-module-page.tsx");
-const accountingUi = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
-const advancedUi = read("components/enterprise/professional/enterprise-finance-advanced-workspace.tsx");
+const accountingUi = accountingScreen();
+const advancedUi = downstreamScreens();
 const referenceUi = read("components/enterprise/core-v2/finance-accounting-reference-select.tsx");
 const referenceRoute = read("app/api/enterprise/[organizationId]/accounting-reference-options/route.ts");
 const journalRoute = read("app/api/enterprise/[organizationId]/journal-entries/route.ts");
@@ -29,24 +30,24 @@ hasAll(modulePage, [
   '"FINANCE_TAX", "FINANCE_CLOSE", "FINANCE_STATEMENTS", "FINANCE_ASSETS"',
 ], "finance module routing");
 
-hasAll(advancedUi, ['presentation="editor"', "useToastMessage", "disabled={busy}", "FinanceAccountingReferenceSelect"], "downstream hotfix");
+hasAll(advancedUi, ['presentation={editor ? "editor" : undefined}', "useToastMessage", "disabled={busy}", "FinanceAccountingReferenceSelect"], "downstream hotfix");
 ok(!advancedUi.includes("pageSize=500"), "downstream hotfix: fixed 500-record lookup is forbidden");
 ok(!advancedUi.includes("pageSize=250"), "downstream hotfix: fixed 250-record lookup is forbidden");
 ok(!advancedUi.includes("MANAGER_ROLES"), "downstream hotfix: local role grants are forbidden");
 
 hasAll(accountingUi, [
-  'presentation="editor"',
+  'presentation={editor ? "editor" : undefined}',
   "useToastMessage",
   "AccountingCompactTable",
   "AccountingJournalWorkbench",
   "FinanceAccountingReferenceSelect",
   "EnterpriseAccountingOnboardingPanel",
-  "AssignedApprovalSubmitPanel",
-  "capabilities?.canSubmit",
-  "capabilities?.canApprove",
-  "capabilities?.canReject",
-  "capabilities?.canPost",
-  "capabilities?.canReverse",
+  'approver: "FINANCE_ACCOUNTING"',
+  "can.canSubmit",
+  "can.canApprove",
+  "can.canReject",
+  "can.canPost",
+  "can.canReverse",
   "accounting-query",
   "entry-trace",
 ], "canonical accounting workflow UI");
@@ -56,7 +57,7 @@ ok(!accountingUi.includes("MANAGER_ROLES"), "accounting: local role grants are f
 
 hasAll(advancedUi, [
   '"FINANCE_TAX"', '"FINANCE_CLOSE"', '"FINANCE_STATEMENTS"', '"FINANCE_ASSETS"',
-  "capabilities?.canSubmit", "capabilities?.canApprove", "capabilities?.canClose", "capabilities?.canReopen",
+  "can.canSubmit", "can.canApprove", "can.canClose", "can.canReopen",
   "fetchOperationalFinanceRecord",
   'kind="asset"', 'kind="ledger-account"', 'kind="fiscal-period"',
 ], "downstream workflow UI");
@@ -77,17 +78,17 @@ hasAll(referenceRoute, [
 ], "accounting reference endpoint");
 hasAll(referenceUi, ["setTimeout", "220", "accounting-reference-options", "parentId", "directPosting"], "accounting reference selector");
 
+// #1392: who decides is read by one helper, limited to the company, the pending request and the person it names.
+const decisions = read("lib/enterprise/accounting/finance-list-context.ts");
+hasAll(decisions, ["where: { organizationId, targetEntityType, approverUserId: userId, status: \"PENDING\", archivedAt: null }"], "assigned finance decisions");
 hasAll(journalRoute + read("lib/enterprise/accounting/journal-entry-capabilities.ts"), [
   "recordId",
-  'targetEntityType: "EnterpriseJournalEntry"',
-  'status: "PENDING"',
-  "approverUserId === auth.session.userId",
+  'financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseJournalEntry")',
   "canSubmit", "canApprove", "canReject", "canPost", "canReverse",
 ], "journal item capabilities");
 hasAll(closeRoute, [
   "recordId", "search",
-  'targetEntityType: "EnterpriseFinancialClose"',
-  "approverUserId === auth.session.userId",
+  'financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseFinancialClose")',
   "canSubmit", "canApprove", "canClose", "canReopen",
 ], "financial close item capabilities");
 hasAll(taxRoute, ["financeListParams(req)", "recordId", "search", '"FINANCE_TAX", "create"'], "tax authoritative list/create permission");

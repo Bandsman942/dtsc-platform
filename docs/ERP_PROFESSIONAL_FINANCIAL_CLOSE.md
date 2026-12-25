@@ -22,3 +22,10 @@ La réouverture exige : permission dédiée, motif explicite, acteur indépendan
 ## Utilisation mobile
 
 La checklist est présentée en blocs lisibles et les actions principales restent accessibles sans tableau horizontal illisible.
+
+## Écran depuis #1392
+
+- Chaque blocage mène à l’écran qui le règle. « Vérifier et soumettre » refait le contrôle.
+- Le validateur approuve ou refuse avec un motif (`REJECT`). Une clôture refusée se prépare de nouveau.
+- Réévaluation des devises et clôture de l’exercice : `/enterprise-modules/FINANCE_CLOSE/operations`.
+- La séparation des personnes ne change pas : qui soumet n’approuve pas. Une entreprise d’une seule personne ne peut pas clôturer seule.

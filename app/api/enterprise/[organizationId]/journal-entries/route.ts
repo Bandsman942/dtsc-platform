@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { validateAccountingDimensions } from "@/lib/enterprise/accounting/accounting-dimension-validation";
+import { financeDecisionFacts, financeTargetsToDecide } from "@/lib/enterprise/accounting/finance-list-context";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
-import { createJournalEntryDraft, createSycebnlQualifiedJournalDraft, listJournalEntries } from "@/lib/enterprise/accounting/journal-service";
+import { createJournalEntryDraft, createSycebnlQualifiedJournalDraft, listJournalEntries, updateJournalEntryDraft } from "@/lib/enterprise/accounting/journal-service";
 import { sycebnlQualifiedPostingSchema } from "@/lib/enterprise/accounting/sycebnl-qualified-posting";
-import { journalEntryCreateSchema } from "@/lib/enterprise/accounting/schemas";
+import { journalEntryCreateSchema, journalEntryUpdateSchema } from "@/lib/enterprise/accounting/schemas";
 import { prisma } from "@/lib/prisma";
 import { journalEntryCapabilities } from "@/lib/enterprise/accounting/journal-entry-capabilities";
 
@@ -13,6 +14,8 @@ type Params = { params: Promise<{ organizationId: string }> };
 type JournalListItem = {
   id: string;
   status: string;
+  sourceModule?: string | null;
+  sourceEntityId?: string | null;
   postingEvent?: string | null;
   preparedByUserId: string;
   approvedByUserId?: string | null;
@@ -32,6 +35,9 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const input = financeListParams(req);
+  const scope = url.searchParams.get("scope")?.trim() || "";
+  if (scope && scope !== "TO_DECIDE") return NextResponse.json({ error: "FINANCE_VIEW_INVALID", message: "Cette vue n’existe pas." }, { status: 400 });
+  const toDecide = auth.access.capabilities.canApprove ? await financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseJournalEntry") : [];
   const baseResult = recordId
     ? {
         items: await prisma.enterpriseJournalEntry.findMany({
@@ -41,24 +47,17 @@ export async function GET(req: Request, { params }: Params) {
         }),
         pagination: { page: 1, pageSize: 1, total: 0, pageCount: 1 },
         filteredTotals: [],
+        statusTotals: {},
       }
-    : await listJournalEntries(organizationId, { ...input, dateFrom: dates.from, dateTo: dates.to });
+    : await listJournalEntries(organizationId, { ...input, dateFrom: dates.from, dateTo: dates.to, toDecide, onlyToDecide: scope === "TO_DECIDE" });
   const rawItems = baseResult.items as JournalListItem[];
-  const ids = rawItems.map((item) => item.id);
-  const approvals = ids.length ? await prisma.enterpriseApproval.findMany({
-    where: {
-      organizationId,
-      targetEntityType: "EnterpriseJournalEntry",
-      targetEntityId: { in: ids },
-      status: "PENDING",
-      archivedAt: null,
-    },
-    select: { targetEntityId: true, approverUserId: true },
-  }) : [];
-  const assignedIds = new Set(approvals.filter((approval) => approval.approverUserId === auth.session.userId).map((approval) => approval.targetEntityId));
+  const assignedIds = new Set(toDecide);
+  const facts = await financeDecisionFacts(organizationId, ["EnterpriseJournalEntry"], rawItems);
   const capabilities = auth.access.capabilities;
   const items = rawItems.map((item) => ({
     ...item,
+    pendingApproverName: facts.approverName(item.id),
+    refusal: facts.refusal(item.id),
     capabilities: journalEntryCapabilities({ entry: item, actorUserId: auth.session.userId, access: capabilities, assigned: assignedIds.has(item.id) }),
   }));
   const pagination = recordId
@@ -66,7 +65,7 @@ export async function GET(req: Request, { params }: Params) {
     : baseResult.pagination;
 
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "journal-entries", recordId: recordId || null } });
-  return NextResponse.json({ items, pagination, filteredTotals: baseResult.filteredTotals });
+  return NextResponse.json({ items, pagination, filteredTotals: baseResult.filteredTotals, statusTotals: baseResult.statusTotals });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -90,5 +89,25 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, entry }, { status: 201 });
   } catch (error) {
     return financeErrorResponse(error, "JOURNAL_ENTRY_CREATE_FAILED");
+  }
+}
+
+
+/** Corrects an entry that was not approved yet. The entry is named in the body: it is the same document, saved again. */
+export async function PATCH(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  const { organizationId } = await params;
+  const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_ACCOUNTING", "create", { mutation: true, limit: 100 });
+  if (!auth.ok) return auth.response;
+  const parsed = journalEntryUpdateSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return financeValidationErrorResponse(parsed.error, "JOURNAL_ENTRY_INPUT_INVALID");
+  const { entryId, revision, ...input } = parsed.data;
+  try {
+    const entry = await updateJournalEntryDraft(organizationId, entryId, auth.session.userId, revision, { ...input, postingVersion: 1 });
+    await writeAuditLog({ userId: auth.session.userId, action: "ENTERPRISE_JOURNAL_ENTRY_UPDATED", entity: "EnterpriseJournalEntry", entityId: entry.id, request: req, metadata: { organizationId, number: entry.number, totalDebit: entry.totalDebit.toFixed(), currency: entry.functionalCurrencyCode, revision } });
+    await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "journal-entries", action: "UPDATE" } });
+    return NextResponse.json({ ok: true, entry });
+  } catch (error) {
+    return financeErrorResponse(error, "JOURNAL_ENTRY_UPDATE_FAILED");
   }
 }

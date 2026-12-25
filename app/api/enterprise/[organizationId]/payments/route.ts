@@ -4,6 +4,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { createEnterprisePayment, inspectEnterprisePaymentConfirmation, paymentCashSessionConfirmationBlocker, paymentCashSessionConfirmationNotice } from "@/lib/enterprise/accounting/payments-service";
 import { paymentCreateSchema } from "@/lib/enterprise/accounting/schemas";
+import { assertFinancialAccounts } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 import { businessPartyIdsNamed, businessPartyNames, financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
@@ -230,10 +231,12 @@ export async function GET(req: Request, { params }: Params) {
       partyName: (item.businessPartyId ? names.get(item.businessPartyId) : item.employeeId ? employeeNames.get(item.employeeId) : null) || null,
       accountName: item.financialAccountId ? accountNames.get(item.financialAccountId) || null : null,
       pendingApproverName: facts.approverName(item.id),
+      refusal: facts.refusal(item.id),
       linkedSalesInvoiceId: invoiceByPayment.get(item.id) || null,
       capabilities: {
         canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.initiatedByUserId === auth.session.userId,
         canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
+        canReject: capabilities.canApprove && item.status === "PENDING_APPROVAL" && assignedIds.has(item.id),
         canCancel: capabilities.canSubmit && ["DRAFT", "PENDING_APPROVAL"].includes(item.status) && item.initiatedByUserId === auth.session.userId,
         canConfirm,
         canReconcile: capabilities.canManage && item.status === "CONFIRMED",
@@ -288,6 +291,8 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   try {
+    // The accounts proposed are the ones of the shops where this person collects: the server holds to the same list.
+    await assertFinancialAccounts(organizationId, auth.session.userId, [parsed.data.financialAccountId], "COLLECT_PAYMENT");
     if(parsed.data.paymentType==="SUPPLIER_RETURN_REFUND"&&!await getEnterpriseAccountingAccess({session:auth.session,organizationId,moduleCode:"FINANCE_PAYABLES",action:"view"})) throw new EnterpriseAccountingError("SUPPLIER_RETURN_REFUND_ACCESS_FORBIDDEN",403);
     const payment = await createEnterprisePayment(organizationId, auth.session.userId, parsed.data);
     await writeAuditLog({ userId: auth.session.userId, action: "ENTERPRISE_PAYMENT_CREATED", entity: "EnterprisePayment", entityId: payment.id, request: req, metadata: { organizationId, number: payment.number, amount: payment.amount.toFixed(), currency: payment.currencyCode, direction: payment.direction, paymentType: payment.paymentType } });

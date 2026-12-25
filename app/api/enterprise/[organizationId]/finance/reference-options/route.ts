@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
+import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
+import { treasurySites } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -125,11 +127,13 @@ export async function GET(req: Request, { params }: Params) {
     });
     items = catalog.map((item) => ({ ...item, amount: moduleCode === "FINANCE_RECEIVABLES" ? item.indicativeSalePrice : item.indicativeCost }));
   } else if (kind === "financial-account") {
-    items = await prisma.enterpriseFinancialAccount.findMany({
-      where: { organizationId, status: "ACTIVE", archivedAt: null, ...(search ? { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }, { currencyCode: { contains: search, mode: "insensitive" } }, { maskedReference: { contains: search, mode: "insensitive" } }] } : {}) },
+    // The accounts of the shops where this person collects payments, and never a search on a private reference.
+    const sites = await treasurySites(organizationId, auth.session.userId, "COLLECT_PAYMENT");
+    items = (await prisma.enterpriseFinancialAccount.findMany({
+      where: { organizationId, status: "ACTIVE", archivedAt: null, ...(sites === null ? {} : { siteId: { in: sites } }), ...(search ? { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }, { currencyCode: { contains: search, mode: "insensitive" } }] } : {}) },
       orderBy: [{ accountType: "asc" }, { code: "asc" }], take,
       select: { id: true, code: true, name: true, accountType: true, currencyCode: true, maskedReference: true },
-    });
+    })).map((account) => ({ ...account, maskedReference: maskFinancialReference(account.maskedReference) }));
   } else if (kind === "payroll-run") {
     items = await prisma.enterprisePayrollRun.findMany({
       where: { organizationId, archivedAt: null, status: "APPROVED", ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { payrollPeriod: { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } }] } : {}) },

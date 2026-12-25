@@ -1,3 +1,22 @@
+## Comptabilité & conformité, accès aux finances · #1392
+
+- [ ] Propriétaire : Administration entreprise, « Qui voit toutes les finances ». Cocher un comptable, confirmer. Le comptable voit tous les comptes et ouvre Comptabilité.
+- [ ] Décocher ce comptable : il ne voit que ses boutiques, et Comptabilité lui dit à qui demander l’accès.
+- [ ] Vendeur affecté à une boutique : Trésorerie, Banque, historique, transfert et import ne proposent que les comptes de sa boutique.
+- [ ] Propriétaire affecté à une boutique : il voit toujours tous les comptes.
+- [ ] Deux administrateurs changent le choix en même temps : le second est prévenu et relit la liste.
+- [ ] Refuser une écriture, un paiement, une clôture, un transfert et un modèle périodique : l’auteur reçoit une seule notification, avec le motif, qui ouvre la fiche.
+- [ ] Corriger une écriture refusée, la soumettre, l’approuver, la comptabiliser, la contrepasser. Annuler un brouillon.
+- [ ] Grand livre et Balance : liste sur téléphone, colonnes sur ordinateur, export avec les filtres affichés.
+- [ ] Anomalies : chaque ligne dit la cause et mène à l’opération.
+- [ ] Réglages : plan, comptes, exercices, périodes, journaux, règles.
+- [ ] Taxe : saisir 16, puis 2,5. Règle de cumul : refuser, approuver.
+- [ ] Clôture : préparer, ouvrir chaque blocage, soumettre, refuser, préparer de nouveau, approuver, fermer, rouvrir.
+- [ ] États : aperçu, publication, exports.
+- [ ] Immobilisation : mise en service, amortissements, cession en brouillon annulée, cession comptabilisée.
+- [ ] Valorisation : publier, régulariser une entrée sans coût.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Messages du site · #1393
 
 - [ ] [Recette](STANDARD_DTSC_CONTENT_CONSOLE.md#recette-propriétaire-1393) : message envoyé depuis Contact, réponse en un geste, suite donnée, anciens messages, compte non administrateur.

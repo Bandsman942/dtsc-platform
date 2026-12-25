@@ -21,3 +21,9 @@ Les échéances exigibles sont comptabilisées de manière idempotente. Une mêm
 ## Cession
 
 La cession conserve l’actif opérationnel et son historique. Elle calcule valeur brute, amortissements cumulés, valeur nette et gain ou perte, puis suit un processus comptable contrôlé.
+
+## Écran depuis #1392
+
+- La fiche montre le coût, les amortissements comptabilisés, la valeur nette, les échéances passées et la prochaine.
+- Une valeur que le grand livre ne prouve pas s’affiche « À vérifier », jamais zéro.
+- Une cession en brouillon s’annule : `PATCH /asset-accounting/[profileId]/disposals` avec `disposalId`, `revision` et un motif. Une cession comptabilisée ne s’annule pas.

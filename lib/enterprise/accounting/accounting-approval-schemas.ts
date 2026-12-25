@@ -20,6 +20,7 @@ export const assignedJournalTransitionSchema = z.discriminatedUnion("action", [
 export const assignedPaymentTransitionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("SUBMIT"), revision, approverUserId: id, reason: optionalComment }),
   z.object({ action: z.literal("APPROVE"), revision, reason: optionalComment }),
+  z.object({ action: z.literal("REJECT"), revision, reason: requiredReason }),
   z.object({ action: z.literal("CONFIRM"), revision, reason: optionalComment }),
   z.object({ action: z.literal("RECONCILE"), revision, reason: optionalComment }),
   z.object({ action: z.literal("CANCEL"), revision, reason: requiredReason }),
@@ -58,6 +59,7 @@ export const assignedSupplierInvoiceTransitionSchema = z.discriminatedUnion("act
 export const assignedFinancialCloseTransitionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("SUBMIT"), revision, approverUserId: id, reason: optionalComment }),
   z.object({ action: z.literal("APPROVE"), revision, reason: optionalComment }),
+  z.object({ action: z.literal("REJECT"), revision, reason: requiredReason }),
   z.object({ action: z.literal("CLOSE"), revision, reason: optionalComment }),
   z.object({ action: z.literal("REOPEN"), revision, reason: requiredReason }),
 ]);

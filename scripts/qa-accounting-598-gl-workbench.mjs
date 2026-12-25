@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { accountingScreen } from "./lib/finance-accounting-screens.mjs";
 import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
 
 const failures = [];
@@ -9,7 +10,7 @@ const hasAll = (source, tokens, scope) => {
 };
 
 const modulePage = read("components/enterprise/enterprise-finance-module-page.tsx");
-const workspace = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
+const workspace = accountingScreen();
 const compactTable = read("components/enterprise/professional/accounting-compact-table.tsx");
 const workbench = read("components/enterprise/professional/accounting-journal-workbench.tsx");
 const referenceSelect = read("components/enterprise/core-v2/finance-accounting-reference-select.tsx");
@@ -34,12 +35,15 @@ hasAll(modulePage, [
   "canManage: capabilities.canManage",
 ], "Accounting V3 router");
 
+// The form closes once saved: the screen that opened it says so.
+ok(/onCreated=\{\(success\) =>[\s\S]*reload\(success\)/.test(read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx")), "Accounting V3 workspace: a saved entry must be announced");
+// #1392: a submission names its approver in the same decision as the others.
 hasAll(workspace, [
   'type Space = "home" | "post" | "review" | "configure"',
   "AccountingCompactTable",
   "AccountingJournalWorkbench",
   "EnterpriseAccountingOnboardingPanel",
-  "AssignedApprovalSubmitPanel",
+  'approver: "FINANCE_ACCOUNTING"',
   "FinanceAccountingReferenceSelect",
   "useToastMessage",
   "accounting-query",
@@ -47,10 +51,10 @@ hasAll(workspace, [
   'legacyTab === "entries"',
   'legacyTab === "ledger"',
   "pagination.pageCount",
-  "capabilities?.canSubmit",
-  "capabilities?.canApprove",
-  "capabilities?.canPost",
-  "capabilities?.canReverse",
+  "can.canSubmit",
+  "can.canApprove",
+  "can.canPost",
+  "can.canReverse",
 ], "Accounting V3 workspace");
 ok(!workspace.includes("pageSize=500"), "Accounting V3 must not use oversized client lookups");
 ok(!workspace.includes("pageSize=250"), "Accounting V3 must not use oversized client lookups");
@@ -80,7 +84,7 @@ hasAll(workbench, [
   "duplicateLine",
   "removeLine",
   "financeMutation",
-  "setSuccessMessage",
+  "onCreated?.(t(",
   "setErrorMessage",
   "reset();",
   "onClose();",
