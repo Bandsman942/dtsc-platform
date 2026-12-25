@@ -154,6 +154,7 @@ test("English account, eight widths, both themes: readable, reachable, no overfl
     for (const width of [320, 360, 375, 390, 414, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       if (width === 320) await page.goto(url, { waitUntil: "load" });
+      await expect(page.locator(root)).toBeVisible();
       await noOverflow(page, `${label} ${width}`);
     }
     const text = (await page.locator(root).innerText()).replaceAll("Grâce", "").replaceAll("Déjà traité", "").replaceAll("Arrivé après", "").replaceAll("Rappelée, visite lundi à 9 h.", "");

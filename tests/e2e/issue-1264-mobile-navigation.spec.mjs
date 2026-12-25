@@ -281,6 +281,8 @@ test.describe("#1264 module launcher and safe return", () => {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`${baseUrl}/notifications`, { waitUntil: "domcontentloaded" });
         const header = page.locator("[data-mobile-top-nav]");
+        // The server sends the page in two parts: the header is in the document a moment before it is shown.
+        await expect(header).toBeVisible();
         expect((await header.boundingBox()).height).toBeLessThanOrEqual(64);
         const targets = await header.locator("a, button").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
         for (const box of targets) {
