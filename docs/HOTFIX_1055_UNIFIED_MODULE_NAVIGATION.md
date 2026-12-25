@@ -17,7 +17,7 @@ Le répertoire Point de vente (`RetailPosSectionDirectory`) disposait déjà d'u
 
 - `components/layout/navigation-progress.tsx` fournit un retour global lors d'un clic sur un lien interne dans `AppShell`, sans fetch, polling ou abonnement. **Coût global :** un gestionnaire de clic, aucun timer au repos ; deux timers uniques après une navigation (message lent à 6 s, expiration à 30 s) et un court fallback de 1,6 s pour une navigation qui ne change que la query string. L'overlay ne bloque ni la navigation ni les actions existantes.
 - Chaque carte signale son ouverture avec `aria-busy`, un état visuel et une indication après latence. Les clics modifiés (ouvrir dans un nouvel onglet) gardent le comportement natif.
-- Les fallbacks App Router `app/modules/loading.tsx`, `app/enterprise-modules/loading.tsx` et `app/enterprise-modules/[moduleCode]/loading.tsx` montrent des skeletons responsive, sans lecture de données privées. Pas de spinner indéfini volontaire dans le shell.
+- Les écrans de chargement par route (`loading.tsx`) sont retirés depuis le [hotfix #1402](HOTFIX_1402_NEXT_155_NAVIGATION.md) : avec Next 15.5, ils laissaient des clics et des actualisations sans effet. `NavigationProgress` reste le retour visuel de toute navigation dans l’application.
 - Aucun changement backend, authentification, cookie, middleware, migration ou système financier.
 
 ## QA exigée avant fusion

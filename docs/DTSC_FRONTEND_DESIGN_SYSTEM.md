@@ -283,6 +283,7 @@ Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais.
 - Couleur attendue dans un navigateur : `designRgb("action", "dark")`, lue dans le CSS. Le contrôle de dérive compare ce CSS au tableau des couleurs.
 - Élément à trouver dans une page : un rôle, un libellé ou un attribut `data-*`, jamais une classe visuelle.
 - Audit d’accessibilité d’une page entière : appeler `settled(page)` de `tests/e2e/support/settled.mjs` d’abord. Un texte mesuré pendant son fondu a presque la couleur du fond.
+- Pas de `loading.tsx` : avec Next 15.5, il laisse des clics et des actualisations sans effet (#1402). `NavigationProgress` annonce les navigations.
 - Un changement de comportement modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
 
 ## Contrat normatif Design 2.0 (version 2.0)
