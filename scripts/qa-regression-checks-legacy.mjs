@@ -1294,7 +1294,8 @@ check(
 check(
   "Enterprise invitations: page privee, actions client et bascule de contexte apres acceptation",
   containsAll(enterpriseInvitationsPage, ["getPendingEnterpriseInvitationsForUser", "EnterpriseInvitationsClient", "Invitations reçues"])
-    && containsAll(enterpriseInvitationsClient, ["/api/enterprise/invitations/", "\"ACCEPT\" | \"DECLINE\"", "/api/account/context", "Accéder à l&apos;entreprise", "Invitation refusée"])
+    && containsAll(enterpriseInvitationsClient, ["/api/enterprise/invitations/", "\"ACCEPT\" | \"DECLINE\"", "await switchWorkspace(organizationId)", "Accéder à l&apos;entreprise", "Invitation refusée"])
+    && containsAll(read("lib/client/workspace-switch.ts"), ["fetch(\"/api/account/context\"", "publishSessionMessage("])
 );
 
 check(
