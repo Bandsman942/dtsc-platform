@@ -1,3 +1,10 @@
+## 2026-12-25 — v1.66.6 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
+
+- Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.
+- Nouvelle tâche quotidienne de conservation (`/api/internal/workflows/process?dataRetention=1`, 3 h 40 UTC), inactive tant que `DATA_RETENTION_WORKER_ENABLED` et `DATA_RETENTION_CRON_ENABLED` ne valent pas `true`. Après 30 jours, les journaux d’API ne gardent que les trois premiers octets de l’adresse IPv4 et perdent le navigateur ; après 90 jours, ils sont supprimés. Les jetons de réinitialisation expirés ou utilisés depuis plus de 7 jours sont supprimés. Travail par lots de 5 000, borné à 45 secondes par passage.
+- Migration additive `20261225210000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
+- Le 25 déc. 2026, la première activation supprimerait environ 295 000 journaux de plus de 90 jours et masquerait environ 540 000 adresses IP de 30 à 90 jours. La console d’administration n’affichera plus de journaux d’API de plus de 90 jours.
+
 ## 2026-12-25 — v1.66.5 candidate — Base : index, unicités et clés étrangères manquants
 
 - Une migration crée les 67 contraintes d’unicité, 171 index et 69 clés étrangères que le schéma Prisma déclarait mais qu’aucune migration n’avait créés (CRM, ventes, RH, paie, stock, projets, immobilisations). Deux devis, bulletins ou matricules ne peuvent plus porter la même référence dans une entreprise, et une ligne ne peut plus pointer vers un employé, un article ou un entrepôt d’une autre entreprise.
