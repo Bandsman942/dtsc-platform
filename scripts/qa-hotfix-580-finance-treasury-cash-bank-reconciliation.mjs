@@ -12,6 +12,8 @@ const treasuryUi = read("components/enterprise/professional/enterprise-finance-t
 const cashWrapper = read("components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-workspace.tsx");
 const cashBase = read("components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-base.tsx");
 const cashUi = `${cashWrapper}\n${cashBase}`;
+const cashOperations = read("components/enterprise/professional/enterprise-finance-cash-workspace.tsx") + read("components/enterprise/professional/cash-physical-count-fields.tsx");
+const registerUi = read("components/enterprise/professional/finance-register.tsx");
 const referenceUi = read("components/enterprise/core-v2/finance-reference-select.tsx");
 const accountsRoute = read("app/api/enterprise/[organizationId]/financial-accounts/route.ts");
 const transfersRoute = read("app/api/enterprise/[organizationId]/account-transfers/route.ts");
@@ -25,6 +27,11 @@ const treasuryService = read("lib/enterprise/accounting/treasury-service.ts");
 const transferSchema = read("lib/enterprise/accounting/treasury-schemas.ts");
 const financeContract = read("lib/ai/tools/finance-contract.ts");
 
+/** A form dialog opens as an editor on its own, or through the shared Finance form (#1389), which is an editor unless told otherwise. */
+const financeForm = fs.readFileSync("components/enterprise/professional/finance-register.tsx", "utf8");
+const opensAsEditor = (source) => source.includes('presentation="editor"')
+  || (source.includes("<FinanceFormDialog") && financeForm.includes('presentation={editor ? "editor" : undefined}') && financeForm.includes("editor = true"));
+
 hasAll(operational, [
   "EnterpriseFinanceTreasuryWorkspace",
   "EnterpriseFinanceCashWorkspace",
@@ -34,8 +41,9 @@ hasAll(operational, [
   '["FINANCE_BANK", "FINANCE_RECONCILIATION"]',
 ], "operational routing");
 
-for (const [name, source] of [["Treasury canonical", treasuryUi], ["Cash/Bank/Reconciliation canonical", cashUi]]) {
-  hasAll(source, ['presentation="editor"', "useToastMessage", "disabled={busy}", "FinanceReferenceSelect"], name);
+for (const [name, source] of [["Treasury canonical", treasuryUi], ["Bank/Reconciliation canonical", cashUi], ["Cash canonical", cashOperations]]) {
+  ok(opensAsEditor(source), `${name}: a form must open as an editor`);
+  hasAll(source, ["useToastMessage", "disabled={busy}", "FinanceReferenceSelect"], name);
   ok(!source.includes("MANAGER_ROLES"), `${name}: local role grants are forbidden`);
 }
 
@@ -50,33 +58,40 @@ hasAll(cashWrapper, [
 hasAll(treasuryUi, [
   "fetchOperationalFinanceRecord",
   "account-transfers/preview",
-  'action: "APPROVE"',
-  'action: "REJECT"',
-  'action: "CONFIRM"',
+  'decideTransfer(record, "APPROVE")',
+  'decideTransfer(record, "REJECT")',
+  'decideTransfer(record, "CONFIRM")',
   "capabilities?.canApprove",
   "capabilities?.canReject",
   "capabilities?.canConfirm",
-  'label: tab === "accounts" ? `${t("financialAccounts")} ${collection.pagination.total}` : t("financialAccounts")',
-  'label: tab === "funding" ? `${t("funding")} ${collection.pagination.total}` : t("funding")',
 ], "Treasury canonical");
+// #1389: the counts moved from the tabs to the views. They are still those of the whole list, counted by the server.
+hasAll(registerUi, ["knownTotal(collection, collection.statusTotals[entry] ?? 0)", "resultCount: collection.pagination.total"], "Finance register counts");
+ok(!/\{(collection\.)?items\.length\}/.test(registerUi + treasuryUi), "Finance register: a count must never be page-bound");
 ok(!treasuryUi.includes('`${t("financialAccounts")} ${collection.items.length}`'), "Treasury canonical: financial-account tab count must never be page-bound");
 ok(!treasuryUi.includes('`${t("funding")} ${collection.items.length}`'), "Treasury canonical: funding tab count must never be page-bound");
 
-hasAll(cashUi, [
+// #1389: the cash branch of the bank screen was never shown. What it promised is asked of the screen people use.
+hasAll(cashOperations, [
   "fetchOperationalFinanceRecord",
-  "DENOMINATION_ROWS",
-  "cashCounts(form)",
-  "countedClosingAmount: counted.countedClosingAmount",
-  "counts: counted.counts",
+  "cashDenominationsForCurrency(currencyCode)",
+  "counts: cashCountsFromForm(form, currencyOf(closeTarget))",
+  'countedClosingAmount: String(form.get("countedClosingAmount") || "0")',
+  'name="countedClosingAmount" value={countedTotal',
   'moduleCode="FINANCE_CASH" kind="financial-account"',
-  'moduleCode="FINANCE_RECONCILIATION" kind="reconciliation-payment"',
+  "capabilities?.canClose",
+  "capabilities?.canApprove",
+], "Cash canonical");
+hasAll(cashUi, [
+  'readRecord<BankStatement>(`/api/enterprise/${organizationId}/bank-statements/${id}`',
+  'readRecord<Reconciliation>(`/api/enterprise/${organizationId}/reconciliations/${id}`',
+  // The payment of a treasury line comes with it: the service resolves it (see "reconciliation payment linkage" below).
   'moduleCode="FINANCE_RECONCILIATION" kind="treasury-transaction"',
   'moduleCode="FINANCE_RECONCILIATION" kind="journal-entry"',
-  "capabilities?.canValidate",
   "capabilities?.canMatch",
   "capabilities?.canSubmit",
   "capabilities?.canApprove",
-], "Cash/Bank/Reconciliation canonical");
+], "Bank/Reconciliation canonical");
 
 for (const [name, source] of [["cash", cashRoute], ["bank", bankRoute], ["reconciliation", reconciliationRoute]]) {
   hasAll(source, ["financeListParams(req)", "search", "recordId", "organizationId"], `${name} server list`);

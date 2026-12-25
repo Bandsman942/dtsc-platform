@@ -184,7 +184,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377 et #1384, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384 et #1389, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque et Rapprochements.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -220,10 +220,13 @@ Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377 et #1384, modules de 
 - **Recherche** : une seule lecture, 300 ms après la dernière lettre.
 - **Vue d’ensemble d’un domaine** : ce qui attend la personne, puis la situation, puis la configuration repliée. Une étape bloquante passe en tête. Chaque chiffre ouvre la liste qu’il compte, avec les mêmes droits. Un chiffre à zéro ne prend pas de place dans les actions ; un chiffre interdit est absent, jamais à zéro.
 - **Modifier une pièce** : le formulaire de création, rempli. Il attend que chaque choix enregistré soit connu par son nom. Modifier une pièce refusée la remet en brouillon, et l’écran le dit avant l’enregistrement.
+- **Message après une décision** : il nomme ce qui a été décidé. Approuver, refuser et envoyer ont chacun le leur ; un refus n’est jamais annoncé comme un échec.
+- **Étape impossible** : elle n’est pas proposée tant qu’il manque quelque chose. L’étape qui manque prend sa place.
+- **Refus** : il laisse toujours une suite à l’auteur, ou dit que la pièce s’arrête là.
 - **Formulaire long** : l’essentiel visible, le reste dans des blocs repliés, nommés d’après leur contenu. Un bloc replié garde ce qui y est saisi.
 - **Action vers un autre module** : elle arrive sur le formulaire déjà rempli, et ne s'affiche que si la personne y a le droit d'écrire.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs`, `scripts/qa-finance-operations-design-1377.mjs` et `scripts/qa-finance-steering-design-1384.mjs` contrôlent ces règles dans les quatorze modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx`. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs`, `scripts/qa-finance-operations-design-1377.mjs`, `scripts/qa-finance-steering-design-1384.mjs` et `scripts/qa-finance-treasury-design-1389.mjs` contrôlent ces règles dans les dix-huit modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx` ; un écran Finance part de `components/enterprise/professional/finance-register.tsx`, qui les assemble. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 

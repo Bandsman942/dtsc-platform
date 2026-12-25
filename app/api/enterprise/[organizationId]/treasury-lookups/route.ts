@@ -3,6 +3,7 @@ import { writeApiLog } from "@/lib/audit";
 import { listEnterpriseCurrencies } from "@/lib/enterprise/accounting/currency-service";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
+import { LIVE_RECONCILIATION_STATUSES, reconcilableAccounts, reconciliationSites } from "@/lib/enterprise/accounting/reconciliation-access";
 import { prisma } from "@/lib/prisma";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 
@@ -44,18 +45,28 @@ export async function GET(req: Request, { params }: Params) {
 
   const search = url.searchParams.get("search")?.trim() || "";
   const parentId = url.searchParams.get("parentId")?.trim() || undefined;
+  /** One account or one statement named by a form that opens with its choice: read under the same limits as the list. */
+  const id = url.searchParams.get("id")?.trim() || undefined;
   if (kind) {
     if (!KINDS.has(kind) || !kindAllowed(requestedModule, kind)) return NextResponse.json({ error: "Forbidden", message: "Cette référence n’est pas disponible dans ce module Finance." }, { status: 403 });
     const take = 30;
     let items: Array<Record<string, unknown>> = [];
+    // A reconciliation offers only the accounts of this person's shops, and what those accounts hold (#1389).
+    const reconciling = requestedModule === "FINANCE_RECONCILIATION";
+    if (reconciling && parentId && !await prisma.enterpriseFinancialAccount.findFirst({ where: { AND: [await reconcilableAccounts(organizationId, auth.session.userId), { id: parentId }] }, select: { id: true } })) return NextResponse.json({ items });
+    const sites = reconciling ? await reconciliationSites(organizationId, auth.session.userId) : null;
+    const ownAccounts = sites === null ? {} : { siteId: { in: sites } };
     if (kind === "financial-account") {
       const accounts = await prisma.enterpriseFinancialAccount.findMany({
         where: {
           organizationId,
           status: "ACTIVE",
           archivedAt: null,
+          ...ownAccounts,
+          ...(id ? { id } : {}),
           ...(requestedModule === "FINANCE_CASH" ? { accountType: "CASH" } : {}),
-          ...(requestedModule === "FINANCE_BANK" ? { accountType: "BANK" } : {}),
+          // A Mobile Money operator gives a statement too: the import has always accepted it, the choice did not offer it (#1389).
+          ...(requestedModule === "FINANCE_BANK" ? { accountType: { in: ["BANK", "MOBILE_MONEY"] } } : {}),
           ...(parentId ? { currencyCode: parentId.toUpperCase() } : {}),
           ...(search ? { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }, { currencyCode: { contains: search, mode: "insensitive" } }] } : {}),
         },
@@ -135,10 +146,17 @@ export async function GET(req: Request, { params }: Params) {
         precision: currency.precision,
       }));
     } else if (kind === "bank-statement") {
+      const usedStatements = await prisma.enterpriseReconciliationSession.findMany({
+        where: { organizationId, bankStatementId: { not: null }, status: { in: LIVE_RECONCILIATION_STATUSES }, ...(parentId ? { financialAccountId: parentId } : {}) },
+        select: { bankStatementId: true },
+      });
       items = await prisma.enterpriseBankStatement.findMany({
         where: {
           organizationId,
-          ...(parentId ? { financialAccountId: parentId } : {}),
+          ...(parentId ? { financialAccountId: parentId } : { financialAccount: ownAccounts }),
+          // Only what can be used: the statement is fully read, and no reconciliation holds it.
+          status: "IMPORTED",
+          id: { ...(id ? { equals: id } : {}), notIn: usedStatements.map((session) => session.bankStatementId as string) },
           ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { currencyCode: { contains: search, mode: "insensitive" } }] } : {}),
         },
         orderBy: { statementDate: "desc" },

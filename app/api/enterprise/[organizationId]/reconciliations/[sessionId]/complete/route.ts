@@ -8,6 +8,7 @@ import {
   decideReconciliationAssignedValidation,
   submitReconciliationForAssignedValidation,
 } from "@/lib/enterprise/accounting/accounting-operations-approval-orchestration";
+import { assertReconciliationVisible } from "@/lib/enterprise/accounting/reconciliation-access";
 import { assignedReconciliationTransitionSchema } from "@/lib/enterprise/accounting/accounting-approval-schemas";
 
 type Params = { params: Promise<{ organizationId: string; sessionId: string }> };
@@ -23,6 +24,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
 
   try {
+    await assertReconciliationVisible(organizationId, auth.session.userId, sessionId);
     const current = await prisma.enterpriseReconciliationSession.findFirst({where:{id:sessionId,organizationId},select:{physicalEvidenceJson:true}});
     if (current?.physicalEvidenceJson) {
       if (!await getEnterpriseAccountingAccess({session:auth.session,organizationId,moduleCode:"FINANCE_CASH",action:"view"})) return NextResponse.json({error:"Forbidden"},{status:403});

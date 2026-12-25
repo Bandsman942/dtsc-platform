@@ -150,7 +150,7 @@ test.describe.serial("Hotfix #664 Finance approval and collaboration", () => {
     expect(invalidBody.details?.fieldErrors?.[0]?.field).toBe("reason");
 
     await page.goto(`/enterprise-modules/FINANCE_CASH?cashSessionId=${session.id}`);
-    await expect(page.getByText(session.number, { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(session.number)).toBeVisible();
     await expect(page.getByText("Documents et collaboration", { exact: true })).toBeVisible();
 
     for (const width of [320, 360, 375, 390, 414, 768, 1024]) {

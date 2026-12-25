@@ -81,11 +81,11 @@ expect(hasAll(cashWorkspace, [
   "assignCashSessionApprover",
   "/approver",
   "candidatesEndpoint=",
-  'detail.capabilities?.canAssignApprover',
-  'detail.capabilities?.canApprove',
+  'record.capabilities?.canAssignApprover',
+  'record.capabilities?.canApprove',
   't("cashApproverMissing")',
 ]), "cash workspace distinguishes recovery assignment from assigned validation");
-expect(!cashWorkspace.includes('canManage && detail.status === "PENDING_VALIDATION"'), "cash workspace no longer offers validation to every manager");
+expect(!/canManage && (detail|record)\.status === "PENDING_VALIDATION"/.test(cashWorkspace), "cash workspace no longer offers validation to every manager");
 
 expect(hasAll(retailSchemas, [
   "approverUserId: id.optional()",

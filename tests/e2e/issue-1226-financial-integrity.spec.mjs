@@ -189,6 +189,83 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
       expect(states.find(t=>t.id===transactions[3].id).reconciliationStatus).toBe("UNRECONCILED");
     }finally{await releaseContext(a);await releaseContext(b);}
   });
+  // #1389
+  test("reconciliations follow the shops of a person, and a refused cash closing is counted again by its cashier",async({browser})=>{
+    test.setTimeout(150000);
+    const [a,b]=await contextPair(browser);
+    const mark="H1389-"+randomUUID().slice(0,8);
+    let seller,position,elsewhere;
+    const sessions=[],approvals=[];
+    try{
+      seller=await prisma.user.create({data:{email:mark.toLowerCase()+"@example.test",name:"Synthetic shop reconciler",passwordHash:owner.passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr",startPage:"/dashboard"}});
+      position=await prisma.enterprisePosition.create({data:{organizationId,positionCode:mark,labelFr:"Rapprochement de boutique",labelEn:"Shop reconciliation",permissionsJson:["view","create","submit","manage"].map(action=>"enterprise.finance.reconciliation."+action),isActive:true}});
+      await prisma.organizationMember.create({data:{organizationId,userId:seller.id,role:"MEMBER",status:"ACTIVE",positionId:position.id,positionCode:position.positionCode,joinedAt:new Date()}});
+      await prisma.enterpriseRetailSiteAssignment.create({data:{organizationId,userId:seller.id,siteId:site.id,roleCode:"MANAGER",permissionsJson:["CLOSE_CASH"],isActive:true,createdByUserId:owner.id}});
+      elsewhere=await prisma.enterpriseSite.create({data:{organizationId,code:mark,name:"Synthetic other shop "+mark,siteType:"STORE",createdByUserId:owner.id}});
+      const [ours,theirs]=[await account("BANK",0,0),await account("BANK",0,0)];
+      await prisma.enterpriseFinancialAccount.update({where:{id:theirs.id},data:{siteId:elsewhere.id}});
+      const session=async(accountId,label,data={})=>{const row=await prisma.enterpriseReconciliationSession.create({data:{organizationId,number:mark+"-"+label,financialAccountId:accountId,periodStart:new Date("2026-11-01"),periodEnd:new Date("2026-11-30"),bookBalance:"10",statementBalance:"10",reconciledDifference:"0",preparedByUserId:owner.id,...data}});sessions.push(row.id);return row;};
+      const mine=await session(ours.id,"OURS");
+      const hidden=await session(theirs.id,"THEIRS");
+      const prepared=await session(theirs.id,"PREPARED",{preparedByUserId:seller.id});
+      const given=await session(theirs.id,"GIVEN",{status:"PENDING_VALIDATION"});
+      approvals.push((await prisma.enterpriseApproval.create({data:{organizationId,targetEntityType:"EnterpriseReconciliationSession",targetEntityId:given.id,requestedByUserId:owner.id,approverUserId:seller.id,status:"PENDING"}})).id);
+      const s=await signIn(browser,seller.email,process.env.E2E_ADMIN_PASSWORD);
+      const list=async(context,query="")=>ok(context,"GET",root+"/reconciliations?search="+mark+query);
+      const labels=body=>body.items.map(item=>item.number.slice(mark.length+1)).sort();
+      const limited=await list(s);
+      expect(labels(limited)).toEqual(["GIVEN","OURS","PREPARED"]);
+      expect(limited.statusTotals).toMatchObject({OPEN:2,TO_DECIDE:1,PENDING_VALIDATION:1});
+      expect(labels(await list(s,"&scope=TO_DECIDE"))).toEqual(["GIVEN"]);
+      expect(labels(await list(a))).toEqual(["GIVEN","OURS","PREPARED","THEIRS"]);
+      // Out of the list is out of reach, for every gesture.
+      for(const [method,url,data] of [["GET","/reconciliations/"+hidden.id],["PATCH","/reconciliations/"+hidden.id,{revision:1,reason:"Synthetic refusal"}],["POST","/reconciliations/"+hidden.id+"/matches",{bankStatementLineId:mine.id,treasuryTransactionId:mine.id,matchedAmount:"1"}],["POST","/reconciliations/"+hidden.id+"/complete",{action:"SUBMIT",revision:1,approverUserId:recipient.id}],["GET","/finance-comments/EnterpriseReconciliationSession/"+hidden.id]]){
+        const refused=await call(s,method,root+url,data);
+        expect([403,404],method+" "+url+" "+JSON.stringify(refused.body)).toContain(refused.response.status());
+      }
+      for(const id of [mine.id,prepared.id,given.id])await ok(s,"GET",root+"/reconciliations/"+id);
+      const offered=(await ok(s,"GET",root+"/treasury-lookups?module=FINANCE_RECONCILIATION&kind=financial-account&search=H1226-")).items.map(item=>item.id);
+      expect(offered).toContain(ours.id);expect(offered).not.toContain(theirs.id);
+      const started=await call(s,"POST",root+"/reconciliations",{financialAccountId:theirs.id,bankStatementId:mine.id,periodStart:"2026-11-01",periodEnd:"2026-11-30"});
+      expect([started.response.status(),started.body.error]).toEqual([404,"RECONCILIATION_ACCOUNT_INVALID"]);
+      // The link of a decision opens the record it names.
+      const reader=await s.newPage();
+      await reader.goto(base+"/enterprise-modules/FINANCE_RECONCILIATION?session="+given.id);
+      await expect(reader.getByRole("dialog").getByText(given.number)).toBeVisible();
+      await expect(reader.getByRole("dialog").getByRole("button",{name:"Approuver",exact:true})).toBeVisible();
+      await reader.close();
+
+      // A refused closing is no longer a dead end.
+      const cash=await account("CASH",100,100);
+      const opened=(await ok(a,"POST",root+"/cash-sessions",{financialAccountId:cash.id,openingAmount:"100"})).session;
+      const wrong=(await ok(a,"POST",root+"/cash-sessions/"+opened.id+"/close",{revision:opened.revision,countedClosingAmount:"80",counts:[{denomination:"20",quantity:4}],closingReason:"Synthetic miscount",approverUserId:recipient.id})).session;
+      await stepUp(b,process.env.E2E_USER_PASSWORD);
+      const refusedClose=(await ok(b,"POST",root+"/cash-sessions/"+opened.id+"/validate",{revision:wrong.revision,approve:false,reason:"Synthetic recount needed"})).session;
+      expect(refusedClose.status).toBe("REJECTED");
+      expect((await ok(b,"GET",root+"/cash-sessions?recordId="+opened.id)).items[0].capabilities.canRecount).toBe(false);
+      const page=await a.newPage();
+      await page.goto(base+path+"?session="+opened.id);
+      await expect(page.getByRole("dialog")).toContainText("Synthetic recount needed");
+      await page.getByRole("dialog").getByRole("button",{name:"Recompter la caisse",exact:true}).click();
+      const form=page.getByRole("dialog",{name:/^Recompter la caisse/});
+      await form.getByLabel("Quantité 100 USD").fill("1");
+      await form.locator('select[name="approverUserId"]').selectOption(recipient.id);
+      const sent=page.waitForResponse(response=>response.url().endsWith("/cash-sessions/"+opened.id+"/close")&&response.request().method()==="POST");
+      await form.getByRole("button",{name:"Soumettre la clôture",exact:true}).click();
+      const answer=await sent;expect(answer.ok(),await answer.text()).toBeTruthy();
+      await page.close();
+      const again=await prisma.enterpriseCashSession.findUniqueOrThrow({where:{id:opened.id}});
+      expect([again.status,again.countedClosingAmount.toFixed(),again.discrepancyAmount.toFixed(),again.rejectedAt]).toEqual(["PENDING_VALIDATION","100","0",null]);
+      expect((await prisma.enterpriseCashDiscrepancy.findMany({where:{organizationId,cashSessionId:opened.id}})).map(row=>row.status)).toEqual(["RESOLVED_COUNT_ERROR"]);
+      expect((await ok(b,"POST",root+"/cash-sessions/"+opened.id+"/validate",{revision:again.revision,approve:true})).session.status).toBe("CLOSED");
+    }finally{
+      await prisma.enterpriseApproval.deleteMany({where:{id:{in:approvals}}});
+      await prisma.enterpriseReconciliationSession.deleteMany({where:{id:{in:sessions}}});
+      if(elsewhere){await prisma.enterpriseFinancialAccount.updateMany({where:{organizationId,siteId:elsewhere.id},data:{siteId:site.id}});await prisma.enterpriseSite.deleteMany({where:{id:elsewhere.id}});}
+      if(seller)await prisma.enterpriseRetailSiteAssignment.updateMany({where:{organizationId,userId:seller.id},data:{isActive:false}});
+      await releaseContext(a);await releaseContext(b);
+    }
+  });
   test("legacy no-site other product is traced to its exact journal and reversed only by independent cash review",async({browser})=>{
     const [a,b]=await contextPair(browser);
     let c;
@@ -480,9 +557,13 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
             await expect(page.getByRole("heading",{level:1})).toBeVisible();
             await expect(page.locator("html")).toHaveClass(theme==="dark"?/dark/:/light/);
             if(module==="FINANCE_RECONCILIATION"){
-              const active=page.locator("[data-professional-tab-active=true]");
-              await expect(active).toHaveAttribute("aria-pressed","true");
-              await expect(active).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+              // #1389: the tabs of this list are now its views. A chosen one still shows it, and gives way at a second press.
+              const view=page.locator("[data-list-tools]").getByRole("button",{name:locale==="fr"?/^En validation/:/^Awaiting approval/});
+              await view.click();
+              await expect(view).toHaveAttribute("aria-pressed","true");
+              await expect(view).not.toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+              await view.click();
+              await expect(view).toHaveAttribute("aria-pressed","false");
             }
             for(const width of [320,360,375,390,414,768,1024,1440]){
               await page.setViewportSize({width,height:900});
@@ -507,8 +588,8 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
             }
           }
           await page.goto(base+path+"?recordId="+visualSessionId,{waitUntil:"networkidle"});
-          await page.getByRole("button",{name:locale==="fr"?"Qualification et régularisation":"Variance review and correction",exact:true}).click();
-          const dialog=page.getByRole("dialog");
+          await page.getByRole("button",{name:locale==="fr"?"Expliquer l’écart":"Explain the difference",exact:true}).click();
+          const dialog=page.getByRole("dialog",{name:locale==="fr"?/^Expliquer l’écart/:/^Explain the difference/});
           await expect(dialog.getByRole("button",{name:locale==="fr"?"Fermer":"Close",exact:true})).toBeVisible();
           await dialog.locator('select[name="decision"]').selectOption("LINK_CANONICAL");
           await expect(dialog.locator('select[name="canonicalTreasuryTransactionId"] option').filter({hasText:visualSourceNumber})).toHaveCount(1);

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { financeEnumLabel, financeMoney, treasuryMovementLabel } from "@/components/enterprise/professional/finance-professional-ui";
 
 type ReferenceKind =
   | "budget-line"
@@ -55,6 +56,9 @@ export type FinanceReferenceOption = {
   amount?: string | number | null;
   accountCode?: string | null;
   accountType?: string | null;
+  /** The days a bank statement covers. */
+  periodStart?: string | null;
+  periodEnd?: string | null;
 };
 
 type ApiBody = { items?: unknown[] };
@@ -82,6 +86,7 @@ function endpointFor(
     const query = new URLSearchParams({ module: moduleCode, kind });
     if (search.trim()) query.set("search", search.trim());
     if (parentId?.trim()) query.set("parentId", parentId.trim());
+    if (id) query.set("id", id);
     return `/api/enterprise/${organizationId}/treasury-lookups?${query.toString()}`;
   }
   if (moduleCode && OPERATIONAL_KINDS.has(kind)) {
@@ -132,9 +137,11 @@ function mapOptions(kind: ReferenceKind, items: unknown[], locale?: string | nul
   if (kind === "member") return (items as Array<{ id: string; label: string; email?: string; positionTitle?: string | null }>).map((item) => ({ id: item.id, label: `${item.label}${item.positionTitle ? ` · ${item.positionTitle}` : ""}` }));
   if (kind === "site") return (items as Array<{ id: string; code: string; name: string }>).map((item) => ({ id: item.id, label: `${item.code} · ${item.name}` }));
   if (kind === "currency") return (items as Array<{ id: string; code: string; name: string }>).map((item) => ({ id: item.code, label: `${item.code} · ${item.name}`, currency: item.code }));
-  if (kind === "bank-statement") return (items as Array<{ id: string; reference: string; currencyCode: string; financialAccountId: string; statementDate: string }>).map((item) => ({ id: item.id, label: `${item.reference} · ${item.currencyCode} · ${new Date(item.statementDate).toLocaleDateString(en ? "en" : "fr")}`, currency: item.currencyCode, financialAccountId: item.financialAccountId }));
-  if (kind === "reconciliation-payment") return (items as Array<{ id: string; number: string; paymentType: string; direction: string; currencyCode: string; amount: string | number; externalReference?: string | null }>).map((item) => ({ id: item.id, label: `${item.number} · ${item.paymentType} · ${item.currencyCode} ${item.amount}${item.externalReference ? ` · ${item.externalReference}` : ""}`, currency: item.currencyCode, amount: item.amount }));
-  if (kind === "treasury-transaction") return (items as Array<{ id: string; reference?: string | null; transactionType: string; direction: string; currencyCode: string; amount: string | number; transactionDate: string }>).map((item) => ({ id: item.id, label: `${item.reference || item.id} · ${item.transactionType} · ${item.currencyCode} ${item.amount} · ${new Date(item.transactionDate).toLocaleDateString(en ? "en" : "fr")}`, currency: item.currencyCode, amount: item.amount }));
+  if (kind === "bank-statement") return (items as Array<{ id: string; reference: string; currencyCode: string; financialAccountId: string; statementDate: string; periodStart?: string; periodEnd?: string }>).map((item) => ({ id: item.id, label: `${item.reference} · ${item.currencyCode} · ${new Date(item.statementDate).toLocaleDateString(en ? "en" : "fr")}`, currency: item.currencyCode, financialAccountId: item.financialAccountId, periodStart: item.periodStart, periodEnd: item.periodEnd }));
+  // The day, the amount with its sign, then the words: what a person compares with a line of the bank.
+  const movement = (item: { direction: string; currencyCode: string; amount: string | number }) => `${item.direction === "OUTBOUND" ? "−" : "+"} ${financeMoney(item.amount, item.currencyCode, en ? "en" : "fr")}`;
+  if (kind === "reconciliation-payment") return (items as Array<{ id: string; number: string; paymentType: string; direction: string; currencyCode: string; amount: string | number; externalReference?: string | null }>).map((item) => ({ id: item.id, label: [item.number, movement(item), financeEnumLabel(item.paymentType, en ? "en" : "fr"), item.externalReference].filter(Boolean).join(" · "), currency: item.currencyCode, amount: item.amount }));
+  if (kind === "treasury-transaction") return (items as Array<{ id: string; reference?: string | null; transactionType: string; direction: string; currencyCode: string; amount: string | number; transactionDate: string }>).map((item) => ({ id: item.id, label: [new Date(item.transactionDate).toLocaleDateString(en ? "en" : "fr"), movement(item), item.reference, treasuryMovementLabel(item.transactionType, en ? "en" : "fr")].filter(Boolean).join(" · "), currency: item.currencyCode, amount: item.amount }));
   if (kind === "journal-entry") return (items as Array<{ id: string; number: string; reference?: string | null; description: string; accountingDate: string; functionalCurrencyCode: string; totalDebit: string | number }>).map((item) => ({ id: item.id, label: `${item.number}${item.reference ? ` · ${item.reference}` : ""} · ${item.description} · ${item.functionalCurrencyCode} ${item.totalDebit}`, currency: item.functionalCurrencyCode, amount: item.totalDebit }));
   return [];
 }

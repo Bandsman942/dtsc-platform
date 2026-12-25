@@ -191,7 +191,7 @@ test.describe.serial("Hotfix #662 orphan cash approval recovery", () => {
     await signIn(page, adminEmail, adminPassword, `/enterprise-modules/FINANCE_CASH?cashSessionId=${orphanSession.id}`);
 
     await page.goto(`/enterprise-modules/FINANCE_CASH?cashSessionId=${orphanSession.id}`);
-    await expect(page.getByText(orphanSession.number, { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText(orphanSession.number)).toBeVisible();
 
     for (const width of [320, 360, 375, 390, 414, 768, 1024]) {
       await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
@@ -251,7 +251,7 @@ test.describe.serial("Hotfix #662 orphan cash approval recovery", () => {
     // continue to reject an approval without recent identity verification.
     await page.getByLabel("Mot de passe DTSC actuel").fill(approverPassword);
     await page.getByRole("button", { name: "Enregistrer la décision" }).click();
-    await expect(page.getByRole("status")).toContainText("décision");
+    await expect(page.getByRole("status")).toContainText("La clôture de caisse est approuvée.");
 
     const closed = await prisma.enterpriseCashSession.findUniqueOrThrow({ where: { id: orphanSession.id } });
     expect(closed.status).toBe("CLOSED");

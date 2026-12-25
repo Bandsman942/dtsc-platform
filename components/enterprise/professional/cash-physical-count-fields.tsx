@@ -55,11 +55,11 @@ export function CashPhysicalCountFields({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       <div className="min-w-0">
-        <p className="mb-3 text-xs font-black uppercase tracking-[0.08em] text-dtsc-muted">{t("physicalCount")}</p>
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <h3 className="mb-3 text-heading text-dtsc-ink">{t("physicalCount")}</h3>
+        <div className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
           {denominations.map((denomination) => (
-            <label key={denomination} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-2">
-              <span className="min-w-0 break-words text-sm font-black text-dtsc-ink">{denomination.toLocaleString(locale === "en" ? "en-US" : "fr-FR")} {currencyCode}</span>
+            <label key={denomination} className="grid min-w-0 gap-1">
+              <span className="min-w-0 break-words text-body tabular-nums text-dtsc-ink">{denomination.toLocaleString(locale === "en" ? "en-US" : "fr-FR")} {currencyCode} ×</span>
               <Input
                 name={`denomination_${denomination}`}
                 aria-label={`${t("quantity")} ${denomination} ${currencyCode}`}
@@ -67,6 +67,7 @@ export function CashPhysicalCountFields({
                 min="0"
                 step="1"
                 inputMode="numeric"
+                placeholder="0"
                 value={quantities[String(denomination)] || ""}
                 onChange={(event) => setQuantities((current) => ({ ...current, [String(denomination)]: Math.max(0, Number(event.target.value || 0)) }))}
                 disabled={disabled}
@@ -74,8 +75,8 @@ export function CashPhysicalCountFields({
             </label>
           ))}
         </div>
-        <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-          <Field label={`${t("notesCoinsOf")} — ${t("amount")}`}>
+        <div className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-3">
+          <Field label={t("otherDenomination")}>
             <Input name="customDenomination" type="number" min="0.000001" step="0.000001" value={customDenomination} onChange={(event) => setCustomDenomination(event.target.value)} disabled={disabled} />
           </Field>
           <Field label={t("quantity")}>
@@ -85,11 +86,9 @@ export function CashPhysicalCountFields({
       </div>
 
       <input type="hidden" name="countedClosingAmount" value={countedTotal.toFixed(6).replace(/0+$/, "").replace(/\.$/, "") || "0"} />
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
-        <div className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3"><p className="text-xs font-black uppercase text-dtsc-muted">{t("theoretical")}</p><p className="mt-1 break-words font-black text-dtsc-ink">{financeMoney(expectedAmount, currencyCode, locale)}</p></div>
-        <div className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3"><p className="text-xs font-black uppercase text-dtsc-muted">{t("counted")}</p><p className="mt-1 break-words font-black text-dtsc-ink">{financeMoney(countedTotal, currencyCode, locale)}</p></div>
-        <div className={`min-w-0 rounded-xl border p-3 ${reasonRequired ? "border-amber-500/30 bg-amber-500/10" : "border-emerald-500/30 bg-emerald-500/10"}`}><p className="text-xs font-black uppercase text-dtsc-muted">{t("difference")}</p><p className="mt-1 break-words font-black text-dtsc-ink">{financeMoney(difference, currencyCode, locale)}</p></div>
-      </div>
+      <dl aria-live="polite" data-cash-count-total className={`grid min-w-0 gap-1 rounded-control px-3 py-2 ${reasonRequired ? "bg-dtsc-warning-soft text-dtsc-warning" : "bg-dtsc-success-soft text-dtsc-success"}`}>
+        {([["theoretical", expectedAmount], ["counted", countedTotal], ["difference", difference]] as const).map(([label, value]) => <div key={label} className={`flex min-w-0 flex-wrap justify-between gap-x-4 text-body${label === "difference" ? " font-semibold" : ""}`}><dt>{t(label)}</dt><dd className="tabular-nums [overflow-wrap:anywhere]">{financeMoney(value, currencyCode, locale)}</dd></div>)}
+      </dl>
 
       <Field label={t("varianceExplanation")}>
         <textarea

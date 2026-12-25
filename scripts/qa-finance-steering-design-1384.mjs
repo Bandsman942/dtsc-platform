@@ -126,10 +126,16 @@ const asked = [];
 const counted = new Proxy({}, { get: (_target, table) => ({ count: async ({ where }) => { asked.push([table, JSON.stringify(where)]); return 3; }, findMany: async () => [{ id: "account" }] }) });
 let cacheReads = 0;
 const closed = new Set();
-const overview = load("lib/enterprise/finance/overview-summary-service.ts", {
+const readers = {
   "@/lib/prisma": { prisma: counted },
   "@/lib/enterprise/approval-targets": load("lib/enterprise/approval-targets.ts"),
+  "@/lib/enterprise/accounting/errors": { EnterpriseAccountingError },
   "@/lib/enterprise/retail/site-access": { retailFinanceReadSiteScope: async (_org, userId, capability) => userId === "owner" ? null : [`shop:${capability}`] },
+};
+const overview = load("lib/enterprise/finance/overview-summary-service.ts", {
+  ...readers,
+  // #1389: the figure has the rule of the list it opens. The real rule is read here.
+  "@/lib/enterprise/accounting/reconciliation-access": load("lib/enterprise/accounting/reconciliation-access.ts", { ...readers, "@/lib/enterprise/accounting/finance-list-context": load("lib/enterprise/accounting/finance-list-context.ts", readers) }),
   "@/lib/enterprise/module-access": { resolveEnterpriseModuleReadiness: async ({ moduleCodes }) => moduleCodes.map((moduleCode) => ({ moduleCode, canRead: !closed.has(moduleCode), canManage: moduleCode === "FINANCE_PAYABLES" })) },
   "@/lib/scalability/tenant-read-cache": { invalidateTenantReadCache: async () => true, withTenantReadCache: async ({ load: compute, validate }) => { cacheReads += 1; const value = await compute(); assert.ok(validate(value)); return { value, source: "MISS" }; } },
 });
@@ -151,7 +157,7 @@ const scoped = await overview.readScopedFinanceOverviewSummary("org", "seller", 
 assert.equal(cacheReads, 1, "the figures of one person are never put in the shared cache");
 assert.deepEqual([scoped.openPayables, scoped.latePayables, scoped.invoiceBreakdown.suppliers], [null, null, null], "no figure for a list that is refused");
 assert.equal(where("enterprisePayable").length + where("enterpriseSupplierInvoice").length, 0);
-for (const [table, part] of [["enterpriseReceivable", "shop:VIEW_SALES"], ["enterpriseSalesInvoice", "shop:VIEW_SALES"], ["enterprisePayment", "shop:COLLECT_PAYMENT"], ["enterpriseCashSession", "shop:CLOSE_CASH"], ["enterpriseReconciliationSession", '"financialAccountId":{"in":["account"]}'], ["enterpriseApproval", "seller"]])
+for (const [table, part] of [["enterpriseReceivable", "shop:VIEW_SALES"], ["enterpriseSalesInvoice", "shop:VIEW_SALES"], ["enterprisePayment", "shop:COLLECT_PAYMENT"], ["enterpriseCashSession", "shop:CLOSE_CASH"], ["enterpriseReconciliationSession", '"financialAccount":{"siteId":{"in":["shop:CLOSE_CASH"]}}'], ["enterpriseApproval", "seller"]])
   assert.ok(where(table).length > 0 && where(table, part).length === where(table).length, `${table}: limited like its list`);
 assert.ok(where("enterprisePayment", '"financialAccountId":{"in":["account"]}').length === 1);
 closed.add("FINANCE_RECEIVABLES");

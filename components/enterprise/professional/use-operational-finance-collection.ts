@@ -9,6 +9,8 @@ import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
 type Pagination = { page: number; pageSize: number; total: number; pageCount: number };
 const EMPTY_PAGINATION: Pagination = { page: 1, pageSize: 25, total: 0, pageCount: 1 };
 const EMPTY_TOTALS: MonetaryScopes = { filteredTotals: [], generalTotals: [], pageTotals: [] };
+const NO_ITEMS: never[] = [];
+const NO_TOTALS: Record<string, number> = {};
 /** A name is typed in one go: the server is asked once, not at each letter. */
 const SEARCH_DELAY_MS = 300;
 
@@ -38,6 +40,8 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
   const [amountTotals, setAmountTotals] = useState<MonetaryScopes>(EMPTY_TOTALS);
   const [statusTotals, setStatusTotals] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  /** The list these lines came from: another one never shows them, not even for one frame. */
+  const [source, setSource] = useState(endpoint);
   const [error, setError] = useState("");
   const [refreshed, setRefreshed] = useState(0);
   const wanted = search?.trim() || "";
@@ -83,6 +87,7 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
           pageTotals: Array.isArray(body.pageTotals) ? body.pageTotals : [],
         });
         setItems(Array.isArray(body.items) ? body.items : []);
+        setSource(endpoint);
         setPagination(body.pagination || EMPTY_PAGINATION);
         setMetrics(body.metrics || {});
         setStatusTotals(body.statusTotals || {});
@@ -91,6 +96,7 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
         if (controller.signal.aborted || (requestError instanceof DOMException && requestError.name === "AbortError")) return;
         setAmountTotals(EMPTY_TOTALS);
         setItems([]);
+        setSource(endpoint);
         setPagination(EMPTY_PAGINATION);
         setMetrics({});
         setStatusTotals({});
@@ -100,6 +106,7 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
     return () => controller.abort();
   }, [endpoint, page, refreshKey, refreshed, term, status, filterQuery]);
 
+  if (source !== endpoint) return { items: NO_ITEMS as T[], pagination: EMPTY_PAGINATION, metrics: NO_TOTALS as Record<string, unknown>, statusTotals: NO_TOTALS, ...EMPTY_TOTALS, loading: true, error: "" };
   return { items, pagination, metrics, statusTotals, ...amountTotals, loading, error };
 }
 

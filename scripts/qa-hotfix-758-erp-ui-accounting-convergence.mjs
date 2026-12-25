@@ -13,12 +13,13 @@ const requireTokens = (file, tokens) => {
 };
 
 // 1. Funding mobile layout: text must keep the full row on small screens and CTA stacks below.
-const fundingPanel = requireTokens("components/enterprise/professional/enterprise-finance-funding-panel.tsx", [
-  'grid-cols-[minmax(0,1fr)]',
-  'sm:grid-cols-[minmax(0,1fr)_auto]',
-  'break-words text-sm leading-6',
-  'w-full whitespace-normal text-center sm:w-auto',
+// #1389: the button stands in the header, which gives it its own place at every width, and the notice is a paragraph of its own.
+const fundingPanel = requireTokens("components/enterprise/professional/enterprise-finance-funding-panel.tsx", ['title={t("fundingDetails")} description={t("fundingNonRevenueNotice")}']);
+requireTokens("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", [
+  '<p className="text-meta text-dtsc-muted">{tab === "history" ? t("historyDescription") : tab === "funding" ? t("fundingNonRevenueNotice")',
+  "<ModuleHeader compact", 'label: t("newFundingShort")', "max-[374px]:sr-only",
 ]);
+requireTokens("components/enterprise/professional/finance-register.tsx", ["grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6"]);
 check(!fundingPanel.includes('flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl'), "Funding notice must not regress to the narrow flex layout.");
 
 // 2. Generic presentation must never fabricate a category for an absent enum.

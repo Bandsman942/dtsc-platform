@@ -137,7 +137,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     ],
   },
   FINANCE_TREASURY: {
-    updatedAt: "2026-11-25",
+    updatedAt: "2026-12-25",
     locales: { en: {
       title: "Treasury, funding and transfers",
       purpose: "Manage financial accounts, receive external funding and transfer existing funds between controlled accounts.",
@@ -155,13 +155,14 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Deux comptes financiers actifs et distincts pour un transfert.",
     ],
     steps: [
-      "Touchez Nouveau compte financier et choisissez le type, la devise, le compte comptable et le responsable.",
+      "Touchez Nouveau compte et choisissez le type, la devise, le compte comptable et le responsable.",
       "Saisissez la référence bancaire ou externe ; l’interface ne réaffiche ensuite qu’une version masquée.",
       "Dans Financements, choisissez Apport en capital, Avance d’associé ou Emprunt reçu, puis le compte destinataire et le validateur.",
       "Pour une avance d’associé, choisissez le compte de passif qui porte la dette ; pour une Caisse, choisissez la session ouverte qui reçoit physiquement les fonds.",
       "Après approbation, faites confirmer le financement par une troisième personne autorisée et contrôlez le mouvement de trésorerie et l’écriture liée.",
-      "Pour déplacer des fonds déjà présents dans l’entreprise, utilisez Nouveau transfert et choisissez les comptes source et cible.",
-      "Saisissez le montant source, le montant cible et le taux réellement utilisé si les devises diffèrent.",
+      "Pour déplacer des fonds déjà présents dans l’entreprise, ouvrez Transferts, touchez Transférer et choisissez les comptes source et cible.",
+      "Saisissez le montant source. Si les devises diffèrent, l’aperçu montre le taux du jour et le montant reçu.",
+      "Dans Historique, filtrez par compte, par type ou par date, puis ouvrez la pièce d’origine d’un mouvement.",
       "Soumettez le transfert à une personne différente lorsque l’approbation indépendante est requise.",
     ],
     workflow: [
@@ -184,7 +185,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     ],
   },
   FINANCE_CASH: {
-    updatedAt: "2026-11-25",
+    updatedAt: "2026-12-25",
     locales: { en: {
       title: "Cash sessions and variance review",
       purpose: "Manage each cashier's custody, count cash and obtain an independent closing and evidence review.",
@@ -192,7 +193,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       steps: ["Open a session and select its account and opening amount. Opening funds already reserved by other cashiers are unavailable.", "Record receipts and disbursements through their original financial workflows. A physical handover requires the receiving cashier's acceptance and does not create an account transfer.", "At closing, review this session's opening funds and net movements, then enter the actual denomination counts and explain any difference.", "Submit to the designated independent approver. Approval alone does not post unexplained income.", "For a counting error or a justified real variance, an independent reviewer checks the evidence and confirms the corresponding review decision.", "For omitted funding, a transfer or payment, first confirm and post the correction through its original workflow. Select Link a confirmed omitted operation in the variance review, verify the exact account, currency, direction, amount and session dates, and provide the original count, evidence, reason and attestation.", "This evidence link preserves the closing snapshot and creates no extra movement or journal. A different independent reviewer may remove it before an account reconciliation is prepared; the variance then requires review again."],
       workflow: ["Open session, count, submit, independent approval, then financial qualification when needed.", "The original count and closing remain historical evidence. A linked operation and any later unlink retain their audits."],
       controls: ["Cashiers cannot reuse opening funds or approve their own closing.", "A matching amount alone is insufficient; the source must be confirmed after the count and have its own canonical posted journal.", "An operation already counted or used elsewhere cannot explain the same difference again. Historical, ambiguous and partial source evidence requires separate review."],
-      troubleshooting: ["Opening refused: check existing sessions and available unreserved funds.", "No eligible source: check the original workflow, confirmation and posting, dates, account, currency, exact amount and reviewer independence.", "Missing action: check the designated approver and independent financial permissions. Never choose a real variance simply to clear an identified source."],
+      troubleshooting: ["Opening refused: check existing sessions and available unreserved funds.", "No eligible source: check the original workflow, confirmation and posting, dates, account, currency, exact amount and reviewer independence.", "Refused closing: open the session, read the reason and choose Count the till again. The store closing that holds it must be decided first.", "Missing action: check the designated approver and independent financial permissions. Never choose a real variance simply to clear an identified source."],
     } },
     title: "Caisse",
     purpose: "Ouvrir une session de caisse, enregistrer les opérations, effectuer le comptage physique et obtenir une clôture validée indépendamment.",
@@ -201,12 +202,13 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Validateur distinct disponible pour la clôture lorsque la politique l’exige.",
     ],
     steps: [
-      "Touchez Ouvrir une session de caisse, choisissez la caisse et saisissez le solde d’ouverture.",
+      "Touchez Ouvrir une caisse, choisissez la caisse et saisissez le solde d’ouverture.",
       "Enregistrez les encaissements et décaissements autorisés avec leur source et leur justificatif.",
-      "À la fin du service, ouvrez l’Assistant de clôture de caisse.",
+      "À la fin du service, ouvrez votre session et touchez Clôturer la caisse.",
       "Vérifiez les opérations, saisissez les dénominations ou le total physique et comparez-le au théorique.",
       "Expliquez tout écart, puis soumettez la clôture.",
-      "Le validateur indépendant approuve ou retourne la clôture avec un motif.",
+      "Le validateur indépendant approuve ou refuse la clôture avec un motif.",
+      "Une clôture refusée est dans À recompter : lisez le motif, touchez Recompter la caisse et soumettez de nouveau. Le premier comptage reste dans l’historique.",
       "Un écart approuvé reste à qualifier ; ne comptabilisez jamais comme produit une entrée de fonds identifiée. Orientez un apport vers Financement, un transfert vers Trésorerie, un paiement oublié vers son circuit financier d’origine.",
       "Après confirmation et comptabilisation de la correction dans son circuit d’origine, un réviseur indépendant peut choisir Lier une opération oubliée confirmée, vérifier compte, devise, sens, montant exact et dates, puis attester le comptage et le justificatif. Aucun mouvement ni écriture supplémentaire n’est créé.",
       "Un autre réviseur indépendant peut retirer une liaison avant préparation d’un rapprochement du compte ; la qualification est rouverte et les deux décisions restent auditées. Les preuves historiques, ambiguës ou partielles restent à examiner séparément.",
@@ -223,11 +225,12 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     troubleshooting: [
       "Ouverture refusée : une session active existe peut-être déjà pour cette caisse.",
       "Clôture bloquée : complétez le comptage et la justification de l’écart.",
+      "Recomptage refusé : la clôture du magasin qui contient cette caisse doit d’abord être décidée.",
       "Bouton de validation absent : connectez-vous avec le validateur autorisé, différent du caissier.",
     ],
   },
   FINANCE_BANK: {
-    updatedAt: "2026-11-25",
+    updatedAt: "2026-12-25",
     locales: { en: {
       title: "Bank and operator statements",
       purpose: "Preview and privately import CSV or Excel statements, inspect their lines and prepare reconciliation.",
@@ -244,12 +247,12 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Fichier CSV de 5 Mo ou XLSX de 2 Mo maximum, 10 000 lignes maximum ; utilisez le modèle du compte.",
     ],
     steps: [
-      "Touchez Importer un relevé bancaire et sélectionnez le compte concerné.",
+      "Touchez Importer un relevé et sélectionnez le compte concerné.",
       "Téléchargez le modèle CSV ou Excel ; pour un compte Mobile Money utilisez les références et les soldes du portefeuille opérateur, jamais les espèces physiques.",
       "Examinez la prévisualisation, la période, la devise, les soldes et les premières lignes.",
       "Corrigez le fichier si une colonne obligatoire ou une valeur est invalide.",
       "Confirmez l’import puis ouvrez le relevé pour consulter ses lignes et leur statut de rapprochement.",
-      "Passez dans Rapprochement pour associer les lignes aux paiements ou mouvements compatibles.",
+      "Touchez Rapprocher ce relevé : le compte et la période sont déjà remplis.",
     ],
     workflow: [
       "Fichier sélectionné → Prévisualisé → Confirmé/Importé → Partiellement ou totalement rapproché.",
@@ -262,12 +265,13 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     ],
     troubleshooting: [
       "Fichier refusé : utilisez le format CSV réellement supporté ou le modèle XLSX du compte, et respectez les limites de taille et de lignes.",
-      "Colonnes non reconnues : adaptez les en-têtes au format présenté dans la prévisualisation.",
+      "Colonnes non reconnues : utilisez les en-têtes du modèle CSV ou Excel.",
+      "Date illisible : écrivez les dates 31/12/2026 ou 2026-12-31.",
       "Réimportation bloquée : ouvrez le relevé déjà importé au lieu de créer un doublon.",
     ],
   },
   FINANCE_RECONCILIATION: {
-    updatedAt: "2026-11-25",
+    updatedAt: "2026-12-25",
     locales: { en: {
       title: "Cash, bank and operator reconciliation",
       purpose: "Compare dated account evidence with confirmed operations and submit an explainable reconciliation for independent approval.",
@@ -275,7 +279,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       steps: ["Create a reconciliation for the account and exact period.", "For cash, enter denomination counts or download and reimport the account's physical-count workbook. Verify the computed total and count-report reference.", "For a bank or operator statement, inspect suggestions by amount, date, reference, account and currency. Accept only unambiguous evidence.", "Allocate amounts without exceeding either the statement line or the source transaction; partial and grouped matches remain reserved until approval.", "Review remaining lines and unresolved differences, then submit to the designated independent approver.", "If a physical snapshot becomes stale, cancel it with a reason and prepare a new count. Approval certifies the evidence without creating another cash movement."],
       workflow: ["Prepared, in progress, submitted, independently approved and completed.", "Completed evidence is immutable. Cancelling a draft releases its reservations and preserves the reason."],
       controls: ["A line or amount cannot be consumed twice; ambiguous suggestions are never automatically approved.", "Keep currencies and inclusive account periods separate.", "Each match retains its author, criteria, amount and audit. An unreconciled account is distinct from a certified zero balance."],
-      troubleshooting: ["No suggestion: check dates, currency, account, reference, exact amount and confirmation status.", "Allocation refused: inspect reservations and the remaining line and transaction amounts.", "Submission refused: resolve all differences, qualify cash sessions and refresh any stale count evidence."],
+      troubleshooting: ["No suggestion: check dates, currency, account, reference, exact amount and confirmation status.", "Allocation refused: inspect reservations and the remaining line and transaction amounts.", "Missing reconciliation: you see those of your shops' accounts, those you prepared and those awaiting your decision.", "Submission refused: match every line, resolve all differences, qualify cash sessions and refresh any stale count evidence."],
     } },
     title: "Rapprochement bancaire",
     purpose: "Comparer les lignes de relevé aux paiements et mouvements financiers, enregistrer des correspondances explicables et clôturer une session contrôlée.",
@@ -284,12 +288,12 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Validateur autorisé pour la soumission et la clôture selon la politique de l’entreprise.",
     ],
     steps: [
-      "Touchez Créer un rapprochement et choisissez le compte. Pour une caisse : saisissez les coupures ou téléchargez puis réimportez le modèle Excel de comptage du compte, vérifiez le total et renseignez la référence du procès-verbal.",
+      "Touchez Nouveau et choisissez le compte. Pour une caisse : saisissez les coupures ou téléchargez puis réimportez le modèle Excel de comptage du compte, vérifiez le total et renseignez la référence du procès-verbal.",
       "Ouvrez une ligne bancaire et examinez les suggestions ainsi que leurs critères : montant, date, référence, tiers, compte et devise.",
-      "Acceptez uniquement une suggestion non ambiguë ou choisissez Nouvelle correspondance pour un rapprochement manuel.",
+      "Confirmez les correspondances exactes proposées, puis touchez Rapprocher sur chaque ligne restante.",
       "Saisissez le montant rapproché sans dépasser la ligne ni l’opération sélectionnée.",
       "Traitez les lignes restantes et vérifiez la différence ainsi que les éléments non résolus.",
-      "Soumettez puis faites valider la session avant sa clôture.",
+      "Quand toutes les lignes ont leur opération, touchez Envoyer à la validation et choisissez la personne. Un refus vous revient avec son motif.",
     ],
     workflow: [
       "Préparé → En cours → Soumis → Validé → Clôturé.",
@@ -303,6 +307,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
     troubleshooting: [
       "Aucune suggestion : vérifiez la devise, le compte, la période, le montant et le statut confirmé des opérations.",
       "Correspondance refusée : réduisez le montant ou sélectionnez une opération non déjà consommée.",
+      "Rapprochement absent : vous voyez ceux des comptes de vos boutiques, ceux que vous avez préparés et ceux qui attendent votre décision.",
       "Clôture impossible : résolvez ou justifiez les écarts et terminez les validations requises.",
     ],
   },

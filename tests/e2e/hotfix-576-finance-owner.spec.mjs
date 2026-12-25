@@ -553,6 +553,38 @@ test.describe.serial("Hotfix #576 — OWNER_E2E Finance receivables, payables an
       const freed = await send("patch", "supplier-invoices", { ...withoutExpense, invoiceId: created.supplier, revision: corrected2.revision });
       expect(freed.status, JSON.stringify(freed.body)).toBe(200);
       expect(await prisma.enterpriseExpense.findUnique({ where: { id: expenseId }, select: { supplierInvoiceId: true, accountingTreatment: true } })).toEqual({ supplierInvoiceId: null, accountingTreatment: "UNCLASSIFIED" });
+      // #1389: a mistake is cancelled from the record, with its reason, and the expense it held can be used again.
+      const beforeCancel = await prisma.enterpriseSupplierInvoice.findUnique({ where: { id: created.supplier } });
+      const held = await send("patch", "supplier-invoices", { ...supplier, invoiceId: created.supplier, revision: beforeCancel.revision });
+      expect(held.status, JSON.stringify(held.body)).toBe(200);
+      await prisma.enterpriseSupplierInvoice.update({ where: { id: created.supplier }, data: { status: "REJECTED" } });
+      await page.goto(`${baseUrl}/enterprise-modules/FINANCE_PAYABLES?invoice=${encodeURIComponent(created.supplier)}`);
+      const refusedBill = page.getByRole("dialog", { name: bill.body.invoice.number, exact: true });
+      await expect(refusedBill).toBeVisible();
+      const cancelButton = refusedBill.getByRole("button", { name: /^(Annuler la facture|Cancel the invoice)$/ });
+      const recordMenu = refusedBill.getByRole("button", { name: /^(Actions sur cette pièce|Actions on this record)$/ });
+      await expect(cancelButton.or(recordMenu)).toHaveCount(1);
+      if (await cancelButton.count()) await cancelButton.click();
+      else { await recordMenu.click(); await page.getByRole("menuitem", { name: /^(Annuler la facture|Cancel the invoice)$/ }).click(); }
+      const cancellation = page.getByRole("dialog", { name: /^(Annuler la facture|Cancel the invoice)/ });
+      await cancellation.locator('textarea[name="reason"]').fill("Saisie en double");
+      const cancelPromise = page.waitForResponse((response) => response.url().endsWith(`/supplier-invoices/${created.supplier}/transition`) && response.request().method() === "POST");
+      await cancellation.getByRole("button", { name: /^(Annuler la facture|Cancel the invoice)$/ }).click();
+      const cancelled = await cancelPromise;
+      expect(cancelled.ok(), await cancelled.text()).toBeTruthy();
+      expect((await prisma.enterpriseSupplierInvoice.findUnique({ where: { id: created.supplier } })).status).toBe("CANCELLED");
+      expect(await prisma.enterpriseExpense.findUnique({ where: { id: expenseId }, select: { supplierInvoiceId: true, accountingTreatment: true } })).toEqual({ supplierInvoiceId: null, accountingTreatment: "UNCLASSIFIED" });
+      // A customer invoice too, unless another module wrote it.
+      const transitionSales = async () => send("post", `sales-invoices/${created.sales}/transition`, { action: "CANCEL", revision: (await prisma.enterpriseSalesInvoice.findUnique({ where: { id: created.sales } })).revision, reason: "Saisie en double" });
+      const elsewhere = await transitionSales();
+      expect([elsewhere.status, elsewhere.body.error]).toEqual([409, "INVOICE_MANAGED_BY_SOURCE"]);
+      await prisma.pharmacyInvoiceExtension.deleteMany({ where: { organizationId, salesInvoiceId: created.sales } });
+      const own = await transitionSales();
+      expect(own.status, JSON.stringify(own.body)).toBe(200);
+      expect((await prisma.enterpriseSalesInvoice.findUnique({ where: { id: created.sales } })).status).toBe("CANCELLED");
+      const pending = await prisma.enterpriseSupplierInvoice.findUnique({ where: { id: ids.pendingSupplierInvoice } });
+      const notMine = await send("post", `supplier-invoices/${ids.pendingSupplierInvoice}/transition`, { action: "CANCEL", revision: pending.revision, reason: "Pas la mienne" });
+      expect([notMine.status, notMine.body.error]).toEqual([403, "SUPPLIER_INVOICE_CANCEL_ACTOR_FORBIDDEN"]);
       // Somebody else's invoice stays theirs.
       const other = await send("patch", "supplier-invoices", { ...withoutExpense, invoiceId: ids.pendingSupplierInvoice, revision: 1 });
       expect([other.status, other.body.error]).toEqual([403, "INVOICE_EDIT_AUTHOR_ONLY"]);

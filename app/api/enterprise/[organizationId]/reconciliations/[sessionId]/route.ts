@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { reconciliationTreasuryWindow } from "@/lib/enterprise/accounting/reconciliation-dated-balance";
 import { suggestExactReconciliationMatches } from "@/lib/enterprise/accounting/reconciliation-exact-suggestions";
+import { financeDecisionFacts } from "@/lib/enterprise/accounting/finance-list-context";
+import { assertReconciliationVisible, visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 
 type Params = { params: Promise<{ organizationId: string; sessionId: string }> };
@@ -18,7 +20,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
 
   const reconciliation = await prisma.enterpriseReconciliationSession.findFirst({
-    where: { id: sessionId, organizationId },
+    where: { AND: [await visibleReconciliations(organizationId, auth.session.userId), { id: sessionId, organizationId }] },
     include: {
       financialAccount: {
         select: {
@@ -55,6 +57,7 @@ export async function GET(req: Request, { params }: Params) {
     }),
   ]);
   const assigned = pendingApproval?.approverUserId === auth.session.userId;
+  const facts = await financeDecisionFacts(organizationId, ["EnterpriseReconciliationSession"], [reconciliation]);
   const capabilities = auth.access.capabilities;
   const canSuggest = capabilities.canManage && ["DRAFT", "IN_PROGRESS"].includes(reconciliation.status) && Boolean(bankStatement);
   // Avoid false uniqueness from a truncated candidate set. Large periods require a later paginated analysis job.
@@ -94,6 +97,9 @@ export async function GET(req: Request, { params }: Params) {
       exactSuggestions,
       suggestionLimitExceeded,
       differenceAmount: reconciliation.reconciledDifference,
+      currencyCode: reconciliation.financialAccount.currencyCode,
+      pendingApproverName: facts.approverName(reconciliation.id),
+      refusal: facts.refusal(reconciliation.id),
       bankStatement,
       statementLines: linesWithAllocation,
       capabilities: {
@@ -115,6 +121,7 @@ export async function PATCH(req:Request,{params}:Params){
   const parsed=cancelSchema.safeParse(await req.json().catch(()=>null));
   if(!parsed.success)return financeValidationErrorResponse(parsed.error);
   try{
+    await assertReconciliationVisible(organizationId,auth.session.userId,sessionId);
     const session=await cancelReconciliationReservation(organizationId,sessionId,auth.session.userId,parsed.data);
     await writeAuditLog({userId:auth.session.userId,action:"ENTERPRISE_RECONCILIATION_CANCEL_RESERVATION",entity:"EnterpriseReconciliationSession",entityId:sessionId,request:req,metadata:{organizationId,matchId:parsed.data.matchId||null}});
     await writeApiLog({request:req,statusCode:200,userId:auth.session.userId,startedAt,metadata:{organizationId,domain:"reconciliation-cancellation"}});

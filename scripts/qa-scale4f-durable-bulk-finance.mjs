@@ -119,9 +119,14 @@ requireTokens("lib/enterprise/accounting/http.ts", [
 ]);
 
 requireTokens("components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-base.tsx", [
-  "parseBankCsv",
+  "parseBankCsv(await file.text(), locale)",
+  'from "@/lib/enterprise/accounting/bank-statement-csv"',
+]);
+// #1389: the reading of the file is a module of its own, executed by qa-finance-treasury-design-1389.
+requireTokens("lib/enterprise/accounting/bank-statement-csv.ts", [
+  "export function parseBankCsv",
   "rowIndex + 2",
-  'tFinance(locale, "lineIncomplete")',
+  'translateEnterpriseFinance(locale, "lineIncomplete")',
 ]);
 
 requireTokens("app/api/enterprise/[organizationId]/bank-statement-imports/[jobId]/route.ts", [

@@ -1,32 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { CheckCircle2, FileSpreadsheet, Plus, Scale, Send, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileSpreadsheet, FileUp, Plus, Scale, Send, Trash2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { FinanceReferenceSelect } from "@/components/enterprise/core-v2/finance-reference-select";
-import { FinanceCriticalStepUpFields, performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
-import { FinanceDateFilter, FinanceExportControls, type FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
-import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
-import {
-  FinanceDetailGrid,
-  FinanceDetailValue,
-  FinancePaginationControls,
-  FinanceRecordList,
-  financeMutation,
-  type FinanceRecord,
-} from "@/components/enterprise/professional/finance-professional-workspace-shared";
-import { fetchOperationalFinanceRecord, useOperationalFinanceCollection } from "@/components/enterprise/professional/use-operational-finance-collection";
-import { ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading, ProfessionalSearch, ProfessionalTabs } from "@/components/enterprise/professional/professional-erp-ui";
+import { FinanceReferenceSelect, type FinanceReferenceOption } from "@/components/enterprise/core-v2/finance-reference-select";
+import { performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
+import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import { financeDate, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
-import { Button } from "@/components/ui/button";
+import { financeMutation, type FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
+import { FinanceDecisionDialog, FinanceFormDialog, FinanceRecordDialog, FinanceRefusalNote, FinanceRegister, useFinanceLink, useFinanceRegister, type FinanceDecision } from "@/components/enterprise/professional/finance-register";
+import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
+import { ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading } from "@/components/enterprise/professional/professional-erp-ui";
 import { ReconciliationPhysicalCount } from "@/components/enterprise/professional/reconciliation-physical-count";
-import { physicalCountTotal } from "@/lib/enterprise/accounting/physical-count";
-import { Dialog } from "@/components/ui/dialog";
+import { RecordFacts, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { useOperationalFinanceCollection } from "@/components/enterprise/professional/use-operational-finance-collection";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { ModuleContent, ModuleHeader, ModuleSection, ModuleToolbar, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import type { BusinessContextAction } from "@/components/workspace/context-actions";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { parseBankCsv, type ParsedBankLine } from "@/lib/enterprise/accounting/bank-statement-csv";
+import { physicalCountTotal } from "@/lib/enterprise/accounting/physical-count";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
 import { downloadProfessionalCsv, type ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
@@ -43,28 +40,7 @@ type Props = {
   canManage: boolean;
 };
 
-type RecordCapabilities = {
-  canClose?: boolean;
-  canValidate?: boolean;
-  canMatch?: boolean;
-  canCancel?: boolean;
-  canSubmit?: boolean;
-  canApprove?: boolean;
-  canReject?: boolean;
-};
-
-type CashSession = FinanceRecord & {
-  financialAccountId: string;
-  openingAmount: string | number;
-  theoreticalClosingAmount?: string | number | null;
-  countedClosingAmount?: string | number | null;
-  discrepancyAmount?: string | number | null;
-  openedAt: string;
-  closedAt?: string | null;
-  revision: number;
-  capabilities?: RecordCapabilities;
-  financialAccount?: { id: string; code: string; name: string; currencyCode: string } | null;
-};
+type AccountLabel = { id: string; code: string; name: string; currencyCode: string } | null;
 
 type BankStatementLine = {
   id?: string;
@@ -91,607 +67,529 @@ type BankStatement = FinanceRecord & {
   openingBalance: string | number;
   closingBalance: string | number;
   lines?: BankStatementLine[];
-  financialAccount?: { id: string; code: string; name: string; currencyCode: string } | null;
+  financialAccount?: AccountLabel;
+  reconciliation?: { id: string; number: string; status: string } | null;
+  capabilities?: { canReconcile?: boolean };
 };
 
 type Reconciliation = FinanceRecord & {
-  number?: string;
+  number: string;
   financialAccountId: string;
   bankStatementId?: string | null;
-  physicalEvidenceJson?: { physicalCount: string; evidenceReference: string; countedAt: string; counts?: Array<{denomination:string;quantity:number}>; currencyCode?:string } | null;
+  physicalEvidenceJson?: { physicalCount: string; evidenceReference: string; countedAt: string; counts?: Array<{ denomination: string; quantity: number }>; currencyCode?: string } | null;
   periodStart: string;
   periodEnd: string;
+  bookBalance?: string | number | null;
+  statementBalance?: string | number | null;
   differenceAmount?: string | number | null;
-  matchedAmount?: string | number | null;
   revision: number;
-  capabilities?: RecordCapabilities;
+  pendingApproverName?: string | null;
+  refusal?: { reason: string } | null;
+  capabilities?: { canMatch?: boolean; canSubmit?: boolean; canApprove?: boolean; canReject?: boolean; canCancel?: boolean };
   statementLines?: BankStatementLine[];
-  matches?: Array<{ id: string; matchedAmount: string | number; status: string }>;
+  matches?: Array<{ id: string; bankStatementLineId?: string | null; matchedAmount: string | number; status: string }>;
   exactSuggestions?: Array<{ bankStatementLineId: string; treasuryTransactionId: string; matchedAmount: string; reference: string; transactionDate: string; currencyCode: string }>;
   suggestionLimitExceeded?: boolean;
-  financialAccount?: { id: string; code: string; name: string; currencyCode: string } | null;
+  financialAccount?: AccountLabel;
   bankStatement?: { id: string; reference: string; currencyCode: string; closingBalance: string | number } | null;
 };
 
-type ParsedBankLine = {
-  transactionDate: string;
-  valueDate?: string;
-  description: string;
-  reference?: string;
-  counterparty?: string;
-  debit: string;
-  credit: string;
-  runningBalance?: string;
-};
-
-type ReconciliationAction = { record: Reconciliation; action: "SUBMIT" | "APPROVE" | "REJECT" };
-
-type ViewTab = { id: string; label: string; status?: string };
-
-const DENOMINATION_ROWS = 8;
+const LINES_PER_PAGE = 20;
 const tFinance = (locale: FinanceLocale, key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
-const tx = (locale: FinanceLocale, fr: string, en: string) => locale === "en" ? en : fr;
+const accountName = (account?: AccountLabel) => account ? `${account.code} · ${account.name}` : "—";
+/** Money in is positive, money out is negative, as on the paper of the bank. */
+const lineAmount = (line: { debit: string | number; credit: string | number }, currency: string, locale: FinanceLocale) =>
+  Number(line.credit) > 0 ? `+ ${financeMoney(line.credit, currency, locale)}` : `− ${financeMoney(line.debit, currency, locale)}`;
 
-function parseCsvRow(row: string) {
-  const values: string[] = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < row.length; index += 1) {
-    const character = row[index];
-    if (character === '"') {
-      if (quoted && row[index + 1] === '"') { current += '"'; index += 1; }
-      else quoted = !quoted;
-    } else if ((character === "," || character === ";") && !quoted) {
-      values.push(current.trim());
-      current = "";
-    } else current += character;
-  }
-  values.push(current.trim());
-  return values;
+/** A page of lines at a time: a statement can hold ten thousand of them. */
+function useLinePages<T>(lines: T[]) {
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(lines.length / LINES_PER_PAGE));
+  const shown = Math.min(page, pageCount);
+  return { lines: lines.slice((shown - 1) * LINES_PER_PAGE, shown * LINES_PER_PAGE), page: shown, pageCount, setPage };
 }
 
-function safeText(value: string) {
-  const trimmed = value.trim();
-  return /^[=+@]/.test(trimmed) || /^-[^\d.,]/.test(trimmed) ? `'${trimmed}` : trimmed;
-}
-
-function parseBankCsv(content: string, locale: FinanceLocale): ParsedBankLine[] {
-  const rows = content.replace(/^\uFEFF/, "").split(/\r?\n/).filter((row) => row.trim());
-  if (rows.length < 2) throw new Error(tFinance(locale, "cashCsvNoRows"));
-  const headers = parseCsvRow(rows[0]).map((value) => value.toLowerCase().replace(/[\s_-]+/g, ""));
-  const indexFor = (...names: string[]) => headers.findIndex((header) => names.includes(header));
-  const indexes = {
-    transactionDate: indexFor("date", "transactiondate", "datedoperation"),
-    valueDate: indexFor("valuedate", "datedevaleur"),
-    description: indexFor("description", "libelle", "label"),
-    reference: indexFor("reference", "ref"),
-    counterparty: indexFor("counterparty", "contrepartie", "tiers"),
-    debit: indexFor("debit"),
-    credit: indexFor("credit"),
-    runningBalance: indexFor("balance", "solde", "runningbalance"),
-  };
-  if (indexes.transactionDate < 0 || indexes.description < 0 || (indexes.debit < 0 && indexes.credit < 0)) throw new Error(tFinance(locale, "cashCsvRequiredColumns"));
-  return rows.slice(1).map((row, rowIndex) => {
-    const cells = parseCsvRow(row);
-    const transactionDate = cells[indexes.transactionDate] || "";
-    const description = safeText(cells[indexes.description] || "");
-    if (!transactionDate || !description) throw new Error(`${rowIndex + 2}: ${tFinance(locale, "lineIncomplete")}`);
-    return {
-      transactionDate,
-      valueDate: indexes.valueDate >= 0 ? cells[indexes.valueDate] || undefined : undefined,
-      description,
-      reference: indexes.reference >= 0 ? safeText(cells[indexes.reference] || "") || undefined : undefined,
-      counterparty: indexes.counterparty >= 0 ? safeText(cells[indexes.counterparty] || "") || undefined : undefined,
-      debit: indexes.debit >= 0 ? (cells[indexes.debit] || "0").replace(/\s/g, "").replace(",", ".") : "0",
-      credit: indexes.credit >= 0 ? (cells[indexes.credit] || "0").replace(/\s/g, "").replace(",", ".") : "0",
-      runningBalance: indexes.runningBalance >= 0 ? (cells[indexes.runningBalance] || "").replace(/\s/g, "").replace(",", ".") || undefined : undefined,
-    };
-  });
-}
-
-function cashCounts(form: FormData) {
-  const counts: Array<{ denomination: string; quantity: number }> = [];
-  for (let index = 0; index < DENOMINATION_ROWS; index += 1) {
-    const denomination = String(form.get(`denomination_${index}`) || "").trim();
-    const quantity = Number(form.get(`quantity_${index}`) || 0);
-    if (!denomination || !Number.isFinite(quantity) || quantity <= 0) continue;
-    counts.push({ denomination, quantity: Math.trunc(quantity) });
-  }
-  const countedClosingAmount = counts.reduce((sum, item) => sum + Number(item.denomination) * item.quantity, 0).toFixed(6).replace(/\.?0+$/, "");
-  return { counts, countedClosingAmount: countedClosingAmount || "0" };
+function StatementLines({ lines, currency, locale }: { lines: BankStatementLine[]; currency: string; locale: FinanceLocale }) {
+  const pages = useLinePages(lines);
+  const t = (key: EnterpriseFinanceKey) => tFinance(locale, key);
+  return <section className="grid min-w-0 gap-3" aria-label={t("statementLines")} data-bank-statement-lines>
+    <h3 className="text-heading text-dtsc-ink">{t("statementLines")} · {lines.length}</h3>
+    {lines.length ? <BusinessList ariaLabel={t("statementLines")}>{pages.lines.map((line, index) => <BusinessListItem key={line.id || `${pages.page}-${index}`} title={line.description}
+      status={<RegisterStanding amount={lineAmount(line, currency, locale)}>{line.reconciliationStatus === "MATCHED" ? <StatusBadge tone="success">{financeStatusLabel("MATCHED", locale)}</StatusBadge> : null}</RegisterStanding>}
+      meta={[financeDate(line.transactionDate, locale), line.reference, line.counterparty].filter(Boolean).join(" · ")} />)}</BusinessList> : <p className="text-meta text-dtsc-muted">{t("noStatementLine")}</p>}
+    <RegisterPager page={pages.page} pageCount={pages.pageCount} onPage={pages.setPage} />
+  </section>;
 }
 
 export function EnterpriseFinanceCashBankReconciliationBase(props: Props) {
-  const { organizationId, organizationName, definition, locale: rawLocale, canCreate } = props;
+  return props.definition.code === "FINANCE_BANK" ? <BankStatements {...props} /> : <Reconciliations {...props} />;
+}
+
+function useFinanceScreen(rawLocale?: string | null) {
   const locale: FinanceLocale = rawLocale === "en" ? "en" : "fr";
-  const t = useCallback((key: EnterpriseFinanceKey) => tFinance(locale, key), [locale]);
-  const moduleCode = definition.code as "FINANCE_CASH" | "FINANCE_BANK" | "FINANCE_RECONCILIATION";
-  const isCash = moduleCode === "FINANCE_CASH";
-  const isBank = moduleCode === "FINANCE_BANK";
-  const searchParams = useSearchParams();
-  const [tab, setTab] = useState(searchParams.get("tab") || "all");
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [detail, setDetail] = useState<FinanceRecord | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [closeTarget, setCloseTarget] = useState<CashSession | null>(null);
-  const [validateTarget, setValidateTarget] = useState<CashSession | null>(null);
-  const [matchTarget, setMatchTarget] = useState<Reconciliation | null>(null);
-  const [actionTarget, setActionTarget] = useState<ReconciliationAction | null>(null);
-  const [cancelTarget,setCancelTarget]=useState<{record:Reconciliation;matchId?:string}|null>(null);
-  const [csvLines, setCsvLines] = useState<ParsedBankLine[]>([]);
-  const [csvName, setCsvName] = useState("");
-  const [bankImportAccount,setBankImportAccount]=useState("");
-  const [previewPage,setPreviewPage]=useState(1);
-  const [reconciliationAccountId, setReconciliationAccountId] = useState("");
-  const [physicalMode, setPhysicalMode] = useState(false);
-  const [physicalCurrency,setPhysicalCurrency]=useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   useToastMessage(message, "success");
   useToastMessage(errorMessage, "error");
+  /** Every write ends the same way: what was done, or why it could not be. */
+  async function save(write: () => Promise<unknown>, success: string, failure: EnterpriseFinanceKey) {
+    if (busy) return false;
+    setBusy(true); setMessage(""); setErrorMessage("");
+    try { await write(); setMessage(success); return true; }
+    catch (error) { setErrorMessage(safeFinanceError(error, tFinance(locale, failure), locale)); return false; }
+    finally { setBusy(false); }
+  }
+  return { locale, busy, setBusy, setMessage, errorMessage, setErrorMessage, save };
+}
 
-  const tabs = useMemo<ViewTab[]>(() => {
-    if (isBank) return [
-      { id: "all", label: t("allSessions") },
-      { id: "imported", label: tx(locale, "Importés", "Imported"), status: "IMPORTED" },
-    ];
-    if (isCash) return [
-      { id: "all", label: t("allSessions") },
-      { id: "open", label: t("openSessions"), status: "OPEN" },
-      { id: "pending", label: t("toValidate"), status: "PENDING_VALIDATION" },
-      { id: "closed", label: t("closedSessions"), status: "CLOSED" },
-    ];
-    return [
-      { id: "all", label: t("allSessions") },
-      { id: "open", label: t("openSessions"), status: "OPEN" },
-      { id: "pending", label: t("toValidate"), status: "PENDING_VALIDATION" },
-      { id: "closed", label: t("closedSessions"), status: "COMPLETED" },
-    ];
-  }, [isBank, isCash, locale, t]);
+async function readRecord<T>(url: string, key: "statement" | "reconciliation"): Promise<T | null> {
+  const response = await fetch(url, { cache: "no-store" });
+  const body = await response.json().catch(() => null) as ({ message?: string; error?: string } & Record<string, unknown>) | null;
+  if (response.status === 404) return null;
+  if (!response.ok || !body) throw new Error(body?.message || body?.error || "FINANCE_RECORD_READ_FAILED");
+  return (body[key] as T | undefined) || null;
+}
 
-  const endpoint = isCash ? "cash-sessions" : isBank ? "bank-statements" : "reconciliations";
-  const tabStatus = tabs.find((item) => item.id === tab)?.status || "";
-  const effectiveStatus = status || tabStatus;
-  const collection = useOperationalFinanceCollection<FinanceRecord>({
-    endpoint: `/api/enterprise/${organizationId}/${endpoint}`,
-    page,
-    search,
-    status: effectiveStatus,
-    filters: { dateFrom, dateTo },
-    refreshKey,
-  });
-  const exportColumns: FinanceExportColumn[] = [
-    { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || row.number || row.code || row.id || "") },
-    { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => financeStatusLabel(String(row.status || ""), locale) },
-    { key: "date", labelFr: "Date", labelEn: "Date", get: (row) => financeDate(row.statementDate || row.periodStart || row.openedAt || row.createdAt, locale) },
+const PERIOD_COLUMNS: FinanceExportColumn[] = [
+  { key: "periodStart", labelFr: "Début de période", labelEn: "Period start", get: (row) => String(row.periodStart || "").slice(0, 10) },
+  { key: "periodEnd", labelFr: "Fin de période", labelEn: "Period end", get: (row) => String(row.periodEnd || "").slice(0, 10) },
+];
+
+function BankStatements({ organizationId, organizationName, definition, locale: rawLocale, canCreate }: Props) {
+  const { locale, busy, setBusy, errorMessage, setErrorMessage, save } = useFinanceScreen(rawLocale);
+  const t = useCallback((key: EnterpriseFinanceKey) => tFinance(locale, key), [locale]);
+  const searchParams = useSearchParams();
+  const register = useFinanceRegister(searchParams.get("tab") === "imported" ? "IMPORTED" : "");
+  const { view } = register;
+  const [detail, setDetail] = useState<BankStatement | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [csvLines, setCsvLines] = useState<ParsedBankLine[]>([]);
+  const [csvName, setCsvName] = useState("");
+  const [account, setAccount] = useState<FinanceReferenceOption | null>(null);
+  const preview = useLinePages(csvLines);
+
+  const endpoint = `/api/enterprise/${organizationId}/bank-statements`;
+  const filters = useMemo(() => ({ dateFrom: register.from, dateTo: register.to }), [register.from, register.to]);
+  const collection = useOperationalFinanceCollection<BankStatement>({ endpoint, page: register.page, search: register.search, status: view, filters, refreshKey: register.refreshKey });
+  const columns: FinanceExportColumn[] = [
+    { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
+    { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => viewName(String(row.status || "")) },
+    { key: "date", labelFr: "Date", labelEn: "Date", get: (row) => financeDate(row.statementDate, locale) },
+    ...PERIOD_COLUMNS,
+    { key: "account", labelFr: "Compte", labelEn: "Account", get: (row) => row.financialAccount ? accountName(row.financialAccount as AccountLabel) : "" },
     { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currencyCode || "") },
-    { key: "opening", labelFr: "Ouverture", labelEn: "Opening", get: (row) => String(row.openingBalance || row.openingAmount || "") },
-    { key: "closing", labelFr: "Clôture", labelEn: "Closing", get: (row) => String(row.closingBalance || row.differenceAmount || "") },
+    { key: "opening", labelFr: "Ouverture", labelEn: "Opening", get: (row) => String(row.openingBalance ?? "") },
+    { key: "closing", labelFr: "Clôture", labelEn: "Closing", get: (row) => String(row.closingBalance ?? "") },
   ];
+
+  const load = (id: string) => readRecord<BankStatement>(`/api/enterprise/${organizationId}/bank-statements/${id}`, "statement");
+  const missing = professionalErpT(locale, "common.recordUnavailable");
+  const clearLink = useFinanceLink<BankStatement>({ params: ["statementId"], entityType: "EnterpriseBankStatement", soleKind: true, load, onFound: setDetail,
+    onMissing: (error) => setErrorMessage(error ? safeFinanceError(error, missing, locale) : missing) });
+  const closeDetail = () => { setDetail(null); clearLink(); };
+  /** What the list already knows shows at once; the lines of the bank follow. */
+  function openDetail(record: BankStatement) {
+    setErrorMessage(""); setDetail(record);
+    load(record.id).then((exact) => { if (exact) setDetail((current) => current?.id === exact.id ? exact : current); else setErrorMessage(missing); })
+      .catch((error) => setErrorMessage(safeFinanceError(error, missing, locale)));
+  }
+
   function downloadBankImportTemplate() {
     // CSV remains available for legacy statements; XLSX uses its own round-trip server template.
     const fields = ["transactionDate", "valueDate", "description", "reference", "counterparty", "debit", "credit", "runningBalance"];
     const model: ProfessionalReportExportModel = {
-      title: tx(locale, "Modèle des lignes de relevé", "Bank statement lines template"), organizationName,
+      title: t("statementTemplateTitle"), organizationName,
       filenameBase: "DTSC-modele-releve-bancaire", columns: fields.map((key) => ({ key, label: key })),
       rows: [], chart: [], insights: [], kpis: [],
     };
     downloadProfessionalCsv(model);
   }
-
   function downloadBankImportXlsx() {
-    const query=new URLSearchParams({locale});
-    if(bankImportAccount)query.set("financialAccountId",bankImportAccount);
+    const query = new URLSearchParams({ locale });
+    if (account) query.set("financialAccountId", account.id);
     window.location.assign(`/api/enterprise/${organizationId}/bank-statements/template?${query}`);
   }
 
-  const loadExact = useCallback(async (recordId: string) => {
-    if (isCash) return fetchOperationalFinanceRecord<CashSession>(`/api/enterprise/${organizationId}/cash-sessions`, recordId);
-    const response = await fetch(`/api/enterprise/${organizationId}/${isBank ? "bank-statements" : "reconciliations"}/${recordId}`, { cache: "no-store" });
-    const body = await response.json().catch(() => null) as { statement?: BankStatement; reconciliation?: Reconciliation; message?: string; error?: string } | null;
-    if (!response.ok || !body) throw new Error(body?.message || body?.error || t("cashDetailUnavailable"));
-    return (isBank ? body.statement : body.reconciliation) || null;
-  }, [isBank, isCash, organizationId, t]);
-
-  useEffect(() => {
-    const key = isCash ? "cashSessionId" : isBank ? "statementId" : "reconciliationId";
-    const id = searchParams.get(key);
-    if (!id) return;
-    void loadExact(id).then((record) => { if (record) setDetail(record); }).catch((error) => setErrorMessage(safeFinanceError(error, t("cashDetailUnavailable"), locale)));
-  }, [isBank, isCash, loadExact, searchParams, t]);
-
-  async function openDetail(record: FinanceRecord) {
-    setErrorMessage("");
-    try { setDetail(await loadExact(record.id) || record); }
-    catch (error) { setDetail(record); setErrorMessage(safeFinanceError(error, t("cashDetailUnavailable"), locale)); }
-  }
-
-  function mutationSuccess(copy: string) {
-    setDetail(null);
-    setRefreshKey((value) => value + 1);
-    setMessage(copy);
-  }
-
-  async function openCashSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/cash-sessions`, {
-        financialAccountId: String(form.get("financialAccountId") || ""),
-        siteId: String(form.get("siteId") || "") || undefined,
-        openingAmount: String(form.get("openingAmount") || "0"),
-      });
-      setCreateOpen(false); mutationSuccess(t("cashSessionOpened"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("openingFailed"), locale)); }
-    finally { setBusy(false); }
-  }
-
-  async function closeCashSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!closeTarget) return;
-    const form = new FormData(event.currentTarget);
-    const counted = cashCounts(form);
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/cash-sessions/${closeTarget.id}/close`, {
-        countedClosingAmount: counted.countedClosingAmount,
-        closingReason: String(form.get("closingReason") || "") || undefined,
-        counts: counted.counts,
-        revision: closeTarget.revision,
-        approverUserId: String(form.get("approverUserId") || ""),
-      });
-      setCloseTarget(null); mutationSuccess(t("cashCloseSubmitted"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("closeFailed"), locale)); }
-    finally { setBusy(false); }
-  }
-
-  async function validateCashSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!validateTarget) return;
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/cash-sessions/${validateTarget.id}/validate`, {
-        approve: String(form.get("decision") || "APPROVE") === "APPROVE",
-        reason: String(form.get("reason") || "") || undefined,
-        revision: validateTarget.revision,
-      });
-      setValidateTarget(null); mutationSuccess(t("cashDecisionRecorded"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("validationFailed"), locale)); }
-    finally { setBusy(false); }
-  }
-
-  async function onCsv(event: ChangeEvent<HTMLInputElement>) {
+  async function onStatementFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setCsvLines([]); setCsvName("");setPreviewPage(1);
+    setCsvLines([]); setCsvName(""); preview.setPage(1);
     if (!file) return;
-    const isXlsx=file.name.toLowerCase().endsWith(".xlsx");
-    if (!isXlsx && (!file.name.toLowerCase().endsWith(".csv") || !["text/csv", "application/vnd.ms-excel", ""].includes(file.type))) { setErrorMessage(tx(locale,"Sélectionnez un CSV ou un Excel .xlsx.","Select a CSV or .xlsx Excel file.")); return; }
-    if (file.size > (isXlsx?2:5) * 1024 * 1024) { setErrorMessage(isXlsx?tx(locale,"Le fichier Excel dépasse 2 Mo.","Excel file exceeds 2 MB."):t("fileExceeds5Mb")); return; }
+    const isXlsx = file.name.toLowerCase().endsWith(".xlsx");
+    if (!isXlsx && (!file.name.toLowerCase().endsWith(".csv") || !["text/csv", "application/vnd.ms-excel", ""].includes(file.type))) { setErrorMessage(t("statementFileType")); return; }
+    if (file.size > (isXlsx ? 2 : 5) * 1024 * 1024) { setErrorMessage(t(isXlsx ? "excelExceeds2Mb" : "fileExceeds5Mb")); return; }
     setBusy(true);
     try {
-      let parsed:ParsedBankLine[];
-      if(isXlsx){
-        const payload=new FormData();payload.set("file",file);
-        const response=await fetch(`/api/enterprise/${organizationId}/bank-statements/template`,{method:"POST",body:payload,cache:"no-store"});
-        const data=await response.json().catch(()=>null);
-        if(!response.ok||!Array.isArray(data?.lines))throw new Error(data?.message||tx(locale,"Le fichier Excel ne peut pas être analysé.","Excel file could not be analyzed."));
-        parsed=data.lines;
-      }else parsed = parseBankCsv(await file.text(), locale);
+      let parsed: ParsedBankLine[];
+      if (isXlsx) {
+        const payload = new FormData(); payload.set("file", file);
+        const response = await fetch(`/api/enterprise/${organizationId}/bank-statements/template`, { method: "POST", body: payload, cache: "no-store" });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data?.lines)) throw new Error(data?.message || t("excelUnreadable"));
+        parsed = data.lines;
+      } else parsed = parseBankCsv(await file.text(), locale);
       if (parsed.length > 10_000) throw new Error(t("bankStatementTooManyRows"));
       setCsvLines(parsed); setCsvName(file.name); setErrorMessage("");
     } catch (error) { setErrorMessage(safeFinanceError(error, t("csvParsingFailed"), locale)); }
-    finally {setBusy(false);}
+    finally { setBusy(false); }
   }
 
+  const closeImport = () => { setCreateOpen(false); setCsvLines([]); setCsvName(""); setAccount(null); setErrorMessage(""); };
   async function importStatement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!csvLines.length) { setErrorMessage(t("previewCsvBeforeConfirm")); return; }
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/bank-statements`, {
-        financialAccountId: String(form.get("financialAccountId") || ""),
-        reference: String(form.get("reference") || ""),
-        statementDate: String(form.get("statementDate") || ""),
-        periodStart: String(form.get("periodStart") || ""),
-        periodEnd: String(form.get("periodEnd") || ""),
-        currencyCode: String(form.get("currencyCode") || "").toUpperCase(),
-        openingBalance: String(form.get("openingBalance") || "0"),
-        closingBalance: String(form.get("closingBalance") || "0"),
-        lines: csvLines,
-      });
-      setCreateOpen(false); setCsvLines([]); setCsvName(""); mutationSuccess(t("statementImported"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("importFailed"), locale)); }
-    finally { setBusy(false); }
+    const form = new FormData(event.currentTarget); const text = (name: string) => String(form.get(name) || "");
+    const saved = await save(() => financeMutation(endpoint, {
+      financialAccountId: text("financialAccountId"),
+      reference: text("reference"),
+      statementDate: text("statementDate"),
+      periodStart: text("periodStart"),
+      periodEnd: text("periodEnd"),
+      currencyCode: text("currencyCode").toUpperCase(),
+      openingBalance: text("openingBalance") || "0",
+      closingBalance: text("closingBalance") || "0",
+      lines: csvLines,
+    }), t("statementImported"), "importFailed");
+    if (saved) { closeImport(); register.refresh(); }
   }
+
+  const viewName = (value: string) => value === "IMPORTED" ? t("toReconcile") : value === "IMPORTING" ? t("importRunning") : value === "IMPORT_FAILED" ? t("importStopped") : financeStatusLabel(value, locale);
+  const toneOf = (status: unknown) => status === "IMPORTED" || status === "IMPORTING" ? "info" as const : status === "IMPORT_FAILED" ? "danger" as const : financeStatusTone(String(status));
+  const standing = (record: BankStatement, inRecord = false) => <RegisterStanding inRecord={inRecord} amount={financeMoney(record.closingBalance, record.currencyCode, locale)}>
+    <StatusBadge tone={record.reconciliation ? "warning" : toneOf(record.status)}>{record.reconciliation && record.status === "IMPORTED" ? t("beingReconciled") : viewName(String(record.status))}</StatusBadge>
+  </RegisterStanding>;
+  const period = (record: BankStatement) => `${financeDate(record.periodStart, locale)} → ${financeDate(record.periodEnd, locale)}`;
+  const actionsFor = (record: BankStatement): BusinessContextAction[] => [
+    { id: "open", label: t("openRecord"), icon: Eye, onSelect: () => openDetail(record) },
+    ...(record.reconciliation ? [{ id: "RECONCILIATION", label: `${t("openReconciliation")} ${record.reconciliation.number}`, icon: Scale, onSelect: () => { window.location.href = `/enterprise-modules/FINANCE_RECONCILIATION?session=${encodeURIComponent(record.reconciliation?.id || "")}`; } }] : []),
+    ...(record.capabilities?.canReconcile ? [{ id: "RECONCILE", label: t("reconcileStatement"), icon: Scale, onSelect: () => { window.location.href = `/enterprise-modules/FINANCE_RECONCILIATION?${new URLSearchParams({ accountId: record.financialAccountId, statementId: record.id })}`; } }] : []),
+  ];
+
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={t("bankStatementsTitle")}
+      primaryAction={canCreate ? <Button className="min-w-11" onClick={() => { setErrorMessage(""); setCreateOpen(true); }}><FileUp aria-hidden="true" /><span className="max-[374px]:sr-only">{t("importStatement")}</span></Button> : undefined} />
+    {errorMessage && !(detail || createOpen) ? <ProfessionalError message={errorMessage} notify={false} /> : null}
+
+    <FinanceRegister<BankStatement> id="finance-bank-register" locale={locale} organizationName={organizationName} title={t("bankStatementsTitle")} searchLabel={t("bankSearchPlaceholder")}
+      endpoint={endpoint} columns={columns} register={register} collection={collection} query={{ ...filters, status: view }}
+      quickViews={["IMPORTED", "RECONCILED", "IMPORT_FAILED"]} statuses={["IMPORTING", "IMPORTED", "RECONCILED", "IMPORT_FAILED"]} viewName={viewName} periodName={t("period")}
+      menu={[
+        { key: "xlsx", label: t("excelTemplate"), icon: FileSpreadsheet, onSelect: downloadBankImportXlsx },
+        { key: "csv", label: t("csvTemplate"), icon: FileSpreadsheet, onSelect: downloadBankImportTemplate },
+      ]}
+      empty={{ title: t("noStatementYet"), help: t("bankSectionDescription") }}
+      nameOf={(record) => record.reference} actionsFor={actionsFor} onOpen={openDetail}
+      row={(record) => ({ title: record.reference, status: standing(record), meta: period(record), description: accountName(record.financialAccount) })} />
+
+    <p className="text-meta text-dtsc-muted">{locale === "en" ? definition.descriptionEn : definition.descriptionFr}</p>
+    <ProfessionalHelp moduleCode="FINANCE_BANK" />
+
+    <FinanceRecordDialog open={Boolean(detail)} locale={locale} title={detail?.reference || ""} description={detail ? accountName(detail.financialAccount) : undefined} busy={busy} error={errorMessage} onClose={closeDetail}
+      actions={detail ? actionsFor(detail).filter((action) => action.id !== "open") : []} next={detail?.reconciliation ? "RECONCILIATION" : "RECONCILE"}>
+      {detail ? <>
+        {standing(detail, true)}
+        {detail.status === "IMPORT_FAILED" || detail.status === "IMPORTING" ? <p role="status" className="text-body text-dtsc-muted">{t(detail.status === "IMPORTING" ? "importRunningHelp" : "importStoppedHelp")}</p> : null}
+        <RecordFacts facts={[
+          { label: t("period"), value: period(detail) },
+          { label: t("statementDate"), value: financeDate(detail.statementDate, locale) },
+          { label: t("openingBalance"), value: financeMoney(detail.openingBalance, detail.currencyCode, locale) },
+          { label: t("closingBalance"), value: financeMoney(detail.closingBalance, detail.currencyCode, locale) },
+        ]} />
+        {detail.lines ? <StatementLines key={detail.id} lines={detail.lines} currency={detail.currencyCode} locale={locale} /> : errorMessage ? null : <ProfessionalLoading />}
+      </> : null}
+    </FinanceRecordDialog>
+
+    <FinanceFormDialog open={createOpen} locale={locale} title={t("importStatement")} formId="finance-bank-import" submitLabel={t("confirmImport")} busy={busy} error={errorMessage} disabled={!csvLines.length} onClose={closeImport} onSubmit={importStatement}>
+      <ProfessionalFormSection title={t("bankStatement")}>
+        <Field label={t("financialAccount")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_BANK" kind="financial-account" name="financialAccountId" label={t("financialAccount")} locale={rawLocale} required disabled={busy} onOptionChange={setAccount} /></Field>
+        <input type="hidden" name="currencyCode" value={account?.currency || ""} />
+        <Field label={t("statementReference")}><Input name="reference" required maxLength={120} disabled={busy} /></Field>
+        <Field label={t("statementDate")}><Input name="statementDate" type="date" required disabled={busy} /></Field>
+        <Field label={t("periodStart")}><Input name="periodStart" type="date" required disabled={busy} /></Field>
+        <Field label={t("periodEnd")}><Input name="periodEnd" type="date" required disabled={busy} /></Field>
+        <Field label={`${t("openingBalance")}${account?.currency ? ` (${account.currency})` : ""}`}><Input name="openingBalance" type="number" step="0.01" required disabled={busy} /></Field>
+        <Field label={`${t("closingBalance")}${account?.currency ? ` (${account.currency})` : ""}`}><Input name="closingBalance" type="number" step="0.01" required disabled={busy} /></Field>
+      </ProfessionalFormSection>
+      <ProfessionalFormSection title={t("statementLines")} description={t("bankSectionDescription")}>
+        <div className="grid min-w-0 gap-3 sm:col-span-2">
+          <div data-responsive-actions><Button type="button" variant="outline" disabled={busy || !account} onClick={downloadBankImportXlsx}><FileSpreadsheet aria-hidden="true" />{t("accountExcelTemplate")}</Button><Button type="button" variant="outline" disabled={busy} onClick={downloadBankImportTemplate}><FileSpreadsheet aria-hidden="true" />{t("csvTemplate")}</Button></div>
+          <Input type="file" aria-label={t("statementFile")} accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onStatementFile} disabled={busy} />
+          <p className="text-meta text-dtsc-muted" aria-live="polite">{csvName ? `${csvName} · ${csvLines.length} ${t("linePlural")}` : t("noFileAnalyzed")}</p>
+          {csvLines.length ? <>
+            <BusinessList ariaLabel={t("preview")}>{preview.lines.map((line, index) => <BusinessListItem key={`${preview.page}-${index}`} title={line.description}
+              status={<span className="text-body font-semibold tabular-nums text-dtsc-ink">{account?.currency ? lineAmount(line, account.currency, locale) : Number(line.credit) > 0 ? `+ ${line.credit}` : `− ${line.debit}`}</span>}
+              meta={[financeDate(line.transactionDate, locale), line.reference, line.runningBalance ? `${t("runningBalance")} ${line.runningBalance}` : ""].filter(Boolean).join(" · ")} />)}</BusinessList>
+            <RegisterPager page={preview.page} pageCount={preview.pageCount} onPage={preview.setPage} />
+          </> : null}
+        </div>
+      </ProfessionalFormSection>
+    </FinanceFormDialog>
+  </ModuleWorkspace>;
+}
+
+const VIEW_OF_TAB: Record<string, string> = { open: "OPEN", pending: "PENDING_VALIDATION", closed: "COMPLETED" };
+
+function Reconciliations({ organizationId, organizationName, definition, locale: rawLocale, canCreate, canApprove }: Props) {
+  const { locale, busy, errorMessage, setErrorMessage, setMessage, save } = useFinanceScreen(rawLocale);
+  const t = useCallback((key: EnterpriseFinanceKey) => tFinance(locale, key), [locale]);
+  const searchParams = useSearchParams();
+  const asked = { statementId: searchParams.get("statementId") || "", accountId: searchParams.get("accountId") || "" };
+  const register = useFinanceRegister(VIEW_OF_TAB[searchParams.get("tab") || ""] || "");
+  const { view } = register;
+  const [detail, setDetail] = useState<Reconciliation | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [account, setAccount] = useState<FinanceReferenceOption | null>(null);
+  const [statement, setStatement] = useState<FinanceReferenceOption | null>(null);
+  const [matchTarget, setMatchTarget] = useState<Reconciliation | null>(null);
+  const [matchLine, setMatchLine] = useState("");
+  const [matchTransaction, setMatchTransaction] = useState<FinanceReferenceOption | null>(null);
+  const [matchAmount, setMatchAmount] = useState("");
+  const [decision, setDecision] = useState<FinanceDecision | null>(null);
+
+  const endpoint = `/api/enterprise/${organizationId}/reconciliations`;
+  const scope = ["TO_DECIDE", "OPEN"].includes(view) ? view : "";
+  const status = scope ? "" : view;
+  const filters = useMemo(() => ({ scope, dateFrom: register.from, dateTo: register.to }), [register.from, register.to, scope]);
+  const collection = useOperationalFinanceCollection<Reconciliation>({ endpoint, page: register.page, search: register.search, status, filters, refreshKey: register.refreshKey });
+  const currencyOf = (record: Reconciliation) => record.financialAccount?.currencyCode || "";
+  const money = (value: unknown, record: Reconciliation) => value == null ? "—" : financeMoney(value as string | number, currencyOf(record), locale);
+  const columns: FinanceExportColumn[] = [
+    { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.number || "") },
+    { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => viewName(String(row.status || "")) },
+    { key: "account", labelFr: "Compte", labelEn: "Account", get: (row) => row.financialAccount ? accountName(row.financialAccount as AccountLabel) : "" },
+    { key: "statement", labelFr: "Relevé bancaire", labelEn: "Bank statement", get: (row) => String((row.bankStatement as { reference?: string } | null)?.reference || "") },
+    ...PERIOD_COLUMNS,
+    { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currencyCode || "") },
+    { key: "book", labelFr: "Solde des comptes", labelEn: "Book balance", get: (row) => String(row.bookBalance ?? "") },
+    { key: "bank", labelFr: "Solde constaté", labelEn: "Observed balance", get: (row) => String(row.statementBalance ?? "") },
+    { key: "difference", labelFr: "Écart", labelEn: "Difference", get: (row) => String(row.differenceAmount ?? "") },
+  ];
+
+  const load = (id: string) => readRecord<Reconciliation>(`/api/enterprise/${organizationId}/reconciliations/${id}`, "reconciliation");
+  const missing = professionalErpT(locale, "common.recordUnavailable");
+  const clearLink = useFinanceLink<Reconciliation>({ params: ["session", "reconciliationId"], entityType: "EnterpriseReconciliationSession", soleKind: true, load, onFound: setDetail,
+    onMissing: (error) => setErrorMessage(error ? safeFinanceError(error, missing, locale) : missing) });
+  const closeDetail = () => { setDetail(null); clearLink(); };
+  function openDetail(record: Reconciliation) {
+    setErrorMessage(""); setDetail(record);
+    load(record.id).then((exact) => { if (exact) setDetail((current) => current?.id === exact.id ? exact : current); else setErrorMessage(missing); })
+      .catch((error) => setErrorMessage(safeFinanceError(error, missing, locale)));
+  }
+  const closeCreate = () => {
+    setCreateOpen(false); setAccount(null); setStatement(null); setErrorMessage("");
+    if (asked.statementId || asked.accountId) replaceAddress((params) => { params.delete("statementId"); params.delete("accountId"); });
+  };
+  const physicalMode = account?.accountType === "CASH";
+  // The bank screen names a statement: its sheet opens with it, once.
+  const prepares = Boolean(canCreate && asked.statementId);
+  useEffect(() => { if (prepares) setCreateOpen(true); }, [prepares]);
 
   async function createReconciliation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      const physicalCounts=physicalMode?JSON.parse(String(form.get("physicalCounts")||"null")):undefined;
-      if(physicalMode&&(!physicalCounts||physicalCountTotal(physicalCounts)!==String(form.get("physicalCount")||"")))throw new Error("RECONCILIATION_COUNT_ROWS_INVALID");
-      await financeMutation(`/api/enterprise/${organizationId}/reconciliations`, {
+    const saved = await save(async () => {
+      const physicalCounts = physicalMode ? JSON.parse(String(form.get("physicalCounts") || "null")) : undefined;
+      if (physicalMode && (!physicalCounts || physicalCountTotal(physicalCounts) !== String(form.get("physicalCount") || ""))) throw new Error("RECONCILIATION_COUNT_ROWS_INVALID");
+      const now = new Date().toISOString();
+      const created = await financeMutation(endpoint, {
         financialAccountId: String(form.get("financialAccountId") || ""),
-        bankStatementId: String(form.get("bankStatementId") || "") || undefined,
-        periodStart: physicalMode ? new Date().toISOString() : String(form.get("periodStart") || ""),
-        periodEnd: physicalMode ? new Date().toISOString() : String(form.get("periodEnd") || ""),
-        ...(physicalMode ? {physicalCounts,physicalCount: String(form.get("physicalCount") || ""), evidenceReference: String(form.get("evidenceReference") || ""), attest: form.get("attest") === "on"} : {}),
-      });
-      setCreateOpen(false); setReconciliationAccountId(""); setPhysicalMode(false); mutationSuccess(t("reconciliationPrepared"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("creationFailed"), locale)); }
-    finally { setBusy(false); }
+        bankStatementId: physicalMode ? undefined : String(form.get("bankStatementId") || "") || undefined,
+        // The days are those of the statement: nobody types them again.
+        periodStart: physicalMode ? now : statement?.periodStart || "",
+        periodEnd: physicalMode ? now : statement?.periodEnd || "",
+        ...(physicalMode ? { physicalCounts, physicalCount: String(form.get("physicalCount") || ""), evidenceReference: String(form.get("evidenceReference") || ""), attest: form.get("attest") === "on" } : {}),
+      }) as { session?: { id?: string } } | null;
+      const exact = created?.session?.id ? await load(created.session.id).catch(() => null) : null;
+      if (exact) setDetail(exact);
+    }, t("reconciliationPrepared"), "creationFailed");
+    if (saved) { closeCreate(); register.refresh(); }
   }
 
+  /** The amount is proposed: what is left on the line of the bank, up to the amount of the operation. */
+  const openLines = (record: Reconciliation | null) => (record?.statementLines || []).filter((line) => line.reconciliationStatus !== "MATCHED" && Number(line.remainingAmount ?? 1) > 0);
+  const leftOn = (record: Reconciliation | null, lineId: string) => openLines(record).find((line) => line.id === lineId)?.remainingAmount || "";
+  function proposeAmount(lineId: string, transaction: FinanceReferenceOption | null) {
+    const left = leftOn(matchTarget, lineId);
+    const amount = transaction?.amount == null ? left : !left || Number(transaction.amount) < Number(left) ? String(transaction.amount) : left;
+    setMatchAmount(amount ? String(Number(amount)) : "");
+  }
+  function startMatch(record: Reconciliation, lineId = "") {
+    setErrorMessage(""); setMatchTarget(record); setMatchLine(lineId); setMatchTransaction(null);
+    const left = leftOn(record, lineId); setMatchAmount(left ? String(Number(left)) : "");
+  }
+  async function writeMatch(record: Reconciliation, payload: Record<string, unknown>) {
+    return save(async () => {
+      await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}/matches`, payload);
+      setDetail(await load(record.id)); register.refresh();
+    }, t("matchRecorded"), "matchingFailed");
+  }
   async function matchReconciliation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!matchTarget) return;
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${matchTarget.id}/matches`, {
-        bankStatementLineId: String(form.get("bankStatementLineId") || "") || undefined,
-        paymentId: String(form.get("paymentId") || "") || undefined,
-        treasuryTransactionId: String(form.get("treasuryTransactionId") || "") || undefined,
-        journalEntryId: String(form.get("journalEntryId") || "") || undefined,
-        matchedAmount: String(form.get("matchedAmount") || "0"),
-      });
-      const refreshed = await loadExact(matchTarget.id);
-      setMatchTarget(null); setDetail(refreshed); setRefreshKey((value) => value + 1); setMessage(t("matchRecorded"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("matchingFailed"), locale)); }
-    finally { setBusy(false); }
+    const form = new FormData(event.currentTarget); const text = (name: string) => String(form.get(name) || "");
+    if (await writeMatch(matchTarget, {
+      bankStatementLineId: text("bankStatementLineId") || undefined,
+      treasuryTransactionId: text("treasuryTransactionId") || undefined,
+      journalEntryId: text("journalEntryId") || undefined,
+      matchedAmount: text("matchedAmount") || "0",
+    })) setMatchTarget(null);
+  }
+  /** What the person came for is what is announced: sending, accepting and refusing are three different things (#1389). */
+  function decide(record: Reconciliation, action: "SUBMIT" | "APPROVE" | "REJECT") {
+    const words = {
+      SUBMIT: { title: t("submitReconciliation"), help: t("submitReconciliationHelp"), success: t("reconciliationSubmitted") },
+      APPROVE: { title: t("actionApprove"), help: t("approveReconciliationHelp"), success: t("reconciliationApproved") },
+      REJECT: { title: t("actionReject"), help: t("rejectReconciliationHelp"), success: t("reconciliationRejected") },
+    }[action];
+    const stepUp = Boolean(record.physicalEvidenceJson && action === "APPROVE");
+    setErrorMessage("");
+    setDecision({
+      title: `${words.title} · ${record.number}`, description: `${accountName(record.financialAccount)} · ${t("variance")} ${money(record.differenceAmount, record)}`, consequence: words.help, confirmLabel: words.title,
+      destructive: action === "REJECT", reason: action === "REJECT" ? "required" : "optional",
+      approver: action === "SUBMIT" ? "FINANCE_RECONCILIATION" : undefined, stepUp: stepUp ? "APPROVE" : undefined,
+      submit: async (form) => {
+        if (await save(async () => {
+          if (stepUp) await performFinanceCriticalStepUp(form, "APPROVE");
+          await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}/complete`, {
+            action, revision: record.revision, reason: String(form.get("reason") || "") || undefined,
+            ...(action === "SUBMIT" ? { approverUserId: String(form.get("approverUserId") || "") } : {}),
+          });
+        }, words.success, "completionFailed")) { setDecision(null); closeDetail(); register.refresh(); }
+      },
+    });
+  }
+  function cancelReservation(record: Reconciliation, matchId?: string) {
+    setErrorMessage("");
+    setDecision({
+      title: matchId ? t("releaseMatch") : `${t("cancelReconciliation")} · ${record.number}`, description: accountName(record.financialAccount), consequence: t(matchId ? "releaseMatchHelp" : "cancelReconciliationHelp"),
+      confirmLabel: t(matchId ? "releaseMatch" : "cancelReconciliation"), destructive: true, reason: "required", reasonMax: 500,
+      submit: async (form) => {
+        if (await save(async () => {
+          await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}`, { revision: record.revision, reason: String(form.get("reason") || ""), matchId }, "PATCH");
+          if (matchId) setDetail(await load(record.id));
+        }, t(matchId ? "matchReleased" : "reconciliationCancelled"), "cancellationFailed")) { setDecision(null); register.refresh(); }
+      },
+    });
   }
 
-  async function confirmExactSuggestion(record: Reconciliation, suggestion: NonNullable<Reconciliation["exactSuggestions"]>[number]) {
-    if (busy || !record.capabilities?.canMatch) return;
-    setBusy(true); setErrorMessage("");
-    try {
-      await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}/matches`, {
-        bankStatementLineId: suggestion.bankStatementLineId,
-        treasuryTransactionId: suggestion.treasuryTransactionId,
-        matchedAmount: suggestion.matchedAmount,
-      });
-      setDetail(await loadExact(record.id)); setRefreshKey(value => value + 1); setMessage(t("matchRecorded"));
-    } catch (error) {
-      setErrorMessage(safeFinanceError(error, t("matchingFailed"), locale));
-    } finally { setBusy(false); }
-  }
+  const complete = (record: Reconciliation) => Boolean(record.physicalEvidenceJson) || Boolean(record.statementLines && !openLines(record).length);
+  const actionsFor = (record: Reconciliation): BusinessContextAction[] => [
+    { id: "open", label: t("openRecord"), icon: Eye, onSelect: () => openDetail(record) },
+    ...(record.statementLines && record.capabilities?.canMatch && openLines(record).length ? [{ id: "MATCH", label: t("matchLine"), icon: Scale, onSelect: () => startMatch(record) }] : []),
+    ...(record.capabilities?.canApprove ? [{ id: "APPROVE", label: t("actionApprove"), icon: CheckCircle2, onSelect: () => decide(record, "APPROVE") }] : []),
+    // Sending comes once every line has its operation: before that, the server would refuse.
+    ...(record.capabilities?.canSubmit && complete(record) ? [{ id: "SUBMIT", label: t("submitReconciliation"), icon: Send, onSelect: () => decide(record, "SUBMIT") }] : []),
+    ...(record.bankStatement ? [{ id: "STATEMENT", label: t("openStatement"), icon: FileSpreadsheet, onSelect: () => { window.location.href = `/enterprise-modules/FINANCE_BANK?statementId=${encodeURIComponent(record.bankStatement?.id || "")}`; } }] : []),
+    ...(record.capabilities?.canReject ? [{ id: "REJECT", label: t("actionReject"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => decide(record, "REJECT") }] : []),
+    ...(record.capabilities?.canCancel ? [{ id: "CANCEL", label: t("cancelReconciliation"), icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => cancelReservation(record) }] : []),
+  ];
+  const nextStep = (record: Reconciliation) => record.capabilities?.canApprove ? "APPROVE" : complete(record) ? "SUBMIT" : "MATCH";
 
-  async function cancelReservation(event:FormEvent<HTMLFormElement>){
-    event.preventDefault();
-    if(!cancelTarget||busy)return;
-    const form=new FormData(event.currentTarget);
-    setBusy(true);setErrorMessage("");
-    try{
-      const response=await fetch(`/api/enterprise/${organizationId}/reconciliations/${cancelTarget.record.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision:cancelTarget.record.revision,reason:String(form.get("reason")||""),matchId:cancelTarget.matchId})});
-      const body=await response.json().catch(()=>null);
-      if(!response.ok)throw new Error(body?.message||tx(locale,"Annulation impossible.","Unable to cancel."));
-      setDetail(await loadExact(cancelTarget.record.id));setCancelTarget(null);setRefreshKey(value=>value+1);setMessage(tx(locale,"Annulation enregistrée.","Cancellation recorded."));
-    }catch(error){setErrorMessage(safeFinanceError(error, tx(locale,"Annulation impossible.","Unable to cancel."), locale));}
-    finally{setBusy(false);}
-  }
-  async function reconciliationTransition(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!actionTarget) return;
-    const form = new FormData(event.currentTarget);
-    setBusy(true); setErrorMessage("");
-    try {
-      if(actionTarget.record.physicalEvidenceJson && actionTarget.action === "APPROVE") await performFinanceCriticalStepUp(form,"APPROVE");
-      await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${actionTarget.record.id}/complete`, {
-        action: actionTarget.action,
-        revision: actionTarget.record.revision,
-        reason: String(form.get("reason") || "") || undefined,
-        ...(actionTarget.action === "SUBMIT" ? { approverUserId: String(form.get("approverUserId") || "") } : {}),
-      });
-      setActionTarget(null); mutationSuccess(t("reconciliationCompleted"));
-    } catch (error) { setErrorMessage(safeFinanceError(error, t("completionFailed"), locale)); }
-    finally { setBusy(false); }
-  }
+  const viewName = (value: string) => value === "TO_DECIDE" ? t("toApprove") : value === "OPEN" || value === "DRAFT" || value === "IN_PROGRESS" ? t("beingPrepared") : value === "PENDING_VALIDATION" ? t("awaitingValidation") : value === "COMPLETED" ? financeStatusLabel("RECONCILED", locale) : financeStatusLabel(value, locale);
+  const quickViews = [...(canApprove ? ["TO_DECIDE"] : []), "OPEN", "PENDING_VALIDATION", "COMPLETED"];
+  const standing = (record: Reconciliation, inRecord = false) => <RegisterStanding inRecord={inRecord} amount={`${t("variance")} ${money(record.differenceAmount, record)}`}>
+    {record.capabilities?.canApprove ? <StatusBadge tone="warning">{t("decisionRequired")}</StatusBadge>
+      : record.refusal && ["DRAFT", "IN_PROGRESS"].includes(String(record.status)) ? <StatusBadge tone="warning">{t("toCorrect")}</StatusBadge>
+        : <StatusBadge tone={["DRAFT", "IN_PROGRESS"].includes(String(record.status)) ? "info" : financeStatusTone(record.status)}>{viewName(String(record.status))}</StatusBadge>}
+  </RegisterStanding>;
+  const waitingFor = (record: Reconciliation) => record.pendingApproverName && !record.capabilities?.canApprove ? `${t("waitingFor")} ${record.pendingApproverName}` : "";
+  const evidenceOf = (record: Reconciliation) => record.bankStatement?.reference || (record.physicalEvidenceJson ? t("physicalCount") : "");
+  const period = (record: Reconciliation) => `${financeDate(record.periodStart, locale)} → ${financeDate(record.periodEnd, locale)}`;
+  const lineById = new Map((detail?.statementLines || []).map((line) => [line.id, line]));
+  const reserved = (detail?.matches || []).filter((match) => match.status === "RESERVED");
+  const remaining = openLines(detail);
 
-  const primaryLabel = isCash ? t("openCashSession") : isBank ? t("importStatement") : t("newReconciliation");
-  const title = isCash ? t("professionalCash") : isBank ? t("bankStatementsTitle") : t("bankFinanceReconciliationTitle");
-  const description = isCash ? t("cashSectionDescription") : isBank ? t("bankSectionDescription") : t("reconciliationSectionDescription");
-  const selectedCash = isCash ? detail as CashSession | null : null;
-  const selectedBank = isBank ? detail as BankStatement | null : null;
-  const selectedRecon = !isCash && !isBank ? detail as Reconciliation | null : null;
-  const statusItems = isBank
-    ? ["IMPORTED", "RECONCILED"]
-    : isCash
-      ? ["OPEN", "PENDING_VALIDATION", "CLOSED", "REJECTED"]
-      : ["DRAFT", "IN_PROGRESS", "PENDING_VALIDATION", "COMPLETED"];
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={t("reconciliationsTitle")}
+      primaryAction={canCreate ? <Button className="min-w-11" aria-label={t("newReconciliation")} onClick={() => { setErrorMessage(""); setMessage(""); setCreateOpen(true); }}><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{t("newShort")}</span></Button> : undefined} />
+    {errorMessage && !(detail || createOpen || matchTarget || decision) ? <ProfessionalError message={errorMessage} notify={false} /> : null}
 
-  return <ModuleWorkspace>
-    <ModuleHeader
-      eyebrow={`${isCash ? t("cashOperations") : isBank ? t("bankAndStatements") : t("financialReconciliation")} · ${organizationName}`}
-      title={title}
-      description={locale === "en" ? definition.descriptionEn : definition.descriptionFr}
-      count={`${collection.pagination.total}`}
-      primaryAction={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />{primaryLabel}</Button> : undefined}
-    />
-    <ModuleToolbar
-      search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("cashSearchPlaceholder")} />}
-      controls={<div className="grid min-w-0 gap-2">
-        <ProfessionalTabs value={tab} onChange={(value) => { setTab(value); setPage(1); setStatus(""); setDetail(null); }} items={tabs.map(({ id, label }) => ({ id, label }))} label={t("moduleViews")} />
-        <NativeSelect value={status} onChange={(value) => { setStatus(value); setPage(1); }} items={[{ id: "", label: t("allStatuses") }, ...statusItems.map((id) => ({ id, label: financeStatusLabel(id, locale) }))]} />
-        <div className="flex min-w-0 flex-wrap items-end gap-2"><FinanceDateFilter locale={locale} from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} /><FinanceExportControls endpoint={`/api/enterprise/${organizationId}/${endpoint}`} organizationName={organizationName} title={title} locale={locale} filters={{ search, status: effectiveStatus, dateFrom, dateTo }} columns={exportColumns} disabled={collection.loading} />{isBank ? <Button type="button" size="sm" variant="outline" onClick={downloadBankImportTemplate}><FileSpreadsheet className="mr-1 h-4 w-4" />{tx(locale, "Modèle CSV", "CSV template")}</Button> : null}{isBank ? <Button type="button" size="sm" variant="outline" onClick={downloadBankImportXlsx}><FileSpreadsheet className="mr-1 h-4 w-4" />{tx(locale,"Modèle Excel","Excel template")}</Button> : null}</div>
-      </div>}
-      summary={isBank ? t("bankSectionDescription") : t("noReconciledLineReuse")}
-    />
-    <ModuleContent>
-      <ModuleSection title={tabs.find((item) => item.id === tab)?.label || title} description={description}>
-        {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading /> : <FinanceRecordList items={collection.items} locale={locale} emptyTitle={t("noItem")} emptyDescription={t("createFirstOperationOrFilters")} onOpen={(record) => void openDetail(record)} />}
-        <FinancePaginationControls pagination={collection.pagination} page={page} onPage={setPage} locale={locale} />
-      </ModuleSection>
-      <ProfessionalHelp moduleCode={moduleCode} />
-    </ModuleContent>
+    <FinanceRegister<Reconciliation> id="finance-reconciliation-register" locale={locale} organizationName={organizationName} title={t("reconciliationsTitle")} searchLabel={t("reconciliationSearchPlaceholder")}
+      endpoint={endpoint} columns={columns} register={register} collection={collection} query={{ ...filters, status }}
+      quickViews={quickViews} statuses={["OPEN", "PENDING_VALIDATION", "COMPLETED", "CANCELLED"]} viewName={viewName} periodName={t("period")}
+      empty={{ title: t("noReconciliationYet"), help: t("noReconciliationYetHelp") }}
+      nameOf={(record) => record.number} actionsFor={actionsFor} onOpen={openDetail}
+      row={(record) => ({ title: record.financialAccount?.name || record.number, status: standing(record), meta: [period(record), evidenceOf(record)].filter(Boolean).join(" · "), description: [record.number, waitingFor(record)].filter(Boolean).join(" · ") })} />
 
-    <Dialog open={Boolean(detail)} onClose={() => { if (!busy) setDetail(null); }} title={tx(locale, "Détail", "Details")} description={description} presentation="editor" className="max-w-4xl">
-      {selectedCash ? <div className="grid gap-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={financeStatusTone(selectedCash.status)}>{financeStatusLabel(selectedCash.status, locale)}</StatusBadge>
-          {selectedCash.capabilities?.canClose ? <Button onClick={() => setCloseTarget(selectedCash)}>{t("close")}</Button> : null}
-          {selectedCash.capabilities?.canValidate ? <Button onClick={() => setValidateTarget(selectedCash)}><CheckCircle2 className="h-4 w-4" />{t("toValidate")}</Button> : null}
-        </div>
-        <FinanceDetailGrid>
-          <FinanceDetailValue label={t("cashAccount")} value={selectedCash.financialAccount ? `${selectedCash.financialAccount.code} · ${selectedCash.financialAccount.name}` : selectedCash.financialAccountId} />
-          <FinanceDetailValue label={t("openingAmount")} value={financeMoney(selectedCash.openingAmount, selectedCash.financialAccount?.currencyCode || "", locale)} />
-          <FinanceDetailValue label={t("theoretical")} value={selectedCash.theoreticalClosingAmount == null ? "—" : financeMoney(selectedCash.theoreticalClosingAmount, selectedCash.financialAccount?.currencyCode || "", locale)} />
-          <FinanceDetailValue label={t("counted")} value={selectedCash.countedClosingAmount == null ? "—" : financeMoney(selectedCash.countedClosingAmount, selectedCash.financialAccount?.currencyCode || "", locale)} />
-          <FinanceDetailValue label={t("variance")} value={selectedCash.discrepancyAmount == null ? "—" : financeMoney(selectedCash.discrepancyAmount, selectedCash.financialAccount?.currencyCode || "", locale)} />
-          <FinanceDetailValue label={t("date")} value={financeDate(selectedCash.openedAt, locale)} />
-        </FinanceDetailGrid>
-      </div> : null}
-      {selectedBank ? <div className="grid gap-5">
-        <StatusBadge tone={financeStatusTone(selectedBank.status)}>{financeStatusLabel(selectedBank.status, locale)}</StatusBadge>
-        <FinanceDetailGrid>
-          <FinanceDetailValue label={t("bankStatement")} value={selectedBank.reference} />
-          <FinanceDetailValue label={t("financialAccount")} value={selectedBank.financialAccount ? `${selectedBank.financialAccount.code} · ${selectedBank.financialAccount.name}` : selectedBank.financialAccountId} />
-          <FinanceDetailValue label={t("currency")} value={selectedBank.currencyCode} />
-          <FinanceDetailValue label={t("date")} value={financeDate(selectedBank.statementDate, locale)} />
-          <FinanceDetailValue label={t("openingBalance")} value={financeMoney(selectedBank.openingBalance, selectedBank.currencyCode, locale)} />
-          <FinanceDetailValue label={t("total")} value={financeMoney(selectedBank.closingBalance, selectedBank.currencyCode, locale)} />
-        </FinanceDetailGrid>
-        <p className="text-sm text-dtsc-muted">{selectedBank.lines?.length || 0} {t("linePlural")}</p>
-      </div> : null}
-      {selectedRecon ? <div className="grid gap-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={financeStatusTone(selectedRecon.status)}>{financeStatusLabel(selectedRecon.status, locale)}</StatusBadge>
-          {selectedRecon.capabilities?.canCancel ? <Button variant="outline" onClick={()=>{setCancelTarget({record:selectedRecon});setDetail(null);}}>{tx(locale,"Annuler le brouillon","Cancel draft")}</Button> : null}
-          {selectedRecon.capabilities?.canMatch ? <Button onClick={() => setMatchTarget(selectedRecon)}><Scale className="h-4 w-4" />{t("toReconcile")}</Button> : null}
-          {selectedRecon.capabilities?.canSubmit ? <Button onClick={() => setActionTarget({ record: selectedRecon, action: "SUBMIT" })}><Send className="h-4 w-4" />{t("actionSubmit")}</Button> : null}
-          {selectedRecon.capabilities?.canApprove ? <Button onClick={() => setActionTarget({ record: selectedRecon, action: "APPROVE" })}><CheckCircle2 className="h-4 w-4" />{t("actionApprove")}</Button> : null}
-          {selectedRecon.capabilities?.canReject ? <Button variant="outline" onClick={() => setActionTarget({ record: selectedRecon, action: "REJECT" })}><XCircle className="h-4 w-4" />{t("actionReject")}</Button> : null}
-        </div>
-        <FinanceDetailGrid>
-          <FinanceDetailValue label={t("reference")} value={selectedRecon.number || selectedRecon.id} />
-          <FinanceDetailValue label={t("financialAccount")} value={selectedRecon.financialAccount ? `${selectedRecon.financialAccount.code} · ${selectedRecon.financialAccount.name}` : selectedRecon.financialAccountId} />
-          <FinanceDetailValue label={t("bankStatement")} value={selectedRecon.bankStatement?.reference || "—"} />
-          {selectedRecon.physicalEvidenceJson ? <><FinanceDetailValue label={tx(locale,"Comptage physique","Physical count")} value={selectedRecon.physicalEvidenceJson.physicalCount} /><FinanceDetailValue label={tx(locale,"Justificatif","Evidence")} value={selectedRecon.physicalEvidenceJson.evidenceReference} /><FinanceDetailValue label={tx(locale,"Compté le","Counted at")} value={financeDate(selectedRecon.physicalEvidenceJson.countedAt,locale)} />{selectedRecon.physicalEvidenceJson.counts?.map(row=><FinanceDetailValue key={row.denomination} label={row.denomination+" "+(selectedRecon.physicalEvidenceJson?.currencyCode||"")} value={String(row.quantity)}/>)}</> : null}
-          <FinanceDetailValue label={t("difference")} value={String(selectedRecon.differenceAmount ?? "—")} />
-          <FinanceDetailValue label={t("revision")} value={String(selectedRecon.revision)} />
-        </FinanceDetailGrid>
-        {(selectedRecon.matches||[]).some(match=>match.status==="RESERVED")?<section className="grid gap-2 rounded-xl border border-dtsc-border p-3"><h3 className="font-semibold">{tx(locale,"Allocations réservées (avant approbation)","Reserved allocations (before approval)")}</h3>{(selectedRecon.matches||[]).filter(match=>match.status==="RESERVED").map(match=><div key={match.id} className="flex flex-wrap items-center justify-between gap-2"><span>{financeMoney(match.matchedAmount,selectedRecon.financialAccount?.currencyCode||"",locale)}</span>{selectedRecon.capabilities?.canCancel?<Button size="sm" variant="outline" onClick={()=>{setCancelTarget({record:selectedRecon,matchId:match.id});setDetail(null);}}>{tx(locale,"Libérer","Release")}</Button>:null}</div>)}</section>:null}
-        {selectedRecon.capabilities?.canMatch && selectedRecon.bankStatementId ? <section className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-          <h3 className="font-black text-dtsc-ink">{tx(locale,"Correspondances exactes proposées","Suggested exact matches")}</h3>
-          <p className="text-xs text-dtsc-muted">{tx(locale,"Référence, date, devise, sens et montant identiques; seules les correspondances uniques sont proposées. Chaque confirmation reste contrôlée par le serveur.","Identical reference, date, currency, direction and amount; only unique matches are suggested. The server rechecks each confirmation.")}</p>
-          {selectedRecon.suggestionLimitExceeded ? <p role="status" className="text-sm text-dtsc-muted">{tx(locale,"Périmètre trop volumineux pour une analyse immédiate. Utilisez le rapprochement manuel.","This scope is too large for immediate analysis. Use manual matching.")}</p> : null}
-          {!selectedRecon.suggestionLimitExceeded && !selectedRecon.exactSuggestions?.length ? <p className="text-sm text-dtsc-muted">{tx(locale,"Aucune correspondance exacte unique disponible.","No unique exact match available.")}</p> : null}
-          {(selectedRecon.exactSuggestions || []).slice(0,25).map(suggestion => <div key={suggestion.bankStatementLineId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-dtsc-border p-3">
-            <div className="min-w-0"><p className="break-words text-sm font-semibold text-dtsc-ink">{suggestion.reference}</p><p className="text-xs text-dtsc-muted">{financeDate(suggestion.transactionDate, locale)} · {financeMoney(suggestion.matchedAmount, suggestion.currencyCode, locale)}</p></div>
-            <Button size="sm" disabled={busy} onClick={() => void confirmExactSuggestion(selectedRecon, suggestion)}>{t("confirm")}</Button>
-          </div>)}
-          {(selectedRecon.exactSuggestions?.length || 0) > 25 ? <p className="text-xs text-dtsc-muted">{tx(locale,"Les 25 premières suggestions sont affichées. La liste est recalculée après chaque confirmation.","The first 25 suggestions are displayed. The list refreshes after each confirmation.")}</p> : null}
+    <p className="text-meta text-dtsc-muted">{locale === "en" ? definition.descriptionEn : definition.descriptionFr} {t("noReconciledLineReuse")}</p>
+    <ProfessionalHelp moduleCode="FINANCE_RECONCILIATION" />
+
+    <FinanceRecordDialog open={Boolean(detail)} locale={locale} title={detail?.financialAccount?.name || detail?.number || ""} description={detail ? `${detail.number} · ${period(detail)}` : undefined} busy={busy} error={errorMessage} onClose={closeDetail}
+      actions={detail ? actionsFor(detail).filter((action) => action.id !== "open") : []} next={detail ? nextStep(detail) : undefined}>
+      {detail ? <>
+        {standing(detail, true)}
+        <FinanceRefusalNote locale={locale} refusal={["COMPLETED", "CANCELLED"].includes(String(detail.status)) ? null : detail.refusal} />
+        {waitingFor(detail) ? <p className="text-body text-dtsc-muted">{waitingFor(detail)}</p> : null}
+        <RecordFacts facts={[
+          { label: t("bookBalance"), value: money(detail.bookBalance, detail) },
+          { label: t(detail.physicalEvidenceJson ? "physicalCount" : "bankBalance"), value: money(detail.statementBalance, detail) },
+          { label: t("financialAccount"), value: accountName(detail.financialAccount) },
+          ...(detail.bankStatement ? [{ label: t("bankStatement"), value: detail.bankStatement.reference }] : []),
+          ...(detail.physicalEvidenceJson ? [
+            { label: t("countEvidence"), value: detail.physicalEvidenceJson.evidenceReference },
+            { label: t("countedOn"), value: financeDate(detail.physicalEvidenceJson.countedAt, locale) },
+            ...(detail.physicalEvidenceJson.counts || []).filter((row) => row.quantity > 0).map((row) => ({ label: `${row.denomination} ${detail.physicalEvidenceJson?.currencyCode || currencyOf(detail)}`, value: `× ${row.quantity}` })),
+          ] : []),
+        ]} />
+        {detail.capabilities?.canMatch && detail.bankStatementId && remaining.length ? <section className="grid min-w-0 gap-3" aria-label={t("exactSuggestions")} data-exact-suggestions>
+          <div><h3 className="text-heading text-dtsc-ink">{t("exactSuggestions")}</h3><p className="mt-1 text-meta text-dtsc-muted">{t("exactSuggestionsHelp")}</p></div>
+          {detail.suggestionLimitExceeded ? <p role="status" className="text-body text-dtsc-muted">{t("suggestionsTooMany")}</p> : null}
+          {!detail.suggestionLimitExceeded && detail.exactSuggestions && !detail.exactSuggestions.length ? <p className="text-body text-dtsc-muted">{t("noExactSuggestion")}</p> : null}
+          {detail.exactSuggestions?.length ? <BusinessList ariaLabel={t("exactSuggestions")}>{detail.exactSuggestions.slice(0, 25).map((suggestion) => <BusinessListItem key={suggestion.bankStatementLineId} title={suggestion.reference}
+            meta={`${financeDate(suggestion.transactionDate, locale)} · ${financeMoney(suggestion.matchedAmount, suggestion.currencyCode, locale)}`}
+            actions={<Button variant="outline" disabled={busy} aria-label={`${t("confirm")} ${suggestion.reference}`} onClick={() => void writeMatch(detail, { bankStatementLineId: suggestion.bankStatementLineId, treasuryTransactionId: suggestion.treasuryTransactionId, matchedAmount: suggestion.matchedAmount })}>{t("confirm")}</Button>} />)}</BusinessList> : null}
+          {(detail.exactSuggestions?.length || 0) > 25 ? <p className="text-meta text-dtsc-muted">{t("first25Suggestions")}</p> : null}
         </section> : null}
-      </div> : null}
-    </Dialog>
+        {detail.capabilities?.canMatch && remaining.length ? <LinesToMatch key={`${detail.id}-${remaining.length}`} lines={remaining} currency={currencyOf(detail)} locale={locale} busy={busy} onMatch={(lineId) => { closeDetail(); startMatch(detail, lineId); }} /> : null}
+        {reserved.length ? <section className="grid min-w-0 gap-3" aria-label={t("matchedLines")}>
+          <h3 className="text-heading text-dtsc-ink">{t("matchedLines")} · {reserved.length}</h3>
+          <BusinessList ariaLabel={t("matchedLines")}>{reserved.map((match) => { const line = lineById.get(match.bankStatementLineId || undefined); return <BusinessListItem key={match.id} title={line?.description || money(match.matchedAmount, detail)}
+            meta={[line ? financeDate(line.transactionDate, locale) : "", line?.reference, money(match.matchedAmount, detail)].filter(Boolean).join(" · ")}
+            actions={detail.capabilities?.canCancel ? <Button variant="outline" disabled={busy} aria-label={`${t("releaseMatch")} ${line?.description || ""}`.trim()} onClick={() => { closeDetail(); cancelReservation(detail, match.id); }}>{t("releaseMatch")}</Button> : undefined} />; })}</BusinessList>
+        </section> : null}
+        {detail.bankStatementId && !detail.statementLines && !errorMessage ? <ProfessionalLoading /> : null}
+      </> : null}
+    </FinanceRecordDialog>
 
-    <Dialog open={createOpen} onClose={() => { if (!busy) { setCreateOpen(false); setCsvLines([]); setCsvName(""); setReconciliationAccountId(""); } }} title={primaryLabel} description={description} presentation="editor" className="max-w-4xl">
-      {isCash ? <form onSubmit={openCashSession} className="grid gap-6">
-        <ProfessionalFormSection title={t("opening")}>
-          <Field label={t("cashAccount")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_CASH" kind="financial-account" name="financialAccountId" label={t("cashAccount")} locale={rawLocale} required disabled={busy} /></Field>
-          <Field label={t("site")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_CASH" kind="site" name="siteId" label={t("site")} locale={rawLocale} disabled={busy} /></Field>
-          <Field label={t("openingAmount")}><Input name="openingAmount" type="number" step="0.01" defaultValue="0" required disabled={busy} /></Field>
-        </ProfessionalFormSection>
-        <Button type="submit" disabled={busy}>{t("openCashSession")}</Button>
-      </form> : null}
-      {isBank ? <form onSubmit={importStatement} className="grid gap-6">
-        <ProfessionalFormSection title={t("scope")}>
-          <Field label={t("financialAccount")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_BANK" kind="financial-account" name="financialAccountId" label={t("financialAccount")} locale={rawLocale} required disabled={busy} onOptionChange={option=>setBankImportAccount(option?.id||"")} /></Field>
-          <Field label={t("currency")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_BANK" kind="currency" name="currencyCode" label={t("currency")} locale={rawLocale} required disabled={busy} /></Field>
-          <Field label={t("bankStatement")}><Input name="reference" required maxLength={120} disabled={busy} /></Field>
-          <Field label={t("date")}><Input name="statementDate" type="date" required disabled={busy} /></Field>
-          <Field label={tx(locale, "Début de période", "Period start")}><Input name="periodStart" type="date" required disabled={busy} /></Field>
-          <Field label={tx(locale, "Fin de période", "Period end")}><Input name="periodEnd" type="date" required disabled={busy} /></Field>
-          <Field label={t("openingBalance")}><Input name="openingBalance" type="number" step="0.01" required disabled={busy} /></Field>
-          <Field label={tx(locale, "Solde de clôture", "Closing balance")}><Input name="closingBalance" type="number" step="0.01" required disabled={busy} /></Field>
-        </ProfessionalFormSection>
-        <ProfessionalFormSection title={t("preview")}>
-          <div data-responsive-actions><Button type="button" variant="outline" disabled={busy} onClick={downloadBankImportTemplate}>{tx(locale,"Modèle CSV","CSV template")}</Button><Button type="button" variant="outline" disabled={busy} onClick={downloadBankImportXlsx}>{tx(locale,"Modèle Excel du compte","Account Excel template")}</Button></div>
-          <Input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={onCsv} disabled={busy} />
-          <p className="text-sm text-dtsc-muted">{csvName || t("noFileAnalyzed")} · {csvLines.length} {t("linePlural")}</p>
-          {csvLines.length ? <div className="grid min-w-0 gap-2">
-            {csvLines.slice((previewPage-1)*20,previewPage*20).map((line,index)=><div key={(previewPage-1)*20+index} className="grid min-w-0 gap-1 rounded-xl border border-dtsc-border p-3"><p className="break-words text-sm font-semibold">{line.description}</p><p className="break-words text-xs text-dtsc-muted">{line.transactionDate} · {line.reference||"—"} · {Number(line.credit)>0?"+ "+line.credit:"− "+line.debit}</p><p className="text-xs text-dtsc-muted">{tx(locale,"Solde courant","Running balance")}: {line.runningBalance??"—"}</p></div>)}
-            <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" disabled={previewPage===1} onClick={()=>setPreviewPage(page=>page-1)}>{tx(locale,"Précédent","Previous")}</Button><span className="text-xs">{previewPage} / {Math.ceil(csvLines.length/20)}</span><Button type="button" size="sm" variant="outline" disabled={previewPage*20>=csvLines.length} onClick={()=>setPreviewPage(page=>page+1)}>{tx(locale,"Suivant","Next")}</Button></div>
-          </div>:null}
-        </ProfessionalFormSection>
-        <Button type="submit" disabled={busy || !csvLines.length}><FileSpreadsheet className="h-4 w-4" />{t("confirmImport")}</Button>
-      </form> : null}
-      {!isCash && !isBank ? <form onSubmit={createReconciliation} className="grid gap-6">
-        <ProfessionalFormSection title={t("scope")}>
-          <Field label={t("financialAccount")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="financial-account" name="financialAccountId" label={t("financialAccount")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => {setReconciliationAccountId(option?.id || "");setPhysicalCurrency(option?.currency||"");setPhysicalMode(option?.accountType==="CASH");}} /></Field>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={physicalMode} onChange={e=>setPhysicalMode(e.target.checked)} disabled={busy} />{tx(locale,"Comptage physique global de caisse","Account-wide physical cash count")}</label>
-          {physicalMode ? <>
-            <p className="text-sm text-dtsc-muted">{tx(locale,"Comptez la totalité des fonds du compte, après clôture et qualification de toutes les sessions. Ne cumulez pas les déclarations des caissiers.","Count all funds held in the account after every session and variance is resolved. Do not sum cashier declarations.")}</p>
-            {reconciliationAccountId&&physicalCurrency?<ReconciliationPhysicalCount key={reconciliationAccountId} organizationId={organizationId} accountId={reconciliationAccountId} currency={physicalCurrency} locale={locale} disabled={busy}/>:<p className="text-sm text-dtsc-muted">{tx(locale,"Choisissez un compte de caisse.","Select a cash account.")}</p>}
-            <Field label={tx(locale,"Référence du procès-verbal","Count evidence reference")}><Input name="evidenceReference" minLength={3} maxLength={200} required disabled={busy}/></Field>
-            <label className="flex gap-2"><input type="checkbox" name="attest" required disabled={busy}/>{tx(locale,"J'atteste le comptage physique intégral.","I attest the complete physical count.")}</label>
-          </> : <>
-          <Field label={t("bankStatement")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="bank-statement" name="bankStatementId" label={t("bankStatement")} locale={rawLocale} parentId={reconciliationAccountId || undefined} disabled={busy} /></Field>
-          <Field label={tx(locale, "Début de période", "Period start")}><Input name="periodStart" type="date" required disabled={busy} /></Field>
-          <Field label={tx(locale, "Fin de période", "Period end")}><Input name="periodEnd" type="date" required disabled={busy} /></Field>
-          </>}
-        </ProfessionalFormSection>
-        <Button type="submit" disabled={busy}>{t("prepare")}</Button>
-      </form> : null}
-    </Dialog>
+    <FinanceFormDialog open={createOpen} locale={locale} title={t("newReconciliation")} formId="finance-reconciliation-form" submitLabel={t("prepare")} busy={busy} error={errorMessage} disabled={!account || (!physicalMode && !statement)} onClose={closeCreate} onSubmit={createReconciliation}>
+      <ProfessionalFormSection title={t("accountAndStatement")} description={t("noReconciliationYetHelp")}>
+        <Field label={t("financialAccount")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="financial-account" name="financialAccountId" label={t("financialAccount")} locale={rawLocale} initialId={asked.accountId || undefined} required disabled={busy} onOptionChange={setAccount} /></Field>
+        {account && !physicalMode ? <Field label={t("bankStatement")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="bank-statement" name="bankStatementId" label={t("bankStatement")} locale={rawLocale} parentId={account.id} initialId={asked.statementId || undefined} required autoSelectSingle emptyStateLabel={t("noStatementToReconcile")} disabled={busy} onOptionChange={setStatement} /></Field> : null}
+        {statement?.periodStart && statement.periodEnd && !physicalMode ? <p className="self-end text-body text-dtsc-muted">{t("period")} : <span className="text-dtsc-ink">{financeDate(statement.periodStart, locale)} → {financeDate(statement.periodEnd, locale)}</span></p> : null}
+      </ProfessionalFormSection>
+      {physicalMode && account ? <ProfessionalFormSection title={t("physicalCount")} description={t("wholeAccountCountHelp")}>
+        <div className="grid min-w-0 gap-4 sm:col-span-2">
+          <ReconciliationPhysicalCount key={account.id} organizationId={organizationId} accountId={account.id} currency={account.currency || ""} locale={locale} disabled={busy} />
+          <Field label={t("countEvidence")}><Input name="evidenceReference" minLength={3} maxLength={200} required disabled={busy} /></Field>
+          <label className="flex min-h-11 items-center gap-3 text-body"><input type="checkbox" name="attest" required disabled={busy} />{t("attestWholeCount")}</label>
+        </div>
+      </ProfessionalFormSection> : null}
+    </FinanceFormDialog>
 
-    <Dialog open={Boolean(closeTarget)} onClose={() => { if (!busy) setCloseTarget(null); }} title={t("close")} description={t("cashSectionDescription")} presentation="editor" className="max-w-3xl">
-      <form onSubmit={closeCashSession} className="grid gap-6">
-        <ProfessionalFormSection title={tx(locale, "Comptage physique", "Physical count")}>
-          <p className="text-sm text-dtsc-muted">{tx(locale, "Saisissez les coupures ou pièces réellement comptées. Le total de clôture est calculé depuis ces lignes et revalidé par le serveur.", "Enter the denominations actually counted. The closing total is calculated from these rows and revalidated by the server.")}</p>
-          <div className="grid gap-3">
-            {Array.from({ length: DENOMINATION_ROWS }, (_, index) => <div key={index} className="grid gap-2 sm:grid-cols-2">
-              <Field label={tx(locale, "Dénomination", "Denomination")}><Input name={`denomination_${index}`} type="number" step="0.01" min="0" disabled={busy} /></Field>
-              <Field label={t("quantityShort")}><Input name={`quantity_${index}`} type="number" step="1" min="0" disabled={busy} /></Field>
-            </div>)}
-          </div>
-          <Field label={t("reason")}><Input name="closingReason" maxLength={1000} disabled={busy} /></Field>
-          <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_CASH" locale={rawLocale} disabled={busy} />
-        </ProfessionalFormSection>
-        <Button type="submit" disabled={busy}>{t("actionSubmit")}</Button>
-      </form>
-    </Dialog>
+    <FinanceFormDialog open={Boolean(matchTarget)} locale={locale} title={matchTarget ? `${t("matchLine")} · ${matchTarget.number}` : ""} formId="finance-reconciliation-match" submitLabel={t("matchLine")} busy={busy} error={errorMessage} disabled={!matchLine || !matchTransaction} className="max-w-2xl" onClose={() => { const record = matchTarget; setMatchTarget(null); setErrorMessage(""); setDetail(record); }} onSubmit={matchReconciliation}>
+      {matchTarget ? <>
+        <p className="text-meta text-dtsc-muted">{t("matchLineHelp")}</p>
+        <Field label={t("bankLine")}><NativeSelect name="bankStatementLineId" value={matchLine} onChange={(value) => { setMatchLine(value); proposeAmount(value, matchTransaction); }} required disabled={busy} items={[{ id: "", label: t("chooseBankLine") }, ...openLines(matchTarget).map((line) => ({ id: line.id || "", label: `${financeDate(line.transactionDate, locale)} · ${lineAmount(line, currencyOf(matchTarget), locale)} · ${line.description}` }))]} /></Field>
+        <Field label={t("treasuryOperation")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="treasury-transaction" name="treasuryTransactionId" label={t("treasuryOperation")} locale={rawLocale} parentId={matchTarget.financialAccountId} required emptyStateLabel={t("noOperationToMatch")} disabled={busy} onOptionChange={(option) => { setMatchTransaction(option); proposeAmount(matchLine, option); }} /></Field>
+        <Field label={`${t("amount")} (${currencyOf(matchTarget)})`}><Input name="matchedAmount" type="number" min="0.000001" step="0.000001" value={matchAmount} onChange={(event) => setMatchAmount(event.target.value)} required disabled={busy} /></Field>
+        <details className="min-w-0"><summary className="flex min-h-11 cursor-pointer items-center text-body font-semibold text-dtsc-blue">{t("optionalJournalEntry")}</summary>
+          <div className="mt-2"><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="journal-entry" name="journalEntryId" label={t("journalEntry")} locale={rawLocale} parentId={matchTarget.financialAccountId} disabled={busy} /></div>
+        </details>
+      </> : null}
+    </FinanceFormDialog>
 
-    <Dialog open={Boolean(validateTarget)} onClose={() => { if (!busy) setValidateTarget(null); }} title={t("toValidate")} description={t("sodSelfApprovalBlocked")} presentation="editor">
-      <form onSubmit={validateCashSession} className="grid gap-5">
-        <NativeSelect name="decision" defaultValue="APPROVE" disabled={busy} items={[{ id: "APPROVE", label: t("actionApprove") }, { id: "REJECT", label: t("actionReject") }]} />
-        <Field label={t("reason")}><Input name="reason" maxLength={1000} disabled={busy} /></Field>
-        <Button type="submit" disabled={busy}>{t("confirm")}</Button>
-      </form>
-    </Dialog>
-
-    <Dialog open={Boolean(matchTarget)} onClose={() => { if (!busy) setMatchTarget(null); }} title={t("toReconcile")} description={t("noReconciledLineReuse")} presentation="editor" className="max-w-4xl">
-      <form onSubmit={matchReconciliation} className="grid gap-6">
-        <ProfessionalFormSection title={tx(locale, "Correspondance", "Match")}>
-          <Field label={tx(locale, "Ligne bancaire", "Bank line")}><NativeSelect name="bankStatementLineId" disabled={busy} items={[{ id: "", label: tx(locale, "Sélectionner…", "Select…") }, ...((matchTarget?.statementLines || []).filter((line) => line.id && line.reconciliationStatus === "UNMATCHED" && Number(line.remainingAmount ?? 1)>0).map((line) => ({ id: line.id!, label: `${financeDate(line.transactionDate, locale)} · ${line.description} · ${tx(locale,"Reste","Remaining")}: ${line.remainingAmount ?? String(Number(line.credit) || Number(line.debit))}` })))]} /></Field>
-          <Field label={tx(locale, "Paiement confirmé", "Confirmed payment")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="reconciliation-payment" name="paymentId" label={tx(locale, "paiement", "payment")} locale={rawLocale} parentId={matchTarget?.financialAccountId} disabled={busy} /></Field>
-          <Field label={tx(locale, "Transaction de trésorerie", "Treasury transaction")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="treasury-transaction" name="treasuryTransactionId" label={tx(locale, "transaction", "transaction")} locale={rawLocale} parentId={matchTarget?.financialAccountId} disabled={busy} /></Field>
-          <Field label={tx(locale, "Écriture comptable", "Journal entry")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" kind="journal-entry" name="journalEntryId" label={tx(locale, "écriture", "entry")} locale={rawLocale} parentId={matchTarget?.financialAccountId} disabled={busy} /></Field>
-          <Field label={t("amount")}><Input name="matchedAmount" type="number" step="0.000001" min="0.000001" required disabled={busy} /><p className="text-xs text-dtsc-muted">{tx(locale,"Saisissez la part à rapprocher. Une ligne ou une transaction peut recevoir plusieurs allocations jusqu’à son montant total.","Enter the portion to match. A statement line or transaction can receive multiple allocations up to its full amount.")}</p></Field>
-        </ProfessionalFormSection>
-        <Button type="submit" disabled={busy}>{t("confirm")}</Button>
-      </form>
-    </Dialog>
-
-    <Dialog open={Boolean(cancelTarget)} onClose={()=>{if(!busy)setCancelTarget(null);}} title={tx(locale,"Annulation motivée","Cancellation with reason")} presentation="editor">
-      <form onSubmit={cancelReservation} className="grid gap-4"><p className="text-sm text-dtsc-muted">{tx(locale,"Les réservations seront libérées sans modifier les soldes ni effacer l’historique.","Reservations are released without changing balances or deleting history.")}</p><Field label={t("reason")}><Input name="reason" minLength={4} maxLength={500} required disabled={busy}/></Field><Button type="submit" disabled={busy}>{t("confirm")}</Button></form>
-    </Dialog>
-    <Dialog open={Boolean(actionTarget)} onClose={() => { if (!busy) setActionTarget(null); }} title={actionTarget ? financeStatusLabel(actionTarget.action, locale) : ""} description={t("sodSelfApprovalBlocked")} presentation="editor">
-      <form onSubmit={reconciliationTransition} className="grid gap-5">
-        {actionTarget?.record.physicalEvidenceJson && actionTarget.action === "APPROVE" ? <FinanceCriticalStepUpFields action="APPROVE" locale={rawLocale} /> : null}
-        {actionTarget?.action === "SUBMIT" ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode="FINANCE_RECONCILIATION" locale={rawLocale} disabled={busy} /> : null}
-        <Field label={t("reason")}><Input name="reason" required={actionTarget?.action === "REJECT"} maxLength={1000} disabled={busy} /></Field>
-        <Button type="submit" disabled={busy}>{t("confirm")}</Button>
-      </form>
-    </Dialog>
+    <FinanceDecisionDialog decision={decision} organizationId={organizationId} locale={locale} rawLocale={rawLocale} busy={busy} error={errorMessage} onClose={() => { setDecision(null); setErrorMessage(""); }} />
   </ModuleWorkspace>;
+}
+
+function LinesToMatch({ lines, currency, locale, busy, onMatch }: { lines: BankStatementLine[]; currency: string; locale: FinanceLocale; busy: boolean; onMatch: (lineId: string) => void }) {
+  const pages = useLinePages(lines);
+  const t = (key: EnterpriseFinanceKey) => tFinance(locale, key);
+  return <section className="grid min-w-0 gap-3" aria-label={t("linesToMatch")}>
+    <h3 className="text-heading text-dtsc-ink">{t("linesToMatch")} · {lines.length}</h3>
+    <BusinessList ariaLabel={t("linesToMatch")}>{pages.lines.map((line) => <BusinessListItem key={line.id} title={line.description}
+      meta={[financeDate(line.transactionDate, locale), line.reference, lineAmount(line, currency, locale), Number(line.allocatedAmount || 0) > 0 ? `${t("leftToMatch")} ${financeMoney(line.remainingAmount || 0, currency, locale)}` : ""].filter(Boolean).join(" · ")}
+      actions={<Button variant="outline" disabled={busy} aria-label={`${t("matchLine")} ${line.description}`} onClick={() => onMatch(line.id || "")}>{t("matchShort")}</Button>} />)}</BusinessList>
+    <RegisterPager page={pages.page} pageCount={pages.pageCount} onPage={pages.setPage} />
+  </section>;
 }

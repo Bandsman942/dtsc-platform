@@ -86,11 +86,13 @@ const panel = requireTokens("components/enterprise/professional/enterprise-finan
   "EnterpriseApproverSelect",
   'kind="cash-session"',
   'kind="funding-counterpart-account"',
-  'presentation="editor"',
+  "<FinanceFormDialog",
   "useToastMessage",
   "safeFinanceError",
   "fundingNonRevenueNotice",
 ]);
+// #1389: the shared Finance form is an editor unless told otherwise.
+requireTokens("components/enterprise/professional/finance-register.tsx", ["editor = true", 'presentation={editor ? "editor" : undefined}']);
 check(!panel.includes('name="financialAccountUuid"') && !panel.includes('placeholder="UUID'), "Funding UI must not expose UUID inputs");
 
 requireTokens("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", [

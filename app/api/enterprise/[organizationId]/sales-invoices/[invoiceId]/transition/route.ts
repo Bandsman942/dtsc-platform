@@ -7,6 +7,7 @@ import {
   submitSalesInvoiceForAssignedApproval,
 } from "@/lib/enterprise/accounting/accounting-invoice-approval-orchestration";
 import { assignedSalesInvoiceTransitionSchema } from "@/lib/enterprise/accounting/accounting-approval-schemas";
+import { assertSalesInvoiceCancellable } from "@/lib/enterprise/accounting/invoice-edit";
 import { transitionSalesInvoice } from "@/lib/enterprise/accounting/receivables-service";
 import { retailFinanceReadSiteScope } from "@/lib/enterprise/retail/site-access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
@@ -31,6 +32,7 @@ export async function POST(req: Request, { params }: Params) {
       const scopedSites = await retailFinanceReadSiteScope(organizationId, auth.session.userId, "VIEW_SALES");
       if (scopedSites !== null && !scopedSites.includes(retail.siteId)) throw new EnterpriseAccountingError("RETAIL_SITE_ACCESS_DENIED", 403);
     }
+    if (parsed.data.action === "CANCEL") await assertSalesInvoiceCancellable(organizationId, invoiceId, auth.session.userId);
     const invoice = parsed.data.action === "SUBMIT"
       ? await submitSalesInvoiceForAssignedApproval(organizationId, invoiceId, auth.session.userId, parsed.data)
       : parsed.data.action === "APPROVE"

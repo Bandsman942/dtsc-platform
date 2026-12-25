@@ -44,12 +44,15 @@ const canonicalImplementations = [
   ["components/enterprise/professional/enterprise-finance-advanced-workspace.tsx", ["export function EnterpriseFinanceAdvancedWorkspace", "FinanceAccountingReferenceSelect", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-finance-invoices-workspace.tsx", ["export function EnterpriseFinanceInvoicesWorkspace", "financeStatusLabel", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-finance-payments-workspace.tsx", ["export function EnterpriseFinancePaymentsWorkspace", "financeStatusLabel", 'presentation="editor"']],
-  ["components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", ["export function EnterpriseFinanceTreasuryWorkspace", "financeStatusLabel", 'presentation="editor"']],
+  ["components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", ["export function EnterpriseFinanceTreasuryWorkspace", "financeStatusLabel", "<FinanceFormDialog"]],
   ["components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-workspace.tsx", ["export function EnterpriseFinanceCashBankReconciliationWorkspace", "enterprise-finance-cash-bank-reconciliation-base", "sessionStorage"]],
-  ["components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-base.tsx", ["export function EnterpriseFinanceCashBankReconciliationBase", "FinanceReferenceSelect", 'presentation="editor"']],
+  ["components/enterprise/professional/enterprise-finance-cash-bank-reconciliation-base.tsx", ["export function EnterpriseFinanceCashBankReconciliationBase", "FinanceReferenceSelect", "<FinanceFormDialog"]],
   ["components/enterprise/professional/finance-professional-workspace-core.tsx", ["export type FinanceRecord", "FinanceRecordList", "FinanceCollaboration"]],
   ["components/enterprise/enterprise-administration-panels-base.tsx", ["EnterpriseConfigurationChecklistPanel", "EnterpriseAdministrationModulesPanel", "useFormSubmissionGuard"]],
 ];
+
+// #1389: the Finance forms share one dialog. It opens as an editor unless told otherwise.
+hasAll(read("components/enterprise/professional/finance-register.tsx"), ["export function FinanceFormDialog", "editor = true", 'presentation={editor ? "editor" : undefined}'], "components/enterprise/professional/finance-register.tsx");
 
 for (const [file, tokens] of canonicalImplementations) {
   check(exists(file), `Canonical implementation missing: ${file}`);

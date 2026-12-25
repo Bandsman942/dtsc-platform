@@ -32,6 +32,10 @@ Une facture refusée porte son motif en haut de sa fiche.
 
 Tant qu’elle n’est ni soumise ni émise, ouvrir la facture puis **Modifier**. Une facture refusée se corrige de la même façon : elle redevient un brouillon et doit être validée de nouveau. Seule la personne qui l’a créée peut la modifier. Une facture venue de la caisse, de la pharmacie ou de la santé se corrige dans ce module.
 
+## Annuler une facture
+
+Ouvrir la facture en brouillon ou refusée, puis « … » et **Annuler la facture**, avec un motif. Le numéro reste dans l’historique. Seule la personne qui l’a créée peut l’annuler.
+
 ## Suivre les budgets et les dépenses
 
 **Budgets et dépenses** a deux onglets. **À valider** montre ce qui attend votre décision, **À comptabiliser** les dépenses approuvées sans écriture, **Sans budget** celles qui n’ont pas de ligne. Un brouillon se modifie depuis sa fiche ou depuis « … ». Annuler, geler et clore demandent une confirmation.
@@ -44,9 +48,13 @@ Dans **Trésorerie**, créer le compte avec type, devise, compte comptable et r�
 
 Choisir la caisse et le solde d’ouverture. À la fin, saisir les dénominations et le total physique, expliquer l’écart, soumettre puis faire valider par une personne distincte.
 
+Une clôture refusée est dans **À recompter**. Ouvrir la caisse, lire le motif, puis **Recompter la caisse**. Un écart validé est dans **Écarts à expliquer**.
+
 ## Importer et rapprocher un relevé
 
 Dans **Banque**, choisir le compte, importer le CSV, contrôler la prévisualisation et confirmer. Dans **Rapprochement**, créer une session, comparer les lignes aux paiements, enregistrer les correspondances puis clôturer.
+
+Depuis la fiche du relevé, **Rapprocher ce relevé** prépare le rapprochement avec le bon compte et la bonne période. Confirmer les correspondances exactes, puis rapprocher les autres lignes une à une. Quand toutes les lignes ont leur opération, **Envoyer à la validation**.
 
 ## Période fermée
 

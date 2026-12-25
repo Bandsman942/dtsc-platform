@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { importBankStatement } from "@/lib/enterprise/accounting/treasury-service";
 import { bankStatementSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { ENTERPRISE_BULK_LIMITS } from "@/lib/enterprise/bulk-jobs/constants";
@@ -22,11 +23,11 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
-  const where: Prisma.EnterpriseBankStatementWhereInput = {
+  /** Every filter of the person except the status: the count of a status is the length of its list. */
+  const searched: Prisma.EnterpriseBankStatementWhereInput = {
     organizationId,
     ...(dates.from || dates.to ? { statementDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status ? { status } : {}),
     ...(search ? {
       OR: [
         { reference: { contains: search, mode: "insensitive" } },
@@ -36,7 +37,8 @@ export async function GET(req: Request, { params }: Params) {
       ],
     } : {}),
   };
-  const [items, total] = await Promise.all([
+  const where: Prisma.EnterpriseBankStatementWhereInput = { AND: [searched, status ? { status } : {}] };
+  const [items, total, statuses] = await Promise.all([
     prisma.enterpriseBankStatement.findMany({
       where,
       orderBy: { statementDate: "desc" },
@@ -48,9 +50,10 @@ export async function GET(req: Request, { params }: Params) {
       },
     }),
     prisma.enterpriseBankStatement.count({ where }),
+    prisma.enterpriseBankStatement.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "bank-statements", hasSearch: Boolean(search), recordId: recordId || null } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) } });
+  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, statusTotals: financeViewTotals(statuses, {}) });
 }
 
 export async function POST(req: Request, { params }: Params) {

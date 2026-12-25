@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
+import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
+import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
+import { LIVE_RECONCILIATION_STATUSES, visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string; statementId: string }> };
@@ -32,6 +35,15 @@ export async function GET(req: Request, { params }: Params) {
   });
   if (!statement) return NextResponse.json({ error: "BANK_STATEMENT_NOT_FOUND", message: "Le relevé bancaire demandé est introuvable." }, { status: 404 });
 
+  // What comes next for this statement: its reconciliation, or the one this person can prepare.
+  const reconciling = await getEnterpriseAccountingAccess({ session: auth.session, organizationId, moduleCode: "FINANCE_RECONCILIATION", action: "view" });
+  const live = await prisma.enterpriseReconciliationSession.findFirst({
+    where: { organizationId, bankStatementId: statement.id, status: { in: LIVE_RECONCILIATION_STATUSES } }, orderBy: { createdAt: "desc" }, select: { id: true },
+  });
+  const reconciliation = live && reconciling ? await prisma.enterpriseReconciliationSession.findFirst({
+    where: { AND: [await visibleReconciliations(organizationId, auth.session.userId), { id: live.id }] }, select: { id: true, number: true, status: true },
+  }) : null;
+
   await writeApiLog({
     request: req,
     statusCode: 200,
@@ -39,5 +51,10 @@ export async function GET(req: Request, { params }: Params) {
     startedAt,
     metadata: { organizationId, domain: "bank-statement-detail", statementId },
   });
-  return NextResponse.json({ statement });
+  return NextResponse.json({ statement: {
+    ...statement,
+    financialAccount: { ...statement.financialAccount, maskedReference: maskFinancialReference(statement.financialAccount.maskedReference) },
+    reconciliation,
+    capabilities: { canReconcile: Boolean(reconciling?.capabilities.canCreate && !live && statement.status === "IMPORTED") },
+  } });
 }

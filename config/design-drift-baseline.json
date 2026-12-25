@@ -1,10 +1,10 @@
 {
-  "rawPaletteColors": 4057,
+  "rawPaletteColors": 4043,
   "hexColors": 71,
   "arbitraryRadius": 39,
   "arbitraryShadow": 71,
   "textUnder12px": 198,
-  "blackWeight": 1761,
+  "blackWeight": 1751,
   "nativeSelects": 550,
   "visualClassesInTests": 6
 }

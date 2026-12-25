@@ -142,7 +142,10 @@ export async function submitCashSessionCloseForAssignedValidation(
     const session = await tx.enterpriseCashSession.findFirst({ where: { id: sessionId, organizationId }, include: { movements: true } });
     if (!session) throw new EnterpriseAccountingError("CASH_SESSION_NOT_FOUND", 404);
     if (session.cashierUserId !== cashierUserId) throw new EnterpriseAccountingError("CASH_SESSION_NOT_OWNED", 403);
-    if (session.status !== "OPEN" || session.revision !== input.revision) throw new EnterpriseAccountingError("CASH_SESSION_CONFLICT", 409);
+    // A refused closing is counted again by the same cashier: otherwise the account could never be reconciled (#1389).
+    const recount = session.status === "REJECTED";
+    if (!["OPEN", "REJECTED"].includes(session.status) || session.revision !== input.revision) throw new EnterpriseAccountingError("CASH_SESSION_CONFLICT", 409);
+    if (recount && await tx.enterpriseRetailDailyClose.findFirst({ where: { organizationId, status: "SUBMITTED", lines: { some: { cashSessionId: session.id } } }, select: { id: true } })) throw new EnterpriseAccountingError("CASH_RECOUNT_STORE_CLOSE_PENDING", 409);
     await assertNoPendingCashHandoverTx(tx,organizationId,session.id);
 
     const inflows = sumDecimals(session.movements.filter((movement) => movement.direction === "INBOUND").map((movement) => movement.amount));
@@ -174,6 +177,8 @@ export async function submitCashSessionCloseForAssignedValidation(
         })),
       });
     }
+    // The difference of the refused count was a counting error: the new count replaces it, and only the new one is qualified.
+    if (recount) await tx.enterpriseCashDiscrepancy.updateMany({ where: { organizationId, cashSessionId: session.id, status: "PENDING" }, data: { status: "RESOLVED_COUNT_ERROR" } });
     if (!discrepancy.isZero()) {
       await tx.enterpriseCashDiscrepancy.create({
         data: { organizationId, cashSessionId: session.id, amount: discrepancy, reason: input.closingReason!, createdByUserId: cashierUserId },
@@ -188,6 +193,8 @@ export async function submitCashSessionCloseForAssignedValidation(
         discrepancyAmount: discrepancy,
         closingReason: input.closingReason || null,
         submittedAt: new Date(),
+        rejectedAt: null,
+        validatedByUserId: null,
         revision: { increment: 1 },
       },
     });
@@ -198,7 +205,7 @@ export async function submitCashSessionCloseForAssignedValidation(
       eventType: "CASH_SESSION_SUBMITTED",
       summary: `Cash session ${session.number} submitted`,
       actorUserId: cashierUserId,
-      fromStatus: "OPEN",
+      fromStatus: session.status,
       toStatus: "PENDING_VALIDATION",
       metadataJson: {
         expected: expected.toFixed(),

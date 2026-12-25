@@ -21,6 +21,14 @@ Le navigateur borne le fichier à 5 Mo et 10 000 lignes. Le backend reste l’au
 
 Le détail affiche compte masqué, période, soldes, lignes, statut de rapprochement et historique. Une ligne suspecte n’est jamais supprimée automatiquement.
 
+## Écran depuis #1389
+
+- Vues : « À rapprocher » (`IMPORTED`), « Rapproché » (`RECONCILED`), « Import en cours » (`IMPORTING`), « Import interrompu » (`IMPORT_FAILED`). Lien : `statementId`.
+- `GET /bank-statements/[id]` rend les lignes, la référence masquée du compte, `reconciliation` (si la personne peut la voir) et `capabilities.canReconcile`.
+- « Rapprocher ce relevé » ouvre Rapprochements avec `accountId` et `statementId`.
+- `lib/enterprise/accounting/bank-statement-csv.ts` lit le CSV d’Excel en français (`;`, virgule décimale, `31/12/2026`, en-têtes accentués) et en anglais. Une date illisible arrête la lecture et donne le numéro de la ligne.
+- Le choix du compte propose les comptes bancaires et les portefeuilles Mobile Money.
+
 ## Maturité
 
 `COMMERCIAL_READY` — `commercializable: true` pour le format CSV officiellement supporté.

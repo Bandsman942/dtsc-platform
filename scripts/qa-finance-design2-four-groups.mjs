@@ -30,7 +30,11 @@ for (const file of uiWorkspaces) {
   // #1377: a register receives its period and its exports through the shared tools, which render both.
   const page = read(file);
   const throughTools = ["<ErpDesign2RegisterTools", "onDateChange={", "columns={exportColumns}", "endpoint={"].every((token) => page.includes(token));
-  const content = throughTools ? page + read("components/enterprise/professional/erp-design2-register.tsx") : page;
+  // #1389: the treasury screens share one list, which hands its period and its columns to the same tools.
+  const register = read("components/enterprise/professional/finance-register.tsx");
+  const throughRegister = page.includes("<FinanceRegister") && /columns(=\{|: )/.test(page) && page.includes("endpoint")
+    && ["<ErpDesign2RegisterTools", "onDateChange={register.setPeriod}", "columns={columns}", "endpoint={endpoint}"].every((token) => register.includes(token));
+  const content = throughTools || throughRegister ? page + read("components/enterprise/professional/erp-design2-register.tsx") : page;
   // #1384: the overview is the position of the moment. It drew a date filter that was always disabled; it now says so in its export.
   if (file.includes("overview-workspace.tsx")) {
     assert.ok(!content.includes("FinanceDateFilter") && content.includes('financeT(locale, "snapshotNote")'), `${file}: a live position must say that it has no past period, without a dead filter`);

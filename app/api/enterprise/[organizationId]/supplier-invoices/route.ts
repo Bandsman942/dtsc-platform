@@ -98,6 +98,7 @@ export async function GET(req: Request, { params }: Params) {
     capabilities: {
       canSubmit: capabilities.canSubmit && item.status === "DRAFT" && item.createdByUserId === auth.session.userId,
       canEdit: capabilities.canCreate && INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId,
+      canCancel: capabilities.canSubmit && INVOICE_EDITABLE_STATUSES.includes(item.status) && item.createdByUserId === auth.session.userId,
       canReview: capabilities.canApprove && item.status === "PENDING_REVIEW" && reviewIds.has(item.id),
       canApprove: capabilities.canApprove && item.status === "PENDING_APPROVAL" && approvalIds.has(item.id),
       canReject: capabilities.canApprove && ((item.status === "PENDING_REVIEW" && reviewIds.has(item.id)) || (item.status === "PENDING_APPROVAL" && approvalIds.has(item.id))),

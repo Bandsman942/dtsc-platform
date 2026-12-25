@@ -1,3 +1,20 @@
+## Trésorerie, Caisse, Banque, Rapprochements, annulation des factures · #1389
+
+- [ ] Facture client en brouillon puis refusée, facture fournisseur refusée liée à une dépense : « Annuler la facture » demande un motif. La dépense peut ensuite recevoir une autre facture.
+- [ ] Un collègue ne voit pas « Annuler la facture ». Une facture de caisse ou de pharmacie ne s’annule pas dans Finance.
+- [ ] Personne limitée à une boutique : la liste, le lien direct, le choix du compte et la Vue d’ensemble ne montrent que les rapprochements de sa boutique. Un rapprochement d’une autre boutique dont la décision lui est confiée reste ouvert.
+- [ ] Caisse : ouvrir, clôturer avec un écart, refuser avec un motif, recompter, valider. Le premier écart n’est jamais comptabilisé.
+- [ ] Clôture de magasin soumise avec une caisse refusée : le recomptage est refusé avec un message clair.
+- [ ] Expliquer un écart : erreur de comptage, opération oubliée, écart réel.
+- [ ] Trésorerie : créer un compte, transférer entre deux devises, refuser un transfert, encaisser et contrepasser un financement. Chaque message dit ce qui a été décidé.
+- [ ] Historique : filtrer « Vente en caisse », « Guichet Mobile Money » et « Paiement », puis ouvrir la pièce d’origine.
+- [ ] Banque : importer un CSV enregistré par Excel en français, puis un relevé Mobile Money. Ouvrir le relevé, « Rapprocher ce relevé ».
+- [ ] Rapprochement : confirmer une correspondance exacte, rapprocher une ligne en deux fois, libérer une ligne, envoyer, refuser, corriger, approuver.
+- [ ] Rapprochement d’une caisse par comptage physique.
+- [ ] Ouvrir un transfert, un financement, une caisse et un rapprochement depuis Validations.
+- [ ] Exports des quatre écrans, avec les filtres affichés.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
 ## Refonte du site public, lot 4 · #1387
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1387) : Secteurs, Réalisations, À propos ; membre, projet et photo ajoutés dans la Console, puis masqués.

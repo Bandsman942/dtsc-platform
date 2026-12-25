@@ -114,7 +114,7 @@ const groups = financeAmountGroups([row("ISSUED", "USD", "tax", "1"), row("ISSUE
 assert.deepEqual(groups.map((group) => [group.status, group.main.currencyCode, group.main.metric, group.main.amount, group.others.length]), [["ISSUED", "USD", "invoiceTotal", "10", 1], ["ISSUED", "CDF", "invoiceTotal", "99", 0], ["PAID", "USD", "invoiceTotal", "4", 0], ["CONFIRMED", "USD", "inbound", "7", 0], ["CONFIRMED", "USD", "outbound", "3", 0]], "nothing is added up, and no currency, status or direction is mixed");
 
 // 7. Rights: the real steps of a record, for the person the server gave them to.
-const icons = Object.fromEntries(["CheckCircle2", "Eye", "FileMinus2", "FileText", "Printer", "Send", "ShieldCheck", "ShoppingCart", "XCircle"].map((icon) => [icon, icon]));
+const icons = Object.fromEntries(["Ban", "CheckCircle2", "Eye", "FileMinus2", "FileText", "Printer", "Send", "ShieldCheck", "ShoppingCart", "XCircle"].map((icon) => [icon, icon]));
 const pieces = [slice(invoices, "function actionLabel(", "\n/** The next step of a record"), slice(invoices, "function capabilityAllowsAction(", "\n}\n") + "\n}", slice(invoices, "  const invoiceIdOf = ", "\n"), slice(invoices, "  const actionsFor = ", "\n  };\n") + "\n  };"];
 const stepsOf = (isReceivables, record, kind = "invoice") => run(pieces, { ...icons, isReceivables, locale: "fr", t: (key) => key, invoiceT: (_, key) => key, setOpen: 0, setActionTarget: 0, setCreditTarget: 0, openLinkedInvoice: 0, printCustomerInvoice: 0 }, ["actionsFor"]).actionsFor({ id: "x", ...record }, kind).map((action) => action.id);
 assert.deepEqual(stepsOf(true, { status: "PENDING_APPROVAL", capabilities: {} }), ["open", "print"], "a reader takes no step");
