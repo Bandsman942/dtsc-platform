@@ -13,12 +13,12 @@ Administration DTSC → Contenus et engagement → « Site public ». Neuf secti
 | Registres défilants | onglet, titre, colonnes, 3 à 6 lignes, signalements, dates | haut de l’accueil | 5 affichés ; un au moins, sans dates |
 | Clients et partenaires | nom, logo, lien, date de l’accord | sous le haut de l’accueil, une rangée par type | défilement avec Pause à partir de 6, ligne fixe en dessous |
 | Témoignages | texte, personne, fonction, entreprise, portrait, date de l’accord | bas de l’accueil | 3 affichés |
-| Questions fréquentes | question, réponse, page | accueil, DTSC Platform ou Tarifs | 40 |
+| Questions fréquentes | question, réponse, page | accueil, DTSC Platform, Tarifs ou Contact | 40 |
 | Repères des services (#1383) | délai habituel, prix de départ, exemple réel | page du service choisi, « En pratique » | un élément par service |
 | Réalisations (#1387) | travail de DTSC ou d’un client, service, titre, problème, travail fait, résultat, photo, lien, date de l’accord | Réalisations | 300, affichées par six |
 | Projets proposés (#1387) | projet, utilité, pour qui, service | bas de Réalisations | 100 |
 | Équipe (#1387) | nom, fonction, présentation, portrait, profil professionnel, date de l’accord | À propos | 60 |
-| Photos des pages (#1387) | page ou secteur, photo, description, légende | À propos et Secteurs | une par endroit |
+| Photos des pages (#1387) | page ou secteur, photo, description, légende | À propos, Secteurs et Data en Afrique | une par endroit |
 
 | Élément | Où |
 | --- | --- |

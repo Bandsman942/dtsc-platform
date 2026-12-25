@@ -47,7 +47,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
     "group": "bases",
     "source": "docs/user-guides/COMPANY_ACCOUNT.md",
     "fr": {
-      "title": "Comptes, entreprises et contextes",
+      "title": "Compte personnel et entreprises",
       "summary": "Comprendre la différence entre espace personnel et entreprise cliente.",
       "steps": [
         "Un compte personnel est distinct de l’organisation pour laquelle vous travaillez.",
@@ -78,12 +78,12 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
       "title": "Lire son tableau de bord",
       "summary": "Repérer ses actions, notifications, organisations et limites.",
       "steps": [
-        "Vérifiez le contexte actif dans l’en-tête.",
+        "Vérifiez l’espace actif dans l’en-tête.",
         "Consultez les actions importantes et suivez les liens vers les objets auxquels vous avez accès.",
-        "Lisez le statut de l’abonnement et les limites du contexte sélectionné.",
+        "Lisez le statut de l’abonnement et les limites de l’espace choisi.",
         "Sur mobile, faites défiler les rangées d’indicateurs horizontalement si nécessaire."
       ],
-      "notice": "Les compteurs sont filtrés selon vos droits et peuvent varier selon le contexte."
+      "notice": "Les compteurs sont filtrés selon vos droits et peuvent varier selon l’espace."
     },
     "en": {
       "title": "Understand your dashboard",
@@ -111,7 +111,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
         "Acceptez ou refusez l’invitation. L’acceptation seule ne garantit pas tous les droits métiers.",
         "Après l’adhésion, sélectionnez l’organisation puis utilisez les fonctions auxquelles vous êtes autorisé."
       ],
-      "notice": "Les droits restent contrôlés par le serveur ; l’ajout à un groupe ne confère pas un accès ERP."
+      "notice": "Les droits restent contrôlés par le serveur ; l’ajout à un groupe n’ouvre pas les données de l’entreprise."
     },
     "en": {
       "title": "Invitations and collaborators",
@@ -122,7 +122,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
         "Accept or decline. Membership does not grant all business permissions.",
         "After joining, switch to the organization and use features allowed for your role."
       ],
-      "notice": "Permissions are enforced server-side. Group membership does not grant ERP access."
+      "notice": "Permissions are enforced server-side. Group membership does not open the company’s data."
     }
   },
   {
@@ -132,22 +132,22 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
     "source": "docs/user-guides/BILLING.md",
     "fr": {
       "title": "Abonnement, factures et limites",
-      "summary": "Consulter l’offre appliquée sans confondre SaaS et comptabilité ERP.",
+      "summary": "Voir votre offre, vos limites et vos factures d’abonnement.",
       "steps": [
-        "Ouvrez Abonnement dans le contexte voulu : compte personnel ou organisation active.",
+        "Ouvrez Abonnement dans l’espace voulu : compte personnel ou organisation active.",
         "Lisez le nom du plan, son statut, ses dates et ses limites effectivement affichées.",
-        "Consultez les factures SaaS et les possibilités de renouvellement réellement proposées.",
+        "Consultez les factures d’abonnement et les possibilités de renouvellement réellement proposées.",
         "Pour un renouvellement manuel, suivez la procédure affichée ou contactez le support."
       ],
       "notice": "Les prix, plafonds et moyens de paiement peuvent évoluer ; la page Tarifs et l’abonnement actif font foi."
     },
     "en": {
       "title": "Subscription, invoices and limits",
-      "summary": "View your plan without confusing SaaS billing with ERP accounting.",
+      "summary": "See your plan, your limits and your subscription invoices.",
       "steps": [
         "Open Billing in the relevant personal or organizational context.",
         "Review the actual plan name, status, dates and displayed limits.",
-        "Consult SaaS invoices and available renewal options.",
+        "Consult subscription invoices and available renewal options.",
         "For manual renewal, follow the on-screen process or contact support."
       ],
       "notice": "Pricing, quotas and payment options may change; the current Plans page and active subscription are authoritative."
@@ -163,7 +163,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
       "summary": "Collaborer en tenant compte des invitations et des autorisations.",
       "steps": [
         "Ouvrez Mes collaborateurs ou la conversation autorisée.",
-        "Vérifiez les membres et le contexte avant de partager un message ou un document.",
+        "Vérifiez les membres et l’espace avant de partager un message ou un document.",
         "Utilisez les réunions ou appels uniquement lorsqu’ils sont disponibles et configurés.",
         "Pour une demande métier, privilégiez les tâches, demandes et validations plutôt qu’un simple message informel."
       ],
@@ -187,7 +187,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
     "group": "erp",
     "source": "docs/ERP_FINAL_USER_GUIDE.md",
     "fr": {
-      "title": "Comprendre le flux financier ERP",
+      "title": "Suivre l’argent de l’entreprise",
       "summary": "Budget, dépense, facture, paiement, trésorerie et comptabilité n’ont pas le même rôle.",
       "steps": [
         "Configurez les comptes et les paramètres financiers autorisés de l’entreprise.",
@@ -199,7 +199,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
       "notice": "Une dépense approuvée n’est pas nécessairement payée. Les impacts comptables suivent le workflow applicable."
     },
     "en": {
-      "title": "Understand the ERP finance workflow",
+      "title": "Follow the company’s money",
       "summary": "Budgets, expenses, invoices, payments, cash and accounting have distinct roles.",
       "steps": [
         "Set up authorized company finance accounts and settings.",
@@ -217,7 +217,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
     "group": "erp",
     "source": "docs/HOTFIX_RETAIL_GUIDED_MULTISTORE_2026.md",
     "fr": {
-      "title": "Commerce RETAIL et plusieurs boutiques",
+      "title": "Commerce et plusieurs boutiques",
       "summary": "Organiser les points de vente, gérants, articles et caisses d’une entreprise.",
       "steps": [
         "Choisissez l’entreprise de commerce autorisée et ouvrez son administration.",
@@ -229,7 +229,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
       "notice": "Les opérations Mobile Money, télécom et caisse nécessitent leurs autorisations et leur configuration métier propres."
     },
     "en": {
-      "title": "RETAIL and multiple stores",
+      "title": "Retail and several shops",
       "summary": "Organize points of sale, store managers, inventory and cash sessions.",
       "steps": [
         "Select an authorized retail organization and open its administration.",
@@ -251,7 +251,7 @@ export const PUBLIC_DOCUMENTATION: DocumentationEntry[] = [
       "summary": "Utiliser les guides contextuels et contacter le support sans divulguer d’informations sensibles.",
       "steps": [
         "Commencez par le guide affiché dans le module concerné.",
-        "Vérifiez le contexte d’entreprise actif, vos permissions et la connexion Internet.",
+        "Vérifiez l’entreprise active, vos permissions et la connexion Internet.",
         "Depuis Support, créez une demande avec une description reproductible du problème.",
         "Suivez votre ticket et ses échanges dans l’espace Support autorisé."
       ],

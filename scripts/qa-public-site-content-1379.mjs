@@ -24,7 +24,7 @@ assert.deepEqual(codes("registers", defaultRegisters), {});
 for (const locale of ["fr", "en"]) {
   const content = publicSiteContent(everything(), locale);
   assert.deepEqual(plain(content.registers), plain(publicHomeCopy[locale].ledger.pages), `${locale}: same registers, figures written the English way`);
-  assert.deepEqual([content.clients, content.partners, content.testimonials, content.questions, content.services], [[], [], [], { home: [], platform: [], pricing: [] }, {}], "nothing is invented");
+  assert.deepEqual([content.clients, content.partners, content.testimonials, content.questions, content.services], [[], [], [], { home: [], platform: [], pricing: [], contact: [] }, {}], "nothing is invented");
 }
 
 // 2. No logo and no testimonial without a written agreement; a hidden one can wait for it.
@@ -59,7 +59,7 @@ assert.deepEqual(shown.registers.map(({ id }) => id), [cash.id, "now"]);
 assert.deepEqual(shown.clients, [{ id: "a", name: "QA A", image, link: "https://example.com/" }]);
 assert.deepEqual([shown.partners.length, shown.testimonials.length], [1, 1]);
 assert.doesNotMatch(JSON.stringify(shown), /agreedOn|2026-01-02|visible/, "agreement dates stay in the Console");
-assert.deepEqual(shown.questions, { home: [{ id: "q", question: "How much?", answer: ["One line."] }], platform: [], pricing: [{ id: "p", lang: "fr", question: "Combien ?", answer: ["Une ligne.", "Une autre."] }] }, "a missing translation shows the French text, declared as French");
+assert.deepEqual(shown.questions, { home: [{ id: "q", question: "How much?", answer: ["One line."] }], platform: [], pricing: [{ id: "p", lang: "fr", question: "Combien ?", answer: ["Une ligne.", "Une autre."] }], contact: [] }, "a missing translation shows the French text, declared as French");
 assert.deepEqual([englishMissing(testimonial), englishMissing(question), englishMissing(cash), englishMissing({ ...cash, columnsEn: ["a", "b", "c", null] })], [true, false, false, true]);
 assert.deepEqual(readSiteItems("logos", [logo, { id: "damaged" }, null]).map(({ id }) => id), ["a"], "one damaged item does not hide the others");
 assert.deepEqual(readSiteItems("logos", { a: 1 }), []);

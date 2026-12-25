@@ -6,7 +6,6 @@ import { PublicLink } from "@/components/public/public-link";
 import { publicFooterLinks, publicNavigationLinks } from "@/components/public/public-links";
 import { EnglishVersionNotice } from "@/components/public/public-language-notice";
 import { PublicNav } from "@/components/public/public-nav";
-import { PublicScrollAnimator } from "@/components/public/public-scroll-animator";
 import { publicAction, publicColumn } from "@/components/public/public-section";
 import { PublicSectionTarget } from "@/components/public/public-section-target";
 import { identityCopyright, identityLocation, identitySlogan, identityWhatsappHref } from "@/lib/identity/dtsc-identity";
@@ -17,7 +16,7 @@ import { publicHref } from "@/lib/public-urls";
 import { cn } from "@/lib/utils";
 
 /** The logo on its paper label: its colours need a white ground, in both themes. */
-function LogoLabel({ name, priority = false }: { name: string; priority?: boolean }) {
+export function LogoLabel({ name, priority = false }: { name: string; priority?: boolean }) {
   return (
     <span className="dtsc-logo-label">
       <span className="block border border-dtsc-gold px-2.5 py-1">
@@ -33,7 +32,6 @@ export async function PublicHeader() {
     <>
       <style dangerouslySetInnerHTML={{ __html: publicFontStyles }} />
       <header lang={locale} className="dtsc-public-header dtsc-cloth sticky top-0 z-[90] border-b border-dtsc-gold">
-        <PublicScrollAnimator />
         <PublicSectionTarget />
         <VisitTracker />
         <div className={cn(publicColumn, "flex items-center justify-between gap-4 py-2.5")}>
@@ -64,7 +62,7 @@ export async function PublicFooter({ call = true }: { call?: boolean }) {
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <PublicLink locale={locale} href="/contact" className={publicAction.navy}>{copy.footer.expert}</PublicLink>
-              <a href={identityWhatsappHref(identity)} className={publicAction.link}>{copy.footer.whatsapp}</a>
+              <a href={identityWhatsappHref(identity, copy.footer.whatsappMessage)} className={publicAction.link}>{copy.footer.whatsapp}</a>
             </div>
           </div>
         </div>

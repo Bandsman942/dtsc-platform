@@ -7,11 +7,11 @@ import { ProductScopedProfessionalToolbox } from "@/components/productivity/prod
 import { FloatingActionHubProvider } from "@/components/floating-actions/floating-action-hub";
 import { SensitiveActionConfirmationProvider } from "@/components/ui/sensitive-action-confirmation-provider";
 import { ToastProvider } from "@/components/ui/toast-provider";
-import { dtsc } from "@/lib/dtsc";
 import { identityStructuredData, jsonLd } from "@/lib/identity/dtsc-identity";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { getCurrentHostType } from "@/lib/domains";
 import { getProductBaseUrl, getProductDefinition } from "@/lib/product-registry";
+import { servicesCopy } from "@/lib/public-i18n/services";
 import { publicSiteMetadata } from "@/lib/public-i18n/site-metadata";
 import { getPublicLocale } from "@/lib/public-locale";
 import "./globals.css";
@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} className={`${geistSans.variable} ${geistMono.variable}`} data-dtsc-product={product.code.toLowerCase()} suppressHydrationWarning>
       <body data-dtsc-responsive-root className="min-w-0 max-w-full overflow-x-clip antialiased">
-        {isPublic ? <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={jsonLd({ "@context": "https://schema.org", "@type": ["Organization", "ProfessionalService"], ...identityStructuredData(identity, locale), url: publicUrl, areaServed: ["RDC", "Afrique"], serviceType: dtsc.services })} /> : null}
+        {isPublic ? <script type="application/ld+json" suppressHydrationWarning dangerouslySetInnerHTML={jsonLd({ "@context": "https://schema.org", "@type": ["Organization", "ProfessionalService"], ...identityStructuredData(identity, locale), url: publicUrl, areaServed: ["RDC", "Afrique"], serviceType: servicesCopy[locale].items.map(({ name }) => name) })} /> : null}
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <PWARegister enabled={product.pwa !== "disabled"} />
           <ToastProvider />

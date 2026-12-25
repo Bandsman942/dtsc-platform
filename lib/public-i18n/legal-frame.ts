@@ -1,6 +1,5 @@
 // Wording shared by the three legal pages. {version} and {date} are filled in by the page.
 const fr = {
-  label: "Informations légales",
   version: "Version {version}",
   effective: "En vigueur le {date}",
   law: "Droit de la RDC",
@@ -30,7 +29,6 @@ const fr = {
 };
 
 const en: typeof fr = {
-  label: "Legal information",
   version: "Version {version}",
   effective: "In force on {date}",
   law: "DRC law",

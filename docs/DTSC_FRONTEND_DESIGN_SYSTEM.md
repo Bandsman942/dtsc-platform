@@ -112,7 +112,7 @@ Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, 
 
 ## Site public
 
-Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle, puis par #1383 pour Services, les pages de service, DTSC Platform et Tarifs, et par #1387 pour Secteurs, Réalisations et À propos. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
+Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle, puis par #1383 pour Services, les pages de service, DTSC Platform et Tarifs, par #1387 pour Secteurs, Réalisations et À propos, et par #1391 pour Contact, Ressources, articles, Data en Afrique, documentation, textes légaux, assistant, hors ligne et adresse inconnue. Tout le site public le suit. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
 
 | Classe | Clair | Sombre | Usage |
 | --- | --- | --- | --- |
@@ -135,7 +135,10 @@ Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le p
 - **Actions** : `publicAction.gold` sur la toile, `publicAction.navy` sur le papier, une par section. Le reste est un lien souligné.
 - **Coins** : `rounded-label`, 4 px. Les 12, 16 et 24 px restent à l'application.
 - **Toile** : `dtsc-cloth` est marine dans les deux thèmes. Le papier suit le thème, sauf l'étiquette du logo, toujours blanche.
-- **Listes de cartes** : `filledRows(nombre)`. La dernière rangée occupe toute la largeur.
+- **Listes** : des lignes entre filets, sous un trait bordeaux. Jamais de cartes répétées.
+- **Champs du site** : dans `ContactForm`, une ligne à remplir en écriture manuscrite ; ailleurs, un cadre simple avec son libellé au-dessus. L’erreur est écrite sous le champ, et le champ reçoit le focus.
+- **Lecture** : `ReadingHeader` sur papier, sans toile, puis une colonne de 48 rem et un texte de 18 à 20 px (`dtsc-article-reader`). Une citation est manuscrite.
+- **Assistant** : ce que le visiteur écrit est manuscrit, ce que répond l’assistant est imprimé.
 - **Défilement** : un bouton Pause visible, arrêt hors de l'écran et si le visiteur réduit les animations. Texte et commandes sont à côté de l'image, jamais dessus.
 - **Téléphone** : aucun bouton flottant. L'assistant a sa place en fin de page.
 - **Logos** : `LogoStrip`. Étiquette blanche à filet doré, une seule couleur, dans les deux thèmes. À partir de six logos, défilement lent avec Pause ; en dessous, une ligne fixe.

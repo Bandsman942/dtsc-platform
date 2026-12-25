@@ -1,3 +1,16 @@
+## 2026-12-25 — v1.66.0 candidate — Refonte du site public, lot 5 : contact, ressources et contrôle final (#1391)
+
+- Contact : une seule feuille. La phrase qui ressemble au client, son nom, puis un téléphone ou un e-mail. Avant, une personne sans e-mail ne pouvait pas écrire à DTSC.
+- WhatsApp s’ouvre avec le message déjà commencé.
+- Administration DTSC → Paramètres → Identité : horaires et délai de réponse, en français et en anglais. Vides, ils n’apparaissent nulle part.
+- « Site public » : questions fréquentes de la page Contact, photo du dossier « Data en Afrique ».
+- Ressources et articles : lecture au nouveau design, inscription aux prochaines publications, catégories vides masquées. Sur les pages anglaises, dates, réactions et commentaires passent en anglais.
+- Data en Afrique : un dossier à lire, deux chiffres avec leur source. Les photos de banque d’images et les visuels défilants sont retirés du site.
+- Documentation, textes légaux, assistant et page hors ligne au même design. Le contenu des textes légaux ne change pas.
+- Correction : une adresse inconnue proposait seulement « Retour au dashboard ». Le visiteur retrouve le site.
+- Un seul vocabulaire : les assistants décrivent les services avec les mots de leurs pages, et reconnaissent les questions sur la caisse, le stock ou les factures.
+- Migration additive : l’e-mail d’un message du site devient facultatif. Aucune nouvelle route. [Règles et recette](PUBLIC_NAVIGATION_V2.md#pages-de-la-relation-1391).
+
 ## 2026-12-25 — v1.65.0 candidate — Trésorerie, Caisse, Banque et Rapprochements au nouveau design, factures annulables (#1389)
 
 - Une facture client ou fournisseur en brouillon ou refusée s’annule, avec un motif, par la personne qui l’a créée. Son numéro est conservé. La dépense qu’elle retenait redevient libre.

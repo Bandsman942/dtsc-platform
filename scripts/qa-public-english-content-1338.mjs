@@ -40,17 +40,13 @@ for (const file of catalogues) {
   for (const [name, wording] of wordings) compare(`${file} ${name}`, wording.fr, wording.en);
 }
 
-const { publicPages } = await load("lib/public-content.ts");
-const { getPublicPage } = await load("lib/public-content-en.ts");
-assert.deepEqual(Object.keys(publicPages), ["data"]);
-compare("public-content data", publicPages.data, getPublicPage("data", "en"));
 assert.deepEqual(problems, []);
 
 assert.match(read("components/public/public-shell.tsx"), /<PublicSectionTarget \/>/, "Without it, links to a section stay at the top of the page.");
 
 // Visible wording stays in the catalogues, never in the pages or components.
-const pages = ["app/page.tsx", ...["services", "dtsc-platform", "tarifs", "secteurs", "projets", "a-propos", "contact", "data-afrique"].map((name) => `app/${name}/page.tsx`)];
-const translated = [...pages, "app/services/[slug]/page.tsx", ...["info-page", "contact-newsletter-section", "dtsc-agent-widget", "hero-image-carousel", "public-language-notice", "public-shell", "home/ledger-carousel", "home/need-finder", "site/offer-tabs", "site/service-facts", "site/service-sample", "site/sector-finder", "site/project-list", "site/project-ideas", "site/team", "site/page-photo"].map((name) => `components/public/${name}.tsx`)];
+const pages = ["app/page.tsx", ...["services", "dtsc-platform", "tarifs", "secteurs", "projets", "a-propos", "contact", "data-afrique", "ressources"].map((name) => `app/${name}/page.tsx`)];
+const translated = [...pages, "app/services/[slug]/page.tsx", "app/ressources/[slug]/page.tsx", "app/offline/page.tsx", ...["dtsc-agent-widget", "publication-engagement", "public-language-notice", "public-shell", "home/ledger-carousel", "home/need-finder", "site/offer-tabs", "site/service-facts", "site/service-sample", "site/sector-finder", "site/project-list", "site/project-ideas", "site/team", "site/page-photo", "site/contact-form", "site/newsletter-form", "site/reading-header"].map((name) => `components/public/${name}.tsx`)];
 for (const file of translated) {
   const code = read(file).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(code, /[éèêàçùôî]|=== "en" \? "|>\s*[A-Z][a-z]+ [a-z]+[^<{}]*</, `${file}: visible text must come from lib/public-i18n.`);
@@ -59,7 +55,7 @@ for (const file of pages) assert.match(read(file), /generateMetadata = [^\n]*pub
 assert.match(read("app/services/[slug]/page.tsx"), /publicPageMetadata\(servicePath\(id\), \{ fr: wording\("fr"\), en: wording\("en"\) \}\)[\s\S]*getPublicLocale\(\)/);
 
 // Every public page declares the language of its content. Legal pages: qa-legal-texts-1355.mjs.
-for (const file of ["app/page.tsx", "app/services/page.tsx", "app/services/[slug]/page.tsx", "app/dtsc-platform/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "app/secteurs/page.tsx", "app/projets/page.tsx", "app/a-propos/page.tsx", "components/public/info-page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
+for (const file of ["app/page.tsx", "app/services/page.tsx", "app/services/[slug]/page.tsx", "app/dtsc-platform/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "app/secteurs/page.tsx", "app/projets/page.tsx", "app/a-propos/page.tsx", "app/data-afrique/page.tsx", "app/ressources/page.tsx", "app/ressources/[slug]/page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
 assert.match(read("components/public/public-shell.tsx"), /<header lang=\{locale\}[\s\S]*<footer lang=\{locale\}/);
 
 // Published offers: every seeded text has an English version, found by its exact French wording.
@@ -84,4 +80,4 @@ assert.match(route, /publicAssistantCopy\[locale\]\.replies/);
 assert.match(route, /locale === "en" \? ENGLISH_ASSISTANT_GUIDANCE/);
 assert.doesNotMatch(route, /reply: "/, "Fixed assistant answers must come from the catalogue.");
 assert.ok(read("app/sitemap.ts").includes('path: "/tarifs"'));
-console.log(`PASS public English content #1338 — ${catalogues.length} catalogues, 1 long page, offers and language of each page.`);
+console.log(`PASS public English content #1338 — ${catalogues.length} catalogues, offers and language of each page.`);

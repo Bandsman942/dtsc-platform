@@ -35,7 +35,7 @@ Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à 
 - `components/public/public-links.ts` est la seule liste des pages. En-tête, menu mobile et pied de page la lisent ; ajouter une page se fait à cet endroit, avec son libellé FR/EN.
 - Ressources : changer de filtre ou de tri ne remonte pas la page (`scroll={false}`). La pagination revient au début du catalogue.
 - Documentation : un guide ouvert affiche la liste de tous les guides, à gauche dès 1024 px, dépliable en dessous.
-- Articles : le retour et le sommaire suivent la langue de l’article.
+- Articles : le site parle la langue de l’adresse, l’article garde la sienne et la déclare.
 
 ## Recette propriétaire (#1374)
 
@@ -45,7 +45,7 @@ Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à 
 4. Téléphone : ouvrir Menu, choisir une page, rouvrir Menu : la page courante est marquée. Ouvrir puis fermer la recherche : le menu est toujours là.
 5. Accueil : arrêter le défilement, déplacer la règle, changer de registre. Toucher une phrase de client, ouvrir le service.
 6. Téléphone : aucun bouton ne couvre la page. L’assistant s’ouvre en bas de l’accueil.
-7. Secteurs, À propos, Contact, Data en Afrique : titres entiers, rangées de cartes complètes, commandes sous l’image.
+7. Secteurs, À propos, Contact, Data en Afrique : titres entiers, aucune photo de banque d’images.
 8. Ressources : changer de catégorie, la page ne remonte pas. Documentation : ouvrir un guide, puis un autre depuis la liste.
 
 ## Pages de l’offre (#1383)
@@ -104,3 +104,35 @@ Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à 
 6. « Photos des pages » : ajouter la photo de la page À propos et celle d’un secteur.
 7. Masquer ces éléments, publier : les pages reviennent à leur état précédent, sans trou.
 8. Français et anglais, clair et sombre.
+
+## Pages de la relation (#1391)
+
+| Page | Textes | Réglé dans la Console |
+| --- | --- | --- |
+| Contact, `/contact` | `lib/public-i18n/contact.ts`, phrases des clients dans `services.ts` | contacts, horaires, délai de réponse (Identité) ; questions (Site public) |
+| Ressources, `/ressources` et ses articles | `lib/public-i18n/resources.ts` | publications |
+| Data en Afrique, `/data-afrique` | `lib/public-i18n/data-africa.ts` | une photo |
+| Hors ligne, adresse inconnue | `lib/public-i18n/shared.ts`, `public/offline.html` | contacts |
+
+- Le formulaire demande un nom et **un** moyen de répondre. `readContact()` reconnaît un e-mail ou un numéro ; le serveur refuse un message sans l’un des deux.
+- `/contact?service=<nom>#contact` et `/contact?sector=<nom>#contact` arrivent avec leur phrase déjà choisie. Une valeur inconnue est ignorée.
+- Le lien WhatsApp reprend la phrase choisie et ce que le visiteur a écrit.
+- Horaires et délai de réponse n’existent que dans l’Identité. Le site n’écrit aucune promesse de délai.
+- Chaque chiffre de Data en Afrique porte sa source, datée et liée. On change les deux ensemble.
+- Ressources n’affiche que les catégories qui contiennent une publication.
+- `app/not-found.tsx` : le site public ramène au site, l’application au tableau de bord.
+- `lib/public-assistant-knowledge.ts` donne aux deux assistants les services tels que les pages les décrivent.
+
+`scripts/qa-public-relation-1391.mjs` et `tests/e2e/issue-1391-public-relation.spec.mjs` contrôlent ces règles.
+
+### Recette propriétaire (#1391)
+
+1. Contact, sur téléphone : choisir une phrase, écrire son nom et un numéro, envoyer. Le message arrive dans la boîte de contact, sans e-mail d’expéditeur.
+2. « Écrire sur WhatsApp » : la conversation s’ouvre avec la phrase choisie.
+3. Administration DTSC → Paramètres → Identité : saisir les horaires et le délai de réponse, publier, relire Contact en français puis en anglais. Les vider : ils disparaissent.
+4. Ressources : ouvrir le dossier, chercher un sujet, changer de catégorie, s’inscrire aux publications.
+5. Ouvrir un article depuis `/en/ressources` : menus, date et commentaires en anglais, texte dans sa langue.
+6. Data en Afrique : ouvrir les deux sources.
+7. Taper une adresse inconnue : la page ramène au site.
+8. Accueil : ouvrir l’assistant, demander « comment suivre mon stock ? ».
+9. Documentation, textes légaux, puis tout le site : français et anglais, clair et sombre.

@@ -14,7 +14,7 @@ const labels: Record<Iteration08GuideCode, { fr: string; en: string }> = {
   PUBLIC_SITE: { fr: "Site public DTSC", en: "DTSC public website" },
   PUBLIC_NAVIGATION: { fr: "Navigation publique", en: "Public navigation" },
   PUBLIC_SEARCH: { fr: "Recherche publique", en: "Public search" },
-  PUBLIC_SERVICES: { fr: "Services et sept leviers", en: "Services and seven levers" },
+  PUBLIC_SERVICES: { fr: "Services", en: "Services" },
   PUBLIC_SOLUTIONS: { fr: "Page DTSC Platform", en: "DTSC Platform page" },
   PUBLIC_SECTORS: { fr: "Secteurs accompagnés", en: "Supported sectors" },
   PUBLIC_PROJECTS: { fr: "Projets et niveaux de preuve", en: "Projects and evidence levels" },

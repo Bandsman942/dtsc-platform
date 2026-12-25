@@ -1775,15 +1775,16 @@ export const newsletterSubscriberAdminSchema = z.object({
   action: z.enum(["UPDATE", "CONVERT_EXISTING", "ARCHIVE", "UNSUBSCRIBE"]).default("UPDATE"),
 });
 
+/** One way to answer is enough: many clients have a phone number and no email address. */
 export const publicContactSchema = z.object({
-  name: z.string().min(2).max(120),
-  email: z.string().email().max(180).transform((email) => email.toLowerCase()),
-  phone: z.string().max(40).optional().or(z.literal("")),
+  name: z.string().trim().min(2).max(120),
+  email: z.string().email().max(180).transform((email) => email.toLowerCase()).optional().or(z.literal("")),
+  phone: z.string().trim().max(40).optional().or(z.literal("")),
   companyName: z.string().max(160).optional().or(z.literal("")),
   subject: z.string().min(3).max(160),
   message: z.string().min(10).max(3_000),
   source: z.string().max(80).default("landing"),
-});
+}).refine(({ email, phone }) => Boolean(email || phone), { path: ["phone"], message: "CONTACT_REQUIRED" });
 
 const agentMessageSchema = z.object({
   role: z.enum(["user", "assistant"]),

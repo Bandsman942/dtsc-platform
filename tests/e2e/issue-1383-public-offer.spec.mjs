@@ -40,14 +40,14 @@ test("from a sentence to a proposal, without typing the subject again", async ({
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Formations");
     await page.getByRole("link", { name: "Demander une proposition" }).first().click();
     await expect(page).toHaveURL(/\/contact\?service=formations#contact$/);
-    await expect(page.getByLabel("Objet de la demande")).toHaveValue("Formations");
+    await expect(page.getByRole("radio", { name: /L’équipe n’utilise pas nos outils/ })).toBeChecked();
   }
   await page.goto(base + "/en/contact?service=%3Cscript%3E", { waitUntil: "load" });
-  await expect(page.getByLabel("Subject"), "an unknown service is ignored").toHaveValue("");
+  await expect(page.getByRole("radio", { name: /I do not know where to start/ }), "an unknown service is ignored").toBeChecked();
 });
 
 test("DTSC Platform shows its real screens and opens an account or a demonstration", async ({ page }) => {
-  for (const [language, start, demo, subject] of [["", "Créer un compte gratuit", "Demander une démonstration", "Démonstration de DTSC Platform"], ["/en", "Create a free account", "Ask for a demonstration", "DTSC Platform demonstration"]]) {
+  for (const [language, start, demo, sentence] of [["", "Créer un compte gratuit", "Demander une démonstration", /Je voudrais voir DTSC Platform/], ["/en", "Create a free account", "Ask for a demonstration", /I would like to see DTSC Platform/]]) {
     await page.goto(base + language + "/dtsc-platform", { waitUntil: "load" });
     for (const image of await page.locator("figure img").all()) {
       await image.scrollIntoViewIfNeeded();
@@ -56,7 +56,7 @@ test("DTSC Platform shows its real screens and opens an account or a demonstrati
     await expect(page.getByRole("link", { name: start })).toHaveAttribute("href", /\/auth\/sign-up/);
     await page.getByRole("link", { name: demo }).click();
     await expect(page).toHaveURL(new RegExp(`${language}/contact\\?service=dtsc-platform#contact$`));
-    await expect(page.getByLabel(language ? "Subject" : "Objet de la demande")).toHaveValue(subject);
+    await expect(page.getByRole("radio", { name: sentence })).toBeChecked();
   }
 });
 

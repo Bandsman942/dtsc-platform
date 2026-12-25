@@ -25,7 +25,7 @@ test("one industry at a time, with its own address, from the home page to the fo
     const [button, sheet] = [await open.boundingBox(), await page.locator("#sector-education").boundingBox()];
     expect(sheet.y).toBeGreaterThanOrEqual(button.y + button.height - 8);
     await page.locator("#sector-education").getByRole("link", { name: "Parler de mon secteur" }).click();
-    await expect(page.getByLabel("Objet de la demande")).toHaveValue("Secteur\u00a0: Éducation");
+    await expect(page.getByRole("radio", { name: /Je travaille dans ce secteur\s: Éducation/ })).toBeChecked();
   }
 });
 

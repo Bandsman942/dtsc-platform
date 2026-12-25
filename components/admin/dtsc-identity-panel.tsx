@@ -51,6 +51,10 @@ export function DtscIdentityPanel({ identity, revision, lastChange, mailbox, lin
       { name: "whatsapp", type: "tel", label: tr("WhatsApp"), hint: tr("Avec l’indicatif du pays : +243…") },
       { name: "phone", type: "tel", label: tr("Autre téléphone"), hint: tr("Laissez vide si WhatsApp est le seul numéro.") },
       { name: "website", type: "url", label: tr("Site web"), hint: tr("Adresse affichée. Le nom de domaine lui-même se règle chez l’hébergeur.") },
+      { name: "hoursFr", label: tr("Horaires en français"), hint: tr("Par exemple : du lundi au vendredi, de 8 h à 17 h. Vide, rien ne s’affiche.") },
+      { name: "hoursEn", label: tr("Horaires en anglais") },
+      { name: "replyFr", label: tr("Délai de réponse en français"), hint: tr("Par exemple : dans la journée. Écrivez seulement ce que DTSC tient toujours.") },
+      { name: "replyEn", label: tr("Délai de réponse en anglais") },
     ] },
     { title: tr("Siège"), fields: [
       { name: "address", label: tr("Adresse") },

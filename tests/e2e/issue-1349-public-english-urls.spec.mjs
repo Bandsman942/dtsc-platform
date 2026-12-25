@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const services = ["donnees-et-tableaux-de-bord", "intelligence-artificielle", "applications-sur-mesure", "audit-et-organisation", "formations", "marketing-digital", "imprimerie-numerique"].map((slug) => `/services/${slug}`);
@@ -126,13 +127,22 @@ test.describe("browser in English", () => {
   });
 
   test("resources keep the language through filters and search", async ({ page }) => {
-    await page.goto(base + "/en/ressources", { waitUntil: "load" });
-    await page.getByRole("link", { name: /^Guides/ }).first().click();
-    await expect(page).toHaveURL(/\/en\/ressources\?category=GUIDE$/);
-    await page.getByRole("search").getByRole("searchbox").fill("kpi");
-    await page.getByRole("search").getByRole("searchbox").press("Enter");
-    await expect(page).toHaveURL(/\/en\/ressources\?.*q=kpi/);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+/.test(base)) throw new Error("Never seed Production");
+    const prisma = new PrismaClient();
+    const slug = `qa-1349-guide-${Date.now()}`;
+    await prisma.publicPublication.create({ data: { slug, title: "Guide QA", excerpt: "Un guide pour les filtres.", category: "GUIDE", published: true, publishedAt: new Date(0), content: "Un guide." } });
+    try {
+      await page.goto(base + "/en/ressources", { waitUntil: "load" });
+      await page.getByRole("link", { name: /^Guides/ }).first().click();
+      await expect(page).toHaveURL(/\/en\/ressources\?category=GUIDE$/);
+      await page.getByRole("search").getByRole("searchbox").fill("kpi");
+      await page.getByRole("search").getByRole("searchbox").press("Enter");
+      await expect(page).toHaveURL(/\/en\/ressources\?.*q=kpi/);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    } finally {
+      await prisma.publicPublication.deleteMany({ where: { slug } });
+      await prisma.$disconnect();
+    }
   });
 });
 

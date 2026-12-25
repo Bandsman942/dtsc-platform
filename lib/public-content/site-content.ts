@@ -90,7 +90,7 @@ const testimonialItem = z.object({
   agreedOn: agreement,
 }).strict().superRefine(requiredWhenVisible({ agreedOn: "AGREEMENT" }));
 
-export const questionPages = ["home", "platform", "pricing"] as const;
+export const questionPages = ["home", "platform", "pricing", "contact"] as const;
 export type QuestionPage = (typeof questionPages)[number];
 const questionItem = z.object({
   ...base,

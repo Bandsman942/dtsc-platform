@@ -1,36 +1,4 @@
-// Titles and descriptions of the public pages (browser tab, search results, link previews).
-const fr = {
-  contact: {
-    title: "Contact DTSC — transformer un besoin en résultat mesurable",
-    description: "Présentez votre contexte à DTSC. Nous identifions le levier numérique prioritaire, le premier livrable utile et le résultat à mesurer.",
-  },
-  data: {
-    title: "Data en Afrique — structurer les données pour mieux décider",
-    description: "Comprendre pourquoi la data devient stratégique en Afrique et comment DTSC relie Data & BI, audit et indicateurs pour PME, santé, assurances et ONG.",
-  },
-  resources: {
-    title: "Ressources DTSC — articles, guides et cas pratiques",
-    description: "Explorez les articles, guides, cas pratiques, démonstrations et réflexions DTSC sur la transformation digitale, la data, l'IA et les entreprises.",
-  },
-};
-
-const en: typeof fr = {
-  contact: {
-    title: "Contact DTSC — turn a need into a measurable result",
-    description: "Tell DTSC about your situation. We identify the priority digital service, the first useful deliverable and the result to measure.",
-  },
-  data: {
-    title: "Data in Africa — structure your data to decide better",
-    description: "Understand why data is becoming strategic in Africa and how DTSC connects Data & BI, audits and indicators for SMEs, healthcare, insurance and NGOs.",
-  },
-  resources: {
-    title: "DTSC resources — articles, guides and case studies",
-    description: "Explore DTSC articles, guides, case studies, demonstrations and views on digital transformation, data, AI and business.",
-  },
-};
-
-export const publicPagesMetadata = { fr, en };
-
+// Titles and descriptions of the legal pages. Every other page keeps its own next to its wording.
 export const legalPagesMetadata = {
   fr: {
     terms: { title: "Conditions d’utilisation de DTSC Platform", description: "Compte, offres, paiement, rétractation, intelligence artificielle et responsabilités, avec les articles du Code du numérique de la RDC." },

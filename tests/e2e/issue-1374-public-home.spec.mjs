@@ -54,8 +54,6 @@ test.describe("French visitor", () => {
     await expect(page.getByRole("slider")).toHaveValue("6");
     await page.waitForTimeout(3500);
     await expect(page.getByRole("slider")).toHaveValue("6");
-    await page.goto(base + "/data-afrique", { waitUntil: "load" });
-    await expect(page.getByRole("button", { name: "Lancer le défilement" })).toBeVisible();
   });
 
   test("each client sentence opens its answer, beside it on a computer and below it on a phone", async ({ page }) => {
@@ -91,7 +89,7 @@ test.describe("French visitor", () => {
 });
 
 for (const locale of ["fr", "en"]) {
-  test(`no internal note, empty slot, cut title or hole on the ${locale} pages`, async ({ browser }) => {
+  test(`no internal note, empty slot or cut title on the ${locale} pages`, async ({ browser }) => {
     test.setTimeout(180_000);
     const context = await browser.newContext({ locale: locale === "fr" ? "fr-FR" : "en-US", viewport: { width: 1440, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
     try {
@@ -105,10 +103,6 @@ for (const locale of ["fr", "en"]) {
         expect(text, path).not.toMatch(PLACEHOLDER);
         // Text painted with a clipped background loses the bottom of p and g when its line is tight.
         expect(await page.locator("main h1").evaluate((title) => getComputedStyle(title).backgroundClip), path).not.toBe("text");
-        // The last row of a list of cards is as wide as the others.
-        const holes = await page.locator(".dtsc-filled-rows").evaluateAll((lists) => lists.map((list) => Math.round(list.getBoundingClientRect().right - Math.max(...[...list.children].slice(-1).map((card) => card.getBoundingClientRect().right)))));
-        for (const hole of holes) expect(Math.abs(hole), path).toBeLessThanOrEqual(2);
-        if (path === "/contact") expect(holes, path).toHaveLength(1);
       }
       expect(missing).toEqual([]);
     } finally {
@@ -116,31 +110,6 @@ for (const locale of ["fr", "en"]) {
     }
   });
 }
-
-test("the image carousel keeps its text and controls off the picture", async ({ browser }) => {
-  const context = await browser.newContext({ locale: "fr-FR", serviceWorkers: "block" });
-  try {
-    const page = await context.newPage();
-    for (const [path, width] of [["/data-afrique", 1440], ["/data-afrique", 390]]) {
-      await page.setViewportSize({ width, height: 850 });
-      await page.goto(base + path, { waitUntil: "load" });
-      const figure = page.locator("figure").filter({ has: page.getByRole("button", { name: "Afficher l'image suivante" }) });
-      // The block rises into place when the page opens: measure once it is there.
-      await figure.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => null))));
-      const image = await figure.locator("img").boundingBox();
-      for (const control of await figure.getByRole("button").all()) {
-        const box = await control.boundingBox();
-        expect(box.y).toBeGreaterThanOrEqual(image.y + image.height - 1);
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-      }
-      await figure.getByRole("button", { name: "Afficher l'image suivante" }).click();
-      await expect(figure).toContainText(/2 \/ \d/);
-      await expect(figure.getByRole("button", { name: "Lancer le défilement" })).toBeVisible();
-    }
-  } finally {
-    await context.close();
-  }
-});
 
 test("the home page is accessible with the menu and an answer open, in both themes", async ({ browser }) => {
   test.setTimeout(120_000);
