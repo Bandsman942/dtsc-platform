@@ -112,7 +112,7 @@ Pour tout nouveau texte : 12 px au minimum, graisse 600 au plus hors primitive, 
 
 ## Site public
 
-Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle, puis par #1383 pour Services, les pages de service, DTSC Platform et Tarifs. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
+Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le pied de page et le socle, puis par #1383 pour Services, les pages de service, DTSC Platform et Tarifs, et par #1387 pour Secteurs, Réalisations et À propos. Les autres pages l'adoptent dans leur lot. Le site ressemble à un registre relié : toile marine, étiquette dorée, papier réglé.
 
 | Classe | Clair | Sombre | Usage |
 | --- | --- | --- | --- |
@@ -145,7 +145,11 @@ Livré par #1374, sous le nom « Le registre », pour l’accueil, le menu, le p
 - **Règles d’une offre** : `RuledList`, des lignes entre filets noirs. Jamais de cartes à icône.
 - **Exemple de livrable** : `ServiceSample`, une feuille de registre qui porte toujours « Exemple, données fictives ». `signalTones` colore un signalement.
 - **Offres** : `OfferTabs`, deux intercalaires. Les offres sont côte à côte sur ordinateur, leurs lignes à la même hauteur (`subgrid`), l’une sous l’autre sur téléphone.
-- **Contenu modifiable** : registres, logos, témoignages, questions et repères des services se changent dans la Console, jamais dans le code ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
+- **Choix d’un secteur** : `SectorFinder`, des intercalaires au-dessus d’une feuille sur ordinateur, un accordéon sur téléphone. Un seul ouvert, avec son adresse.
+- **Réalisation** : `ProjectList`, une feuille par projet, image à gauche et problème, travail, résultat à droite ; trois colonnes sans image.
+- **Équipe** : `Team`, portrait `dtsc-portrait` à filet blanc, nom et fonction à droite. Initiales dorées sur la toile sans portrait. Deux ou trois personnes par rangée sur ordinateur.
+- **Photo d’une page** : `PagePhoto`, filet doré et légende dessous. Sans photo, le texte prend la place : jamais de cadre vide ni de photo de banque d’images.
+- **Contenu modifiable** : registres, logos, témoignages, questions, repères des services, réalisations, équipe et photos se changent dans la Console, jamais dans le code ([règles](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379)).
 - **Preuves** : un exemple porte la mention « données fictives ». Une section sans matière réelle et autorisée ne s'affiche pas. Une consigne interne n'est jamais un texte de page.
 
 `scripts/qa-public-home-1374.mjs` contrôle les contrastes, les calculs des registres d'exemple et l'absence de consignes internes.

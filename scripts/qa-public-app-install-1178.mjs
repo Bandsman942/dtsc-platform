@@ -78,7 +78,7 @@ const signIn = read("app/auth/sign-in/page.tsx");
 const shell = read("components/auth/account-product-shell.tsx");
 const authForm = read("components/auth/auth-form.tsx");
 const signUp = read("app/auth/sign-up/page.tsx");
-const imageCatalog = read("lib/public-site-company-en.ts");
+const nextConfig = read("next.config.ts");
 assert.match(signIn, /variant="erp-sign-in"/);
 assert.match(signIn, /locale=\{uiLocale\}/);
 assert.match(signIn, /<AuthForm mode="sign-in" uiLocale=\{uiLocale\}/);
@@ -86,8 +86,8 @@ assert.match(signIn, /resolveValidatedAccountLandingRedirect/);
 assert.match(shell, /variant === "erp-sign-in"/);
 assert.match(shell, /<Image[\s\S]*src=\{ERP_PHOTO\}[\s\S]*alt=\{t\.photo\}/);
 assert.match(shell, /photo-1551288049-bebda4e38f71/);
-assert.match(imageCatalog, /photo-1551288049-bebda4e38f71/,
-  "Photographic ERP analytics visual must reuse the project's existing approved source");
+assert.match(nextConfig, /images\.unsplash\.com/,
+  "Photographic ERP analytics visual must come from an approved source (its former page was removed by #1387)");
 assert.match(shell, /lg:grid-cols-\[/);
 assert.match(shell, /order-2[\s\S]*lg:order-1/);
 assert.match(shell, /premiumText\[locale\]/);

@@ -1,3 +1,13 @@
+## 2026-12-25 — v1.63.0 candidate — Refonte du site public, lot 4 : réalisations, secteurs, équipe (#1387)
+
+- Réalisations : les travaux de DTSC et les projets de clients, avec le problème, le travail fait et le résultat, puis les projets que l’on peut nous confier, présentés comme des propositions.
+- Secteurs : sept secteurs, un seul ouvert à la fois, chacun avec son adresse. L’accueil et la page Contact s’en servent.
+- À propos : pourquoi DTSC existe, ses règles de travail, son équipe.
+- Administration DTSC → Site public, quatre sections de plus : « Réalisations » (300 au plus, affichées par six, triées par service), « Projets proposés », « Équipe » (portrait, fonction, présentation, profil professionnel) et « Photos des pages ».
+- Un projet de client ou un membre de l’équipe ne s’affiche qu’avec la date de l’accord écrit. Sans membre, la page garde les fonctions de DTSC. Sans photo, aucun emplacement vide.
+- Les photos de banque d’images et les visuels défilants de ces trois pages sont retirés.
+- Aucune migration, aucune nouvelle route. [Règles et recette](PUBLIC_NAVIGATION_V2.md#pages-des-preuves-1387).
+
 ## 2026-12-24 — v1.62.0 candidate — Refonte du site public, lot 3 : services, DTSC Platform et tarifs (#1383)
 
 - Services : une page courte, sept phrases de clients, chacune mène à son service.

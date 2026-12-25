@@ -1,3 +1,7 @@
+## Refonte du site public, lot 4 · #1387
+
+- [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1387) : Secteurs, Réalisations, À propos ; membre, projet et photo ajoutés dans la Console, puis masqués.
+
 ## Refonte du site public, lot 3 · #1383
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1383) : Services, les sept pages, DTSC Platform, Tarifs, repères des services dans la Console, anciennes adresses.

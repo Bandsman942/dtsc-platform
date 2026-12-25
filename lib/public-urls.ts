@@ -18,6 +18,14 @@ export type ServiceId = keyof typeof serviceSlugs;
 export const serviceIds = Object.keys(serviceSlugs) as ServiceId[];
 export const servicePath = (id: ServiceId) => `/services/${serviceSlugs[id]}` as const;
 
+/** Anchors of the industries on /secteurs, the same in every language. */
+export const sectorIds = ["sante", "commerce", "assurances", "ong", "education", "finance", "administration"] as const;
+export type SectorId = (typeof sectorIds)[number];
+
+/** Where a photo of the Console goes: the page « À propos », or one industry. One photo each. */
+export const photoPlaces = ["about", ...sectorIds] as const;
+export type PhotoPlace = (typeof photoPlaces)[number];
+
 /** Pages that no longer exist. Their address leads for good to the page that took over. */
 const retiredPublicPaths: Record<string, string> = {
   "/solutions": "/dtsc-platform",

@@ -16,7 +16,7 @@ export function SiteImageField({ label, hint, value, alt, shape, error, onChange
   hint: string;
   value: string | null;
   alt: string;
-  shape: "logo" | "portrait";
+  shape: "logo" | "portrait" | "photo";
   error?: string;
   onChange: (url: string | null) => void;
   onBusy: (busy: boolean) => void;
@@ -35,7 +35,7 @@ export function SiteImageField({ label, hint, value, alt, shape, error, onChange
     onBusy(true);
     try {
       const form = new FormData();
-      form.append("file", await compressImage(file, { maxSide: shape === "logo" ? 640 : 900, transparent: shape === "logo" }));
+      form.append("file", await compressImage(file, { maxSide: { logo: 640, portrait: 900, photo: 1600 }[shape], transparent: shape === "logo" }));
       const response = await fetch("/api/admin/publications/images", { method: "POST", body: form });
       const body = await response.json().catch(() => null);
       if (!response.ok || typeof body?.url !== "string") throw new Error("IMAGE_UPLOAD");
@@ -51,7 +51,7 @@ export function SiteImageField({ label, hint, value, alt, shape, error, onChange
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} className="flex min-w-0 flex-wrap items-center gap-4">
-      <span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-control border border-dtsc-border", shape === "logo" ? "h-20 w-44 dtsc-logo-label" : "h-28 w-[5.6rem] bg-dtsc-soft")}>
+      <span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-control border border-dtsc-border", { logo: "h-20 w-44 dtsc-logo-label", portrait: "h-28 w-[5.6rem] bg-dtsc-soft", photo: "h-28 w-44 bg-dtsc-soft" }[shape])}>
         {value ? <Image src={value} alt={alt} fill sizes="176px" unoptimized className={shape === "logo" ? "object-contain p-2" : "object-cover"} /> : <ImageUp className="size-6 text-dtsc-muted" aria-hidden="true" />}
       </span>
       <div className="min-w-0 flex-[1_1_14rem]">

@@ -3,7 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { SiteImageField } from "@/components/admin/site-content/site-image-field";
-import { blankRow, freeServices, serviceName, siteErrors, siteWording } from "@/components/admin/site-content/site-wording";
+import { blankRow, freePlaces, freeServices, placeName, serviceName, siteErrors, siteWording } from "@/components/admin/site-content/site-wording";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ import { ChoiceChip } from "@/components/workspace/view-switch";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError } from "@/lib/client-toast";
 import { issueCodes, siteItemSchemas, type SiteItem, type SiteSection } from "@/lib/public-content/site-content";
+import { serviceIds } from "@/lib/public-urls";
 
 type Draft = Record<string, unknown>;
 type FieldOptions = { required?: boolean; hint?: string; max?: number; type?: "date" | "url"; rows?: number; className?: string };
@@ -62,7 +63,7 @@ export function SiteItemDialog({ section, others, item, isNew, canEdit, initialE
   ];
   const choice = (path: string, legend: string, options: Array<[value: string, label: string]>) => (
     <fieldset className="min-w-0"><legend className="text-meta font-medium text-dtsc-ink">{legend}</legend>
-      <div className="mt-2 flex flex-wrap gap-2">{options.map(([value, label]) => <ChoiceChip key={value} name={`site.${path}`} checked={read(draft, path) === value} onChange={() => set(path, value)}>{label}</ChoiceChip>)}</div>
+      <div className="mt-2 flex flex-wrap gap-2">{options.map(([value, label]) => <ChoiceChip key={value} name={`site.${path}`} checked={(read(draft, path) ?? "") === value} onChange={() => set(path, value)}>{label}</ChoiceChip>)}</div>
     </fieldset>
   );
   const block = (title: string, children: ReactNode, text?: string) => (
@@ -131,13 +132,56 @@ export function SiteItemDialog({ section, others, item, isNew, canEdit, initialE
             </div>
             <SiteImageField label={tr("Portrait")} hint={tr("Facultatif. Photo en hauteur, avec l’accord de la personne. Jamais une image créée par IA.")} shape="portrait" value={draft.photo} alt={draft.person} error={message("photo")} onChange={(url) => set("photo", url)} onBusy={setBusy} />
           </> : null}
-          {"service" in draft ? <>
+          {"delayFr" in draft ? <>
             {choice("service", tr("Service"), freeServices(others).map((id) => [id, serviceName(id, locale)]))}
             <p className="rounded-control bg-dtsc-soft p-3 text-sm leading-6 text-dtsc-ink">{tr("Écrivez seulement ce que DTSC peut tenir. Un champ vide n’apparaît pas sur le site.")}</p>
             <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
               {pair("delay", tr("Délai habituel"), { max: 60, hint: tr("Par exemple : deux à quatre semaines.") })}
               {pair("price", tr("Prix de départ"), { max: 60, hint: tr("Par exemple : à partir de 200 USD.") })}
               {pair("example", tr("Exemple réel"), { max: 600, rows: 6, hint: tr("Un travail déjà livré : le problème, ce que vous avez fait, le résultat. Ne nommez le client qu’avec son accord écrit.") })}
+            </div>
+          </> : null}
+          {"problemFr" in draft ? <>
+            {choice("origin", tr("Qui a commandé ce travail"), [["own", tr("DTSC")], ["client", tr("Un client")]])}
+            {choice("service", tr("Service"), [["", tr("Aucun")], ...serviceIds.map((id): [string, string] => [id, serviceName(id, locale)])])}
+            <p className="rounded-control bg-dtsc-soft p-3 text-sm leading-6 text-dtsc-ink">{tr("Montrez seulement un travail livré. Un chiffre se publie quand le client l’a confirmé.")}</p>
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {pair("title", tr("Titre"), { required: true, max: 80 })}
+              {draft.origin === "client" ? <>
+                {field("client", tr("Client, comme il accepte d’être nommé"), { required: true, max: 80, hint: tr("Son nom, ou par exemple : une pharmacie de Kinshasa.") })}
+                {field("agreedOn", tr("Date de l’accord écrit"), { type: "date", hint: tr("Obligatoire pour afficher ce projet. Elle n’apparaît pas sur le site.") })}
+              </> : null}
+              {pair("problem", tr("Le problème"), { required: true, max: 400, rows: 4 })}
+              {pair("work", tr("Ce que vous avez fait"), { required: true, max: 600, rows: 5 })}
+              {pair("result", tr("Le résultat"), { max: 400, rows: 4, hint: tr("Facultatif, mais c’est ce que le visiteur cherche.") })}
+              {field("link", tr("Lien"), { type: "url", max: 300, hint: tr("Facultatif. Une adresse en https://, ou une page de ce site comme /dtsc-platform.") })}
+            </div>
+            <SiteImageField label={tr("Photo ou capture")} hint={tr("Facultatif. En largeur. Cachez les données personnelles et les chiffres du client.")} shape="photo" value={draft.picture} alt={draft.titleFr} error={message("picture")} onChange={(url) => set("picture", url)} onBusy={setBusy} />
+          </> : null}
+          {"purposeFr" in draft ? <>
+            {choice("service", tr("Service"), serviceIds.map((id) => [id, serviceName(id, locale)]))}
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {pair("title", tr("Projet"), { required: true, max: 80 })}
+              {pair("purpose", tr("À quoi il sert"), { required: true, max: 120 })}
+              {pair("audience", tr("Pour qui"), { required: true, max: 80 })}
+            </div>
+          </> : null}
+          {"bioFr" in draft ? <>
+            <SiteImageField label={tr("Portrait")} hint={tr("Photo en hauteur, visage vers le haut, avec l’accord de la personne. Jamais une image créée par IA.")} shape="portrait" value={draft.portrait} alt={draft.name} error={message("portrait")} onChange={(url) => set("portrait", url)} onBusy={setBusy} />
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {field("name", tr("Nom et prénom"), { required: true, max: 80 })}
+              {field("agreedOn", tr("Date de l’accord écrit"), { type: "date", hint: tr("Obligatoire pour afficher cette personne. Elle n’apparaît pas sur le site.") })}
+              {pair("role", tr("Fonction"), { required: true, max: 80 })}
+              {pair("bio", tr("Présentation"), { max: 500, rows: 6, hint: tr("Deux ou trois phrases : ce que cette personne fait pour vos clients, puis son parcours.") })}
+              {field("profile", tr("Profil professionnel"), { type: "url", max: 300, hint: tr("Facultatif. Par exemple son profil LinkedIn, en https://.") })}
+            </div>
+          </> : null}
+          {"altFr" in draft ? <>
+            {choice("place", tr("Page"), freePlaces(others).map((place) => [place, placeName(place, locale) ?? tr("Page À propos")]))}
+            <SiteImageField label={tr("Photo")} hint={tr("En largeur, prise par DTSC ou pour DTSC, avec l’accord des personnes que l’on reconnaît. Jamais une image créée par IA.")} shape="photo" value={draft.picture} alt={draft.altFr} error={message("picture")} onChange={(url) => set("picture", url)} onBusy={setBusy} />
+            <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+              {pair("alt", tr("Ce que montre la photo"), { required: true, max: 140, hint: tr("Lu aux personnes qui ne voient pas l’image. Par exemple : l’équipe DTSC autour d’une table.") })}
+              {pair("caption", tr("Légende"), { max: 120, hint: tr("Facultatif. Elle s’affiche sous la photo.") })}
             </div>
           </> : null}
           {"questionFr" in draft ? <>

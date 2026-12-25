@@ -76,3 +76,31 @@ Le menu à cinq rubriques est remplacé par sept liens. Il n’y a plus rien à 
 6. Masquer ces repères, publier : la section disparaît de la page.
 7. Ouvrir `/solutions`, `/bi-kpi` et `/ia-entreprise` : la nouvelle page s’ouvre.
 8. Français et anglais, clair et sombre, téléphone et ordinateur.
+
+## Pages des preuves (#1387)
+
+| Page | Textes | Contenu de la Console |
+| --- | --- | --- |
+| Secteurs, `/secteurs` | `lib/public-i18n/sectors.ts` | une photo par secteur |
+| Réalisations, `/projets` | `lib/public-i18n/projects.ts` | réalisations, projets proposés |
+| À propos, `/a-propos` | `lib/public-i18n/about.ts` | équipe, une photo |
+
+- `/secteurs#sante` ouvre le secteur Santé. Les sept noms sont dans `sectorIds` (`lib/public-urls.ts`), les mêmes en français et en anglais.
+- L’accueil reprend la phrase et le nom de trois secteurs ; il ne les écrit pas une seconde fois.
+- `/contact?sector=<nom>#contact` écrit le sujet de la demande.
+- Avant la première publication, Réalisations montre DTSC Platform et dix projets proposés : `lib/public-content/default-projects.ts`.
+- Toutes les réalisations sont dans la page, six s’ouvrent d’abord. Le tri par service apparaît à partir de sept.
+- Un projet proposé n’est jamais présenté comme un projet livré.
+
+`scripts/qa-public-proof-1387.mjs` et `tests/e2e/issue-1387-public-proof.spec.mjs` contrôlent ces règles.
+
+### Recette propriétaire (#1387)
+
+1. Secteurs : ouvrir les sept secteurs sur téléphone et sur ordinateur, puis « Parler de mon secteur ».
+2. Réalisations : lire DTSC Platform et les projets proposés. Rien n’est présenté comme livré à tort.
+3. À propos : valider l’ambition et les quatre règles de travail. Elles engagent DTSC.
+4. Administration DTSC → Contenus et engagement → Site public → « Équipe » : ajouter un membre avec portrait, fonction et présentation, voir l’aperçu, publier. Il remplace la liste des fonctions sur À propos.
+5. « Réalisations » : ajouter un projet de client. Sans date d’accord, il ne peut pas s’afficher.
+6. « Photos des pages » : ajouter la photo de la page À propos et celle d’un secteur.
+7. Masquer ces éléments, publier : les pages reviennent à leur état précédent, sans trou.
+8. Français et anglais, clair et sombre.

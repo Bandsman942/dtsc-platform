@@ -1196,6 +1196,14 @@
       "siteQuestionsText": "The questions and answers of the home, DTSC Platform and pricing pages.",
       "siteServices": "Service facts",
       "siteServicesText": "The usual time, the starting price and a real example, on the page of each service.",
+      "siteProjects": "Our work",
+      "siteProjectsText": "DTSC projects and client projects, on the Our work page. Add as many as you need.",
+      "siteIdeas": "Suggested projects",
+      "siteIdeasText": "Projects a visitor can hand over to you, at the bottom of the Our work page.",
+      "siteTeam": "Team",
+      "siteTeamText": "The portrait, position and presentation of each member, on the About page.",
+      "sitePhotos": "Page photos",
+      "sitePhotosText": "The photo of the About page and the one of each industry.",
       "siteShown": "{0} shown",
       "siteShownOne": "1 shown",
       "siteHidden": "Section hidden",
@@ -1264,7 +1272,7 @@
       },
       "public-site": {
         "label": "Public site",
-        "description": "Home page, clients, testimonials, questions and services"
+        "description": "Home page, clients, projects, team and photos"
       },
       "users": {
         "label": "Users & access",

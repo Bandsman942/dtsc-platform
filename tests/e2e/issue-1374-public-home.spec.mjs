@@ -54,7 +54,7 @@ test.describe("French visitor", () => {
     await expect(page.getByRole("slider")).toHaveValue("6");
     await page.waitForTimeout(3500);
     await expect(page.getByRole("slider")).toHaveValue("6");
-    await page.goto(base + "/secteurs", { waitUntil: "load" });
+    await page.goto(base + "/data-afrique", { waitUntil: "load" });
     await expect(page.getByRole("button", { name: "Lancer le défilement" })).toBeVisible();
   });
 
@@ -108,7 +108,7 @@ for (const locale of ["fr", "en"]) {
         // The last row of a list of cards is as wide as the others.
         const holes = await page.locator(".dtsc-filled-rows").evaluateAll((lists) => lists.map((list) => Math.round(list.getBoundingClientRect().right - Math.max(...[...list.children].slice(-1).map((card) => card.getBoundingClientRect().right)))));
         for (const hole of holes) expect(Math.abs(hole), path).toBeLessThanOrEqual(2);
-        if (["/secteurs", "/projets", "/a-propos", "/contact"].includes(path)) expect(holes, path).toHaveLength(1);
+        if (path === "/contact") expect(holes, path).toHaveLength(1);
       }
       expect(missing).toEqual([]);
     } finally {
@@ -121,10 +121,12 @@ test("the image carousel keeps its text and controls off the picture", async ({ 
   const context = await browser.newContext({ locale: "fr-FR", serviceWorkers: "block" });
   try {
     const page = await context.newPage();
-    for (const [path, width] of [["/secteurs", 1440], ["/secteurs", 390], ["/data-afrique", 390]]) {
+    for (const [path, width] of [["/data-afrique", 1440], ["/data-afrique", 390]]) {
       await page.setViewportSize({ width, height: 850 });
       await page.goto(base + path, { waitUntil: "load" });
       const figure = page.locator("figure").filter({ has: page.getByRole("button", { name: "Afficher l'image suivante" }) });
+      // The block rises into place when the page opens: measure once it is there.
+      await figure.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => null))));
       const image = await figure.locator("img").boundingBox();
       for (const control of await figure.getByRole("button").all()) {
         const box = await control.boundingBox();
