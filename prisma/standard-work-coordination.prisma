@@ -14,6 +14,9 @@ model EnterpriseTaskChecklistItem {
   @@unique([organizationId, id])
   @@index([organizationId, taskId, position])
   @@index([organizationId, taskId, isCompleted])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  task EnterpriseTask @relation("EnterpriseTaskChecklistItem_task", fields: [taskId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseTaskChecklistItem_task_fkey")
 }
 
 model EnterpriseTaskDependency {
@@ -29,6 +32,10 @@ model EnterpriseTaskDependency {
   @@unique([organizationId, id])
   @@index([organizationId, predecessorId])
   @@index([organizationId, successorId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  predecessor EnterpriseTask @relation("EnterpriseTaskDependency_predecessor", fields: [predecessorId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseTaskDependency_predecessor_fkey")
+  successor EnterpriseTask @relation("EnterpriseTaskDependency_successor", fields: [successorId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseTaskDependency_successor_fkey")
 }
 
 model EnterpriseTaskBlocker {
@@ -48,6 +55,9 @@ model EnterpriseTaskBlocker {
   @@unique([organizationId, id])
   @@index([organizationId, taskId, status])
   @@index([organizationId, responsibleUserId, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  task EnterpriseTask @relation("EnterpriseTaskBlocker_task", fields: [taskId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseTaskBlocker_task_fkey")
 }
 
 model EnterpriseSavedWorkFilter {
@@ -80,6 +90,10 @@ model EnterpriseApprovalSubmissionVersion {
   @@unique([organizationId, approvalId, versionNumber])
   @@unique([organizationId, id])
   @@index([organizationId, approvalId, submittedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseApprovalDecisions EnterpriseApprovalDecision[] @relation("EnterpriseApprovalDecision_version")
+  approval EnterpriseApproval @relation("EnterpriseApprovalSubmissionVersion_approval", fields: [approvalId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseApprovalSubmissionVersion_approval_fkey")
 }
 
 model EnterpriseApprovalDecision {
@@ -97,6 +111,10 @@ model EnterpriseApprovalDecision {
   @@unique([organizationId, approvalId, submissionVersionId, actorUserId])
   @@unique([organizationId, id])
   @@index([organizationId, approvalId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  approval EnterpriseApproval @relation("EnterpriseApprovalDecision_approval", fields: [approvalId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseApprovalDecision_approval_fkey")
+  submissionVersion EnterpriseApprovalSubmissionVersion @relation("EnterpriseApprovalDecision_version", fields: [submissionVersionId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseApprovalDecision_version_fkey")
 }
 
 model EnterpriseMeetingAgendaItem {
@@ -115,6 +133,9 @@ model EnterpriseMeetingAgendaItem {
 
   @@unique([organizationId, id])
   @@index([organizationId, meetingId, position])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  meeting EnterpriseMeeting @relation("EnterpriseMeetingAgendaItem_meeting", fields: [meetingId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseMeetingAgendaItem_meeting_fkey")
 }
 
 model EnterpriseMeetingMinutesVersion {
@@ -140,6 +161,9 @@ model EnterpriseMeetingMinutesVersion {
   @@unique([organizationId, meetingId, versionNumber])
   @@unique([organizationId, id])
   @@index([organizationId, meetingId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  meeting EnterpriseMeeting @relation("EnterpriseMeetingMinutesVersion_meeting", fields: [meetingId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseMeetingMinutesVersion_meeting_fkey")
 }
 
 model EnterpriseMeetingAction {
@@ -155,6 +179,10 @@ model EnterpriseMeetingAction {
   @@unique([organizationId, id])
   @@index([organizationId, meetingId, createdAt])
   @@index([organizationId, taskId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  meeting EnterpriseMeeting @relation("EnterpriseMeetingAction_meeting", fields: [meetingId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseMeetingAction_meeting_fkey")
+  task EnterpriseTask @relation("EnterpriseMeetingAction_task", fields: [taskId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseMeetingAction_task_fkey")
 }
 
 model EnterpriseWorkReminder {

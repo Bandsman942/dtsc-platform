@@ -255,6 +255,7 @@ model EnterpriseGamingDailyClose {
   @@unique([organizationId, idempotencyKey], map: "GamingDailyClose_org_idempotency_key")
   @@index([organizationId, businessDate, status])
   @@index([organizationId, siteId, businessDate])
+  @@index([organizationId, approverUserId, status], map: "EnterpriseGamingDailyClose_organizationId_approverUserId_status")
 }
 
 model EnterpriseGamingDailyCloseLine {

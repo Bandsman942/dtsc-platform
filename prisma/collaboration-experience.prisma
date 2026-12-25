@@ -11,6 +11,9 @@ model CollaborationGroupExperience {
   updatedAt           DateTime @updatedAt
 
   @@index([groupId, updatedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  group CollaborationGroup @relation("CollaborationGroupExperience_groupId", fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CollaborationGroupExperience_groupId_fkey")
 }
 
 model CollaborationGroupStory {
@@ -28,6 +31,9 @@ model CollaborationGroupStory {
 
   @@index([groupId, expiresAt, createdAt])
   @@index([authorId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  group CollaborationGroup @relation("CollaborationGroupStory_groupId", fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CollaborationGroupStory_groupId_fkey")
 }
 
 model CollaborationVoiceMessage {
@@ -46,6 +52,10 @@ model CollaborationVoiceMessage {
 
   @@index([groupId, createdAt])
   @@index([authorId, createdAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  group CollaborationGroup @relation("CollaborationVoiceMessage_groupId", fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CollaborationVoiceMessage_groupId_fkey")
+  message CollaborationGroupMessage @relation("CollaborationVoiceMessage_messageId", fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CollaborationVoiceMessage_messageId_fkey")
 }
 
 model CollaborationGroupPreference {
@@ -63,6 +73,9 @@ model CollaborationGroupPreference {
   @@unique([groupId, userId])
   @@index([userId, pinned, favorite, updatedAt])
   @@index([groupId, userId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  group CollaborationGroup @relation("CollaborationGroupPreference_groupId", fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CollaborationGroupPreference_groupId_fkey")
 }
 
 model CollaborationVoiceSetting {

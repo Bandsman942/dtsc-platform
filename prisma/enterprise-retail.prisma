@@ -35,6 +35,12 @@ model EnterpriseRetailProvider {
   @@unique([organizationId, id])
   @@unique([organizationId, providerCode])
   @@index([organizationId, providerType, isActive])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseRetailPaymentTransactions EnterpriseRetailPaymentTransaction[] @relation("EnterpriseRetailPaymentTransaction_provider")
+  enterpriseRetailProviderIntegration EnterpriseRetailProviderIntegration? @relation("EnterpriseRetailProviderIntegration_provider")
+  enterpriseRetailProviderOperations EnterpriseRetailProviderOperation[] @relation("EnterpriseRetailProviderOperation_provider")
+  enterpriseRetailWebhookEvents EnterpriseRetailWebhookEvent[] @relation("EnterpriseRetailWebhookEvent_provider")
 }
 
 model EnterpriseRetailSale {
@@ -72,6 +78,11 @@ model EnterpriseRetailSale {
   @@index([organizationId, status, soldAt])
   @@index([organizationId, cashierUserId, soldAt])
   @@index([organizationId, customerBusinessPartyId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseRetailLoyaltyEntrys EnterpriseRetailLoyaltyEntry[] @relation("EnterpriseRetailLoyaltyEntry_sale")
+  enterpriseRetailPaymentTransactions EnterpriseRetailPaymentTransaction[] @relation("EnterpriseRetailPaymentTransaction_sale")
+  enterpriseRetailStoredValueEntrys EnterpriseRetailStoredValueEntry[] @relation("EnterpriseRetailStoredValueEntry_sale")
 }
 
 model EnterpriseRetailSaleLine {
@@ -262,6 +273,9 @@ model EnterpriseRetailPriceCondition {
   @@index([organizationId, siteId, channelCode, isActive])
   @@index([organizationId, customerBusinessPartyId, isActive])
   @@index([organizationId, customerSegmentCode, isActive])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  catalogPrice EnterpriseCatalogPrice @relation("EnterpriseRetailPriceCondition_catalogPrice", fields: [organizationId, catalogPriceId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailPriceCondition_catalogPrice_fkey")
 }
 
 model EnterpriseRetailPromotion {
@@ -378,6 +392,11 @@ model EnterpriseRetailReturn {
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, saleId, status])
   @@index([organizationId, createdAt, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseRetailLoyaltyEntrys EnterpriseRetailLoyaltyEntry[] @relation("EnterpriseRetailLoyaltyEntry_return")
+  enterpriseRetailPaymentTransactions EnterpriseRetailPaymentTransaction[] @relation("EnterpriseRetailPaymentTransaction_return")
+  enterpriseRetailStoredValueEntrys EnterpriseRetailStoredValueEntry[] @relation("EnterpriseRetailStoredValueEntry_return")
 }
 
 model EnterpriseRetailReturnLine {

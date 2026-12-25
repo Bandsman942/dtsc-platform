@@ -22,6 +22,9 @@ model EnterpriseRetailCustomerProfile {
   @@index([organizationId, segmentCode, status])
   @@index([organizationId, priceListCode, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  businessParty EnterpriseBusinessParty @relation("EnterpriseRetailCustomerProfile_party", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailCustomerProfile_party_fkey")
 }
 
 model EnterpriseRetailLoyaltyProgram {
@@ -72,6 +75,9 @@ model EnterpriseRetailLoyaltyAccount {
   @@unique([organizationId, programId, customerBusinessPartyId])
   @@index([organizationId, customerBusinessPartyId, status])
   @@index([organizationId, tierCode, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  customerBusinessParty EnterpriseBusinessParty @relation("EnterpriseRetailLoyaltyAccount_customer", fields: [organizationId, customerBusinessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailLoyaltyAccount_customer_fkey")
 }
 
 model EnterpriseRetailLoyaltyEntry {
@@ -97,6 +103,10 @@ model EnterpriseRetailLoyaltyEntry {
   @@index([organizationId, saleId])
   @@index([organizationId, returnId])
   @@index([organizationId, expiresAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  return EnterpriseRetailReturn? @relation("EnterpriseRetailLoyaltyEntry_return", fields: [organizationId, returnId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailLoyaltyEntry_return_fkey")
+  sale EnterpriseRetailSale? @relation("EnterpriseRetailLoyaltyEntry_sale", fields: [organizationId, saleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailLoyaltyEntry_sale_fkey")
 }
 
 model EnterpriseRetailStoredValueAccount {
@@ -128,6 +138,9 @@ model EnterpriseRetailStoredValueAccount {
   @@index([organizationId, accountType, status])
   @@index([organizationId, expiresAt, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  customerBusinessParty EnterpriseBusinessParty? @relation("EnterpriseRetailStoredValueAccount_customer", fields: [organizationId, customerBusinessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailStoredValueAccount_customer_fkey")
 }
 
 model EnterpriseRetailStoredValueEntry {
@@ -149,6 +162,10 @@ model EnterpriseRetailStoredValueEntry {
   @@index([organizationId, accountId, createdAt])
   @@index([organizationId, saleId])
   @@index([organizationId, returnId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  return EnterpriseRetailReturn? @relation("EnterpriseRetailStoredValueEntry_return", fields: [organizationId, returnId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailStoredValueEntry_return_fkey")
+  sale EnterpriseRetailSale? @relation("EnterpriseRetailStoredValueEntry_sale", fields: [organizationId, saleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailStoredValueEntry_sale_fkey")
 }
 
 model EnterpriseRetailProviderIntegration {
@@ -175,6 +192,9 @@ model EnterpriseRetailProviderIntegration {
   @@index([organizationId, integrationMode, connectionStatus])
   @@index([organizationId, adapterCode, connectionStatus])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  provider EnterpriseRetailProvider @relation("EnterpriseRetailProviderIntegration_provider", fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailProviderIntegration_provider_fkey")
 }
 
 model EnterpriseRetailProviderOperation {
@@ -208,6 +228,10 @@ model EnterpriseRetailProviderOperation {
   @@index([organizationId, providerId, status, createdAt])
   @@index([organizationId, sourceEntityType, sourceEntityId])
   @@index([organizationId, nextRetryAt, status])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  provider EnterpriseRetailProvider @relation("EnterpriseRetailProviderOperation_provider", fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailProviderOperation_provider_fkey")
+  enterpriseRetailWebhookEvents EnterpriseRetailWebhookEvent[] @relation("EnterpriseRetailWebhookEvent_operation")
 }
 
 model EnterpriseRetailPaymentTransaction {
@@ -242,6 +266,12 @@ model EnterpriseRetailPaymentTransaction {
   @@index([organizationId, returnId, status])
   @@index([organizationId, providerId, status, createdAt])
   @@index([organizationId, clientReference])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  provider EnterpriseRetailProvider? @relation("EnterpriseRetailPaymentTransaction_provider", fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailPaymentTransaction_provider_fkey")
+  return EnterpriseRetailReturn? @relation("EnterpriseRetailPaymentTransaction_return", fields: [organizationId, returnId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailPaymentTransaction_return_fkey")
+  sale EnterpriseRetailSale? @relation("EnterpriseRetailPaymentTransaction_sale", fields: [organizationId, saleId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailPaymentTransaction_sale_fkey")
+  enterpriseRetailWebhookEvents EnterpriseRetailWebhookEvent[] @relation("EnterpriseRetailWebhookEvent_payment")
 }
 
 model EnterpriseRetailWebhookEvent {
@@ -266,6 +296,11 @@ model EnterpriseRetailWebhookEvent {
   @@index([organizationId, providerId, status, receivedAt])
   @@index([organizationId, providerOperationId])
   @@index([organizationId, paymentTransactionId])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  providerOperation EnterpriseRetailProviderOperation? @relation("EnterpriseRetailWebhookEvent_operation", fields: [organizationId, providerOperationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailWebhookEvent_operation_fkey")
+  paymentTransaction EnterpriseRetailPaymentTransaction? @relation("EnterpriseRetailWebhookEvent_payment", fields: [organizationId, paymentTransactionId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailWebhookEvent_payment_fkey")
+  provider EnterpriseRetailProvider @relation("EnterpriseRetailWebhookEvent_provider", fields: [organizationId, providerId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailWebhookEvent_provider_fkey")
 }
 
 model EnterpriseRetailDeviceProfile {
@@ -292,4 +327,7 @@ model EnterpriseRetailDeviceProfile {
   @@index([organizationId, siteId, deviceType, status])
   @@index([organizationId, deviceType, connectionMode, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  site EnterpriseSite? @relation("EnterpriseRetailDeviceProfile_site", fields: [organizationId, siteId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseRetailDeviceProfile_site_fkey")
 }

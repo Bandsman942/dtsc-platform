@@ -393,7 +393,7 @@ async function recordEvent(
 async function updateLinkWithRevision(
   db: Prisma.TransactionClient,
   link: { id: string; revision: number; status: string },
-  data: Prisma.EnterpriseIdentityLinkUpdateManyMutationInput,
+  data: Prisma.EnterpriseIdentityLinkUncheckedUpdateManyInput,
 ) {
   const result = await db.enterpriseIdentityLink.updateMany({
     where: { id: link.id, revision: link.revision, status: link.status },

@@ -17,6 +17,13 @@ model EnterprisePersonIdentity {
   @@index([organizationId, primaryEmail], map: "EnterprisePersonIdentity_organizationId_primaryEmail_idx")
   @@index([organizationId, primaryPhone], map: "EnterprisePersonIdentity_organizationId_primaryPhone_idx")
   @@index([archivedAt], map: "EnterprisePersonIdentity_archivedAt_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseIdentityLinks EnterpriseIdentityLink[] @relation("EnterpriseIdentityLink_org_person")
+  enterprisePersonBusinessReferences EnterprisePersonBusinessReference[] @relation("EnterprisePersonBusinessReference_org_person")
+  createdByUser User @relation("EnterprisePersonIdentity_createdByUserId", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonIdentity_createdByUserId_fkey")
+  organization Organization @relation("EnterprisePersonIdentity_organizationId", fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonIdentity_organizationId_fkey")
+  updatedByUser User? @relation("EnterprisePersonIdentity_updatedByUserId", fields: [updatedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "EnterprisePersonIdentity_updatedByUserId_fkey")
 }
 
 model EnterprisePersonBusinessReference {
@@ -52,6 +59,14 @@ model EnterprisePersonBusinessReference {
   @@index([organizationId, supplierId], map: "EnterprisePersonBusinessReference_org_supplier_idx")
   @@index([organizationId, supplierContactId], map: "EnterprisePersonBusinessReference_org_supplier_contact_idx")
   @@index([archivedAt], map: "EnterprisePersonBusinessReference_archivedAt_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  businessPartyContact EnterpriseBusinessPartyContact? @relation("EnterprisePersonBusinessReference_contact", fields: [businessPartyContactId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_contact_fkey")
+  createdByUser User @relation("EnterprisePersonBusinessReference_createdByUserId", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_createdByUserId_fkey")
+  employee EnterpriseEmployee? @relation("EnterprisePersonBusinessReference_employee", fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_employee_fkey")
+  businessParty EnterpriseBusinessParty? @relation("EnterprisePersonBusinessReference_org_party", fields: [organizationId, businessPartyId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_org_party_fkey")
+  personIdentity EnterprisePersonIdentity @relation("EnterprisePersonBusinessReference_org_person", fields: [organizationId, personIdentityId], references: [organizationId, id], onDelete: Cascade, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_org_person_fkey")
+  updatedByUser User? @relation("EnterprisePersonBusinessReference_updatedByUserId", fields: [updatedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "EnterprisePersonBusinessReference_updatedByUserId_fkey")
 }
 
 model EnterpriseIdentityLink {
@@ -91,6 +106,14 @@ model EnterpriseIdentityLink {
   @@index([userId, status, createdAt], map: "EnterpriseIdentityLink_user_status_created_idx")
   @@index([expiresAt, status], map: "EnterpriseIdentityLink_expiry_status_idx")
   @@index([initiatedByUserId, createdAt], map: "EnterpriseIdentityLink_initiator_created_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  enterpriseIdentityConsentRecords EnterpriseIdentityConsentRecord[] @relation("EnterpriseIdentityConsentRecord_org_link")
+  initiatedByUser User @relation("EnterpriseIdentityLink_initiatedByUserId", fields: [initiatedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseIdentityLink_initiatedByUserId_fkey")
+  personIdentity EnterprisePersonIdentity @relation("EnterpriseIdentityLink_org_person", fields: [organizationId, personIdentityId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseIdentityLink_org_person_fkey")
+  reviewedByUser User? @relation("EnterpriseIdentityLink_reviewedByUserId", fields: [reviewedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "EnterpriseIdentityLink_reviewedByUserId_fkey")
+  user User? @relation("EnterpriseIdentityLink_userId", fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "EnterpriseIdentityLink_userId_fkey")
+  enterpriseIdentityLinkEvents EnterpriseIdentityLinkEvent[] @relation("EnterpriseIdentityLinkEvent_org_link")
 }
 
 model EnterpriseIdentityConsentRecord {
@@ -108,6 +131,10 @@ model EnterpriseIdentityConsentRecord {
   @@unique([identityLinkId, action, recordedAt], map: "EnterpriseIdentityConsentRecord_link_action_recorded_key")
   @@index([organizationId, userId, recordedAt], map: "EnterpriseIdentityConsentRecord_org_user_recorded_idx")
   @@index([identityLinkId, recordedAt], map: "EnterpriseIdentityConsentRecord_link_recorded_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  identityLink EnterpriseIdentityLink @relation("EnterpriseIdentityConsentRecord_org_link", fields: [organizationId, identityLinkId], references: [organizationId, id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseIdentityConsentRecord_org_link_fkey")
+  user User @relation("EnterpriseIdentityConsentRecord_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "EnterpriseIdentityConsentRecord_userId_fkey")
 }
 
 model EnterpriseIdentityLinkEvent {
@@ -125,4 +152,8 @@ model EnterpriseIdentityLinkEvent {
   @@index([organizationId, identityLinkId, createdAt], map: "EnterpriseIdentityLinkEvent_org_link_created_idx")
   @@index([actorUserId, createdAt], map: "EnterpriseIdentityLinkEvent_actor_created_idx")
   @@index([eventType, createdAt], map: "EnterpriseIdentityLinkEvent_type_created_idx")
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  actorUser User? @relation("EnterpriseIdentityLinkEvent_actorUserId", fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "EnterpriseIdentityLinkEvent_actorUserId_fkey")
+  identityLink EnterpriseIdentityLink @relation("EnterpriseIdentityLinkEvent_org_link", fields: [organizationId, identityLinkId], references: [organizationId, id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseIdentityLinkEvent_org_link_fkey")
 }

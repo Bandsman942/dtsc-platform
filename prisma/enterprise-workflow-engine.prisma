@@ -25,6 +25,9 @@ model EnterpriseWorkflowDefinition {
   @@index([organizationId, status, updatedAt])
   @@index([organizationId, triggerEntityType, triggerEventType, status])
   @@index([archivedAt])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("EnterpriseWorkflowDefinition_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseWorkflowDefinition_organizationId_fkey")
 }
 
 model EnterpriseWorkflowVersion {
@@ -314,4 +317,7 @@ model EnterpriseDomainEvent {
   @@index([processingStatus, availableAt])
   @@index([organizationId, entityType, entityId, occurredAt])
   @@index([lockedAt, processingStatus])
+
+  // Relations already enforced in the database (lot 1b, issue #1405)
+  organization Organization @relation("EnterpriseDomainEvent_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "EnterpriseDomainEvent_organizationId_fkey")
 }
