@@ -1,3 +1,11 @@
+## 2026-12-25 — v1.66.3 candidate — Sécurité lot C : sessions, migrations, erreurs serveur et fichiers (#1403)
+
+- Une page lit la session en base une seule fois par affichage, même quand plusieurs composants la demandent. Les contrôles de révocation, de compte suspendu et de MFA ne changent pas, et les lectures indépendantes partent en même temps.
+- La CI compare désormais la base créée par les migrations au schéma Prisma. L’écart qui existe aujourd’hui (index, clés étrangères et valeurs par défaut absents des migrations) est figé dans `prisma/migration-drift-baseline.sql` comme dette à réduire ; tout nouvel écart bloque la PR.
+- Chaque erreur serveur non rattrapée laisse une ligne JSON dans les journaux Vercel : route type, méthode, nom et message de l’erreur nettoyé des e-mails, jetons, adresses, identifiants et longs numéros.
+- Fichiers d’opérations : un fichier sans type déclaré n’est plus accepté quelle que soit son extension ; l’extension doit faire partie de la liste et correspondre au type. Les fichiers autres que PDF et images se téléchargent au lieu de s’ouvrir, et un chemin contenant `..` est refusé.
+- Aucune migration, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.2 candidate — Sécurité lot B : dépendances, CSP, mots de passe et configuration (#1399)
 
 - Dépendances : zod 4.6, parse5 8.1 pour le nettoyage du HTML, et des versions corrigées de 13 paquets indirects (dompurify, postcss, cross-spawn, minimatch, js-yaml et d’autres). Il ne reste aucune faille critique ni élevée hors de trois exceptions documentées.
