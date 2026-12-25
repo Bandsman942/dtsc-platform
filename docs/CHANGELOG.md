@@ -1,3 +1,14 @@
+## 2026-12-25 — v1.66.1 candidate — Sécurité lot A : paiements, Next.js et sessions (#1396)
+
+- Paiements MaishaPay : sans secret configuré, chaque notification est refusée. Avant, une notification sans secret pouvait activer un abonnement.
+- Une notification de paiement dont le montant ou la devise diffère du paiement attendu est rejetée et n’active rien. Elle reste visible dans les webhooks de la console, sans nouvel essai automatique.
+- Les secrets des webhooks MaishaPay et Zoho sont comparés en temps constant ; l’en-tête `x-dtsc-webhook-secret` est lu avant le paramètre d’adresse, qui reste accepté.
+- Next.js passe de 15.3.8 à 15.5.31 : corrige les failles publiées de l’optimiseur d’images et du middleware. sharp suit en 0.35.
+- Un changement de rôle global ou de rôle dans une organisation met fin aux sessions ouvertes avec l’ancien rôle. La personne se reconnecte.
+- `env.example` ne propose plus de mot de passe administrateur, et documente que le secret MaishaPay est obligatoire.
+- Vercel installe exactement le fichier de verrouillage testé par la CI.
+- Aucune migration, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.0 candidate — Refonte du site public, lot 5 : contact, ressources et contrôle final (#1391)
 
 - Contact : une seule feuille. La phrase qui ressemble au client, son nom, puis un téléphone ou un e-mail. Avant, une personne sans e-mail ne pouvait pas écrire à DTSC.
