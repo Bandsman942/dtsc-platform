@@ -22,15 +22,18 @@ const records = new Map();
 const preferences = new Map();
 const inactive = new Set();
 const blockedMemberships = new Set();
+const userRoles = new Map();
+const memberRoles = new Map();
 const prisma = {
   user: {
     async findUnique({ where }) {
-      return { status: inactive.has(where.id) ? "SUSPENDED" : "ACTIVE" };
+      return { status: inactive.has(where.id) ? "SUSPENDED" : "ACTIVE", role: userRoles.get(where.id) || "CLIENT" };
     },
   },
   organizationMember: {
     async findFirst({ where }) {
-      return blockedMemberships.has(where.userId + ":" + where.organizationId) ? null : { id: "m1" };
+      const key = where.userId + ":" + where.organizationId;
+      return blockedMemberships.has(key) ? null : { id: "m1", role: memberRoles.get(key) || "MEMBER" };
     },
   },
   authSession: {
@@ -102,6 +105,17 @@ assert.equal(await registry.isAuthSessionActive({
   ...u1a, activeContext: "ORGANIZATION", activeOrganizationId: "o1",
 }), false, "Revoked organization membership must terminate signed context");
 blockedMemberships.delete("u1:o1");
+assert.equal(await registry.isAuthSessionActive({ ...u1a, role: "CLIENT" }), true, "Unchanged global role keeps the session");
+userRoles.set("u1", "ADMIN");
+assert.equal(await registry.isAuthSessionActive({ ...u1a, role: "CLIENT" }), false, "A global role changed since sign-in must end the session");
+assert.equal(await registry.isAuthSessionActive({ ...u1a, role: "ADMIN" }), true, "A session signed with the current role stays valid");
+userRoles.delete("u1");
+const orgSession = { ...u1a, role: "CLIENT", activeContext: "ORGANIZATION", activeOrganizationId: "o1", activeOrganizationRole: "OWNER" };
+memberRoles.set("u1:o1", "OWNER");
+assert.equal(await registry.isAuthSessionActive(orgSession), true, "Unchanged organization role keeps the session");
+memberRoles.set("u1:o1", "MEMBER");
+assert.equal(await registry.isAuthSessionActive(orgSession), false, "A demoted organization member must sign in again");
+memberRoles.delete("u1:o1");
 assert.equal(await registry.isAuthSessionActive(u1b), true);
 assert.equal(await registry.isAuthSessionActive(u2), true);
 assert.equal(await registry.isAuthSessionActive({ ...u1a, userId: "u2" }), false, "Cannot use another user's session");
@@ -147,4 +161,4 @@ const renewed = await signer.createSessionToken({
   userId: "u1", sessionId: u1b.sessionId, name: "DTSC", role: "CLIENT", email: "a@example.test",
 }, "a-fixed-unit-test-secret-that-is-only-used-locally", { previous: newSigned.session });
 assert.equal(renewed.session.sessionId, u1b.sessionId);
-console.log("AUTH-03 behavioral tests: ledger, cross-user isolation, revocation, legacy cutover and signed renewal OK");
+console.log("AUTH-03 behavioral tests: ledger, cross-user isolation, revocation, legacy cutover, role changes and signed renewal OK");

@@ -1,6 +1,9 @@
 import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 
-const ITERATIONS = 210_000;
+// OWASP password storage guidance for PBKDF2-HMAC-SHA256. Each hash stores
+// its own count, so older 210 000-iteration hashes still verify and are
+// upgraded at the next successful sign-in (see passwordNeedsRehash).
+const ITERATIONS = 600_000;
 const KEY_LENGTH = 32;
 const DIGEST = "sha256";
 
@@ -29,4 +32,11 @@ export function verifyPassword(password: string, passwordHash: string) {
   const stored = Buffer.from(storedHash, "base64url");
 
   return stored.length === candidate.length && timingSafeEqual(stored, candidate);
+}
+
+/** True for a valid PBKDF2 hash made with fewer iterations than the current policy. */
+export function passwordNeedsRehash(passwordHash: string) {
+  const [scheme, iterations] = passwordHash.split(":");
+  const count = Number(iterations);
+  return scheme === "pbkdf2" && Number.isInteger(count) && count > 0 && count < ITERATIONS;
 }

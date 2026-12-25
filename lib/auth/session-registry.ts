@@ -29,17 +29,22 @@ export async function isAuthSessionActive(session: SessionPayload): Promise<bool
     return false;
   }
   const [user, membership] = await Promise.all([
-    prisma.user.findUnique({ where: { id: session.userId }, select: { status: true } }),
+    prisma.user.findUnique({ where: { id: session.userId }, select: { status: true, role: true } }),
     organizationId ? prisma.organizationMember.findFirst({
       where: {
         userId: session.userId, organizationId,
         status: "ACTIVE", removedAt: null,
         organization: { status: "ACTIVE", deletedAt: null },
       },
-      select: { id: true },
+      select: { id: true, role: true },
     }) : Promise.resolve(null),
   ]);
   if (!user || user.status !== "ACTIVE" || (organizationId && !membership)) return false;
+  // The signed cookie only carries a snapshot of the roles. A role changed in
+  // the database since sign-in ends the session, so a demoted administrator or
+  // member never keeps the old rights until the cookie expires.
+  if (session.role && user.role && user.role !== session.role) return false;
+  if (membership?.role && session.activeOrganizationRole && membership.role !== session.activeOrganizationRole) return false;
   if (session.sessionId) {
     const record = await prisma.authSession.findFirst({
       where: {

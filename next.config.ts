@@ -58,7 +58,11 @@ const nextConfig: NextConfig = {
         key: "Content-Security-Policy",
         value: [
           "default-src 'self'",
-          "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+          // eval is only needed by the development compiler. Production keeps
+          // 'unsafe-inline' for Next.js inline bootstrap scripts until nonces land.
+          process.env.NODE_ENV === "production"
+            ? "script-src 'self' 'unsafe-inline'"
+            : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
           // The rich announcement editors accept direct HTTPS video URLs.

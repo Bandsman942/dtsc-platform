@@ -4,6 +4,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { processStoredWebhookEvent } from "@/lib/console/console-webhooks";
 import { prisma } from "@/lib/prisma";
 import { maishaPayCallbackSchema } from "@/lib/validators";
+import { matchesWebhookSecret, presentedWebhookSecret } from "@/lib/webhook-secret";
 
 function isPaidStatus(value: unknown) {
   const normalized = String(value || "").toLowerCase();
@@ -13,8 +14,12 @@ function isPaidStatus(value: unknown) {
 export async function POST(req: Request) {
   const startedAt = Date.now();
   const requestId = req.headers.get("x-request-id") || req.headers.get("x-vercel-id") || null;
-  const secret = new URL(req.url).searchParams.get("secret") || req.headers.get("x-dtsc-webhook-secret");
-  if (env.MAISHAPAY_CALLBACK_SECRET && secret !== env.MAISHAPAY_CALLBACK_SECRET) {
+  // Fail closed: without a configured secret no callback may confirm a payment.
+  if (!env.MAISHAPAY_CALLBACK_SECRET) {
+    await writeApiLog({ request: req, statusCode: 503, startedAt, metadata: { reasonCode: "CALLBACK_SECRET_NOT_CONFIGURED" } });
+    return NextResponse.json({ error: "Payment callback is not configured" }, { status: 503 });
+  }
+  if (!matchesWebhookSecret(presentedWebhookSecret(req), env.MAISHAPAY_CALLBACK_SECRET)) {
     await writeApiLog({ request: req, statusCode: 401, startedAt });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

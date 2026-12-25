@@ -89,6 +89,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Dependency advisories (critical and high)
+        run: pnpm qa:dependency-advisories
       - name: Generate Prisma client
         run: pnpm prisma:generate
       - name: Apply migrations for quality checks
