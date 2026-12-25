@@ -1,3 +1,9 @@
+## 2026-12-25 — v1.66.4 candidate — Correctif : clics et actualisations sans effet depuis Next.js 15.5 (#1402)
+
+- Depuis la version 1.66.1, choisir un filtre pouvait rester sans effet ou ramener en haut de la page, et un écran pouvait garder l’ancienne donnée après un enregistrement. Corrigé partout.
+- Les écrans de chargement par route sont retirés : ils déclenchaient le défaut. La barre de navigation de l’application annonce toujours l’ouverture d’une page.
+- Next.js reste en 15.5.31, avec ses corrections de sécurité. Aucune migration, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.3 candidate — Sécurité lot C : sessions, migrations, erreurs serveur et fichiers (#1403)
 
 - Une page lit la session en base une seule fois par affichage, même quand plusieurs composants la demandent. Les contrôles de révocation, de compte suspendu et de MFA ne changent pas, et les lectures indépendantes partent en même temps.
