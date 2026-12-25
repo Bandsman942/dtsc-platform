@@ -14,11 +14,11 @@ import { isMfaRequiredForContext } from "@/lib/auth/mfa-policy";
 import { recordAuthenticatedBrowser } from "@/lib/auth/known-browser";
 
 export async function POST(req: Request) {
-  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Origine non autorisée." }, { status: 403 });
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Origine non autorisée.", reason: "ORIGIN_REJECTED" }, { status: 403 });
   const limiter = await rateLimit(getRateLimitKey(req, "auth:sign-in"), 8, 15 * 60 * 1000);
   if (!limiter.ok) {
     return NextResponse.json(
-      { error: "Trop de tentatives de connexion. Patientez quelques minutes puis réessayez.", resetAt: new Date(limiter.resetAt).toISOString() },
+      { error: "Trop de tentatives de connexion. Patientez quelques minutes puis réessayez.", reason: "RATE_LIMITED", resetAt: new Date(limiter.resetAt).toISOString() },
       { status: 429 }
     );
   }
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const body = signInSchema.safeParse(rawPayload);
   if (!body.success || !hasExplicitWorkspaceSelection) {
     return NextResponse.json(
-      { error: "Chargez vos espaces puis choisissez celui dans lequel vous souhaitez continuer." },
+      { error: "Chargez vos espaces puis choisissez celui dans lequel vous souhaitez continuer.", reason: "WORKSPACE_REQUIRED" },
       { status: 400 }
     );
   }
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   });
 
   if (!user || !verifyPassword(body.data.password, user.passwordHash)) {
-    return NextResponse.json({ error: "Adresse email ou mot de passe incorrect." }, { status: 401 });
+    return NextResponse.json({ error: "Adresse email ou mot de passe incorrect.", reason: "INVALID_CREDENTIALS" }, { status: 401 });
   }
 
   if (passwordNeedsRehash(user.passwordHash)) {
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
 
   if (user.status !== "ACTIVE") {
     return NextResponse.json(
-      { error: "Votre compte n’est pas disponible pour le moment. Contactez le support DTSC si vous avez besoin d’aide." },
+      { error: "Votre compte n’est pas disponible pour le moment. Contactez le support DTSC si vous avez besoin d’aide.", reason: "ACCOUNT_UNAVAILABLE" },
       { status: 403 }
     );
   }
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
         metadata: { reason: "membership_missing_or_inactive" },
       });
       return NextResponse.json(
-        { error: "Cet espace n’est plus accessible avec votre compte. Rechargez vos espaces et choisissez-en un autre." },
+        { error: "Cet espace n’est plus accessible avec votre compte. Rechargez vos espaces et choisissez-en un autre.", reason: "WORKSPACE_UNAVAILABLE" },
         { status: 403 }
       );
     }

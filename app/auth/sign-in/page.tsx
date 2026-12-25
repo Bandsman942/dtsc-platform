@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { resolveValidatedAccountLandingRedirect } from "@/lib/auth/account-landing-redirect";
 import { getCurrentHostType } from "@/lib/domains";
 import { isDtscInternalSession } from "@/lib/organizations";
+import { getPreferredPublicLocale } from "@/lib/public-locale";
 
 export default async function SignInPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -15,7 +16,7 @@ export default async function SignInPage({ searchParams }: {
   const destination = resolveValidatedAccountLandingRedirect(session, params);
   if (destination) redirect(destination);
   const currentHostType = getCurrentHostType(requestHeaders.get("host"));
-  const uiLocale = requestHeaders.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "fr";
+  const uiLocale = await getPreferredPublicLocale();
   return (
     <AccountProductShell
       variant="erp-sign-in"

@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
 import { SubscriptionStatus, UserRole } from "@prisma/client";
-import {
-  ACCOUNT_CONSENT_TYPE,
-  ACCOUNT_LEGAL_DOCUMENT_VERSION,
-  buildAccountConsentStatement,
-  digestAccountConsentStatement,
-  resolveAccountConsentLocale,
-} from "@/lib/account-consent";
-import { passwordPolicyError } from "@/lib/account-recovery";
+import { ACCOUNT_CONSENT_TYPE, accountConsentStatement, digestAccountConsentStatement } from "@/lib/account-consent";
+import { passwordPolicyError } from "@/lib/password-policy";
 import { prisma } from "@/lib/prisma";
 import { signUpSchema } from "@/lib/validators";
 import { hashPassword } from "@/lib/security";
@@ -18,21 +12,25 @@ import { createPendingRegistration, sendSignUpOtpEmail, verifyPendingRegistratio
 import { writeAuditLog } from "@/lib/audit";
 import { ensureBillingPlans, getNextBillingPeriod } from "@/lib/billing";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+import { accountError, type AccountErrorReason } from "@/lib/public-i18n/account";
 
 export async function POST(req: Request) {
   const limiter = await rateLimit(getRateLimitKey(req, "auth:sign-up"), 5, 30 * 60 * 1000);
-  if (!limiter.ok) {
-    return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard.", reason: "RATE_LIMITED", resetAt: new Date(limiter.resetAt).toISOString() }, { status: 429 });
-  }
-
   const rawBody = await req.json().catch(() => null);
+  // Language of the screen, sent by the form. The browser may ask for another one.
+  const locale = rawBody?.locale === "en" ? "en" : "fr";
+  const refuse = (reason: AccountErrorReason, status: number, details = {}) =>
+    NextResponse.json({ error: accountError(locale, reason), reason, ...details }, { status });
+  if (!limiter.ok) return refuse("RATE_LIMITED", 429, { resetAt: new Date(limiter.resetAt).toISOString() });
+
   const body = signUpSchema.safeParse(rawBody);
   const legalConsentAccepted = rawBody?.legalConsent === true || rawBody?.legalConsent === "true" || rawBody?.legalConsent === "on";
-  if (!body.success || !legalConsentAccepted) {
-    return NextResponse.json({ error: "Les informations d’inscription sont incomplètes.", reason: "VALIDATION_ERROR" }, { status: 400 });
-  }
-  const policyError = passwordPolicyError(body.data.password);
-  if (policyError) return NextResponse.json({ error: policyError, reason: "PASSWORD_POLICY_FAILED" }, { status: 400 });
+  if (!body.success) return refuse("VALIDATION_ERROR", 400);
+  if (!legalConsentAccepted) return refuse("CONSENT_REQUIRED", 400);
+  if (passwordPolicyError(body.data.password)) return refuse("PASSWORD_POLICY_FAILED", 400);
+  // The proof keeps the sentence that was on the screen. Checked at both steps: a text can change while the code travels.
+  const consent = accountConsentStatement(locale);
+  if (rawBody.legalStatement !== consent.text) return refuse("LEGAL_TEXT_CHANGED", 409);
 
   const role = process.env.ADMIN_EMAIL?.toLowerCase() === body.data.email ? UserRole.ADMIN : UserRole.CLIENT;
   const settings = await getAppSettings();
@@ -47,8 +45,8 @@ export async function POST(req: Request) {
       role,
       expiresInMinutes: settings.signUpOtpExpirationMinutes,
     });
-    const mail = await sendSignUpOtpEmail({ email: body.data.email, name: body.data.name, code, expiresInMinutes: settings.signUpOtpExpirationMinutes }).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "OTP email failed" }));
-    if (!mail.sent) return NextResponse.json({ error: "Le code de vérification n’a pas pu être envoyé.", reason: "OTP_EMAIL_FAILED" }, { status: 502 });
+    const mail = await sendSignUpOtpEmail({ email: body.data.email, name: body.data.name, code, expiresInMinutes: settings.signUpOtpExpirationMinutes, locale }).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "OTP email failed" }));
+    if (!mail.sent) return refuse("OTP_EMAIL_FAILED", 502);
     await writeAuditLog({ action: "SIGNUP_OTP_SENT", entity: "PendingRegistration", entityId: body.data.email, metadata: { expiresAt: expiresAt.toISOString() }, request: req });
     return NextResponse.json({ ok: true, otpRequired: true, email: body.data.email, expiresAt: expiresAt.toISOString() });
   }
@@ -58,7 +56,7 @@ export async function POST(req: Request) {
     const verification = await verifyPendingRegistrationOtp(body.data.email, body.data.otp || "");
     if (!verification.ok) {
       const status = verification.reason === "EXPIRED" || verification.reason === "LOCKED" ? 410 : 400;
-      return NextResponse.json({ error: "Code de vérification invalide ou expiré.", reason: verification.reason }, { status });
+      return refuse(verification.reason, status);
     }
     verifiedPendingRegistration = verification.pendingRegistration;
   }
@@ -66,14 +64,12 @@ export async function POST(req: Request) {
   const existingUser = await prisma.user.findUnique({ where: { email: body.data.email }, select: { id: true } });
   if (existingUser) {
     if (settings.signUpOtpEnabled) await prisma.pendingRegistration.delete({ where: { email: body.data.email } }).catch(() => null);
-    return NextResponse.json({ error: "Impossible de créer ce compte avec les informations fournies.", reason: "REGISTRATION_UNAVAILABLE" }, { status: 409 });
+    return refuse("REGISTRATION_UNAVAILABLE", 409);
   }
 
   const plans = await ensureBillingPlans();
   const freemium = plans.find((plan) => plan.id === "freemium");
   const { start, end } = getNextBillingPeriod();
-  const locale = resolveAccountConsentLocale(req.headers.get("accept-language"));
-  const consentStatement = buildAccountConsentStatement(locale);
   const user = await prisma.$transaction(async (tx) => {
     const createdUser = await tx.user.create({
       data: {
@@ -83,6 +79,7 @@ export async function POST(req: Request) {
         companyName: verifiedPendingRegistration?.companyName || body.data.companyName || null,
         phone: verifiedPendingRegistration?.phone || body.data.phone || null,
         role: verifiedPendingRegistration?.role || role,
+        locale,
         dailyMessageLimit: freemium?.dailyMessageLimit || settings.defaultDailyMessageLimit,
         dailyTokenLimit: freemium?.dailyTokenLimit || settings.defaultDailyTokenLimit,
       },
@@ -91,11 +88,11 @@ export async function POST(req: Request) {
       data: {
         userId: createdUser.id,
         consentType: ACCOUNT_CONSENT_TYPE,
-        documentVersion: ACCOUNT_LEGAL_DOCUMENT_VERSION,
+        documentVersion: consent.version,
         locale,
-        statementDigest: digestAccountConsentStatement(consentStatement),
+        statementDigest: digestAccountConsentStatement(consent.text),
         source: "ACCOUNT_SIGN_UP",
-        metadataJson: { termsPath: "/conditions-utilisation", privacyPath: "/politique-confidentialite" },
+        metadataJson: { statement: consent.text, termsPath: consent.termsPath, privacyPath: consent.privacyPath },
       },
     });
     if (freemium) {
@@ -113,7 +110,7 @@ export async function POST(req: Request) {
     action: settings.signUpOtpEnabled ? "SIGNUP_COMPLETED_WITH_OTP" : "SIGNUP_COMPLETED",
     entity: "User",
     entityId: user.id,
-    metadata: { role: user.role, legalConsent: true, legalDocumentVersion: ACCOUNT_LEGAL_DOCUMENT_VERSION },
+    metadata: { role: user.role, legalConsent: true, legalDocumentVersion: consent.version, legalLocale: locale },
     request: req,
   });
   if (await isMfaRequiredForContext({ activeContext: "GLOBAL_CLIENT" })) {
