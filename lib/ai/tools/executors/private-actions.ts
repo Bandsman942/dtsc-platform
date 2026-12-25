@@ -1,5 +1,6 @@
 import { TicketPriority, UserRole, UserStatus } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit";
+import { recordContactDelivery } from "@/lib/contact-messages/deliver";
 import { env } from "@/lib/env";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +35,9 @@ const sendContactEmail: AiToolExecutor = async ({ args, context }) => {
       subject: input.subject,
       message: input.message,
       source: "ai_tool_gateway",
+      emailStatus: "PENDING",
+      emailAttempts: 1,
+      emailTriedAt: new Date(),
     },
   });
 
@@ -56,7 +60,8 @@ const sendContactEmail: AiToolExecutor = async ({ args, context }) => {
       `- Organisation: ${user.companyName || "Non renseignée"}`,
       `- ID message: ${contactMessage.id}`,
     ].join("\n"),
-  });
+  }).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "Zoho mail failed" }));
+  await recordContactDelivery(contactMessage, mail).catch((error) => console.error("Contact message delivery not recorded", error));
 
   // Accepted by the real transport is the minimum success condition. A stored
   // ContactMessage is not itself evidence of a sent email.

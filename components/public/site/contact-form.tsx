@@ -43,7 +43,7 @@ export function ContactForm({ situations, initial, email, whatsapp, reply, local
     setPending(true);
     const response = await fetch("/api/public/contact", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, companyName: company, ...contact, subject: situation.subject, message: words, source: "landing-contact" }),
+      body: JSON.stringify({ name, companyName: company, ...contact, subject: situation.subject, message: words, source: copy.source }),
     }).catch(() => null);
     setPending(false);
     if (response?.ok) setSent({ name, answer });

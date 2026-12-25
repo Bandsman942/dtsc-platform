@@ -1,3 +1,14 @@
+## 2026-12-25 — v1.67.0 candidate — Messages du site : lire, répondre, suivre (#1393)
+
+- Administration DTSC → Clients, revenus et service → « Messages du site ». La liste s’ouvre sur les messages à traiter. Avant, la Console ne montrait que leur nombre.
+- Répondre depuis la fiche : appel, WhatsApp ou e-mail, avec les premiers mots déjà écrits.
+- Marquer traité, avec la suite donnée. L’historique garde qui, quand et quoi.
+- Correction : si l’e-mail d’un message ne partait pas, personne ne le savait. L’envoi essaie maintenant deux chemins, garde son résultat, prévient les administrateurs dans l’application et peut être relancé.
+- Correction : le site renvoyait au navigateur du visiteur le motif technique d’un envoi raté, pour un message comme pour une inscription à la newsletter.
+- Le visiteur n’attend plus la fin de l’envoi pour lire « C’est noté ».
+- Accueil de la Console : « Messages du site à traiter » dans les décisions en attente, et l’état des e-mails mesuré sur les envois réels du site.
+- Réservé aux administrateurs, comme les prospects de la newsletter. Migration additive, aucune nouvelle route. [Règles et recette](STANDARD_DTSC_CONTENT_CONSOLE.md#messages-du-site-1393).
+
 ## 2026-12-25 — v1.66.0 candidate — Refonte du site public, lot 5 : contact, ressources et contrôle final (#1391)
 
 - Contact : une seule feuille. La phrase qui ressemble au client, son nom, puis un téléphone ou un e-mail. Avant, une personne sans e-mail ne pouvait pas écrire à DTSC.

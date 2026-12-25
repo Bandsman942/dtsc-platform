@@ -1,3 +1,8 @@
+## Messages du site · #1393
+
+- [ ] [Recette](STANDARD_DTSC_CONTENT_CONSOLE.md#recette-propriétaire-1393) : message envoyé depuis Contact, réponse en un geste, suite donnée, anciens messages, compte non administrateur.
+- [ ] Un e-mail non parti reste visible dans la liste, sur l’accueil et dans les notifications des administrateurs.
+
 ## Refonte du site public, lot 5 · #1391
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1391) : message avec un téléphone seul, WhatsApp, horaires et délai saisis puis vidés, article en anglais, adresse inconnue.

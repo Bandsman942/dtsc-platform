@@ -461,6 +461,7 @@
     "actionKinds": "Type de travail",
     "actionsEmptyFilter": "Aucun travail ne correspond à ces filtres.",
     "types": {
+      "ADMIN_SITE_MESSAGE": "Message du site",
       "ANNOUNCEMENT": "Annonce",
       "BROADCAST": "Annonce",
       "CALENDAR": "Calendrier",

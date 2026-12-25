@@ -224,6 +224,7 @@ Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384 et #1389, modu
 - **Vue d’ensemble d’un domaine** : ce qui attend la personne, puis la situation, puis la configuration repliée. Une étape bloquante passe en tête. Chaque chiffre ouvre la liste qu’il compte, avec les mêmes droits. Un chiffre à zéro ne prend pas de place dans les actions ; un chiffre interdit est absent, jamais à zéro.
 - **Modifier une pièce** : le formulaire de création, rempli. Il attend que chaque choix enregistré soit connu par son nom. Modifier une pièce refusée la remet en brouillon, et l’écran le dit avant l’enregistrement.
 - **Message après une décision** : il nomme ce qui a été décidé. Approuver, refuser et envoyer ont chacun le leur ; un refus n’est jamais annoncé comme un échec.
+- **Message d’une personne** : ses mots d’abord, les moyens de lui répondre en boutons secondaires, puis une seule action principale, le suivi. Un envoi qui a échoué se dit sur la fiche, avec le geste qui le répare.
 - **Étape impossible** : elle n’est pas proposée tant qu’il manque quelque chose. L’étape qui manque prend sa place.
 - **Refus** : il laisse toujours une suite à l’auteur, ou dit que la pièce s’arrête là.
 - **Formulaire long** : l’essentiel visible, le reste dans des blocs repliés, nommés d’après leur contenu. Un bloc replié garde ce qui y est saisi.

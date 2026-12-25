@@ -1286,6 +1286,10 @@
         "label": "Subscriptions & billing",
         "description": "Plans, payments and revenue"
       },
+      "site-messages": {
+        "label": "Site messages",
+        "description": "Requests sent from the Contact page"
+      },
       "support": {
         "label": "Client support",
         "description": "Tickets, SLA and escalations"
