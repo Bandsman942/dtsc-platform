@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "installCommand": "pnpm install --no-frozen-lockfile",
+  "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "sh vercel.sh",
   "ignoreCommand": "if [ \"${VERCEL_ENV:-}\" = \"production\" ]; then exit 1; else exit 0; fi",
   "crons": [
