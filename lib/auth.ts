@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { isAuthSessionActive, newSessionId, registerAuthSession, touchRegisteredSession } from "@/lib/auth/session-registry";
 import { isMfaRequiredForContext } from "@/lib/auth/mfa-policy";
@@ -17,7 +18,16 @@ import {
   type SessionPayload,
 } from "@/lib/session";
 
-export async function getSession(): Promise<SessionPayload | null> {
+/**
+ * One authoritative session read per server request. Pages and layouts call
+ * getSession() many times while rendering; React's request cache runs the
+ * signature, revocation, recovery and MFA checks once and shares the result.
+ * Outside a React render (route handlers) cache() does not memoize, so every
+ * call still re-validates against the database.
+ */
+export const getSession = cache(readAuthoritativeSession);
+
+async function readAuthoritativeSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   const secret = requireEnv("AUTH_SECRET");
@@ -30,18 +40,21 @@ export async function getSession(): Promise<SessionPayload | null> {
   const session = signed;
   // Recovery is account-wide; no signed legacy cookie or revoked device may
   // bypass a two-person administrative recovery or stale MFA proof.
-  const identity = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { status: true, mfaRecoveryRequired: true, mfaRecoveryInvalidBefore: true },
-  });
+  // Independent reads, run together; every check below still has to pass.
+  const [identity, factor] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { status: true, mfaRecoveryRequired: true, mfaRecoveryInvalidBefore: true },
+    }),
+    prisma.authTotpFactor.findUnique({
+      where: { userId: session.userId }, select: { enabledAt: true },
+    }),
+  ]);
   if (!identity || identity.status !== "ACTIVE") return null;
   if (identity.mfaRecoveryInvalidBefore &&
       (!session.mfaVerifiedAt || session.mfaVerifiedAt <= identity.mfaRecoveryInvalidBefore.getTime())) return null;
   if (identity.mfaRecoveryRequired) return null;
   // MFA policy is evaluated only after revocation, account recovery and membership.
-  const factor = await prisma.authTotpFactor.findUnique({
-    where: { userId: session.userId }, select: { enabledAt: true },
-  });
   const required = await isMfaRequiredForContext(session);
   if (required && !factor?.enabledAt) return null;
   if (factor?.enabledAt &&

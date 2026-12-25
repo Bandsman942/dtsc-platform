@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { env } from "@/lib/env";
+import { isSafeOperationFilePath } from "@/lib/operation-file-policy";
 
 function createSupabaseStorageClient() {
   return createClient(env.SUPABASE_STORAGE_URL!, env.SUPABASE_STORAGE_SERVICE_ROLE_KEY!, {
@@ -125,9 +126,11 @@ export async function uploadPublicPublicationImageToSupabase({
 export async function uploadOperationFileToSupabase({
   userId,
   file,
+  contentType,
 }: {
   userId: string;
   file: File;
+  contentType?: string;
 }) {
   if (!isSupabaseStorageConfigured()) {
     throw new Error("Supabase Storage is not configured");
@@ -138,7 +141,7 @@ export async function uploadOperationFileToSupabase({
   const storagePath = `operations/${userId}/${randomUUID()}-${safeFileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType: contentType || file.type || "application/octet-stream",
     upsert: false,
   });
 
@@ -156,7 +159,7 @@ export async function downloadOperationFileFromSupabase(path: string) {
   if (!isSupabaseStorageConfigured()) {
     throw new Error("Supabase Storage is not configured");
   }
-  if (!path.startsWith("operations/")) {
+  if (!isSafeOperationFilePath(path)) {
     throw new Error("Invalid operation file path");
   }
 

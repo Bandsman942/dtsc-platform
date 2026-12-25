@@ -9,6 +9,14 @@
 - Accueil de la Console : « Messages du site à traiter » dans les décisions en attente, et l’état des e-mails mesuré sur les envois réels du site.
 - Réservé aux administrateurs, comme les prospects de la newsletter. Migration additive, aucune nouvelle route. [Règles et recette](STANDARD_DTSC_CONTENT_CONSOLE.md#messages-du-site-1393).
 
+## 2026-12-25 — v1.66.3 candidate — Sécurité lot C : sessions, migrations, erreurs serveur et fichiers (#1403)
+
+- Une page lit la session en base une seule fois par affichage, même quand plusieurs composants la demandent. Les contrôles de révocation, de compte suspendu et de MFA ne changent pas, et les lectures indépendantes partent en même temps.
+- La CI compare désormais la base créée par les migrations au schéma Prisma. L’écart qui existe aujourd’hui (index, clés étrangères et valeurs par défaut absents des migrations) est figé dans `prisma/migration-drift-baseline.sql` comme dette à réduire ; tout nouvel écart bloque la PR.
+- Chaque erreur serveur non rattrapée laisse une ligne JSON dans les journaux Vercel : route type, méthode, nom et message de l’erreur nettoyé des e-mails, jetons, adresses, identifiants et longs numéros.
+- Fichiers d’opérations : un fichier sans type déclaré n’est plus accepté quelle que soit son extension ; l’extension doit faire partie de la liste et correspondre au type. Les fichiers autres que PDF et images se téléchargent au lieu de s’ouvrir, et un chemin contenant `..` est refusé.
+- Aucune migration, aucune nouvelle route.
+
 ## 2026-12-25 — v1.66.2 candidate — Sécurité lot B : dépendances, CSP, mots de passe et configuration (#1399)
 
 - Dépendances : zod 4.6, parse5 8.1 pour le nettoyage du HTML, et des versions corrigées de 13 paquets indirects (dompurify, postcss, cross-spawn, minimatch, js-yaml et d’autres). Il ne reste aucune faille critique ni élevée hors de trois exceptions documentées.
@@ -2497,7 +2505,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Deux CHECKs PostgreSQL maintiennent le statut RESERVED et interdisent toute utilisation anticipée des champs d'exécution.
 - QA PostgreSQL two-tenants intégrée à Quality/Migration. Aucun Cron, aucun worker, aucune API ou activation ; E2E propriétaire #850 requis avant fusion.
 
-
 ## 2026-10-16 — WF-06S2C : préflight inertiel de scheduler (#848, parent #843 / #819)
 
 - Service serveur strictement **lecture seule** pour horaires `DISABLED` : revalidation live du tenant/acteur/entitlement WORKFLOWS/source ERP/version publiée, validation DST SKIP/FIRST et curseur canonique.
@@ -2529,7 +2536,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Rejet des sources cross-tenant avant lecture et borne pré-parsing d'arbres récursifs (même profondeur extrême), pour éviter une saturation de pile.
 - QA ciblée intégrée à la régression ; RFC sécurité et rollback documentés. **Pas d'activation dans le moteur, aucune migration, OWNER_E2E #839 requis avant merge**.
 
-
 ## 2026-10-16 — WF-06A : contrat horaire déterministe non activé (#837 / #819)
 
 - Tranche pure : planificateur DAILY/WEEKLY à fuseau IANA, fenêtres bornées, clé tenant/version/date locale, politiques DST SKIP/FIRST explicites et testées.
@@ -2546,7 +2552,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Deux QA obligatoires : projection/éditeur 10 nœuds et conflit de sauvegarde avec verrou et refus des éditions cross-tenant/publiées.
 - #816/#817 sont fusionnés en Production ; l'éditeur visuel de #818 reste **non déployé**, dans l'attente des tests navigateur et de OWNER_E2E #818.
 
-
 ## 2026-10-16 — WF-04 : diagnostics workflow par périmètre et latences (#817)
 
 - Ajout d'échantillons p50/p95/p99 et d'âges d'attente, avec horodatage, fenêtre de 30 jours, limite explicite de 500 exécutions et null pour données manquantes.
@@ -2554,7 +2559,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Les deux workers remontent le nombre de leases expirées du outbox interne (pas de confusion avec un KPI tenant).
 - Nouveau runbook d'incident et QA de calcul/visibilité intégrée à la régression ; aucun nouveau stockage ni secret.
 - Dépend de #816 avant toute fusion ; OWNER_E2E #817 restant à effectuer.
-
 
 ## 2026-10-16 — WF-03 : publication immuable et démarrage manuel (#816)
 
@@ -3267,7 +3271,6 @@ Ce document suit en français professionnel les améliorations apportées à DTS
 
 - Les formulaires actifs Factures, Paiements, Achats, RH, Paie, Projets et Manufacturing ne proposent plus USD comme valeur de secours silencieuse.
 - Les erreurs de fuseau ou de devise fonctionnelle requise utilisent des codes métier sûrs et restent sans migration destructive.
-
 
 ## 2026-09-18 — Hotfix #664 : validations et collaboration Finance
 
@@ -4256,7 +4259,6 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - HIRMS Santé/Pharmacie : navigation UAT/PRODUCTION unifiée, KPI de prérequis, historiques factures/OCR filtrables, badges interprétables, dates, pagination et export CSV audité.
 - Téléchargement du modèle standard HSL via OAuth entreprise existant ; pas de champ médical fabriqué ni de rapprochement de paiement automatique.
 - Référence : `docs/HOTFIX_1132_VERCEL_ROUTES_HIRMS_DESIGN2.md` ; aucune fusion avant E2E propriétaire.
-
 
 ## 2026-11-22 — Hotfix #1221 (branche, validation en attente)
 - KIN FOREX RETAIL : identité légale et coordonnées commerciales configurables sur factures Retail; snapshot A4/80mm.

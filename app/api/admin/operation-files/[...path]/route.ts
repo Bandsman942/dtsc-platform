@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminBlockAccess } from "@/lib/admin-api";
 import { writeApiLog } from "@/lib/audit";
 import { downloadOperationFileFromSupabase } from "@/lib/supabase-storage";
+import { isInlineOperationFileType } from "@/lib/operation-file-policy";
 
 type Params = { params: Promise<{ path: string[] }> };
 const operationFileBlocks = ["coo", "hrCfo", "sco", "mpo", "cto", "la", "ceo"] as const;
@@ -28,10 +29,14 @@ export async function GET(req: Request, { params }: Params) {
   try {
     const file = await downloadOperationFileFromSupabase(storagePath);
     await writeApiLog({ request: req, statusCode: 200, userId, startedAt, metadata: { path: storagePath } });
+    const contentType = file.type || "application/octet-stream";
     return new Response(file, {
       headers: {
-        "Content-Type": file.type || "application/octet-stream",
+        "Content-Type": contentType,
         "Cache-Control": "private, max-age=60",
+        "X-Content-Type-Options": "nosniff",
+        // Only PDFs and images open in the browser; any other type downloads.
+        "Content-Disposition": isInlineOperationFileType(contentType) ? "inline" : "attachment",
       },
     });
   } catch {

@@ -4,16 +4,8 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { uploadOperationFileToSupabase } from "@/lib/supabase-storage";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { resolveOperationFileType } from "@/lib/operation-file-policy";
 
-const allowedTypes = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "text/plain",
-]);
 const maxFileSize = 6_000_000;
 const operationFileBlocks = ["coo", "hrCfo", "sco", "mpo", "cto", "la", "ceo"] as const;
 
@@ -51,19 +43,20 @@ async function uploadForSession(req: Request, userId: string, startedAt: number)
     await writeApiLog({ request: req, statusCode: 413, userId, startedAt, metadata: { size: file.size } });
     return NextResponse.json({ error: "Fichier trop volumineux." }, { status: 413 });
   }
-  if (file.type && !allowedTypes.has(file.type)) {
-    await writeApiLog({ request: req, statusCode: 415, userId, startedAt, metadata: { type: file.type } });
+  const contentType = resolveOperationFileType(file.name, file.type);
+  if (!contentType) {
+    await writeApiLog({ request: req, statusCode: 415, userId, startedAt, metadata: { type: file.type || "empty" } });
     return NextResponse.json({ error: "Type de fichier non autorisé." }, { status: 415 });
   }
 
   try {
-    const upload = await uploadOperationFileToSupabase({ userId, file });
+    const upload = await uploadOperationFileToSupabase({ userId, file, contentType });
     await writeAuditLog({
       userId,
       action: "OPERATION_FILE_UPLOADED",
       entity: "OperationFile",
       entityId: upload.path,
-      metadata: { size: file.size, type: file.type, name: file.name },
+      metadata: { size: file.size, type: contentType, name: file.name },
       request: req,
     });
     await writeApiLog({ request: req, statusCode: 201, userId, startedAt, metadata: { path: upload.path } });
