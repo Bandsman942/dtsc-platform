@@ -8,6 +8,12 @@ model AuthSession {
   absoluteExpiresAt DateTime
   revokedAt         DateTime?
   revokeReason      String?
+  // The workspace chosen last (#1401). Several answers can rewrite the cookie at the same time: the higher
+  // revision wins, whatever answer the browser receives last.
+  activeContext        String?
+  activeOrganizationId String?
+  contextRevision      Int       @default(0)
+  mfaVerifiedAt        DateTime?
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt, absoluteExpiresAt])

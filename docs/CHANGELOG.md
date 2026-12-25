@@ -1,3 +1,11 @@
+## 2026-12-26 — v1.68.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
+
+- Correction : après un changement d’entreprise, un renouvellement de session en cours pouvait ramener la personne dans l’entreprise précédente. Le registre des sessions garde maintenant le dernier choix, et chaque lecture de session le suit.
+- Correction : un onglet resté ouvert sur l’ancienne entreprise enregistrait dans la nouvelle sans le dire. Il demande maintenant dans laquelle continuer. « Revenir » garde le texte en cours de saisie.
+- Correction : le même croisement pouvait effacer la preuve de double authentification donnée à l’instant, et déconnecter la personne.
+- L’avertissement de fin de session s’affiche aussi en anglais.
+- Une migration additive : quatre colonnes sur `AuthSession`. Les sessions ouvertes continuent sans reconnexion.
+
 ## 2026-12-25 — v1.68.0 candidate — Comptabilité & conformité au nouveau design, accès aux finances choisi par le propriétaire (#1392)
 
 - Trésorerie et Banque : un collaborateur affecté à des boutiques ne voit et ne déplace que l’argent de ses boutiques. Le propriétaire et les administrateurs de l’entreprise gardent tous les droits sur toutes les boutiques.

@@ -42,8 +42,9 @@ export function prepareContext(context) {
 }
 
 /**
- * A page just opened renews the session with the space it knows (#1401). A switch of space sent around the page
- * waits for that exchange, or its late answer brings the former space back.
+ * A page just opened renews the session. Since #1401 a late answer no longer brings the former space back
+ * (issue-1401-workspace-switch.spec.mjs proves it). A switch sent around the page still waits for that exchange:
+ * otherwise the page asks, as it must, which space to go on in.
  */
 export async function exchangesDone(context) {
   for (const page of context.pages()) await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});

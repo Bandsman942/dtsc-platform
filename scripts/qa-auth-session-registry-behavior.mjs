@@ -33,19 +33,26 @@ const prisma = {
   organizationMember: {
     async findFirst({ where }) {
       const key = where.userId + ":" + where.organizationId;
-      return blockedMemberships.has(key) ? null : { id: "m1", role: memberRoles.get(key) || "MEMBER" };
+      return blockedMemberships.has(key) ? null : { id: "m1", role: memberRoles.get(key) || "MEMBER", organization: { name: "Org " + where.organizationId } };
     },
   },
   authSession: {
     async create({ data }) {
       assert.ok(!records.has(data.id), "IDs must be unique");
-      records.set(data.id, { ...data, revokedAt: null, lastSeenAt: new Date() });
+      records.set(data.id, { ...data, contextRevision: 0, revokedAt: null, lastSeenAt: new Date() });
       return records.get(data.id);
     },
     async findFirst({ where }) {
       const row = records.get(where.id);
       return row && row.userId === where.userId && !row.revokedAt &&
-        row.absoluteExpiresAt > where.absoluteExpiresAt.gt ? { id: row.id } : null;
+        row.absoluteExpiresAt > where.absoluteExpiresAt.gt ? { ...row } : null;
+    },
+    // One statement in PostgreSQL: the condition, the write and the reading back.
+    async updateManyAndReturn({ where, data }) {
+      const row = await this.findFirst({ where }) && records.get(where.id);
+      if (!row) return [];
+      for (const [key, value] of Object.entries(data)) row[key] = value?.increment ? row[key] + value.increment : value;
+      return [{ ...row }];
     },
     async updateMany({ where, data }) {
       let count = 0;
@@ -119,11 +126,12 @@ memberRoles.delete("u1:o1");
 assert.equal(await registry.isAuthSessionActive(u1b), true);
 assert.equal(await registry.isAuthSessionActive(u2), true);
 assert.equal(await registry.isAuthSessionActive({ ...u1a, userId: "u2" }), false, "Cannot use another user's session");
-assert.equal(await registry.touchRegisteredSession(u1a), true);
+assert.equal((await registry.touchRegisteredSession(u1a)).contextRevision, 0, "A renewal is not a choice of workspace");
+assert.equal(await registry.touchRegisteredSession({ ...u1a, userId: "u2" }), null, "Cannot renew another user's session");
 assert.equal(await registry.revokeOneSession("u2", u1a.sessionId, "OTHER"), 0, "Cannot revoke foreign session");
 assert.equal(await registry.revokeOneSession("u1", u1a.sessionId, "USER_REVOKE"), 1);
 assert.equal(await registry.isAuthSessionActive(u1a), false, "Revoked session must be rejected");
-assert.equal(await registry.touchRegisteredSession(u1a), false, "Revoked session cannot be renewed");
+assert.equal(await registry.touchRegisteredSession(u1a), null, "Revoked session cannot be renewed");
 assert.equal(await registry.revokeOneSession("u1", u1a.sessionId, "AGAIN"), 0, "Revoke must be idempotent");
 
 const legacy = { userId: "u1", authTime: Math.floor((now - 60_000) / 1000) };

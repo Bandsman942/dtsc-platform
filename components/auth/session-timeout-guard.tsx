@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Clock3, ShieldAlert } from "lucide-react";
+import { WorkspaceMovedDialog } from "@/components/auth/workspace-moved-dialog";
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -12,9 +14,15 @@ import {
 } from "@/lib/session-config";
 import { navigateToSessionExpired } from "@/lib/client/session-expired-navigation";
 import { isCurrentSessionRejected } from "@/lib/client/session-status-check";
+import {
+  publishSessionMessage,
+  SESSION_CHANNEL_NAME,
+  SESSION_STORAGE_EVENT_KEY,
+  type SessionSyncMessage,
+  type SessionWorkspace,
+} from "@/lib/client/session-sync";
+import { isSwitchingWorkspace, workspaceSwitchSettled } from "@/lib/client/workspace-switch";
 
-const CHANNEL_NAME = "dtsc-session";
-const STORAGE_EVENT_KEY = "dtsc-session-sync";
 const LAST_ACTIVITY_KEY = "dtsc-session-last-activity";
 const ACTIVITY_BROADCAST_THROTTLE_MS = 5_000;
 const RESUME_HEARTBEAT_MIN_INTERVAL_MS = 3_000;
@@ -25,12 +33,8 @@ type SessionHeartbeatResponse = {
   idleTimeoutMinutes: number;
   absoluteExpiresAt: string | null;
   warningSeconds: number;
+  workspace?: SessionWorkspace;
 };
-
-type SessionSyncMessage =
-  | { type: "activity"; at: number }
-  | { type: "session"; expiresAt: number; absoluteExpiresAt: number | null; idleTimeoutMinutes: number; warningSeconds: number }
-  | { type: "logout"; at: number };
 
 function formatCountdown(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -47,8 +51,16 @@ function readStoredActivity() {
   }
 }
 
-export function SessionTimeoutGuard() {
+export function SessionTimeoutGuard({ workspace }: { workspace: SessionWorkspace }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const locale = useAppLocale();
+  const en = locale === "en";
+  const workspaceId = workspace.id;
+  const workspaceName = workspace.name;
+  const shownWorkspaceRef = useRef<SessionWorkspace>(workspace);
+  const shownPathRef = useRef(pathname);
+  const [moved, setMoved] = useState<{ from: SessionWorkspace; to: SessionWorkspace } | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(SESSION_WARNING_MIN_SECONDS);
   const [showWarning, setShowWarning] = useState(false);
   const lastActivityRef = useRef(Date.now());
@@ -63,14 +75,27 @@ export function SessionTimeoutGuard() {
   const channelRef = useRef<BroadcastChannel | null>(null);
   const heartbeatPromiseRef = useRef<Promise<boolean> | null>(null);
 
-  const publish = useCallback((message: SessionSyncMessage) => {
-    channelRef.current?.postMessage(message);
-    try {
-      window.localStorage.setItem(STORAGE_EVENT_KEY, JSON.stringify({ ...message, nonce: crypto.randomUUID?.() || String(Math.random()) }));
-    } catch {
-      // BroadcastChannel remains the primary synchronization mechanism when storage is unavailable.
-    }
+  const publish = useCallback((message: SessionSyncMessage) => publishSessionMessage(message, channelRef.current), []);
+
+  // #1401: this tab shows `workspace`, but the session now works in another one. What it saves would go there.
+  const noticeWorkspace = useCallback((current: SessionWorkspace) => {
+    if (isSwitchingWorkspace()) return;
+    const from = shownWorkspaceRef.current;
+    setMoved((known) => {
+      const origin = known?.from ?? from;
+      return origin.id === current.id ? null : { from: origin, to: current };
+    });
   }, []);
+
+  // A refresh can bring the other workspace under a form still open: same page, same need to choose.
+  useEffect(() => {
+    const before = shownWorkspaceRef.current;
+    const samePage = shownPathRef.current === pathname;
+    shownWorkspaceRef.current = { id: workspaceId, name: workspaceName };
+    shownPathRef.current = pathname;
+    if (before.id === workspaceId || !samePage || isSwitchingWorkspace()) return;
+    setMoved((known) => known ?? { from: before, to: { id: workspaceId, name: workspaceName } });
+  }, [pathname, workspaceId, workspaceName]);
 
   const redirectExpired = useCallback(() => {
     if (expiredRef.current) return;
@@ -126,6 +151,7 @@ export function SessionTimeoutGuard() {
         }
         const body = await response.json() as SessionHeartbeatResponse;
         applySession(body);
+        if (body.workspace) noticeWorkspace(body.workspace);
         return true;
       } catch {
         return false;
@@ -135,7 +161,7 @@ export function SessionTimeoutGuard() {
     })();
     heartbeatPromiseRef.current = request;
     return request;
-  }, [applySession, redirectExpired]);
+  }, [applySession, noticeWorkspace, redirectExpired]);
 
   const registerActivity = useCallback(() => {
     if (expiredRef.current) return;
@@ -169,7 +195,7 @@ export function SessionTimeoutGuard() {
     lastActivityRef.current = readStoredActivity();
 
     if ("BroadcastChannel" in window) {
-      channelRef.current = new BroadcastChannel(CHANNEL_NAME);
+      channelRef.current = new BroadcastChannel(SESSION_CHANNEL_NAME);
     }
 
     const validatePeerLogout = () => {
@@ -201,6 +227,10 @@ export function SessionTimeoutGuard() {
         expiredRef.current = false;
         return;
       }
+      if (message.type === "workspace") {
+        noticeWorkspace(message.workspace);
+        return;
+      }
       if (message.type === "logout") {
         validatePeerLogout();
       }
@@ -216,7 +246,7 @@ export function SessionTimeoutGuard() {
         if (Number.isFinite(at)) lastActivityRef.current = Math.max(lastActivityRef.current, at);
         return;
       }
-      if (event.key !== STORAGE_EVENT_KEY || !event.newValue) return;
+      if (event.key !== SESSION_STORAGE_EVENT_KEY || !event.newValue) return;
       try {
         handleSyncMessage(JSON.parse(event.newValue) as SessionSyncMessage);
       } catch {
@@ -237,7 +267,11 @@ export function SessionTimeoutGuard() {
       void heartbeat(true);
     };
     const onFocus = () => verifyOnResume();
-    const onPageShow = () => verifyOnResume();
+    const onPageShow = (event: PageTransitionEvent) => {
+      // A page restored by "Back" keeps its memory: the switch it asked for is over.
+      if (event.persisted) workspaceSwitchSettled();
+      verifyOnResume();
+    };
     document.addEventListener("visibilitychange", verifyOnResume);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pageshow", onPageShow);
@@ -272,37 +306,50 @@ export function SessionTimeoutGuard() {
       channel?.close();
       channelRef.current = null;
     };
-  }, [heartbeat, registerActivity, router]);
+  }, [heartbeat, noticeWorkspace, registerActivity, router]);
 
   return (
+    <>
+    <WorkspaceMovedDialog
+      moved={moved}
+      shownWorkspaceId={workspaceId}
+      onReturned={(origin) => {
+        // The refresh that follows brings `origin` back: it is the choice made here, not another move.
+        shownWorkspaceRef.current = origin;
+        setMoved(null);
+      }}
+    />
     <Dialog
-      open={showWarning}
-      title="Session bientôt expirée"
-      description="Votre période d'inactivité arrive à son terme. Le serveur vérifiera votre session avant toute déconnexion."
+      open={showWarning && !moved}
+      title={en ? "Session about to expire" : "Session bientôt expirée"}
+      description={en
+        ? "You have been inactive for a while. The server checks your session before signing you out."
+        : "Votre période d'inactivité arrive à son terme. Le serveur vérifiera votre session avant toute déconnexion."}
       onClose={() => setShowWarning(false)}
       footer={
         <Button type="button" onClick={() => void keepConnected()}>
-          Rester connecté
+          {en ? "Stay signed in" : "Rester connecté"}
         </Button>
       }
     >
-      <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5">
+      <div className="rounded-control border border-dtsc-border bg-dtsc-page p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
-            <ShieldAlert className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="font-black text-dtsc-ink">Votre session expire dans</p>
-            <p className="mt-1 flex items-center gap-2 text-3xl font-black text-dtsc-blue">
-              <Clock3 className="h-6 w-6 text-cyan-500" />
+          <ShieldAlert className="h-6 w-6 shrink-0 text-dtsc-warning" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-body font-medium text-dtsc-ink">{en ? "Your session expires in" : "Votre session expire dans"}</p>
+            <p className="mt-1 flex items-center gap-2 text-title tabular-nums text-dtsc-ink">
+              <Clock3 className="h-5 w-5 text-dtsc-muted" aria-hidden="true" />
               {formatCountdown(remainingSeconds)}
             </p>
           </div>
         </div>
-        <p className="mt-4 text-sm leading-7 text-dtsc-muted">
-          « Rester connecté » demande un renouvellement réel au serveur. Une session ne peut jamais dépasser sa durée absolue de sécurité.
+        <p className="mt-3 text-body text-dtsc-muted">
+          {en
+            ? "“Stay signed in” asks the server for a real renewal. A session never goes beyond its maximum length."
+            : "« Rester connecté » demande un renouvellement réel au serveur. Une session ne peut jamais dépasser sa durée absolue de sécurité."}
         </p>
       </div>
     </Dialog>
+    </>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Building2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { switchWorkspace } from "@/lib/client/workspace-switch";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { cn } from "@/lib/utils";
 
@@ -38,26 +39,16 @@ export function OrganizationContextSwitcher({
   async function changeContext(nextOrganizationId: string) {
     setPending(true);
     setError(null);
-    try {
-      const response = await fetch("/api/account/context", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId: nextOrganizationId || null }),
-      });
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      if (!response.ok) {
-        setError(body?.message || copy.workspaceOpenFailed);
-        return;
-      }
-
-      // A hard reload rebuilds every Server Component from the newly signed
-      // organization context while preserving the current URL.
-      window.location.reload();
-    } catch {
-      setError(copy.workspaceConnectionFailed);
-    } finally {
+    const result = await switchWorkspace(nextOrganizationId || null);
+    if (!result.ok) {
+      setError(result.offline ? copy.workspaceConnectionFailed : result.message || copy.workspaceOpenFailed);
       setPending(false);
+      return;
     }
+
+    // A hard reload rebuilds every Server Component from the newly signed
+    // organization context while preserving the current URL. The list stays closed until then.
+    window.location.reload();
   }
 
   return (

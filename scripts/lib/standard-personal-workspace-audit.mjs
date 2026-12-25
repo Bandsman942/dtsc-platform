@@ -126,7 +126,12 @@ export function runStandardPersonalWorkspaceAudit(mode = "all") {
       "getExperienceCopy",
       "copy.personalWorkspace",
       "copy.switchWorkspace",
-      "/api/account/context",
+      "switchWorkspace(",
+    ]);
+    // One door for every button since #1401: it also tells the other tabs.
+    expectTokens(errors, "Changement d’espace côté navigateur", requireFile(errors, "lib/client/workspace-switch.ts"), [
+      'fetch("/api/account/context"',
+      "publishSessionMessage(",
     ]);
     expectTokens(errors, "Contrat espace FR", mobileCopyFr, [
       '"personalWorkspace": "Mon espace personnel"',

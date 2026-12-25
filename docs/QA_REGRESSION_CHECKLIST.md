@@ -1,3 +1,14 @@
+## Changement d’entreprise et onglets · #1401
+
+- [ ] Deux onglets dans l’entreprise A. Passer à B dans le premier : le second demande « Continuer dans B » ou « Revenir à A ».
+- [ ] « Revenir à A » avec un texte en cours de saisie : le texte est toujours là, et le premier onglet demande à son tour.
+- [ ] « Continuer dans B » : la page se recharge dans B.
+- [ ] Échap, clic à côté : la question reste affichée.
+- [ ] Même parcours avec l’espace personnel, depuis Entreprise, et en acceptant une invitation.
+- [ ] Changer dix fois de suite : l’entreprise affichée est toujours la dernière choisie.
+- [ ] Activer la double authentification avec deux onglets ouverts : aucun n’est déconnecté.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
 ## Comptabilité & conformité, accès aux finances · #1392
 
 - [ ] Propriétaire : Administration entreprise, « Qui voit toutes les finances ». Cocher un comptable, confirmer. Le comptable voit tous les comptes et ouvre Comptabilité.
