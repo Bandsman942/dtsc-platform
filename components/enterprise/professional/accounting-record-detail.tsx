@@ -1,7 +1,9 @@
 "use client";
 
+import { postingEventLabel } from "@/lib/enterprise/accounting/posting-event-labels";
 import { Archive, Pencil, RotateCcw, Trash2, Unlock } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { RecordFacts, RegisterStanding } from "@/components/enterprise/professional/register-parts";
 import { type BusinessContextAction } from "@/components/workspace/context-actions";
 import { FullscreenEntityDetail } from "@/components/workspace/fullscreen-entity-detail";
 import { StatusBadge } from "@/components/workspace/status-badge";
@@ -35,12 +37,12 @@ function objectRecord(value: unknown) {
 function chartOriginLabel(templateCode: string, locale: FinanceLocale) {
   if (!templateCode) return locale === "en" ? "Custom chart" : "Plan personnalisé";
   if (templateCode.startsWith("OHADA_SYSCOHADA")) return "OHADA / SYSCOHADA";
-  return locale === "en" ? "Published accounting template" : "Template comptable publié";
+  return locale === "en" ? "Published accounting model" : "Modèle comptable publié";
 }
 
 function titleFor(kind: AccountingRecordDetailKind, record: AccountingRecord, locale: FinanceLocale) {
   const en = locale === "en";
-  const code = text(record.code || record.reference || record.mappingKey);
+  const code = text(record.code || record.reference);
   const localizedName = text(locale === "en" ? record.nameEn || record.nameFr : record.nameFr || record.nameEn);
   if (kind === "years") return `${en ? "Fiscal year" : "Exercice"} ${code}`;
   if (kind === "periods") return `${en ? "Period" : "Période"} ${code}`;
@@ -91,10 +93,9 @@ function detailFields(kind: AccountingRecordDetailKind, record: AccountingRecord
     const account = objectRecord(record.ledgerAccount);
     const chart = objectRecord(account?.chart);
     push(en ? "Rule" : "Règle", locale === "en" ? record.semanticLabelEn || record.semanticLabelFr : record.semanticLabelFr || record.semanticLabelEn);
-    push(en ? "Semantic key" : "Clé sémantique", record.mappingKey);
     push(en ? "Target account" : "Compte cible", account ? `${text(account.code)} · ${text(locale === "en" ? account.nameEn || account.nameFr : account.nameFr || account.nameEn)}` : "—");
     push(en ? "Chart" : "Plan comptable", chart ? `${text(chart.code)} · ${text(locale === "en" ? chart.nameEn || chart.nameFr : chart.nameFr || chart.nameEn)}` : "—");
-    push(en ? "Rule origin" : "Origine de la règle", record.templateManaged ? (en ? "Managed by the accounting template" : "Gérée par le template comptable") : (en ? "Manual custom-chart rule" : "Règle manuelle du plan personnalisé"));
+    push(en ? "Rule origin" : "Origine de la règle", record.templateManaged ? (en ? "Comes with the accounting model" : "Fournie par le modèle comptable") : (en ? "Manual custom-chart rule" : "Règle manuelle du plan personnalisé"));
     push(en ? "Effective from" : "Effective à partir du", record.effectiveFrom ? financeDate(String(record.effectiveFrom), locale) : (en ? "No lower date bound" : "Sans date minimale"));
     push(en ? "Effective until" : "Effective jusqu’au", record.effectiveTo ? financeDate(String(record.effectiveTo), locale) : (en ? "No end date" : "Sans date de fin"));
   }
@@ -108,7 +109,7 @@ function detailFields(kind: AccountingRecordDetailKind, record: AccountingRecord
   }
   if (kind === "anomalies") {
     push(en ? "Reference" : "Référence", record.reference);
-    push(en ? "Posting event" : "Événement", record.postingEvent ? financeEnumLabel(String(record.postingEvent), locale) : "—");
+    push(en ? "Posting event" : "Événement", record.postingEvent ? postingEventLabel(String(record.postingEvent), locale) : "—");
     push(en ? "Control" : "Contrôle", record.errorCode ? financeEnumLabel(String(record.errorCode), locale) : (en ? "Action required" : "Action requise"));
     push(en ? "Detected" : "Détectée", record.createdAt ? financeDate(String(record.createdAt), locale) : "—");
   }
@@ -120,7 +121,7 @@ export function AccountingRecordDetail({
   locale: rawLocale,
   kind,
   record,
-   onClose,
+  onClose,
   onChanged,
   onError,
   onEdit,
@@ -130,7 +131,7 @@ export function AccountingRecordDetail({
   locale?: string | null;
   kind: AccountingRecordDetailKind | null;
   record: AccountingRecord | null;
-   onClose: () => void;
+  onClose: () => void;
   onChanged: (message?: string) => void;
   onError: (message: string) => void;
   onEdit?: (kind: AccountingRecordDetailKind, record: AccountingRecord) => void;
@@ -214,19 +215,13 @@ export function AccountingRecordDetail({
       open
       onClose={onClose}
       title={titleFor(kind, currentRecord, locale)}
-      description={en ? "Canonical accounting record. Actions are revalidated by the server." : "Fiche comptable canonique. Les actions sont revalidées par le serveur."}
       actions={actions}
       actionLabel={en ? "Accounting actions" : "Actions comptables"}
     >
       <div className="grid min-w-0 gap-5">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page/60 p-4">
-          <span className="text-sm font-black text-dtsc-ink">{en ? "Current status" : "Statut actuel"}</span>
-          <StatusBadge tone={financeStatusTone(status)}>{financeStatusLabel(status, locale)}</StatusBadge>
-        </div>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {fields.map((field) => <div key={`${field.label}:${field.value}`} className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-4"><span className="text-xs font-black uppercase tracking-[0.05em] text-dtsc-muted">{field.label}</span><strong className="mt-1 block break-words text-sm leading-6 text-dtsc-ink">{field.value}</strong></div>)}
-        </div>
-        {kind === "years" && status === "DRAFT" ? <p className="rounded-xl border border-cyan-400/30 bg-cyan-400/5 p-4 text-sm leading-6 text-dtsc-muted">{capabilities.canOpen === true ? (en ? "This fiscal year is still a draft. Use the … menu to open it after checking its dates and periods." : "Cet exercice est encore en brouillon. Utilisez le menu … pour l’ouvrir après avoir vérifié ses dates et ses périodes.") : (en ? "This fiscal year is still a draft. A user with accounting management permission must open it." : "Cet exercice est encore en brouillon. Un utilisateur disposant de la permission de gestion comptable doit l’ouvrir.")}</p> : null}
+        <RegisterStanding inRecord><StatusBadge tone={financeStatusTone(status)}>{financeStatusLabel(status, locale)}</StatusBadge></RegisterStanding>
+        {kind === "years" && status === "DRAFT" ? <p className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-warning">{capabilities.canOpen === true ? (en ? "This fiscal year is still a draft. Check its dates and periods, then open it from the … menu." : "Cet exercice est encore en brouillon. Vérifiez ses dates et ses périodes, puis ouvrez-le depuis le menu …") : (en ? "This fiscal year is still a draft. A person who manages accounting must open it." : "Cet exercice est encore en brouillon. Une personne qui gère la comptabilité doit l’ouvrir.")}</p> : null}
+        <RecordFacts facts={fields} />
       </div>
     </FullscreenEntityDetail>
   );

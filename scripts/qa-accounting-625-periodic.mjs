@@ -98,7 +98,8 @@ const transitionRoute = read(apiPaths[1]);
 containsAll(transitionRoute, ['"approve"', '"submit"', '"manage"'], "Periodic transition capabilities");
 
 const panel = read(panelPath);
-containsAll(panel, ["Comptabilité périodique", "Periodic accounting", "RECURRING", "ACCRUAL", "DEFERRAL", "ALLOCATION", "/periodic-accounting", "autoReverse"], "Periodic workspace panel");
+// #1392: the title comes from the Finance catalogue, checked below in both languages.
+containsAll(panel, ['t("periodicAccountingTitle")', "RECURRING", "ACCRUAL", "DEFERRAL", "ALLOCATION", "/periodic-accounting", "autoReverse"], "Periodic workspace panel");
 check(!panel.includes("window.prompt"), "Periodic workspace must not use window.prompt");
 
 const pageComponent = read(pageComponentPath);
@@ -106,7 +107,10 @@ containsAll(pageComponent, ["PeriodicAccountingPanel", 'moduleCode: "FINANCE_ACC
 const pageRoute = read(pageRoutePath);
 check(pageRoute.includes("EnterprisePeriodicAccountingPage"), "Accounting periodic route must render the protected periodic page");
 const financePage = read(financePagePath);
-containsAll(financePage, ["CalendarClock", "/enterprise-modules/FINANCE_ACCOUNTING/periodic-accounting", 't("periodicAccountingTitle")'], "Accounting module navigation to periodic workspace");
+// #1392: the link stands in the header of the Accounting screen, no longer in a card above it.
+const accountingScreenSource = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
+containsAll(accountingScreenSource, ["CalendarClock", "/enterprise-modules/FINANCE_ACCOUNTING/periodic-accounting", 't("periodicEntries")'], "Accounting module navigation to periodic workspace");
+check(!accountingScreenSource.includes(">Comptabilité périodique<") && !accountingScreenSource.includes(">Periodic accounting<"), "Accounting navigation must source periodic copy from the Finance catalogue.");
 check(!financePage.includes(">Comptabilité périodique<") && !financePage.includes(">Periodic accounting<"), "Accounting module navigation must source periodic copy from the Finance catalogue.");
 const financeFr = JSON.parse(read(financeFrPath));
 const financeEn = JSON.parse(read(financeEnPath));

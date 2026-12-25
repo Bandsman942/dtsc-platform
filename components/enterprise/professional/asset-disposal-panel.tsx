@@ -1,192 +1,144 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArchiveRestore, Plus, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Ban, BookOpen, Eye, Plus, ShieldCheck } from "lucide-react";
+import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
+import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { financeDate, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
+import { financeMutation, type FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
+import { FINANCE_TEXTAREA, FinanceDecisionDialog, FinanceFormDialog, FinanceRecordDialog, FinanceRegister, HeaderActionLabel, useFinanceLink, useFinanceRegister, useFinanceSaver, type FinanceDecision } from "@/components/enterprise/professional/finance-register";
+import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
+import { ProfessionalError, ProfessionalFormSection, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { RecordFacts, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { useOperationalFinanceCollection } from "@/components/enterprise/professional/use-operational-finance-collection";
+import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { financeDate, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
-import { professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import type { BusinessContextAction } from "@/components/workspace/context-actions";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
 
-type Disposal = {
-  id: string;
-  disposalDate?: string;
-  grossValue?: string | number;
-  accumulatedDepreciation?: string | number;
-  netBookValue?: string | number;
-  proceeds?: string | number;
-  gainLoss?: string | number;
-  currencyCode?: string;
-  status?: string;
-  journalEntryId?: string | null;
-  revision?: number;
+type Disposal = FinanceRecord & {
+  assetAccountingProfileId?: string; profile?: { id?: string }; asset?: { code?: string; name?: string } | null; reason?: string | null;
+  disposalDate?: string; grossValue?: string | number; accumulatedDepreciation?: string | number; netBookValue?: string | number; proceeds?: string | number; gainLoss?: string | number;
+  journalEntryId?: string | null; journalEntryNumber?: string | null;
+  capabilities?: { canPost?: boolean; canCancel?: boolean };
 };
-type Profile = {
-  id: string;
-  status?: string;
-  currencyCode?: string;
-  asset?: { id?: string; code?: string; name?: string } | null;
-  disposals?: Disposal[];
-  capabilities?: { canDispose?: boolean };
-};
-type Props = { organizationId: string; locale: FinanceLocale; canManage: boolean };
+type Profile = { id: string; currencyCode?: string; asset?: { code?: string; name?: string } | null; capabilities?: { canDispose?: boolean } };
+type Props = { organizationId: string; organizationName?: string; locale: FinanceLocale; canManage: boolean };
+const VIEW = { view: "disposals" };
 
-async function requestJson(url: string, fallback: string, options?: RequestInit) {
-  const method = (options?.method || "GET") as "GET" | "POST" | "PATCH" | "DELETE";
-  const payload = typeof options?.body === "string" ? JSON.parse(options.body) : undefined;
-  return professionalRequest<Record<string, unknown>>(url, { method, payload, fallbackCode: "ASSET_DISPOSAL_REQUEST_FAILED", fallbackMessage: fallback });
-}
+/** An asset leaves the books: what it was worth, what it brought, and the result. A draft can still be abandoned. */
+export function AssetDisposalPanel({ organizationId, organizationName = "", locale, canManage }: Props) {
+  const t = (key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
+  const router = useRouter();
+  const { context } = useEnterpriseBusinessContext(organizationId);
+  const register = useFinanceRegister();
+  const { busy, error, setError, save } = useFinanceSaver(locale);
+  const [detail, setDetail] = useState<Disposal | null>(null);
+  /** Coming from the record of an asset: the form is open on it. */
+  const asked = useSearchParams().get("dispose") || "";
+  const [creating, setCreating] = useState(false);
+  useEffect(() => { if (asked && canManage) setCreating(true); }, [asked, canManage]);
+  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [profileId, setProfileId] = useState(asked);
+  const [decision, setDecision] = useState<FinanceDecision | null>(null);
 
-export function AssetDisposalPanel({ organizationId, locale, canManage }: Props) {
-  const en = locale === "en";
-  const copy = useMemo(() => en ? {
-    title: "Asset disposals",
-    description: "Prepare and post asset disposals with audited derecognition of gross cost, accumulated depreciation, proceeds and gain or loss.",
-    refresh: "Refresh",
-    newDraft: "Prepare disposal",
-    asset: "Asset",
-    date: "Disposal date",
-    proceeds: "Proceeds",
-    currency: "Asset profile currency",
-    currencyHelp: "The draft uses the asset accounting profile currency. DTSC converts it to functional currency at the disposal date when needed.",
-    reason: "Reason",
-    saveDraft: "Create draft",
-    post: "Post disposal",
-    cancel: "Cancel",
-    empty: "No asset disposal yet.",
-    noneAvailable: "No active asset is currently eligible for disposal.",
-    successDraft: "Disposal draft prepared.",
-    successPost: "Asset disposal posted and future depreciation cancelled.",
-    failure: "The asset disposal operation could not be completed.",
-    gross: "Gross value",
-    accumulated: "Accumulated depreciation",
-    nbv: "Net book value",
-    gainLoss: "Gain / loss",
-    journal: "Journal entry",
-  } : {
-    title: "Cessions d’actifs",
-    description: "Préparez puis comptabilisez les cessions avec sortie auditée de la valeur brute, des amortissements cumulés, du produit et du gain ou de la perte.",
-    refresh: "Actualiser",
-    newDraft: "Préparer une cession",
-    asset: "Actif",
-    date: "Date de cession",
-    proceeds: "Produit de cession",
-    currency: "Devise du profil d’actif",
-    currencyHelp: "Le brouillon utilise la devise du profil comptable de l’actif. DTSC la convertit en devise fonctionnelle à la date de cession si nécessaire.",
-    reason: "Motif",
-    saveDraft: "Créer le brouillon",
-    post: "Comptabiliser la cession",
-    cancel: "Annuler",
-    empty: "Aucune cession d’actif.",
-    noneAvailable: "Aucun actif actif n’est actuellement éligible à la cession.",
-    successDraft: "Brouillon de cession préparé.",
-    successPost: "Cession comptabilisée et amortissements futurs annulés.",
-    failure: "L’opération de cession n’a pas pu être terminée.",
-    gross: "Valeur brute",
-    accumulated: "Amortissements cumulés",
-    nbv: "Valeur nette comptable",
-    gainLoss: "Gain / perte",
-    journal: "Écriture comptable",
-  }, [en]);
+  const endpoint = `/api/enterprise/${organizationId}/asset-accounting`;
+  const filters = useMemo(() => ({ ...VIEW, dateFrom: register.from, dateTo: register.to }), [register.from, register.to]);
+  const collection = useOperationalFinanceCollection<Disposal>({ endpoint, page: register.page, search: register.search, status: register.view, filters, refreshKey: register.refreshKey });
+  const missing = professionalErpT(locale, "common.recordUnavailable");
+  const clearLink = useFinanceLink<Disposal>({ params: ["disposal"], entityType: "EnterpriseAssetDisposal", soleKind: true, onFound: setDetail, onMissing: (cause) => setError(cause ? safeFinanceError(cause, missing, locale) : missing),
+    load: async (id) => (await professionalRequest<{ items?: Disposal[] }>(`${endpoint}?${new URLSearchParams({ view: "disposals", recordId: id, page: "1", pageSize: "5" })}`, { fallbackCode: "FINANCE_RECORD_READ_FAILED" })).items?.[0] || null });
+  const closeDetail = () => { setDetail(null); clearLink(); };
 
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
-  const [profileId, setProfileId] = useState("");
-  const [disposalDate, setDisposalDate] = useState(new Date().toISOString().slice(0, 10));
-  const [proceedsAmount, setProceedsAmount] = useState("0");
-  const [proceedsCurrencyCode, setProceedsCurrencyCode] = useState("");
-  const [reason, setReason] = useState("");
+  const closeForm = () => { setCreating(false); if (asked) replaceAddress((search) => search.delete("dispose")); };
+  // The assets that can leave the books are read when the form opens: the list is then the one of the moment.
+  useEffect(() => {
+    if (!creating) return;
+    let current = true;
+    setProfiles(null);
+    professionalRequest<{ items?: Profile[] }>(`${endpoint}?page=1&pageSize=100&status=ACTIVE`, { fallbackCode: "FINANCE_RECORD_READ_FAILED" })
+      .then((body) => { if (current) setProfiles((body.items || []).filter((profile) => profile.capabilities?.canDispose)); })
+      // A list that could not be read is said as such: it does not mean that nothing can leave the books.
+      .catch((cause) => { if (current) setError(safeFinanceError(cause, translateEnterpriseFinance(locale, "accountingActionFailed"), locale)); });
+    return () => { current = false; };
+  }, [creating, endpoint, locale, setError]);
 
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const body = await requestJson(`/api/enterprise/${organizationId}/asset-accounting?page=1&pageSize=200`, copy.failure);
-      const items = Array.isArray(body.items) ? body.items as Profile[] : [];
-      setProfiles(items);
-      const available = items.find((profile) => profile.capabilities?.canDispose);
-      if (available) {
-        setProfileId((current) => current || available.id);
-        setProceedsCurrencyCode((current) => current || available.currencyCode || "USD");
-      }
-    } catch (loadError) {
-      setError(safeFinanceError(loadError, copy.failure, locale));
-    } finally { setLoading(false); }
-  }, [copy.failure, locale, organizationId]);
+  const nameOf = (item: { asset?: { code?: string; name?: string } | null }) => item.asset?.name || item.asset?.code || t("fixedAsset");
+  const money = (value: unknown, item: Disposal) => financeMoney(value || 0, item.currencyCode, locale);
+  const result = (item: Disposal) => Number(item.gainLoss) >= 0 ? t("disposalGain") : t("disposalLoss");
+  const pathOf = (item: Disposal) => `${endpoint}/${item.profile?.id || item.assetAccountingProfileId}/disposals`;
+  const selected = profiles?.find((profile) => profile.id === profileId);
 
-  useEffect(() => { void load(); }, [load]);
-
-  const availableProfiles = profiles.filter((profile) => profile.capabilities?.canDispose);
-  const selectedProfile = profiles.find((profile) => profile.id === profileId);
-  const rows = profiles.flatMap((profile) => (profile.disposals || []).map((disposal) => ({ profile, disposal }))).sort((a, b) => String(b.disposal.disposalDate || "").localeCompare(String(a.disposal.disposalDate || "")));
-
-  function openForm() {
-    const target = availableProfiles[0];
-    if (!target) return;
-    setProfileId(target.id);
-    setProceedsCurrencyCode(target.currencyCode || "USD");
-    setProceedsAmount("0");
-    setReason("");
-    setDisposalDate(new Date().toISOString().slice(0, 10));
-    setFormOpen(true);
-  }
-
-  async function createDraft(event: FormEvent) {
+  function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profileId) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await requestJson(`/api/enterprise/${organizationId}/asset-accounting/${profileId}/disposals`, copy.failure, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ disposalDate, proceedsAmount, proceedsCurrencyCode, reason }),
-      });
-      setFormOpen(false); setNotice(copy.successDraft); await load();
-    } catch (operationError) { setError(safeFinanceError(operationError, copy.failure, locale)); }
-    finally { setBusy(false); }
+    if (!selected) return;
+    const form = new FormData(event.currentTarget);
+    void save(() => financeMutation(`${endpoint}/${selected.id}/disposals`, { disposalDate: String(form.get("disposalDate") || ""), proceedsAmount: String(form.get("proceedsAmount") || "0"), proceedsCurrencyCode: selected.currencyCode, reason: String(form.get("reason") || "").trim() }),
+      () => { closeForm(); register.refresh(); return t("disposalPrepared"); }, t("disposalFailed"));
   }
+  const done = (message: EnterpriseFinanceKey) => { setDecision(null); closeDetail(); register.refresh(); return t(message); };
+  const actionsFor = (item: Disposal): BusinessContextAction[] => [
+    { id: "open", label: t("openRecord"), icon: Eye, onSelect: () => { setError(""); setDetail(item); } },
+    ...(item.capabilities?.canPost ? [{ id: "POST", label: t("post"), icon: ShieldCheck, onSelect: () => { setError(""); setDecision({
+      title: `${t("post")} · ${nameOf(item)}`, description: `${result(item)} ${money(Math.abs(Number(item.gainLoss || 0)), item)}`, confirmLabel: t("post"), consequence: t("postDisposalHelp"),
+      submit: () => save(() => financeMutation(`${pathOf(item)}/${item.id}/post`, { revision: item.revision || 1 }), () => done("disposalPosted"), t("disposalFailed")),
+    }); } }] : []),
+    ...(item.journalEntryId ? [{ id: "entry", label: t("openJournalEntry"), icon: BookOpen, onSelect: () => router.push(`/enterprise-modules/FINANCE_ACCOUNTING?tab=entries&entry=${encodeURIComponent(String(item.journalEntryId))}`) }] : []),
+    ...(item.capabilities?.canCancel ? [{ id: "CANCEL", label: t("cancelDisposal"), icon: Ban, destructive: true, separatorBefore: true, onSelect: () => { setError(""); setDecision({
+      title: `${t("cancelDisposal")} · ${nameOf(item)}`, confirmLabel: t("cancelDisposal"), destructive: true, reason: "required", consequence: t("cancelDisposalHelp"),
+      submit: (form) => save(() => financeMutation(pathOf(item), { disposalId: item.id, revision: item.revision, reason: String(form.get("reason") || "").trim() }, "PATCH"), () => done("disposalCancelled"), t("disposalFailed")),
+    }); } }] : []),
+  ];
+  const standing = (item: Disposal, inRecord = false) => <RegisterStanding inRecord={inRecord} amount={money(item.proceeds, item)}><StatusBadge tone={financeStatusTone(item.status)}>{financeStatusLabel(item.status, locale)}</StatusBadge></RegisterStanding>;
+  const columns: FinanceExportColumn[] = [
+    { key: "code", labelFr: "Code", labelEn: "Code", get: (row) => String((row as Disposal).asset?.code || "") },
+    { key: "asset", labelFr: "Immobilisation", labelEn: "Asset", get: (row) => nameOf(row as Disposal) },
+    { key: "date", labelFr: "Date de cession", labelEn: "Disposal date", get: (row) => financeDate(row.disposalDate, locale) },
+    { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => financeStatusLabel(String(row.status || ""), locale) },
+    { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currencyCode || "") },
+    { key: "gross", labelFr: "Valeur brute", labelEn: "Gross value", get: (row) => String(row.grossValue ?? "") },
+    { key: "depreciation", labelFr: "Amortissements cumulés", labelEn: "Accumulated depreciation", get: (row) => String(row.accumulatedDepreciation ?? "") },
+    { key: "nbv", labelFr: "Valeur nette comptable", labelEn: "Net book value", get: (row) => String(row.netBookValue ?? "") },
+    { key: "proceeds", labelFr: "Prix de cession", labelEn: "Proceeds", get: (row) => String(row.proceeds ?? "") },
+    { key: "result", labelFr: "Gain ou perte", labelEn: "Gain or loss", get: (row) => String(row.gainLoss ?? "") },
+    { key: "entry", labelFr: "Écriture", labelEn: "Entry", get: (row) => String(row.journalEntryNumber || "") },
+  ];
+  const detailActions = detail ? actionsFor(detail).filter((action) => action.id !== "open") : [];
 
-  async function postDisposal(profile: Profile, disposal: Disposal) {
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await requestJson(`/api/enterprise/${organizationId}/asset-accounting/${profile.id}/disposals/${disposal.id}/post`, copy.failure, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ revision: disposal.revision || 1 }),
-      });
-      setNotice(copy.successPost); await load();
-    } catch (operationError) { setError(safeFinanceError(operationError, copy.failure, locale)); }
-    finally { setBusy(false); }
-  }
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={t("assetDisposalsTitle")} primaryAction={canManage ? <Button className="min-w-11" aria-label={t("newDisposal")} disabled={busy} onClick={() => { setError(""); setProfileId(""); setCreating(true); }}><Plus aria-hidden="true" /><HeaderActionLabel label={t("newDisposal")} /></Button> : undefined} />
+    {error && !(detail || creating || decision) ? <ProfessionalError message={error} notify={false} /> : null}
 
-  return <div className="min-w-0 space-y-5">
-    <div className="flex min-w-0 flex-col gap-3 border-b border-dtsc-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0"><div className="flex items-center gap-2"><ArchiveRestore className="h-5 w-5 text-dtsc-blue" /><h2 className="font-black text-dtsc-ink">{copy.title}</h2></div><p className="mt-1 max-w-4xl text-sm leading-6 text-dtsc-muted">{copy.description}</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void load()} disabled={loading || busy}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{copy.refresh}</Button>{canManage && availableProfiles.length ? <Button onClick={openForm}><Plus className="h-4 w-4" />{copy.newDraft}</Button> : null}</div>
-    </div>
-    {error ? <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/20 dark:text-red-200">{error}</p> : null}
-    {notice ? <p className="rounded-xl border border-dtsc-border bg-dtsc-soft p-3 text-sm font-bold text-dtsc-ink">{notice}</p> : null}
-    {!loading && canManage && !availableProfiles.length ? <p className="rounded-xl border border-dtsc-border p-3 text-sm text-dtsc-muted">{copy.noneAvailable}</p> : null}
+    <FinanceRegister<Disposal> id="finance-disposals-register" locale={locale} organizationName={organizationName} title={t("assetDisposalsTitle")} searchLabel={t("searchAssets")}
+      endpoint={endpoint} columns={columns} register={register} collection={collection} query={{ ...filters, status: register.view }}
+      quickViews={["DRAFT", "POSTED"]} statuses={["DRAFT", "POSTED", "CANCELLED"]} viewName={(value) => value === "DRAFT" ? t("toPost") : financeStatusLabel(value, locale)} periodName={t("disposalDate")}
+      empty={{ title: t("noDisposalYet"), help: t("noDisposalYetHelp") }} nameOf={nameOf} actionsFor={actionsFor} onOpen={(item) => { setError(""); setDetail(item); }}
+      row={(item) => ({ title: nameOf(item), status: standing(item), meta: [item.asset?.code, financeDate(item.disposalDate, locale)].filter(Boolean).join(" · "), description: `${result(item)} ${money(Math.abs(Number(item.gainLoss || 0)), item)}` })} />
 
-    {formOpen ? <form className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5" onSubmit={createDraft}>
-      <h3 className="font-black text-dtsc-ink">{copy.newDraft}</h3>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.asset}</span><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3" value={profileId} onChange={(event) => { const id = event.target.value; setProfileId(id); const profile = profiles.find((item) => item.id === id); setProceedsCurrencyCode(profile?.currencyCode || "USD"); }} disabled={busy}>{availableProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.asset?.code || profile.id} · {profile.asset?.name || ""}</option>)}</select></label>
-        <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.date}</span><Input type="date" value={disposalDate} onChange={(event) => setDisposalDate(event.target.value)} required /></label>
-        <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.proceeds}</span><Input type="number" min="0" step="0.01" value={proceedsAmount} onChange={(event) => setProceedsAmount(event.target.value)} required /></label>
-        <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.currency}</span><Input value={proceedsCurrencyCode} readOnly aria-readonly="true" /><span className="block text-xs font-normal leading-5 text-dtsc-muted">{copy.currencyHelp}</span></label>
-        <label className="space-y-1 text-sm font-bold text-dtsc-ink md:col-span-2"><span>{copy.reason}</span><Input value={reason} onChange={(event) => setReason(event.target.value)} minLength={3} required /></label>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2"><Button type="submit" disabled={busy || !selectedProfile}>{copy.saveDraft}</Button><Button type="button" variant="outline" disabled={busy} onClick={() => setFormOpen(false)}>{copy.cancel}</Button></div>
-    </form> : null}
-
-    {loading ? <p className="py-10 text-center text-sm text-dtsc-muted">…</p> : rows.length === 0 ? <p className="border-y border-dashed border-dtsc-border py-10 text-center text-sm text-dtsc-muted">{copy.empty}</p> : <div className="divide-y divide-dtsc-border border-y border-dtsc-border">{rows.map(({ profile, disposal }) => {
-      const status = disposal.status || "DRAFT";
-      const currency = disposal.currencyCode || profile.currencyCode || "USD";
-      return <article key={disposal.id} className="py-4"><div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-black text-dtsc-ink">{profile.asset?.code || profile.id} · {profile.asset?.name || ""}</h3><StatusBadge tone={financeStatusTone(status)}>{financeStatusLabel(status, locale)}</StatusBadge></div><p className="mt-1 text-sm text-dtsc-muted">{financeDate(disposal.disposalDate, locale)} · {copy.proceeds}: {financeMoney(disposal.proceeds || 0, currency, locale)}</p><div className="mt-2 grid gap-x-5 gap-y-1 text-xs text-dtsc-muted sm:grid-cols-2 lg:grid-cols-4"><span>{copy.gross}: {financeMoney(disposal.grossValue || 0, currency, locale)}</span><span>{copy.accumulated}: {financeMoney(disposal.accumulatedDepreciation || 0, currency, locale)}</span><span>{copy.nbv}: {financeMoney(disposal.netBookValue || 0, currency, locale)}</span><span>{copy.gainLoss}: {financeMoney(disposal.gainLoss || 0, currency, locale)}</span></div>{disposal.journalEntryId ? <p className="mt-1 text-xs font-bold text-dtsc-muted">{copy.journal}: {disposal.journalEntryId}</p> : null}</div>{status === "DRAFT" && canManage ? <Button size="sm" disabled={busy} onClick={() => void postDisposal(profile, disposal)}>{copy.post}</Button> : null}</div></article>;
-    })}</div>}
-  </div>;
+    <FinanceRecordDialog open={Boolean(detail)} locale={locale} title={detail ? nameOf(detail) : ""} description={detail?.asset?.code} actions={detailActions} next="POST" busy={busy} error={error} onClose={closeDetail}>
+      {detail ? <>
+        {standing(detail, true)}
+        <RecordFacts facts={[
+          { label: t("disposalDate"), value: financeDate(detail.disposalDate, locale) }, { label: result(detail), value: money(Math.abs(Number(detail.gainLoss || 0)), detail) },
+          { label: t("grossValue"), value: money(detail.grossValue, detail) }, { label: t("accumulatedDepreciation"), value: money(detail.accumulatedDepreciation, detail) },
+          { label: t("netBookValueLabel"), value: money(detail.netBookValue, detail) }, { label: t("proceedsLabel"), value: money(detail.proceeds, detail) },
+          ...(detail.journalEntryNumber ? [{ label: t("journalEntry"), value: detail.journalEntryNumber }] : []), ...(detail.reason ? [{ label: t("reason"), value: detail.reason }] : []),
+        ]} />
+      </> : null}
+    </FinanceRecordDialog>
+    <FinanceFormDialog open={creating} locale={locale} title={t("newDisposal")} formId="finance-disposal-form" submitLabel={t("saveDraft")} busy={busy} error={error} disabled={!selected} className="max-w-3xl" onClose={closeForm} onSubmit={prepare}>
+      <p className="text-meta text-dtsc-muted">{t("newDisposalHelp")}</p>
+      <ProfessionalFormSection title={t("fixedAsset")}>
+        <Field label={t("fixedAsset")} help={profiles && !profiles.length ? t("noDisposableAsset") : undefined}><NativeSelect name="profileId" value={profileId} onChange={setProfileId} required disabled={busy || !profiles} items={(profiles || []).map((profile) => ({ id: profile.id, label: [profile.asset?.code, profile.asset?.name].filter(Boolean).join(" · ") }))} /></Field>
+        <Field label={t("disposalDate")}><Input name="disposalDate" type="date" defaultValue={context?.businessDate || ""} required disabled={busy} /></Field>
+        <Field label={selected?.currencyCode ? `${t("proceedsLabel")} (${selected.currencyCode})` : t("proceedsLabel")} help={t("proceedsHelp")}><Input name="proceedsAmount" type="number" inputMode="decimal" min="0" step="0.01" defaultValue="0" required disabled={busy} /></Field>
+      </ProfessionalFormSection>
+      <Field label={t("reason")}><textarea name="reason" rows={3} minLength={3} maxLength={500} required disabled={busy} className={FINANCE_TEXTAREA} /></Field>
+    </FinanceFormDialog>
+    <FinanceDecisionDialog decision={decision} organizationId={organizationId} locale={locale} busy={busy} error={error} onClose={() => { if (!busy) setDecision(null); }} />
+  </ModuleWorkspace>;
 }

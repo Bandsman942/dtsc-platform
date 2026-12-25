@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { authorizeFinanceRequest, financeListParams } from "@/lib/enterprise/accounting/http";
+import { financeMemberDecision } from "@/lib/enterprise/finance-member-scope";
 import { retailErrorResponse } from "@/lib/enterprise/retail/http";
 import { retailInventoryVisibleSites } from "@/lib/enterprise/retail/site-access";
 import { prisma } from "@/lib/prisma";
@@ -29,7 +30,8 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_INVENTORY", "view");
   if (!auth.ok) return auth.response;
-  try {
+  // The owner may name someone who sees the costs of every shop (#1392).
+  if (!(await financeMemberDecision(organizationId, auth.session.userId)).global) try {
     const scope = await retailInventoryVisibleSites(organizationId, auth.session.userId);
     // Same rule as the canonical inventory valuation view: no cross-shop
     // cost exposure to site-isolated Retail operators.
@@ -91,7 +93,7 @@ export async function GET(req: Request, { params }: Params) {
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "inventory-unvalued-receipts", page, pageSize, search: Boolean(search) } });
   return NextResponse.json({
     items: rows.map((row) => ({
-      ...row, quantity: row.quantity.toFixed(3),
+      ...row, quantity: row.quantity.toString(),
     })),
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
   }, { headers: { "cache-control": "private, no-store" } });

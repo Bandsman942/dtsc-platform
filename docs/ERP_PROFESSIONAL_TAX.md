@@ -31,3 +31,10 @@ Un nouveau taux crée une nouvelle période d’effet. Les factures et écriture
 - exonération justifiée selon les données disponibles.
 
 Les rapports générés sont présentés comme rapports ou brouillons opérationnels, jamais comme déclarations officielles sans validation juridique et fiscale compétente.
+
+## Écran depuis #1392
+
+- Onglets Taxes, Règles de cumul, Modèles DTSC (`tab=rules|models`).
+- Un taux se saisit en pourcentage : 16 pour 16 %. L’API garde la fraction `0.16`, sans arrondi.
+- Une règle de cumul est approuvée ou refusée par une autre personne. Son auteur reçoit la décision.
+- Reste à faire : désactiver une taxe et lui donner un nouveau taux daté depuis l’écran.

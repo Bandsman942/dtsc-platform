@@ -14,7 +14,21 @@ Workflow : brouillon → approbation → exécution/confirmation → comptabilis
 - `statusTotals` compte chaque vue avec la recherche et les filtres en cours. `metrics.balanceTotals` donne le solde par devise des comptes affichés, jamais additionné entre devises.
 - Vues de décision : `scope=TO_DECIDE` sur les transferts et les financements.
 - Historique : `transactionType` accepte un type précis ou une famille (`PAYMENT`, `TRANSFER`, `FUNDING`, `FUNDING_REVERSAL`, `TILL`, `MOBILE_MONEY_COUNTER`). Chaque mouvement mène à sa pièce d’origine.
-- Trésorerie et Banque montrent encore tous les comptes à une personne limitée à certaines boutiques. Cette portée attend une décision du propriétaire.
+
+## Qui voit quoi depuis #1392
+
+| Personne | Comptes et soldes | Comptabilité, Clôture, États, Immobilisations, Valorisation |
+| --- | --- | --- |
+| Propriétaire, administrateur de l’entreprise | Tous, toujours, même s’il est affecté à une boutique | Ouverts |
+| Collaborateur choisi dans Administration entreprise | Tous, comptes centraux compris | Ouverts, selon ses permissions |
+| Collaborateur affecté à des boutiques | Ceux de ses boutiques | Fermés |
+| Collaborateur sans boutique, aucun choix enregistré | Tous, sauf si l’isolation des boutiques est active | Même règle |
+| Collaborateur sans boutique, après un premier choix | Aucun | Fermés |
+
+- Un compte sans boutique est un compte central.
+- Le choix ouvre la vue, jamais un droit : créer, approuver ou clôturer dépend toujours des permissions. Il n’ouvre pas les niveaux de stock des autres boutiques.
+- `lib/enterprise/accounting/treasury-access.ts` porte la règle : listes, fiches, historique, aperçu, création, confirmation, contrepassation, relevés et commentaires. Hors portée : `TREASURY_ACCOUNT_NOT_FOUND` 404. Compte créé ou déplacé hors de ses boutiques : `TREASURY_ACCOUNT_SITE_REQUIRED` 403.
+- Un validateur désigné garde l’accès au transfert ou au financement qu’on lui confie.
 
 ## Maturité
 

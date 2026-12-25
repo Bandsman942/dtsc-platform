@@ -17,8 +17,8 @@ for (const migration of [
   "prisma/migrations/20261112164000_tax_invoice_snapshots/migration.sql",
 ]) if (!fs.existsSync(path.join(root, migration))) failed.push(`Additive migration missing: ${migration}`);
 
-const ui = "components/enterprise/professional/enterprise-finance-advanced-workspace.tsx";
-for (const marker of ["TaxCatalogPanel", "TaxCountryField", "TAX_CATEGORIES", "detail.rates", "detail.payableAccount", "detail.recoverableAccount", "detail.sourceTemplateCode"]) {
+const ui = "components/enterprise/professional/enterprise-finance-tax-workspace.tsx";
+for (const marker of ["TaxCatalogPanel", "TaxCountryField", "TAX_CATEGORIES", "detail.rates?", "detail.payableAccount", "detail.recoverableAccount", "detail.sourceTemplateCode"]) {
   requireMarker(ui, marker, `Tax workspace missing professional field: ${marker}`);
 }
 requireMarker("components/enterprise/enterprise-administration-module.tsx", "EnterpriseFiscalSettingsPanel");

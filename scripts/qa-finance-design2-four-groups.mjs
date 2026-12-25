@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
+import { ACCOUNTING_SCREEN, DOWNSTREAM_SCREENS, readScreen } from "./lib/finance-accounting-screens.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const navigation = read("lib/enterprise/finance-navigation-sections.ts");
@@ -28,12 +29,16 @@ const uiWorkspaces = [
 ];
 for (const file of uiWorkspaces) {
   // #1377: a register receives its period and its exports through the shared tools, which render both.
-  const page = read(file);
+  // #1392: a screen is its entry file and the parts it renders. Each of the four compliance screens is checked for itself.
+  if (file === DOWNSTREAM_SCREENS[0]) {
+    for (const screen of DOWNSTREAM_SCREENS.slice(1)) assert.ok(read(screen).includes("<FinanceRegister") && !/periodName=\{null\}/.test(read(screen)), `${screen}: date filter and enterprise export missing`);
+  }
+  const page = file === ACCOUNTING_SCREEN[0] ? readScreen(ACCOUNTING_SCREEN) : file === DOWNSTREAM_SCREENS[0] ? readScreen(DOWNSTREAM_SCREENS) : read(file);
   const throughTools = ["<ErpDesign2RegisterTools", "onDateChange={", "columns={exportColumns}", "endpoint={"].every((token) => page.includes(token));
   // #1389: the treasury screens share one list, which hands its period and its columns to the same tools.
   const register = read("components/enterprise/professional/finance-register.tsx");
   const throughRegister = page.includes("<FinanceRegister") && /columns(=\{|: )/.test(page) && page.includes("endpoint")
-    && ["<ErpDesign2RegisterTools", "onDateChange={register.setPeriod}", "columns={columns}", "endpoint={endpoint}"].every((token) => register.includes(token));
+    && ["<ErpDesign2RegisterTools", "onDateChange={periodName === null ? undefined : register.setPeriod}", "columns={columns}", "endpoint={endpoint}"].every((token) => register.includes(token));
   const content = throughTools || throughRegister ? page + read("components/enterprise/professional/erp-design2-register.tsx") : page;
   // #1384: the overview is the position of the moment. It drew a date filter that was always disabled; it now says so in its export.
   if (file.includes("overview-workspace.tsx")) {

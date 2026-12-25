@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export type AccountingCompactColumn<T> = {
   key: string;
   label: string;
+  /** The label stays for assistive technology: the column is only a menu. */
+  labelHidden?: boolean;
   headerClassName?: string;
   cellClassName?: string;
   numeric?: boolean;
@@ -28,8 +30,8 @@ export function AccountingCompactTable<T>({
   onRowClick?: (row: T) => void;
 }) {
   return (
-    <div data-accounting-compact-table className="relative w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-xl border border-dtsc-border bg-dtsc-surface shadow-sm">
-      <table className={cn("w-full border-collapse text-[12px] leading-4 text-dtsc-ink sm:text-[13px]", minWidth)}>
+    <div data-accounting-compact-table className="relative w-full min-w-0 overflow-x-auto overscroll-x-contain border-y border-dtsc-border">
+      <table className={cn("w-full border-collapse text-caption leading-4 text-dtsc-ink sm:text-meta", minWidth)}>
         <thead className="sticky top-0 z-[2] bg-dtsc-page/95 backdrop-blur">
           <tr className="border-b border-dtsc-border">
             {columns.map((column) => (
@@ -37,12 +39,12 @@ export function AccountingCompactTable<T>({
                 key={column.key}
                 scope="col"
                 className={cn(
-                  "whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-black uppercase tracking-[0.04em] text-dtsc-muted sm:px-3",
+                  "whitespace-nowrap px-2.5 py-2 text-left text-caption font-semibold text-dtsc-muted sm:px-3",
                   column.numeric && "text-right tabular-nums",
                   column.headerClassName,
                 )}
               >
-                {column.label}
+                {column.labelHidden ? <span className="sr-only">{column.label}</span> : column.label}
               </th>
             ))}
           </tr>
@@ -56,14 +58,14 @@ export function AccountingCompactTable<T>({
                 tabIndex={clickable ? 0 : undefined}
                 onClick={clickable ? () => onRowClick?.(row) : undefined}
                 onKeyDown={clickable ? (event) => {
-                  if (event.key === "Enter" || event.key === " ") {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
                     event.preventDefault();
                     onRowClick?.(row);
                   }
                 } : undefined}
                 className={cn(
                   "border-b border-dtsc-border/70 last:border-0 odd:bg-transparent even:bg-dtsc-soft/20",
-                  clickable && "cursor-pointer outline-none transition hover:bg-cyan-500/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus",
+                  clickable && "cursor-pointer outline-none transition hover:bg-dtsc-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-dtsc-focus",
                 )}
               >
                 {columns.map((column) => (

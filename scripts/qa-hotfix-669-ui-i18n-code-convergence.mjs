@@ -40,8 +40,15 @@ const canonicalImplementations = [
   ["components/enterprise/professional/enterprise-contracts-workspace.tsx", ["export function EnterpriseContractsWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", ["export function EnterpriseAssetsMaintenanceWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
   ["components/enterprise/enterprise-ai-workspace.tsx", ["export function EnterpriseAiWorkspace", "useCallback", "ContextualUserGuide"]],
-  ["components/enterprise/professional/enterprise-finance-accounting-workspace.tsx", ["export function EnterpriseFinanceAccountingWorkspace", "AccountingCompactTable", 'presentation="editor"']],
-  ["components/enterprise/professional/enterprise-finance-advanced-workspace.tsx", ["export function EnterpriseFinanceAdvancedWorkspace", "FinanceAccountingReferenceSelect", 'presentation="editor"']],
+  ["components/enterprise/professional/enterprise-finance-accounting-workspace.tsx", ["export function EnterpriseFinanceAccountingWorkspace", "<ModuleWorkspace", "<AccountingEntriesRegister"]],
+  ["components/enterprise/professional/enterprise-finance-advanced-workspace.tsx", ["export function EnterpriseFinanceAdvancedWorkspace", "EnterpriseFinanceTaxWorkspace", "EnterpriseFinanceAssetsWorkspace"]],
+  // #1392: the parts of these two screens stand in their own files, with the same contract.
+  ["components/enterprise/professional/accounting-registers.tsx", ["AccountingCompactTable", "<FinanceRegister"]],
+  ["components/enterprise/professional/accounting-config-form.tsx", ["<FinanceFormDialog", "FinanceAccountingReferenceSelect"]],
+  ["components/enterprise/professional/enterprise-finance-tax-workspace.tsx", ["<FinanceFormDialog", "FinanceAccountingReferenceSelect"]],
+  ["components/enterprise/professional/enterprise-finance-close-workspace.tsx", ["<FinanceFormDialog", "FinanceAccountingReferenceSelect"]],
+  ["components/enterprise/professional/enterprise-finance-assets-workspace.tsx", ["<FinanceFormDialog", "FinanceAccountingReferenceSelect"]],
+  ["components/enterprise/professional/finance-register.tsx", ['presentation={editor ? "editor" : undefined}']],
   ["components/enterprise/professional/enterprise-finance-invoices-workspace.tsx", ["export function EnterpriseFinanceInvoicesWorkspace", "financeStatusLabel", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-finance-payments-workspace.tsx", ["export function EnterpriseFinancePaymentsWorkspace", "financeStatusLabel", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-finance-treasury-workspace.tsx", ["export function EnterpriseFinanceTreasuryWorkspace", "financeStatusLabel", "<FinanceFormDialog"]],
@@ -76,10 +83,13 @@ hasAll(financeRouter, [
   "EnterpriseFinanceAdvancedWorkspace",
   "EnterpriseOperationalFinanceWorkspace",
   "DOWNSTREAM_FINANCE_MODULES",
-  't("periodicAccountingTitle")',
-  't("closingOperationsTitle")',
-  't("assetDisposalsTitle")',
 ], "Finance module router");
+// #1392: the three titles are drawn by the screens themselves, still from the catalogue.
+for (const [file, key] of [["periodic-accounting-panel", "periodicAccountingTitle"], ["closing-operations-panel", "closingOperationsTitle"], ["asset-disposal-panel", "assetDisposalsTitle"]]) {
+  const source = read(`components/enterprise/professional/${file}.tsx`);
+  check(source.includes(`t("${key}")`), `${file} must take its title from the canonical catalogue.`);
+  check(!/["'>](?:Periodic accounting|Closing operations|Asset disposals)["'<]/.test(source), `${file} must not keep its title inline.`);
+}
 check(!/from ["'][^"']*(?:-v3|-hotfix|-legacy)["']/.test(financeRouter), "Finance module router must not import a suffixed compatibility workspace.");
 check(!/locale === "en" \? ["'](?:Periodic accounting|Closing operations|Asset disposals)/.test(financeRouter), "Finance module entry copy must come from the canonical catalogue.");
 

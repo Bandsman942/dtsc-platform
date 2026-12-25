@@ -7,6 +7,7 @@ import { transferTransitionSchema } from "@/lib/enterprise/accounting/treasury-s
 import { hasRecentStepUp } from "@/lib/auth/step-up";
 import { requiresPaymentStepUp } from "@/lib/auth/critical-actions";
 
+import { assertTransferAccounts } from "@/lib/enterprise/accounting/treasury-access";
 type Params = { params: Promise<{ organizationId: string; transferId: string }> };
 
 export async function POST(req: Request, { params }: Params) {
@@ -30,6 +31,7 @@ export async function POST(req: Request, { params }: Params) {
     }, { status: 428, headers: { "Cache-Control": "no-store" } });
   }
   try {
+    if (parsed.data.action === "CONFIRM") await assertTransferAccounts(organizationId, auth.session.userId, transferId);
     const transfer = parsed.data.action === "APPROVE"
       ? await approveAssignedAccountTransfer(organizationId, transferId, auth.session.userId, parsed.data.revision)
       : parsed.data.action === "REJECT"

@@ -27,3 +27,7 @@ Horodatée, associée à ses paramètres, protégée par une empreinte de contr�
 La génération, la publication et l’export respectent le tenant, le module actif et les permissions. Les données de paie détaillées ne sont pas exposées à un lecteur du grand livre sans autorisation correspondante.
 
 Les comparaisons entre périodes ou devises ne sont affichées que lorsqu’elles sont cohérentes et supportées.
+
+## Écran depuis #1392
+
+Une liste des états, aperçus et publiés. Ouvrir un état montre le document et ses exports. Publier est une étape à part, depuis l’aperçu.

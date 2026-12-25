@@ -4,6 +4,7 @@ import { authorizeFinanceRequest, financeErrorResponse, financeValidationErrorRe
 import { approveAssignedFundingOperation, confirmFundingOperation, rejectAssignedFundingOperation } from "@/lib/enterprise/accounting/funding-service";
 import { fundingOperationTransitionSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 
+import { assertFundingAccount } from "@/lib/enterprise/accounting/treasury-access";
 type Params = { params: Promise<{ organizationId: string; fundingOperationId: string }> };
 
 export async function POST(req: Request, { params }: Params) {
@@ -16,6 +17,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
 
   try {
+    if (parsed.data.action === "CONFIRM") await assertFundingAccount(organizationId, auth.session.userId, fundingOperationId);
     const funding = parsed.data.action === "APPROVE"
       ? await approveAssignedFundingOperation(organizationId, fundingOperationId, auth.session.userId, parsed.data.revision)
       : parsed.data.action === "REJECT"

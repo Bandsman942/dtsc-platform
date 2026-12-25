@@ -28,3 +28,7 @@ Le workspace affiche quantité, coût moyen et valeur par article, entrepôt et 
 - compte de stock et compte de variation configurés ;
 - aucune double valorisation du même événement ;
 - aucune réécriture silencieuse d’une période fermée.
+
+## Écran depuis #1392
+
+Onglets Stock valorisé et Entrées sans coût (`tab=unvalued`). La valeur est celle du moment ; une date passée se lit dans une version publiée. Une quantité s’affiche avec toutes ses décimales.

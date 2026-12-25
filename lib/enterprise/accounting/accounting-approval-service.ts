@@ -6,6 +6,7 @@ import {
 } from "@/lib/enterprise/approval-assignment";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { financeRefusalIsTold, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { enqueueWebPushNotification } from "@/lib/push/queue";
 import { enterpriseApprovalTargetDeepLink } from "@/lib/enterprise/approval-targets";
 import { assertRetailInvoiceFinanceApproverTx, assertRetailPaymentFinanceApproverTx } from "@/lib/enterprise/retail/invoice-approval";
@@ -267,6 +268,9 @@ export async function decideAccountingApproval(
     },
   });
   if (updated.count !== 1) throw new EnterpriseAccountingError("ACCOUNTING_APPROVAL_CONFLICT", 409);
+  if (input.status !== "REJECTED") return;
+  const refused = await tx.enterpriseApproval.findFirst({ where: { id: input.approvalId, organizationId: input.organizationId }, select: { targetEntityType: true, targetEntityId: true, requestedByUserId: true } });
+  if (refused && financeRefusalIsTold(refused.targetEntityType)) await tellFinanceAuthor(tx, { ...refused, organizationId: input.organizationId, approvalId: input.approvalId, recipientUserId: refused.requestedByUserId, actorUserId: input.actorUserId, reason: input.decisionComment });
 }
 
 export async function cancelPendingAccountingApprovals(

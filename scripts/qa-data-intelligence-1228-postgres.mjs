@@ -138,6 +138,11 @@ async function verifyDailyStockReport(tenant, otherTenant, actor) {
   console.log("PASS #1228 PostgreSQL daily stock: last micro-unit, store/date scope, independent page, CSV/XLSX/print totals");
 }
 const { GET: getTreasuryHistory } = workflowTestLoader({
+  // #1392: this reader sees every account of the company; qa-finance-accounting-design-1392 checks the limited ones.
+  "@/lib/enterprise/retail/site-access": { retailFinanceReadSiteScope: async (organizationId, userId, capability) => {
+    assert.deepEqual([organizationId, userId, capability], [treasuryFixture.organizationId, treasuryFixture.actor, "CLOSE_CASH"]);
+    return null;
+  } },
   "@/lib/prisma": { prisma: { $transaction: async (callback, options) => {
     assert.equal(options.isolationLevel, "RepeatableRead");
     assert.ok(treasuryFixture.reader);

@@ -118,7 +118,7 @@ export function ErpDesign2RegisterTools({
     const copy = getExperienceCopy(locale).listTools;
     return <div data-erp-design2-tools className="min-w-0 max-w-full">
       <ListTools quick={folded.quick} applied={folded.applied} onReset={folded.onReset} resultCount={folded.resultCount}
-        filters={<>
+        filters={!(statuses && onStatusChange) && !folded.filters && !dateFilter ? undefined : <>
           {statuses && onStatusChange ? <fieldset className="min-w-0">
             <legend className="mb-2 text-heading text-dtsc-ink">{copy.status}</legend>
             <div className="flex min-w-0 flex-wrap gap-2">{statuses.map((option) => <ChoiceChip key={option.id || "all"} name={`${title}-status`} checked={status === option.id} onChange={() => onStatusChange(option.id)}>{option.label}</ChoiceChip>)}</div>

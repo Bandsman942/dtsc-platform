@@ -5,7 +5,8 @@ import {SycebnlLedgerReviewPanel} from "@/components/enterprise/professional/syc
 import {SycebnlReferencePanel} from "@/components/enterprise/professional/sycebnl-reference-panel";
 import {SycebnlSimulationPanel} from "@/components/enterprise/professional/sycebnl-simulation-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, CircleDashed, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleDashed, Loader2, ShieldAlert } from "lucide-react";
+import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 import { ProfessionalFormSection } from "@/components/enterprise/professional/professional-erp-ui";
 import { financeEnumLabel, financeStatusLabel, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import { Dialog } from "@/components/ui/dialog";
 import { ForegroundToast } from "@/components/ui/foreground-toast";
 import { Input } from "@/components/ui/input";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
-import { ModuleSection } from "@/components/workspace/module-workspace";
 import { getAccountingWorkspaceCopy } from "@/lib/enterprise/accounting/accounting-workspace-copy";
 import type { SyscohadaMerchandiseComparison } from "@/lib/enterprise/accounting/chart-version-migration-service";
 import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
@@ -112,10 +112,14 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
   }, [copy.errorTitle, copy.loadFailed, financeLocale, organizationId, selectedTemplate]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const refresh = () => void load(selectedChartId, selectedTemplate); window.addEventListener(MODULE_REFRESH_EVENT, refresh); return () => window.removeEventListener(MODULE_REFRESH_EVENT, refresh); }, [load, selectedChartId, selectedTemplate]);
 
   const selectedChart = useMemo(() => payload?.charts.find((chart) => chart.id === selectedChartId) || null, [payload, selectedChartId]);
   const selectedTemplateItem = useMemo(() => payload?.templates.find((template) => template.reference === selectedTemplate) || null, [payload, selectedTemplate]);
   const diagnostics = payload?.readiness?.diagnostics || [];
+  /** What is left to do comes first: the rest is only there to be checked. */
+  const ordered = [...diagnostics].sort((left, right) => Number(left.ready) - Number(right.ready) || Number(right.severity === "BLOCKER") - Number(left.severity === "BLOCKER"));
+  const remaining = diagnostics.filter((diagnostic) => !diagnostic.ready && diagnostic.severity === "BLOCKER").length;
   const blocked = Boolean(payload?.readiness && !payload.readiness.ready);
   const governanceMessage = payload?.governance ? (en ? payload.governance.messageEn : payload.governance.messageFr) : "";
   const regulatoryMessage = payload?.regulatorySupport ? (en ? payload.regulatorySupport.messageEn : payload.regulatorySupport.messageFr) : "";
@@ -156,10 +160,10 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
     <div className="min-w-0 space-y-5">
       <ForegroundToast open={Boolean(toast)} tone={toast?.tone || "success"} title={toast?.title || ""} message={toast?.message || ""} closeLabel={copy.closeToast} onClose={() => setToast(null)} />
 
-      <ModuleSection title={t("accountingOnboarding")} description={`${t("accountingOnboardingDescription")} ${copy.setupDescription}`} defaultOpen>
+      <section aria-label={t("accountingOnboarding")} className="min-w-0">
         {payload?.sectorAccountingGuidance ? (
-          <div role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-            <p className="font-bold text-dtsc-ink">{en ? payload.sectorAccountingGuidance.titleEn : payload.sectorAccountingGuidance.titleFr}</p>
+          <div role="status" className="mb-4 rounded-control bg-dtsc-warning-soft px-3 py-2">
+            <p className="text-body font-semibold text-dtsc-ink">{en ? payload.sectorAccountingGuidance.titleEn : payload.sectorAccountingGuidance.titleFr}</p>
             <p className="mt-1 text-sm leading-6 text-dtsc-muted">{en ? payload.sectorAccountingGuidance.messageEn : payload.sectorAccountingGuidance.messageFr}</p>
             {payload.sectorAccountingGuidance.sourceUri ? <a className="mt-2 inline-block text-sm underline" href={payload.sectorAccountingGuidance.sourceUri} target="_blank" rel="noopener noreferrer">{en ? "Official OHADA source" : "Source officielle OHADA"}</a> : null}
           </div>
@@ -167,43 +171,52 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
         {payload?.sectorAccountingGuidance?<SycebnlReferencePanel key={organizationId+":reference"} locale={en?"en":"fr"}/>:null}
         {payload?.sectorAccountingGuidance?<SycebnlSimulationPanel key={organizationId} locale={en?"en":"fr"}/>:null}
         {payload?.sectorAccountingGuidance&&canManage?<SycebnlLedgerReviewPanel key={organizationId+":ledger-review"} organizationId={organizationId} locale={en?"en":"fr"}/>:null}
-        <div className="mb-4 flex min-w-0 justify-end">
-          <ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact />
-        </div>
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.8fr)]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+          <section aria-label={t("setupState")} className="min-w-0 space-y-3">
+            {payload ? <p className={`flex min-w-0 items-start gap-2 rounded-control px-3 py-2 text-body ${payload.readiness?.ready ? "bg-dtsc-success-soft text-dtsc-success" : "bg-dtsc-warning-soft text-dtsc-warning"}`}>
+              {payload.readiness?.ready ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <CircleDashed className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span className="min-w-0"><strong className="font-semibold">{payload.readiness?.ready ? copy.configurationReady : copy.configurationRequired}</strong>{remaining ? ` · ${remaining} ${t(remaining === 1 ? "pointToSettle" : "pointsToSettle")}` : ""}</span>
+            </p> : null}
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><p className="min-w-0 max-w-3xl flex-[1_1_16rem] text-meta text-dtsc-muted">{t("accountingOnboardingDescription")}</p><ContextualUserGuide guide={getAccountingOnboardingGuide(financeLocale)} compact /></div>
+            <div className="divide-y divide-dtsc-border border-y border-dtsc-border empty:hidden">
+              {ordered.map((diagnostic) => <DiagnosticRow key={diagnostic.code} diagnostic={diagnostic} en={en} copy={copy} />)}
+              {!diagnostics.length && !loading ? <p className="py-3 text-body text-dtsc-muted">{t("createOrSelectChartChecks")}</p> : null}
+              {loading ? <div className="grid place-items-center p-6"><Loader2 className="h-5 w-5 animate-spin text-dtsc-blue" /></div> : null}
+            </div>
+          </section>
           <div className="min-w-0 space-y-4">
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-              <label className="min-w-0 text-sm font-semibold text-dtsc-ink">{t("companyChart")}
-                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-base text-dtsc-ink" value={selectedChartId} onChange={(event) => { setSelectedChartId(event.target.value); void load(event.target.value, selectedTemplate); }}>
+              <label className="min-w-0 text-meta font-medium text-dtsc-ink">{t("companyChart")}
+                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink md:text-sm" value={selectedChartId} onChange={(event) => { setSelectedChartId(event.target.value); void load(event.target.value, selectedTemplate); }}>
                   <option value="">{copy.noChart}</option>
                   {payload?.charts.map((chart) => <option key={chart.id} value={chart.id}>{chart.code} · {en ? chart.nameEn : chart.nameFr} · {financeStatusLabel(chart.status, financeLocale)}</option>)}
                 </select>
                 <span className="mt-1.5 block text-xs leading-5 text-dtsc-muted">{copy.chartsDescription}</span>
               </label>
-              <label className="min-w-0 text-sm font-semibold text-dtsc-ink">{copy.template}
-                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-base text-dtsc-ink" value={selectedTemplate} disabled={!payload?.templates.length} onChange={(event) => { setSelectedTemplate(event.target.value); void load(selectedChartId, event.target.value); }}>
+              <label className="min-w-0 text-meta font-medium text-dtsc-ink">{copy.template}
+                <select className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink md:text-sm" value={selectedTemplate} disabled={!payload?.templates.length} onChange={(event) => { setSelectedTemplate(event.target.value); void load(selectedChartId, event.target.value); }}>
                   {!payload?.templates.length?<option value="">{en?"No applicable published template":"Aucun modèle publié applicable"}</option>:null}
-                  {payload?.templates.map((template) => <option key={template.reference} value={template.reference}>{template.isDefault ? `${t("defaultLabel")} · ` : ""}{en ? template.nameEn : template.nameFr} · {template.reference}</option>)}
+                  {payload?.templates.map((template) => <option key={template.reference} value={template.reference}>{template.isDefault ? `${t("defaultLabel")} · ` : ""}{en ? template.nameEn : template.nameFr}</option>)}
                 </select>
                 <span className="mt-1.5 block text-xs leading-5 text-dtsc-muted">{t("chartVersion")}</span>
               </label>
             </div>
 
             {!selectedChart ? (
-              <div className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-4 sm:p-5">
-                <p className="font-black text-dtsc-ink">{copy.noChart}</p>
+              <div className="border-t border-dtsc-border pt-4">
+                <p className="text-body font-semibold text-dtsc-ink">{copy.noChart}</p>
                 <p className="mt-1 text-sm leading-6 text-dtsc-muted">{t("createCompanyChartStep")}</p>
                 {canManage ? <Button className="mt-4" onClick={() => setChartDialogOpen(true)}>{copy.createChart}</Button> : null}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 sm:p-5">
+              <div className="border-t border-dtsc-border pt-4">
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">{copy.currentChart}</p>
-                    <h3 className="mt-1 break-words text-lg font-black text-dtsc-ink">{selectedChart.code} · {en ? selectedChart.nameEn : selectedChart.nameFr}</h3>
-                    <p className="mt-1 break-words text-sm text-dtsc-muted">{selectedChart.templateCode || t("noChartVersionApplied")} · {financeStatusLabel(selectedChart.status, financeLocale)}</p>
+                    <p className="text-meta text-dtsc-muted">{copy.currentChart}</p>
+                    <h2 className="mt-0.5 break-words text-heading text-dtsc-ink">{selectedChart.code} · {en ? selectedChart.nameEn : selectedChart.nameFr}</h2>
+                    <p className="mt-1 break-words text-sm text-dtsc-muted">{selectedChart.templateCode ? t("officialModelApplied") : t("noChartVersionApplied")} · {financeStatusLabel(selectedChart.status, financeLocale)}</p>
                   </div>
-                  <span className="rounded-full border border-dtsc-border bg-dtsc-surface px-3 py-1 text-xs font-black">{selectedChart._count?.accounts || 0} {copy.accounts.toLowerCase()}</span>
+                  <span className="text-meta text-dtsc-muted">{selectedChart._count?.accounts || 0} {copy.accounts.toLowerCase()}</span>
                 </div>
                 <div data-responsive-actions className="mt-4 flex min-w-0 flex-wrap gap-2">
                   {canManage && !selectedChart.templateCode ? <Button disabled={saving || !selectedTemplateItem} onClick={() => void mutate({ action: "ADOPT_TEMPLATE", chartId: selectedChart.id, templateReference: selectedTemplate }, "officialChartApplied")}>{copy.applyTemplate}</Button> : null}
@@ -222,43 +235,27 @@ export function EnterpriseAccountingOnboardingPanel({ organizationId, locale, ca
                 <Metric label={t("jurisdiction")} value={selectedTemplateItem.countryScope.join(", ") || "—"} />
                 <Metric label={t("effectiveFrom")} value={selectedTemplateItem.effectiveFrom} />
                 <Metric label={copy.accounts} value={String(selectedTemplateItem.accountCount)} />
-                <Metric label={t("businessMappings")} value={String(selectedTemplateItem.semanticMappingCount)} />
+                <Metric label={t("chartRules")} value={String(selectedTemplateItem.semanticMappingCount)} />
               </div>
             ) : null}
 
             {payload?.regulatorySupport ? (
-              <div className={`rounded-xl border p-4 ${payload.regulatorySupport.supported ? "border-emerald-500/30 bg-emerald-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
-                <p className="font-black text-dtsc-ink">{t("financialStatements")}</p>
-                <p className="mt-1 text-xs leading-5 text-dtsc-muted">{regulatoryMessage}</p>
-                {payload.regulatorySupport.statementTypes.length ? <p className="mt-2 text-xs font-bold text-dtsc-ink">{payload.regulatorySupport.statementTypes.map((type) => financeEnumLabel(type, financeLocale)).join(" · ")}</p> : null}
+              <div className={payload.regulatorySupport.supported ? "border-t border-dtsc-border pt-4" : "rounded-control bg-dtsc-warning-soft px-3 py-2"}>
+                <p className="text-body font-semibold text-dtsc-ink">{t("financialStatements")}</p>
+                <p className="mt-0.5 text-meta text-dtsc-muted">{regulatoryMessage}</p>
+                {payload.regulatorySupport.statementTypes.length ? <p className="mt-1 text-meta text-dtsc-ink">{payload.regulatorySupport.statementTypes.map((type) => financeEnumLabel(type, financeLocale)).join(" · ")}</p> : null}
               </div>
             ) : null}
 
             {governanceMessage ? (
-              <div className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-xs leading-5 text-dtsc-muted">
+              <div className="border-t border-dtsc-border pt-4 text-meta text-dtsc-muted">
                 {governanceMessage}
               </div>
             ) : null}
           </div>
 
-          <aside className="min-w-0 space-y-3">
-            <div className={`rounded-2xl border p-4 ${payload?.readiness?.ready ? "border-emerald-500/30 bg-emerald-500/5" : "border-amber-500/30 bg-amber-500/5"}`}>
-              <div className="flex min-w-0 items-start gap-3">
-                {payload?.readiness?.ready ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /> : <CircleDashed className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
-                <div className="min-w-0"><h3 className="font-black text-dtsc-ink">{payload?.readiness?.ready ? copy.configurationReady : copy.configurationRequired}</h3><p className="mt-1 text-xs leading-5 text-dtsc-muted">{t("everyBlockingRuleChecked")}</p></div>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {diagnostics.map((diagnostic) => <DiagnosticRow key={diagnostic.code} diagnostic={diagnostic} en={en} copy={copy} />)}
-              {!diagnostics.length && !loading ? <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-sm text-dtsc-muted">{t("createOrSelectChartChecks")}</p> : null}
-              {loading ? <div className="grid place-items-center rounded-xl border border-dtsc-border p-6"><Loader2 className="h-5 w-5 animate-spin text-dtsc-blue" /></div> : null}
-            </div>
-            <Button type="button" variant="outline" className="w-full" onClick={() => void load(selectedChartId, selectedTemplate)} disabled={loading || saving}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{copy.refresh}
-            </Button>
-          </aside>
         </div>
-      </ModuleSection>
+      </section>
 
       <Dialog
         open={chartDialogOpen}
@@ -352,18 +349,18 @@ function DiagnosticRow({ diagnostic, en, copy }: { diagnostic: Diagnostic; en: b
   const action = en ? diagnostic.actionEn : diagnostic.actionFr;
   const href = diagnosticHref(diagnostic);
   const content = (
-    <div className={`flex min-w-0 items-start gap-3 rounded-xl border p-3 transition ${diagnostic.ready ? "border-emerald-500/30 bg-emerald-500/5" : diagnostic.severity === "BLOCKER" ? "border-red-500/30 bg-red-500/5 hover:border-red-500/60" : "border-amber-500/30 bg-amber-500/5 hover:border-amber-500/60"}`}>
-      {diagnostic.ready ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <ShieldAlert className={`mt-0.5 h-4 w-4 shrink-0 ${diagnostic.severity === "BLOCKER" ? "text-red-600" : "text-amber-600"}`} />}
-      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="font-black text-dtsc-ink">{label}</p><span className="text-[0.65rem] font-black uppercase tracking-[0.1em] text-dtsc-muted">{diagnostic.ready ? copy.done : diagnostic.severity === "BLOCKER" ? copy.required : copy.recommended}</span></div><p className="mt-1 text-xs leading-5 text-dtsc-muted">{message}</p>{!diagnostic.ready ? <p className="mt-2 text-xs font-bold text-dtsc-ink">{action || copy.configurationUnavailable}</p> : null}</div>
-      {!diagnostic.ready && href ? <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-dtsc-blue" /> : null}
+    <div className="flex min-w-0 items-start gap-3 py-3">
+      {diagnostic.ready ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-dtsc-success" aria-hidden="true" /> : <ShieldAlert className={`mt-0.5 h-4 w-4 shrink-0 ${diagnostic.severity === "BLOCKER" ? "text-dtsc-danger" : "text-dtsc-warning"}`} aria-hidden="true" />}
+      <div className="min-w-0 flex-1"><p className="min-w-0 break-words text-body font-medium text-dtsc-ink">{label} <span className="font-normal text-dtsc-muted">· {diagnostic.ready ? copy.done : diagnostic.severity === "BLOCKER" ? copy.required : copy.recommended}</span></p>{diagnostic.ready ? null : <p className="mt-0.5 text-meta text-dtsc-muted">{message}{action ? ` ${action}` : ""}</p>}</div>
+      {!diagnostic.ready && href ? <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-dtsc-muted" aria-hidden="true" /> : null}
     </div>
   );
-  if (!diagnostic.ready && href) return <Link href={href} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{content}</Link>;
+  if (!diagnostic.ready && href) return <Link href={href} className="block rounded-control hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{content}</Link>;
   return content;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0 border-l-2 border-dtsc-blue pl-3"><p className="text-[0.68rem] font-black uppercase tracking-[0.12em] text-dtsc-muted">{label}</p><p className="mt-1 break-words text-sm font-black text-dtsc-ink">{value}</p></div>;
+  return <div className="min-w-0"><p className="text-meta text-dtsc-muted">{label}</p><p className="mt-0.5 break-words text-body text-dtsc-ink">{value}</p></div>;
 }
 
 function FieldWithHelp({ label, help, children }: { label: string; help: string; children: React.ReactNode }) {

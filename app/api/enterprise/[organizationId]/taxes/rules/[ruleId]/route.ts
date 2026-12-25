@@ -4,6 +4,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { authorizeFinanceRequest, financeErrorResponse, financeValidationErrorResponse } from "@/lib/enterprise/accounting/http";
 import { compoundTaxRuleApprovalSchema } from "@/lib/enterprise/accounting/tax-rule-schemas";
+import { tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 
 type Params = { params: Promise<{ organizationId: string; ruleId: string }> };
@@ -30,6 +31,9 @@ export async function PATCH(req: Request, { params }: Params) {
       const revision = rule.updatedAt.toISOString();
       if (parsed.data.revision !== revision) throw new EnterpriseAccountingError("TAX_RULE_REVISION_CONFLICT", 409);
       const approved = parsed.data.action === "APPROVE";
+      if (!approved && typeof current.proposedByUserId === "string") {
+        await tellFinanceAuthor(tx, { organizationId, approvalId: `${ruleId}:${revision}`, targetEntityType: "EnterpriseTaxRule", targetEntityId: ruleId, recipientUserId: current.proposedByUserId, actorUserId: auth.session.userId, reason: parsed.data.reason });
+      }
       return tx.enterpriseTaxRule.update({
         where: { id: ruleId }, data: {
           isActive: approved,

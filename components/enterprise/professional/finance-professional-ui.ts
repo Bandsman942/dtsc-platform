@@ -1,5 +1,6 @@
 "use client";
 
+import { FINANCE_COMPLIANCE_ERRORS } from "@/components/enterprise/professional/finance-compliance-errors";
 import type { StatusBadgeTone } from "@/components/workspace/status-badge";
 
 export type FinanceLocale = "fr" | "en";
@@ -13,7 +14,7 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     PAID: "Payé", OVERDUE: "En retard", DISPUTED: "En litige", WRITTEN_OFF: "Passé en irrécouvrable", CANCELLED: "Annulé", VOID: "Invalidé", VOIDED: "Invalidé",
     CREDIT_NOTE: "Avoir", REJECTED: "Refusé", RETURNED: "Renvoyé pour correction", CONFIRMED: "Confirmé", PARTIALLY_ALLOCATED: "Partiellement affecté",
     ALLOCATED: "Affecté", UNALLOCATED: "Non affecté", RECONCILED: "Rapproché", UNRECONCILED: "Non rapproché", REVERSED: "Contrepassé",
-    ACTIVE: "Actif", INACTIVE: "Inactif", SUSPENDED: "Suspendu", OPEN: "Ouverte", CLOSING: "Clôture en préparation", PENDING_VALIDATION: "En attente de validation",
+    ACTIVE: "Actif", INACTIVE: "Inactif", DISPOSED: "Cédé", SUPERSEDED: "Remplacé par une version plus récente", SUSPENDED: "Suspendu", OPEN: "Ouverte", CLOSING: "Clôture en préparation", PENDING_VALIDATION: "En attente de validation",
     VALIDATED: "Validée", SOFT_CLOSED: "Clôture provisoire", CLOSED: "Fermé", LOCKED: "Verrouillé", PREPARED: "Préparé", IN_PROGRESS: "En cours",
     COMPLETED: "Terminé", EXECUTED: "Exécuté", FAILED: "Échec", IMPORTED: "Importé", READY: "Prêt", BLOCKED: "Bloqué", PUBLISHED: "Publié", DEPRECATED: "Remplacé",
     FROZEN: "Gelé", REVISED: "Révisé", PREPARING: "En préparation", CORRECTION_REQUESTED: "Correction demandée", REOPENED: "Réouvert", VARIANCE: "Écart à vérifier", OVERRIDDEN: "Écart validé", MATCHED: "Rapproché", UNMATCHED: "À rapprocher", PENDING: "En attente", PLANNED: "Planifié"
@@ -25,7 +26,7 @@ const STATUS_LABELS: Record<FinanceLocale, Record<string, string>> = {
     APPROVED: "Approved", ISSUED: "Issued", POSTED: "Posted", PARTIALLY_PAID: "Partially paid", PAID: "Paid", OVERDUE: "Overdue", DISPUTED: "Disputed",
     WRITTEN_OFF: "Written off", CANCELLED: "Cancelled", VOID: "Voided", VOIDED: "Voided", CREDIT_NOTE: "Credit note", REJECTED: "Rejected", RETURNED: "Returned for correction",
     CONFIRMED: "Confirmed", PARTIALLY_ALLOCATED: "Partially allocated", ALLOCATED: "Allocated", UNALLOCATED: "Unallocated", RECONCILED: "Reconciled", UNRECONCILED: "Unreconciled",
-    REVERSED: "Reversed", ACTIVE: "Active", INACTIVE: "Inactive", SUSPENDED: "Suspended", OPEN: "Open", CLOSING: "Closing", PENDING_VALIDATION: "Pending validation",
+    REVERSED: "Reversed", ACTIVE: "Active", INACTIVE: "Inactive", DISPOSED: "Disposed", SUPERSEDED: "Replaced by a newer version", SUSPENDED: "Suspended", OPEN: "Open", CLOSING: "Closing", PENDING_VALIDATION: "Pending validation",
     VALIDATED: "Validated", SOFT_CLOSED: "Soft closed", CLOSED: "Closed", LOCKED: "Locked", PREPARED: "Prepared", IN_PROGRESS: "In progress", COMPLETED: "Completed",
     FROZEN: "Frozen", REVISED: "Revised", PREPARING: "Preparing", CORRECTION_REQUESTED: "Correction requested", EXECUTED: "Executed", FAILED: "Failed", IMPORTED: "Imported", READY: "Ready", BLOCKED: "Blocked", PUBLISHED: "Published", DEPRECATED: "Superseded", REOPENED: "Reopened",
     VARIANCE: "Variance to review", OVERRIDDEN: "Variance approved", MATCHED: "Matched", UNMATCHED: "To reconcile", PENDING: "Pending", PLANNED: "Planned"
@@ -62,7 +63,7 @@ const ENUM_LABELS: Record<FinanceLocale, Record<string, string>> = {
     COST_OF_SALES: "Coût des ventes", OPERATING_EXPENSE: "Charges d’exploitation",
     SALES: "Ventes", PURCHASES: "Achats", PAYROLL: "Paie", INVENTORY: "Stocks", ASSETS: "Immobilisations", TAX: "Fiscalité", OPENING: "Ouverture", ADJUSTMENT: "Ajustement", GENERAL: "Opérations générales",
     VAT: "TVA — Taxe sur la valeur ajoutée", SALES_TAX: "Taxe sur les ventes", GST: "Taxe générale sur les biens et services", WITHHOLDING: "Retenue fiscale à la source", EXCISE: "Droits d’accise", STAMP_DUTY: "Droits de timbre", CUSTOMS: "Droits et taxes douaniers", ENVIRONMENTAL: "Taxe environnementale", TOURISM: "Taxe touristique", LOCAL_LEVY: "Taxe locale", EXEMPT: "Exonération (historique)", ZERO_RATED: "Taux zéro (historique)",
-    BALANCE_SHEET: "Bilan", INCOME_STATEMENT: "Compte de résultat", DEBIT: "Débit", CREDIT_BALANCE: "Crédit"
+    STRAIGHT_LINE: "Linéaire", DECLINING_BALANCE: "Dégressif", BALANCE_SHEET: "Bilan", INCOME_STATEMENT: "Compte de résultat", TRIAL_BALANCE: "Balance générale", GENERAL_LEDGER: "Grand livre", JOURNALS: "Journaux", CASH_FLOW: "Flux de trésorerie", AR_AGING: "Ancienneté des créances", AP_AGING: "Ancienneté des dettes", TREASURY: "Situation de trésorerie", BUDGET_VS_ACTUAL: "Budget comparé au réalisé", ASSET_REGISTER: "Registre des immobilisations", INVENTORY_VALUATION: "Valorisation du stock", DEBIT: "Débit", CREDIT_BALANCE: "Crédit"
   },
   en: {
     PAYMENT: "Payment", TILL: "Till sale", MOBILE_MONEY_COUNTER: "Mobile Money counter", RETAIL_POS_SALE: "Till sale", RETAIL_POS_REFUND: "Till refund", RETAIL_POS_REVERSAL: "Till sale cancelled", BANK_CHARGE: "Bank charges",
@@ -74,12 +75,14 @@ const ENUM_LABELS: Record<FinanceLocale, Record<string, string>> = {
     TAX_PAYABLE: "Tax payable", PAYROLL_PAYABLE: "Payroll payable", RETAINED_EARNINGS: "Retained earnings", TAX_RECEIVABLE: "Tax receivable",
     COST_OF_SALES: "Cost of sales", OPERATING_EXPENSE: "Operating expenses",
     OTHER_INCOME: "Other income", OTHER_EXPENSE: "Other expense", SALES: "Sales", PURCHASES: "Purchases", PAYROLL: "Payroll", INVENTORY: "Inventory", ASSETS: "Fixed assets", TAX: "Tax",
-    OPENING: "Opening", ADJUSTMENT: "Adjustment", GENERAL: "General operations", VAT: "Value-added tax", SALES_TAX: "Sales tax", GST: "Goods and services tax", WITHHOLDING: "Withholding tax", EXCISE: "Excise duty", STAMP_DUTY: "Stamp duty", CUSTOMS: "Customs duties", ENVIRONMENTAL: "Environmental tax", TOURISM: "Tourism tax", LOCAL_LEVY: "Local levy", EXEMPT: "Exempt (legacy)", ZERO_RATED: "Zero-rated (legacy)", BALANCE_SHEET: "Balance sheet", INCOME_STATEMENT: "Income statement", DEBIT: "Debit", CREDIT_BALANCE: "Credit"
+    OPENING: "Opening", ADJUSTMENT: "Adjustment", GENERAL: "General operations", VAT: "Value-added tax", SALES_TAX: "Sales tax", GST: "Goods and services tax", WITHHOLDING: "Withholding tax", EXCISE: "Excise duty", STAMP_DUTY: "Stamp duty", CUSTOMS: "Customs duties", ENVIRONMENTAL: "Environmental tax", TOURISM: "Tourism tax", LOCAL_LEVY: "Local levy", EXEMPT: "Exempt (legacy)", ZERO_RATED: "Zero-rated (legacy)", STRAIGHT_LINE: "Straight-line", DECLINING_BALANCE: "Declining balance", BALANCE_SHEET: "Balance sheet", INCOME_STATEMENT: "Income statement", TRIAL_BALANCE: "Trial balance", GENERAL_LEDGER: "General ledger", JOURNALS: "Journals", CASH_FLOW: "Cash flow", AR_AGING: "Aged receivables", AP_AGING: "Aged payables", TREASURY: "Treasury position", BUDGET_VS_ACTUAL: "Budget against actual", ASSET_REGISTER: "Fixed asset register", INVENTORY_VALUATION: "Stock valuation", DEBIT: "Debit", CREDIT_BALANCE: "Credit"
   }
 };
 
 export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string>> = {
   fr: {
+    FINANCE_GLOBAL_ACCESS_REQUIRED: "Cet écran montre les comptes de toute l’entreprise. Demandez au propriétaire de vous donner l’accès à toutes les finances, dans Administration entreprise.",
+    TREASURY_ACCOUNT_SITE_REQUIRED: "Choisissez l’une de vos boutiques pour ce compte. Un compte central est réservé aux personnes qui ont accès à toutes les finances.",
     CASH_VARIANCE_CANONICAL_PROOF_REQUIRED: "Vérifiez la source confirmée et comptabilisée, le compte, la devise, le montant, les dates et l’indépendance du réviseur.",
     CASH_VARIANCE_CANONICAL_ALREADY_USED: "Cette opération justifie déjà un autre écart. Ne créez pas de double correction.",
     CASH_VARIANCE_CANONICAL_LINK_ACTIVE: "Cette opération justifie un écart de caisse. Faites retirer la liaison par un réviseur indépendant avant de corriger la source.",
@@ -269,6 +272,8 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     FINANCE_NETWORK_UNAVAILABLE: "La connexion a été interrompue. Votre opération n'est pas confirmée ; vérifiez son statut avant de réessayer."
   },
   en: {
+    FINANCE_GLOBAL_ACCESS_REQUIRED: "This screen shows the accounts of the whole company. Ask the owner to give you access to all finances, in Company administration.",
+    TREASURY_ACCOUNT_SITE_REQUIRED: "Choose one of your shops for this account. A central account is for people with access to all finances.",
     CASH_VARIANCE_CANONICAL_PROOF_REQUIRED: "Check the confirmed and posted source, account, currency, amount, dates and reviewer independence.",
     CASH_VARIANCE_CANONICAL_ALREADY_USED: "This operation already explains another variance. Do not create a duplicate correction.",
     CASH_VARIANCE_CANONICAL_LINK_ACTIVE: "This operation explains a cash variance. Ask an independent reviewer to remove the link before correcting the source.",
@@ -516,6 +521,7 @@ export function treasuryMovementLabel(type: string, locale: FinanceLocale = "fr"
 
 export function financeStatusTone(status?: string): StatusBadgeTone {
   if (!status) return "neutral";
+  if (/DISPOSED|SUPERSEDED|INACTIVE/i.test(status)) return "neutral";
   if (/REJECTED|CANCELLED|VOID|FAILED|OVERDUE|DISPUTED|LOCKED|BLOCKED/i.test(status)) return "danger";
   if (/SUBMITTED|PENDING|IN_REVIEW|PARTIALLY|SOFT_CLOSED|CLOSING|UNALLOCATED|UNMATCHED/i.test(status)) return "warning";
   if (/APPROVED|ISSUED|POSTED|PAID|CONFIRMED|ALLOCATED|RECONCILED|VALIDATED|CLOSED|COMPLETED|EXECUTED|ACTIVE|IMPORTED|READY|PUBLISHED|MATCHED/i.test(status)) return "success";
@@ -574,6 +580,7 @@ export function financeErrorMessage(error: unknown, locale?: FinanceLocale, fall
   const resolvedLocale = financeClientLocale(locale);
   const code = extractFinanceErrorCode(error);
   if (code && FINANCE_ERROR_MESSAGES[resolvedLocale][code]) return FINANCE_ERROR_MESSAGES[resolvedLocale][code];
+  if (code && Object.hasOwn(FINANCE_COMPLIANCE_ERRORS, code)) return FINANCE_COMPLIANCE_ERRORS[code][resolvedLocale === "fr" ? 0 : 1];
   if (code?.includes("REVISION_CONFLICT") || code?.endsWith("_CONFLICT")) return resolvedLocale === "fr" ? "Cette donnée a changé entre-temps. Actualisez la page avant de réessayer." : "This record changed in the meantime. Refresh the page before trying again.";
   if (code?.includes("TRANSITION_INVALID") || code?.endsWith("_NOT_SUBMITTED")) return resolvedLocale === "fr" ? "Cette action n’est pas autorisée dans l’état actuel de l’opération. Actualisez les données puis vérifiez son statut." : "This action is not allowed in the operation’s current state. Refresh the data and check its status.";
   if (code?.includes("SUBMITTER_MISMATCH")) return resolvedLocale === "fr" ? "Seule la personne qui a préparé cette opération peut la soumettre à l’étape suivante." : "Only the person who prepared this operation can submit it to the next step.";
@@ -581,7 +588,7 @@ export function financeErrorMessage(error: unknown, locale?: FinanceLocale, fall
   if (code?.includes("SELF_APPROVAL_FORBIDDEN")) return resolvedLocale === "fr" ? "Une autre personne autorisée doit valider cette opération." : "Another authorized person must validate this operation.";
   if (code?.includes("PERIOD_CLOSED") || code?.includes("PERIOD_LOCKED")) return resolvedLocale === "fr" ? "La période choisie est fermée. Utilisez une période ouverte ou demandez une réouverture autorisée." : "The selected period is closed. Use an open period or request an authorized reopening.";
   if (code?.includes("MAPPING") && (code.includes("MISSING") || code.includes("NOT_FOUND"))) return resolvedLocale === "fr" ? "La configuration comptable de cette opération est incomplète. Complétez les comptes associés puis réessayez." : "The accounting setup for this operation is incomplete. Complete the related accounts and try again.";
-  if (code?.endsWith("_NOT_FOUND")) return resolvedLocale === "fr" ? "L’élément financier demandé est introuvable ou n’est plus disponible." : "The requested finance record could not be found or is no longer available.";
+  if (code === "NOT_FOUND" || code?.endsWith("_NOT_FOUND")) return resolvedLocale === "fr" ? "L’élément financier demandé est introuvable ou n’est plus disponible." : "The requested finance record could not be found or is no longer available.";
   if (code?.includes("NOT_POSTABLE") || code?.includes("NOT_ELIGIBLE")) return resolvedLocale === "fr" ? "Cette opération n’est pas encore dans un état permettant sa comptabilisation." : "This operation is not yet in a state that allows posting.";
   const status = financeHttpStatus(error);
   if (status === 401) return resolvedLocale === "fr" ? "Votre session doit être renouvelée. Reconnectez-vous avant de réessayer." : "Your session needs to be renewed. Sign in again before retrying.";

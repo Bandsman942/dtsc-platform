@@ -334,7 +334,7 @@ export function EnterpriseAdvancedFinanceWorkspace({ organizationId, organizatio
       </form>
     </ModuleSection> : null}
 
-    {activeKey === "inventory" ? <InventoryUnvaluedReceiptsPanel organizationId={organizationId} locale={locale} canManage={canManage} onPosted={load} /> : null}
+    {activeKey === "inventory" ? <InventoryUnvaluedReceiptsPanel organizationId={organizationId} organizationName={organizationName} locale={locale} canManage={canManage} onPosted={load} /> : null}
 
     {activeKey === "inventory" && !loading && !error && payload.filteredTotals?.length ? <ModuleMetrics>{payload.filteredTotals.map((row) => <ModuleMetric key={row.currencyCode} label={locale === "fr" ? `Sous-total filtré · ${row.currencyCode}` : `Filtered subtotal · ${row.currencyCode}`} value={financeMoney(row.value, row.currencyCode, locale)} />)}</ModuleMetrics> : null}
 

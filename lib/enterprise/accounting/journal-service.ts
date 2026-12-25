@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
+import { financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
+import { concurrentEditError } from "@/lib/enterprise/accounting/invoice-edit";
 import { convertToFunctionalCurrency, getFinanceConfiguration } from "@/lib/enterprise/accounting/currency";
 import { validateAccountingDimensions } from "@/lib/enterprise/accounting/accounting-dimension-validation";
 import { assertActiveClientOrganization, financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
@@ -59,7 +61,8 @@ export async function createSycebnlQualifiedJournalDraft(organizationId: string,
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: JournalEntryCreateInput, qualified = false) {
+/** The journal, the period, the accounts and the balance of a draft, checked the same way at its creation and at each correction. */
+async function prepareJournalDraft(tx: Prisma.TransactionClient, organizationId: string, input: JournalEntryCreateInput, qualified: boolean) {
   await assertActiveClientOrganization(tx, organizationId);
   const [journal, configuration] = await Promise.all([
     tx.enterpriseJournal.findFirst({ where: { id: input.journalId, organizationId, isActive: true } }),
@@ -100,6 +103,27 @@ async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: s
     };
   });
   const totals = validateBalancedLines(preparedLines);
+  return { journal, configuration, totals, lines: preparedLines.map((line) => ({
+    ledgerAccountId: line.ledgerAccountId,
+    businessPartyId: line.businessPartyId || null,
+    projectId: line.projectId || null,
+    departmentId: line.departmentId || null,
+    siteId: line.siteId || null,
+    assetId: line.assetId || null,
+    inventoryItemId: line.inventoryItemId || null,
+    description: line.description || null,
+    debit: line.debit,
+    credit: line.credit,
+    transactionCurrencyCode: line.transactionCurrencyCode,
+    transactionAmount: line.transactionAmount,
+    exchangeRate: line.exchangeRate,
+    functionalAmount: line.functionalAmount,
+    analyticReference: line.analyticReference || null,
+  })) };
+}
+
+async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: JournalEntryCreateInput, qualified = false) {
+  const { journal, configuration, totals, lines } = await prepareJournalDraft(tx, organizationId, input, qualified);
   const number = financeReference(journal.sequencePrefix || journal.code || "JE");
   const entry = await tx.enterpriseJournalEntry.create({
     data: {
@@ -122,25 +146,7 @@ async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: s
       totalCredit: totals.credit,
       functionalCurrencyCode: configuration.functionalCurrencyCode,
       preparedByUserId: actorUserId,
-      lines: {
-        create: preparedLines.map((line) => ({
-          ledgerAccountId: line.ledgerAccountId,
-          businessPartyId: line.businessPartyId || null,
-          projectId: line.projectId || null,
-          departmentId: line.departmentId || null,
-          siteId: line.siteId || null,
-          assetId: line.assetId || null,
-          inventoryItemId: line.inventoryItemId || null,
-          description: line.description || null,
-          debit: line.debit,
-          credit: line.credit,
-          transactionCurrencyCode: line.transactionCurrencyCode,
-          transactionAmount: line.transactionAmount,
-          exchangeRate: line.exchangeRate,
-          functionalAmount: line.functionalAmount,
-          analyticReference: line.analyticReference || null,
-        })),
-      },
+      lines: { create: lines },
     },
     include: { lines: true, journal: true, fiscalPeriod: true },
   });
@@ -157,11 +163,66 @@ async function writeJournalDraft(tx: Prisma.TransactionClient, organizationId: s
   return entry;
 }
 
+/** Nothing was approved or posted yet, and no other module wrote it: its author still holds this entry. */
+export const JOURNAL_ENTRY_EDITABLE_STATUSES: readonly string[] = ["DRAFT", "REJECTED"];
+export const journalEntryIsManual = (entry: { sourceModule?: string | null; sourceEntityId?: string | null; postingEvent?: string | null }) => !entry.sourceModule && !entry.sourceEntityId && !entry.postingEvent;
+
+/** The author corrects a draft or a refused entry. It keeps its number and starts its approval again. */
+export async function updateJournalEntryDraft(organizationId: string, entryId: string, actorUserId: string, revision: number, input: JournalEntryCreateInput) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseJournalEntry" WHERE id = ${entryId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+      const entry = await tx.enterpriseJournalEntry.findFirst({ where: { id: entryId, organizationId } });
+      if (!entry) throw new EnterpriseAccountingError("JOURNAL_ENTRY_NOT_FOUND", 404);
+      if (entry.preparedByUserId !== actorUserId) throw new EnterpriseAccountingError("JOURNAL_ENTRY_EDIT_ACTOR_FORBIDDEN", 403);
+      if (!journalEntryIsManual(entry)) throw new EnterpriseAccountingError("JOURNAL_ENTRY_MANAGED_BY_SOURCE", 409);
+      if (!JOURNAL_ENTRY_EDITABLE_STATUSES.includes(entry.status)) throw new EnterpriseAccountingError("JOURNAL_ENTRY_NOT_EDITABLE", 409);
+      if (entry.revision !== revision) throw new EnterpriseAccountingError("JOURNAL_ENTRY_REVISION_CONFLICT", 409, { currentRevision: entry.revision });
+      const { journal, configuration, totals, lines } = await prepareJournalDraft(tx, organizationId, { ...input, sourceModule: undefined, sourceEntityType: undefined, sourceEntityId: undefined, postingEvent: undefined, idempotencyKey: `${entry.id}:edit:${entry.revision}` }, false);
+      await tx.enterpriseJournalLine.deleteMany({ where: { organizationId, journalEntryId: entry.id } });
+      const updated = await tx.enterpriseJournalEntry.update({
+        where: { id: entry.id },
+        data: {
+          journalId: journal.id,
+          fiscalPeriodId: input.fiscalPeriodId,
+          accountingDate: input.accountingDate,
+          documentDate: input.documentDate || null,
+          reference: input.reference || null,
+          description: input.description,
+          status: journal.requiresApproval ? "DRAFT" : "APPROVED",
+          totalDebit: totals.debit,
+          totalCredit: totals.credit,
+          functionalCurrencyCode: configuration.functionalCurrencyCode,
+          revision: { increment: 1 },
+          lines: { create: lines },
+        },
+        include: { lines: true, journal: true, fiscalPeriod: true },
+      });
+      await publishFinanceEvent(tx, {
+        organizationId,
+        entityType: "EnterpriseJournalEntry",
+        entityId: entry.id,
+        eventType: "JOURNAL_ENTRY_UPDATED",
+        summary: `Journal entry ${entry.number} corrected`,
+        actorUserId,
+        fromStatus: entry.status,
+        toStatus: updated.status,
+        metadataJson: { previousTotal: entry.totalDebit.toFixed(), total: totals.debit.toFixed(), currency: configuration.functionalCurrencyCode },
+      });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    throw concurrentEditError(error, "JOURNAL_ENTRY_REVISION_CONFLICT");
+  }
+}
+
 export async function transitionJournalEntry(
   organizationId: string,
   entryId: string,
   actorUserId: string,
   input: { action: "SUBMIT" | "APPROVE" | "REJECT" | "POST" | "CANCEL"; reason?: string; revision: number },
+  /** Holds the accounting of the company: may clear the draft of someone else, since a draft blocks the close of its month. */
+  options: { canManage?: boolean } = {},
 ) {
   if (input.action === "POST") return postJournalEntry(organizationId, entryId, actorUserId, input.revision);
   const action = input.action as JournalTransitionAction;
@@ -180,6 +241,7 @@ export async function transitionJournalEntry(
     const transition = transitions[action];
     if (!transition.from.includes(entry.status)) throw new EnterpriseAccountingError("JOURNAL_ENTRY_TRANSITION_INVALID", 409);
     if (action === "APPROVE") assertIndependentActor({ actorUserId, relatedUserIds: [entry.preparedByUserId], errorCode: "JOURNAL_ENTRY_SELF_APPROVAL_FORBIDDEN" });
+    if (action === "CANCEL" && entry.preparedByUserId !== actorUserId && !options.canManage) throw new EnterpriseAccountingError("JOURNAL_ENTRY_CANCEL_ACTOR_FORBIDDEN", 403);
     const updated = await tx.enterpriseJournalEntry.update({
       where: { id: entry.id },
       data: {
@@ -249,18 +311,20 @@ export async function postJournalEntry(organizationId: string, entryId: string, 
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 });
 }
 
-export async function listJournalEntries(organizationId: string, input: { page: number; pageSize: number; status?: string; search?: string; dateFrom?: Date | null; dateTo?: Date | null }) {
-  const where: Prisma.EnterpriseJournalEntryWhereInput = {
+export async function listJournalEntries(organizationId: string, input: { page: number; pageSize: number; status?: string; search?: string; dateFrom?: Date | null; dateTo?: Date | null; /** The entries whose decision waits for this person. */ toDecide?: string[]; onlyToDecide?: boolean }) {
+  /** Every filter of the person except the view itself: the count of a view is the length of its list. */
+  const searched: Prisma.EnterpriseJournalEntryWhereInput = {
     organizationId,
     ...(input.dateFrom || input.dateTo ? { accountingDate: { ...(input.dateFrom ? { gte: input.dateFrom } : {}), ...(input.dateTo ? { lte: input.dateTo } : {}) } } : {}),
-    ...(input.status ? { status: input.status } : {}),
     ...(input.search ? { OR: [
       { number: { contains: input.search, mode: "insensitive" } },
       { reference: { contains: input.search, mode: "insensitive" } },
       { description: { contains: input.search, mode: "insensitive" } },
     ] } : {}),
   };
-  const [items, total, grouped] = await prisma.$transaction(async tx => {
+  const toDecide: Prisma.EnterpriseJournalEntryWhereInput = { status: "PENDING_APPROVAL", id: { in: input.toDecide || [] } };
+  const where: Prisma.EnterpriseJournalEntryWhereInput = { AND: [searched, input.onlyToDecide ? toDecide : input.status ? { status: input.status } : {}] };
+  const [items, total, grouped, statuses, toDecideCount] = await prisma.$transaction(async tx => {
     const result = await Promise.all([
     tx.enterpriseJournalEntry.findMany({
       where,
@@ -271,6 +335,8 @@ export async function listJournalEntries(organizationId: string, input: { page: 
     }),
     tx.enterpriseJournalEntry.count({ where }),
     tx.enterpriseJournalEntry.groupBy({ by: ["functionalCurrencyCode", "status"], where, _sum: { totalDebit: true, totalCredit: true } }),
+    tx.enterpriseJournalEntry.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    tx.enterpriseJournalEntry.count({ where: { AND: [searched, toDecide] } }),
     ]);
     return result;
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -278,5 +344,5 @@ export async function listJournalEntries(organizationId: string, input: { page: 
     { currencyCode: row.functionalCurrencyCode, status: row.status, metric: "debit", amount: row._sum.totalDebit?.toFixed() ?? "0" },
     { currencyCode: row.functionalCurrencyCode, status: row.status, metric: "credit", amount: row._sum.totalCredit?.toFixed() ?? "0" },
   ]);
-  return { items, filteredTotals, pagination: { page: input.page, pageSize: input.pageSize, total, pageCount: Math.max(1, Math.ceil(total / input.pageSize)) } };
+  return { items, filteredTotals, statusTotals: financeViewTotals(statuses, { TO_DECIDE: toDecideCount }), pagination: { page: input.page, pageSize: input.pageSize, total, pageCount: Math.max(1, Math.ceil(total / input.pageSize)) } };
 }

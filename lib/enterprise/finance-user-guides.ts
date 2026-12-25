@@ -145,7 +145,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       steps: ["Create an account with its type, currency, ledger account and responsible person. Enter any external reference once; subsequent displays remain masked.", "Under Funding, choose a capital contribution, shareholder advance or loan, the receiving account and the approver.", "For a shareholder advance choose the liability account; for cash choose the open session receiving the funds.", "After approval, a third authorized person confirms funding. Inspect the treasury movement and posted journal.", "Use a transfer for money already held by the enterprise. Review both amounts and the actual historical exchange rate when currencies differ.", "Submit for independent approval, then confirm and verify the resulting journal. A source linked to a cash variance requires an independent unlink before correction."],
       workflow: ["Funding: prepared, approved, confirmed; correction uses the controlled reversal workflow.", "Transfers: draft, approved, confirmed and posted. Account changes preserve history."],
       controls: ["Funding is not sales revenue.", "Never use the same account on both sides or add different currencies together.", "References remain masked; retries must not create duplicate movements or journals."],
-      troubleshooting: ["Missing account: check status, currency and permissions.", "Cash funding refused: select a compatible open session on the receiving account.", "Shareholder advance refused: choose an active postable liability account.", "Unexpected balance: inspect confirmed sources and their journals before any adjustment."],
+      troubleshooting: ["Missing account: you see those of your shops. The owner gives access to all of them in Company administration. Otherwise, check its status and currency.", "Cash funding refused: select a compatible open session on the receiving account.", "Shareholder advance refused: choose an active postable liability account.", "Unexpected balance: inspect confirmed sources and their journals before any adjustment."],
     } },
     title: "Trésorerie, financements et transferts",
     purpose: "Gérer les comptes bancaires, caisses, portefeuilles et comptes de transit, recevoir des financements externes puis effectuer des transferts contrôlés entre comptes.",
@@ -177,7 +177,7 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Les devises différentes exigent les montants et le taux historique réellement appliqué.",
     ],
     troubleshooting: [
-      "Compte absent : vérifiez son statut, sa devise et votre permission sur le module.",
+      "Compte absent : vous voyez ceux de vos boutiques. Le propriétaire donne l’accès à tous dans Administration entreprise. Sinon, vérifiez son statut et sa devise.",
       "Financement Cash refusé : ouvrez ou sélectionnez une session de caisse compatible sur le compte destinataire.",
       "Avance d’associé refusée : vérifiez qu’un compte de passif actif et comptabilisable a été choisi.",
       "Transfert refusé : contrôlez les comptes distincts, le montant, la devise, le taux et l’approbateur.",
@@ -309,6 +309,332 @@ export const FINANCE_USER_GUIDES: Record<string, FinanceUserGuide> = {
       "Correspondance refusée : réduisez le montant ou sélectionnez une opération non déjà consommée.",
       "Rapprochement absent : vous voyez ceux des comptes de vos boutiques, ceux que vous avez préparés et ceux qui attendent votre décision.",
       "Clôture impossible : résolvez ou justifiez les écarts et terminez les validations requises.",
+    ],
+  },
+  FINANCE_ACCOUNTING: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Accounting",
+      purpose: "Write, approve and read the entries of the whole company, then fix what could not be posted.",
+      prerequisites: [
+        "An active chart of accounts, and an open fiscal year and period.",
+        "Access to all finances: the owner gives it in Company administration.",
+      ],
+      steps: [
+        "To do shows what is waiting for you. Tap a line to open its list.",
+        "New entry: choose the journal, the period and the date, then at least two lines. Debit and credit must be equal.",
+        "Open the entry and tap Submit to choose who approves it.",
+        "A rejected entry comes back with its reason: edit it, then submit it again.",
+        "Once approved, tap Post.",
+        "The ledger and the trial balance filter by account and date. Tap an account to see its movements.",
+        "Issues lists the operations that could not be posted, with the cause and the screen to open.",
+      ],
+      workflow: [
+        "Draft → Awaiting approval → Approved → Posted.",
+        "A posted entry is never changed: it is reversed.",
+      ],
+      controls: [
+        "Someone else approves what you prepared.",
+        "An entry that comes from another module is corrected there.",
+        "A closed period takes no more entries.",
+      ],
+      troubleshooting: [
+        "Closed screen: ask the owner for access to all finances.",
+        "Save stays grey: check that debit and credit are equal.",
+        "No Edit button: only the person who prepared the entry corrects it.",
+      ],
+    } },
+    title: "Comptabilité",
+    purpose: "Écrire, valider et lire les écritures de toute l’entreprise, puis corriger ce qui n’a pas pu passer en comptabilité.",
+    prerequisites: [
+      "Un plan comptable actif, un exercice et une période ouverts.",
+      "L’accès à toutes les finances : le propriétaire le donne dans Administration entreprise.",
+    ],
+    steps: [
+      "À faire montre ce qui vous attend. Touchez une ligne pour ouvrir sa liste.",
+      "Nouvelle écriture : choisissez le journal, la période et la date, puis au moins deux lignes. Le débit et le crédit doivent être égaux.",
+      "Ouvrez l’écriture et touchez Soumettre pour choisir la personne qui la valide.",
+      "Une écriture refusée vous revient avec son motif : Modifier l’écriture, puis Soumettre de nouveau.",
+      "Une fois approuvée, touchez Comptabiliser.",
+      "Grand livre et Balance se filtrent par compte et par date. Touchez un compte pour voir ses mouvements.",
+      "Anomalies liste les opérations qui n’ont pas pu passer en comptabilité, avec la cause et l’écran à ouvrir.",
+    ],
+    workflow: [
+      "Brouillon → En validation → Approuvée → Comptabilisée.",
+      "Une écriture comptabilisée ne se modifie pas : elle se contrepasse.",
+    ],
+    controls: [
+      "Une autre personne valide ce que vous avez préparé.",
+      "Une écriture venue d’un autre module se corrige dans ce module.",
+      "Une période fermée n’accepte plus d’écriture.",
+    ],
+    troubleshooting: [
+      "Écran fermé : demandez au propriétaire l’accès à toutes les finances.",
+      "Enregistrer reste grisé : vérifiez que le débit et le crédit sont égaux.",
+      "Modifier absent : seule la personne qui a préparé l’écriture la corrige.",
+    ],
+  },
+  FINANCE_TAX: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Taxes",
+      purpose: "Set the taxes applied to invoices and their accounts.",
+      prerequisites: [
+        "The tax payable and recoverable accounts exist in the chart.",
+        "The country of the company is known.",
+      ],
+      steps: [
+        "DTSC templates offers the checked taxes of your country: tap Add to my company.",
+        "Otherwise, New tax: type the rate as a percentage, 16 for 16%, and the date it starts.",
+        "Choose whether the tax applies to sales by itself or line by line.",
+        "Compounding rules are only for a tax the law computes on another one. Quote the text; someone else approves.",
+      ],
+      workflow: [
+        "Tax: active or inactive.",
+        "Compounding rule: to approve, then approved or rejected.",
+      ],
+      controls: [
+        "An issued invoice keeps its rate.",
+        "A withholding tax is never compounded.",
+      ],
+      troubleshooting: [
+        "Rate refused: type the number only, 2.5 for example.",
+        "Missing account: create it in Accounting, Setup, Accounts.",
+      ],
+    } },
+    title: "Taxes",
+    purpose: "Régler les taxes appliquées aux factures et leurs comptes.",
+    prerequisites: [
+      "Les comptes de taxe à payer et à récupérer existent dans le plan.",
+      "Le pays de l’entreprise est connu.",
+    ],
+    steps: [
+      "Modèles DTSC propose les taxes vérifiées de votre pays : touchez Ajouter à mon entreprise.",
+      "Sinon, Nouvelle taxe : saisissez le taux en pourcentage, 16 pour 16 %, et la date à partir de laquelle il s’applique.",
+      "Choisissez si la taxe s’applique d’elle-même aux ventes ou ligne par ligne.",
+      "Règles de cumul sert seulement quand la loi calcule une taxe sur une autre. Citez le texte ; une autre personne approuve.",
+    ],
+    workflow: [
+      "Taxe : active ou inactive.",
+      "Règle de cumul : à valider, puis approuvée ou refusée.",
+    ],
+    controls: [
+      "Une facture déjà émise garde son taux.",
+      "Une retenue à la source ne se cumule pas.",
+    ],
+    troubleshooting: [
+      "Taux refusé : écrivez seulement le nombre, 2,5 par exemple.",
+      "Compte absent : créez-le dans Comptabilité, Réglages, Comptes.",
+    ],
+  },
+  FINANCE_CLOSE: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Financial close",
+      purpose: "Check a period, settle what blocks it, then close it.",
+      prerequisites: [
+        "An open period.",
+        "Another person allowed to approve.",
+      ],
+      steps: [
+        "Tap Prepare a close and choose the period.",
+        "Open the record: each blocker leads to the screen that settles it.",
+        "Tap Check and submit, then choose who approves.",
+        "If the close is rejected, read the reason, fix it, then prepare it again.",
+        "Once approved, close the period.",
+        "Closing operations revalues currencies and closes the fiscal year.",
+      ],
+      workflow: [
+        "Blocked → Awaiting approval → Approved → Closed.",
+        "A closed period is reopened with a reason, by an authorized person.",
+      ],
+      controls: [
+        "The check runs again at each step.",
+        "The person who submits does not approve.",
+      ],
+      troubleshooting: [
+        "A point comes back: open the screen shown, settle it, then check again.",
+        "Year-end refused: open the next fiscal year first.",
+      ],
+    } },
+    title: "Clôture financière",
+    purpose: "Vérifier une période, régler ce qui bloque, puis la fermer.",
+    prerequisites: [
+      "Une période ouverte.",
+      "Une autre personne autorisée à approuver.",
+    ],
+    steps: [
+      "Touchez Préparer une clôture et choisissez la période.",
+      "Ouvrez la fiche : chaque blocage mène à l’écran qui le règle.",
+      "Touchez Vérifier et soumettre, puis choisissez la personne qui valide.",
+      "Si la clôture est refusée, lisez le motif, corrigez, puis préparez-la de nouveau.",
+      "Une fois approuvée, touchez Fermer la période.",
+      "Opérations de clôture sert à réévaluer les devises et à clôturer l’exercice.",
+    ],
+    workflow: [
+      "Bloquée → En validation → Approuvée → Fermée.",
+      "Une période fermée se rouvre avec un motif, par une personne autorisée.",
+    ],
+    controls: [
+      "Le contrôle est refait à chaque étape.",
+      "La personne qui soumet n’approuve pas.",
+    ],
+    troubleshooting: [
+      "Un point revient : ouvrez l’écran indiqué, réglez-le, puis vérifiez de nouveau.",
+      "Clôture de l’exercice refusée : ouvrez d’abord l’exercice suivant.",
+    ],
+  },
+  FINANCE_STATEMENTS: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Financial statements",
+      purpose: "Produce a trial balance, an income statement or a balance sheet, then publish a version.",
+      prerequisites: [
+        "Posted entries over the period.",
+        "A chart of accounts that supports the requested statement.",
+      ],
+      steps: [
+        "Tap New statement and choose the statement, the currency and the dates.",
+        "Open the preview, read it, then export it as CSV, Excel or PDF.",
+        "Publish it when it is right.",
+      ],
+      workflow: [
+        "Preview → Published.",
+        "A new publication creates a new version; the former one stays.",
+      ],
+      controls: [
+        "Only posted entries count.",
+        "A published version no longer changes.",
+      ],
+      troubleshooting: [
+        "An amount is missing: check that it is posted, then look at the issues in Accounting.",
+        "Statement refused: the currency must be your accounting currency.",
+      ],
+    } },
+    title: "États financiers",
+    purpose: "Produire une balance, un compte de résultat ou un bilan, puis en publier une version.",
+    prerequisites: [
+      "Des écritures comptabilisées sur la période.",
+      "Un plan comptable qui prend en charge l’état demandé.",
+    ],
+    steps: [
+      "Touchez Nouvel état et choisissez l’état, la devise et les dates.",
+      "Ouvrez l’aperçu, lisez-le, puis exportez-le en CSV, Excel ou PDF.",
+      "Touchez Publier quand il est juste.",
+    ],
+    workflow: [
+      "Aperçu → Publié.",
+      "Une nouvelle publication crée une nouvelle version ; l’ancienne reste.",
+    ],
+    controls: [
+      "Seules les écritures comptabilisées comptent.",
+      "Une version publiée ne change plus.",
+    ],
+    troubleshooting: [
+      "Un montant manque : vérifiez qu’il est comptabilisé, puis regardez les anomalies de Comptabilité.",
+      "État refusé : la devise doit être celle de vos comptes.",
+    ],
+  },
+  FINANCE_ASSETS: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Fixed assets",
+      purpose: "Follow what the company owns, its depreciation and its disposal.",
+      prerequisites: [
+        "The item exists in the Assets module.",
+        "Three accounts: fixed asset, accumulated depreciation, expense.",
+      ],
+      steps: [
+        "Tap New fixed asset, choose the item, its cost, its residual value and its duration.",
+        "From the “…” menu, post the depreciation up to a date.",
+        "To sell or remove an asset, open its record and choose to dispose of it.",
+        "A draft disposal is cancelled with a reason, or posted.",
+      ],
+      workflow: [
+        "In service → Disposed.",
+        "Disposal: draft → posted.",
+      ],
+      controls: [
+        "Depreciation is straight-line, month by month.",
+        "An instalment is posted only once.",
+      ],
+      troubleshooting: [
+        "“To check”: a linked entry is missing or does not match. Look at the issues in Accounting.",
+        "Asset missing from a disposal: it is already disposed of, or a disposal is being prepared.",
+      ],
+    } },
+    title: "Immobilisations",
+    purpose: "Suivre ce que l’entreprise possède, son amortissement et sa sortie.",
+    prerequisites: [
+      "Le bien existe dans le module Actifs.",
+      "Trois comptes : immobilisation, amortissements cumulés, dotation.",
+    ],
+    steps: [
+      "Touchez Nouvelle immobilisation, choisissez le bien, son coût, sa valeur résiduelle et sa durée.",
+      "Depuis le menu « … », comptabilisez les amortissements jusqu’à une date.",
+      "Pour vendre ou sortir un bien, ouvrez sa fiche et touchez Céder ce bien.",
+      "Une cession en brouillon s’annule avec un motif, ou se comptabilise.",
+    ],
+    workflow: [
+      "En service → Cédée.",
+      "Cession : brouillon → comptabilisée.",
+    ],
+    controls: [
+      "L’amortissement est linéaire, mois par mois.",
+      "Une échéance ne se comptabilise qu’une fois.",
+    ],
+    troubleshooting: [
+      "« À vérifier » : une écriture liée manque ou ne correspond pas. Regardez les anomalies de Comptabilité.",
+      "Bien absent de la cession : il est déjà cédé, ou une cession est en préparation.",
+    ],
+  },
+  FINANCE_INVENTORY: {
+    updatedAt: "2026-12-25",
+    locales: { en: {
+      title: "Stock valuation",
+      purpose: "Know what the stock is worth, and give a cost to the receipts that have none.",
+      prerequisites: [
+        "Items are tracked in Stock & logistics.",
+        "The stock accounts are set.",
+      ],
+      steps: [
+        "Valued stock shows the quantity, the average cost and the value by item and warehouse.",
+        "Receipts without cost: open a line and type the real cost, with its proof.",
+        "Publish to freeze the value of a period.",
+      ],
+      workflow: [
+        "Current value → published version.",
+      ],
+      controls: [
+        "The value uses the weighted average cost.",
+        "Giving a cost does not change the quantity.",
+      ],
+      troubleshooting: [
+        "Value too low: look at the receipts without cost.",
+        "“To check”: the quantity does not match the unit of the item.",
+      ],
+    } },
+    title: "Valorisation du stock",
+    purpose: "Savoir combien vaut le stock, et donner un coût aux entrées qui n’en ont pas.",
+    prerequisites: [
+      "Les articles sont suivis dans Stock & logistique.",
+      "Les comptes de stock sont réglés.",
+    ],
+    steps: [
+      "Stock valorisé montre la quantité, le coût moyen et la valeur par article et par dépôt.",
+      "Entrées sans coût : ouvrez une ligne et saisissez le coût réel, avec sa preuve.",
+      "Touchez Publier pour figer la valeur d’une période.",
+    ],
+    workflow: [
+      "Valeur du moment → version publiée.",
+    ],
+    controls: [
+      "La valeur vient du coût moyen pondéré.",
+      "Régulariser un coût ne change pas la quantité.",
+    ],
+    troubleshooting: [
+      "Valeur trop basse : regardez les entrées sans coût.",
+      "« À vérifier » : la quantité ne correspond pas à l’unité de l’article.",
     ],
   },
 };

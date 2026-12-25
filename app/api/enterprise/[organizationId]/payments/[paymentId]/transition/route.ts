@@ -7,6 +7,7 @@ import { authorizeFinanceRequest, financeErrorResponse, financeValidationErrorRe
 import {
   approvePaymentAssignedApproval,
   cancelPaymentPendingApproval,
+  rejectPaymentAssignedApproval,
   submitPaymentForAssignedApproval,
 } from "@/lib/enterprise/accounting/accounting-human-approval-orchestration";
 import { assignedPaymentTransitionSchema } from "@/lib/enterprise/accounting/accounting-approval-schemas";
@@ -35,7 +36,7 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = z.union([assignedPaymentTransitionSchema, supplierRefundInverseSchema]).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error);
 
-  const action = parsed.data.action === "APPROVE"
+  const action = parsed.data.action === "APPROVE" || parsed.data.action === "REJECT"
     ? "approve"
     : parsed.data.action === "CONFIRM"
       ? "pay"
@@ -78,6 +79,8 @@ export async function POST(req: Request, { params }: Params) {
       ? await submitPaymentForAssignedApproval(organizationId, paymentId, auth.session.userId, parsed.data)
       : parsed.data.action === "APPROVE"
         ? await approvePaymentAssignedApproval(organizationId, paymentId, auth.session.userId, parsed.data)
+        : parsed.data.action === "REJECT"
+          ? await rejectPaymentAssignedApproval(organizationId, paymentId, auth.session.userId, parsed.data)
         : parsed.data.action === "CANCEL"
           ? await cancelPaymentPendingApproval(organizationId, paymentId, auth.session.userId, parsed.data)
           : parsed.data.action === "CONFIRM" && currentPayment?.paymentType === "REFUND"

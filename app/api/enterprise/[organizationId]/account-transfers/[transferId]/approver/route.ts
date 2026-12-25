@@ -2,8 +2,10 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { assertEnterpriseApprovalCandidate } from "@/lib/enterprise/approval-assignment";
+import { tellFinanceApprover } from "@/lib/enterprise/accounting/finance-notices";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { visibleTransfers } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 const payloadSchema = z.object({ approverUserId: z.string().cuid() });
@@ -18,7 +20,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: "Sélectionnez un validateur proposé par DTSC." }, { status: 400 });
 
   const transfer = await prisma.enterpriseAccountTransfer.findFirst({
-    where: { id: transferId, organizationId },
+    where: { AND: [await visibleTransfers(organizationId, auth.session.userId), { id: transferId }] },
     select: { id: true, number: true, status: true, initiatedByUserId: true },
   });
   if (!transfer) return NextResponse.json({ error: "TRANSFER_NOT_FOUND", message: "Ce transfert n’existe pas dans cette entreprise." }, { status: 404 });
@@ -46,15 +48,19 @@ export async function POST(req: Request, { params }: Params) {
   });
   if (existing) return NextResponse.json({ error: "APPROVAL_ALREADY_ASSIGNED", message: "Un validateur est déjà affecté à ce transfert." }, { status: 409 });
 
-  const approval = await prisma.enterpriseApproval.create({
-    data: {
-      organizationId,
-      targetEntityType: "EnterpriseAccountTransfer",
-      targetEntityId: transfer.id,
-      requestedByUserId: transfer.initiatedByUserId,
-      approverUserId: parsed.data.approverUserId,
-      status: "PENDING",
-    },
+  const approval = await prisma.$transaction(async (tx) => {
+    const created = await tx.enterpriseApproval.create({
+      data: {
+        organizationId,
+        targetEntityType: "EnterpriseAccountTransfer",
+        targetEntityId: transfer.id,
+        requestedByUserId: transfer.initiatedByUserId,
+        approverUserId: parsed.data.approverUserId,
+        status: "PENDING",
+      },
+    });
+    await tellFinanceApprover(tx, { organizationId, approvalId: created.id, targetEntityType: "EnterpriseAccountTransfer", targetEntityId: transfer.id, recipientUserId: parsed.data.approverUserId });
+    return created;
   });
   await writeAuditLog({
     userId: auth.session.userId,

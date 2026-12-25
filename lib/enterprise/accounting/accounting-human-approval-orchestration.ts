@@ -251,6 +251,52 @@ export async function approvePaymentAssignedApproval(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
+/** The approver sends a payment back: its author corrects what was asked and submits it again, or cancels it. */
+export async function rejectPaymentAssignedApproval(
+  organizationId: string,
+  paymentId: string,
+  actorUserId: string,
+  input: { revision: number; reason: string },
+) {
+  const { approval, decision } = await requireAccountingApprovalDecision({ organizationId, targetEntityType: "EnterprisePayment", targetEntityId: paymentId, actorUserId });
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterprisePayment" WHERE id = ${paymentId} AND "organizationId" = ${organizationId} FOR UPDATE`);
+    const payment = await tx.enterprisePayment.findFirst({ where: { id: paymentId, organizationId } });
+    if (!payment) throw new EnterpriseAccountingError("PAYMENT_NOT_FOUND", 404);
+    if (payment.revision !== input.revision) throw new EnterpriseAccountingError("PAYMENT_REVISION_CONFLICT", 409, { currentRevision: payment.revision });
+    if (payment.status !== "PENDING_APPROVAL") throw new EnterpriseAccountingError("PAYMENT_TRANSITION_INVALID", 409);
+
+    await decideAccountingApproval(tx, {
+      organizationId,
+      approvalId: approval.id,
+      approvalRevision: approval.revision,
+      actorUserId,
+      status: "REJECTED",
+      decisionComment: input.reason,
+      selfApprovalOverride: decision.selfApprovalOverride,
+    });
+    const updated = await tx.enterprisePayment.update({
+      where: { id: payment.id },
+      data: { status: "DRAFT", revision: { increment: 1 } },
+    });
+    await tx.enterprisePaymentEvent.create({
+      data: { organizationId, paymentId: payment.id, actorUserId, eventType: "REJECT", summary: "Payment sent back by assigned approver", metadataJson: { approvalId: approval.id, reason: input.reason.slice(0, 500) } },
+    });
+    await publishFinanceEvent(tx, {
+      organizationId,
+      entityType: "EnterprisePayment",
+      entityId: payment.id,
+      eventType: "PAYMENT_REJECT",
+      summary: `Payment ${payment.number}: REJECT`,
+      actorUserId,
+      fromStatus: "PENDING_APPROVAL",
+      toStatus: "DRAFT",
+      metadataJson: { approvalId: approval.id, reason: input.reason.slice(0, 500) },
+    });
+    return updated;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
 export async function cancelPaymentPendingApproval(
   organizationId: string,
   paymentId: string,

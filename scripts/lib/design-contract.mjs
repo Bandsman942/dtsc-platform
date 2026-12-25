@@ -30,7 +30,7 @@ export const DESIGN = Object.freeze({
   mainAction: "bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover",
   field: "rounded-control border bg-dtsc-surface",
   panel: "rounded-2xl border border-dtsc-border bg-dtsc-surface",
-  compactTable: "text-[12px] sm:text-[13px]",
+  compactTable: "text-caption sm:text-meta",
   fieldHelp: "break-words text-sm leading-6 text-dtsc-muted",
   requiredMark: "text-red-700 dark:text-red-300",
   mobileNavigation: "bg-dtsc-surface border-dtsc-border",

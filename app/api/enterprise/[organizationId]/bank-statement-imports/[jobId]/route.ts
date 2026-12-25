@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import { BANK_STATEMENT_IMPORT_EVENT_TYPE } from "@/lib/enterprise/bulk-jobs/constants";
 import { enterpriseBulkJobStatus, type BankStatementImportJobPayload } from "@/lib/enterprise/bulk-jobs/queue";
+import { visibleFinancialAccountIds } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string; jobId: string }> };
@@ -16,6 +17,8 @@ export async function GET(req: Request, { params }: Params) {
   });
   if (!job) return NextResponse.json({ error: "BANK_STATEMENT_IMPORT_JOB_NOT_FOUND" }, { status: 404 });
   const payload = job.payloadJson as BankStatementImportJobPayload | null;
+  const ownAccounts = await visibleFinancialAccountIds(organizationId, auth.session.userId);
+  if (ownAccounts !== null && (!payload?.financialAccountId || !ownAccounts.includes(payload.financialAccountId))) return NextResponse.json({ error: "BANK_STATEMENT_IMPORT_JOB_NOT_FOUND" }, { status: 404 });
   const statement = payload?.reference ? await prisma.enterpriseBankStatement.findFirst({
     where: { organizationId, reference: payload.reference },
     select: { id: true, status: true, reference: true, _count: { select: { lines: true } } },

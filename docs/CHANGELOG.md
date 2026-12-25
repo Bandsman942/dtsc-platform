@@ -1,3 +1,17 @@
+## 2026-12-25 — v1.68.0 candidate — Comptabilité & conformité au nouveau design, accès aux finances choisi par le propriétaire (#1392)
+
+- Trésorerie et Banque : un collaborateur affecté à des boutiques ne voit et ne déplace que l’argent de ses boutiques. Le propriétaire et les administrateurs de l’entreprise gardent tous les droits sur toutes les boutiques.
+- Administration entreprise : le propriétaire choisit les collaborateurs qui voient toutes les finances, y compris les comptes centraux. Chaque choix est tracé.
+- Comptabilité, Clôture, États financiers, Immobilisations et Valorisation du stock montrent toute l’entreprise : ils ne s’ouvrent qu’aux personnes qui voient tous les comptes.
+- Un refus est annoncé une fois à l’auteur, avec son motif : écriture, paiement, transfert, financement, clôture, rapprochement, facture, avoir, modèle périodique, règle de taxe.
+- Une écriture en brouillon ou refusée se corrige par son auteur et s’annule. Un paiement, une clôture et un modèle périodique se refusent. Une cession en brouillon s’annule.
+- Comptabilité : À faire, Écritures, Grand livre, Balance, Anomalies et Réglages. Taxes, Clôture, États, Immobilisations, Valorisation, comptabilité périodique, opérations de clôture et cessions s’ouvrent sur leur liste.
+- Correction : un taux de taxe saisi 16 était refusé ou mal compris ; il se saisit en pourcentage.
+- Correction : l’aperçu d’un transfert montrait le solde d’un compte que la personne ne voit pas.
+- Correction : la quantité d’une entrée sans coût était arrondie à trois décimales.
+- Correction : 51 opérations comptables portaient le nom « Autre catégorie », et 62 refus un message général. Chacun a sa phrase, en français et en anglais.
+- Une migration additive : la table des accès aux finances, vide à la livraison.
+
 ## 2026-12-25 — v1.67.0 candidate — Messages du site : lire, répondre, suivre (#1393)
 
 - Administration DTSC → Clients, revenus et service → « Messages du site ». La liste s’ouvre sur les messages à traiter. Avant, la Console ne montrait que leur nombre.

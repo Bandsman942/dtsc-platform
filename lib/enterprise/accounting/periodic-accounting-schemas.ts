@@ -54,7 +54,8 @@ export const periodicAccountingTemplateCreateSchema = z.object({
 export const periodicAccountingTemplateVersionSchema = z.object(templateFields).superRefine(validateTemplate);
 
 export const periodicAccountingTransitionSchema = z.object({
-  action: z.enum(["SUBMIT", "APPROVE", "DEACTIVATE"]),
+  action: z.enum(["SUBMIT", "APPROVE", "REJECT", "DEACTIVATE"]),
+  reason: z.string().trim().min(4).max(1000).optional(),
   revision: z.coerce.number().int().positive(),
 });
 

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { readAssetRegisterAmountsTx } from "@/lib/enterprise/accounting/asset-register-analytics";
-import { createAssetAccountingProfile } from "@/lib/enterprise/accounting/asset-accounting-service";
+import { createAssetAccountingProfile, listAssetDisposals } from "@/lib/enterprise/accounting/asset-accounting-service";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { assetProfileSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +22,11 @@ export async function GET(req: Request, { params }: Params) {
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
+  if (url.searchParams.get("view") === "disposals") {
+    const disposals = await listAssetDisposals(organizationId, { page, pageSize, status, search, recordId, from: dates.from, to: dates.to, canManage: Boolean(auth.access.capabilities.canManage), canWrite: Boolean(auth.access.capabilities.canWrite) });
+    await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "asset-disposals", page, recordId: recordId || null } });
+    return NextResponse.json(disposals, { headers: { "Cache-Control": "private, no-store" } });
+  }
   const result = await prisma.$transaction(async tx => {
     const assetMatches = search
       ? await tx.enterpriseAsset.findMany({
@@ -45,7 +50,7 @@ export async function GET(req: Request, { params }: Params) {
       ...(status ? { status } : {}),
       ...(search ? { assetId: { in: assetMatches.map((item) => item.id) } } : {}),
     };
-    const [profiles, total, allProfileAssetIds] = await Promise.all([
+    const [profiles, total, allProfileAssetIds, statuses] = await Promise.all([
       tx.enterpriseAssetAccountingProfile.findMany({
         where,
         orderBy: [{ status: "asc" }, { inServiceDate: "desc" }, { id: "asc" }],
@@ -61,6 +66,7 @@ export async function GET(req: Request, { params }: Params) {
         where: { organizationId },
         select: { assetId: true },
       }),
+      tx.enterpriseAssetAccountingProfile.groupBy({ by: ["status"], where: { ...where, status: undefined }, _count: { _all: true } }),
     ]);
 
     const [availableAssets, assets] = await Promise.all([
@@ -109,12 +115,12 @@ export async function GET(req: Request, { params }: Params) {
       asset: assetById.get(profile.assetId) || null,
       capabilities: {
         canRunDepreciation: Boolean(capabilities.canManage && profile.status === "ACTIVE"),
-        canDispose: Boolean(capabilities.canManage && profile.status === "ACTIVE" && profile.disposals.length === 0),
+        canDispose: Boolean(capabilities.canManage && profile.status === "ACTIVE" && !profile.disposals.some((disposal) => disposal.status !== "CANCELLED")),
       },
     }));
 
     return {
-      items, availableAssets, ...amountTotals, metrics: { assetValuationUnavailableScopes: unavailableScopes },
+      items, availableAssets, statusTotals: Object.fromEntries(statuses.map((group) => [group.status, group._count._all])), ...amountTotals, metrics: { assetValuationUnavailableScopes: unavailableScopes },
       pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) },
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });

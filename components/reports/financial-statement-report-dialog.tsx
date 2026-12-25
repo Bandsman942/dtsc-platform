@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 import { ProfessionalReportView } from "@/components/reports/professional-report-view";
+import { safeFinanceError } from "@/components/enterprise/professional/finance-professional-ui";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { buildFinancialStatementProfessionalReport } from "@/lib/reporting/finance-professional-report";
@@ -25,14 +26,23 @@ export function FinancialStatementReportDialog({
   organizationLogoUrl,
   statementId,
   locale,
+  open: heldOpen,
+  onClose,
+  action,
 }: {
   organizationId: string;
   organizationName: string;
   organizationLogoUrl?: string | null;
   statementId: string;
   locale?: string | null;
+  /** Opened by a list: the statement is then the record itself, and draws no button of its own. */
+  open?: boolean;
+  onClose?: () => void;
+  action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOpen] = useState(false);
+  const held = heldOpen !== undefined;
+  const open = held ? heldOpen : ownOpen;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [statement, setStatement] = useState<StatementDetail | null>(null);
@@ -48,29 +58,34 @@ export function FinancialStatementReportDialog({
     try {
       const response = await fetch(`/api/enterprise/${organizationId}/financial-statements/${statementId}`, { cache: "no-store" });
       const body = await response.json().catch(() => null) as { statement?: StatementDetail; error?: string; message?: string } | null;
-      if (!response.ok || !body?.statement) throw new Error(body?.message || body?.error || (en ? "Unable to load the financial statement." : "Chargement de l’état financier impossible."));
+      if (!response.ok || !body?.statement) throw Object.assign(new Error(body?.message || body?.error || ""), { code: body?.error, status: response.status });
       setStatement(body.statement);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : (en ? "Unable to load the financial statement." : "Chargement de l’état financier impossible."));
+      setError(safeFinanceError(loadError, en ? "Unable to load the financial statement." : "Chargement de l’état financier impossible.", en ? "en" : "fr"));
     } finally {
       setLoading(false);
     }
   }
 
+  const show = useRef(showReport);
+  useEffect(() => { show.current = showReport; });
+  useEffect(() => { if (held && heldOpen && statementId) void show.current(); }, [held, heldOpen, statementId]);
+
   return (
     <>
-      <Button size="sm" variant="outline" type="button" onClick={() => void showReport()}>
+      {held ? null : <Button size="sm" variant="outline" type="button" onClick={() => void showReport()}>
         <Eye className="h-4 w-4" />{en ? "View report" : "Voir le rapport"}
-      </Button>
+      </Button>}
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => { setOpen(false); onClose?.(); }}
+        footer={action}
         title={en ? "Financial statement" : "État financier"}
-        description={en ? "Professional presentation generated from the authorized immutable snapshot." : "Présentation professionnelle générée à partir du snapshot autorisé et non modifiable."}
+        description={en ? "As the books stood when it was generated." : "Tel que les comptes étaient au moment où il a été généré."}
         className="h-[96dvh] max-w-6xl"
       >
-        {loading ? <div className="grid min-h-64 place-items-center text-sm font-bold text-dtsc-muted">{en ? "Preparing report…" : "Préparation du rapport…"}</div> : null}
-        {error ? <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm font-semibold text-dtsc-ink">{error}</div> : null}
+        {loading ? <div className="grid min-h-64 place-items-center text-body text-dtsc-muted">{en ? "Preparing report…" : "Préparation du rapport…"}</div> : null}
+        {error ? <div role="alert" className="rounded-control bg-dtsc-danger-soft px-3 py-2 text-body text-dtsc-danger">{error}</div> : null}
         {model ? <ProfessionalReportView model={model} locale={locale} logoUrl={organizationLogoUrl} /> : null}
       </Dialog>
     </>

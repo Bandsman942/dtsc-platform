@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight, Network } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { translateEnterpriseFinance } from "@/lib/i18n";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
@@ -28,19 +27,12 @@ export async function EnterpriseFinanceRelatedLinks({
   const links = permitted.filter((item): item is { code: string; label: string } => item !== null);
   if (!links.length) return null;
   return (
-    <nav aria-label={locale === "en" ? "Related modules" : "Modules associés"} className="mx-auto mb-4 w-full max-w-[1600px] min-w-0 px-4 sm:px-6 lg:px-8">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 border-y border-dtsc-border py-3">
-        <span className="flex shrink-0 items-center gap-2 pr-2 text-xs font-extrabold uppercase tracking-wide text-dtsc-muted">
-          <Network className="h-4 w-4 text-dtsc-blue" aria-hidden="true" />
-          {translateEnterpriseFinance(locale, "relatedFinanceWorkflows")}
-        </span>
-        <div className="flex min-w-0 flex-1 touch-pan-x gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {links.map((item) => (
-            <Link key={item.code} href={`/enterprise-modules/${encodeURIComponent(item.code)}`} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-xs font-bold text-dtsc-ink transition hover:border-cyan-500/60 hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
-              {item.label}<ArrowUpRight className="h-3.5 w-3.5 text-dtsc-blue" aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
+    <nav data-finance-related aria-label={locale === "en" ? "Related modules" : "Modules associés"} className="mt-6 w-full min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-dtsc-border pt-3 text-meta">
+        <span className="text-dtsc-muted">{translateEnterpriseFinance(locale, "relatedFinanceWorkflows")}</span>
+        {links.map((item) => (
+          <Link key={item.code} href={`/enterprise-modules/${encodeURIComponent(item.code)}`} className="inline-flex min-h-11 items-center rounded-control font-medium text-dtsc-ink underline decoration-dtsc-border underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{item.label}</Link>
+        ))}
       </div>
     </nav>
   );

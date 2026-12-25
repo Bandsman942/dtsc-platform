@@ -3,6 +3,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { transitionFinancialClose } from "@/lib/enterprise/accounting/close-service";
 import {
   approveFinancialCloseAssignedApproval,
+  rejectFinancialCloseAssignedApproval,
   submitFinancialCloseForAssignedApproval,
 } from "@/lib/enterprise/accounting/accounting-operations-approval-orchestration";
 import { assignedFinancialCloseTransitionSchema } from "@/lib/enterprise/accounting/accounting-approval-schemas";
@@ -16,7 +17,7 @@ export async function POST(req: Request, { params }: Params) {
   const parsed = assignedFinancialCloseTransitionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return financeValidationErrorResponse(parsed.error);
 
-  const action = parsed.data.action === "APPROVE"
+  const action = parsed.data.action === "APPROVE" || parsed.data.action === "REJECT"
     ? "approve"
     : parsed.data.action === "CLOSE"
       ? "close"
@@ -31,6 +32,8 @@ export async function POST(req: Request, { params }: Params) {
       ? await submitFinancialCloseForAssignedApproval(organizationId, closeId, auth.session.userId, parsed.data)
       : parsed.data.action === "APPROVE"
         ? await approveFinancialCloseAssignedApproval(organizationId, closeId, auth.session.userId, parsed.data)
+        : parsed.data.action === "REJECT"
+          ? await rejectFinancialCloseAssignedApproval(organizationId, closeId, auth.session.userId, parsed.data)
         : await transitionFinancialClose(organizationId, closeId, auth.session.userId, parsed.data);
 
     await writeAuditLog({

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { accountingScreen } from "./lib/finance-accounting-screens.mjs";
 
 const root = process.cwd();
 const failures = [];
@@ -27,14 +28,14 @@ const financeUi = requireTokens("components/enterprise/professional/finance-prof
   'const normalized = value.trim();',
   'if (!normalized) return "";',
 ]);
-const accountingWorkspace = read("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx");
+const accountingWorkspace = accountingScreen(); // #1392: the workspace and the parts it renders
 check(!accountingWorkspace.includes('rowText(row, "accountType") || rowText(row, "journalType") || rowText(row, "templateCode")'), "Accounting compact cards must not derive one fake Type field from unrelated properties.");
 check(accountingWorkspace.includes("chartOriginLabel"), "Chart origin must use a dedicated business label.");
 check(!accountingWorkspace.includes('financeEnumLabel(rowText(row, "templateCode")'), "Template references must never fall back to Other category.");
-check(accountingWorkspace.includes('configureView === "charts" ? ['), "Accounting lists must have per-entity columns.");
-check(accountingWorkspace.includes('configureView === "years" ? ['), "Fiscal years need their own compact field contract.");
-check(accountingWorkspace.includes('configureView === "periods" ? ['), "Fiscal periods need their own compact field contract.");
-check(accountingWorkspace.includes('configureView === "rules" ? "account-mappings"'), "Rules must use the canonical account-mappings endpoint.");
+check(accountingWorkspace.includes('configureView === "charts" ? {'), "Accounting lists must have per-entity columns.");
+check(accountingWorkspace.includes('configureView === "years" ? {'), "Fiscal years need their own compact field contract.");
+check(accountingWorkspace.includes('configureView === "periods" ? {'), "Fiscal periods need their own compact field contract.");
+check(accountingWorkspace.includes('rules: "account-mappings"'), "Rules must use the canonical account-mappings endpoint.");
 
 // 3. Fiscal labels are real persisted data; no artificial fiscal type is introduced.
 const schema = requireTokens("prisma/enterprise-accounting.prisma", [
@@ -101,17 +102,17 @@ requireTokens("app/api/enterprise/[organizationId]/accounting-reference-options/
   "customOnly",
   "configurableOnly",
 ]);
-requireTokens("components/enterprise/professional/enterprise-finance-accounting-workspace.tsx", [
+for (const token of [
   'kind="semantic-account"',
   "customOnly configurableOnly",
   'kind="ledger-account"',
   "selectedRuleChartId",
-  "New rule",
-  "Nouvelle règle",
+  'rules: "newRule"',
   "FormReadonlyFact",
-  "onEdit={(kind, record)",
-  "onDelete={(kind, record)",
-]);
+  "onEdit={(kind, row)",
+  "onDelete={(kind, row)",
+]) check(accountingWorkspace.includes(token), `Accounting screen missing ${token}`);
+for (const [language, label] of [["fr", "Nouvelle règle"], ["en", "New rule"]]) check(JSON.parse(read(`locales/enterprise-finance.${language}.json`)).newRule === label, `Finance ${language} catalogue missing ${label}`);
 check(!accountingWorkspace.includes('<input type="hidden" name="accountType" value="ASSET"'), "Template-backed child accounts must inherit type from the parent, never send a fake ASSET type.");
 
 const ohada = JSON.parse(read("lib/enterprise/accounting/templates/syscohada/syscohada.bootstrap.v0.1.0.json"));

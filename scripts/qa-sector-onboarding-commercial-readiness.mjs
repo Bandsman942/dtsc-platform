@@ -93,7 +93,8 @@ function staticShopReleaseChecks() {
   const fxWorkspace = read("components/enterprise/professional/enterprise-exchange-rates-workspace.tsx");
   const fxReporting = read("lib/enterprise/retail/fx-reporting.ts");
   const consolidatedReport = read("app/enterprise-modules/RETAIL_POS/consolidated-report/page.tsx");
-  const financeModulePage = read("components/enterprise/enterprise-finance-module-page.tsx");
+  // #1392: the way to the exchange rates stands in the menu of the Treasury.
+  const financeModulePage = read("components/enterprise/professional/enterprise-finance-treasury-workspace.tsx");
   const onboardingDoc = read("docs/SHOP_ONBOARDING.md");
   const fxDoc = read("docs/ENTERPRISE_EXCHANGE_RATES.md");
 

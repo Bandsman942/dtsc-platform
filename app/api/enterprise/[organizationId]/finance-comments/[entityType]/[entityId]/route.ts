@@ -3,6 +3,7 @@ import { z } from "zod";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import { visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
+import { visibleAccountRecords, visibleFinancialAccounts } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 const ENTITY_MODULE = {
@@ -46,11 +47,11 @@ async function financeEntityExists(organizationId: string, entityType: FinanceEn
     case "EnterprisePayment":
       return Boolean(await prisma.enterprisePayment.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
     case "EnterpriseFinancialAccount":
-      return Boolean(await prisma.enterpriseFinancialAccount.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
+      return Boolean(await prisma.enterpriseFinancialAccount.findFirst({ where: { ...await visibleFinancialAccounts(organizationId, userId), id: entityId }, select: { id: true } }));
     case "EnterpriseCashSession":
       return Boolean(await prisma.enterpriseCashSession.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
     case "EnterpriseBankStatement":
-      return Boolean(await prisma.enterpriseBankStatement.findFirst({ where: { id: entityId, organizationId }, select: { id: true } }));
+      return Boolean(await prisma.enterpriseBankStatement.findFirst({ where: { ...await visibleAccountRecords(organizationId, userId), id: entityId }, select: { id: true } }));
     case "EnterpriseReconciliationSession":
       return Boolean(await prisma.enterpriseReconciliationSession.findFirst({ where: { AND: [await visibleReconciliations(organizationId, userId), { id: entityId }] }, select: { id: true } }));
   }

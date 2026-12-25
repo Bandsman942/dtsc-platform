@@ -13,7 +13,11 @@ export async function GET(req: Request, { params }: Params) {
   const auth = await authorizeFinanceRequest(req, organizationId, "FINANCE_ACCOUNTING", "view");
   if (!auth.ok) return auth.response;
   try {
-    const result = await listPeriodicAccountingTemplates(organizationId, financeListParams(req));
+    const result = await listPeriodicAccountingTemplates(
+      organizationId,
+      { ...financeListParams(req), recordId: new URL(req.url).searchParams.get("recordId")?.trim() || undefined },
+      { userId: auth.session.userId, ...auth.access.capabilities },
+    );
     await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "periodic-accounting" } });
     return NextResponse.json(result);
   } catch (error) {

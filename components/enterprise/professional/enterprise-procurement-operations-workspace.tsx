@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { EnterprisePurchasesWorkspace } from "@/components/enterprise/core-v2/enterprise-purchases-workspace";
 import { EnterpriseSuppliersWorkspace } from "@/components/enterprise/core-v2/enterprise-suppliers-workspace";
 import { ProfessionalError, ProfessionalHelp, ProfessionalTabs } from "@/components/enterprise/professional/professional-erp-ui";
-import { replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { useAddress } from "@/components/enterprise/professional/register-parts";
 import { ModuleWorkspace } from "@/components/workspace/module-workspace";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
 
@@ -42,9 +41,9 @@ export function EnterpriseProcurementOperationsWorkspace({
   const [departments, setDepartments] = useState<Choice[]>([]);
   const [error, setError] = useState("");
   // The address holds the view: a link leads to a supplier or to a purchase, and a reload keeps the view.
-  const address = useSearchParams();
+  const [address, changeAddress] = useAddress();
   const tab: ProcurementTab = address.get("purchase") ? "PURCHASES" : address.get("tab") === "SUPPLIERS" || address.get("supplier") || address.get("entityType") === "EnterpriseSupplier" ? "SUPPLIERS" : "PURCHASES";
-  const openTab = (next: ProcurementTab) => replaceAddress((params) => {
+  const openTab = (next: ProcurementTab) => changeAddress((params) => {
     ["purchase", "returnMovement", "supplier", "recordId", "entityType"].forEach((name) => params.delete(name));
     if (next === "PURCHASES") params.delete("tab"); else params.set("tab", next);
   });
