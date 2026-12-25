@@ -11,6 +11,7 @@ const BLOCKING = new Set(["critical", "high"]);
 // what removes it. Review them whenever this list is touched.
 const ACCEPTED = new Map([
   ["https://github.com/advisories/GHSA-ggr8-5vv4-36mx", "deepmerge-ts 7 is pulled by the Prisma CLI configuration loader only (dev/build time, no user input). Fixed in 8.x, which Prisma 6 does not accept yet."],
+  ["https://github.com/advisories/GHSA-2756-j7rr-9464", "unzipper 0.10 is pulled by exceljs. The flaw is in extracting an archive to a directory, which DTSC never does: workbooks are read in memory through JSZip. unzipper 0.12 cannot be forced because it requires @aws-sdk/client-s3 and breaks the build. Removed when exceljs ships a fixed unzipper."],
   ["https://github.com/advisories/GHSA-wp8c-jm64-5g84", "parse5 7 is still pulled by the markdown renderer (hast-util-raw) in the browser. The server sanitizer uses parse5 8.1.1. Removed when streamdown moves to parse5 8."],
 ]);
 
