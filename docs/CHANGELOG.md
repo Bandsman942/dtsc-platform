@@ -1,3 +1,10 @@
+## 2026-12-25 — v1.66.4 candidate — Base : index, unicités et clés étrangères manquants
+
+- Une migration crée les 67 contraintes d’unicité, 171 index et 74 clés étrangères que le schéma Prisma déclarait mais qu’aucune migration n’avait créés (CRM, ventes, RH, paie, stock, projets, immobilisations). Deux devis, bulletins ou matricules ne peuvent plus porter la même référence dans une entreprise, et une ligne ne peut plus pointer vers un employé, un article ou un entrepôt d’une autre entreprise.
+- La migration est idempotente : la production possédait déjà 5 de ces clés étrangères. Les données de production ont été contrôlées le 25 déc. 2026 : aucun doublon, aucune ligne orpheline.
+- `prisma/migration-drift-baseline.sql` perd les 312 écarts corrigés (1 283 → 971 lignes de dette).
+- Aucune nouvelle route, aucun changement de code applicatif.
+
 ## 2026-12-25 — v1.66.3 candidate — Sécurité lot C : sessions, migrations, erreurs serveur et fichiers (#1403)
 
 - Une page lit la session en base une seule fois par affichage, même quand plusieurs composants la demandent. Les contrôles de révocation, de compte suspendu et de MFA ne changent pas, et les lectures indépendantes partent en même temps.
