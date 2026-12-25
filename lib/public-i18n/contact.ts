@@ -8,6 +8,8 @@ const fr = {
   title: "Écrivez la première ligne.",
   lead: "Un numéro ou un e-mail suffit. Pas besoin de cahier des charges.",
   form: {
+    /** Kept with the message: DTSC answers in the language of the page. */
+    source: "landing-contact",
     situation: "En ce moment, je pense :",
     unsure: "« Je ne sais pas par où commencer. »",
     unsureSubject: "Premier échange",
@@ -71,6 +73,7 @@ const en: typeof fr = {
   title: "Write the first line.",
   lead: "A phone number or an email address is enough. No specification needed.",
   form: {
+    source: "landing-contact-en",
     situation: "Right now, I am thinking:",
     unsure: "“I do not know where to start.”",
     unsureSubject: "First conversation",

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { designRgb } from "../../scripts/lib/design-contract.mjs";
 

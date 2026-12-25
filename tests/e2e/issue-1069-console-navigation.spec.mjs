@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./support/test.mjs";
 
 const baseUrl=process.env.E2E_BASE_URL||"http://127.0.0.1:3000";
 const email=process.env.E2E_DTSC_ADMIN_EMAIL || process.env.E2E_USER_EMAIL;

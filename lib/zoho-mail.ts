@@ -339,6 +339,7 @@ export async function sendZohoMailWebhook(payload: ZohoMailPayload) {
   const fromEmail = env.ZOHO_MAIL_FROM_ADDRESS || contactEmail();
   const response = await fetch(env.ZOHO_MAIL_WEBHOOK_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       to: payload.to || [contactEmail()],

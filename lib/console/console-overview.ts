@@ -2,6 +2,7 @@ import { currentSubscriptions } from "./current-subscriptions";
 import { DocumentStatus, PaymentStatus, TicketPriority, TicketStatus, UserStatus } from "@prisma/client";
 import { getConsoleSectionHref } from "@/lib/console/console-routes";
 import { classifyAuditSeverity, buildMetricPoints, type RawMetricRow } from "@/lib/console/console-utils";
+import { countContactMessagesToHandle } from "@/lib/contact-messages/console-messages";
 import { consoleCopy } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
 
@@ -72,7 +73,7 @@ export async function getConsoleOverviewMetrics(input: {
     readyDocuments, publishedPublicationsCount, draftPublicationsCount, roleBreakdown, ticketBreakdown, paymentBreakdown, topModels,
     activeClientOrganizations, clientOrganizations, subscriptions, incidentCount,
     openTickets, criticalTickets, enabledModules, persistedIncidents, recentApiIncidents, recentWebhookIncidents, sensitiveAudits, securityEvents,
-    averageResolutionRows, maturityEvidencePending,
+    averageResolutionRows, maturityEvidencePending, siteMessagesToHandle, siteMessageEmails,
   ] = await Promise.all([
     prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COUNT(*)::int AS count FROM "SiteVisit" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
     prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COUNT(*)::int AS count FROM "Message" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
@@ -117,6 +118,8 @@ export async function getConsoleOverviewMetrics(input: {
     prisma.auditLog.findMany({ where: { OR: [{ action: { contains: "ACCESS_DENIED" } }, { action: { contains: "FORBIDDEN" } }, { action: { contains: "UNAUTHORIZED" } }, { action: { contains: "LOGIN" } }, { action: { contains: "SECURITY" } }] }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, email: true } } }, take: 6 }),
     prisma.supportTicket.findMany({ where: { resolvedAt: { not: null } }, select: { createdAt: true, resolvedAt: true }, orderBy: { resolvedAt: "desc" }, take: 1000 }),
     prisma.commercialMaturityEvidence.count({ where: { ownerValidated: false } }),
+    countContactMessagesToHandle(),
+    prisma.contactMessage.groupBy({ by: ["emailStatus"], where: { ...periodWhere, emailStatus: { in: ["SENT", "FAILED"] } }, _count: { _all: true } }),
   ]);
 
   const { active: activeSubscriptions, trial: trialSubscriptions, expiring: expiringSubscriptions, attention: pastDueSubscriptions } = subscriptions;
@@ -146,6 +149,7 @@ export async function getConsoleOverviewMetrics(input: {
   ];
 
   const actionQueue = ([
+    { id: "site-messages", source: tr("Site public"), priority: "HIGH", title: tr("Messages du site à traiter"), detail: tr("Demandes de la page Contact qui attendent une réponse."), count: siteMessagesToHandle, href: getConsoleSectionHref("site-messages"), capability: "CONSOLE_USERS_MANAGE", dueAt: null },
     { id: "past-due", source: tr("Abonnements des entreprises"), priority: "HIGH", title: tr("Abonnements à traiter"), detail: tr("Retards, paiements en attente ou suspensions."), count: pastDueSubscriptions, href: getConsoleSectionHref("subscriptions", { status: "ATTENTION" }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
     { id: "failed-payments", source: tr("Paiements"), priority: "HIGH", title: tr("Paiements échoués"), detail: tr("Paiements refusés sur la période sélectionnée."), count: failedPayments, href: getConsoleSectionHref("subscriptions", { paymentStatus: "FAILED", ...interval }), capability: "CONSOLE_SUBSCRIPTIONS_MANAGE", dueAt: null },
     { id: "urgent-tickets", source: tr("Demandes de support"), priority: "CRITICAL", title: tr("Tickets urgents"), detail: tr("Tickets urgents encore ouverts."), count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
@@ -154,13 +158,15 @@ export async function getConsoleOverviewMetrics(input: {
     { id: "maturity", source: tr("Preuves de maturité"), priority: "MEDIUM", title: tr("Preuves de maturité en attente"), detail: tr("Preuves non validées ou recette non exécutée."), count: maturityEvidencePending, href: getConsoleSectionHref("module-maturity", { validation: "pending" }), capability: "CONSOLE_MODULE_MATURITY_MANAGE", dueAt: null },
   ] satisfies ConsoleActionItem[]).filter((item) => item.count > 0);
 
+  const siteEmails = (status: string) => siteMessageEmails.find((row) => row.emailStatus === status)?._count._all ?? 0;
+  const [emailsSent, emailsFailed] = [siteEmails("SENT"), siteEmails("FAILED")];
   const healthSignals: ConsoleHealthSignal[] = [
     { code: "APPLICATION", label: tr("Erreurs HTTP observées"), status: apiErrorsInPeriod > 0 ? "DEGRADED" : "UNKNOWN", source: tr("Journaux techniques"), detail: tr("{0} erreur(s) HTTP sur la période.", [apiErrorsInPeriod]), checkedAt: freshness },
     { code: "DATABASE", label: tr("Lecture des indicateurs"), status: "OPERATIONAL", source: tr("Indicateurs de la Console"), detail: tr("Les indicateurs de la Console ont répondu."), checkedAt: freshness },
     { code: "WEBHOOKS", label: tr("Webhooks"), status: webhookFailures > 0 ? "DEGRADED" : "OPERATIONAL", source: tr("Notifications des services externes"), detail: tr("{0} événement(s) en échec.", [webhookFailures]), checkedAt: freshness },
     { code: "PAYMENTS", label: tr("Paiements"), status: failedPayments > 0 ? "DEGRADED" : "OPERATIONAL", source: tr("Paiements"), detail: tr("{0} paiement(s) échoué(s) sur la période.", [failedPayments]), checkedAt: freshness },
     { code: "AI", label: tr("Fournisseurs IA"), status: apiErrorsInPeriod > 0 && periodTokens === 0 ? "UNKNOWN" : "OPERATIONAL", source: tr("Consommation IA et journaux techniques"), detail: tr("{0} token(s) consommé(s).", [periodTokens]), checkedAt: freshness },
-    { code: "EMAIL", label: tr("E-mails"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("Aucun signal fiable du fournisseur pour le moment."), checkedAt: freshness },
+    { code: "EMAIL", label: tr("E-mails"), status: emailsFailed ? "DEGRADED" : emailsSent ? "OPERATIONAL" : "UNKNOWN", source: tr("Messages du site"), detail: emailsSent || emailsFailed ? tr("{0} e-mail(s) du site partis, {1} non partis sur la période.", [emailsSent, emailsFailed]) : tr("Aucun e-mail envoyé par le site sur la période."), checkedAt: freshness },
     { code: "PUSH", label: tr("Web Push"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("Aucun état affiché sans mesure réelle."), checkedAt: freshness },
     { code: "CALLS", label: tr("Appels audio/vidéo"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("État inconnu sans mesure du fournisseur."), checkedAt: freshness },
   ];

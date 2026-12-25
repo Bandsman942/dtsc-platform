@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { PrismaClient } from "@prisma/client";
 
 // No sign-in here: hours, reply time and identity are covered by issue-1365-dtsc-identity.

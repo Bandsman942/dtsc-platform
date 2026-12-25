@@ -1286,6 +1286,10 @@
         "label": "Abonnements & facturation",
         "description": "Plans, paiements et revenus"
       },
+      "site-messages": {
+        "label": "Messages du site",
+        "description": "Demandes envoyées depuis la page Contact"
+      },
       "support": {
         "label": "Support client",
         "description": "Tickets, SLA et escalades"

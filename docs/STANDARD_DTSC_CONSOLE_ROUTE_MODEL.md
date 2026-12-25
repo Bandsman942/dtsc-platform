@@ -11,6 +11,7 @@ La source canonique est `lib/console/console-routes.ts`.
 | `/admin/content` | `publications` |
 | `/admin/security-audit` | `audits` |
 | `/admin/platform-settings` | `settings` |
+| `/admin/site-messages` | `siteMessages` |
 | `/admin/support` | `activity` |
 | `/admin/hr-cfo` | `hrCfo` |
 | `/admin/legal` | `la` |

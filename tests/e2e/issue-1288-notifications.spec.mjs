@@ -1,4 +1,5 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import { expect, test, prepareContext, exchangesDone } from "./support/test.mjs";
 import AxeBuilder from "@axe-core/playwright";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -233,6 +234,7 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
     const requested=await db.collaboratorRequest.create({data:{title:"QA request assigned "+suffix,requesterEmployeeId:"qa-"+suffix,requesterName:"QA requester",targetEmployeeId:employee.id,targetName:person.name,targetUserId:person.id,message:"QA private request body "+suffix,status:"SUBMITTED"}});requests.push(requested.id);
     const login=await ctx.request.post(base+"/api/auth/sign-in",{headers:{origin:base,referer:base+"/auth/sign-in"},data:{email:person.email,password:process.env.E2E_ADMIN_PASSWORD,organizationId:"",next:"/notifications"}});
     expect(login.status()).toBe(200);
+    await exchangesDone(ctx);
     const switched=await ctx.request.post(base+"/api/account/context",{headers,data:{organizationId:id}});
     expect(switched.status()).toBe(200);
     const page=await ctx.newPage();
@@ -253,6 +255,7 @@ test("Notifications 2.0: DTSC internal assigned records and exact authorized dee
     await expect(page.getByRole("dialog",{name:requested.title,exact:true})).toBeVisible();
     await page.goto(base+"/activities?task="+unrelated.id);
     await expect(page.getByRole("dialog",{name:unrelated.title,exact:true})).toHaveCount(0);
+    await exchangesDone(ctx);
     expect((await ctx.request.post(base+"/api/account/context",{headers,data:{organizationId:null}})).status()).toBe(200);
     await page.goto(base+"/notifications?view=actions");
     await expect(page.locator("[data-internal-action-kind]")).toHaveCount(0);
@@ -372,7 +375,7 @@ async function verifyNotificationZoom(owner,location,testInfo){
     const extension=join(work,"extension");await mkdir(extension);
     await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable notification zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
     await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
-    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    context=prepareContext(await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]}));
     await context.addCookies(await owner.cookies(base));
     const page=context.pages()[0]||await context.newPage();await page.goto(location);
     await expect(page.locator("[data-notification-feed]")).toBeVisible();

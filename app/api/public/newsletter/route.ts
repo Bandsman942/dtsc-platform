@@ -85,5 +85,5 @@ export async function POST(req: Request) {
 
   await writeApiLog({ request: req, statusCode: 200, startedAt, metadata: { action: "newsletter_subscription", subscriberId: subscriber.id, zohoSent: zoho.sent } });
 
-  return NextResponse.json({ ok: true, zoho });
+  return NextResponse.json({ ok: true });
 }
