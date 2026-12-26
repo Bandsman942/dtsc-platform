@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.74.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
 
 - Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
 - Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
@@ -6,6 +6,17 @@
 - Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
 - Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
 - La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
+
+## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
+
+- Six espaces remplacent les 22 rubriques en six groupes : À traiter, Clients, Messages et support, Site public, Équipe DTSC, Plateforme. Le menu reste visible sur ordinateur et devient la barre du bas sur téléphone.
+- Une recherche commune (loupe, ou Ctrl K) trouve une entreprise, un compte, un ticket, un message, une publication ou une rubrique. Chacun ne voit que ce qu’il peut ouvrir.
+- Sur téléphone, la première ligne des listes se lit sans défiler. Recherche, « Filtres » et « … » tiennent sur une ligne.
+- Une entreprise et un abonnement ont leur fiche. Le retour du téléphone la ferme.
+- À traiter : paies, prestations, tickets, paiements et incidents dans une seule liste. Une file à zéro disparaît.
+- Les espaces de poste portent un nom de métier : « RH et finances », « Achats et logistique », « Juridique »… Le poste reste indiqué, et les droits ne changent pas.
+- Les anciennes adresses mènent au bon endroit, liens des notifications compris.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426), [recette](QA_REGRESSION_CHECKLIST.md#1426--console--six-espaces-recherche-et-listes).
 
 ## 2026-12-26 — v1.73.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 import { summarizeRegister, sumRegisters, taskExecution } from "../lib/console/register-totals.ts";
 import { newsletterAttemptKey } from "../lib/mail/newsletter-guard.ts";
@@ -24,7 +25,7 @@ assert.match(formatUserDateTime("2026-12-23T23:30:00.000Z", { locale: "fr", time
 
 const panel = read("components/admin/operations-admin-panel.tsx");
 assert.doesNotMatch(panel, /aperçu|dataset\.records|reduce\(/, "register header never totals loaded rows in the browser");
-const page = read("app/admin/console-page.tsx");
+const page = readConsolePages();
 assert.equal(page.match(/<OperationsAdminPanel totals=\{data\.registerTotals\}/g)?.length, 7);
 const route = read("app/api/admin/newsletter-broadcast/route.ts");
 assert.ok(route.includes("isSameOriginRequest(req)"));

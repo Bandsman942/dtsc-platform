@@ -24,16 +24,17 @@ requireToken("app/api/admin/billing-plans/[id]/route.ts", "PLAN_AUDIENCE_IMMUTAB
 
 // Contrat d'expérience module : Administration DTSC doit utiliser le même header moderne
 // que les autres workspaces et garder des libellés compréhensibles par l'utilisateur.
-requireToken("components/admin/admin-floating-nav.tsx", "ModuleHeader", "Administration DTSC doit utiliser le header de module canonique");
-requireToken("components/admin/admin-floating-nav.tsx", "data-admin-modern-module-header", "le nouveau header Administration DTSC doit remplacer visuellement l'ancien");
-requireToken("components/admin/admin-floating-nav.tsx", "title={activeLabel}", "le titre du workspace doit refléter la section active");
-requireToken("components/admin/admin-floating-nav.tsx", 'translate(locale, "console.title")', "la marque Console doit rester visible dans la navigation");
+requireToken("components/admin/console-section-header.tsx", "ModuleHeader", "Administration DTSC doit utiliser le header de module canonique");
+requireToken("components/admin/console-section-header.tsx", "data-admin-modern-module-header", "le nouveau header Administration DTSC doit remplacer visuellement l'ancien");
+requireToken("components/admin/console-section-header.tsx", "title={activeLabel}", "le titre du workspace doit refléter la section active");
+requireToken("components/admin/console-section-header.tsx", 'translate(locale, "console.title")', "la marque Console doit rester visible dans la navigation");
 requireToken("components/admin/console-workspace-shell.tsx", "ModuleWorkspace", "le shell Console doit utiliser le workspace canonique");
-requireToken("components/admin/admin-floating-nav.tsx", 'translate(locale, "console.workspace.allSections")', "les sections doivent avoir un libellé utilisateur traduit");
-requireToken("components/admin/admin-floating-nav.tsx", "compactDesktop", "le menu détaillé doit rester repliable sur desktop");
-requireToken("components/admin/admin-floating-nav.tsx", "ContextualUserGuide", "le guide utilisateur doit rester accessible depuis le nouveau header");
-requireToken("lib/console/console-routes.ts", "Réglages de la plateforme", "les groupes Administration DTSC doivent utiliser un libellé métier plutôt qu'un intitulé technique");
-requireToken("lib/console/console-routes.ts", "Gérer les comptes, les droits d’accès", "la gestion des accès doit être décrite avec des termes utilisateur");
+requireToken("components/admin/console-spaces-nav.tsx", 'translate(locale, "console.workspace.spaces")', "le menu des espaces doit avoir un libellé utilisateur traduit");
+requireToken("components/layout/app-shell.tsx", "<ConsoleSpacesMenu navigation={consoleNavigation} />", "le menu des espaces doit rester visible sur desktop");
+requireToken("components/layout/app-shell.tsx", "<ConsoleSpacesBar navigation={consoleNavigation} />", "le menu des espaces doit être la barre du bas sur téléphone");
+requireToken("components/admin/console-section-header.tsx", "ContextualUserGuide", "le guide utilisateur doit rester accessible depuis le nouveau header");
+requireToken("lib/console/console-routes.ts", "Messages et support", "les espaces Administration DTSC doivent utiliser un libellé métier plutôt qu'un intitulé technique");
+requireToken("lib/console/console-routes.ts", "Comptes, droits d’accès, sécurité", "la gestion des accès doit être décrite avec des termes utilisateur");
 const consoleRoutes = fs.readFileSync("lib/console/console-routes.ts", "utf8");
 if (consoleRoutes.includes("feature flags") || consoleRoutes.includes("pilotage technique")) {
   console.error("✗ Administration DTSC: les descriptions de navigation ne doivent pas exposer de jargon d’implémentation");

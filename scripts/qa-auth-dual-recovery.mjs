@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 
 const read = p => readFileSync(new URL("../" + p, import.meta.url), "utf8");
@@ -16,7 +17,7 @@ const auth = read("lib/auth.ts");
 const signIn = read("app/api/auth/sign-in/route.ts");
 const confirmation = read("app/api/account/security/totp/confirm/route.ts");
 const consoleUI = read("components/admin/console-mfa-recovery-panel.tsx");
-const consolePage = read("app/admin/console-page.tsx");
+const consolePage = readConsolePages();
 
 assert.ok(model.includes("model AuthMfaRecoveryRequest"));
 assert.ok(migration.includes('CREATE TABLE "AuthMfaRecoveryRequest"'));

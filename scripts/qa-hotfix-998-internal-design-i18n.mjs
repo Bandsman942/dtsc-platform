@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -31,7 +32,7 @@ assert.equal(Object.keys(fieldCopyEn).length, sourceCopy.size - datasetCopy.size
 const internalData = read("lib/console/console-internal-modules.ts");
 const systemSource = internalData.slice(internalData.indexOf("  const legalMetrics = ["), internalData.indexOf("  const isInCeoPeriod ="))
   + internalData.slice(internalData.indexOf("  const ceoExecutiveGroups = ["), internalData.indexOf("\n  return {\n    ceoDatasets"));
-const consoleSource = read("app/admin/console-page.tsx");
+const consoleSource = readConsolePages();
 const systemLiteralCopy = new Set([
   ...[...systemSource.matchAll(/(?:\btitle|\blabel|\bdescription|\bdetail):\s*"([^"\n]+)"/g)].map((match) => match[1]),
   ...[...consoleSource.matchAll(/copy\("([^"\n]+)"\)/g)].map((match) => match[1]),
