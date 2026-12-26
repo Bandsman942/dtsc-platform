@@ -21,6 +21,35 @@ Le contrat gère type, dates, période d’essai, poste, département, site, ré
 
 La création produit une version soumise à validation. Les renouvellements ou changements ne doivent pas écraser silencieusement l’historique.
 
+## Fin de contrat, départ et retour (#1416)
+
+- Un contrat actif se termine par `POST /employment-contracts/{id}`, avec le droit `manage`, un dernier jour et un motif. L’ancienne version est gardée dans les révisions.
+- Dernier jour atteint : le contrat passe à « Terminé ». Dernier jour à venir : le contrat reste actif et garde sa date ; une personne confirme la fin le moment venu. Rien ne change de statut tout seul.
+- « Cette personne quitte l’entreprise » enregistre le départ dans la même écriture. Sans contrat, le départ s’enregistre depuis le dossier. Une demande de contrat en attente doit d’abord être refusée ou archivée.
+- Un départ ne retire pas l’accès au logiciel : l’écran rappelle de le faire dans Administration entreprise.
+- Une personne réintégrée redevient active ; son départ reste dans l’historique et un nouveau contrat doit être approuvé.
+- Un dossier s’archive après le départ.
+- « Arrivent à terme » : contrats actifs dont le dernier jour est passé ou tombe dans les 30 jours.
+- Approuver un contrat qui en remplace un autre termine l’ancien la veille du nouveau. L’ancien reste celui de la paie jusque-là.
+- Un contrat refusé revient en brouillon à son auteur, avec le motif. Seul son auteur le corrige ; le validateur choisi est gardé.
+- Une approbation écrit la relation de travail (employé, prestataire, stagiaire, temporaire), jamais le type du contrat.
+
+## Écran (#1416)
+
+Un titre, trois vues avec leur adresse : Collaborateurs, Contrats (`?tab=CONTRACTS`), Organisation (`?tab=ORG`). `?contract=` et `?employee=` ouvrent une fiche. La liste vient d’abord, les compteurs sont des filtres, une seule action principale par vue. Aucun salaire dans une liste ni dans un export : il se lit dans la fiche, par les personnes autorisées.
+
+## Recette (#1416)
+
+- [ ] Ajouter une personne, puis « Nouveau contrat » depuis sa ligne. Le validateur reçoit une notification qui ouvre le contrat.
+- [ ] Le refuser avec un motif : l’auteur est averti, lit le motif en haut du brouillon, corrige et renvoie au même validateur.
+- [ ] L’approuver. Le terminer avec une date à venir : il reste actif et apparaît dans « Arrivent à terme » à 30 jours.
+- [ ] Le terminer aujourd’hui avec « Cette personne quitte l’entreprise » : la personne passe dans « Partis ».
+- [ ] Préparer la paie du mois du départ : la personne est proposée. Le mois suivant, elle ne l’est plus.
+- [ ] Approuver un contrat qui commence le mois prochain : la paie de ce mois utilise encore l’ancien.
+- [ ] Réintégrer la personne, puis préparer son nouveau contrat.
+- [ ] Avec un compte en lecture seule : aucun salaire, aucune action.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
 ## Confidentialité
 
 - Les informations de rémunération sont limitées aux permissions RH sensibles.

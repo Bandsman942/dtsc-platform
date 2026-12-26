@@ -1,3 +1,4 @@
+import { HR_SCREENS } from "./lib/hr-screens.mjs";
 import fs from "node:fs";
 
 const failures = [];
@@ -54,8 +55,7 @@ has(paymentUi, "businessContext?.businessDate", "Active payment UI must use the 
 has(paymentUi, "businessContext?.functionalCurrencyCode", "Active payment UI must use the organization functional currency.");
 
 for (const path of [
-  "components/enterprise/professional/enterprise-human-resources-workspace.tsx",
-  "components/enterprise/professional/enterprise-employees-identity-workspace.tsx",
+  ...HR_SCREENS,
   "components/enterprise/professional/enterprise-payroll-operations-workspace.tsx",
 ]) {
   lacks(read(path), 'lookups.currencies.length ? lookups.currencies : ["USD"]', `${path} must not fabricate an HR/payroll currency option.`);

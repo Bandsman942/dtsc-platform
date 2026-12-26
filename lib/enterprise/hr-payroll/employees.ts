@@ -1,7 +1,10 @@
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import type { Prisma } from "@prisma/client";
+import { enterpriseBusinessToday } from "@/lib/enterprise/business-context";
+import { lastDayIsReached } from "@/lib/enterprise/hr-payroll/employment-life";
 import { hrReference, publishHrEvent } from "@/lib/enterprise/hr-payroll/helpers";
-import type { employeeCreateSchema, employeeUpdateSchema } from "@/lib/enterprise/hr-payroll/schemas";
+import type { employeeCreateSchema, employeeDepartureSchema, employeeUpdateSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { prisma } from "@/lib/prisma";
 
 type EmployeeCreateInput = z.infer<typeof employeeCreateSchema>;
@@ -191,6 +194,55 @@ export async function updateEnterpriseEmployee(
       metadataJson: { previousRevision: input.revision },
     });
     return tx.enterpriseEmployee.findFirstOrThrow({ where: { id: employeeId, organizationId } });
+  });
+}
+
+/** A person leaves: out of the lists of people who work here, with every record kept. Called once the contract has ended. */
+export async function recordEmployeeDeparture(tx: Prisma.TransactionClient, input: { organizationId: string; employeeId: string; actorUserId: string; date: Date; reason: string; revision?: number }) {
+  const { organizationId, employeeId, actorUserId } = input;
+  const employee = await tx.enterpriseEmployee.findFirst({ where: { id: employeeId, organizationId, archivedAt: null }, select: { hireDate: true, employmentStatus: true, revision: true } });
+  if (!employee) throw new EnterpriseDomainError("EMPLOYEE_NOT_FOUND", 404);
+  if (employee.employmentStatus === "TERMINATED") throw new EnterpriseDomainError("EMPLOYEE_ALREADY_DEPARTED", 409);
+  if (input.revision !== undefined && employee.revision !== input.revision) throw new EnterpriseDomainConflictError();
+  if (input.date < employee.hireDate) throw new EnterpriseDomainError("EMPLOYEE_DEPARTURE_BEFORE_HIRE", 409);
+  const open = await tx.enterpriseEmploymentContract.findFirst({ where: { organizationId, employeeId, archivedAt: null, status: { in: ["ACTIVE", "PENDING_APPROVAL"] } }, select: { status: true } });
+  if (open) throw new EnterpriseDomainError(open.status === "ACTIVE" ? "EMPLOYEE_DEPARTURE_CONTRACT_ACTIVE" : "EMPLOYEE_DEPARTURE_CONTRACT_PENDING", 409);
+  const updated = await tx.enterpriseEmployee.updateMany({
+    where: { id: employeeId, organizationId, archivedAt: null, revision: employee.revision },
+    data: { employmentStatus: "TERMINATED", terminationDate: input.date, updatedByUserId: actorUserId, revision: { increment: 1 } },
+  });
+  if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+  await publishHrEvent(tx, {
+    organizationId, entityType: "EnterpriseEmployee", entityId: employeeId, eventType: "EMPLOYEE_DEPARTED", summary: "Départ d’un collaborateur enregistré",
+    actorUserId, fromStatus: employee.employmentStatus, toStatus: "TERMINATED", metadataJson: { terminationDate: input.date.toISOString(), reason: input.reason },
+  });
+}
+
+/** For someone who has no contract here: the departure of the others comes with the end of their contract. */
+export async function departEnterpriseEmployee(organizationId: string, employeeId: string, actorUserId: string, input: z.infer<typeof employeeDepartureSchema>) {
+  return prisma.$transaction(async (tx) => {
+    if (!lastDayIsReached(input.date, await enterpriseBusinessToday(tx, organizationId))) throw new EnterpriseDomainError("EMPLOYEE_DEPARTURE_DATE_AHEAD", 409);
+    await recordEmployeeDeparture(tx, { organizationId, employeeId, actorUserId, date: input.date, reason: input.reason, revision: input.revision });
+    return { id: employeeId, departed: true };
+  });
+}
+
+/** Someone comes back. The former departure stays in the history; a new contract has to be approved. */
+export async function reinstateEnterpriseEmployee(organizationId: string, employeeId: string, actorUserId: string, revision: number) {
+  return prisma.$transaction(async (tx) => {
+    const employee = await tx.enterpriseEmployee.findFirst({ where: { id: employeeId, organizationId, archivedAt: null }, select: { employmentStatus: true, terminationDate: true, revision: true } });
+    if (!employee) throw new EnterpriseDomainError("EMPLOYEE_NOT_FOUND", 404);
+    if (employee.employmentStatus !== "TERMINATED") throw new EnterpriseDomainError("EMPLOYEE_NOT_DEPARTED", 409);
+    const updated = await tx.enterpriseEmployee.updateMany({
+      where: { id: employeeId, organizationId, archivedAt: null, employmentStatus: "TERMINATED", revision },
+      data: { employmentStatus: "ACTIVE", terminationDate: null, updatedByUserId: actorUserId, revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await publishHrEvent(tx, {
+      organizationId, entityType: "EnterpriseEmployee", entityId: employeeId, eventType: "EMPLOYEE_REINSTATED", summary: "Collaborateur réintégré",
+      actorUserId, fromStatus: "TERMINATED", toStatus: "ACTIVE", metadataJson: { formerTerminationDate: employee.terminationDate?.toISOString() || null },
+    });
+    return { id: employeeId, reinstated: true };
   });
 }
 

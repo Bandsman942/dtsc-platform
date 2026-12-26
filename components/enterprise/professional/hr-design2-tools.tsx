@@ -37,11 +37,13 @@ const endpoint: Record<HrKind, string> = {
   "payroll-runs": "payroll-runs", "payroll-periods": "payroll-periods",
 };
 /** Export metadata only, never individual salary terms, payslips, leave reasons or notes. */
-export function HrDesign2Tools({ kind, organizationId, organizationName, title, locale, filters, status: current, statuses, onStatusChange, dateFrom, dateTo, onDateChange }: {
+export function HrDesign2Tools({ kind, organizationId, organizationName, title, locale, filters, status: current, statuses, onStatusChange, dateFrom, dateTo, onDateChange, folded }: {
   kind: HrKind; organizationId: string; organizationName: string; title: string; locale: "fr" | "en";
   filters: URLSearchParams; status: string; statuses: ErpDesign2StatusOption[];
   onStatusChange: (value: string) => void; dateFrom: string; dateTo: string;
   onDateChange: (from: string, to: string) => void;
+  /** The list first: see `ErpDesign2RegisterTools`. */
+  folded?: Parameters<typeof ErpDesign2RegisterTools>[0]["folded"];
 }) {
   const exportColumns: FinanceExportColumn[] = columns[kind].map((column) => {
     if (kind === "contracts" && column.key === "contractType") return {
@@ -86,7 +88,7 @@ export function HrDesign2Tools({ kind, organizationId, organizationName, title, 
   const appendFilter = (key: Parameters<typeof professionalErpT>[1], value: string | null) => {
     if (value) reportFilters.push({ label: professionalErpT(locale, key), value });
   };
-  const statusValue = filters.get("status");
+  const statusValue = filters.get("status") || filters.get("scope");
   if (statusValue) {
     appendFilter("hr.filter.status", statuses.find((option) => option.id === statusValue)?.label || professionalErpT(locale, "common.valueToReview"));
   }
@@ -101,6 +103,6 @@ export function HrDesign2Tools({ kind, organizationId, organizationName, title, 
     endpoint={`/api/enterprise/${organizationId}/${endpoint[kind]}`}
     filters={Object.fromEntries(filters.entries())} reportFilters={reportFilters} columns={exportColumns}
     status={current} statuses={statuses} onStatusChange={onStatusChange}
-    dateFrom={dateFrom} dateTo={dateTo} onDateChange={onDateChange}
+    dateFrom={dateFrom} dateTo={dateTo} onDateChange={onDateChange} folded={folded}
   />;
 }

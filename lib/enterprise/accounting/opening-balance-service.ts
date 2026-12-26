@@ -81,14 +81,13 @@ export async function createOpeningBalanceImport(
         preparedByUserId: actorUserId,
         lines: {
           create: prepared.map((line) => ({
-            organizationId,
             ledgerAccountId: line.ledgerAccountId,
             businessPartyId: line.businessPartyId || null,
             debit: line.debit,
             credit: line.credit,
             currencyCode: line.currencyCode,
             reference: line.reference || null,
-          })),
+          } satisfies Prisma.EnterpriseOpeningBalanceLineUncheckedCreateWithoutOpeningBalanceImportInput)),
         },
       },
       include: { lines: true },

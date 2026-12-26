@@ -193,7 +193,6 @@ export async function createProductionOrder(organizationId: string, actorUserId:
       const requiredQuantity = baseQuantity.mul(new Prisma.Decimal(1).add(line.scrapRate.div(100)));
       requireInventoryQuantity(requiredQuantity, inventoryItem.catalogItem.unitOfMeasure.decimalScale, { positive: true });
       requirementDrafts.push({
-        organizationId,
         bomLineId: line.id,
         catalogItemId: line.catalogItemId,
         inventoryItemId: inventoryItem.id,
@@ -202,7 +201,7 @@ export async function createProductionOrder(organizationId: string, actorUserId:
         consumedQuantity: manufacturingDecimal(0),
         shortageQuantity: manufacturingDecimal(0),
         status: "PLANNED",
-      });
+      } satisfies Prisma.EnterpriseProductionMaterialRequirementUncheckedCreateWithoutProductionOrderInput);
     }
 
     const order = await tx.enterpriseProductionOrder.create({
