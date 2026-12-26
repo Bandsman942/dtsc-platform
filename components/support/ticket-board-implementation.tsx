@@ -151,6 +151,7 @@ export function TicketBoard({
       </select>
     </label>
   );
+  const filtered = Object.entries(filters).some(([key, value]) => value && !["page", "pageSize", "ticketId", "messageId", "eventPage"].includes(key));
   return (
     <div className="min-w-0 scroll-mt-24 space-y-4 text-dtsc-ink [overflow-wrap:anywhere]">
       <form
@@ -174,14 +175,10 @@ export function TicketBoard({
             />
           </label>
           <Button className={mainAction}>{en ? "Search" : "Rechercher"}</Button>
-          <Link
-            href={path + "#tickets"}
-            className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue hover:underline"
-          >
-            {en ? "Reset" : "Réinitialiser"}
-          </Link>
         </div>
+        <div className="flex min-w-0 flex-wrap items-start gap-x-3">
         <details
+          className="min-w-0 flex-1 basis-56"
           open={Boolean(
             filters.category ||
               filters.status ||
@@ -229,13 +226,15 @@ export function TicketBoard({
             <Button className={mainAction}>{en ? "Apply filters" : "Appliquer les filtres"}</Button>
           </div>
         </details>
-        {staff && (
-          <p className="text-slate-600 dark:text-slate-300">
-            {en ? "Satisfaction" : "Satisfaction"} · {summary.rating ?? "—"}/5 ({summary.rated}) ·{" "}
-            {en ? "Resolution average, latest completed tickets" : "Délai moyen sur les derniers tickets terminés"}{" "}
-            ({summary.sample}) · {summary.averageResolutionHours ?? "—"} h
-          </p>
+        {filtered && (
+          <Link
+            href={path + "#tickets"}
+            className="inline-flex min-h-11 items-center px-2 text-sm text-dtsc-blue hover:underline"
+          >
+            {en ? "Reset" : "Réinitialiser"}
+          </Link>
         )}
+        </div>
       </form>
       {filters.ticketId && !detail && (
         <p role="alert">{en ? "Ticket unavailable." : "Ce ticket est indisponible."}</p>
@@ -298,6 +297,13 @@ export function TicketBoard({
               path={path}
             />
           )}
+          {staff && (
+          <p className="mt-3 text-meta text-dtsc-muted">
+            {en ? "Satisfaction" : "Satisfaction"} · {summary.rating ?? "—"}/5 ({summary.rated}) ·{" "}
+            {en ? "Resolution average, latest completed tickets" : "Délai moyen sur les derniers tickets terminés"}{" "}
+            ({summary.sample}) · {summary.averageResolutionHours ?? "—"} h
+          </p>
+        )}
         </div>
         {detail && (
           <article

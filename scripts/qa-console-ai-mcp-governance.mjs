@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import assert from "node:assert/strict";
 
 const read = (path) => fs.readFileSync(path, "utf8");
@@ -10,7 +11,7 @@ const ui = read("components/admin/console-ai-mcp-panel.tsx");
 const api = read("app/api/admin/ai/mcp/control/route.ts");
 const guard = read("lib/ai/mcp/control.ts");
 const transport = read("lib/ai/mcp/transport.ts");
-const consolePage = read("app/admin/console-page.tsx");
+const consolePage = readConsolePages();
 
 assert(schema.includes("model AiMcpControlState") && migration.includes('CREATE TABLE "AiMcpControlState"'), "Global MCP suspension must use additive, persisted state");
 assert(catalog.includes('MCP_MANAGE: "CONSOLE_AI_MCP_MANAGE"') && catalog.includes('CONSOLE_AI_MCP_MANAGE: "ai-control-center"'), "Server control must have distinct Console capability");
@@ -27,5 +28,5 @@ assert(guard.includes("prisma.aiMcpControlState.findUnique") && guard.includes("
 assert(transport.includes("await assertMcpServerNotSuspended(input.server.code)") && transport.indexOf("await assertMcpServerNotSuspended") < transport.indexOf("await validateMcpEndpointResolution"), "No suspended MCP server may reach any remote transport, including discovery");
 assert(ui.includes("confirmed") && ui.includes('consoleFetch("/api/admin/ai/mcp/control"') && ui.includes("canManage"), "UI must require confirmation and respect capability");
 assert(ui.includes('t("Non mesurée", "Not measured")') && ui.includes("server.discovery"), "Connection configuration must not be presented as live operational readiness");
-assert(consolePage.includes("ConsoleAiMcpPanel") && consolePage.includes("getConsoleAccessDecision({ user, capability: CONSOLE_CAPABILITIES.MCP_MANAGE"), "Console must authorize MCP management independently of AI read");
+assert(consolePage.includes("ConsoleAiMcpPanel") && consolePage.includes("canManage={await can(CONSOLE_CAPABILITIES.MCP_MANAGE)}") && consolePage.includes("const can = async (capability: ConsoleCapability) => (await getConsoleAccessDecision({ user, capability, adminRoleAccess })).allowed"), "Console must authorize MCP management independently of AI read");
 console.log("PASS AI-CONSOLE-03: certified registry, fine-grained RBAC, versioned emergency suspension, fail-closed MCP transport and no user secrets");
