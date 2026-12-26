@@ -93,7 +93,7 @@ compare(...dictionaries);
 assert.deepEqual(Object.keys(dictionaries[0].actions).sort(), [...actions].sort());
 const fields = [...read("lib/console/approvals/rule.ts").split("export type ApprovalField =")[1].split(";")[0].matchAll(/"(\w+)"/g)].map(([, field]) => field);
 assert.deepEqual(Object.keys(dictionaries[0].fields).sort(), fields.sort());
-for (const screen of ["admin-access-panel", "admin-billing-subscriptions", "client-organizations-panel", "create-user-form", "critical-change-select", "dtsc-individual-permissions-panel", "operations-admin-panel"]) {
+for (const screen of ["admin-access-panel", "client-subscription-actions", "client-organization-actions", "create-user-form", "critical-change-select", "dtsc-individual-permissions-panel", "operations-admin-panel"]) {
   assert.match(read(`components/admin/${screen}.tsx`), /awaitsApproval\(response\)/, `${screen}: a change that waits is not announced as saved`);
 }
 

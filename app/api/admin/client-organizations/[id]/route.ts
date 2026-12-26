@@ -179,7 +179,7 @@ export async function PATCH(req: Request, { params }: Params) {
       entity: "OrganizationSubscription",
       entityId: subscription.id,
       request: req,
-      metadata: { organizationId: id, planId, status: subscription.status, modulesAligned: moduleReconciliation.enabledModuleCodes.length },
+      metadata: { organizationId: id, planId, status: subscription.status, reason: data.reason, modulesAligned: moduleReconciliation.enabledModuleCodes.length },
     });
   } else if (data.action === "soft_delete") {
     const held = await holdForSecondApproval(req, session, {
@@ -187,7 +187,7 @@ export async function PATCH(req: Request, { params }: Params) {
       changes: [{ field: "clientStatus", before: organization.status, after: "ARCHIVED" }],
     });
     if (held) return held;
-    await prisma.$transaction((tx) => archiveClient(organization, data.reason || null, session.userId, tx));
+    await prisma.$transaction((tx) => archiveClient(organization, session.userId, tx));
     await writeAuditLog({ userId: session.userId, action: "CLIENT_ORGANIZATION_SOFT_DELETED", entity: "Organization", entityId: id, request: req, metadata: { reason: data.reason || null } });
   } else {
     // Bringing a company back is direct. Taking it away waits for a second person.
@@ -232,11 +232,18 @@ export async function PATCH(req: Request, { params }: Params) {
           notes: data.notes ?? organization.notes,
 
         };
+    const changedFields = Object.entries(organizationUpdateData).filter(([field, value]) => value !== organization[field as keyof typeof organization]).map(([field]) => field);
     const sectorChanged = data.action !== "set_status" && Boolean(sector && sector.code !== organization.sectorCode);
 
+    // The record the person was looking at. Changed since by someone else, it is not overwritten.
+    const expected = data.action === "set_status"
+      ? { status: data.expectedStatus || organization.status }
+      : data.expectedUpdatedAt ? { updatedAt: new Date(data.expectedUpdatedAt) } : {};
+    const changedElsewhere = () => NextResponse.json({ error: "Record changed", reasonCode: "RECORD_CHANGED", message: "Fiche modifiée. Actualisez avant de réessayer." }, { status: 409 });
     if (sectorChanged && sector) {
-      await prisma.$transaction(async (tx) => {
-        await tx.organization.update({ where: { id }, data: organizationUpdateData });
+      const saved = await prisma.$transaction(async (tx) => {
+        const change = await tx.organization.updateMany({ where: { id, deletedAt: null, ...expected }, data: organizationUpdateData });
+        if (!change.count) return false;
         await persistBusinessSubtypeSelection({
           organizationId: id,
           sectorCode: sector.code,
@@ -244,19 +251,21 @@ export async function PATCH(req: Request, { params }: Params) {
           actorUserId: session.userId,
           source: "DTSC_ADMIN",
         }, tx);
+        return true;
       });
+      if (!saved) return changedElsewhere();
     } else {
       const change = await prisma.organization.updateMany({
-        where: { id, deletedAt: null, ...(data.action === "set_status" ? { status: data.expectedStatus || organization.status } : {}) },
+        where: { id, deletedAt: null, ...expected },
         data: organizationUpdateData,
       });
-      if (!change.count) return NextResponse.json({ message: "Fiche modifiée. Actualisez avant de réessayer." }, { status: 409 });
+      if (!change.count) return changedElsewhere();
     }
 
     if (data.action === "set_status" && data.status && data.status !== organization.status) {
       await tellClientAdministrators(organization, data.status, data.reason);
     }
-    await writeAuditLog({ userId: session.userId, action: data.action === "set_status" ? "CLIENT_ORGANIZATION_STATUS_CHANGED" : "CLIENT_ORGANIZATION_UPDATED", entity: "Organization", entityId: id, reasonCode: capability.reasonCode, riskLevel: data.action === "set_status" ? "HIGH" : "MEDIUM", request: req, before: { status: organization.status, name: organization.name, sectorCode: organization.sectorCode }, after: { status: data.status || organization.status, name: data.name || organization.name, sectorCode: sectorChanged ? sector?.code || null : organization.sectorCode }, metadata: { status: data.status, reason: data.reason || null, subtypeReset: sectorChanged } });
+    await writeAuditLog({ userId: session.userId, action: data.action === "set_status" ? "CLIENT_ORGANIZATION_STATUS_CHANGED" : "CLIENT_ORGANIZATION_UPDATED", entity: "Organization", entityId: id, reasonCode: capability.reasonCode, riskLevel: data.action === "set_status" ? "HIGH" : "MEDIUM", request: req, before: { status: organization.status, name: organization.name, sectorCode: organization.sectorCode }, after: { status: data.status || organization.status, name: data.name || organization.name, sectorCode: sectorChanged ? sector?.code || null : organization.sectorCode }, metadata: { status: data.status, reason: data.reason || null, subtypeReset: sectorChanged, ...(data.action === "update" ? { fields: changedFields } : {}) } });
   }
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });

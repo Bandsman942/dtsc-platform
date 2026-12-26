@@ -4,7 +4,7 @@ import { notifyUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 type Db = Prisma.TransactionClient;
-type ClientRow = { id: string; name: string; status: string; notes: string | null };
+type ClientRow = { id: string; name: string; status: string };
 
 export function parseOptionalDate(value: string | undefined | null) {
   if (!value) return null;
@@ -27,9 +27,9 @@ export async function tellClientAdministrators(organization: ClientRow, status: 
   }).catch(() => null);
 }
 
-/** The company leaves the lists and its running contracts stop. Nothing is erased. */
-export async function archiveClient(organization: ClientRow, reason: string | null, actorUserId: string, db: Db) {
-  await db.organization.update({ where: { id: organization.id }, data: { status: "ARCHIVED", deletedAt: new Date(), notes: reason || organization.notes } });
+/** The company leaves the lists and its running contracts stop. Nothing is erased: the reason goes to the audit log, the internal note stays. */
+export async function archiveClient(organization: ClientRow, actorUserId: string, db: Db) {
+  await db.organization.update({ where: { id: organization.id }, data: { status: "ARCHIVED", deletedAt: new Date() } });
   await db.organizationSubscription.updateMany({
     where: { organizationId: organization.id, status: { in: ["ACTIVE", "PENDING_PAYMENT", "PAST_DUE", "TRIAL", "SUSPENDED"] } },
     data: { status: "CANCELED", expiresAt: new Date(), updatedByDtscUserId: actorUserId },

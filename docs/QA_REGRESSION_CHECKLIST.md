@@ -1117,6 +1117,19 @@ Documenter dans le ticket ou la PR:
 - [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
 - [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.
 
+## #1438 · Console · Page d’une entreprise et paiements par devise
+
+- [ ] `pnpm qa:console-client-page` et `tests/e2e/issue-1438-console-client-page.spec.mjs`.
+- [ ] Clients, ouvrir une entreprise : jusqu’à quand elle est abonnée, son dernier paiement et sa facture, ses tickets, qui l’administre. Sans changer de rubrique.
+- [ ] Copier le lien, l’envoyer à un collègue : il voit seulement les blocs de ses rubriques.
+- [ ] Une personne du support, avec la lecture des entreprises, ne voit ni abonnement ni paiement.
+- [ ] L’activité ne montre aucun acte de l’entreprise dans son espace.
+- [ ] Paiements : chercher une entreprise, comparer les totaux par devise avec la somme de l’export.
+- [ ] Un ticket, un paiement, un abonnement et la recherche ouvrent la même page. « Toutes les entreprises » ramène à la liste filtrée.
+- [ ] Modifier la note interne. Dans un second onglet ouvert avant, modifier la ville : le changement est refusé et la page demande d’actualiser.
+- [ ] Archiver garde l’entreprise dans la liste. Supprimer la retire, arrête son abonnement et garde sa note.
+- [ ] Créer une entreprise avec son nom seul.
+
 ## #1434 · Console · Second accord et file de décisions
 
 - [ ] `pnpm qa:console-approvals` et `tests/e2e/issue-1434-console-approvals.spec.mjs`.

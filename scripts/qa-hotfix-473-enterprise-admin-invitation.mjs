@@ -17,7 +17,8 @@ function check(label, condition, hint) {
   console.error(`FAIL ${label}`);
 }
 
-const panel = read("components/admin/client-organizations-panel.tsx");
+// The list creates a company, its shared actions change it (#1438).
+const panel = read("components/admin/client-organizations-panel.tsx") + read("components/admin/client-organization-actions.tsx");
 const createRoute = read("app/api/admin/client-organizations/route.ts");
 const updateRoute = read("app/api/admin/client-organizations/[id]/route.ts");
 const createInvitationValidator = read("lib/console/client-organization-create-invitation.ts");
@@ -92,7 +93,7 @@ check(
 );
 check(
   "la modification générale ne déclenche plus grant_admin implicitement",
-  panel.includes("delete payload.userId;") && !panel.includes('await updateOrganization(editingOrganization.id, { action: "grant_admin"'),
+  panel.includes("delete payload.userId;") && !/async function submitOrganizationEdit[\s\S]*?grant_admin[\s\S]*?async function changeStatus/.test(panel) && panel.split('action: "grant_admin"').length === 2,
   "La mise à jour de l'entreprise et l'invitation administrateur doivent rester deux intentions distinctes.",
 );
 

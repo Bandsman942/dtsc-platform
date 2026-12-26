@@ -11,13 +11,25 @@ export function consoleInterval(from?: string | null, until?: string | null) {
   return { gte, lte };
 }
 
-export function consolePaymentWhere(input: { paymentStatus?: PaymentStatus; search?: string | null; from?: string | null; until?: string | null }): Prisma.PaymentWhereInput {
+/** The payments of a company: paid in its name, or for one of its contracts. */
+export function companyPayments(organizationId: string): Prisma.PaymentWhereInput {
+  return { OR: [{ organizationId }, { organizationSubscription: { organizationId } }] };
+}
+
+export function consolePaymentWhere(input: { paymentStatus?: PaymentStatus; search?: string | null; from?: string | null; until?: string | null; organizationId?: string | null }): Prisma.PaymentWhereInput {
   const search = normalizeConsoleSearch(input.search);
   const range = consoleInterval(input.from, input.until);
+  const term = { contains: search, mode: "insensitive" as const };
   return {
     ...(input.paymentStatus === "PAID" ? { paidAt: range } : { createdAt: range }),
     ...(input.paymentStatus ? { status: input.paymentStatus } : {}),
-    ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { providerReference: { contains: search, mode: "insensitive" } }, { user: { OR: [{ email: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } }] } : {}),
+    AND: [
+      ...(input.organizationId ? [companyPayments(input.organizationId)] : []),
+      ...(search ? [{ OR: [
+        { reference: term }, { providerReference: term },
+        { user: { OR: [{ email: term }, { name: term }] } },
+        { organization: { name: term } }, { organizationSubscription: { organization: { name: term } } },
+      ] }] : []),
+    ],
   };
-
 }

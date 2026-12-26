@@ -21,6 +21,11 @@ export function enumValue<T extends Record<string, string>>(enumObject: T, value
 
 export const enumOptions = (values: string[], locale: "fr" | "en") => values.map((value) => ({ value, label: formatEnumLabelForLocale(value, locale) }));
 
+/** A list opened from the page of a company: the filter is named and can be removed, never hidden. */
+export function companyFilter(t: (key: string) => string, organizationId?: string, name?: string | null) {
+  return organizationId && name ? [{ name: "organizationId", label: t("console.filters.company"), value: organizationId, options: [{ value: organizationId, label: name }] }] : [];
+}
+
 /** Pages of a list counted here rather than in its dataset. */
 export function listPage(total: number, page?: string, pageSize?: string) {
   const asked = parseConsolePagination({ page, pageSize });

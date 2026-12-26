@@ -163,7 +163,7 @@ export async function POST(req: Request) {
     if (error instanceof Error && (error.message === "DUPLICATE_PAYMENT_REFERENCE" || error.message === "IDEMPOTENCY_PAYLOAD_CONFLICT")) return NextResponse.json({ error: error.message, message: error.message === "DUPLICATE_PAYMENT_REFERENCE" ? "Cette référence est déjà associée à une autre demande." : "Cet identifiant de demande a déjà été utilisé avec d'autres informations." }, { status: 409 });
     throw error;
   }
-  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
+  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, organizationId: manualPayment.organizationId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
   try {
     await notifyUser({ userId: manualPayment.validatorUserId, title: "Paiement d'abonnement à vérifier", body: "Une demande de paiement manuel attend votre décision dans l'espace Abonnement.", type: "SUBSCRIPTION_PAYMENT_APPROVAL", targetUrl: manualSubscriptionApprovalNotificationTarget(manualPayment.id), idempotencyKey: `manual-subscription:${manualPayment.id}:assigned:${manualPayment.validatorUserId}` });
   } catch {
