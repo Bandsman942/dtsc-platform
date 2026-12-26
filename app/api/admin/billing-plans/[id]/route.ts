@@ -1,6 +1,6 @@
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { isDtscInternalSession } from "@/lib/organizations";
@@ -42,6 +42,8 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 400, userId: access.session.userId, startedAt });
     return NextResponse.json({ error: "Invalid payload", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
   }
+  const identity = await requireRecentIdentity(req, access.session, "OFFER_CHANGE");
+  if (identity) return identity;
 
   const { id } = await params;
   const current = await prisma.billingPlan.findUnique({ where: { id }, include: { versions: { orderBy: { version: "desc" }, take: 1 } } });

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -16,7 +16,7 @@ const decisionSchema = z.object({
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("coo");
+  const { session, response } = await requireConsoleWrite(req, { block: "coo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }

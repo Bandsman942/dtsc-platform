@@ -1,13 +1,14 @@
 import { expect, test } from "./support/test.mjs";
+import { answerIdentityDialog, confirmIdentity } from "./support/identity.mjs";
 import { PrismaClient } from "@prisma/client";
 
-test("Console access model · personal decisions, account roles and company subscriptions", async ({ browser }) => {
+test("Console access model · reading and managing, account roles, company subscriptions and identity", async ({ browser }) => {
   const base = process.env.E2E_BASE_URL;
   const url = new URL(process.env.DATABASE_URL);
   if (process.env.CI !== "true" || base !== "http://127.0.0.1:3000" ||
       !["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/dtsc_browser_acceptance" ||
       !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test")) throw new Error("Requires the isolated browser fixture");
-  test.setTimeout(300000);
+  test.setTimeout(360000);
   const db = new PrismaClient();
   const prefix = "qa1420-" + Date.now();
   const org = "dtsc-internal";
@@ -15,6 +16,7 @@ test("Console access model · personal decisions, account roles and company subs
   const password = process.env.E2E_ADMIN_PASSWORD;
   const ids = { admin: prefix + "-admin", manager: prefix + "-manager", client: prefix + "-client" };
   const contexts = [];
+  const vendors = [];
   try {
     const { passwordHash } = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL } });
     await db.organization.upsert({ where: { id: org }, update: {}, create: { id: org, name: "DTSC", slug: org, organizationType: "DTSC_INTERNAL", status: "ACTIVE" } });
@@ -49,9 +51,15 @@ test("Console access model · personal decisions, account roles and company subs
     const newAccount = (role) => ({ name: "QA nouveau", email: `${prefix}-${role.toLowerCase()}@example.test`, password: prefix + "-Secret!", role, dailyMessageLimit: 30, dailyTokenLimit: 100000 });
     const subscriptionPath = "/api/admin/organization-subscriptions/" + subscription.id;
 
-    // Company subscriptions follow their own permission.
+    // Rights are given after an identity check; so are the changes of a company subscription.
+    const refused = await admin.call("POST", "/api/admin/individual-permissions", { userId: ids.manager, permissionCode: "admin.section.sco.read", effect: "ALLOW", reason: "Recette 1424" });
+    expect([refused.status, refused.body.reasonCode]).toEqual([428, "STEP_UP_REQUIRED"]);
+    expect(await db.dtscIndividualPermissionGrant.count({ where: { userId: ids.manager } })).toBe(0);
+    await confirmIdentity(admin.context);
     expect((await manager.call("PATCH", subscriptionPath, { action: "suspend", reason: "Recette 1420" })).status).toBe(403);
     await decide("console.capability.console_subscriptions_manage", "ALLOW");
+    expect((await manager.call("PATCH", subscriptionPath, { action: "suspend", reason: "Recette 1420" })).body.reasonCode).toBe("STEP_UP_REQUIRED");
+    await confirmIdentity(manager.context);
     expect((await manager.call("PATCH", subscriptionPath, { action: "suspend", reason: "Recette 1420" })).status).toBe(200);
     expect((await db.organizationSubscription.findUniqueOrThrow({ where: { id: subscription.id } })).status).toBe("SUSPENDED");
 
@@ -59,7 +67,6 @@ test("Console access model · personal decisions, account roles and company subs
     await decide("console.capability.console_users_read", "ALLOW");
     await decide("console.capability.console_users_manage", "ALLOW");
     expect((await manager.call("POST", "/api/admin/users", newAccount("ADMIN"))).body.reasonCode).toBe("ADMIN_ROLE_RESERVED");
-    expect((await manager.call("POST", "/api/auth/step-up", { password })).status).toBe(200);
     expect((await manager.call("PATCH", `/api/admin/users/${ids.client}/role`, { role: "ADMIN" })).body.reasonCode).toBe("ADMIN_ROLE_RESERVED");
     expect((await manager.call("PATCH", `/api/admin/users/${ids.manager}/role`, { role: "ADMIN" })).body.reasonCode).toBe("SELF_ROLE_CHANGE_PROTECTED");
     expect((await manager.call("PATCH", `/api/admin/users/${ids.admin}/status`, { status: "SUSPENDED" })).status).toBe(403);
@@ -71,6 +78,7 @@ test("Console access model · personal decisions, account roles and company subs
     await expect(page.locator("table option[value='ADMIN']")).toHaveCount(0);
 
     // An administrator confirms their identity before creating another one.
+    await admin.context.clearCookies({ name: "dtsc_stepup" });
     expect((await admin.call("POST", "/api/admin/users", newAccount("ADMIN"))).body.reasonCode).toBe("STEP_UP_REQUIRED");
     const form = await admin.context.newPage();
     form.setDefaultTimeout(20000);
@@ -107,8 +115,51 @@ test("Console access model · personal decisions, account roles and company subs
     await decide("admin.section.hrCfo.read", "ALLOW");
     await hr.goto(base + "/admin/hr-cfo", { waitUntil: "domcontentloaded" });
     expect(new URL(hr.url()).pathname).toBe("/admin/hr-cfo");
+
+    // #1424: reading an area shows its records without any writing control, and its API refuses to write.
+    const vendor = await db.scoVendor.create({ data: { name: prefix + " fournisseur", category: "QA" } });
+    vendors.push(vendor.id);
+    await decide("admin.section.sco.read", "ALLOW");
+    const openVendors = async () => {
+      await hr.goto(base + "/admin/sco?panel=operations", { waitUntil: "domcontentloaded" });
+      await hr.locator('[data-register-count="vendors"]').click();
+      await expect(hr.getByText(vendor.name).first()).toBeVisible();
+    };
+    const register = hr.locator('[data-dtsc-fullscreen-level="2"]');
+    const row = hr.getByRole("button", { name: "Actions pour " + vendor.name });
+    await openVendors();
+    await expect(register.getByRole("button", { name: "Nouveau", exact: true })).toHaveCount(0);
+    await row.click();
+    await expect(hr.getByRole("menuitem", { name: "Supprimer" })).toHaveCount(0);
+    const readOnly = await manager.call("PATCH", "/api/admin/sco/vendors/" + vendor.id, { status: "INACTIVE" });
+    expect([readOnly.status, readOnly.body.reasonCode]).toEqual([403, "SECTION_READ_ONLY"]);
+    // The holder of the position keeps every gesture in the area opened by a simple permission.
+    expect((await manager.call("POST", "/api/admin/hr-cfo/departments", { name: prefix + " service" })).status).toBe(201);
+
+    // Managing opens the controls. A deletion asks for the identity, then leaves by itself.
+    await decide("admin.section.sco.manage", "ALLOW");
+    await manager.context.clearCookies({ name: "dtsc_stepup" });
+    await hr.setViewportSize({ width: 390, height: 844 });
+    await openVendors();
+    await expect(register.getByRole("button", { name: "Nouveau", exact: true })).toBeVisible();
+    const remove = async () => {
+      await row.click();
+      await hr.getByRole("menuitem", { name: "Supprimer" }).click();
+      await hr.getByRole("dialog").last().getByRole("button", { name: "Supprimer", exact: true }).click();
+    };
+    await remove();
+    const check = await answerIdentityDialog(hr, "incorrect");
+    await expect(check.getByRole("alert")).toBeVisible();
+    await check.getByRole("button", { name: "Annuler", exact: true }).click();
+    await expect(hr.getByText("votre identité n’a pas été confirmée", { exact: false }).first()).toBeVisible();
+    expect(await db.scoVendor.count({ where: { id: vendor.id } })).toBe(1);
+    await remove();
+    await answerIdentityDialog(hr);
+    await expect.poll(() => db.scoVendor.count({ where: { id: vendor.id } })).toBe(0);
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
+    await db.scoVendor.deleteMany({ where: { id: { in: vendors } } });
+    await db.department.deleteMany({ where: { name: { startsWith: prefix } } });
     await db.dtscIndividualPermissionGrant.deleteMany({ where: { userId: { startsWith: prefix } } });
     await db.organizationSubscription.deleteMany({ where: { organizationId: prefix } });
     await db.organization.deleteMany({ where: { id: prefix } });

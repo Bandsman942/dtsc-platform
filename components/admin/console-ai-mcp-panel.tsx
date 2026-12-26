@@ -2,6 +2,7 @@
 
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { useState, type FormEvent } from "react";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import type { ConsoleMcpGovernance } from "@/lib/console/console-ai-mcp";
 
 function Count({ value }: { value: number | null }) {
@@ -31,7 +32,7 @@ export function ConsoleAiMcpPanel({
     setFeedback("");
     setSuccess(false);
     try {
-      const response = await fetch("/api/admin/ai/mcp/control", {
+      const response = await consoleFetch("/api/admin/ai/mcp/control", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

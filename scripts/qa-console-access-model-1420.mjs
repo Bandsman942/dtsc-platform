@@ -27,7 +27,9 @@ const prisma = {
   hrcfoEmployee: { findFirst: async ({ where }) => store.employees.find((row) => matches(row, where)) || null },
   dtscIndividualPermissionGrant: { findMany: async ({ where }) => { store.grantReads += 1; return store.grants.filter((row) => matches(row, where)); } },
   $transaction: async (run) => run({
-    user: { create: async ({ data }) => { store.created.push(data); return { id: "new", role: data.role }; } },
+    ...prisma,
+    $queryRaw: async () => [],
+    user: { ...prisma.user, create: async ({ data }) => { store.created.push(data); return { id: "new", role: data.role }; } },
     subscription: { create: async () => ({}) },
   }),
 };
@@ -40,6 +42,8 @@ const enums = {
 };
 const reply = (body, init = {}) => ({ status: init.status || 200, body });
 const stubs = {
+  // No page render here: every access check reads the store again.
+  react: {},
   "@prisma/client": enums,
   "@/lib/prisma": { prisma },
   "next/server": { NextResponse: { json: reply } },

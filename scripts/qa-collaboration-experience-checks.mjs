@@ -92,7 +92,7 @@ assert(voiceRoute.includes("voiceSettings.maxDurationSeconds"), "Backend must en
 assert(voiceRoute.includes("voiceSettings.rateLimitPerHour"), "Backend must enforce configured voice rate limit");
 assert(voiceSettingsService.includes("collaborationVoiceSetting.upsert"), "Voice settings service must persist defaults");
 assert(voiceSettingsRoute.includes("getCollaborationVoiceSettings"), "Authenticated clients must receive voice capabilities from backend");
-assert(adminVoiceSettingsRoute.includes("UserRole.ADMIN"), "Voice settings mutation must remain ADMIN-only");
+assert((adminVoiceSettingsRoute.match(/await requireConsoleAdministrator\(\)/g) || []).length === 2, "Voice settings mutation must remain ADMIN-only");
 assert(adminVoiceSettingsRoute.includes("isSameOriginRequest") && adminVoiceSettingsRoute.includes("await rateLimit"), "Voice settings admin mutation must be protected");
 assert(messagesRoute.includes("CollaborationGroupPreference") || messagesRoute.includes("collaborationGroupPreference"), "Text notifications must respect group preferences");
 assert(messagesRoute.includes("cross_group_reply"), "Reply targets must be validated inside the same group");

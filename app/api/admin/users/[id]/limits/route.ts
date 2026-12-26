@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { adminUsageLimitSchema } from "@/lib/validators";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { writeAuditLog } from "@/lib/audit";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE);
   if (access.response) return access.response;
   const body = adminUsageLimitSchema.safeParse(await req.json());
   if (!body.success) return NextResponse.json({ error: "Invalid usage limits", reasonCode: "VALIDATION_ERROR" }, { status: 400 });

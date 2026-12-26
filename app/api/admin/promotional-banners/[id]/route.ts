@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { getSession } from "@/lib/auth";
+import { requireConsoleAdministrator } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
@@ -20,10 +19,10 @@ async function requireAdmin(req: Request, startedAt: number) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "promotional_banner_origin_denied" } });
     return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
-  const session = await getSession();
-  if (!session || session.role !== UserRole.ADMIN) {
-    await writeApiLog({ request: req, statusCode: 403, userId: session?.userId || null, startedAt });
-    return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  const { session, response } = await requireConsoleAdministrator();
+  if (!session) {
+    await writeApiLog({ request: req, statusCode: response.status, startedAt });
+    return { response };
   }
   const limited = await rateLimit(getRateLimitKey(req, `admin-promotional-banners:${session.userId}`), 40, 60 * 60 * 1000);
   if (!limited.ok) {

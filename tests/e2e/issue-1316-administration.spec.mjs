@@ -1,4 +1,5 @@
 import { expect, test } from "./support/test.mjs";
+import { confirmIdentity } from "./support/identity.mjs";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { designRgb } from "../../scripts/lib/design-contract.mjs";
 
@@ -114,6 +115,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const target = base+"/api/admin/client-organizations/"+rows[0].id;
     const transition = { action:"set_status",status:"SUSPENDED",expectedStatus:"ACTIVE" };
     expect((await ctx.request.patch(target,{headers,data:transition})).status()).toBe(400);
+    expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Sans confirmation"}})).status()).toBe(428);
+    await confirmIdentity(ctx);
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Recette locale"}})).status()).toBe(200);
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Double envoi"}})).status()).toBe(409);
     await visit("/admin/visits?period=200");
@@ -158,6 +161,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const newsletter = { subject: "QA " + prefix, content: "Contenu de recette " + prefix };
     const mailing = base + "/api/admin/newsletter-broadcast";
     expect((await ctx.request.post(mailing, { headers: { origin: "https://example.test" }, data: newsletter })).status()).toBe(403);
+    await confirmIdentity(ctx);
     expect((await ctx.request.post(mailing, { headers, data: newsletter })).status()).toBe(200);
     const repeated = await ctx.request.post(mailing, { headers, data: newsletter });
     expect(repeated.status()).toBe(409);
@@ -190,6 +194,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.unroute("**/api/admin/access");
     const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
     const accessBlocks = await page.locator('input[name="MANAGER"]').evaluateAll(inputs => inputs.map(input => input.value));
+    await confirmIdentity(ctx);
     try {
       const updated = await ctx.request.patch(base + "/api/admin/access", { headers, data: { MANAGER: accessBlocks, SUPPORT: [] } });
       expect(updated.ok()).toBeTruthy();

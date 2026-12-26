@@ -16,6 +16,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { ConsoleUserPicker } from "./console-user-picker";
 import { ReferenceCombobox } from "@/components/ui/reference-combobox";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { notifyToast, type ToastTone } from "@/lib/client-toast";
 import { translateClientOrganizations, type ClientOrganizationsLocale } from "@/lib/console/client-organizations-i18n";
 
@@ -247,7 +248,7 @@ export function ClientOrganizationsPanel({
   }
 
   async function requestOrganizationUpdate(organizationId: string, payload: Record<string, string>): Promise<OrganizationUpdateResult> {
-    const response = await fetch(`/api/admin/client-organizations/${organizationId}`, {
+    const response = await consoleFetch(`/api/admin/client-organizations/${organizationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

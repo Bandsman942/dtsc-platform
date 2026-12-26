@@ -1,4 +1,4 @@
-import { UserRole, UserStatus } from "@prisma/client";
+import { UserRole, UserStatus, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 /** Only a global administrator hands out the administrator role, or changes an administrator's role or status. */
@@ -7,14 +7,16 @@ export function requiresGlobalAdministrator(input: { actorRole: UserRole; target
     && (input.nextRole === UserRole.ADMIN || input.targetRole === UserRole.ADMIN);
 }
 
-export async function getProtectedUserMutation(input: {
+type ProtectedUserMutation = {
   actorUserId: string;
   actorRole: UserRole;
   targetUserId: string;
   nextRole?: UserRole;
   nextStatus?: UserStatus;
-}) {
-  const target = await prisma.user.findUnique({
+};
+
+export async function getProtectedUserMutation(input: ProtectedUserMutation, db: Prisma.TransactionClient = prisma) {
+  const target = await db.user.findUnique({
     where: { id: input.targetUserId },
     select: { id: true, email: true, role: true, status: true },
   });
@@ -38,9 +40,27 @@ export async function getProtectedUserMutation(input: {
     (input.nextStatus && input.nextStatus !== UserStatus.ACTIVE)
   );
   if (removesActiveAdmin) {
-    const activeAdminCount = await prisma.user.count({ where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE } });
+    const activeAdminCount = await db.user.count({ where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE } });
     if (activeAdminCount <= 1) return { allowed: false as const, reasonCode: "LAST_ADMIN_PROTECTED", target };
   }
 
   return { allowed: true as const, reasonCode: "ALLOWED", target };
+}
+
+/**
+ * Checks and writes in one transaction. The active administrators stay locked until the end: of two removals
+ * sent at the same time, the second waits, then counts again without the first.
+ */
+export async function applyProtectedUserMutation(input: ProtectedUserMutation) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "role" = 'ADMIN' AND "status" = 'ACTIVE' ORDER BY "id" FOR UPDATE`;
+    const protection = await getProtectedUserMutation(input, tx);
+    if (!protection.allowed) return protection;
+    const user = await tx.user.update({
+      where: { id: input.targetUserId },
+      data: { role: input.nextRole, status: input.nextStatus },
+      select: { id: true, role: true, status: true },
+    });
+    return { ...protection, user };
+  });
 }

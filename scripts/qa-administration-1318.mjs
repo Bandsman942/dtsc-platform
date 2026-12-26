@@ -31,7 +31,7 @@ assert.ok(route.includes("isSameOriginRequest(req)"));
 assert.ok(route.indexOf("await rateLimit(newsletterAttemptKey") < route.indexOf("await sendPersonalizedZohoOutboundMail"), "claim precedes delivery");
 const settings = read("components/admin/admin-settings-panel.tsx");
 assert.equal(settings.match(/await confirmMassSend\(/g)?.length, 2);
-assert.equal(settings.match(/fetch\("/g)?.length, 3);
+assert.equal(settings.match(/consoleFetch\("/g)?.length, 3);
 for (const guard of ["settingsSubmitting", "broadcastSubmitting", "newsletterSubmitting"]) assert.ok(settings.includes(`if (${guard}) return;`), guard);
 assert.match(read("components/admin/admin-access-panel.tsx"), /\.catch\(\(\) => null\)/);
 assert.doesNotMatch(read("components/admin/console-saas-overview.tsx"), /DateTimeFormat/);

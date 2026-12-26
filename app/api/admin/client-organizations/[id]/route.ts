@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { applyCanonicalSectorTemplateToOrganization } from "@/lib/enterprise/sector-template-application";
 import { reconcileOrganizationModulesWithSubscription } from "@/lib/enterprise/module-subscription-reconciliation";
@@ -12,6 +12,9 @@ import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { enterpriseOrganizationUpdateSchema } from "@/lib/validators";
+
+/** Cutting a company off, its subscription and who administers it. */
+const sensitiveActions = new Set<string>(["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"]);
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -62,6 +65,10 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   const data = parsed.data;
+  if (sensitiveActions.has(data.action)) {
+    const identity = await requireRecentIdentity(req, session, `CLIENT_ORGANIZATION_${data.action.toUpperCase()}`);
+    if (identity) return identity;
+  }
   if (data.action === "grant_admin") {
     if (!data.userId) return NextResponse.json({ error: "Missing user", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
     const targetUserId = data.userId;
@@ -108,10 +115,11 @@ export async function PATCH(req: Request, { params }: Params) {
   } else if (data.action === "revoke_admin") {
     if (!data.userId) return NextResponse.json({ error: "Missing user", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
     const targetUserId = data.userId;
-    const activeAdminCount = await prisma.organizationAdminGrant.count({ where: { organizationId: id, status: "ACTIVE", revokedAt: null } });
-    const targetActiveGrant = await prisma.organizationAdminGrant.findFirst({ where: { organizationId: id, userId: targetUserId, status: "ACTIVE", revokedAt: null }, select: { id: true } });
-    if (targetActiveGrant && activeAdminCount <= 1 && organization.status === "ACTIVE") return NextResponse.json({ error: "Last organization administrator protected", reasonCode: "LAST_ADMIN_PROTECTED" }, { status: 409 });
-    await prisma.$transaction(async (tx) => {
+    // The company row stays locked: two removals sent at the same time are counted one after the other.
+    const revoked = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${id} FOR UPDATE`;
+      const activeGrants = await tx.organizationAdminGrant.findMany({ where: { organizationId: id, status: "ACTIVE", revokedAt: null }, select: { userId: true } });
+      if (organization.status === "ACTIVE" && activeGrants.length <= 1 && activeGrants.some((grant) => grant.userId === targetUserId)) return false;
       await tx.organizationAdminGrant.updateMany({
         where: { organizationId: id, userId: targetUserId, status: "ACTIVE" },
         data: { status: "REVOKED", revokedAt: new Date(), reason: data.reason || "Retrait par DTSC" },
@@ -120,7 +128,9 @@ export async function PATCH(req: Request, { params }: Params) {
         where: { organizationId: id, userId: targetUserId, role: "ADMIN_ENTREPRISE" },
         data: { role: "MEMBER" },
       });
+      return true;
     });
+    if (!revoked) return NextResponse.json({ error: "Last organization administrator protected", reasonCode: "LAST_ADMIN_PROTECTED" }, { status: 409 });
     await writeAuditLog({ userId: session.userId, action: "CLIENT_ORGANIZATION_ADMIN_REVOKED", entity: "Organization", entityId: id, reasonCode: capability.reasonCode, riskLevel: "HIGH", request: req, metadata: { userId: targetUserId, reason: data.reason || null } });
   } else if (data.action === "apply_sector_template") {
     const sectorId = data.sectorId || organization.sectorId;
