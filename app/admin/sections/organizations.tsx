@@ -11,7 +11,7 @@ import { enumOptions } from "./section-utils";
 export default async function OrganizationsSection({ user, locale, t, params, pathname, pageSize, canManage, can }: ConsoleSectionContext) {
   const filters = { modules: params.modules, search: params.search, status: params.status, sectorId: params.sectorId, planId: params.planId };
   const [dataset, canBill, canExport] = await Promise.all([
-    getConsoleClientOrganizationsDataset({ ...filters, page: params.page, pageSize }),
+    getConsoleClientOrganizationsDataset({ ...filters, locale, page: params.page, pageSize }),
     canManage ? can(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE) : false,
     can(CONSOLE_CAPABILITIES.AUDIT_EXPORT),
   ]);

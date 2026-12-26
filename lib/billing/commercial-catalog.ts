@@ -2,7 +2,6 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { ensureBillingPlans } from "@/lib/billing";
-import { OFFER_TEXTS_EN } from "@/lib/billing/offer-texts-en";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
 import { getPlanUsageLimits, type OrganizationUsageLimits } from "@/lib/billing/plan-limits";
 import { getSaasPlanLabel, resolveSaasPlanCode, type SaasPlanCode } from "@/lib/billing/plans";
@@ -117,7 +116,7 @@ export type PublishedBillingOffer = {
   audienceFr: string;
   aiModeFr: string;
   highlightsFr: string[];
-  /** null when the Console text changed: the French text is shown rather than an outdated translation. */
+  /** Written in the Console. null: the French text is shown, declared as French (`offerText`). */
   nameEn: string | null;
   descriptionEn: string | null;
   aiModeEn: string;
@@ -150,7 +149,7 @@ function organizationLimitsForOffer(planCode: SaasPlanCode, dailyMessageLimit: n
   } satisfies OrganizationUsageLimits;
 }
 
-export async function getPublishedBillingCatalog(options: { includeInactive?: boolean } = {}): Promise<PublishedBillingCatalog> {
+export async function getPublishedBillingCatalog(options: { includeInactive?: boolean; locale?: "fr" | "en" } = {}): Promise<PublishedBillingCatalog> {
   await ensureBillingPlans();
   const plans = await prisma.billingPlan.findMany({
     where: {
@@ -193,12 +192,12 @@ export async function getPublishedBillingCatalog(options: { includeInactive?: bo
       audienceFr: copy.audienceFr,
       aiModeFr: copy.aiModeFr,
       highlightsFr: copy.highlightsFr,
-      nameEn: OFFER_TEXTS_EN[plan.name] ?? null,
-      descriptionEn: OFFER_TEXTS_EN[plan.description] ?? null,
+      nameEn: plan.nameEn,
+      descriptionEn: plan.descriptionEn,
       aiModeEn: copy.aiModeEn,
       highlightsEn: copy.highlightsEn,
       organizationLimits,
-      moduleCatalog: plan.audience === "ORGANIZATION" ? getPlanModuleCatalog(capabilityCode, "fr") : null,
+      moduleCatalog: plan.audience === "ORGANIZATION" ? getPlanModuleCatalog(capabilityCode, options.locale || "fr") : null,
       offerVersion: plan.versions[0]?.version || 0,
       updatedAt: plan.updatedAt.toISOString(),
     }];
@@ -207,7 +206,9 @@ export async function getPublishedBillingCatalog(options: { includeInactive?: bo
   const revisionInput = offers.map((offer) => ({
     id: offer.id,
     name: offer.name,
+    nameEn: offer.nameEn,
     description: offer.description,
+    descriptionEn: offer.descriptionEn,
     offerVersion: offer.offerVersion,
     updatedAt: offer.updatedAt,
     priceUsd: offer.priceUsd,
@@ -235,13 +236,15 @@ function storageLabel(maxStorageMb: number) {
 export function formatPublishedBillingCatalogForAi(catalog: PublishedBillingCatalog) {
   const lines = catalog.offers.map((offer) => {
     const common = `${offer.name}: ${offer.description} ${offer.priceUsd === 0 ? "Gratuit" : `${offer.priceUsd.toFixed(2)} USD/mois`}; ${offer.dailyMessageLimit.toLocaleString("fr-FR")} messages IA/jour; ${offer.dailyTokenLimit.toLocaleString("fr-FR")} tokens/jour; ${offer.maxKnowledgeSources.toLocaleString("fr-FR")} sources de connaissance IA.`;
-    if (!offer.organizationLimits) return `- ${common}`;
+    const english = [offer.nameEn ? ` Nom en anglais: ${offer.nameEn}.` : "", offer.descriptionEn ? ` Description en anglais: ${offer.descriptionEn}` : ""].join("");
+    if (!offer.organizationLimits) return `- ${common}${english}`;
     const limits = offer.organizationLimits;
-    return `- ${common} ${limits.maxUsers.toLocaleString("fr-FR")} utilisateurs; ${storageLabel(limits.maxStorageMb)} de stockage; ${limits.maxMonthlyCallMinutes.toLocaleString("fr-FR")} min d’appels/mois; ${limits.maxActiveModules.toLocaleString("fr-FR")} modules actifs; ${limits.maxDocuments.toLocaleString("fr-FR")} documents métier. Mode IA: ${offer.aiModeFr}`;
+    return `- ${common} ${limits.maxUsers.toLocaleString("fr-FR")} utilisateurs; ${storageLabel(limits.maxStorageMb)} de stockage; ${limits.maxMonthlyCallMinutes.toLocaleString("fr-FR")} min d’appels/mois; ${limits.maxActiveModules.toLocaleString("fr-FR")} modules actifs; ${limits.maxDocuments.toLocaleString("fr-FR")} documents métier. Mode IA: ${offer.aiModeFr}${english}`;
   });
   return [
     `CATALOGUE COMMERCIAL DTSC PUBLIÉ — release ${catalog.releaseId}.`,
     "Ce catalogue est l’autorité commerciale courante pour les noms d’offres, descriptions, prix et quotas. Les prix ci-dessous sont des prix d’abonnement DTSC Platform, pas des devis de prestation de conseil.",
+    "Dans une réponse en anglais, cite une offre par son nom en anglais. Sans nom en anglais, garde le nom français tel quel.",
     ...lines,
     "Pour une organisation, les permissions, le rôle, les modules activés, le secteur et l’état de l’abonnement restent obligatoires même si une capacité est incluse commercialement.",
   ].join("\n");

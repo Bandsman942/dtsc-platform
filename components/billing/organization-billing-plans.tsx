@@ -12,7 +12,10 @@ import { getExperienceCopy } from "@/lib/experience-i18n";
 type OrganizationPlan = {
   id: string;
   name: string;
+  /** "fr" when the French text stands in for a missing translation. */
+  nameLang?: "fr";
   description: string;
+  descriptionLang?: "fr";
   priceUsd: number;
   dailyMessageLimit: number;
   dailyTokenLimit: number;
@@ -110,11 +113,11 @@ export function OrganizationBillingPlans({
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.12em] text-cyan-700 dark:text-cyan-300"><Building2 className="h-4 w-4 shrink-0" /> {t("organizationPlans")}</p>
-                    <h3 className="mt-2 break-normal text-lg font-black leading-tight text-dtsc-ink">{plan.name}</h3>
+                    <h3 className="mt-2 break-normal text-lg font-black leading-tight text-dtsc-ink" lang={plan.nameLang}>{plan.name}</h3>
                   </div>
                   {active ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" /> : null}
                 </div>
-                <p className="mt-3 text-sm font-medium leading-6 text-dtsc-ink">{plan.description}</p>
+                <p className="mt-3 text-sm font-medium leading-6 text-dtsc-ink" lang={plan.descriptionLang}>{plan.description}</p>
                 <p className="mt-4 text-2xl font-black text-dtsc-ink">{money.format(plan.priceUsd)} <span className="text-xs font-bold text-dtsc-ink">/ {t("month")}</span></p>
                 <div className="mt-3 grid gap-1 text-xs font-semibold leading-5 text-dtsc-ink">
                   <span>{number.format(plan.dailyMessageLimit)} · {t("messagesDaily")}</span>

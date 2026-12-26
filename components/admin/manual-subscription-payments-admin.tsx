@@ -17,12 +17,13 @@ import { BusinessDetail, BusinessDetailField, BusinessDetailGrid, BusinessDetail
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { FullscreenEntityDetail } from "@/components/workspace/fullscreen-entity-detail";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
+import { offerText } from "@/lib/billing/offer-text";
 import { referenceChoiceLabel } from "@/lib/forms/reference-catalog";
 import { PAYMENT_METHOD_CODES } from "@/lib/forms/reference-catalog";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 
 type Option = { id: string; name: string; email?: string | null };
-type Plan = { id: string; name: string; audience: string; priceUsd: number };
+type Plan = { id: string; name: string; nameEn: string | null; audience: string; priceUsd: number };
 type RequestItem = {
   id: string;
   scope: "PERSONAL" | "ORGANIZATION";
@@ -36,7 +37,7 @@ type RequestItem = {
   validatorUserId: string;
   user?: Option | null;
   organization?: Option | null;
-  plan: { id: string; name: string; audience: string };
+  plan: { id: string; name: string; nameEn: string | null; audience: string };
   requestedBy: { id: string; name: string };
   validator: { id: string; name: string };
   invoice?: { id: string; number: string; status: string; emailSentAt?: string | null } | null;
@@ -110,6 +111,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     if (focused) { openedFocusRef.current = focusId; setSelectedRequest(focused); }
   }, [dataset.requests, focusId]);
 
+  const offerName = (plan: { name: string; nameEn: string | null }) => offerText(plan, english ? "en" : "fr").name;
   const plans = useMemo(() => dataset.plans.filter((plan) => plan.audience === scope || plan.audience === "BOTH"), [dataset.plans, scope]);
   const selectedPlan = plans.find((plan) => plan.id === planId) || plans[0];
 
@@ -213,7 +215,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
             <StatusBadge>{item.scope === "PERSONAL" ? (english ? "PERSONAL" : "PERSONNEL") : (english ? "BUSINESS" : "ENTREPRISE")}</StatusBadge>
             <StatusBadge tone={paymentStatusTone(item.status)}>{formatEnumLabelForLocale(item.status, english ? "en" : "fr")}</StatusBadge>
           </div>}
-          meta={<span>{item.plan.name} · {Number(item.amount).toFixed(2)} {item.currency} · {dateLabel(item.requestedAt)}</span>}
+          meta={<span>{offerName(item.plan)} · {Number(item.amount).toFixed(2)} {item.currency} · {dateLabel(item.requestedAt)}</span>}
           description={`${referenceChoiceLabel("paymentMethod", item.paymentMethod, "fr")} · ${english ? "Reference" : "Référence"} : ${item.externalReference || "—"}`}
           onOpen={() => setSelectedRequest(item)}
           openLabel={`${english ? "View details" : "Voir la fiche"} : ${beneficiaryName(item)}`}
@@ -233,7 +235,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           <BusinessDetailHeader
             eyebrow={selectedRequest.scope === "PERSONAL" ? (english ? "Personal subscription" : "Abonnement personnel") : (english ? "Business subscription" : "Abonnement entreprise")}
             title={beneficiaryName(selectedRequest)}
-            summary={`${selectedRequest.plan.name} · ${Number(selectedRequest.amount).toFixed(2)} ${selectedRequest.currency}`}
+            summary={`${offerName(selectedRequest.plan)} · ${Number(selectedRequest.amount).toFixed(2)} ${selectedRequest.currency}`}
             status={<StatusBadge tone={paymentStatusTone(selectedRequest.status)}>{formatEnumLabelForLocale(selectedRequest.status, english ? "en" : "fr")}</StatusBadge>}
           />
           <BusinessDetailSection title={english ? "Payment" : "Règlement"}>
@@ -264,7 +266,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
         <form onSubmit={createPayment} className="grid gap-4 sm:grid-cols-2">
           <FormField label={tr("Type d’abonnement")} hint={tr("Choisissez si le paiement active une offre personnelle ou l’abonnement d’une entreprise cliente.")}><select value={scope} onChange={(event) => { setScope(event.target.value as typeof scope); setPlanId(""); }} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="PERSONAL">{tr("Personnel")}</option><option value="ORGANIZATION">{tr("Entreprise")}</option></select></FormField>
           <FormField label={tr("Bénéficiaire")} hint={tr("Sélectionnez le compte ou l’entreprise qui recevra l’abonnement après validation.")}><select name="targetId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{(scope === "PERSONAL" ? dataset.users : dataset.organizations).map((item) => <option key={item.id} value={item.id}>{item.name}{item.email ? ` · ${item.email}` : ""}</option>)}</select></FormField>
-          <FormField label={tr("Offre")} hint={tr("Choisissez une offre compatible avec le type d’abonnement sélectionné.")}><select name="planId" value={planId || selectedPlan?.id || ""} onChange={(event) => setPlanId(event.target.value)} required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} · {plan.priceUsd.toFixed(2)} USD</option>)}</select></FormField>
+          <FormField label={tr("Offre")} hint={tr("Choisissez une offre compatible avec le type d’abonnement sélectionné.")}><select name="planId" value={planId || selectedPlan?.id || ""} onChange={(event) => setPlanId(event.target.value)} required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{offerName(plan)} · {plan.priceUsd.toFixed(2)} USD</option>)}</select></FormField>
           <FormField label={tr("Montant")} hint={tr("Saisissez le montant effectivement reçu. Le montant proposé reprend le tarif de l’offre sélectionnée.")}><Input name="amount" type="number" min="0.01" step="0.01" defaultValue={selectedPlan?.priceUsd || ""} key={selectedPlan?.id || scope} required /></FormField>
           <FormField label={tr("Devise")}><select name="currency" defaultValue="USD" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3">{["USD", "CDF", "EUR"].map((code) => <option key={code} value={code}>{code}</option>)}</select></FormField>
           <FormField label={tr("Mode de paiement")}><select name="paymentMethod" required defaultValue="" className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">{tr("Sélectionner…")}</option>{PAYMENT_METHOD_CODES.map((code) => <option key={code} value={code}>{referenceChoiceLabel("paymentMethod", code, "fr")}</option>)}</select></FormField>
@@ -278,7 +280,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
         {decision ? <form onSubmit={applyDecision} className="grid min-w-0 gap-4">
           <div className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page/50 p-3">
             <p className="break-words text-base font-extrabold text-dtsc-ink">{beneficiaryName(decision.request)}</p>
-            <p className="mt-1 text-sm font-bold text-dtsc-ink">{decision.request.plan.name} · {Number(decision.request.amount).toFixed(2)} {decision.request.currency}</p>
+            <p className="mt-1 text-sm font-bold text-dtsc-ink">{offerName(decision.request.plan)} · {Number(decision.request.amount).toFixed(2)} {decision.request.currency}</p>
             <p className="mt-1 break-all text-xs text-dtsc-muted">{referenceChoiceLabel("paymentMethod", decision.request.paymentMethod, "fr")} · {decision.request.externalReference || "—"}</p>
           </div>
           <p className="text-sm leading-6 text-dtsc-muted">{decision.action === "APPROVE" ? tr("Cette action active ou prolonge l’abonnement et comptabilise atomiquement le paiement avec sa facture. L’envoi e-mail intervient ensuite.") : tr("Le paiement restera sans impact sur l’abonnement et le chiffre d’affaires.")}</p>

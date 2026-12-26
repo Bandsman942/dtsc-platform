@@ -12,7 +12,10 @@ import { toastError, toastInfo, toastSuccess } from "@/lib/client-toast";
 type Plan = {
   id: string;
   name: string;
+  /** "fr" when the French text stands in for a missing translation. */
+  nameLang?: "fr";
   description: string;
+  descriptionLang?: "fr";
   priceUsd: number;
   dailyMessageLimit: number;
   dailyTokenLimit: number;
@@ -109,8 +112,8 @@ export function BillingPlans({
                     <Sparkles className="h-3.5 w-3.5" />
                     {active ? t("currentOffer") : t("offer")}
                   </span>
-                  <h2 className={`mt-3 break-normal text-xl font-black leading-tight text-dtsc-ink`}>{plan.name}</h2>
-                  <p className={`mt-3 text-sm font-medium leading-6 text-dtsc-ink`}>{plan.description}</p>
+                  <h2 className={`mt-3 break-normal text-xl font-black leading-tight text-dtsc-ink`} lang={plan.nameLang}>{plan.name}</h2>
+                  <p className={`mt-3 text-sm font-medium leading-6 text-dtsc-ink`} lang={plan.descriptionLang}>{plan.description}</p>
                 </div>
                 {active && <CheckCircle2 className="h-5 w-5 shrink-0 text-cyan-300" />}
               </div>

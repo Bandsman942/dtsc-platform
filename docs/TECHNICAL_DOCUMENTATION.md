@@ -24,6 +24,8 @@
 
 > **Accord des comptes existants · #1411** — `components/auth/legal-update-notice.tsx`, monté par `AppShell`, interroge `/api/account/legal-consent` après l’affichage, une fois par ouverture : aucune requête de plus au rendu. `lib/account-legal-update.ts` écrit toutes les preuves, inscription comprise. `lib/legal/changes.ts` résume chaque version. [Règles](LEGAL_TEXTS.md#comptes-existants-1411).
 
+> **Offres en deux langues · #1339** — `nameEn` et `descriptionEn` sur `BillingPlan` et `BillingPlanVersion`, lus par `offerText()` (`lib/billing/offer-text.ts`) sur toutes les surfaces. [Règles](SAAS_PLANS_AND_ENTITLEMENTS.md#deux-langues-1339).
+
 > **Diffusions par e-mail · #1428** — la file perd les adresses dès l’envoi et le message avec le dernier destinataire (`lib/mail/sent-content.ts`). `lib/mail/broadcast-summary.ts` donne le bilan et relance ce qui n’est pas parti. [Règles](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
 
 > **Conservation des notifications · #1414** — `lib/notification-retention.ts` porte la seule règle de durée : les écrans et compteurs appliquent `keptNotifications()`, le passage nocturne efface le reste. Éteint en Production tant que `NOTIFICATION_RETENTION_CRON_ENABLED` n’est pas `true`. [Règles](NOTIFICATIONS_ACTION_CENTER_2.md#conservation-et-effacement-1414).

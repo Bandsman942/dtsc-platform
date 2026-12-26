@@ -40,7 +40,7 @@ export default async function AiSection({ section, locale, t, params, view, canM
 }
 
 async function AiModels({ locale, canManage }: Pick<ConsoleSectionContext, "locale" | "canManage">) {
-  const configuration = await getConsoleAiConfiguration();
+  const configuration = await getConsoleAiConfiguration(locale);
   return (
     <div className="space-y-4">
       <ConsoleAiConfigurationPanel data={configuration} locale={locale} />

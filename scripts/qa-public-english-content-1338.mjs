@@ -58,16 +58,16 @@ assert.match(read("app/services/[slug]/page.tsx"), /publicPageMetadata\(serviceP
 for (const file of ["app/page.tsx", "app/services/page.tsx", "app/services/[slug]/page.tsx", "app/dtsc-platform/page.tsx", "app/tarifs/page.tsx", "app/contact/page.tsx", "app/secteurs/page.tsx", "app/projets/page.tsx", "app/a-propos/page.tsx", "app/data-afrique/page.tsx", "app/ressources/page.tsx", "app/ressources/[slug]/page.tsx"]) assert.match(read(file), /<main lang=/, `${file}: language of the content is missing.`);
 assert.match(read("components/public/public-shell.tsx"), /<header lang=\{locale\}[\s\S]*<footer lang=\{locale\}/);
 
-// Published offers: every seeded text has an English version, found by its exact French wording.
+// Published offers: every seeded offer has its English texts. Offers written before #1339 receive theirs from the migration.
 const catalogue = read("lib/billing/commercial-catalog.ts");
 const bootstrap = JSON.parse(read("config/billing-plans.bootstrap.json"));
-const { OFFER_TEXTS_EN } = await load("lib/billing/offer-texts-en.ts");
+const backfill = Object.fromEntries([...read("prisma/migrations/20261226170000_billing_offer_english/migration.sql").matchAll(/WHEN '([^']+)' THEN '([^']+)'/g)].map(([, french, english]) => [french, english]));
 const seeded = [...read("prisma/migrations/20260506113000_billing_maishapay/migration.sql").matchAll(/^  \('\w+', '([^']+)', '\w+', '([^']+)', \d/gm)].flatMap(([, name, description]) => [name, description]);
 assert.equal(seeded.length, 8);
-for (const text of [...seeded, ...bootstrap.flatMap((plan) => [plan.name, plan.description])]) assert.ok(OFFER_TEXTS_EN[text] && !FRENCH.test(OFFER_TEXTS_EN[text]), `Offer text without an English version: ${text}`);
+for (const text of [...seeded, ...bootstrap.flatMap((plan) => [plan.name, plan.description])]) assert.ok(backfill[text] && !FRENCH.test(backfill[text]), `Offer text without an English version: ${text}`);
+for (const plan of bootstrap) assert.deepEqual([plan.nameEn, plan.descriptionEn], [backfill[plan.name], backfill[plan.description]], `${plan.id}: a new database and an existing one must show the same English.`);
 for (const field of ["aiModeEn", "highlightsEn"]) assert.equal([...catalogue.matchAll(new RegExp(`^    ${field}: ["\\[]`, "gm"))].length, bootstrap.length, `Offers: ${field}`);
-assert.match(catalogue, /nameEn: OFFER_TEXTS_EN\[plan\.name\] \?\? null/);
-assert.match(catalogue, /descriptionEn: OFFER_TEXTS_EN\[plan\.description\] \?\? null/);
+assert.match(catalogue, /nameEn: plan\.nameEn,\n\s*descriptionEn: plan\.descriptionEn,/);
 
 const { formatPublicNumber, formatStorage } = await load("lib/public-i18n/pricing.ts");
 assert.equal(formatPublicNumber(120000, "en"), "120,000");

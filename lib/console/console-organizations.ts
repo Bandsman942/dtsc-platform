@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { offerText } from "@/lib/billing/offer-text";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { prisma } from "@/lib/prisma";
 
@@ -10,6 +11,7 @@ export async function getConsoleClientOrganizationsDataset(input: {
   sectorId?: string | null;
   modules?: string | null;
   planId?: string | null;
+  locale?: "fr" | "en";
 } = {}) {
   const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const search = normalizeConsoleSearch(input.search);
@@ -28,7 +30,7 @@ export async function getConsoleClientOrganizationsDataset(input: {
         },
         adminGrants: { where: { status: "ACTIVE", revokedAt: null }, select: { userId: true, grantedAt: true }, take: 10 },
         subscriptions: {
-          include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } } },
+          include: { plan: { select: { id: true, name: true, nameEn: true, slug: true, priceUsd: true } } },
           orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
           take: 1,
         },
@@ -42,7 +44,7 @@ export async function getConsoleClientOrganizationsDataset(input: {
     prisma.billingPlan.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, slug: true },
+      select: { id: true, name: true, nameEn: true, slug: true },
     }),
     prisma.businessSector.findMany({
       where: { isActive: true },
@@ -52,9 +54,10 @@ export async function getConsoleClientOrganizationsDataset(input: {
     prisma.organization.groupBy({ by: ["status"], where: { organizationType: "CLIENT", deletedAt: null }, _count: { _all: true } }),
   ]);
 
+  const inLanguage = <T extends { name: string; nameEn: string | null }>(plan: T) => ({ ...plan, name: offerText(plan, input.locale).name });
   return {
-    clientOrganizations,
-    billingPlans,
+    clientOrganizations: clientOrganizations.map((organization) => ({ ...organization, subscriptions: organization.subscriptions.map((subscription) => ({ ...subscription, plan: inLanguage(subscription.plan) })) })),
+    billingPlans: billingPlans.map(inLanguage),
     businessSectors,
     pagination,
     filters: { search, status: input.status || null, sectorId: input.sectorId || null, planId: input.planId || null },

@@ -40,6 +40,7 @@ export type OrganizationEntitlements = {
   isDtscInternal: boolean;
   offerId: string | null;
   offerName: string | null;
+  offerNameEn: string | null;
   offerSlug: string | null;
   commercialSource: "DTSC_INTERNAL" | "ORGANIZATION_SUBSCRIPTION" | "ORGANIZATION_LEGACY_MAPPED" | "ORGANIZATION_BASELINE";
   planCode: SaasPlanCode;
@@ -262,6 +263,7 @@ export async function getOrganizationEntitlements(organizationId: string | null 
       isDtscInternal: true,
       offerId: null,
       offerName: "DTSC Internal",
+      offerNameEn: "DTSC Internal",
       offerSlug: null,
       commercialSource: "DTSC_INTERNAL",
       planCode: commercialContext.capabilityCode,
@@ -352,6 +354,7 @@ export async function getOrganizationEntitlements(organizationId: string | null 
     isDtscInternal: false,
     offerId: commercialContext.offer?.id || null,
     offerName: commercialContext.offer?.name || null,
+    offerNameEn: commercialContext.offer?.nameEn || null,
     offerSlug: commercialContext.offer?.slug || null,
     commercialSource: commercialContext.source === "ORGANIZATION_LEGACY_MAPPED" ? "ORGANIZATION_LEGACY_MAPPED" : commercialContext.source === "ORGANIZATION_SUBSCRIPTION" ? "ORGANIZATION_SUBSCRIPTION" : "ORGANIZATION_BASELINE",
     planCode,

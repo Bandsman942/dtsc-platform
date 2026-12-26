@@ -1,3 +1,13 @@
+## 2026-12-26 — v1.76.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
+
+- « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
+- Tarifs, Abonnement, espace personnel, Console et assistant lisent les mêmes textes. Avant, une offre reformulée repassait en français sur la page anglaise, et Abonnement restait en français.
+- Sans texte anglais, le français s’affiche et reste déclaré comme français. La carte de l’offre porte « Anglais manquant ».
+- « Historique des versions » montre les dernières versions dans les deux langues, avec le prix et le motif.
+- Correction : le journal d’audit garde aussi la description modifiée.
+- Correction : en anglais, la Console traduit le public visé, le rôle de l’assistant et les modules de chaque offre.
+- Migration additive : quatre colonnes facultatives, remplies avec les traductions déjà affichées. [Règles et recette](SAAS_PLANS_AND_ENTITLEMENTS.md#deux-langues-1339).
+
 ## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
 
 - Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
