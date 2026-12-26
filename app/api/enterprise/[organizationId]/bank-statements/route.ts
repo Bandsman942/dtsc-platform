@@ -8,6 +8,7 @@ import { importBankStatement } from "@/lib/enterprise/accounting/treasury-servic
 import { bankStatementSchema } from "@/lib/enterprise/accounting/treasury-schemas";
 import { ENTERPRISE_BULK_LIMITS } from "@/lib/enterprise/bulk-jobs/constants";
 import { enqueueBankStatementImport, enterpriseBulkJobStatus } from "@/lib/enterprise/bulk-jobs/queue";
+import { assertFinancialAccounts, visibleAccountRecords } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -25,7 +26,7 @@ export async function GET(req: Request, { params }: Params) {
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
   /** Every filter of the person except the status: the count of a status is the length of its list. */
   const searched: Prisma.EnterpriseBankStatementWhereInput = {
-    organizationId,
+    ...await visibleAccountRecords(organizationId, auth.session.userId),
     ...(dates.from || dates.to ? { statementDate: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(recordId ? { id: recordId } : {}),
     ...(search ? {
@@ -70,6 +71,7 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   try {
+    await assertFinancialAccounts(organizationId, auth.session.userId, [parsed.data.financialAccountId]);
     if (parsed.data.lines.length > ENTERPRISE_BULK_LIMITS.bankStatementSyncMaxLines) {
       const job = await enqueueBankStatementImport(organizationId, auth.session.userId, parsed.data);
       const jobStatus = enterpriseBulkJobStatus(job.processingStatus);

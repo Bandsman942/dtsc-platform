@@ -6,9 +6,11 @@ import { workflowEventClaimCutover } from "@/lib/enterprise/workflows/event-reco
 import { reconcileMeetingMedia, meetingMediaAvailable } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { announcementSchedulingAvailable, processAnnouncementSchedules } from "@/lib/announcement-scheduling";
 import { processCalendarReminders } from "@/lib/calendar-reminders";
+import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
+import { isSharedCronDispatchPaused } from "@/lib/scheduled-cron-activation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +63,15 @@ async function handle(request: NextRequest) {
     const result=await processDataRetention();
     console.info("data_retention",{durationMs:Date.now()-startedAt,...result});
     return NextResponse.json({ok:true,durationMs:Date.now()-startedAt,...result},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Conversations of the enterprise assistant past the duration chosen by the company (#1361).
+  if (request.nextUrl.searchParams.get("aiRetention") === "1") {
+    const auth = authorize(request);
+    if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
+    if (isSharedCronDispatchPaused(request, "ENTERPRISE_AI_RETENTION_CRON_ENABLED")) return NextResponse.json({ error: "CRON_DISPATCH_DISABLED" }, { status: 503 });
+    const retention = await applyEnterpriseAiRetention();
+    console.info("enterprise_ai_retention", retention);
+    return NextResponse.json({ ok: true, retention }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // Reminder dispatch is independent of workflow and media activation.
   if(request.nextUrl.searchParams.get("meetingReminders")==="1"){

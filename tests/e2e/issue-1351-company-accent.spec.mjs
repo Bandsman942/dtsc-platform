@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, exchangesDone } from "./support/test.mjs";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { designColor, designRgb } from "../../scripts/lib/design-contract.mjs";
 
@@ -111,7 +111,7 @@ test("QA1351 · a company sets, sees and removes its own colour, and nobody else
     await expect(other.locator("[data-app-desktop-header]")).toBeVisible();
     await expect(other.locator("style[data-company-accent]")).toHaveCount(0);
     expect(await accentOf(other.locator("html"))).toBe(designColor("accent", "light"));
-    const enter = async (organizationId) => expect((await owner.request.post(`${base}/api/account/context`, { headers, data: { organizationId } })).status()).toBe(200);
+    const enter = async (organizationId) => { await exchangesDone(owner); expect((await owner.request.post(`${base}/api/account/context`, { headers, data: { organizationId } })).status()).toBe(200); };
     await enter(null);
     await page.goto(`${base}/notifications`);
     await expect(page.locator("[data-mobile-top-nav]")).toBeVisible();

@@ -67,7 +67,7 @@ Le modèle est volontairement autonome afin d'éviter de modifier le grand modè
 4. recharge l'utilisateur ;
 5. refuse un utilisateur non `ACTIVE` ;
 6. lit la préférence en base ;
-7. conserve le contexte actif actuel ;
+7. garde l’espace choisi en dernier, lu dans le registre des sessions (#1401), et le renvoie dans `workspace` ;
 8. conserve `authTime` et `absoluteExp` ;
 9. renouvelle cookie + token lorsque permis ;
 10. renvoie les timestamps d'expiration et le seuil de warning.
@@ -85,7 +85,17 @@ Les onglets partagent :
 
 - dernière activité ;
 - nouvelle expiration serveur ;
+- changement d’espace ;
 - logout.
+
+### Changement d’espace (#1401)
+
+La session travaille dans un seul espace à la fois, commun à tous les onglets du navigateur. L’onglet qui change d’espace se recharge. Les autres montrent encore l’ancien : ils affichent une question, que ni Échap ni un clic à côté ne ferme.
+
+- « Continuer dans B » recharge l’onglet.
+- « Revenir à A » remet la session dans A sans recharger : le texte en cours est gardé, et les autres onglets posent la question à leur tour. Si le serveur refuse, la raison s’affiche et la question reste.
+
+L’onglet l’apprend par le message `workspace`, ou à défaut par la réponse du heartbeat. Un onglet hors ligne n’est prévenu qu’à son retour.
 
 Un onglet inactif qui se réveille après un timer suspendu ne supprime jamais aveuglément la session partagée : il vérifie d'abord `/api/auth/heartbeat`.
 

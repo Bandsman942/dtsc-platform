@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { forbidTokens, requirePaths, requireTokens, success } from "./qa-enterprise-common-domain-lib.mjs";
 
 requirePaths([
@@ -110,19 +111,16 @@ requireTokens("app/api/enterprise/[organizationId]/asset-accounting/[profileId]/
   "writeAuditLog",
 ]);
 requireTokens("components/enterprise/professional/closing-operations-panel.tsx", [
-  "Closing operations",
-  "Opérations de clôture",
-  "/financial-close/fx-revaluation",
-  "/financial-close/year-end",
+  't("closingOperationsTitle")',
+  '/financial-close`',
+  '"fx-revaluation"',
+  '"year-end"',
   "reversalRecordsAsOriginal",
 ]);
 requireTokens("components/enterprise/professional/asset-disposal-panel.tsx", [
-  "Asset disposals",
-  "Cessions d’actifs",
-  "/disposals/${disposal.id}/post",
-  "Asset profile currency",
-  "Devise du profil d’actif",
-  'readOnly aria-readonly="true"',
+  't("assetDisposalsTitle")',
+  "/post`",
+  "proceedsCurrencyCode: selected.currencyCode",
   "canManage",
 ]);
 requireTokens("components/enterprise/enterprise-closing-operations-page.tsx", [
@@ -135,10 +133,13 @@ requireTokens("components/enterprise/enterprise-asset-disposals-page.tsx", [
   "resolveEnterpriseModuleCapabilities",
   "canManage={capabilities.canManage}",
 ]);
-requireTokens("components/enterprise/enterprise-finance-module-page.tsx", [
-  "/enterprise-modules/FINANCE_CLOSE/operations",
-  "/enterprise-modules/FINANCE_ASSETS/disposals",
-]);
+// #1392: each link stands in the header of the screen it belongs to, and the titles come from the catalogue.
+requireTokens("components/enterprise/professional/enterprise-finance-close-workspace.tsx", ["/enterprise-modules/FINANCE_CLOSE/operations"]);
+requireTokens("components/enterprise/professional/enterprise-finance-assets-workspace.tsx", ["/enterprise-modules/FINANCE_ASSETS/disposals"]);
+for (const [language, titles] of Object.entries({ fr: ["Opérations de clôture", "Cessions d’actifs"], en: ["Closing operations", "Asset disposals"] })) {
+  const catalogue = JSON.parse(fs.readFileSync(`locales/enterprise-finance.${language}.json`, "utf8"));
+  if (catalogue.closingOperationsTitle !== titles[0] || catalogue.assetDisposalsTitle !== titles[1]) throw new Error(`Finance catalogue (${language}) must keep the closing and disposal titles.`);
+}
 requireTokens("tests/e2e/accounting-c5-closing.spec.mjs", [
   "Promise.all",
   "FX_CLOSING_REVALUATION_POSTED",

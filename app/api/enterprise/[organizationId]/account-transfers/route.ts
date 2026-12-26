@@ -5,6 +5,7 @@ import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse
 import { financeDecisionFacts, financeTargetsToDecide, financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { createTreasuryTransfer } from "@/lib/enterprise/accounting/treasury-transfer-service";
 import { accountTransferSchema } from "@/lib/enterprise/accounting/treasury-schemas";
+import { assertFinancialAccounts, visibleFinancialAccountIds, visibleTransfers } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -21,7 +22,9 @@ export async function GET(req: Request, { params }: Params) {
   if (!dates.ok) return dates.response;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
   const scope = url.searchParams.get("scope")?.trim() || "";
-  const [toDecide, accountsNamed] = await Promise.all([
+  const [visible, ownAccounts, toDecide, accountsNamed] = await Promise.all([
+    visibleTransfers(organizationId, auth.session.userId),
+    visibleFinancialAccountIds(organizationId, auth.session.userId),
     auth.access.capabilities.canApprove ? financeTargetsToDecide(organizationId, auth.session.userId, "EnterpriseAccountTransfer") : [],
     search ? prisma.enterpriseFinancialAccount.findMany({ where: { organizationId, OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] }, take: 200, select: { id: true } }) : [],
   ]);
@@ -35,7 +38,7 @@ export async function GET(req: Request, { params }: Params) {
     ...(recordId ? { id: recordId } : {}),
     ...(search ? { OR: [{ number: { contains: search, mode: "insensitive" } }, { sourceFinancialAccountId: { in: named } }, { targetFinancialAccountId: { in: named } }] } : {}),
   };
-  const where: Prisma.EnterpriseAccountTransferWhereInput = { AND: [searched, scope ? views[scope] : status ? { status } : {}] };
+  const where: Prisma.EnterpriseAccountTransferWhereInput = { AND: [visible, searched, scope ? views[scope] : status ? { status } : {}] };
   const [rawItems, total, statuses, toDecideCount] = await Promise.all([
     prisma.enterpriseAccountTransfer.findMany({
       where,
@@ -44,8 +47,8 @@ export async function GET(req: Request, { params }: Params) {
       take: recordId ? 1 : pageSize,
     }),
     prisma.enterpriseAccountTransfer.count({ where }),
-    prisma.enterpriseAccountTransfer.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
-    prisma.enterpriseAccountTransfer.count({ where: { AND: [searched, views.TO_DECIDE] } }),
+    prisma.enterpriseAccountTransfer.groupBy({ by: ["status"], where: { AND: [visible, searched] }, _count: { _all: true } }),
+    prisma.enterpriseAccountTransfer.count({ where: { AND: [visible, searched, views.TO_DECIDE] } }),
   ]);
   const facts = await financeDecisionFacts(organizationId, ["EnterpriseAccountTransfer"], rawItems);
   const accountIds = [...new Set(rawItems.flatMap((item) => [item.sourceFinancialAccountId, item.targetFinancialAccountId]))];
@@ -90,7 +93,8 @@ export async function GET(req: Request, { params }: Params) {
       capabilities: {
         canApprove: Boolean(capabilities.canApprove && item.status === "DRAFT" && assigned),
         canReject: Boolean(capabilities.canApprove && item.status === "DRAFT" && assigned),
-        canConfirm: Boolean(capabilities.canWrite && item.status === "APPROVED"),
+        // Confirming moves the money of both accounts: the person must hold both.
+        canConfirm: Boolean(capabilities.canWrite && item.status === "APPROVED" && (ownAccounts === null || [item.sourceFinancialAccountId, item.targetFinancialAccountId].every((id) => ownAccounts.includes(id)))),
       },
     };
   });
@@ -108,6 +112,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return financeValidationErrorResponse(parsed.error, "ACCOUNT_TRANSFER_INPUT_INVALID");
 
   try {
+    await assertFinancialAccounts(organizationId, auth.session.userId, [parsed.data.sourceFinancialAccountId, parsed.data.targetFinancialAccountId]);
     const transfer = await createTreasuryTransfer(organizationId, auth.session.userId, parsed.data);
     await writeAuditLog({
       userId: auth.session.userId,

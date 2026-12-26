@@ -4,6 +4,7 @@ import { authorizeFinanceRequest } from "@/lib/enterprise/accounting/http";
 import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
 import { maskFinancialReference } from "@/lib/enterprise/accounting/masked-financial-reference";
 import { LIVE_RECONCILIATION_STATUSES, visibleReconciliations } from "@/lib/enterprise/accounting/reconciliation-access";
+import { visibleAccountRecords } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string; statementId: string }> };
@@ -15,7 +16,7 @@ export async function GET(req: Request, { params }: Params) {
   if (!auth.ok) return auth.response;
 
   const statement = await prisma.enterpriseBankStatement.findFirst({
-    where: { id: statementId, organizationId },
+    where: { ...await visibleAccountRecords(organizationId, auth.session.userId), id: statementId },
     include: {
       financialAccount: {
         select: {

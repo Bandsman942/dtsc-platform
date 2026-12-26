@@ -1,179 +1,100 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookCheck, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRightLeft, Eye } from "lucide-react";
+import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { financeDate, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
-import { professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { FinanceDecisionDialog, useFinanceSaver, type FinanceDecision } from "@/components/enterprise/professional/finance-register";
+import { ProfessionalError, ProfessionalLoading, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { RegisterStanding } from "@/components/enterprise/professional/register-parts";
+import { Button } from "@/components/ui/button";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { ContextActions } from "@/components/workspace/context-actions";
+import { EmptyState } from "@/components/workspace/empty-state";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { formatAccountingNarrative } from "@/lib/enterprise/accounting/narrative-i18n";
+import { translateEnterpriseFinance, type EnterpriseFinanceKey } from "@/lib/i18n";
 
 type Period = { id: string; code: string; status: string; startDate: string; endDate: string; fiscalYear?: { id: string; code: string } | null };
 type FiscalYear = { id: string; code: string; status: string; startDate: string; endDate: string; periods?: Period[] };
 type Currency = { code: string; name?: string; isActive?: boolean };
 type RecentEntry = {
-  id: string;
-  number: string;
-  postingEvent?: string | null;
-  accountingDate: string;
-  reference?: string | null;
-  description: string;
-  status: string;
-  functionalCurrencyCode: string;
-  totalDebit: string | number;
-  totalCredit: string | number;
+  id: string; number: string; postingEvent?: string | null; accountingDate: string; description: string; status: string; functionalCurrencyCode: string; totalDebit: string | number;
   reversalRecordsAsOriginal?: Array<{ reversalEntry?: { id: string; number: string; accountingDate: string; status: string } | null }>;
 };
-type Payload = {
-  functionalCurrencyCode?: string | null;
-  periods?: Period[];
-  fiscalYears?: FiscalYear[];
-  currencies?: Currency[];
-  recentEntries?: RecentEntry[];
-  capabilities?: { canRun?: boolean };
-};
+type Payload = { functionalCurrencyCode?: string | null; periods?: Period[]; fiscalYears?: FiscalYear[]; currencies?: Currency[]; recentEntries?: RecentEntry[]; capabilities?: { canRun?: boolean } };
+type Props = { organizationId: string; organizationName?: string; locale: FinanceLocale; canManage: boolean };
 
-type Props = { organizationId: string; locale: FinanceLocale; canManage: boolean };
-
-async function requestJson(url: string, fallback: string, options?: RequestInit) {
-  const method = (options?.method || "GET") as "GET" | "POST" | "PATCH" | "DELETE";
-  const payload = typeof options?.body === "string" ? JSON.parse(options.body) : undefined;
-  return professionalRequest<Record<string, unknown>>(url, { method, payload, fallbackCode: "FINANCE_CLOSE_REQUEST_FAILED", fallbackMessage: fallback });
-}
-
+/** The two operations of a closing, each one told before it is run, then what they posted. */
 export function ClosingOperationsPanel({ organizationId, locale, canManage }: Props) {
-  const en = locale === "en";
-  const copy = useMemo(() => en ? {
-    title: "Closing operations",
-    description: "Revalue foreign-currency monetary balances and close the fiscal year into retained earnings on the canonical ledger.",
-    refresh: "Refresh",
-    fxTitle: "Closing FX revaluation",
-    fxDescription: "Uses the latest valid rate at the period end and creates a linked reversal in the next open period.",
-    period: "Fiscal period",
-    currency: "Foreign currency",
-    runFx: "Run FX revaluation",
-    yearTitle: "Year-end close",
-    yearDescription: "Closes revenue and expense balances into retained earnings without duplicating balance-sheet opening balances.",
-    fiscalYear: "Fiscal year",
-    closeYear: "Close fiscal year",
-    history: "Recent C5 postings",
-    empty: "No C5 closing posting yet.",
-    successFx: "Closing FX revaluation completed and scheduled reversal created.",
-    successYear: "Fiscal year closed into retained earnings.",
-    failure: "The closing operation could not be completed.",
-    noForeignCurrency: "No active foreign currency is configured.",
-    noPeriod: "No open or soft-closed fiscal period is available.",
-    noYear: "No fiscal year is currently open for closing.",
-    reversal: "Reversal",
-  } : {
-    title: "Opérations de clôture",
-    description: "Réévaluez les soldes monétaires en devises et clôturez l’exercice vers le report à nouveau sur le grand livre canonique.",
-    refresh: "Actualiser",
-    fxTitle: "Réévaluation FX de clôture",
-    fxDescription: "Utilise le dernier taux valide à la fin de période et crée une contrepassation liée dans la prochaine période ouverte.",
-    period: "Période comptable",
-    currency: "Devise étrangère",
-    runFx: "Lancer la réévaluation FX",
-    yearTitle: "Clôture annuelle",
-    yearDescription: "Solde les produits et charges vers le report à nouveau sans dupliquer les soldes d’ouverture du bilan.",
-    fiscalYear: "Exercice",
-    closeYear: "Clôturer l’exercice",
-    history: "Écritures C5 récentes",
-    empty: "Aucune écriture de clôture C5.",
-    successFx: "Réévaluation FX terminée et contrepassation planifiée créée.",
-    successYear: "Exercice clôturé vers le report à nouveau.",
-    failure: "L’opération de clôture n’a pas pu être terminée.",
-    noForeignCurrency: "Aucune devise étrangère active n’est configurée.",
-    noPeriod: "Aucune période ouverte ou pré-clôturée n’est disponible.",
-    noYear: "Aucun exercice ouvert n’est disponible pour la clôture.",
-    reversal: "Contrepassation",
-  }, [en]);
-
-  const [data, setData] = useState<Payload>({});
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [periodId, setPeriodId] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("");
-  const [fiscalYearId, setFiscalYearId] = useState("");
+  const t = useCallback((key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key), [locale]);
+  const router = useRouter();
+  const base = `/api/enterprise/${organizationId}/financial-close`;
+  const { busy, error, setError, save } = useFinanceSaver(locale);
+  const [data, setData] = useState<Payload | null>(null);
+  const [failure, setFailure] = useState("");
+  const [decision, setDecision] = useState<FinanceDecision | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const body = await requestJson(`/api/enterprise/${organizationId}/financial-close/operations`, copy.failure) as Payload;
-      setData(body);
-      setPeriodId((current) => current || body.periods?.[0]?.id || "");
-      const foreign = body.currencies?.find((item) => item.code !== body.functionalCurrencyCode && item.isActive !== false);
-      setCurrencyCode((current) => current || foreign?.code || "");
-      setFiscalYearId((current) => current || body.fiscalYears?.[0]?.id || "");
-    } catch (loadError) {
-      setError(safeFinanceError(loadError, copy.failure, locale));
-    } finally { setLoading(false); }
-  }, [copy.failure, locale, organizationId]);
+    setFailure("");
+    try { setData(await professionalRequest<Payload>(`${base}/operations`, { fallbackCode: "FINANCE_CLOSE_REQUEST_FAILED", fallbackMessage: t("closingOperationFailed") })); }
+    catch (cause) { setFailure(safeFinanceError(cause, t("closingOperationFailed"), locale)); }
+  }, [base, locale, t]);
+  useEffect(() => { void load(); const refresh = () => void load(); window.addEventListener(MODULE_REFRESH_EVENT, refresh); return () => window.removeEventListener(MODULE_REFRESH_EVENT, refresh); }, [load]);
 
-  useEffect(() => { void load(); }, [load]);
+  const periods = data?.periods || [];
+  const years = data?.fiscalYears || [];
+  const foreign = (data?.currencies || []).filter((currency) => currency.code !== data?.functionalCurrencyCode && currency.isActive !== false);
+  const canRun = canManage && data?.capabilities?.canRun !== false;
+  const run = (path: string, payload: Record<string, string>, success: EnterpriseFinanceKey) => save(() => professionalRequest(`${base}/${path}`, { method: "POST", payload, fallbackCode: "FINANCE_CLOSE_REQUEST_FAILED", fallbackMessage: t("closingOperationFailed") }), () => { setDecision(null); void load(); return t(success); }, t("closingOperationFailed"));
 
-  const foreignCurrencies = (data.currencies || []).filter((item) => item.code !== data.functionalCurrencyCode && item.isActive !== false);
-  const canRun = canManage && data.capabilities?.canRun !== false;
+  const askRevaluation = () => { setError(""); setDecision({
+    title: t("fxRevaluation"), confirmLabel: t("runFxRevaluation"), consequence: t("fxRevaluationConsequence"),
+    fields: <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <Field label={t("period")}><NativeSelect name="fiscalPeriodId" required defaultValue={periods[0]?.id} items={periods.map((period) => ({ id: period.id, label: [period.fiscalYear?.code, period.code, financeStatusLabel(period.status, locale)].filter(Boolean).join(" · ") }))} /></Field>
+      <Field label={t("foreignCurrency")}><NativeSelect name="currencyCode" required defaultValue={foreign[0]?.code} items={foreign.map((currency) => ({ id: currency.code, label: [currency.code, currency.name].filter(Boolean).join(" · ") }))} /></Field>
+    </div>,
+    submit: (form) => run("fx-revaluation", { fiscalPeriodId: String(form.get("fiscalPeriodId") || ""), currencyCode: String(form.get("currencyCode") || "") }, "fxRevaluationDone"),
+  }); };
+  const askYearEnd = () => { setError(""); setDecision({
+    title: t("closeFiscalYear"), confirmLabel: t("closeFiscalYear"), consequence: t("closeFiscalYearConsequence"), destructive: true,
+    fields: <>
+      <Field label={t("fiscalYear")}><NativeSelect name="fiscalYearId" required defaultValue={years[0]?.id} items={years.map((year) => ({ id: year.id, label: `${year.code} · ${financeDate(year.startDate, locale)} → ${financeDate(year.endDate, locale)}` }))} /></Field>
+      <label className="flex min-h-11 min-w-0 items-start gap-3 text-body text-dtsc-ink"><input type="checkbox" required className="mt-0.5 h-5 w-5 shrink-0" /><span>{t("closeFiscalYearAttest")}</span></label>
+    </>,
+    submit: (form) => run("year-end", { fiscalYearId: String(form.get("fiscalYearId") || "") }, "fiscalYearClosed"),
+  }); };
 
-  async function runFx() {
-    if (!periodId || !currencyCode) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await requestJson(`/api/enterprise/${organizationId}/financial-close/fx-revaluation`, copy.failure, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fiscalPeriodId: periodId, currencyCode }),
-      });
-      setNotice(copy.successFx); await load();
-    } catch (runError) { setError(safeFinanceError(runError, copy.failure, locale)); }
-    finally { setBusy(false); }
-  }
+  const operations = [
+    { key: "fx", title: t("fxRevaluation"), help: t("fxRevaluationHelp"), blocked: !periods.length ? t("noOpenPeriodAvailable") : !foreign.length ? t("noForeignCurrency") : "", label: t("runFxRevaluation"), ask: askRevaluation },
+    { key: "year", title: t("closeFiscalYear"), help: t("closeFiscalYearHelp"), blocked: !years.length ? t("noFiscalYearToClose") : "", label: t("closeFiscalYear"), ask: askYearEnd },
+  ];
+  const entries = data?.recentEntries || [];
+  const eventName = (entry: RecentEntry) => entry.postingEvent === "YEAR_END_CLOSED" ? t("closeFiscalYear") : t("fxRevaluation");
+  const open = (id: string) => router.push(`/enterprise-modules/FINANCE_ACCOUNTING?tab=entries&entry=${encodeURIComponent(id)}`);
 
-  async function closeYear() {
-    if (!fiscalYearId) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await requestJson(`/api/enterprise/${organizationId}/financial-close/year-end`, copy.failure, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ fiscalYearId }),
-      });
-      setNotice(copy.successYear); await load();
-    } catch (runError) { setError(safeFinanceError(runError, copy.failure, locale)); }
-    finally { setBusy(false); }
-  }
-
-  return <div className="min-w-0 space-y-5">
-    <div className="flex min-w-0 flex-col gap-3 border-b border-dtsc-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0"><div className="flex items-center gap-2"><BookCheck className="h-5 w-5 text-dtsc-blue" /><h2 className="font-black text-dtsc-ink">{copy.title}</h2></div><p className="mt-1 max-w-4xl text-sm leading-6 text-dtsc-muted">{copy.description}</p></div>
-      <Button variant="outline" onClick={() => void load()} disabled={loading || busy}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />{copy.refresh}</Button>
-    </div>
-    {error ? <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950/20 dark:text-red-200">{error}</p> : null}
-    {notice ? <p className="rounded-xl border border-dtsc-border bg-dtsc-soft p-3 text-sm font-bold text-dtsc-ink">{notice}</p> : null}
-
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5">
-        <h3 className="font-black text-dtsc-ink">{copy.fxTitle}</h3><p className="mt-1 text-sm leading-6 text-dtsc-muted">{copy.fxDescription}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.period}</span><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3" value={periodId} onChange={(event) => setPeriodId(event.target.value)} disabled={busy || loading}>{(data.periods || []).map((period) => <option key={period.id} value={period.id}>{period.fiscalYear?.code ? `${period.fiscalYear.code} · ` : ""}{period.code} · {financeStatusLabel(period.status, locale)}</option>)}</select></label>
-          <label className="space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.currency}</span><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3" value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value)} disabled={busy || loading}>{foreignCurrencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.code}{currency.name ? ` · ${currency.name}` : ""}</option>)}</select></label>
-        </div>
-        {!loading && !(data.periods || []).length ? <p className="mt-3 text-sm text-dtsc-muted">{copy.noPeriod}</p> : null}
-        {!loading && !foreignCurrencies.length ? <p className="mt-3 text-sm text-dtsc-muted">{copy.noForeignCurrency}</p> : null}
-        <Button className="mt-4" disabled={!canRun || busy || !periodId || !currencyCode} onClick={() => void runFx()}>{copy.runFx}</Button>
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={t("closingOperationsTitle")} />
+    {failure ? <ProfessionalError message={failure} notify={false} /> : !data ? <ProfessionalLoading rows={3} /> : <>
+      <ul className="divide-y divide-dtsc-border border-b border-dtsc-border [&>li:first-child]:pt-0">{operations.map((operation) => <li key={operation.key} className="flex min-w-0 flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0"><h2 className="text-body font-semibold text-dtsc-ink">{operation.title}</h2><p className="mt-0.5 max-w-3xl text-meta text-dtsc-muted">{operation.blocked || operation.help}</p></div>
+        {canRun && !operation.blocked ? <Button type="button" variant="outline" className="w-fit shrink-0" disabled={busy} onClick={operation.ask}>{operation.label}</Button> : null}
+      </li>)}</ul>
+      <section aria-label={t("postedByClosing")} className="min-w-0">
+        <h2 className="mb-2 text-heading text-dtsc-ink">{t("postedByClosing")}</h2>
+        {entries.length ? <BusinessList ariaLabel={t("postedByClosing")}>{entries.map((entry) => {
+          const reversal = entry.reversalRecordsAsOriginal?.[0]?.reversalEntry;
+          return <BusinessListItem key={entry.id} title={eventName(entry)} meta={[financeDate(entry.accountingDate, locale), entry.number].join(" · ")}
+            description={[formatAccountingNarrative(entry.description, locale), reversal ? `${t("reversedBy")} ${reversal.number}, ${financeDate(reversal.accountingDate, locale)}` : ""].filter(Boolean).join(" · ")}
+            status={<RegisterStanding amount={financeMoney(entry.totalDebit, entry.functionalCurrencyCode, locale)}><StatusBadge tone={financeStatusTone(entry.status)}>{financeStatusLabel(entry.status, locale)}</StatusBadge></RegisterStanding>}
+            onOpen={() => open(entry.id)} openLabel={`${t("openRecord")} ${entry.number}`}
+            actions={<ContextActions label={`${t("recordActions")} ${entry.number}`} actions={[{ id: "open", label: t("openJournalEntry"), icon: Eye, onSelect: () => open(entry.id) }, ...(reversal ? [{ id: "reversal", label: t("openReversal"), icon: ArrowRightLeft, onSelect: () => open(reversal.id) }] : [])]} />} />;
+        })}</BusinessList> : <EmptyState compact title={t("nothingPostedByClosing")} description={t("nothingPostedByClosingHelp")} />}
       </section>
-
-      <section className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-5">
-        <h3 className="font-black text-dtsc-ink">{copy.yearTitle}</h3><p className="mt-1 text-sm leading-6 text-dtsc-muted">{copy.yearDescription}</p>
-        <label className="mt-4 block space-y-1 text-sm font-bold text-dtsc-ink"><span>{copy.fiscalYear}</span><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-3" value={fiscalYearId} onChange={(event) => setFiscalYearId(event.target.value)} disabled={busy || loading}>{(data.fiscalYears || []).map((year) => <option key={year.id} value={year.id}>{year.code} · {financeStatusLabel(year.status, locale)} · {financeDate(year.startDate, locale)} → {financeDate(year.endDate, locale)}</option>)}</select></label>
-        {!loading && !(data.fiscalYears || []).length ? <p className="mt-3 text-sm text-dtsc-muted">{copy.noYear}</p> : null}
-        <Button className="mt-4" disabled={!canRun || busy || !fiscalYearId} onClick={() => void closeYear()}>{copy.closeYear}</Button>
-      </section>
-    </div>
-
-    <section className="min-w-0">
-      <h3 className="font-black text-dtsc-ink">{copy.history}</h3>
-      {loading ? <p className="py-8 text-center text-sm text-dtsc-muted">…</p> : !(data.recentEntries || []).length ? <p className="mt-3 border-y border-dashed border-dtsc-border py-8 text-center text-sm text-dtsc-muted">{copy.empty}</p> : <div className="mt-3 divide-y divide-dtsc-border border-y border-dtsc-border">{(data.recentEntries || []).map((entry) => {
-        const reversal = entry.reversalRecordsAsOriginal?.[0]?.reversalEntry;
-        return <article key={entry.id} className="py-4"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="font-black text-dtsc-ink">{entry.number}</span><StatusBadge tone={financeStatusTone(entry.status)}>{financeStatusLabel(entry.status, locale)}</StatusBadge></div><p className="mt-1 text-sm text-dtsc-muted">{entry.description} · {financeDate(entry.accountingDate, locale)}</p><p className="mt-1 text-xs text-dtsc-muted">{entry.postingEvent} · {financeMoney(entry.totalDebit, entry.functionalCurrencyCode, locale)}</p>{reversal ? <p className="mt-1 text-xs font-bold text-dtsc-muted">{copy.reversal}: {reversal.number} · {financeDate(reversal.accountingDate, locale)}</p> : null}</div></div></article>;
-      })}</div>}
-    </section>
-  </div>;
+    </>}
+    <FinanceDecisionDialog decision={decision} organizationId={organizationId} locale={locale} busy={busy} error={error} onClose={() => { if (!busy) setDecision(null); }} />
+  </ModuleWorkspace>;
 }

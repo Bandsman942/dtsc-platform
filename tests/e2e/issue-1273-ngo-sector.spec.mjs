@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { workflowTestLoader } from "../../scripts/lib/workflow-test-loader.mjs";
 
 const baseUrl = process.env.E2E_BASE_URL;

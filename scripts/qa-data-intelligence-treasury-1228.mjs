@@ -22,7 +22,7 @@ const rows = [
   { ...localRows[0], id: "transfer", currencyCode: "USD", direction: "OUTBOUND", transactionType: "TRANSFER", transferId: "transfer", amount: new Prisma.Decimal("10") },
   { ...localRows[0], id: "reversed", status: "REVERSED", amount: new Prisma.Decimal("0.000001") },
   // #1389: what the till, the Mobile Money counter and a payment write.
-  { ...localRows[0], id: "till", currencyCode: "EUR", transactionType: "RETAIL_POS_SALE", amount: new Prisma.Decimal("3") },
+  { ...localRows[0], id: "till", currencyCode: "EUR", transactionType: "RETAIL_POS_SALE", financialAccountId: "till-account", financialAccount: { siteId: "shopA" }, amount: new Prisma.Decimal("3") },
   { ...localRows[0], id: "counter", currencyCode: "EUR", direction: "OUTBOUND", transactionType: "MOBILE_MONEY_DEPOSIT_CASH", amount: new Prisma.Decimal("4") },
   { ...localRows[0], id: "airtime", currencyCode: "EUR", transactionType: "TELCO_TOPUP_TENDER", amount: new Prisma.Decimal("5") },
   { ...localRows[0], id: "paid", currencyCode: "EUR", reference: "bank slip", transactionType: "CUSTOMER_PAYMENT", paymentId: "payment", payment: { number: "PAY-27" }, amount: new Prisma.Decimal("6") },
@@ -31,6 +31,7 @@ const rows = [
 const holds = (row, where) => Object.entries(where).every(([key, condition]) => {
     if (key === "OR") return condition.some((entry) => holds(row, entry));
     if (key === "AND") return condition.every((entry) => holds(row, entry));
+    if (key === "financialAccount") return condition.siteId.in.includes(row.financialAccount?.siteId);
     if (key === "payment") return holds({ reference: row.payment?.number || "" }, { reference: condition.number });
     if (key === "transactionType" && typeof condition === "object") return condition.startsWith ? row.transactionType.startsWith(condition.startsWith) : row.transactionType.includes(condition.contains);
     if (key === "paymentId" && condition.not === null) return Boolean(row.paymentId);
@@ -45,7 +46,9 @@ function exactSum(count) {
 }
 let reads = 0;
 let canView = true;
+let readerSites = null;
 let listFilter;
+const accounts = [{ id: "account", siteId: null }, { id: "till-account", siteId: "shopA" }];
 const tx = {
   enterpriseTreasuryTransaction: {
     findMany: async ({ where, orderBy, skip, take }) => {
@@ -66,7 +69,7 @@ const tx = {
         return [...new Set(found.map((row) => row.direction))].map((direction) => ({ direction, _count: { _all: found.filter((row) => row.direction === direction).length } }));
       }
       assert.deepEqual(by, ["currencyCode", "direction", "status"]);
-      assert.ok(Object.keys(where).length === 1 || where === listFilter);
+      assert.ok(Object.keys(where).length === 1 || Object.keys(where).join() === "organizationId,financialAccount" || where === listFilter);
       const groups = new Map();
       const Exact = Prisma.Decimal.clone({ precision: 48 });
       for (const row of matching(where)) {
@@ -105,7 +108,12 @@ const load = workflowTestLoader({
       return { page: +(searchParams.get("page") || 1), pageSize: +(searchParams.get("pageSize") || 10), status: searchParams.get("status"), search: searchParams.get("search") };
     },
   },
-  "@/lib/prisma": { prisma: { $transaction: async (callback, { isolationLevel }) => {
+  // #1392: the history follows the accounts of the reader. The owner of these checks reads them all.
+  "@/lib/enterprise/retail/site-access": { retailFinanceReadSiteScope: async (organizationId, userId, capability) => {
+    assert.deepEqual([organizationId, userId, capability], [tenant, "cashier", "CLOSE_CASH"]);
+    return readerSites;
+  } },
+  "@/lib/prisma": { prisma: { enterpriseFinancialAccount: { findMany: async ({ where }) => { assert.equal(where.organizationId, tenant); return accounts.filter((row) => !where.siteId || where.siteId.in.includes(row.siteId)); } }, $transaction: async (callback, { isolationLevel }) => {
     reads++;
     assert.equal(isolationLevel, "RepeatableRead");
     return callback(tx);
@@ -145,6 +153,18 @@ assert.deepEqual(await found("transactionType=PAYMENT"), ["paid"]);
 assert.deepEqual(await found("transactionType=MOBILE_MONEY_COUNTER&search=PAY-27"), [], "a family never replaces the search");
 assert.deepEqual(await found("search=pay-27"), ["paid"], "a movement is found by the number of its payment");
 assert.deepEqual((await (await request("currencyCode=EUR&direction=OUTBOUND")).json()).statusTotals, { INBOUND: 3, OUTBOUND: 1 });
+// #1392: someone posted to a shop reads the movements of its accounts, and the counts and totals follow.
+readerSites = ["shopA"];
+const limited = await (await request("direction=INBOUND")).json();
+assert.deepEqual(limited.items.map((row) => row.id), ["till"], "only the accounts of the shop are read");
+assert.deepEqual(limited.statusTotals, { INBOUND: 1 });
+assert.deepEqual(limited.generalTotals, limited.filteredTotals, "the general total never gives away the other accounts");
+const hiddenBalance = await (await request("accountId=account&to=2026-11-25")).json();
+assert.equal(hiddenBalance.metrics?.treasuryBalanceAt, undefined, "the balance of an account out of sight is not given either");
+assert.deepEqual(hiddenBalance.items, []);
+readerSites = [];
+assert.equal((await (await request("")).json()).pagination.total, 0, "a person without a shop reads nothing");
+readerSites = null;
 const previousReads = reads;
 assert.equal((await request("", "different-tenant")).status, 403);
 canView = false;

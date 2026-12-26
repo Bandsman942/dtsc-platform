@@ -132,14 +132,15 @@ function filteredMetricLabel(row: FinanceFilteredTotal, locale: Locale, statusLa
   ].filter(Boolean).join(" · ");
 }
 
-export function formatAnalyticsAmount(row: Pick<FinanceFilteredTotal, "amount" | "currencyCode">, locale: Locale) {
+/** Never rounded. Files and totals name the currency by its code; a list uses the same symbol as the rest of Finance. */
+export function formatAnalyticsAmount(row: Pick<FinanceFilteredTotal, "amount" | "currencyCode">, locale: Locale, currencyDisplay: "code" | "symbol" = "code") {
   const [whole, fraction = ""] = row.amount.split(".");
   const precision = Math.max(2, fraction.length);
   try {
     const formatter = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", {
       style: "currency",
       currency: row.currencyCode,
-      currencyDisplay: "code",
+      currencyDisplay,
       minimumFractionDigits: precision,
       maximumFractionDigits: precision,
     });

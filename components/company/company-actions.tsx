@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Star, ArrowUpRight } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import { switchWorkspace } from "@/lib/client/workspace-switch";
 import { subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
 
 export function CompanySync({ ids }: { ids: string[] }) {
@@ -57,9 +58,8 @@ export function OpenSpace({ id, current }: { id: string; current: boolean }) {
     setBusy(true);
     try {
       if (!current) {
-        const response = await fetch("/api/account/context", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId: id }) });
-        const result = await response.json();
-        if (!response.ok || !result.ok) {
+        const result = await switchWorkspace(id);
+        if (!result.ok) {
           if (result.reasonCode === "MFA_REQUIRED") {
             toastError(en ? "Sign in with two-factor authentication." : "Reconnectez-vous avec la double authentification.");
             return;

@@ -354,6 +354,8 @@ export async function getAccountingEntryTrace(
     select: {
       id: true,
       number: true,
+      journalId: true,
+      fiscalPeriodId: true,
       accountingDate: true,
       documentDate: true,
       reference: true,

@@ -1,5 +1,6 @@
 import { canReadMeetingSource } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { NextResponse } from "next/server";
+import { financeRefusalIsTold } from "@/lib/enterprise/accounting/finance-notices";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -175,7 +176,9 @@ export async function POST(req: Request, { params }: Params) {
       else await recordApprovalDecision(decisionArgs);
     }
     const approval = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } });
-    if (current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title: data.action === "APPROVE" ? "Validation approuvée" : data.action === "REJECT" ? "Validation rejetée" : "Validation annulée", body: data.decisionComment || "Une décision a été prise sur votre demande de validation.", targetUrl: current.targetEntityType === "EnterpriseSalesInvoice" ? `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(current.targetEntityId)}` : current.targetEntityType === "EnterprisePurchase" ? enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId) : workCoordinationDeepLink("APPROVAL", id) });
+    // A Finance refusal has already told its author, with its reason, in the transaction of the decision.
+    const told = data.action === "REJECT" && financeRefusalIsTold(current.targetEntityType);
+    if (!told && current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title: data.action === "APPROVE" ? "Validation approuvée" : data.action === "REJECT" ? "Validation rejetée" : "Validation annulée", body: data.decisionComment || "Une décision a été prise sur votre demande de validation.", targetUrl: current.targetEntityType === "EnterpriseSalesInvoice" ? `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(current.targetEntityId)}` : current.targetEntityType === "EnterprisePurchase" ? enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId) : workCoordinationDeepLink("APPROVAL", id) });
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_APPROVAL_${data.action}`, entity: "EnterpriseApproval", entityId: id, request: req, metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId, fromStatus: current.status, toStatus: approval?.status, reviewedVersionId: data.reviewedVersionId || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action: data.action } });
     return NextResponse.json({ ok: true, approval });

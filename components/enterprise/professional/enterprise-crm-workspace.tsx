@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
 import { Archive, ArrowRight, CheckCircle2, NotebookPen, Plus, RefreshCcw, XCircle } from "lucide-react";
 import { EnterpriseIdentityLinkChoice, type EnterpriseIdentityLinkChoiceValue } from "@/components/enterprise/identity-links/identity-link-choice";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
@@ -16,7 +15,7 @@ import { nextActionIsLate } from "@/lib/enterprise/crm-sales/deadlines";
 import { publishEnterpriseCrmUpdate, subscribeEnterpriseCrmUpdates } from "@/lib/enterprise/crm-sales/client-sync";
 import { professionalMutation, ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading, ProfessionalSearch, ProfessionalTabs, useProfessionalCollection } from "@/components/enterprise/professional/professional-erp-ui";
 import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, professionalErpT, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
-import { knownTotal, RecordFacts, RecordFooter, RegisterPager, RegisterStanding, replaceAddress, useAddressedRecord } from "@/components/enterprise/professional/register-parts";
+import { knownTotal, RecordFacts, RecordFooter, RegisterPager, RegisterStanding, useAddress, useAddressedRecord } from "@/components/enterprise/professional/register-parts";
 import { BusinessPartyIdentityFields, type BusinessPartyIdentityLabels } from "@/components/enterprise/shared/business-party-identity-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -85,7 +84,7 @@ export function EnterpriseCrmWorkspace({ organizationId, organizationName, defin
     countryCode: t("customers.countryCode"),
   };
   // The address holds the view: a link leads to it, and a reload keeps it.
-  const searchParams = useSearchParams();
+  const [searchParams, changeAddress] = useAddress();
   const requestedView = searchParams.get("view") as CrmView | null;
   const view: CrmView = requestedView && CRM_VIEWS.includes(requestedView) ? requestedView : "PIPELINE";
   const [search, setSearch] = useState("");
@@ -282,7 +281,7 @@ export function EnterpriseCrmWorkspace({ organizationId, organizationName, defin
   function openView(next: CrmView, status = "") {
     setRecordStatus(status);
     setPage(1);
-    if (next !== view) replaceAddress((params) => { if (next === "PIPELINE") params.delete("view"); else params.set("view", next); });
+    if (next !== view) changeAddress((params) => { if (next === "PIPELINE") params.delete("view"); else params.set("view", next); });
   }
   function openCreate(kind: "LEAD" | "OPPORTUNITY") {
     resetFeedback();

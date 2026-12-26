@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 
 // No sign-in here: the facts entered in the Console are covered by issue-1379-public-site-content.
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";

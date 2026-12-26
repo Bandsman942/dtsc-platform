@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
 import { Pencil, Plus, UploadCloud } from "lucide-react";
 import { currencyChoices, Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { commercialHotfixCopy } from "@/components/enterprise/professional/commercial-hotfix-copy";
@@ -12,7 +11,7 @@ import { CatalogUnitConversionPanel } from "@/components/enterprise/professional
 import { CatalogImportControls } from "@/components/enterprise/professional/catalog-import-controls";
 import { ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading, ProfessionalSearch, ProfessionalTabs, professionalMutation, useProfessionalCollection } from "@/components/enterprise/professional/professional-erp-ui";
 import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, professionalErpT, useProfessionalErpLocale, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
-import { knownTotal, RecordFacts, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { knownTotal, RecordFacts, RegisterPager, RegisterStanding, useAddress } from "@/components/enterprise/professional/register-parts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -44,7 +43,7 @@ export function EnterpriseCatalogWorkspace({ organizationId, organizationName, d
   const hotfix = commercialHotfixCopy(locale);
   const t = useCallback((key: Parameters<typeof professionalErpT>[1], values?: Record<string, string | number>) => professionalErpT(locale, key, values), [locale]);
   // The address holds the view: a link leads to it, and a reload keeps it.
-  const searchParams = useSearchParams();
+  const [searchParams, changeAddress] = useAddress();
   const requestedTab = searchParams.get("view") as CatalogView | null;
   const tab: CatalogView = requestedTab && CATALOG_VIEWS.includes(requestedTab) ? requestedTab : "ALL";
   const [search, setSearch] = useState("");
@@ -174,7 +173,7 @@ export function EnterpriseCatalogWorkspace({ organizationId, organizationName, d
 
   return <ModuleWorkspace density="compact">
     <ModuleHeader compact title={t("catalog.title")} primaryAction={canWrite ? <Button className="min-w-11" onClick={creation.onSelect}><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{creation.label}</span></Button> : undefined} />
-    <ProfessionalTabs value={tab} onChange={(next) => { replaceAddress((params) => { if (next === "ALL") params.delete("view"); else params.set("view", next); }); setPage(1); }} label={t("catalog.views")} items={views} />
+    <ProfessionalTabs value={tab} onChange={(next) => { changeAddress((params) => { if (next === "ALL") params.delete("view"); else params.set("view", next); }); setPage(1); }} label={t("catalog.views")} items={views} />
     <ModuleToolbar className="overflow-visible rounded-none border-0 bg-transparent p-0 sm:p-0"
       search={<ProfessionalSearch value={search} onChange={(value) => { setSearch(value); setPage(1); }} placeholder={t("catalog.search")} />}
       controls={registerView ? (menu.length ? <ListTools menu={menu} /> : undefined) : <ErpDesign2RegisterTools locale={locale} organizationName={organizationName} title={t("catalog.title")}

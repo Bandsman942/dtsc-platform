@@ -5077,6 +5077,7 @@ model OrganizationMember {
   healthStaffAssignment HealthStaffAssignment?
   organizationRoleAssignments EnterpriseOrganizationMemberRole[]
   retailSiteAssignments EnterpriseRetailSiteAssignment[]
+  financeScope EnterpriseFinanceMemberScope?
   ngoAssociationAccount EnterpriseNgoAssociationAccount?
 
   @@unique([organizationId, userId])
@@ -5261,8 +5262,21 @@ model ContactMessage {
   source      String   @default("landing")
   createdAt   DateTime @default(now())
 
+  /// NEW or HANDLED. The changes are kept in AuditLog (entity ContactMessage).
+  status        String    @default("NEW")
+  handledAt     DateTime?
+  handledById   String?
+  handledNote   String?
+  /// PENDING, SENT or FAILED. Null: received before deliveries were recorded (#1393).
+  emailStatus   String?
+  emailError    String?
+  emailAttempts Int       @default(0)
+  emailTriedAt  DateTime?
+
   @@index([email, createdAt])
   @@index([source, createdAt])
+  @@index([status, createdAt])
+  @@index([emailStatus, emailTriedAt])
 }
 
 model SupportTicketAttachment {

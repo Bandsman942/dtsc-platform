@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ACCOUNTING_SCREEN, accountingScreen, DOWNSTREAM_SCREENS, FINANCE_REGISTER } from "./lib/finance-accounting-screens.mjs";
 import { DESIGN, hasClasses } from "./lib/design-contract.mjs";
 
 const root = process.cwd();
@@ -28,6 +29,10 @@ const financeFiles = [
   "components/enterprise/professional/accounting-journal-workbench.tsx",
   "components/enterprise/professional/enterprise-finance-advanced-workspace.tsx",
   "components/enterprise/professional/enterprise-accounting-onboarding-panel.tsx",
+  ...ACCOUNTING_SCREEN, ...DOWNSTREAM_SCREENS, ...FINANCE_REGISTER,
+  "components/enterprise/professional/enterprise-finance-inventory-workspace.tsx",
+  "components/enterprise/professional/enterprise-finance-access-panel.tsx",
+  "components/enterprise/professional/finance-global-access-notice.tsx",
 ];
 for (const file of financeFiles) if (!exists(file)) fail(`Finance UX: fichier requis absent ${file}`);
 
@@ -92,7 +97,7 @@ if (exists(onboarding)) {
 const modulePage = "components/enterprise/enterprise-finance-module-page.tsx";
 const accountingWorkspace = "components/enterprise/professional/enterprise-finance-accounting-workspace.tsx";
 if (exists(accountingWorkspace)) {
-  const content = read(accountingWorkspace);
+  const content = accountingScreen(); // #1392: the workspace and the parts it renders
   for (const token of [
     "EnterpriseAccountingOnboardingPanel",
     "AccountingCompactTable",
@@ -100,7 +105,7 @@ if (exists(accountingWorkspace)) {
     "useToastMessage",
     "FinanceAccountingReferenceSelect",
     'type Space = "home" | "post" | "review" | "configure"',
-    'presentation="editor"',
+    'presentation={editor ? "editor" : undefined}',
     "accounting-query",
     "entry-trace",
   ]) if (!content.includes(token)) fail(`Finance UX: workspace Comptabilité canonique incomplet (${token})`);

@@ -1,9 +1,8 @@
-import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
+import { after, NextResponse } from "next/server";
+import { deliverContactMessage } from "@/lib/contact-messages/deliver";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
 import { publicContactSchema } from "@/lib/validators";
-import { sendZohoMailWebhook } from "@/lib/zoho-mail";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -37,27 +36,14 @@ export async function POST(req: Request) {
       subject: body.data.subject,
       message: body.data.message,
       source: body.data.source || "landing",
+      emailStatus: "PENDING",
+      emailAttempts: 1,
+      emailTriedAt: new Date(),
     },
   });
 
-  const zoho = await sendZohoMailWebhook({
-    subject: body.data.subject,
-    to: [env.DTSC_CONTACT_EMAIL],
-    fromName: body.data.name,
-    fromEmail: body.data.email || undefined,
-    replyTo: body.data.email || undefined,
-    source: body.data.source || "landing-contact",
-    message: [
-      body.data.message,
-      "",
-      "Coordonnées visiteur:",
-      `Nom: ${body.data.name}`,
-      `Email: ${body.data.email || "Non renseigné"}`,
-      `Téléphone: ${body.data.phone || "Non renseigné"}`,
-      `Entreprise: ${body.data.companyName || "Non renseignée"}`,
-      `ID message: ${contactMessage.id}`,
-    ].join("\n"),
-  }).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "Zoho webhook failed" }));
+  // The message is saved: the visitor does not wait for the email, nor learn how it went. The Console does.
+  after(() => deliverContactMessage(contactMessage).catch((error) => console.error("Contact message delivery failed", error)));
 
-  return NextResponse.json({ ok: true, zoho });
+  return NextResponse.json({ ok: true });
 }

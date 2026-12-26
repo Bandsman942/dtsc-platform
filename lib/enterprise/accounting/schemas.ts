@@ -137,6 +137,12 @@ export const journalEntryCreateSchema = z.object({
   lines: z.array(journalLineSchema).min(2).max(500),
 });
 
+/** The same entry, saved again by its author. */
+export const journalEntryUpdateSchema = journalEntryCreateSchema.pick({ journalId: true, fiscalPeriodId: true, accountingDate: true, documentDate: true, reference: true, description: true, lines: true }).extend({
+  entryId: z.string().min(1).max(160),
+  revision: revisionSchema,
+});
+
 export const journalEntryTransitionSchema = z.object({
   action: z.enum(["SUBMIT", "APPROVE", "REJECT", "POST", "CANCEL"]),
   reason: z.string().trim().min(4).max(1000).optional(),

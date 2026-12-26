@@ -187,7 +187,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384 et #1389, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque et Rapprochements.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384, #1389 et #1392, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque, Rapprochements, Comptabilité, Taxes, Clôture, États financiers, Immobilisations et Valorisation du stock.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
@@ -224,12 +224,17 @@ Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384 et #1389, modu
 - **Vue d’ensemble d’un domaine** : ce qui attend la personne, puis la situation, puis la configuration repliée. Une étape bloquante passe en tête. Chaque chiffre ouvre la liste qu’il compte, avec les mêmes droits. Un chiffre à zéro ne prend pas de place dans les actions ; un chiffre interdit est absent, jamais à zéro.
 - **Modifier une pièce** : le formulaire de création, rempli. Il attend que chaque choix enregistré soit connu par son nom. Modifier une pièce refusée la remet en brouillon, et l’écran le dit avant l’enregistrement.
 - **Message après une décision** : il nomme ce qui a été décidé. Approuver, refuser et envoyer ont chacun le leur ; un refus n’est jamais annoncé comme un échec.
+- **Message d’une personne** : ses mots d’abord, les moyens de lui répondre en boutons secondaires, puis une seule action principale, le suivi. Un envoi qui a échoué se dit sur la fiche, avec le geste qui le répare.
 - **Étape impossible** : elle n’est pas proposée tant qu’il manque quelque chose. L’étape qui manque prend sa place.
 - **Refus** : il laisse toujours une suite à l’auteur, ou dit que la pièce s’arrête là.
+- **Titre d’un écran** : ses mots restent entiers. S’il manque de la place, les actions passent dessous ; sur un téléphone, le bouton principal garde son premier mot et toute l’action comme nom accessible (`HeaderActionLabel`).
+- **Liste sans filtre** : son menu « … » se place à côté de la recherche.
+- **Tableau comptable** : en colonnes à partir de 1024 px, en liste en dessous, avec les mêmes lignes et les mêmes actions (`table` de `FinanceRegister`).
+- **Écran fermé à une personne** : il dit pourquoi et à qui demander l’accès, à la place d’une erreur.
 - **Formulaire long** : l’essentiel visible, le reste dans des blocs repliés, nommés d’après leur contenu. Un bloc replié garde ce qui y est saisi.
 - **Action vers un autre module** : elle arrive sur le formulaire déjà rempli, et ne s'affiche que si la personne y a le droit d'écrire.
 
-`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs`, `scripts/qa-finance-operations-design-1377.mjs`, `scripts/qa-finance-steering-design-1384.mjs` et `scripts/qa-finance-treasury-design-1389.mjs` contrôlent ces règles dans les dix-huit modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx` ; un écran Finance part de `components/enterprise/professional/finance-register.tsx`, qui les assemble. Les autres modules les adoptent dans leur propre lot.
+`scripts/qa-notifications-design-1359.mjs`, `scripts/qa-dashboard-design-1363.mjs`, `scripts/qa-stock-design-1366.mjs`, `scripts/qa-sales-design-1368.mjs`, `scripts/qa-commercial-design-1370.mjs`, `scripts/qa-procurement-design-1373.mjs`, `scripts/qa-finance-operations-design-1377.mjs`, `scripts/qa-finance-steering-design-1384.mjs`, `scripts/qa-finance-treasury-design-1389.mjs` et `scripts/qa-finance-accounting-design-1392.mjs` contrôlent ces règles dans les vingt-quatre modules. Les pièces communes sont dans `components/enterprise/professional/register-parts.tsx` ; un écran Finance part de `components/enterprise/professional/finance-register.tsx`, qui les assemble. Les autres modules les adoptent dans leur propre lot.
 
 ## Dialogues
 
@@ -283,6 +288,7 @@ Les seuils sont dans `config/design-drift-baseline.json`. Ils ne montent jamais.
 - Couleur attendue dans un navigateur : `designRgb("action", "dark")`, lue dans le CSS. Le contrôle de dérive compare ce CSS au tableau des couleurs.
 - Élément à trouver dans une page : un rôle, un libellé ou un attribut `data-*`, jamais une classe visuelle.
 - Audit d’accessibilité d’une page entière : appeler `settled(page)` de `tests/e2e/support/settled.mjs` d’abord. Un texte mesuré pendant son fondu a presque la couleur du fond.
+- Nouveau test de navigateur : importer `test` et `expect` de `tests/e2e/support/test.mjs`. Depuis Next 15.5, une page envoyée après son écran de chargement reste cachée jusqu’à 300 ms, parfois en double. Ce module attend qu’elle soit affichée.
 - Pas de `loading.tsx` : avec Next 15.5, il laisse des clics et des actualisations sans effet (#1402). `NavigationProgress` annonce les navigations.
 - Un changement de comportement modifie le test concerné dans la PR qui le livre. Accessibilité, zones sûres et cibles de 44 px restent écrites dans chaque test.
 

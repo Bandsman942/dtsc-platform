@@ -1,9 +1,64 @@
-## 2026-12-25 — v1.66.6 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
+## 2026-12-26 — v1.70.1 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
 
 - Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.
 - Nouvelle tâche quotidienne de conservation (`/api/internal/workflows/process?dataRetention=1`, 3 h 40 UTC), inactive tant que `DATA_RETENTION_WORKER_ENABLED` et `DATA_RETENTION_CRON_ENABLED` ne valent pas `true`. Après 30 jours, les journaux d’API ne gardent que les trois premiers octets de l’adresse IPv4 et perdent le navigateur ; après 90 jours, ils sont supprimés. Les jetons de réinitialisation expirés ou utilisés depuis plus de 7 jours sont supprimés. Travail par lots de 5 000, borné à 45 secondes par passage.
-- Migration additive `20261225210000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
+- Migration additive `20261226030000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
 - Le 25 déc. 2026, la première activation supprimerait environ 295 000 journaux de plus de 90 jours et masquerait environ 540 000 adresses IP de 30 à 90 jours. La console d’administration n’affichera plus de journaux d’API de plus de 90 jours.
+
+## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
+
+- La durée de conservation choisie par une entreprise est appliquée chaque nuit : une conversation est effacée quand elle n’a reçu aucun message depuis cette durée. Avant, le réglage n’avait aucun effet.
+- Correction : une conversation ou un message supprimé était seulement masqué. Il est maintenant effacé définitivement sous 30 jours.
+- Les copies partent aussi : consignes, avis, résultats d’outils, documents du Studio. Les opérations faites dans l’ERP et leur reçu restent.
+- Paramètres : la règle en clair, les conversations concernées et le dernier effacement. Raccourcir la durée annonce d’abord le nombre de conversations effacées.
+- « Infos » d’une conversation donne la date d’effacement prévue et un statut lisible.
+- Chaque passage laisse une trace d’audit par entreprise, sans titre ni texte. Un changement de durée garde l’ancienne et la nouvelle valeur.
+- Politique de confidentialité : durées de l’assistant d’entreprise, en français et en anglais. Nouvelle version : 26 décembre 2026.
+- Retiré : une seconde durée, enregistrée avec les réglages de l’entreprise sans écran ni usage.
+- Éteint en Production jusqu’à l’accord du propriétaire (`ENTERPRISE_AI_RETENTION_CRON_ENABLED`). Aucune migration. Suite : notifications (#1414). [Règles et recette](enterprise-ai-assistant.md#conservation-et-effacement-1361).
+
+## 2026-12-26 — v1.69.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
+
+- Correction : après un changement d’entreprise, un renouvellement de session en cours pouvait ramener la personne dans l’entreprise précédente. Le registre des sessions garde maintenant le dernier choix, et chaque lecture de session le suit.
+- Correction : un onglet resté ouvert sur l’ancienne entreprise enregistrait dans la nouvelle sans le dire. Il demande maintenant dans laquelle continuer. « Revenir » garde le texte en cours de saisie.
+- Correction : le même croisement pouvait effacer la preuve de double authentification donnée à l’instant, et déconnecter la personne.
+- L’avertissement de fin de session s’affiche aussi en anglais.
+- Une migration additive : quatre colonnes sur `AuthSession`. Les sessions ouvertes continuent sans reconnexion.
+
+## 2026-12-26 — v1.69.0 candidate — Inscription : la phrase acceptée est celle qui est enregistrée (#1356)
+
+- La case affiche la phrase exacte que DTSC enregistre, avec un lien vers les Conditions et un vers la Politique de confidentialité, dans la langue de la page. Avant, la preuve portait une autre phrase, dans la langue du navigateur.
+- La preuve garde la phrase entière, sa langue, sa version et la date. Les preuves déjà enregistrées ne changent pas. Aucune migration.
+- Si un texte légal change pendant une inscription, aucun compte n’est créé : la page montre la nouvelle phrase et demande un nouvel accord.
+- Un champ oublié ou une case non cochée s’explique à côté du champ. Avant, un seul message disait « informations incomplètes ».
+- Inscription, connexion, mot de passe oublié et nouveau mot de passe suivent le choix FR/EN. Les messages d’erreur, le code et le lien envoyés par e-mail aussi.
+- Un compte créé en anglais s’ouvre en anglais.
+- Étape du code : « Modifier mes informations » revient au formulaire sans tout ressaisir. [Règles et recette](LEGAL_TEXTS.md#accord-donné-à-linscription-1356).
+
+## 2026-12-25 — v1.68.0 candidate — Comptabilité & conformité au nouveau design, accès aux finances choisi par le propriétaire (#1392)
+
+- Trésorerie et Banque : un collaborateur affecté à des boutiques ne voit et ne déplace que l’argent de ses boutiques. Le propriétaire et les administrateurs de l’entreprise gardent tous les droits sur toutes les boutiques.
+- Administration entreprise : le propriétaire choisit les collaborateurs qui voient toutes les finances, y compris les comptes centraux. Chaque choix est tracé.
+- Comptabilité, Clôture, États financiers, Immobilisations et Valorisation du stock montrent toute l’entreprise : ils ne s’ouvrent qu’aux personnes qui voient tous les comptes.
+- Un refus est annoncé une fois à l’auteur, avec son motif : écriture, paiement, transfert, financement, clôture, rapprochement, facture, avoir, modèle périodique, règle de taxe.
+- Une écriture en brouillon ou refusée se corrige par son auteur et s’annule. Un paiement, une clôture et un modèle périodique se refusent. Une cession en brouillon s’annule.
+- Comptabilité : À faire, Écritures, Grand livre, Balance, Anomalies et Réglages. Taxes, Clôture, États, Immobilisations, Valorisation, comptabilité périodique, opérations de clôture et cessions s’ouvrent sur leur liste.
+- Correction : un taux de taxe saisi 16 était refusé ou mal compris ; il se saisit en pourcentage.
+- Correction : l’aperçu d’un transfert montrait le solde d’un compte que la personne ne voit pas.
+- Correction : la quantité d’une entrée sans coût était arrondie à trois décimales.
+- Correction : 51 opérations comptables portaient le nom « Autre catégorie », et 62 refus un message général. Chacun a sa phrase, en français et en anglais.
+- Une migration additive : la table des accès aux finances, vide à la livraison.
+
+## 2026-12-25 — v1.67.0 candidate — Messages du site : lire, répondre, suivre (#1393)
+
+- Administration DTSC → Clients, revenus et service → « Messages du site ». La liste s’ouvre sur les messages à traiter. Avant, la Console ne montrait que leur nombre.
+- Répondre depuis la fiche : appel, WhatsApp ou e-mail, avec les premiers mots déjà écrits.
+- Marquer traité, avec la suite donnée. L’historique garde qui, quand et quoi.
+- Correction : si l’e-mail d’un message ne partait pas, personne ne le savait. L’envoi essaie maintenant deux chemins, garde son résultat, prévient les administrateurs dans l’application et peut être relancé.
+- Correction : le site renvoyait au navigateur du visiteur le motif technique d’un envoi raté, pour un message comme pour une inscription à la newsletter.
+- Le visiteur n’attend plus la fin de l’envoi pour lire « C’est noté ».
+- Accueil de la Console : « Messages du site à traiter » dans les décisions en attente, et l’état des e-mails mesuré sur les envois réels du site.
+- Réservé aux administrateurs, comme les prospects de la newsletter. Migration additive, aucune nouvelle route. [Règles et recette](STANDARD_DTSC_CONTENT_CONSOLE.md#messages-du-site-1393).
 
 ## 2026-12-25 — v1.66.5 candidate — Base : index, unicités et clés étrangères manquants
 
@@ -2516,7 +2571,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Deux CHECKs PostgreSQL maintiennent le statut RESERVED et interdisent toute utilisation anticipée des champs d'exécution.
 - QA PostgreSQL two-tenants intégrée à Quality/Migration. Aucun Cron, aucun worker, aucune API ou activation ; E2E propriétaire #850 requis avant fusion.
 
-
 ## 2026-10-16 — WF-06S2C : préflight inertiel de scheduler (#848, parent #843 / #819)
 
 - Service serveur strictement **lecture seule** pour horaires `DISABLED` : revalidation live du tenant/acteur/entitlement WORKFLOWS/source ERP/version publiée, validation DST SKIP/FIRST et curseur canonique.
@@ -2548,7 +2602,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Rejet des sources cross-tenant avant lecture et borne pré-parsing d'arbres récursifs (même profondeur extrême), pour éviter une saturation de pile.
 - QA ciblée intégrée à la régression ; RFC sécurité et rollback documentés. **Pas d'activation dans le moteur, aucune migration, OWNER_E2E #839 requis avant merge**.
 
-
 ## 2026-10-16 — WF-06A : contrat horaire déterministe non activé (#837 / #819)
 
 - Tranche pure : planificateur DAILY/WEEKLY à fuseau IANA, fenêtres bornées, clé tenant/version/date locale, politiques DST SKIP/FIRST explicites et testées.
@@ -2565,7 +2618,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Deux QA obligatoires : projection/éditeur 10 nœuds et conflit de sauvegarde avec verrou et refus des éditions cross-tenant/publiées.
 - #816/#817 sont fusionnés en Production ; l'éditeur visuel de #818 reste **non déployé**, dans l'attente des tests navigateur et de OWNER_E2E #818.
 
-
 ## 2026-10-16 — WF-04 : diagnostics workflow par périmètre et latences (#817)
 
 - Ajout d'échantillons p50/p95/p99 et d'âges d'attente, avec horodatage, fenêtre de 30 jours, limite explicite de 500 exécutions et null pour données manquantes.
@@ -2573,7 +2625,6 @@ Le suivi du périmètre et des preuves est documenté dans [le dossier du hotfix
 - Les deux workers remontent le nombre de leases expirées du outbox interne (pas de confusion avec un KPI tenant).
 - Nouveau runbook d'incident et QA de calcul/visibilité intégrée à la régression ; aucun nouveau stockage ni secret.
 - Dépend de #816 avant toute fusion ; OWNER_E2E #817 restant à effectuer.
-
 
 ## 2026-10-16 — WF-03 : publication immuable et démarrage manuel (#816)
 
@@ -3286,7 +3337,6 @@ Ce document suit en français professionnel les améliorations apportées à DTS
 
 - Les formulaires actifs Factures, Paiements, Achats, RH, Paie, Projets et Manufacturing ne proposent plus USD comme valeur de secours silencieuse.
 - Les erreurs de fuseau ou de devise fonctionnelle requise utilisent des codes métier sûrs et restent sans migration destructive.
-
 
 ## 2026-09-18 — Hotfix #664 : validations et collaboration Finance
 
@@ -4275,7 +4325,6 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - HIRMS Santé/Pharmacie : navigation UAT/PRODUCTION unifiée, KPI de prérequis, historiques factures/OCR filtrables, badges interprétables, dates, pagination et export CSV audité.
 - Téléchargement du modèle standard HSL via OAuth entreprise existant ; pas de champ médical fabriqué ni de rapprochement de paiement automatique.
 - Référence : `docs/HOTFIX_1132_VERCEL_ROUTES_HIRMS_DESIGN2.md` ; aucune fusion avant E2E propriétaire.
-
 
 ## 2026-11-22 — Hotfix #1221 (branche, validation en attente)
 - KIN FOREX RETAIL : identité légale et coordonnées commerciales configurables sur factures Retail; snapshot A4/80mm.

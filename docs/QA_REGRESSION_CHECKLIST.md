@@ -1,3 +1,49 @@
+## Conservation de l’IA d’entreprise · #1361
+
+- [ ] [Recette](enterprise-ai-assistant.md#recette-propriétaire-1361) : durée raccourcie, date d’effacement, politique de confidentialité, premier passage après activation.
+- [ ] Un membre sans gestion des paramètres voit la règle, pas le nombre de conversations de l’entreprise.
+
+## Changement d’entreprise et onglets · #1401
+
+- [ ] Deux onglets dans l’entreprise A. Passer à B dans le premier : le second demande « Continuer dans B » ou « Revenir à A ».
+- [ ] « Revenir à A » avec un texte en cours de saisie : le texte est toujours là, et le premier onglet demande à son tour.
+- [ ] « Continuer dans B » : la page se recharge dans B.
+- [ ] Échap, clic à côté : la question reste affichée.
+- [ ] Même parcours avec l’espace personnel, depuis Entreprise, et en acceptant une invitation.
+- [ ] Changer dix fois de suite : l’entreprise affichée est toujours la dernière choisie.
+- [ ] Activer la double authentification avec deux onglets ouverts : aucun n’est déconnecté.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
+## Inscription et accord · #1356
+
+- [ ] [Recette](LEGAL_TEXTS.md#recette) : inscription en français puis en anglais, case non cochée, code reçu par e-mail.
+- [ ] Choisir EN sur un navigateur en français : connexion, inscription, mot de passe oublié et nouveau mot de passe sont en anglais.
+- [ ] Mot de passe refusé, deux mots de passe différents, adresse incomplète : chaque message est sous son champ.
+
+## Comptabilité & conformité, accès aux finances · #1392
+
+- [ ] Propriétaire : Administration entreprise, « Qui voit toutes les finances ». Cocher un comptable, confirmer. Le comptable voit tous les comptes et ouvre Comptabilité.
+- [ ] Décocher ce comptable : il ne voit que ses boutiques, et Comptabilité lui dit à qui demander l’accès.
+- [ ] Vendeur affecté à une boutique : Trésorerie, Banque, historique, transfert et import ne proposent que les comptes de sa boutique.
+- [ ] Propriétaire affecté à une boutique : il voit toujours tous les comptes.
+- [ ] Deux administrateurs changent le choix en même temps : le second est prévenu et relit la liste.
+- [ ] Refuser une écriture, un paiement, une clôture, un transfert et un modèle périodique : l’auteur reçoit une seule notification, avec le motif, qui ouvre la fiche.
+- [ ] Corriger une écriture refusée, la soumettre, l’approuver, la comptabiliser, la contrepasser. Annuler un brouillon.
+- [ ] Grand livre et Balance : liste sur téléphone, colonnes sur ordinateur, export avec les filtres affichés.
+- [ ] Anomalies : chaque ligne dit la cause et mène à l’opération.
+- [ ] Réglages : plan, comptes, exercices, périodes, journaux, règles.
+- [ ] Taxe : saisir 16, puis 2,5. Règle de cumul : refuser, approuver.
+- [ ] Clôture : préparer, ouvrir chaque blocage, soumettre, refuser, préparer de nouveau, approuver, fermer, rouvrir.
+- [ ] États : aperçu, publication, exports.
+- [ ] Immobilisation : mise en service, amortissements, cession en brouillon annulée, cession comptabilisée.
+- [ ] Valorisation : publier, régulariser une entrée sans coût.
+- [ ] Sombre, anglais, 320 px et ordinateur.
+
+## Messages du site · #1393
+
+- [ ] [Recette](STANDARD_DTSC_CONTENT_CONSOLE.md#recette-propriétaire-1393) : message envoyé depuis Contact, réponse en un geste, suite donnée, anciens messages, compte non administrateur.
+- [ ] Un e-mail non parti reste visible dans la liste, sur l’accueil et dans les notifications des administrateurs.
+
 ## Refonte du site public, lot 5 · #1391
 
 - [ ] [Recette](PUBLIC_NAVIGATION_V2.md#recette-propriétaire-1391) : message avec un téléphone seul, WhatsApp, horaires et délai saisis puis vidés, article en anglais, adresse inconnue.

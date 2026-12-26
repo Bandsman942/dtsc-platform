@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 
 // Execute only against a synthetic RETAIL fixture; no production credentials or
 // real retail transactions should ever be reused for this test.

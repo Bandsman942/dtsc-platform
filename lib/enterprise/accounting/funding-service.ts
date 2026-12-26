@@ -5,6 +5,7 @@ import { assertEnterpriseApprovalCandidate, assertEnterpriseApprovalDecision } f
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { fundingPostingEvent } from "@/lib/enterprise/accounting/source-posting-events";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { tellFinanceApprover, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { financeReference, money, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import { reverseJournalEntryTx } from "@/lib/enterprise/accounting/reversal-service";
@@ -210,6 +211,7 @@ export async function createFundingOperation(
         status: "PENDING",
       },
     });
+    await tellFinanceApprover(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseFundingOperation", targetEntityId: funding.id, recipientUserId: input.approverUserId });
     await publishFinanceEvent(tx, {
       organizationId,
       entityType: "EnterpriseFundingOperation",
@@ -316,6 +318,7 @@ export async function rejectAssignedFundingOperation(
     });
     if (decided.count !== 1) throw new EnterpriseAccountingError("FUNDING_APPROVAL_CONFLICT", 409);
 
+    await tellFinanceAuthor(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseFundingOperation", targetEntityId: funding.id, recipientUserId: approval.requestedByUserId, actorUserId, reason });
     const updated = await tx.enterpriseFundingOperation.update({
       where: { id: funding.id },
       data: { status: "REJECTED", revision: { increment: 1 } },

@@ -5,6 +5,8 @@ import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
+import { contactMessageActionSchema } from "@/lib/contact-messages/contact-message";
+import { handleContactMessages, resendContactMessage, setContactMessageHandled } from "@/lib/contact-messages/console-messages";
 import { newsletterSubscriberAdminSchema } from "@/lib/validators";
 
 export async function GET(req: Request) {
@@ -96,4 +98,30 @@ export async function PATCH(req: Request) {
   });
   await writeApiLog({ request: req, statusCode: 200, userId: user.id, startedAt, metadata: { subscriberId: updated.id, status } });
   return NextResponse.json({ ok: true, subscriber: updated });
+}
+
+/** Messages of the public site: same people, same rights. The list itself is read by the page. */
+export async function POST(req: Request) {
+  const startedAt = Date.now();
+  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  if (access.response) return access.response;
+  const { userId, role } = access.session;
+  const answer = async (body: Record<string, unknown>, status = 200) => {
+    await writeApiLog({ request: req, statusCode: status, userId, startedAt });
+    return NextResponse.json(body, { status });
+  };
+  if (role !== UserRole.ADMIN) return answer({ error: "Forbidden" }, 403);
+
+  const parsed = contactMessageActionSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return answer({ error: "Invalid payload" }, 400);
+  const input = parsed.data;
+  const actor = { userId, request: req };
+  if (input.action === "HANDLE_ALL") return answer({ ok: true, count: await handleContactMessages({ before: new Date(input.before), search: input.search }, actor) });
+  if (!await prisma.contactMessage.findUnique({ where: { id: input.id }, select: { id: true } })) return answer({ error: "Not found" }, 404);
+  if (input.action === "RESEND") {
+    const result = await resendContactMessage(input.id, actor);
+    return result ? answer({ ok: result === "SENT" }) : answer({ error: "Conflict" }, 409);
+  }
+  const changed = await setContactMessageHandled(input.id, input.action === "HANDLE", input.action === "HANDLE" ? input.note || null : null, actor);
+  return changed ? answer({ ok: true }) : answer({ error: "Conflict" }, 409);
 }

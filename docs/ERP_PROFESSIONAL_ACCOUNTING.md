@@ -31,6 +31,13 @@ Le workspace dédié expose : Vue d’ensemble, Plans comptables, Comptes, Exerc
 
 Les listes sont paginées côté serveur. Les libellés visibles sont métier et traduits ; aucun UUID ni nom Prisma n’est présenté comme information utilisateur.
 
+## Écran et droits depuis #1392
+
+- Vues : `tab=entries|ledger|trial|anomalies`, et les réglages `setup|charts|accounts|years|periods|journals|rules`. Sans `tab` : « À faire ». Liens : `entry`, ou `recordId` avec `entityType`.
+- Le module montre toute l’entreprise : `companyWideFinanceAllowed` refuse (`FINANCE_GLOBAL_ACCESS_REQUIRED` 403) à qui ne voit pas tous les comptes. Voir [Trésorerie](ERP_PROFESSIONAL_TREASURY.md#qui-voit-quoi-depuis-1392).
+- Une anomalie dit l’opération, la cause et l’écran où la corriger.
+- Comptabilité périodique : un modèle soumis se refuse avec un motif (`REJECT`). Son auteur le reprend et le soumet de nouveau.
+
 ## Maturité
 
 Statut après l’itération 5 : `PROFESSIONAL_READY`.

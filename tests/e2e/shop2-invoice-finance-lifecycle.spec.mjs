@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { workflowTestLoader } from "../../scripts/lib/workflow-test-loader.mjs";

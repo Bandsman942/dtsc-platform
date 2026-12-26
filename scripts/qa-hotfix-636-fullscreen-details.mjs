@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { accountingScreen } from "./lib/finance-accounting-screens.mjs";
 import path from "node:path";
 import process from "node:process";
 
@@ -80,13 +81,16 @@ for (const [start, end] of [["acceptEnterpriseIdentityInvitation", "refuseEnterp
   requireToken(identityServicePath, decision, "await expireIdentityInvitationForDecision(link, userId)", "expiration obligatoire avant " + start);
 }
 
-const accounting = read(accountingPath);
-requireToken(accountingPath, accounting, 'data-horizontal-rail', "les rails Comptabilité doivent déclarer leur scroll horizontal local");
-requireToken(accountingPath, accounting, 'min-w-[8.5rem] shrink-0 snap-start whitespace-normal', "les boutons Configurer doivent conserver une largeur mobile lisible");
-requireToken(accountingPath, accounting, 'onRowClick={(row) => setDetailEntryId(row.id)}', "les écritures compactes doivent ouvrir leur détail");
-requireToken(accountingPath, accounting, 'onRowClick={(row) => setRecordDetail({ kind: configureView as AccountingRecordDetailKind, row })}', "les objets de configuration doivent ouvrir leur détail");
+// #1392: the screen reads as tabs, registers and one full-screen form shared with the rest of Finance.
+const accounting = accountingScreen();
+const accountingRails = read("components/enterprise/professional/professional-erp-ui.tsx");
+requireToken(accountingPath, accounting, '<ProfessionalTabs', "les vues Comptabilité doivent passer par le rail partagé");
+requireToken(accountingPath, accountingRails, 'data-horizontal-rail', "les rails Comptabilité doivent déclarer leur scroll horizontal local");
+requireToken(accountingPath, accounting, '<FilterRail', "les boutons Configurer doivent conserver une largeur mobile lisible");
+requireToken(accountingPath, accounting, 'rowKey={(row) => row.id} onRowClick={onOpen}', "les écritures compactes doivent ouvrir leur détail");
+requireToken(accountingPath, accounting, 'setRecordDetail({ kind: ', "les objets de configuration doivent ouvrir leur détail");
 requireToken(accountingPath, accounting, '<AccountingRecordDetail', "les fiches de configuration doivent utiliser le détail plein écran");
-requireToken(accountingPath, accounting, 'FULLSCREEN_FORM_CLASS', "les formulaires comptables doivent utiliser le contrat plein écran mobile");
+requireToken(accountingPath, accounting, 'presentation={editor ? "editor" : undefined}', "les formulaires comptables doivent utiliser le contrat plein écran mobile");
 requireToken(accountingPath, accounting, '<Field label=', "les formulaires comptables doivent utiliser le champ guidé DTSC");
 forbidToken(accountingPath, accounting, 'key: "actions"', "les actions d’écriture ne doivent plus être empilées dans une cellule compacte");
 

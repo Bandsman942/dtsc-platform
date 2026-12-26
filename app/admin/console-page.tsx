@@ -49,6 +49,7 @@ import { PayrollWorkflowPanel } from "@/components/admin/payroll-workflow-panel"
 import { PlatformIncidentManager } from "@/components/admin/platform-incident-manager";
 import { PromotionalBannerManager } from "@/components/admin/promotional-banner-manager";
 import { PublicPublicationsManager } from "@/components/admin/public-publications-manager";
+import { SiteMessagesWorkspace } from "@/components/admin/site-messages/site-messages-workspace";
 import { SiteContentWorkspace } from "@/components/admin/site-content/site-content-workspace";
 import { SiteVisitsChart } from "@/components/admin/site-visits-chart";
 import { WorkSubmissionReviewPanel } from "@/components/admin/work-submission-review-panel";
@@ -86,7 +87,7 @@ import { getAppSettings } from "@/lib/settings";
 type ConsoleSearchParams = Record<string, string | string[] | undefined>;
 
 const sectionIds: ConsoleSectionId[] = [
-  "overview", "module-maturity", "access", "platform-settings", "ai-control-center", "promotions", "content", "public-site", "users", "organizations", "subscriptions", "support", "visits", "security-audit", "hr-cfo", "sco", "coo", "ceo", "mpo", "cto", "legal"
+  "overview", "module-maturity", "access", "platform-settings", "ai-control-center", "promotions", "content", "public-site", "users", "organizations", "subscriptions", "site-messages", "support", "visits", "security-audit", "hr-cfo", "sco", "coo", "ceo", "mpo", "cto", "legal"
 ];
 
 const readCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
@@ -114,6 +115,7 @@ const manageCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
   users: CONSOLE_CAPABILITIES.USERS_MANAGE,
   organizations: CONSOLE_CAPABILITIES.ORGANIZATIONS_MANAGE,
   subscriptions: CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE,
+  "site-messages": CONSOLE_CAPABILITIES.USERS_MANAGE,
   support: CONSOLE_CAPABILITIES.SUPPORT_MANAGE,
   "security-audit": CONSOLE_CAPABILITIES.SECURITY_MANAGE,
 };
@@ -133,7 +135,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
   const adminRoleAccess = parseAdminRoleAccess(settings.adminRoleAccess);
   const allowedMap = new Map<ConsoleSectionId, boolean>();
   await Promise.all(sectionIds.map(async (id) => {
-    if (id === "access") { allowedMap.set(id, user.role === UserRole.ADMIN); return; }
+    if (id === "access" || id === "site-messages") { allowedMap.set(id, user.role === UserRole.ADMIN); return; }
     if (id === "promotions" && user.role !== UserRole.ADMIN && !await canAccessAdminSection(user, "promotions", adminRoleAccess)) {
       allowedMap.set(id, false);
       return;
@@ -251,6 +253,8 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
     ]);
     content = <div className="space-y-4"><ConsoleFilterBar locale={locale} userId={user.id} action={pathname} search={search} hidden={{ ...interval, pageSize, focus: effectiveFocus }} periodLabel={t("console.reliability.paymentPeriod")} timezone={user.timezone}><ConsoleSelectFilter locale={locale} name="status" label={t("console.filters.status")} value={stringParams.status} options={["ACTIVE", "ATTENTION", "EXPIRING", "NONE", "TRIAL", "PAST_DUE", "PENDING_PAYMENT", "SUSPENDED", "CANCELED", "EXPIRED"].map((value) => ({ value, label: formatEnumLabelForLocale(value, locale) }))} /><ConsoleSelectFilter locale={locale} name="paymentStatus" label={locale === "en" ? "Payment" : "Paiement"} value={paymentStatus} options={Object.values(PaymentStatus).map((value) => ({ value, label: formatEnumLabelForLocale(value, locale) }))} /></ConsoleFilterBar>{canExport && <ConsoleExportLinks locale={locale} links={[{ href: exportHref("payments", { ...stringParams, status: paymentStatus }), label: locale === "en" ? "Export payments" : "Exporter les paiements" }]} />}<BillingReconciliationControl canReconcile={reconcileDecision.allowed} locale={locale} /><div className="space-y-6"><ConsoleJumpLinks label={t("console.detailSections.jumpNav")} items={[{ id: "billing-plans", label: t("console.detailSections.billingPlans") }, { id: "billing-manual", label: t("console.detailSections.billingManual") }, { id: "billing-subscriptions", label: t("console.detailSections.billingSubscriptions") }]} />{show("billing-plans") && <ConsoleSubsection id="billing-plans" title={t("console.detailSections.billingPlans")}><BillingPlanManager plans={dataset.billingPlans} canManage={canManage} locale={user.locale} /></ConsoleSubsection>}{show("billing-manual") && <ConsoleSubsection id="billing-manual" title={t("console.detailSections.billingManual")}><ManualSubscriptionPaymentsAdmin canManage={canManage} currentUserId={user.id} /></ConsoleSubsection>}<ConsoleSubsection id="billing-subscriptions" title={t("console.detailSections.billingSubscriptions")}><AdminBillingSubscriptions canManage={canManage} subscriptions={dataset.organizationSubscriptionItems} plans={dataset.billingPlanOptions} summary={dataset.billingSummary} payments={dataset.paymentAuditItems} />
     <ConsoleServerPagination locale={locale} focus={effectiveFocus} pagination={dataset.paymentPagination} pageKey="paymentPage" pathname={pathname} searchParams={{ ...interval, open: stringParams.open, search, page, status: stringParams.status, planId: stringParams.planId, paymentStatus, pageSize }} /></ConsoleSubsection></div><ConsoleServerPagination locale={locale} focus={effectiveFocus} pagination={dataset.organizationPagination} pathname={pathname} searchParams={{ ...interval, open: stringParams.open, search, status: stringParams.status, planId: stringParams.planId, paymentStatus, pageSize, paymentPage: stringParams.paymentPage }} /></div>;
+  } else if (activeSection === "site-messages") {
+    content = <SiteMessagesWorkspace user={user} params={{ view: stringParams.view, search, page, message: stringParams.message || stringParams.focusId }} />;
   } else if (activeSection === "support") {
     const status = isEnumValue(TicketStatus, stringParams.status) ? stringParams.status as TicketStatus : undefined;
     const priority = isEnumValue(TicketPriority, stringParams.priority) ? stringParams.priority as TicketPriority : undefined;

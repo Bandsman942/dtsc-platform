@@ -6,6 +6,7 @@ import { readTreasuryBalanceAt } from "@/lib/enterprise/accounting/treasury-bala
 import { directionalAmountTotals, directionalPageTotals } from "@/lib/enterprise/common/analytics";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 import { treasuryMovementFilter } from "@/lib/enterprise/accounting/treasury-movement-types";
+import { visibleAccountRecords, visibleFinancialAccountIds } from "@/lib/enterprise/accounting/treasury-access";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
@@ -34,8 +35,10 @@ export async function GET(req: Request, { params }: Params) {
   if (to) to.setHours(23, 59, 59, 999);
 
   /** Every filter of the person except the direction: the count of a direction is the length of its list. */
+  const visible: Prisma.EnterpriseTreasuryTransactionWhereInput = await visibleAccountRecords(organizationId, auth.session.userId);
+  const ownAccounts = await visibleFinancialAccountIds(organizationId, auth.session.userId);
   const searched: Prisma.EnterpriseTreasuryTransactionWhereInput = {
-    organizationId,
+    ...visible,
     ...(status ? { status } : {}),
     ...(accountId ? { financialAccountId: accountId } : {}),
     ...treasuryMovementFilter(transactionType),
@@ -51,7 +54,7 @@ export async function GET(req: Request, { params }: Params) {
       where: scope,
       _sum: { amount: true },
     });
-    const general = aggregateByDirection({ organizationId });
+    const general = aggregateByDirection(visible);
     const [rawItems, total, filteredGroups, generalGroups, balanceAt, directions] = await Promise.all([
       tx.enterpriseTreasuryTransaction.findMany({
         where,
@@ -65,9 +68,9 @@ export async function GET(req: Request, { params }: Params) {
         },
       }),
       tx.enterpriseTreasuryTransaction.count({ where }),
-      Object.keys(where).length === 1 ? general : aggregateByDirection(where),
+      Object.keys(where).length === Object.keys(visible).length ? general : aggregateByDirection(where),
       general,
-      accountId && isValidEnterpriseActivityCivilDate(closingDate)
+      accountId && (ownAccounts === null || ownAccounts.includes(accountId)) && isValidEnterpriseActivityCivilDate(closingDate)
         ? readTreasuryBalanceAt(tx, organizationId, accountId, closingDate, new Date(startedAt))
         : null,
       tx.enterpriseTreasuryTransaction.groupBy({ by: ["direction"], where: searched, _count: { _all: true } }),

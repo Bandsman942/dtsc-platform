@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { PrismaClient } from "@prisma/client";
 import { readFile } from "node:fs/promises";
 
@@ -234,15 +234,23 @@ test.describe.serial("ERP cross-module Finance acceptance", () => {
     });
     try {
       await authenticatedPage.goto(`${baseUrl}/enterprise-modules/FINANCE_ASSETS`);
-      const search = authenticatedPage.getByPlaceholder(/Rechercher sans identifiant technique|Search without technical identifiers/i);
+      const search = authenticatedPage.getByPlaceholder(/Rechercher un bien, un numéro de série|Search an asset, a serial number/i);
       const ready = authenticatedPage.waitForResponse(response =>
         response.url().includes("/asset-accounting?") && new URL(response.url()).searchParams.get("search") === code);
       await search.fill(code);
       const result = await (await ready).json();
       expect(result.filteredTotals).toContainEqual({ currencyCode, status: "ACTIVE", metric: "assetNetBookValue", amount });
       const exact = /12\D345\D678\D900\D000[,.]123456/;
-      await expect(authenticatedPage.getByText(/Sous-totaux filtrés \(toutes pages\)|Filtered subtotals \(all pages\)/).first()).toBeVisible();
-      await expect(authenticatedPage.getByText(exact).first()).toBeVisible();
+      // #1392: the exact value stands on the line of the asset; the totals of the whole search and the files are in the menu of the list.
+      await expect(authenticatedPage.locator("[data-business-list-item]").filter({ hasText: code })).toContainText(exact);
+      const assetTools = authenticatedPage.locator("[data-list-tools]").getByRole("button", { name: /^(Exporter et autres actions|Export and other actions)$/ });
+      await assetTools.click();
+      await authenticatedPage.getByRole("menuitem", { name: /^(Montants par statut|Amounts by status)$/ }).click();
+      await expect(authenticatedPage.locator("[data-finance-amounts]")).toContainText(exact);
+      await authenticatedPage.keyboard.press("Escape");
+      await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
+      await assetTools.click();
+      await authenticatedPage.getByRole("menuitem", { name: /^(Exporter|Export)…$/ }).click();
       for (const format of ["CSV", "Excel", "PDF"]) {
         const download = authenticatedPage.waitForEvent("download");
         await authenticatedPage.getByRole("button", { name: format, exact: true }).click();

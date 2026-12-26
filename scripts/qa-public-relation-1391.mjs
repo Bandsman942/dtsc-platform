@@ -20,7 +20,7 @@ for (const value of ["", "12", "grace", "grace@", "@example.cd", "grace@example"
 const message = { name: "QA", subject: "Sujet", message: "Un message de dix lettres." };
 for (const [contact, valid] of [[{ phone: "0971935917" }, true], [{ email: "a@b.cd" }, true], [{}, false], [{ email: "", phone: " " }, false], [{ email: "a@b" }, false]]) assert.equal(publicContactSchema.safeParse({ ...message, ...contact }).success, valid, JSON.stringify(contact));
 assert.match(read("prisma/schema.prisma"), /model ContactMessage \{\s+id [^\n]+\n\s+name [^\n]+\n\s+email\s+String\?/);
-assert.match(read("app/api/public/contact/route.ts"), /replyTo: body\.data\.email \|\| undefined/);
+assert.match(read("lib/contact-messages/deliver.ts"), /replyTo: message\.email \|\| undefined/);
 
 // 2. Hours and reply time: only what DTSC typed, in its own language.
 assert.equal(identityPromise(defaultDtscIdentity, "hours", "fr"), null);

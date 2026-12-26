@@ -58,6 +58,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/internal/workflows/process?aiRetention=1",
+      "schedule": "23 1 * * *"
+    },
+    {
       "path": "/api/internal/workflows/process?dataRetention=1",
       "schedule": "40 3 * * *"
     }

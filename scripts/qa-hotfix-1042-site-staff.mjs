@@ -17,12 +17,17 @@ const prisma = {
   organizationMember: { findFirst: async () => db.membership },
   enterpriseRetailConfiguration: { findUnique: async () => ({ settingsJson: db.settings }) },
   enterpriseRetailSiteAssignment: { findUnique: async () => db.assignment, findMany: async () => db.assignments },
+  // #1392: no finance access was chosen in this company, unless a check says otherwise.
+  enterpriseFinanceMemberScope: { findUnique: async () => db.financeScope || null, findFirst: async () => db.financeChosen ? { id: "choice" } : null },
 };
+const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const memberScope = { exports: {} };
+vm.runInNewContext(transpile(fs.readFileSync("lib/enterprise/finance-member-scope.ts", "utf8")), { module: memberScope, exports: memberScope.exports, require: (id) => id === "@/lib/prisma" ? { prisma } : require(id), Boolean });
 const code = ts.transpileModule(policySource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const unit = { exports: {} };
 vm.runInNewContext(code, {
   module: unit, exports: unit.exports,
-  require: (id) => id === "@/lib/prisma" ? { prisma } : id === "@/lib/enterprise/retail/errors" ? { EnterpriseRetailError } : require(id),
+  require: (id) => id === "@/lib/prisma" ? { prisma } : id === "@/lib/enterprise/retail/errors" ? { EnterpriseRetailError } : id === "@/lib/enterprise/finance-member-scope" ? memberScope.exports : require(id),
   Set, Promise,
 });
 const { siteStaffCapabilities, retailStaffIsolationIsEnabled, requireRetailSiteCapability, retailInvoiceVisibleSites, retailStockTransferVisibleSites, retailSitesForCapability, retailFinanceReadSiteScope } = unit.exports;
@@ -198,6 +203,21 @@ db.membership = { role: "MEMBER" };
 db.settings = {};
 db.assignments = [{ siteId: "shopA", roleCode: "CASHIER", isActive: false, permissionsJson: null }];
 assert.deepEqual(JSON.parse(JSON.stringify(await retailFinanceReadSiteScope("tenant", "legacy", "COLLECT_PAYMENT"))), [], "Revocation must not reopen Finance access after a legacy cutover flag is disabled");
+// #1392: the owner names who sees every shop. It opens money, never the stock levels of the other shops.
+const scopeOf = async (capability) => { const value = await retailFinanceReadSiteScope("tenant", "staff", capability); return value === null ? null : JSON.parse(JSON.stringify(value)); };
+db.assignments = [{ siteId: "shopA", roleCode: "CASHIER", isActive: true, permissionsJson: null }];
+db.financeScope = { scope: "GLOBAL" };
+assert.equal(await scopeOf("COLLECT_PAYMENT"), null, "A named collaborator sees the money of every shop");
+assert.notEqual(await scopeOf("VIEW_STOCK"), null, "The finance access never opens stock levels");
+db.financeScope = { scope: "SITES" };
+assert.deepEqual(await scopeOf("COLLECT_PAYMENT"), ["shopA"], "Whoever was not named keeps to their shops");
+db.financeScope = null; db.assignments = [];
+assert.equal(await scopeOf("COLLECT_PAYMENT"), null, "Before any choice, an unassigned accountant keeps the access of before");
+db.financeChosen = true;
+assert.deepEqual(await scopeOf("COLLECT_PAYMENT"), [], "After a choice, an unassigned person who was not named sees no account");
+db.membership = { role: "OWNER" };
+assert.equal(await scopeOf("COLLECT_PAYMENT"), null, "No choice ever limits the owner");
+db.financeChosen = false;
 const financeInvoicesRoute = fs.readFileSync("app/api/enterprise/[organizationId]/sales-invoices/route.ts", "utf8");
 assert.match(financeInvoicesRoute, /retailFinanceReadSiteScope\(organizationId, auth\.session\.userId, "VIEW_SALES"\)/);
 assert.match(financeInvoicesRoute, /retailCheckout: \{ is: \{ siteId: \{ in: retailScope \} \} \}/);

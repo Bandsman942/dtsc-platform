@@ -21,6 +21,8 @@ export type SessionPayload = {
   activeOrganizationId?: string | null;
   activeOrganizationName?: string | null;
   activeOrganizationRole?: string | null;
+  /** Rank of the workspace carried here. The registry holds the current one: see resolveAuthSession(). */
+  contextRevision?: number;
   authTime?: number;
   issuedAt?: number;
   idleTimeoutMinutes?: SessionIdleTimeoutMinutes;

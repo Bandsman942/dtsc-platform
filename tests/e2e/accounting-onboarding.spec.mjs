@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -33,13 +33,14 @@ async function setupPayload(page) {
 }
 function blockerCodes(payload) { return new Set((payload?.readiness?.blockers || []).map((item) => item.code)); }
 async function openAccountingSetup(page, locale = "fr") {
-  const configureLabel = locale === "en" ? "Configure" : "Configurer";
+  // #1392: the settings are the last tab of the screen.
+  const configureLabel = locale === "en" ? "Setup" : "Réglages";
   const setupHeading = locale === "en" ? "Accounting onboarding" : "Mise en service comptable";
   const configure = page.getByRole("button", { name: configureLabel, exact: true });
   await expect(configure).toBeVisible();
   await configure.click();
-  await expect(configure).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: setupHeading, exact: true })).toBeVisible();
+  await expect(configure).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: setupHeading, exact: true })).toBeVisible();
 }
 
 // Contract tokens intentionally kept visible for CI governance:
@@ -223,7 +224,7 @@ test.describe.serial("Accounting onboarding and production-readiness UX", () => 
     await page.context().clearCookies(); await signIn(page);
     await page.setViewportSize({ width: 768, height: 1024 }); await page.goto(accountingPath);
     await openAccountingSetup(page, "en");
-    await expect(page.getByText(/prepare accounting in order/i)).toBeVisible();
+    await expect(page.getByText(/official SYSCOHADA default/i)).toBeVisible();
     await expect(page.getByLabel("Reference / version")).toHaveValue(defaultTemplateReference);
     await expect(page.getByRole("heading", { name: "Accounting", exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)).toBeFalsy();

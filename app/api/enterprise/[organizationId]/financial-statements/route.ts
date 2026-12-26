@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { financeViewTotals } from "@/lib/enterprise/accounting/finance-list-context";
 import { authorizeFinanceRequest, financeBusinessDateRange, financeErrorResponse, financeListParams } from "@/lib/enterprise/accounting/http";
 import { generateFinancialStatement } from "@/lib/enterprise/accounting/statements-service";
 import { statementGenerateSchema } from "@/lib/enterprise/accounting/treasury-schemas";
@@ -18,33 +19,40 @@ export async function GET(req: Request, { params }: Params) {
   const { page, pageSize, status, search } = financeListParams(req);
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
+  const statementType = url.searchParams.get("statementType")?.trim() || undefined;
   const recordId = url.searchParams.get("recordId")?.trim() || undefined;
-  const where: Prisma.EnterpriseFinancialStatementSnapshotWhereInput = {
+  /** Every filter of the person except the status: the count of a status is the length of its list. */
+  const searched: Prisma.EnterpriseFinancialStatementSnapshotWhereInput = {
     organizationId,
     // Range-overlap semantics: show reports whose accounting period includes
     // the selected date, not only reports generated on that day.
     ...(dates.to ? { periodStart: { lte: dates.to } } : {}),
     ...(dates.from ? { periodEnd: { gte: dates.from } } : {}),
     ...(recordId ? { id: recordId } : {}),
-    ...(status ? { status } : {}),
+    ...(statementType ? { statementType } : {}),
     ...(search ? { OR: [
       { statementType: { contains: search, mode: "insensitive" } },
       { currencyCode: { contains: search, mode: "insensitive" } },
       { checksum: { contains: search, mode: "insensitive" } },
     ] } : {}),
   };
-  const [items, total] = await Promise.all([
+  const where: Prisma.EnterpriseFinancialStatementSnapshotWhereInput = { AND: [searched, status ? { status } : {}] };
+  const [rows, total, statuses] = await Promise.all([
     prisma.enterpriseFinancialStatementSnapshot.findMany({
       where,
       orderBy: { generatedAt: "desc" },
       skip: recordId ? 0 : (page - 1) * pageSize,
       take: recordId ? 1 : pageSize,
-      select: { id: true, statementType: true, periodStart: true, periodEnd: true, currencyCode: true, status: true, checksum: true, generatedAt: true, publishedAt: true },
+      select: { id: true, statementType: true, periodStart: true, periodEnd: true, currencyCode: true, status: true, checksum: true, generatedAt: true, publishedAt: true, generatedByUserId: true },
     }),
     prisma.enterpriseFinancialStatementSnapshot.count({ where }),
+    prisma.enterpriseFinancialStatementSnapshot.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
+  const members = await prisma.organizationMember.findMany({ where: { organizationId, userId: { in: [...new Set(rows.map((row) => row.generatedByUserId))] } }, select: { userId: true, user: { select: { name: true, email: true } } } });
+  const names = new Map(members.map((member) => [member.userId, member.user.name || member.user.email]));
+  const items = rows.map(({ generatedByUserId, ...row }) => ({ ...row, generatedByName: names.get(generatedByUserId) || null }));
   await writeApiLog({ request: req, statusCode: 200, userId: auth.session.userId, startedAt, metadata: { organizationId, domain: "financial-statements", recordId: recordId || null, hasSearch: Boolean(search) } });
-  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) } });
+  return NextResponse.json({ items, pagination: { page: recordId ? 1 : page, pageSize: recordId ? 1 : pageSize, total, pageCount: recordId ? 1 : Math.max(1, Math.ceil(total / pageSize)) }, statusTotals: financeViewTotals(statuses, {}) });
 }
 
 export async function POST(req: Request, { params }: Params) {

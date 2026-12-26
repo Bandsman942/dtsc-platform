@@ -461,6 +461,7 @@
     "actionKinds": "Kind of work",
     "actionsEmptyFilter": "No work matches these filters.",
     "types": {
+      "ADMIN_SITE_MESSAGE": "Site message",
       "ANNOUNCEMENT": "Announcement",
       "BROADCAST": "Announcement",
       "CALENDAR": "Calendar",

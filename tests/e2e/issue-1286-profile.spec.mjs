@@ -1,4 +1,5 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import { expect, test, prepareContext, exchangesDone } from "./support/test.mjs";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +22,7 @@ test("Profil 2.0: isolated identity, owner edit, opt-in sharing, blocking and mo
   let requestId, blockId, ownerId, original, secondOrg, invitedOrg, internalCreated, internalMemberId, internalEmployeeId, internalPositionId, internalDepartmentId;
   const postIds = [];
   const switchContext = async (ctx, organizationId) => {
+    await exchangesDone(ctx);
     const response = await ctx.request.post(base + "/api/account/context", {headers,data:{organizationId}});
     expect(response.status()).toBe(200);
     expect((await response.json()).context.activeOrganizationId || null).toBe(organizationId);
@@ -319,7 +321,7 @@ async function verifyBrowserZoom(owner,testInfo) {
     const extension=join(work,"extension");await mkdir(extension);
     await writeFile(join(extension,"manifest.json"),JSON.stringify({manifest_version:3,name:"Disposable profile zoom test",version:"1.0.0",permissions:["tabs"],background:{service_worker:"worker.js"}}));
     await writeFile(join(extension,"worker.js"),"chrome.runtime.onInstalled.addListener(() => {});");
-    context=await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]});
+    context=prepareContext(await chromium.launchPersistentContext(join(work,"browser"),{channel:"chromium",headless:true,viewport:null,args:["--window-size=1440,1000","--disable-extensions-except="+extension,"--load-extension="+extension]}));
     await context.addCookies(await owner.cookies(base));
     const zoomPage=context.pages()[0] || await context.newPage();
     await zoomPage.goto(base+"/profile");

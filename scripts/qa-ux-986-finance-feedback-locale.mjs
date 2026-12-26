@@ -12,7 +12,8 @@ function execute(file, extra = {}) {
   return exports;
 }
 
-const ui = execute("components/enterprise/professional/finance-professional-ui.ts");
+const complianceErrors = execute("components/enterprise/professional/finance-compliance-errors.ts");
+const ui = execute("components/enterprise/professional/finance-professional-ui.ts", { require: (name) => { assert.equal(name, "@/components/enterprise/professional/finance-compliance-errors"); return complianceErrors; } });
 for (const status of [400, 401, 403, 409, 422, 429, 500, 502]) {
   const error = { name: "FinanceApiError", code: "FINANCE_OPERATION_FAILED", clientMessage: null, status };
   const fr = ui.financeErrorMessage(error, "fr");

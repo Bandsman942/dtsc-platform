@@ -56,3 +56,28 @@ Administration DTSC → Contenus et engagement → « Site public ». Neuf secti
 - [ ] Dans « … », Versions précédentes, reprendre le contenu d’origine et publier.
 - [ ] Ajouter une question sur la page Tarifs, sans anglais : elle apparaît en français sur les deux versions.
 - [ ] Relire l’espace en anglais, sur téléphone et en sombre.
+
+## Messages du site (#1393)
+
+Administration DTSC → Clients, revenus et service → « Messages du site ». Adresse : `/admin/site-messages`.
+
+- **Contenu** : les messages de la page Contact, et ceux que l’assistant DTSC envoie pour une personne connectée. Les prospects qualifiés par l’assistant public restent avec ceux de la newsletter.
+- **Vues** : À traiter, Traités, E-mail non parti, Tous. Chaque nombre suit la recherche en cours.
+- **Répondre** : appel et WhatsApp si un téléphone est donné, e-mail si une adresse est donnée. Un numéro sans indicatif est lu comme un numéro de RDC. Un numéro douteux n’ouvre pas WhatsApp.
+- **Suivre** : « Marquer traité » demande la suite donnée, facultative. « Remettre à traiter » la retire de la fiche, pas de l’historique. Deux personnes ne peuvent pas changer le même message en même temps.
+- **E-mail** : deux chemins d’envoi. Si les deux échouent, la fiche le dit, les administrateurs reçoivent une notification et « Renvoyer l’e-mail » relance l’envoi. « Parti » veut dire accepté par le service d’e-mail, pas lu.
+- **Anciens messages** : ils sont « À traiter », car aucun suivi n’existait. Leur e-mail est « non mesuré », sans alerte. « … » → « Marquer les messages traités » les classe en une fois, sans toucher à ceux qui arrivent entre-temps.
+- **Droits** : rôle Administrateur, dans le contexte DTSC. Le serveur refuse les autres comptes, pour la page comme pour chaque changement.
+- **Historique** : journal d’audit, actions `SITE_MESSAGE_HANDLED`, `SITE_MESSAGE_REOPENED` et `SITE_MESSAGE_RESENT`.
+
+`scripts/qa-site-messages-1393.mjs` et `tests/e2e/issue-1393-site-messages.spec.mjs` contrôlent ces règles. Aucun des deux n’envoie de vrai e-mail.
+
+### Recette propriétaire (#1393)
+
+1. Depuis la page Contact, envoyer un message avec un téléphone seul. L’ouvrir dans « Messages du site ».
+2. Toucher Appeler, puis Écrire sur WhatsApp. Le bon numéro s’ouvre, avec les premiers mots.
+3. Lire « E-mail à DTSC » dans la fiche, puis vérifier la boîte de contact.
+4. Écrire la suite donnée, marquer traité, puis remettre à traiter. L’historique garde les deux gestes.
+5. Rechercher un nom, changer de vue, ouvrir une fiche, revenir : la recherche est conservée.
+6. Classer les anciens messages avec « … ».
+7. Se connecter avec un compte qui n’est pas administrateur : la rubrique n’existe pas.

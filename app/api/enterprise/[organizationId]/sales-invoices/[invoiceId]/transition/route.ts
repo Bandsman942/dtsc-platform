@@ -57,7 +57,7 @@ export async function POST(req: Request, { params }: Params) {
       const title = parsed.data.action === "ISSUE" ? "Facture client émise" : parsed.data.action === "APPROVE" ? "Facture client approuvée" : parsed.data.action === "REJECT" ? "Facture client refusée" : "Correction de facture demandée";
       await notifyUser({
         userId: invoice.createdByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title,
-        body: `Facture ${invoice.number} : ${title.toLowerCase()}.`,
+        body: `Facture ${invoice.number} : ${title.toLowerCase()}.${["REJECT", "REQUEST_CORRECTION"].includes(parsed.data.action) && parsed.data.reason ? ` ${parsed.data.reason}` : ""}`,
         targetUrl: retail ? `/enterprise-modules/RETAIL_POS?section=invoices&q=${encodeURIComponent(invoice.number)}` : `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(invoice.id)}`,
       }).catch(() => {});
     }

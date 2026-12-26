@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { readFile } from "node:fs/promises";
 import { expectMetricRailKeyboard } from "./support/metrics.mjs";

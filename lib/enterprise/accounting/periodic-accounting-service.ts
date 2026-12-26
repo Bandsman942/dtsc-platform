@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { validateAccountingDimensions } from "@/lib/enterprise/accounting/accounting-dimension-validation";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { assertActiveClientOrganization, financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
 import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
 import { reverseJournalEntryTx } from "@/lib/enterprise/accounting/reversal-service";
@@ -262,6 +263,31 @@ export async function transitionPeriodicAccountingTemplate(
       return activateTemplateTx(tx, organizationId, template, actorUserId, actorUserId);
     }
 
+    if (input.action === "REJECT") {
+      if (template.status !== "PENDING_APPROVAL") throw new EnterpriseAccountingError("PERIODIC_ACCOUNTING_TEMPLATE_TRANSITION_INVALID", 409);
+      const reason = input.reason?.trim();
+      if (!reason) throw new EnterpriseAccountingError("PERIODIC_ACCOUNTING_REJECTION_REASON_REQUIRED", 400);
+      // A refused version stays in the history: its author starts the next one from it.
+      const refused = await tx.enterprisePeriodicAccountingTemplate.update({
+        where: { id: template.id },
+        data: { status: "REJECTED", revision: { increment: 1 } },
+        include: { lines: { orderBy: { position: "asc" } }, executions: { orderBy: { accountingDate: "desc" }, take: 10 } },
+      });
+      await publishFinanceEvent(tx, {
+        organizationId,
+        entityType: "EnterprisePeriodicAccountingTemplate",
+        entityId: template.id,
+        eventType: "PERIODIC_ACCOUNTING_TEMPLATE_REJECTED",
+        summary: `Periodic accounting template ${template.code} v${template.version} rejected`,
+        actorUserId,
+        fromStatus: "PENDING_APPROVAL",
+        toStatus: "REJECTED",
+        metadataJson: { reason: reason.slice(0, 1000) },
+      });
+      await tellFinanceAuthor(tx, { organizationId, approvalId: `${template.id}:${template.revision}`, targetEntityType: "EnterprisePeriodicAccountingTemplate", targetEntityId: template.id, recipientUserId: template.createdByUserId, actorUserId, reason });
+      return refused;
+    }
+
     if (template.status !== "ACTIVE") throw new EnterpriseAccountingError("PERIODIC_ACCOUNTING_TEMPLATE_TRANSITION_INVALID", 409);
     const inactive = await tx.enterprisePeriodicAccountingTemplate.update({
       where: { id: template.id },
@@ -488,20 +514,23 @@ export async function executePeriodicAccountingTemplate(
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10000, timeout: 30000 });
 }
 
+/** The templates, what their list counts, and what this person may do with each one. */
 export async function listPeriodicAccountingTemplates(
   organizationId: string,
-  input: { page: number; pageSize: number; status?: string; search?: string },
+  input: { page: number; pageSize: number; status?: string; search?: string; recordId?: string },
+  viewer: { userId: string; canSubmit: boolean; canCreate: boolean; canApprove: boolean; canManage: boolean },
 ) {
-  const where: Prisma.EnterprisePeriodicAccountingTemplateWhereInput = {
+  const searched: Prisma.EnterprisePeriodicAccountingTemplateWhereInput = {
     organizationId,
-    ...(input.status ? { status: input.status } : {}),
+    ...(input.recordId ? { id: input.recordId } : {}),
     ...(input.search ? { OR: [
       { code: { contains: input.search, mode: "insensitive" } },
       { nameFr: { contains: input.search, mode: "insensitive" } },
       { nameEn: { contains: input.search, mode: "insensitive" } },
     ] } : {}),
   };
-  const [items, total] = await Promise.all([
+  const where: Prisma.EnterprisePeriodicAccountingTemplateWhereInput = { AND: [searched, input.status ? { status: input.status } : {}] };
+  const [rows, total, statuses] = await Promise.all([
     prisma.enterprisePeriodicAccountingTemplate.findMany({
       where,
       orderBy: [{ code: "asc" }, { version: "desc" }],
@@ -510,6 +539,41 @@ export async function listPeriodicAccountingTemplates(
       include: { lines: { orderBy: { position: "asc" } }, executions: { orderBy: { accountingDate: "desc" }, take: 10 } },
     }),
     prisma.enterprisePeriodicAccountingTemplate.count({ where }),
+    prisma.enterprisePeriodicAccountingTemplate.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
-  return { items, pagination: { page: input.page, pageSize: input.pageSize, total, pageCount: Math.max(1, Math.ceil(total / input.pageSize)) } };
+  const unique = (ids: Array<string | null>) => [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const [accounts, journals, entries, refusals] = rows.length ? await Promise.all([
+    prisma.enterpriseLedgerAccount.findMany({ where: { organizationId, id: { in: unique(rows.flatMap((row) => row.lines.map((line) => line.ledgerAccountId))) } }, select: { id: true, code: true, nameFr: true, nameEn: true } }),
+    prisma.enterpriseJournal.findMany({ where: { organizationId, id: { in: unique(rows.map((row) => row.journalId)) } }, select: { id: true, code: true, nameFr: true, nameEn: true } }),
+    prisma.enterpriseJournalEntry.findMany({ where: { organizationId, id: { in: unique(rows.flatMap((row) => row.executions.map((execution) => execution.journalEntryId))) } }, select: { id: true, number: true } }),
+    prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterprisePeriodicAccountingTemplate", eventType: "PERIODIC_ACCOUNTING_TEMPLATE_REJECTED", entityId: { in: rows.filter((row) => row.status === "REJECTED").map((row) => row.id) } }, orderBy: { createdAt: "desc" }, select: { entityId: true, metadataJson: true, createdAt: true } }),
+  ]) : [[], [], [], []];
+  const accountById = new Map(accounts.map((account) => [account.id, account]));
+  const journalById = new Map(journals.map((journal) => [journal.id, journal]));
+  const numberById = new Map(entries.map((entry) => [entry.id, entry.number]));
+  const items = rows.map((row) => {
+    const refused = refusals.find((event) => event.entityId === row.id);
+    const reason = refused?.metadataJson && typeof refused.metadataJson === "object" && !Array.isArray(refused.metadataJson) ? refused.metadataJson.reason : null;
+    const pending = row.status === "PENDING_APPROVAL";
+    return {
+      ...row,
+      journal: journalById.get(row.journalId) || null,
+      lines: row.lines.map((line) => ({ ...line, ledgerAccount: accountById.get(line.ledgerAccountId) || null })),
+      executions: row.executions.map((execution) => ({ ...execution, journalEntryNumber: execution.journalEntryId ? numberById.get(execution.journalEntryId) || null : null })),
+      refusal: typeof reason === "string" && refused ? { reason, decidedAt: refused.createdAt } : null,
+      capabilities: {
+        canSubmit: viewer.canSubmit && row.status === "DRAFT",
+        canApprove: viewer.canApprove && pending && row.createdByUserId !== viewer.userId,
+        canReject: viewer.canApprove && pending,
+        canExecute: viewer.canManage && row.status === "ACTIVE",
+        canDeactivate: viewer.canManage && row.status === "ACTIVE",
+        canVersion: viewer.canCreate && !["DRAFT", "PENDING_APPROVAL"].includes(row.status),
+      },
+    };
+  });
+  return {
+    items,
+    pagination: { page: input.page, pageSize: input.pageSize, total, pageCount: Math.max(1, Math.ceil(total / input.pageSize)) },
+    statusTotals: Object.fromEntries(statuses.map((group) => [group.status, group._count._all])),
+  };
 }

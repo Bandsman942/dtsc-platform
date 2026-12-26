@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { isAuthSessionActive, newSessionId, registerAuthSession, touchRegisteredSession } from "@/lib/auth/session-registry";
+import { isWorkspaceOutdated, latestMfaProof, newSessionId, readRecordedWorkspace, registerAuthSession, resolveAuthSession, touchRegisteredSession } from "@/lib/auth/session-registry";
 import { isMfaRequiredForContext } from "@/lib/auth/mfa-policy";
 import { redirect } from "next/navigation";
 import type { UserRole } from "@prisma/client";
@@ -35,9 +35,9 @@ async function readAuthoritativeSession(): Promise<SessionPayload | null> {
   const signed = await verifySessionToken(token, secret);
   if (!signed) return null;
   // A valid signature alone does not authorize a revoked, suspended or
-  // expired server-side session.
-  if (!(await isAuthSessionActive(signed))) return null;
-  const session = signed;
+  // expired server-side session, and says nothing of a workspace chosen since.
+  const session = await resolveAuthSession(signed);
+  if (!session) return null;
   // Recovery is account-wide; no signed legacy cookie or revoked device may
   // bypass a two-person administrative recovery or stale MFA proof.
   // Independent reads, run together; every check below still has to pass.
@@ -166,31 +166,59 @@ type SessionCookieUser = {
 
 export async function setSessionCookie(
   user: SessionCookieUser,
-  options: { previousSession?: SessionPayload | null } = {}
+  options: {
+    previousSession?: SessionPayload | null;
+    /** The person chose this workspace. Every other caller renews: it never brings a former workspace back (#1401). */
+    workspaceChosen?: boolean;
+  } = {}
 ) {
   const cookieStore = await cookies();
   const storedIdleTimeout = user.sessionIdleTimeoutMinutes ?? await getUserSessionIdleTimeoutMinutes(user.id);
 
-  const sessionId = options.previousSession?.sessionId || newSessionId();
+  const previous = options.previousSession;
+  const sessionId = previous?.sessionId || newSessionId();
+  let workspace = {
+    activeContext: user.activeContext,
+    activeOrganizationId: user.activeOrganizationId || null,
+    activeOrganizationName: user.activeOrganizationName || null,
+    activeOrganizationRole: user.activeOrganizationRole || null,
+  };
+  let mfaVerifiedAt = user.mfaVerifiedAt ?? previous?.mfaVerifiedAt;
+  let contextRevision = 0;
+  if (previous?.sessionId) {
+    const recorded = await touchRegisteredSession({ userId: user.id, sessionId: previous.sessionId }, {
+      workspace: options.workspaceChosen
+        ? { activeContext: workspace.activeContext || "GLOBAL_CLIENT", activeOrganizationId: workspace.activeOrganizationId }
+        : undefined,
+      mfaVerifiedAt: user.mfaVerifiedAt,
+    });
+    const current = recorded && !options.workspaceChosen && isWorkspaceOutdated(previous, recorded)
+      ? await readRecordedWorkspace(user.id, recorded)
+      : workspace;
+    if (!recorded || !current) {
+      await clearSessionCookie();
+      return null;
+    }
+    workspace = current;
+    mfaVerifiedAt = latestMfaProof({ mfaVerifiedAt }, recorded);
+    contextRevision = recorded.contextRevision;
+  }
+
   const created = await createSessionToken(
     {
       sessionId,
       userId: user.id,
-      mfaVerifiedAt: user.mfaVerifiedAt ?? options.previousSession?.mfaVerifiedAt,
+      mfaVerifiedAt,
       email: user.email,
       name: user.name,
       role: user.role,
-      activeContext: user.activeContext,
-      activeOrganizationId: user.activeOrganizationId || null,
-      activeOrganizationName: user.activeOrganizationName || null,
-      activeOrganizationRole: user.activeOrganizationRole || null,
+      ...workspace,
+      contextRevision,
     },
     requireEnv("AUTH_SECRET"),
     {
       idleTimeoutMinutes: storedIdleTimeout,
-      previous: options.previousSession
-        ? { authTime: options.previousSession.authTime, absoluteExp: options.previousSession.absoluteExp }
-        : null,
+      previous: previous ? { authTime: previous.authTime, absoluteExp: previous.absoluteExp } : null,
     }
   );
 
@@ -199,13 +227,7 @@ export async function setSessionCookie(
     return null;
   }
 
-  if (options.previousSession?.sessionId) {
-    const renewed = await touchRegisteredSession(created.session);
-    if (!renewed) {
-      await clearSessionCookie();
-      return null;
-    }
-  } else {
+  if (!previous?.sessionId) {
     // From this release onward every new login (and legacy session migration)
     // is registered before the signed authentication cookie is delivered.
     await registerAuthSession(created.session);

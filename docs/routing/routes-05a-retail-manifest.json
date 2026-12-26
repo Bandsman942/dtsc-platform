@@ -301,10 +301,15 @@
       }
     },
     {
-      "issue": 1184,
+      "issue": 1392,
       "handlerPath": "app/api/enterprise/[organizationId]/retail/invoices/[invoiceId]/transition/handler.ts",
-      "blobSha": "9e7fb85117503e65e9ac5e090c5ed3fb2f4560c6",
-      "reason": "Own-invoice approval permission and high-risk audit"
+      "blobSha": "92f97dcc68f847de1bee05162588c225e4538db3",
+      "reason": "The author of a refused invoice reads the reason in the notice; permissions, decision and audit unchanged",
+      "previousApproval": {
+        "issue": 1184,
+        "blobSha": "9e7fb85117503e65e9ac5e090c5ed3fb2f4560c6",
+        "reason": "Own-invoice approval permission and high-risk audit"
+      }
     },
     {
       "issue": 1184,

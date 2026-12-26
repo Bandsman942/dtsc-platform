@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/test.mjs";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const paths = ["/conditions-utilisation", "/politique-confidentialite", "/politique-cookies"];
@@ -53,7 +53,7 @@ test("the contents lead to the articles, and each article quotes its laws", asyn
 
 test("version, identity and laws are displayed, without any empty line", async ({ page }) => {
   await page.goto(base + "/politique-cookies", { waitUntil: "load" });
-  await expect(page.getByText("En vigueur le 24 décembre 2026")).toBeVisible();
+  await expect(page.getByText("En vigueur le 26 décembre 2026")).toBeVisible();
   const identity = page.locator("#contact-legal");
   await expect(identity.getByText("DTSC — Data and Tech Solutions Consulting")).toBeVisible();
   await expect(identity.getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);

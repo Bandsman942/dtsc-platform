@@ -26,7 +26,7 @@ assert.deepEqual(blockedMigrations(pending, parseAllowList("20990101000000_drop"
 assert.match(snapshotName("4cf6008fc38f", new Date("2026-12-25T20:00:01Z")), /^pre-migrate-20261225-200001-4cf6008$/);
 
 // The migration of this PR is additive and passes the guard by itself.
-assert.deepEqual(codes(read("prisma/migrations/20261225210000_api_log_created_at_index/migration.sql")), []);
+assert.deepEqual(codes(read("prisma/migrations/20261226030000_api_log_created_at_index/migration.sql")), []);
 
 // vercel.sh runs the guard right before migrate deploy, after the Production-only gates.
 const vercelSh = read("vercel.sh");

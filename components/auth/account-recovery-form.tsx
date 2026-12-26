@@ -7,8 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { getSignInUrl } from "@/lib/domains";
+import { passwordPolicyError } from "@/lib/password-policy";
+import { accountCopy, accountError, type AccountLocale } from "@/lib/public-i18n/account";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ locale }: { locale: AccountLocale }) {
+  const copy = accountCopy[locale].forgot;
   const [pending, setPending] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
@@ -21,11 +24,11 @@ export function ForgotPasswordForm() {
     const response = await fetch("/api/auth/forgot-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: formData.get("email") }),
-    });
+      body: JSON.stringify({ email: formData.get("email"), locale }),
+    }).catch(() => null);
     setPending(false);
-    if (!response.ok) {
-      setError("La demande n’a pas pu être traitée. Réessayez dans quelques minutes.");
+    if (!response?.ok) {
+      setError(copy.failed);
       return;
     }
     setAccepted(true);
@@ -34,13 +37,13 @@ export function ForgotPasswordForm() {
   if (accepted) {
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+        <div className="rounded-control border border-emerald-500/30 bg-emerald-500/10 p-5">
           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-          <h2 className="mt-3 font-semibold text-dtsc-ink">Vérifiez votre messagerie</h2>
-          <p className="mt-2 text-sm leading-6 text-dtsc-muted">Si un compte actif correspond à cette adresse, un lien de récupération valable 30 minutes vient d’être envoyé. La réponse reste volontairement identique pour protéger les comptes.</p>
+          <h2 className="mt-3 font-semibold text-dtsc-ink">{copy.sentTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.sent}</p>
         </div>
-        <Link href={getSignInUrl()} className="inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
-          <ArrowLeft className="h-4 w-4" /> Retour à la connexion
+        <Link href={getSignInUrl()} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {copy.back}
         </Link>
       </div>
     );
@@ -49,23 +52,25 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-        Adresse email
+        {copy.email}
         <Input name="email" type="email" autoComplete="email" required aria-describedby="forgot-email-help" />
       </label>
-      <p id="forgot-email-help" className="text-xs leading-5 text-dtsc-muted">Utilisez l’adresse associée à votre compte DTSC.</p>
-      {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-        {pending ? "Traitement…" : "Envoyer le lien sécurisé"}<ArrowRight className="h-4 w-4" />
+      <p id="forgot-email-help" className="text-xs leading-5 text-dtsc-muted">{copy.emailHelp}</p>
+      {error ? <p role="alert" className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
+      <Button type="submit" disabled={pending} className="w-full">
+        {pending ? copy.submitting : copy.submit}<ArrowRight className="h-4 w-4" />
       </Button>
-      <Link href={getSignInUrl()} className="inline-flex items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Retour à la connexion
+      <Link href={getSignInUrl()} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {copy.back}
       </Link>
     </form>
   );
 }
 
-export function ResetPasswordForm({ token }: { token: string }) {
+export function ResetPasswordForm({ token, locale }: { token: string; locale: AccountLocale }) {
+  const { reset: copy, signUp, signIn } = accountCopy[locale];
   const [pending, setPending] = useState(false);
+  const toggle = locale === "en" ? { showPasswordLabel: "Show password", hidePasswordLabel: "Hide password" } : {};
   const [completed, setCompleted] = useState(false);
   const [error, setError] = useState("");
 
@@ -76,56 +81,61 @@ export function ResetPasswordForm({ token }: { token: string }) {
     const formData = new FormData(event.currentTarget);
     const password = String(formData.get("password") || "");
     const confirmation = String(formData.get("confirmation") || "");
-    if (password !== confirmation) {
+    if (passwordPolicyError(password) || password !== confirmation) {
       setPending(false);
-      setError("Les deux mots de passe ne correspondent pas.");
+      setError(passwordPolicyError(password) ? accountError(locale, "PASSWORD_POLICY_FAILED") : signUp.fields.confirmPassword);
       return;
     }
     const response = await fetch("/api/auth/reset-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password }),
-    });
-    const body = await response.json().catch(() => null);
+    }).catch(() => null);
+    const body = await response?.json().catch(() => null);
     setPending(false);
-    if (!response.ok) {
-      setError(body?.error || "Ce lien est invalide, expiré ou déjà utilisé.");
+    if (!response?.ok) {
+      setError(accountError(locale, body?.reason));
       return;
     }
     setCompleted(true);
   }
 
   if (!token) {
-    return <p role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm leading-6 text-amber-800 dark:text-amber-200">Le lien de récupération est incomplet. Demandez un nouveau lien depuis la page de connexion.</p>;
+    return (
+      <div className="grid gap-5">
+        <p role="alert" className="rounded-control border border-amber-500/30 bg-amber-500/10 p-5 text-sm leading-6 text-amber-800 dark:text-amber-200">{copy.noToken}</p>
+        <Link href="/auth/forgot-password" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-dtsc-blue hover:underline">{copy.askAgain} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+      </div>
+    );
   }
 
   if (completed) {
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5">
+        <div className="rounded-control border border-emerald-500/30 bg-emerald-500/10 p-5">
           <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-          <h2 className="mt-3 font-semibold text-dtsc-ink">Mot de passe modifié</h2>
-          <p className="mt-2 text-sm leading-6 text-dtsc-muted">Le lien a été consommé et votre session actuelle a été supprimée. Connectez-vous avec votre nouveau mot de passe.</p>
+          <h2 className="mt-3 font-semibold text-dtsc-ink">{copy.doneTitle}</h2>
+          <p className="mt-2 text-sm leading-6 text-dtsc-muted">{copy.done}</p>
         </div>
-        <Link href={getSignInUrl()} className="inline-flex items-center gap-2 font-semibold text-dtsc-blue hover:underline">Se connecter <ArrowRight className="h-4 w-4" /></Link>
+        <Link href={getSignInUrl()} className="inline-flex min-h-11 items-center gap-2 font-semibold text-dtsc-blue hover:underline">{signIn.submit} <ArrowRight className="h-4 w-4" /></Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5" noValidate>
       <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-        Nouveau mot de passe
-        <PasswordInput name="password" autoComplete="new-password" minLength={12} required />
+        {copy.password}
+        <PasswordInput {...toggle} name="password" autoComplete="new-password" minLength={12} required />
       </label>
       <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-        Confirmer le mot de passe
-        <PasswordInput name="confirmation" autoComplete="new-password" minLength={12} required />
+        {signUp.confirmPassword}
+        <PasswordInput {...toggle} name="confirmation" autoComplete="new-password" minLength={12} required />
       </label>
-      <p className="text-xs leading-5 text-dtsc-muted">12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.</p>
-      {error ? <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
-      <Button type="submit" disabled={pending} className="h-11 w-full rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-        {pending ? "Sécurisation…" : "Enregistrer le nouveau mot de passe"}<ArrowRight className="h-4 w-4" />
+      <p className="text-xs leading-5 text-dtsc-muted">{signUp.passwordRule}</p>
+      {error ? <p role="alert" className="rounded-control border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-200">{error}</p> : null}
+      <Button type="submit" disabled={pending} className="w-full">
+        {pending ? copy.submitting : copy.submit}<ArrowRight className="h-4 w-4" />
       </Button>
     </form>
   );

@@ -10,14 +10,17 @@ assert.equal(manifest.routes.length, 24);
 // changes to a moved business handler must be explicit, per-issue and
 // pinned to the new Git blob, rather than disabling routing parity wholesale.
 const approvedChanges = new Map((manifest.approvedHandlerChanges || []).map(change => {
-  assert.ok([1184, 1219, 1222].includes(change.issue), "Only reviewed Retail hotfix #1184, print #1219 and return workflow #1222 may amend ROUTES-05A handlers");
+  assert.ok([1184, 1219, 1222, 1392].includes(change.issue), "Only reviewed Retail hotfix #1184, print #1219, return workflow #1222 and refusal notice #1392 may amend ROUTES-05A handlers");
   assert.match(change.blobSha, /^[0-9a-f]{40}$/, "Approved handler must specify its exact Git blob");
   assert.ok(manifest.routes.some(route => route.handlerPath === change.handlerPath), "Approved handler must exist in ROUTES-05A");
   return [change.handlerPath, change];
 }));
 assert.equal(approvedChanges.size, (manifest.approvedHandlerChanges || []).length, "Duplicate approved handler path");
-assert.equal(approvedChanges.size, 7, "Only four retained #1184, print #1219 and two #1222 return handlers may depart from baseline");
-assert.equal((manifest.approvedHandlerChanges || []).filter(change => change.issue === 1184).length, 4);
+assert.equal(approvedChanges.size, 7, "Only four retained #1184 (one amended by #1392), print #1219 and two #1222 return handlers may depart from baseline");
+const refusalNotice = approvedChanges.get("app/api/enterprise/[organizationId]/retail/invoices/[invoiceId]/transition/handler.ts");
+assert.deepEqual([refusalNotice.issue, refusalNotice.previousApproval?.issue, refusalNotice.previousApproval?.blobSha], [1392, 1184, "9e7fb85117503e65e9ac5e090c5ed3fb2f4560c6"], "The #1184 approval of the invoice decision must remain auditable");
+assert.deepEqual([...approvedChanges.values()].filter((change) => change.issue === 1392).map((change) => change.handlerPath), [refusalNotice.handlerPath], "No other route is approved by #1392");
+assert.equal((manifest.approvedHandlerChanges || []).filter(change => change.issue === 1184 || change.previousApproval?.issue === 1184 && change.issue === 1392).length, 4);
 const printChange = (manifest.approvedHandlerChanges || []).filter(change => change.issue === 1219);
 assert.equal(printChange.length, 1, "Only one #1219 print-handler exception is permitted");
 assert.equal(printChange[0].handlerPath, "app/api/enterprise/[organizationId]/retail/invoices/[invoiceId]/print/handler.ts", "Cashierless exception must remain print-only");

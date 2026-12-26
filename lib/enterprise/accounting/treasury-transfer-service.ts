@@ -8,6 +8,7 @@ import {
   resolveExchangeRateDetails,
   snapshotExchangeRate,
 } from "@/lib/enterprise/accounting/currency";
+import { tellFinanceApprover } from "@/lib/enterprise/accounting/finance-notices";
 import { financeReference, money, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { createJournalEntryDraft, postJournalEntry } from "@/lib/enterprise/accounting/journal-service";
 import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
@@ -180,6 +181,7 @@ export async function createTreasuryTransfer(
         status: "PENDING",
       },
     });
+    await tellFinanceApprover(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseAccountTransfer", targetEntityId: transfer.id, recipientUserId: input.approverUserId });
     await snapshotExchangeRate(tx, {
       organizationId,
       sourceEntityType: "EnterpriseAccountTransfer",
