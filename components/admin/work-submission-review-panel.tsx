@@ -73,13 +73,13 @@ type Submission = {
 
 type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED" | "REJECTED";
 
-export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = false }: { reviewerRole: "COO" | "CEO"; locale?: string | null; embedded?: boolean }) {
+export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = false, pendingFirst = false }: { reviewerRole: "COO" | "CEO"; locale?: string | null; embedded?: boolean; pendingFirst?: boolean }) {
   const { tr } = useConsoleCopy();
   const t = useCallback((key: string) => translate(locale, `workPrestations.${key}`), [locale]);
   const endpoint = reviewerRole === "COO" ? "/api/admin/coo/work-submissions" : "/api/admin/ceo/work-submissions";
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("ALL");
+  const [status, setStatus] = useState(pendingFirst ? "SUBMITTED" : "ALL");
   const [dateStart, setDateStart] = useState("");
   const [dateEnd, setDateEnd] = useState("");
   const [page, setPage] = useState(1);

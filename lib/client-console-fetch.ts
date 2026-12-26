@@ -1,3 +1,7 @@
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { toastInfo } from "@/lib/client-toast";
+import { translate } from "@/lib/i18n";
+
 export type ConsoleIdentityAnswer = { confirmed: true } | { confirmed: false; message: string };
 export type ConsoleIdentityRequest = { handled: boolean; resolve: (answer: ConsoleIdentityAnswer) => void };
 
@@ -11,17 +15,42 @@ function askIdentity(): Promise<ConsoleIdentityAnswer> | null {
   return request.handled ? answer : null;
 }
 
+const say = (key: string, post = "") => translate(document.documentElement.lang === "en" ? "en" : "fr", `console.approvals.${key}`).replaceAll("{post}", post);
+
+/** The change now waits for a second person: nothing was written, so the screen must not say that it is saved. */
+export const awaitsApproval = (response: Response | null | undefined) => response?.headers.get("x-console-approval") === "requested";
+
 /**
- * `fetch` for Console writes. When the server asks for a recent identity check, the shared dialog opens and the
- * same request leaves again once the person has confirmed: the form behind keeps what was typed.
+ * `fetch` for Console writes. When the server asks for a recent identity check or for the reason of a change that
+ * needs a second approval, the shared dialog opens and the same request leaves again: the form behind keeps what
+ * was typed. A change that waits for a second person (`awaitsApproval`) is already announced here.
  */
 export async function consoleFetch(input: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(input, init);
-  if (response.status !== 428) return response;
-  const body = await response.clone().json().catch(() => null) as { reasonCode?: string } | null;
-  if (body?.reasonCode !== "STEP_UP_REQUIRED") return response;
-  const answer = await askIdentity();
-  if (!answer) return response;
-  if (answer.confirmed) return fetch(input, init);
-  return Response.json({ error: "IDENTITY_NOT_CONFIRMED", reasonCode: "IDENTITY_NOT_CONFIRMED", message: answer.message }, { status: 428 });
+  let current = init;
+  let response = await fetch(input, current);
+  for (let step = 0; step < 2 && response.status === 428; step += 1) {
+    const body = await response.clone().json().catch(() => null) as { reasonCode?: string; post?: string } | null;
+    if (body?.reasonCode === "STEP_UP_REQUIRED") {
+      const answer = await askIdentity();
+      if (!answer) return response;
+      if (!answer.confirmed) return stopped("IDENTITY_NOT_CONFIRMED", answer.message);
+    } else if (body?.reasonCode === "APPROVAL_REASON_REQUIRED") {
+      const answer = await confirmSensitiveAction({
+        title: say("reasonTitle"), description: say("reasonDescription", body.post), confirmLabel: say("reasonConfirm"), cancelLabel: say("cancel"),
+        reason: { label: say("reasonLabel"), minLength: 3 },
+      });
+      if (!answer.confirmed || !answer.reason) return stopped("APPROVAL_NOT_REQUESTED", say("reasonCancelled"));
+      const headers = new Headers(current?.headers);
+      headers.set("x-approval-reason", encodeURIComponent(answer.reason.trim().slice(0, 500)));
+      current = { ...current, headers };
+    } else return response;
+    response = await fetch(input, current);
+  }
+  if (awaitsApproval(response)) {
+    const body = await response.clone().json().catch(() => null) as { message?: string } | null;
+    if (body?.message) toastInfo(body.message);
+  }
+  return response;
 }
+
+const stopped = (reasonCode: string, message: string) => Response.json({ error: reasonCode, reasonCode, message }, { status: 428 });

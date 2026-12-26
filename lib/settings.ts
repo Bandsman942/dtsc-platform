@@ -18,6 +18,7 @@ const DEFAULT_APP_SETTINGS: AppSetting = {
   signUpOtpExpirationMinutes: 10,
   requireMfaForAllUsers: false,
   requireMfaForDtscInternal: false,
+  consoleSecondApproval: false,
   adminRoleAccess: {},
   updatedAt: new Date(0),
 };

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireConsoleWrite, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizePositionCode } from "@/lib/business-roles";
+import { holdStaffChange, protectsApprover } from "@/lib/console/approvals/staff";
+import { updateDtscEmployee, updateDtscPosition } from "@/lib/console/mutations/dtsc-staff";
 import { syncDtscInternalMembershipForEmployee } from "@/lib/dtsc-internal-membership";
 import { deleteHrcfoTransaction, reconcileFinancialState, updateHrcfoTransaction } from "@/lib/hr-cfo-finance";
 import { prisma } from "@/lib/prisma";
@@ -42,6 +44,9 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Invalid HR & CFO update", message: "La mise à jour demandée est invalide." }, { status: 400 });
   }
 
+  const held = await holdStaffChange(req, session, entity, id, body.data as Record<string, unknown>);
+  if (held) return held;
+
   try {
     const record = await updateRecord(entity, id, body.data as Record<string, unknown>);
     await writeAuditLog({
@@ -73,6 +78,11 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!isHrcfoEntity(entity)) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Unknown HR & CFO entity", message: "Module HR & CFO introuvable." }, { status: 404 });
+  }
+
+  if (await protectsApprover(entity, id)) {
+    await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { entity, reasonCode: "APPROVER_PROTECTED" } });
+    return NextResponse.json({ error: "APPROVER_PROTECTED", reasonCode: "APPROVER_PROTECTED", message: "Cette personne donne le second accord. Changez d’abord son poste." }, { status: 409 });
   }
 
   try {
@@ -142,73 +152,8 @@ async function updateRecord(entity: HrcfoEntity, id: string, data: Record<string
       return tx.financialAccount.findUniqueOrThrow({ where: { id } });
     }, { maxWait: 10_000, timeout: 30_000 });
   }
-  if (entity === "positions") {
-    const departmentId = data.departmentId ? String(data.departmentId) : undefined;
-    const department = departmentId ? await prisma.department.findUnique({ where: { id: departmentId } }) : null;
-    if (departmentId && (!department || department.status !== "ACTIVE")) {
-      throw new Error("Le département associé au poste est inactif ou introuvable.");
-    }
-    const updateData = {
-      title: data.title ? String(data.title) : undefined,
-      code: data.code ? normalizePositionCode(data.code) : undefined,
-      description: data.description ? String(data.description) : null,
-      departmentId: departmentId ? department?.id : data.departmentId === "" ? null : undefined,
-      departmentName: departmentId ? department?.name : data.departmentId === "" ? null : undefined,
-      hierarchyLevel: data.hierarchyLevel != null && data.hierarchyLevel !== "" ? Number(data.hierarchyLevel) : undefined,
-      status: data.status ? String(data.status) : undefined,
-      permissions: data.permissions ? String(data.permissions) : null,
-    };
-    const position = await prisma.dtscPosition.update({ where: { id }, data: updateData });
-    if (data.title || data.code) {
-      await prisma.hrcfoEmployee.updateMany({
-        where: { positionId: id },
-        data: { jobTitle: position.title, positionTitle: position.title, positionCode: position.code },
-      });
-    }
-    return position;
-  }
-  if (entity === "employees") {
-    const departmentId = data.departmentId ? String(data.departmentId) : undefined;
-    const department = departmentId ? await prisma.department.findUnique({ where: { id: departmentId } }) : null;
-    if (departmentId && (!department || department.status !== "ACTIVE")) {
-      throw new Error("Le département sélectionné est inactif ou introuvable.");
-    }
-    const managerUserId = data.managerUserId ? String(data.managerUserId) : undefined;
-    const managerEmployee = managerUserId
-      ? await prisma.hrcfoEmployee.findFirst({ where: { userId: managerUserId, status: { not: "EXITED" } } })
-      : null;
-    if (managerUserId && !managerEmployee) {
-      throw new Error("Le responsable doit être un collaborateur DTSC déjà enregistré et actif.");
-    }
-    const positionId = data.positionId ? String(data.positionId) : undefined;
-    const position = positionId ? await prisma.dtscPosition.findUnique({ where: { id: positionId } }) : null;
-    if (positionId && (!position || position.status !== "ACTIVE")) {
-      throw new Error("Le poste sélectionné est inactif ou introuvable.");
-    }
-    const updateData = {
-      department: department?.name,
-      departmentId: department?.id,
-      jobTitle: position?.title,
-      positionId: position?.id,
-      positionCode: position?.code,
-      positionTitle: position?.title,
-      contractType: data.contractType ? String(data.contractType) : undefined,
-      status: data.status ? String(data.status) : undefined,
-      startDate: data.startDate as Date | undefined,
-      monthlyCompensation: data.monthlyCompensation as number | undefined,
-      managerName: managerEmployee?.fullName || null,
-      managerUserId: managerEmployee?.userId || null,
-      skills: data.skills ? String(data.skills) : null,
-      kpis: data.kpis ? String(data.kpis) : null,
-      complianceStatus: data.complianceStatus ? String(data.complianceStatus) : undefined,
-      notes: data.notes ? String(data.notes) : null,
-    };
-    const employee = await prisma.hrcfoEmployee.update({ where: { id }, data: updateData });
-    if (employee.userId) {
-      await syncDtscInternalMembershipForEmployee(employee.userId, employee.status);
-    }
-    return employee;
-  }
+  if (entity === "positions") return updateDtscPosition(id, data);
+  if (entity === "employees") return updateDtscEmployee(id, data);
   if (entity === "budgets") {
     const departmentId = data.departmentId ? String(data.departmentId) : undefined;
     const department = departmentId ? await prisma.department.findUnique({ where: { id: departmentId } }) : null;

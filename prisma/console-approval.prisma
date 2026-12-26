@@ -1,0 +1,31 @@
+/// A sensitive Console change that waits for a second person (#1434).
+/// The rules live in lib/console/approvals. The payload is emptied once the request is closed.
+model ConsoleApprovalRequest {
+  id            String    @id @default(cuid())
+  action        String
+  targetId      String
+  targetLabel   String
+  /// The person whose rights, post or pay change. They never approve it.
+  subjectUserId String?
+  /// One open request per action and target. Null once closed.
+  pendingKey    String?   @unique
+  payloadJson   Json
+  /// What the record looked like when it was asked. A different record makes the request obsolete.
+  stateJson     Json
+  /// What the approver reads: the fields that change, before and after.
+  changesJson   Json
+  reason        String
+  status        String    @default("PENDING")
+  requestedById String
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  requestedBy   User      @relation("ConsoleApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy     User?     @relation("ConsoleApprovalDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([requestedById, createdAt])
+  @@index([decidedById])
+}

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { requireConsoleCapability, requireRecentIdentity } from "@/lib/admin-api";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { holdForSecondApproval } from "@/lib/console/approvals/service";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
+import { changeClientSubscription, parseOptionalDate, stopsSubscription, subscriptionOutcome } from "@/lib/console/mutations/client-contracts";
 import { reconcileOrganizationModulesWithSubscription } from "@/lib/enterprise/module-subscription-reconciliation";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -11,12 +13,6 @@ import { isSameOriginRequest } from "@/lib/request-security";
 import { organizationSubscriptionUpdateSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ id: string }> };
-
-function parseOptionalDate(value: string | undefined) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -84,52 +80,16 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Invalid plan", message: "L’offre sélectionnée est introuvable ou n’est plus commercialisée." }, { status: 400 });
   }
 
-  const now = new Date();
-  const commonData = { updatedByDtscUserId: session.userId };
-  let auditAction = "ORGANIZATION_SUBSCRIPTION_UPDATED";
-  let subscriptionId = current.id;
-
-  if (data.action === "renew") {
-    const renewed = await prisma.$transaction(async (tx) => {
-      await tx.organizationSubscription.update({ where: { id: current.id }, data: { status: "EXPIRED", expiresAt: now, ...commonData } });
-      return tx.organizationSubscription.create({
-        data: {
-          organizationId: current.organizationId,
-          planId,
-          status: data.status || "ACTIVE",
-          startedAt: parseOptionalDate(data.startedAt) || now,
-          expiresAt: parseOptionalDate(data.expiresAt),
-          trialEndsAt: parseOptionalDate(data.trialEndsAt),
-          createdByDtscUserId: session.userId,
-          ...commonData,
-        },
-      });
+  const terms = { planId, status: data.status, startedAt: data.startedAt, expiresAt: data.expiresAt, trialEndsAt: data.trialEndsAt };
+  const next = subscriptionOutcome(current, data.action, terms);
+  if (stopsSubscription(current, next)) {
+    const held = await holdForSecondApproval(req, session, {
+      action: "SUBSCRIPTION_STEP", targetId: current.id, targetLabel: current.organization.name, payload: { action: data.action, terms, reason: data.reason }, reason: data.reason,
+      changes: [{ field: "subscriptionStatus", before: current.status, after: next.status }, ...(plan.id === current.planId ? [] : [{ field: "plan" as const, before: current.plan.name, after: plan.name }]), ...(next.expiresAt ? [{ field: "endDate" as const, before: current.expiresAt?.toISOString() ?? null, after: next.expiresAt.toISOString() }] : [])],
     });
-    subscriptionId = renewed.id;
-    auditAction = "ORGANIZATION_SUBSCRIPTION_RENEWED";
-  } else {
-    const lifecycleData = data.action === "activate"
-      ? { status: "ACTIVE", startedAt: current.startedAt || now }
-      : data.action === "start_trial"
-        ? { status: "TRIAL", startedAt: current.startedAt || now, trialEndsAt: parseOptionalDate(data.trialEndsAt) }
-        : data.action === "suspend"
-          ? { status: "SUSPENDED" }
-          : data.action === "mark_past_due"
-            ? { status: "PAST_DUE" }
-            : data.action === "cancel"
-              ? { status: "CANCELED", expiresAt: now }
-              : data.action === "expire"
-                ? { status: "EXPIRED", expiresAt: now }
-                : {
-                    planId,
-                    status: data.status || current.status,
-                    startedAt: parseOptionalDate(data.startedAt),
-                    expiresAt: parseOptionalDate(data.expiresAt),
-                    trialEndsAt: parseOptionalDate(data.trialEndsAt),
-                  };
-    await prisma.organizationSubscription.update({ where: { id: current.id }, data: { ...lifecycleData, ...commonData } });
-    auditAction = `ORGANIZATION_SUBSCRIPTION_${data.action.toUpperCase()}`;
+    if (held) return held;
   }
+  const { id: subscriptionId, auditAction } = await prisma.$transaction((tx) => changeClientSubscription(current, data.action, terms, session.userId, tx));
 
   const moduleReconciliation = await reconcileOrganizationModulesWithSubscription(current.organizationId);
   await writeAuditLog({

@@ -68,6 +68,9 @@ function load(path) {
   return target.exports;
 }
 const EXTRA = {
+  // The second approval (#1434) is off here: access, limit and identity come before it. Its own check is qa-console-approvals-1434.
+  "@/lib/console/approvals/service": { approvalsActive: async () => false, holdForSecondApproval: async () => null, missingApprovalReason: async () => null, tellAccessCut: async () => undefined, startApprovals: async () => true, decideApproval: async () => ({ status: "DENIED" }) },
+  "@/lib/console/approvals/staff": { holdStaffChange: async () => null, protectsApprover: async () => false },
   "@/lib/commercial-maturity-governance": { COMMERCIAL_MATURITY_LEVELS: ["PLANNED", "BETA"] },
 };
 
@@ -114,9 +117,11 @@ async function call(handler) {
 const ENTITY = { ceo: "objectives", coo: "tasks", sco: "vendors", mpo: "projects", cto: "projects", la: "cases", "hr-cfo": "budgets" };
 /** Drafts are proposed by people who read the contents; a payment is decided by the validators named for it. */
 const OPEN_TO_READERS = new Set(["publications POST", "publications/[id] PATCH", "publications/images POST", "manual-subscription-payments/[id] PATCH"]);
-const NAMED_VALIDATORS = new Set(["manual-subscription-payments/[id] PATCH"]);
+/** The second approval belongs to an official post, checked in its service: a personal refusal does not take it away. */
+const BY_POST = "access POST";
+const NAMED_VALIDATORS = new Set([BY_POST, "manual-subscription-payments/[id] PATCH"]);
 const ADMINISTRATORS_ONLY = new Set([
-  "access PATCH", "broadcast POST", "newsletter-broadcast POST", "collaboration-voice-settings PATCH", "individual-permissions POST", "individual-permissions PATCH",
+  "access PATCH", "access PUT", "broadcast POST", "newsletter-broadcast POST", "collaboration-voice-settings PATCH", "individual-permissions POST", "individual-permissions PATCH",
   "promotional-banners POST", "promotional-banners/[id] PATCH", "promotional-banners/[id] DELETE", "billing-plans/[id] PATCH",
   "newsletter-subscribers PATCH", "newsletter-subscribers POST",
 ]);
@@ -149,13 +154,18 @@ for (const file of files) {
     assert.deepEqual([limited.reached, limited.status], [false, 429], `${name}: hourly limit before anything else`);
   }
 }
+for (const [profile, status] of [["client", 403], ["administrator in a client company", 403], ["reader", 400]]) {
+  PROFILES[profile]();
+  assert.equal((await call(load("app/api/admin/access/route.ts").POST)).status, status, `${BY_POST} · ${profile}`);
+}
+
 assert.ok(writes.length >= 78, `${writes.length} write handlers found`);
 for (const name of [...OPEN_TO_READERS, ...ADMINISTRATORS_ONLY]) assert.ok(writes.includes(name), `${name}: still there`);
 
 // Sensitive actions stop at the identity check and leave a trace; nothing is written.
 const anything = new Proxy({ action: "suspend" }, { get: (target, key) => key in target ? target[key] : undefined });
 const SENSITIVE = [
-  ["access PATCH"], ["individual-permissions POST"], ["individual-permissions PATCH"], ["settings PATCH"], ["settings PUT"], ["ai/policy PATCH"], ["ai/mcp/control PATCH"],
+  ["access PATCH"], ["access PUT"], [BY_POST, { id: "request", decision: "APPROVE" }], ["individual-permissions POST"], ["individual-permissions PATCH"], ["settings PATCH"], ["settings PUT"], ["ai/policy PATCH"], ["ai/mcp/control PATCH"],
   ["broadcast POST"], ["newsletter-broadcast POST"], ["billing-plans/[id] PATCH", anything], ["organization-subscriptions POST", anything], ["organization-subscriptions/[id] PATCH", anything],
   ["users/[id]/role PATCH"], ["users/[id]/status PATCH"], ["users POST", { role: "ADMIN" }],
   ...["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"].map((action) => ["client-organizations/[id] PATCH", { action }]),
