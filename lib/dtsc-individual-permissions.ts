@@ -111,7 +111,10 @@ export function buildDtscPermissionGrantKey(input: {
     .join(":");
 }
 
-export async function resolveDtscIndividualPermissions(userId: string) {
+export type DtscIndividualPermissionState = { allowed: ReadonlySet<string>; denied: ReadonlySet<string> };
+
+/** Active individual decisions. A refusal always wins, over a grant here and over a role in the callers. */
+export async function resolveDtscIndividualPermissionState(userId: string): Promise<DtscIndividualPermissionState> {
   const now = new Date();
   const grants = await prisma.dtscIndividualPermissionGrant.findMany({
     where: {
@@ -124,7 +127,12 @@ export async function resolveDtscIndividualPermissions(userId: string) {
   });
 
   const denied = new Set(grants.filter((grant) => grant.effect === "DENY").map((grant) => grant.permissionCode));
-  return new Set(grants.filter((grant) => grant.effect === "ALLOW" && !denied.has(grant.permissionCode)).map((grant) => grant.permissionCode));
+  const allowed = new Set(grants.filter((grant) => grant.effect === "ALLOW" && !denied.has(grant.permissionCode)).map((grant) => grant.permissionCode));
+  return { allowed, denied };
+}
+
+export async function resolveDtscIndividualPermissions(userId: string) {
+  return (await resolveDtscIndividualPermissionState(userId)).allowed;
 }
 
 export async function hasDtscIndividualPermission(userId: string, permissionCode: string) {
@@ -132,6 +140,9 @@ export async function hasDtscIndividualPermission(userId: string, permissionCode
   return permissions.has(permissionCode);
 }
 
-export async function canReadAdminSectionByIndividualGrant(userId: string, blockId: AdminBlockId) {
-  return hasDtscIndividualPermission(userId, adminSectionPermission(blockId));
+/** What the person's own decisions say about a section; null leaves it to the role and the position. */
+export function getIndividualSectionDecision(state: DtscIndividualPermissionState, blockId: AdminBlockId) {
+  const code = adminSectionPermission(blockId);
+  if (state.denied.has(code)) return "DENY" as const;
+  return state.allowed.has(code) ? "ALLOW" as const : null;
 }

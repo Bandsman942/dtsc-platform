@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.71.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
+## 2026-12-26 — v1.72.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
 
 - Un contrat actif se termine enfin : dernier jour, motif, et départ de la personne si elle quitte l’entreprise. Une date à venir s’inscrit sans arrêter le contrat.
 - Une personne partie va dans « Partis ». Son dossier et ses contrats restent, elle peut être réintégrée, et son dossier peut alors être archivé.
@@ -15,6 +15,24 @@
 - Correction : la nouvelle version d’un budget perdait le compte de financement de ses lignes (#1423).
 - Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
 - Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
+
+## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
+
+- Quand un texte légal change, chaque personne qui a déjà un compte voit à l’ouverture de DTSC ce qui change, et peut accepter. Avant, seule l’inscription recueillait un accord.
+- Un compte créé par un administrateur reçoit la même demande à sa première ouverture.
+- « Plus tard » laisse travailler. La fenêtre revient à la prochaine ouverture.
+- Chaque accord ajoute une preuve avec la phrase affichée, la langue, la version et la date. Les anciennes preuves restent.
+- Paramètres, Compte : la version acceptée, sa date et les deux textes.
+- Aucune migration. [Règles et recette](LEGAL_TEXTS.md#comptes-existants-1411).
+
+## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
+
+- Un refus individuel prévaut maintenant sur les droits du rôle et du poste, dans toutes les rubriques. Il ne s’applique pas à un administrateur.
+- Comptes : seul un administrateur donne, modifie ou suspend un accès administrateur. Créer un compte administrateur demande votre mot de passe et, si elle est active, la double authentification. Personne ne change son propre rôle.
+- Les abonnements des entreprises se gèrent avec la permission « Administrer abonnements et facturation ». Un manager sans cette permission les consulte.
+- Chaque refus explique sa raison, en français et en anglais.
+- La liste des comptes charge seulement les colonnes affichées.
+- Aucune migration. [Règles d’accès](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#ordre-de-décision-1420), [recette](QA_REGRESSION_CHECKLIST.md#1420--console--règle-daccès).
 
 ## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
 

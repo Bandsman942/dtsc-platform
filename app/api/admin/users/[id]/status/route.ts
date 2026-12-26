@@ -29,10 +29,10 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!body.success) return NextResponse.json({ error: "Invalid status", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
 
   const { id } = await params;
-  const protection = await getProtectedUserMutation({ actorUserId: access.session.userId, targetUserId: id, nextStatus: body.data.status });
+  const protection = await getProtectedUserMutation({ actorUserId: access.session.userId, actorRole: access.session.role, targetUserId: id, nextStatus: body.data.status });
   if (!protection.allowed) {
     await writeAuditLog({ userId: access.session.userId, action: "CONSOLE_USER_STATUS_CHANGE_DENIED", entity: "User", entityId: id, result: "DENIED", reasonCode: protection.reasonCode, riskLevel: "HIGH", request: req });
-    return NextResponse.json({ error: "Protected user mutation", reasonCode: protection.reasonCode }, { status: protection.reasonCode === "NOT_FOUND" ? 404 : 409 });
+    return NextResponse.json({ error: "Protected user mutation", reasonCode: protection.reasonCode }, { status: protection.reasonCode === "NOT_FOUND" ? 404 : protection.reasonCode === "ADMIN_ROLE_RESERVED" ? 403 : 409 });
   }
 
   const updated = await prisma.user.update({ where: { id }, data: { status: body.data.status }, select: { id: true, role: true, status: true } });

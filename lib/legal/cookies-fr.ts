@@ -40,6 +40,7 @@ export const cookiesFr: LegalDocument = {
           ["Raccourcis et filtres", "Retrouver vos modules et vos listes", "Jusqu’à son effacement"],
           ["Dernière activité", "Déconnecter tous les onglets en même temps", "Jusqu’à son effacement"],
           ["Position dans une page et appel en cours", "Revenir au bon endroit, changer de page pendant un appel", "Jusqu’à la fermeture de l’onglet"],
+          ["Annonce des nouveaux textes légaux déjà vue", "Ne pas la remontrer pendant que vous travaillez", "Jusqu’à la fermeture de l’onglet"],
           ["Reprise d’une caisse ou d’un import bancaire", "Ne pas perdre une saisie en cours", "Jusqu’à la fermeture de l’onglet"],
           ["Caisse hors ligne, si votre entreprise l’active", "Continuer sans connexion, avec des brouillons chiffrés", "Jusqu’à l’envoi des brouillons ou à leur effacement"],
         ] },

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { requireConsoleCapability } from "@/lib/admin-api";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { reconcileOrganizationModulesWithSubscription } from "@/lib/enterprise/module-subscription-reconciliation";
-import { canManageClientOrganizations, isDtscInternalSession } from "@/lib/organizations";
+import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -28,9 +30,13 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 401, startedAt });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!isDtscInternalSession(session) || !canManageClientOrganizations(session.role)) {
-    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Forbidden", message: "Seule l’administration DTSC peut gérer les abonnements clients." }, { status: 403 });
+  const capability = isDtscInternalSession(session)
+    ? await requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE)
+    : null;
+  if (!capability?.session) {
+    const reasonCode = capability?.reasonCode || "NOT_DTSC_INTERNAL";
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { reasonCode } });
+    return NextResponse.json({ error: "Forbidden", reasonCode, message: "Votre accès ne permet pas de gérer les abonnements des entreprises clientes." }, { status: 403 });
   }
 
   const limited = await rateLimit(getRateLimitKey(req, `organization-subscription-update:${session.userId}`), 80, 60 * 60 * 1000);

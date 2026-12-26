@@ -3,10 +3,10 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountProductShell } from "@/components/auth/account-product-shell";
 import { AuthForm } from "@/components/auth/auth-form";
-import { accountConsentStatement } from "@/lib/account-consent";
+import { consentForScreen } from "@/lib/account-legal-update";
 import { getSession } from "@/lib/auth";
 import { resolveValidatedAccountLandingRedirect } from "@/lib/auth/account-landing-redirect";
-import { getCurrentHostType, getPublicUrl } from "@/lib/domains";
+import { getCurrentHostType } from "@/lib/domains";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { accountCopy } from "@/lib/public-i18n/account";
 import { getPreferredPublicLocale } from "@/lib/public-locale";
@@ -20,8 +20,6 @@ export default async function SignUpPage({ searchParams }: {
   const currentHostType = getCurrentHostType(requestHeaders.get("host"));
   const uiLocale = await getPreferredPublicLocale();
   const { eyebrow, title, description } = accountCopy[uiLocale].signUp;
-  const statement = accountConsentStatement(uiLocale);
-  const consent = { text: statement.text, parts: statement.parts.map(({ text, path }) => ({ text, href: path && getPublicUrl(path) })) };
   return (
     <AccountProductShell
       locale={uiLocale}
@@ -32,7 +30,7 @@ export default async function SignUpPage({ searchParams }: {
       session={session}
       isDtscInternal={isDtscInternalSession(session)}
     >
-      <Suspense><AuthForm mode="sign-up" uiLocale={uiLocale} consent={consent} /></Suspense>
+      <Suspense><AuthForm mode="sign-up" uiLocale={uiLocale} consent={consentForScreen(uiLocale)} /></Suspense>
     </AccountProductShell>
   );
 }

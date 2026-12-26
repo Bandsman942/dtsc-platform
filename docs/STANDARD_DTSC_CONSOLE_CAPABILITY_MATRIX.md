@@ -15,4 +15,6 @@
 | Réconciliation | — | `CONSOLE_RECONCILE_BILLING` |
 | Webhook | — | `CONSOLE_WEBHOOK_RETRY` |
 
+Les abonnements des entreprises (`/api/admin/organization-subscriptions`) relèvent de `CONSOLE_SUBSCRIPTIONS_MANAGE`. Les modèles sectoriels (`/api/admin/sector-templates`, `/api/admin/business-sectors`) relèvent de `CONSOLE_ORGANIZATIONS_READ`.
+
 Les capacités sont exposées dans le catalogue de permissions individuelles et vérifiées côté serveur.

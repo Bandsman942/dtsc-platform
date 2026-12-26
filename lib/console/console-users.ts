@@ -21,18 +21,18 @@ export async function getConsoleUsersDataset(input: ConsoleUserQuery = {}) {
     prisma.user.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: {
-        _count: { select: { conversations: true, supportTickets: true, organizationMemberships: true } },
-        organizationMemberships: {
-          where: { status: "ACTIVE", removedAt: null },
-          select: { organizationId: true, role: true, organization: { select: { name: true, status: true } } },
-          take: 10,
-        },
-        subscriptions: {
-          orderBy: { updatedAt: "desc" },
-          take: 1,
-          include: { plan: { select: { name: true, slug: true } } },
-        },
+      // Rows go to a client component: name every column the list shows.
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        companyName: true,
+        role: true,
+        status: true,
+        dailyMessageLimit: true,
+        dailyTokenLimit: true,
+        createdAt: true,
+        _count: { select: { conversations: true } },
       },
       skip: (pagination.page - 1) * pagination.pageSize,
       take: paging.take,
