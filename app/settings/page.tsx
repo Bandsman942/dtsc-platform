@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
+import { LegalTextsSettings } from "@/components/settings/legal-texts-settings";
+import { accountConsentStatement } from "@/lib/account-consent";
+import { accountLegalState } from "@/lib/account-legal-update";
+import { getPublicUrl } from "@/lib/domains";
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { SettingsNavigation, SettingsBack } from "@/components/settings/settings-navigation";
 import { NotificationQuietHoursSettings } from "@/components/settings/notification-quiet-hours";
@@ -49,6 +53,9 @@ export default async function SettingsPage({searchParams}:{searchParams?:Promise
     getUserPushNotificationContentMode(user.id),
     section==="notifications"?prisma.userSessionPreference.findUnique({where:{userId:user.id},select:{notificationQuietStartMinute:true,notificationQuietEndMinute:true}}):Promise.resolve(null)
   ]):["PRIVATE" as const,null] as const;
+  const legalLocale=user.locale==="en"?"en" as const:"fr" as const;
+  const legalState=section==="account"?await accountLegalState(user.id,legalLocale):null;
+  const legalText=accountConsentStatement(legalLocale);
   const settingsUser={
     name:user.name,email:user.email,role:user.role,companyName:user.companyName,phone:user.phone,
     locale:user.locale,timezone:user.timezone,dateFormat:user.dateFormat,startPage:user.startPage,interfaceDensity:user.interfaceDensity,
@@ -65,6 +72,7 @@ export default async function SettingsPage({searchParams}:{searchParams?:Promise
           <SettingsBack locale={user.locale}/>
           <ModuleSection presentation="inline" id={section==="security"?"account-security":section==="notifications"?"notification-preferences":undefined} density="compact" title={nav[section]} description={nav[`${section}Hint`]} className="!rounded-none !border-x-0 !bg-transparent">
             <SettingsPanel key={section} user={settingsUser} models={models} section={section}/>
+            {legalState?<LegalTextsSettings state={legalState} locale={legalLocale} timezone={user.timezone} links={{terms:getPublicUrl(legalText.termsPath),privacy:getPublicUrl(legalText.privacyPath)}}/>:null}
             {section==="security"?<SecuritySettingsWorkspace locale={user.locale} timezone={user.timezone} initialIdleTimeoutMinutes={user.sessionIdleTimeoutMinutes} initialPushNotificationContentMode={pushNotificationContentMode}
               currentSession={(
                 <BusinessList ariaLabel={copy.currentSession}>

@@ -1,3 +1,7 @@
+## Accord des comptes existants · #1411
+
+- [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.
+
 ## Conservation de l’IA d’entreprise · #1361
 
 - [ ] [Recette](enterprise-ai-assistant.md#recette-propriétaire-1361) : durée raccourcie, date d’effacement, politique de confidentialité, premier passage après activation.

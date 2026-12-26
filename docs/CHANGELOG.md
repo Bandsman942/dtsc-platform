@@ -1,3 +1,12 @@
+## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
+
+- Quand un texte légal change, chaque personne qui a déjà un compte voit à l’ouverture de DTSC ce qui change, et peut accepter. Avant, seule l’inscription recueillait un accord.
+- Un compte créé par un administrateur reçoit la même demande à sa première ouverture.
+- « Plus tard » laisse travailler. La fenêtre revient à la prochaine ouverture.
+- Chaque accord ajoute une preuve avec la phrase affichée, la langue, la version et la date. Les anciennes preuves restent.
+- Paramètres, Compte : la version acceptée, sa date et les deux textes.
+- Aucune migration. [Règles et recette](LEGAL_TEXTS.md#comptes-existants-1411).
+
 ## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
 
 - Un refus individuel prévaut maintenant sur les droits du rôle et du poste, dans toutes les rubriques. Il ne s’applique pas à un administrateur.
