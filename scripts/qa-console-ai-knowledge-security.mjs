@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import fs from "node:fs";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 const data = read("lib/console/console-ai-knowledge-security.ts");
 const panel = read("components/admin/console-ai-knowledge-security-panel.tsx");
-const page = read("app/admin/console-page.tsx");
+const page = readConsolePages();
 
 assert(data.includes('import "server-only"'), "Knowledge observability must stay server-side");
 assert(data.includes("prisma.knowledgeDocument.groupBy") && data.includes("prisma.enterpriseAiKnowledgeSource.groupBy"), "Personal/enterprise knowledge status metrics must read canonical tables");
@@ -36,7 +37,7 @@ assert(panel.includes("data.knowledge === null") && panel.includes("data.modelFa
 assert(panel.includes("statusLabel(status)") && !panel.includes(">KnowledgeDocument · EnterpriseAiKnowledgeSource</p>") && !panel.includes(">AiToolExecution · DENIED"), "Console must use localized business labels rather than exposing Prisma model names or raw statuses");
 assert(panel.includes("overflow-x-auto") && panel.includes("aria-label") && panel.includes("toLocaleString"), "Mobile/accessible compact numbers and tables required");
 assert(page.includes("getConsoleAiKnowledgeSecurity") && page.includes("ConsoleAiKnowledgeSecurityPanel"), "Centre IA must render source-bound knowledge and safety metrics");
-assert(page.includes('activeSection === "ai-control-center"'), "AI metrics must remain behind existing Console AI_READ boundary");
+assert(page.includes('"ai-control-center": CONSOLE_CAPABILITIES.AI_READ') && page.includes('"ai-control-center": () => import("@/app/admin/sections/ai-control-center")') && page.indexOf("if (!allowedMap.get(activeSection)) redirect") < page.indexOf("await SECTION_PAGES[activeSection]()"), "AI metrics must remain behind existing Console AI_READ boundary");
 const alerts = read("lib/ai/governance-alerts.ts");
 const alertsApi = read("app/api/admin/ai/alerts/route.ts");
 const alertsUi = read("components/admin/console-ai-alert-panel.tsx");

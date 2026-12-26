@@ -18,6 +18,18 @@
 - La réconciliation est un job explicite `ConsoleOperationJob`.
 - Les routes, aliases et modules sont centralisés.
 
+## Espaces, recherche et rubriques (#1426)
+
+- `lib/console/console-navigation.ts` calcule une fois les rubriques ouvertes à la personne. La page, le menu, les onglets, la barre du téléphone et la recherche lisent cette même réponse.
+- `AppShell` reçoit `consoleNavigation` : les espaces remplacent les groupes de l’application dans le menu latéral et dans la barre du bas. Le menu des produits et le menu du compte ramènent à l’application.
+- `app/admin/console-page.tsx` vérifie l’accès, puis charge le fichier de la rubrique ouverte dans `app/admin/sections/`. Une rubrique ne lit que les données de sa vue.
+- `lib/console/registers/search.ts` cherche dans les entreprises, les comptes, les tickets, les messages du site et les publications. Aucune requête ne part pour une rubrique fermée. Cinq résultats par source, puis un lien vers la liste filtrée. La recherche passe par la route des registres et sa limite de débit.
+- `ConsoleListTools` place la recherche, « Filtres » et « … » sur une ligne. L’adresse porte la recherche et les filtres ; le serveur les lit.
+- `ConsoleRecord` ouvre la fiche d’une ligne. Le retour du navigateur la ferme.
+- `ConsolePrimaryAction` place l’action principale d’une vue dans l’en-tête.
+- `DockedFloatingActions` range les actions rapides dans l’en-tête : le bouton flottant recouvrait les actions des lignes.
+- Limite : la recherche respecte les accents des données (« ecole » ne trouve pas « École »).
+
 ## Frontières
 
 La Console peut lire les métadonnées globales autorisées. Elle ne donne jamais un accès implicite aux données métier privées d’un tenant. Les moteurs Support, facturation, publications, audit, ERP et tableaux internes restent canoniques.
@@ -28,7 +40,7 @@ Les aliases historiques peuvent être conservés, les nouvelles mutations peuven
 
 ## Workspace Console commun — #824
 
-`ConsoleWorkspaceShell` compose `ModuleWorkspace`, `ModuleContent` et `AdminFloatingNav` pour les sections autorisées. L'en-tête utilise le libellé et la description traduits de **la section active**, plutôt que répéter « Administration DTSC ». Les sections du même groupe sont accessibles via un rail compact ; l'annuaire complet reste ouvrable sur desktop et via le hub d'actions mobile. Les ressources du pied de page pointent vers l'app Guide, le produit Support et, avec permission, la section Accès RBAC.
+Depuis #1426, `ConsoleSectionHeader` et `ConsoleSectionTabs` remplacent `AdminFloatingNav`, le rail et l’annuaire décrits ici. `ConsoleWorkspaceShell` compose `ModuleWorkspace` et `ModuleContent` pour les sections autorisées. L'en-tête utilise le libellé et la description traduits de **la section active**, plutôt que répéter « Administration DTSC ». Les sections du même groupe sont accessibles via un rail compact ; l'annuaire complet reste ouvrable sur desktop et via le hub d'actions mobile. Les ressources du pied de page pointent vers l'app Guide, le produit Support et, avec permission, la section Accès RBAC.
 
 La navigation et le chargement conditionnel des datasets restent orchestrés par `DtscConsolePage`, avec les contrôles `DTSC_INTERNAL`, capacités et postes avant rendu. La page Maturité commerciale demeure dédiée, avec le même design system. Les contrats QA préexistants ont été mis à jour pour tester l'emplacement réel des guides et du shell (sans supprimer les validations historiques), et `qa-console-workspace-shell` est inclus dans `qa:regression`.
 

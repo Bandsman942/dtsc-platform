@@ -18,9 +18,9 @@ export function AdminUsersMobileList({ users, canManage, canManageAdmins, format
   const [close] = useState(() => () => setSelectedId(null));
   const selected = users.find((user) => user.id === selectedId);
   const block = "min-w-0 space-y-2 border-b border-dtsc-border pb-4";
-  const heading = "text-xs font-bold uppercase text-dtsc-muted";
+  const heading = "text-meta font-medium text-dtsc-muted";
   return (
-    <div data-console-users-mobile className="mt-4 md:hidden">
+    <div data-console-users-mobile className="md:hidden">
       <BusinessList ariaLabel={tr("Utilisateurs")}>
         {users.map((user) => (
           <BusinessListItem
@@ -45,8 +45,8 @@ export function AdminUsersMobileList({ users, canManage, canManageAdmins, format
                 : <p>{tr("{0} messages · {1} tokens", [selected.dailyMessageLimit, selected.dailyTokenLimit])}</p>}
             </section>
             <dl className="grid grid-cols-2 gap-3">
-              <div><dt className={heading}>{tr("Conversations")}</dt><dd className="font-black text-dtsc-ink">{selected._count.conversations}</dd></div>
-              <div><dt className={heading}>{tr("Créé le")}</dt><dd className="font-black text-dtsc-ink">{formatDate(selected.createdAt)}</dd></div>
+              <div><dt className={heading}>{tr("Conversations")}</dt><dd className="font-semibold text-dtsc-ink">{selected._count.conversations}</dd></div>
+              <div><dt className={heading}>{tr("Créé le")}</dt><dd className="font-semibold text-dtsc-ink">{formatDate(selected.createdAt)}</dd></div>
             </dl>
           </div>
         ) : null}

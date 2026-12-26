@@ -51,7 +51,7 @@ async function signIn(context, workspaceId, next) {
 
 async function openCreateCompany(page) {
   await page.goto(`${baseUrl}/admin/organizations`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Créer l'entreprise cliente", exact: true }).click();
+  await page.getByRole("button", { name: "Créer une entreprise", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByLabel("Secteur d'activité", { exact: true })).toBeVisible();
 }

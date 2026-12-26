@@ -7,6 +7,7 @@ import { canAccessAdministration, parseAdminRoleAccess } from "@/lib/admin-acces
 import { getSession, requireUser } from "@/lib/auth";
 import { canAccessAdminSection } from "@/lib/business-roles";
 import { CONSOLE_CAPABILITIES, getConsoleAccessDecision } from "@/lib/console/console-capabilities";
+import { buildConsoleNavigation, getConsoleSectionAccess } from "@/lib/console/console-navigation";
 import { getDashboardUrl } from "@/lib/domains";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { getProductionObservabilitySnapshot } from "@/lib/scalability/production-observability";
@@ -45,7 +46,7 @@ export default async function CtoScalabilityPage({ searchParams }: { searchParam
   const guide = getIteration07UserGuide("DTSC_CTO", locale);
 
   return (
-    <AppShell user={user}>
+    <AppShell user={user} consoleNavigation={buildConsoleNavigation(await getConsoleSectionAccess(user, adminRoleAccess), "cto", user.locale)}>
       <div className="w-full min-w-0 max-w-full space-y-5">
         <div className="flex justify-end">{guide ? <ContextualUserGuide guide={guide} /> : null}</div>
         <CtoScalabilityDashboard snapshot={snapshot} locale={locale} />

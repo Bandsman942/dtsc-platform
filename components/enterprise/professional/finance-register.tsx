@@ -18,6 +18,7 @@ import type { ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
@@ -27,10 +28,7 @@ import { translateEnterpriseFinance } from "@/lib/i18n";
 
 export const FINANCE_TEXTAREA = "min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-base text-dtsc-ink disabled:opacity-60 md:text-sm";
 
-/** The whole action from a tablet up, its first word on a phone so that the title stays readable, and only the icon on the narrowest screens. The button carries the whole action as its name. */
-export function HeaderActionLabel({ label }: { label: string }) {
-  return <><span className="max-sm:hidden">{label}</span><span aria-hidden="true" className="max-[374px]:hidden sm:hidden">{label.split(" ")[0]}</span></>;
-}
+export { HeaderActionLabel };
 
 /** Every write ends the same way: what was done, or why it could not be. The form stays open, as it was, on a failure. */
 export function useFinanceSaver(locale: FinanceLocale) {

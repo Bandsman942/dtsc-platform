@@ -1031,7 +1031,7 @@ check(
   containsAll(consoleBilling, ["organizationSubscriptionItems", "billingPlanOptions", "billingSummary", "getPlanUsageLimits", "resolveSaasPlanCode", "enabledModules", "latestBillingRecord"])
     && consoleBilling.includes("plans.filter((plan) => plan.isActive)")
     && !consoleBilling.includes('getPlanUsageLimits("FREE")')
-    && containsAll(adminBillingSubscriptions, ["Centre de contrôle SaaS", "Créer un abonnement", "Renouveler avec historique", "Annuler l'abonnement", "maxActiveModules"])
+    && containsAll(adminBillingSubscriptions, ["Totaux de tous les abonnements", "Créer un abonnement", "Renouveler avec historique", "Annuler l'abonnement", "maxActiveModules"])
     && adminPage.includes("AdminBillingSubscriptions")
 );
 

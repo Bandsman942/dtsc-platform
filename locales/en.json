@@ -1176,15 +1176,15 @@
       "legalOperations": "Cases, contracts and compliance"
     },
     "detailSections": {
-      "jumpNav": "Jump to a subsection",
+      "jumpNav": "Views of the section",
       "supportIndicators": "Support indicators",
       "supportOpen": "Open tickets",
       "supportUrgent": "Urgent tickets",
       "supportOverdue": "Overdue SLA",
       "supportResolution": "Average resolution",
       "platformIndicators": "Detailed platform indicators",
-      "aiModels": "Models, providers and budgets",
-      "aiConnectors": "MCP servers and assistants",
+      "aiModels": "Models",
+      "aiConnectors": "Connectors",
       "aiSafety": "Knowledge and safety",
       "siteRegisters": "Moving registers",
       "siteRegistersText": "The sample notebooks at the top of the home page.",
@@ -1207,27 +1207,30 @@
       "siteShown": "{0} shown",
       "siteShownOne": "1 shown",
       "siteHidden": "Section hidden",
-      "createUser": "Create a user account",
-      "newsletter": "Newsletter subscribers",
-      "userList": "User directory",
-      "platformIdentity": "DTSC identity",
+      "createUser": "Create an account",
+      "newsletter": "Newsletter",
+      "userList": "Accounts",
+      "platformIdentity": "Identity",
       "platformIdentityText": "Name, contacts, head office and legal details shown on the public site, in the legal texts and in emails.",
-      "platformPreferences": "General preferences",
-      "platformFlags": "Configurable features",
-      "billingPlans": "Offers and plans",
+      "platformPreferences": "Limits and mailings",
+      "platformFlags": "Features",
+      "billingPlans": "Offers",
       "billingManual": "Manual payments",
-      "billingSubscriptions": "Subscriptions and invoices",
-      "incidents": "Platform incidents",
-      "auditLogs": "Audit logs and traceability"
+      "billingSubscriptions": "Subscriptions",
+      "incidents": "Incidents",
+      "auditLogs": "Log",
+      "aiUsage": "Usage",
+      "billingPayments": "Payments",
+      "securityAccess": "Sign-ins"
     },
     "workspace": {
-      "tabs": "Related work areas",
-      "allSections": "All work areas",
-      "closeSections": "Close work areas",
-      "resources": "Workspace resources",
+      "tabs": "Sections of {space}",
+      "spaces": "Console spaces",
+      "location": "Breadcrumb",
+      "resources": "Resources",
       "guide": "User guide",
       "support": "Contact support",
-      "access": "Permissions and configuration"
+      "access": "Access rights"
     },
     "title": "DTSC Platform control center",
     "eyebrow": "DTSC SaaS Console",
@@ -1239,96 +1242,110 @@
       "source": "Source",
       "priority": "Priority",
       "pageSize": "Per page",
-      "apply": "Apply"
+      "apply": "Apply",
+      "result": "Result",
+      "resultSecurity": "Security",
+      "resultFailed": "Failed",
+      "plan": "Offer",
+      "sector": "Industry",
+      "modules": "Modules",
+      "modulesEnabled": "With active modules",
+      "searchUsers": "Name, email or company",
+      "searchOrganizations": "Name, email or industry",
+      "searchSubscriptions": "Company name",
+      "searchPayments": "Reference or email",
+      "searchContent": "Title or excerpt",
+      "searchFlags": "Code or description",
+      "searchLog": "Action, object or code"
     },
     "sections": {
       "overview": {
-        "label": "Overview",
-        "description": "KPIs, health and pending actions"
+        "label": "To do",
+        "description": "Decisions, alerts and platform health"
       },
       "module-maturity": {
-        "label": "Commercial maturity",
-        "description": "Modules, evidence and Kanban"
+        "label": "Maturity",
+        "description": "Modules ready to sell and their evidence"
       },
       "access": {
-        "label": "RBAC access",
-        "description": "Capabilities and individual permissions"
+        "label": "Access rights",
+        "description": "Sections opened by role and permissions of each person"
       },
       "ai-control-center": {
-        "label": "AI & integrations",
-        "description": "Usage, costs and operational signals"
+        "label": "Artificial intelligence",
+        "description": "Usage, costs, models and connectors"
       },
       "platform-settings": {
-        "label": "Platform settings",
-        "description": "Global configuration and feature flags"
+        "label": "Settings",
+        "description": "DTSC identity, limits and mailings"
       },
       "promotions": {
-        "label": "Promotional banners",
-        "description": "Targeted messages and statistics"
+        "label": "Banners",
+        "description": "Messages shown to users"
       },
       "content": {
-        "label": "Publications & content",
-        "description": "Versioned public content"
+        "label": "Publications",
+        "description": "Articles and pages published on the site"
       },
       "public-site": {
-        "label": "Public site",
+        "label": "Site pages",
         "description": "Home page, clients, projects, team and photos"
       },
       "users": {
-        "label": "Users & access",
-        "description": "Accounts, roles, status and limits"
+        "label": "Accounts",
+        "description": "People, roles, status and limits"
       },
       "organizations": {
-        "label": "Client organizations",
-        "description": "Lifecycle and isolation"
+        "label": "Companies",
+        "description": "Client companies and their administrator"
       },
       "subscriptions": {
-        "label": "Subscriptions & billing",
-        "description": "Plans, payments and revenue"
+        "label": "Subscriptions",
+        "description": "Subscriptions, payments and offers"
       },
       "site-messages": {
         "label": "Site messages",
         "description": "Requests sent from the Contact page"
       },
       "support": {
-        "label": "Client support",
-        "description": "Tickets, SLA and escalations"
+        "label": "Support",
+        "description": "Tickets, deadlines and follow-up"
       },
       "visits": {
         "label": "Visits",
-        "description": "Collected audience and acquisition"
+        "description": "Traffic of the public site"
       },
       "security-audit": {
-        "label": "Security & audit",
-        "description": "Audit, API and webhooks"
+        "label": "Security and log",
+        "description": "Log, incidents and sign-ins"
       },
       "hr-cfo": {
-        "label": "HR & CFO",
-        "description": "HR, finance and control"
+        "label": "HR and finance",
+        "description": "HR & CFO · Team, payroll, expenses and treasury"
       },
       "sco": {
-        "label": "SCO",
-        "description": "Procurement, inventory and logistics"
+        "label": "Procurement and logistics",
+        "description": "SCO · Suppliers, purchases, inventory and assets"
       },
       "coo": {
-        "label": "COO",
-        "description": "Operations and coordination"
+        "label": "Operations",
+        "description": "COO · Tasks, requests, meetings and approvals"
       },
       "ceo": {
-        "label": "CEO",
-        "description": "Executive control"
+        "label": "Management",
+        "description": "CEO · Summary, decisions and approvals"
       },
       "mpo": {
-        "label": "MPO",
-        "description": "Projects and deliverables"
+        "label": "Projects",
+        "description": "MPO · Projects, deliverables, risks and milestones"
       },
       "cto": {
-        "label": "CTO",
-        "description": "Technology and quality"
+        "label": "Technology",
+        "description": "CTO · Technical projects, quality and incidents"
       },
       "legal": {
-        "label": "Legal Advisor",
-        "description": "Legal and compliance"
+        "label": "Legal",
+        "description": "Legal Advisor · Cases, contracts, disputes and deadlines"
       }
     },
     "errors": {

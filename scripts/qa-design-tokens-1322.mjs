@@ -39,7 +39,7 @@ assert.ok(checked > 5000);
 // 3. Administration: shared primitives and 44 px controls.
 const consoleFiles = sources.filter((file) => file.startsWith("components/admin/"));
 /** Links inside a sentence or a breadcrumb follow the text, and these controls take their size from a shared constant or a card. */
-const SIZED_ELSEWHERE = /footerLinkClass|className=\{(summary|className)\}|\$\{input\}|items-start gap-3 rounded-xl px-3 py-2 text-left|dtsc-card w-\[/;
+const SIZED_ELSEWHERE = /footerLinkClass|className=\{(summary|className|row|step)\}|\$\{input\}|items-start gap-3 rounded-xl px-3 py-2 text-left|dtsc-card w-\[/;
 for (const file of consoleFiles) {
   const code = read(file);
   assert.doesNotMatch(code, /<p className="[^"]*border-dashed/, `${file}: use EmptyState`);

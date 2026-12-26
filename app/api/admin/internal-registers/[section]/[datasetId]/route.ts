@@ -15,6 +15,7 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 const consoleRegisters = {
   "admin-candidates": () => import("@/lib/console/registers/admin-candidates"),
   "invoices": () => import("@/lib/console/registers/invoices"),
+  "search": () => import("@/lib/console/registers/search"),
   "operation-references": () => import("@/lib/console/registers/operation-references"),
   "subscription-history": () => import("@/lib/console/registers/subscription-history"),
 } as const;

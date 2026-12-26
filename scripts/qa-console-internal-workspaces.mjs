@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 
 const read = (file) => readFileSync(file, "utf8");
-const consolePage = read("app/admin/console-page.tsx");
+const consolePage = readConsolePages();
 const shell = read("components/admin/internal-department-workspace.tsx");
 const navigation = read("components/admin/internal-department-workspace-client.tsx");
 const fullscreen = read("components/admin/internal-full-screen-surface.tsx");
@@ -65,7 +66,7 @@ for (const [file, requirements] of [
   const source = read(file);
   for (const requirement of requirements) assert.ok(source.includes(requirement), `${file} missing Design 2.0 contract: ${requirement}`);
 }
-assert.match(read("components/admin/admin-floating-nav.tsx"), /data-dtsc-internal-compact-header/);
+assert.match(read("components/admin/console-section-header.tsx"), /<ModuleHeader\s+compact/, "one compact header for every section, departments included");
 for (const [lang, dict] of [["fr", fr], ["en", en]]) {
   for (const key of ["navigation","payroll","invoices","operations","supplyChain","payrollApprovals","workApprovals","executive","projects","technology","legalOverview","legalOperations"]) {
     assert.ok(typeof dict[key] === "string" && dict[key], `${lang} missing ${key}`);

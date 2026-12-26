@@ -5,6 +5,8 @@ import { Sparkles } from "lucide-react";
 import type { UserRole } from "@prisma/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ConsoleSearchHost, ConsoleSearchTrigger } from "@/components/admin/console-search";
+import { ConsoleSpacesBar, ConsoleSpacesMenu } from "@/components/admin/console-spaces-nav";
 import { SessionTimeoutGuard } from "@/components/auth/session-timeout-guard";
 import { DtscLogo } from "@/components/brand/dtsc-logo";
 import { MobileGroupSwipeNavigation } from "@/components/dtsc/mobile-group-swipe-navigation";
@@ -27,6 +29,7 @@ import { PromotionalBannerHost } from "@/components/promotions/promotional-banne
 import { getSession } from "@/lib/auth";
 import type { SessionPayload } from "@/lib/session";
 import { createAppShellPerformanceRecorder } from "@/lib/app-shell-performance";
+import type { ConsoleNavigation } from "@/lib/console/console-navigation";
 import { getUnreadCollaborationMessageCount } from "@/lib/collaboration";
 import { companyAccent, companyAccentCss } from "@/lib/company-accent";
 import { getCurrentHostType, getDashboardUrl, getProductBranding } from "@/lib/domains";
@@ -39,6 +42,7 @@ import { getEnterpriseShellNavigation } from "@/lib/enterprise/enterprise-naviga
 import { LegalUpdateNotice } from "@/components/auth/legal-update-notice";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { initials } from "@/lib/format";
+import { translate } from "@/lib/i18n";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { COMPANY_RELATIONSHIP_USER_ACTION_STATUSES } from "@/lib/navigation/company-relationships";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
@@ -54,12 +58,15 @@ export async function AppShell({
   hideContextualBack = false,
   desktopWorkspaceMode = "default",
   enterpriseAiImmersive = false,
+  consoleNavigation,
 }: {
   children: React.ReactNode;
   /** Root screens have no parent; fullscreen modules and POS own their in-context return. */
   hideContextualBack?: boolean;
   desktopWorkspaceMode?: "default" | "conversation";
   enterpriseAiImmersive?: boolean;
+  /** Set by the pages of the Console: its spaces replace the groups of the application, and its search replaces the search of modules. */
+  consoleNavigation?: ConsoleNavigation;
   user: {
     id: string;
     name: string;
@@ -199,7 +206,7 @@ export async function AppShell({
         <PrivateMobileChromeController />
         <ContextualNavigationHistory />
         <GlobalCallToast />
-        {organizationContext && activeOrganizationId && enterpriseShell.modules.length ? (
+        {consoleNavigation ? <ConsoleSearchHost /> : organizationContext && activeOrganizationId && enterpriseShell.modules.length ? (
           <EnterpriseCommandPalette
             organizationId={activeOrganizationId}
             userId={user.id}
@@ -215,14 +222,15 @@ export async function AppShell({
           currentOrganizationId={activeOrganizationId}
           organizationOptions={organizationOptions}
           productBranding={productBranding}
-          showEnterpriseCommand={organizationContext && enterpriseShell.modules.length > 0}
+          showEnterpriseCommand={!consoleNavigation && organizationContext && enterpriseShell.modules.length > 0}
+          search={consoleNavigation ? <ConsoleSearchTrigger variant="icon" /> : null}
           showBack={!hideContextualBack}
         />
-        <MobileGroupSwipeNavigation
+        {consoleNavigation ? null : <MobileGroupSwipeNavigation
           role={user.role}
           showInternalModules={dtscInternalContext}
           showEmployeeActivities={showEmployeeActivities}
-        />
+        />}
         <DesktopSidebarFrame userId={user.id} productKey={currentHostType} preferCollapsed={desktopWorkspaceMode === "conversation"} workspaceMode={desktopWorkspaceMode}>
         <aside id="dtsc-desktop-sidebar" aria-label={user.locale === "en" ? "DTSC main navigation" : "Navigation principale DTSC"} className="dtsc-desktop-sidebar fixed inset-y-0 left-0 hidden min-w-0 flex-col overflow-hidden border-r border-dtsc-border bg-dtsc-surface px-5 py-6 shadow-[0_18px_60px_rgba(0,23,54,0.08)] lg:flex">
           <div className="dtsc-sidebar-expanded-only"><DtscLogo href={getDashboardUrl()} /></div>
@@ -240,7 +248,7 @@ export async function AppShell({
           ) : null}
           <ProductNavigation currentHostType={currentHostType} isDtscInternal={dtscInternalContext} locale={user.locale === "en" ? "en" : "fr"} className="dtsc-sidebar-expanded-only mt-5" />
 
-          <Link
+          {consoleNavigation ? null : <Link
             href="/chat"
             title={copy.dashboard.newChat}
             aria-label={copy.dashboard.newChat}
@@ -248,10 +256,10 @@ export async function AppShell({
           >
             <Sparkles className="h-4 w-4" />
             <span className="dtsc-sidebar-optional-text">{copy.dashboard.newChat}</span>
-          </Link>
+          </Link>}
 
-          <nav className="dtsc-sidebar-nav mt-10 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1" aria-label={user.locale === "en" ? "Module groups" : "Groupes de modules"}>
-            <NavLinks
+          <nav className={`dtsc-sidebar-nav min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 ${consoleNavigation ? "mt-6" : "mt-10"}`} aria-label={consoleNavigation ? translate(user.locale, "console.workspace.spaces") : user.locale === "en" ? "Module groups" : "Groupes de modules"}>
+            {consoleNavigation ? <ConsoleSpacesMenu navigation={consoleNavigation} /> : <NavLinks
               role={user.role}
               unreadNotifications={unreadNotifications}
               unreadCollaboratorMessages={unreadCollaboratorMessages}
@@ -262,7 +270,7 @@ export async function AppShell({
               showCollaborationModule={showCollaborationModule}
               enterpriseContext={enterpriseContext}
               locale={user.locale}
-            />
+            />}
           </nav>
           <DesktopSidebarToggle locale={user.locale} />
         </aside>
@@ -276,7 +284,7 @@ export async function AppShell({
                 <span className="min-w-0 truncate">{organizationContext && activeOrganization ? activeOrganization.name : productBranding} · {identitySlogan(identity, user.locale === "en" ? "en" : "fr")}</span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {organizationContext && enterpriseShell.modules.length > 0 ? <EnterpriseCommandTrigger locale={user.locale} /> : null}
+                {consoleNavigation ? <ConsoleSearchTrigger /> : organizationContext && enterpriseShell.modules.length > 0 ? <EnterpriseCommandTrigger locale={user.locale} /> : null}
                 {organizationOptions.length > 0 && (
                   <OrganizationContextSwitcher currentOrganizationId={activeOrganizationId} organizations={organizationOptions} />
                 )}
@@ -297,7 +305,7 @@ export async function AppShell({
             </div>
           </header>
           <main className="dtsc-private-main min-w-0 px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-6 lg:pt-6">{children}</main>
-          <MobileBottomNavigation
+          {consoleNavigation ? <ConsoleSpacesBar navigation={consoleNavigation} /> : <MobileBottomNavigation
             user={user}
             unreadCollaboratorMessages={unreadCollaboratorMessages}
             pendingEnterpriseInvitations={pendingEnterpriseInvitations}
@@ -306,7 +314,7 @@ export async function AppShell({
             showInternalModules={dtscInternalContext}
             showCollaborationModule={showCollaborationModule}
             enterpriseContext={enterpriseContext}
-          />
+          />}
           <PWAInstallPrompt />
           <PwaNotificationBridge enabled={Boolean(user.pushNotificationsEnabled)} />
           {!enterpriseAiImmersive ? <DtscFooter locale={user.locale} /> : null}

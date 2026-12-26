@@ -8,8 +8,12 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Building2, CreditCard, Edit3, Layers3, ShieldCheck, Trash2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { RetailSectorPacksPanel } from "@/components/admin/retail-sector-packs-panel";
+import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
+import { ConsoleRecord } from "@/components/admin/console-record";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -334,25 +338,32 @@ export function ClientOrganizationsPanel({
     }
   }
 
-  return (
-    <section className="space-y-5">
-      <div className="rounded-2xl border border-cyan-300/35 bg-cyan-400/10 p-4 text-sm font-bold leading-6 text-dtsc-ink">
-        {tr("DTSC gère l'abonnement et l'activation de l'espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.")}
-      </div>
+  const sectorOf = (organization: ClientOrganization) => (locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry;
+  const adminNames = (organization: ClientOrganization, status: string) => organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === status).map((member) => member.user.name).join(", ");
+  const activeAdmins = (organization: ClientOrganization) => adminNames(organization, "ACTIVE");
+  const askTransition = (organization: ClientOrganization, status: string) => { setReason(""); setTransition({ organization, status }); };
+  const organizationActions = (organization: ClientOrganization): ActionMenuItem[] => [
+    { key: "edit", label: tr("Modifier l'entreprise"), icon: Edit3, onSelect: () => setEditingOrganization(organization) },
+    ...(canBill ? [{ key: "subscription", label: tr("Gérer l'abonnement"), icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) }] : []),
+    ...(organization.sectorCode === "COMMERCE_RETAIL" ? [{ key: "retail-packs", label: locale === "en" ? "Retail extensions" : "Modules spécialisés RETAIL", icon: Layers3, onSelect: () => setRetailOrganization(organization) }] : []),
+    ...(organization.sectorId ? [{ key: "apply-template", label: tr("Appliquer le modèle sectoriel"), icon: Layers3, onSelect: () => { void updateOrganization(organization.id, { action: "apply_sector_template", sectorId: organization.sectorId || "" }); } }] : []),
+    { key: "activate", label: tr("Activer"), icon: ShieldCheck, disabled: organization.status === "ACTIVE", onSelect: () => askTransition(organization, "ACTIVE") },
+    { key: "suspend", label: tr("Suspendre"), icon: ShieldCheck, disabled: organization.status === "SUSPENDED", onSelect: () => askTransition(organization, "SUSPENDED") },
+    { key: "archive", label: tr("Archiver"), icon: ShieldCheck, destructive: true, separatorBefore: true, disabled: organization.status === "ARCHIVED", onSelect: () => askTransition(organization, "ARCHIVED") },
+    { key: "delete", label: tr("Supprimer"), icon: Trash2, destructive: true, onSelect: () => { setReason(""); setOrganizationToDelete(organization); } },
+  ];
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [closeRecord] = useState(() => () => setOpenedId(null));
+  const opened = organizations.find((organization) => organization.id === openedId);
 
+  return (
+    <section className="min-w-0 space-y-3">
       {canManage && <>
-      <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="font-black text-dtsc-ink">{tr("Nouvelle entreprise cliente")}</h3>
-            <p className="mt-1 text-sm text-dtsc-muted">{tr("Créez l'organisation, son secteur, son administrateur initial et son plan.")}</p>
-          </div>
-          <Button type="button" onClick={() => { resetCreateAdminInvitation(); resetCreateClassification(); setCreateOpen(true); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-            <Building2 className="h-4 w-4" />
-            {tr("Créer l'entreprise cliente")}
-          </Button>
-        </div>
-      </div>
+      <ConsolePrimaryAction>
+        <Button type="button" aria-label={tr("Créer une entreprise")} onClick={() => { resetCreateAdminInvitation(); resetCreateClassification(); setCreateOpen(true); }}>
+          <Building2 aria-hidden="true" /><HeaderActionLabel label={tr("Créer une entreprise")} />
+        </Button>
+      </ConsolePrimaryAction>
 
       <Dialog open={createOpen} title={tr("Créer une entreprise cliente")} description={tr("DTSC crée l'espace client, sélectionne le secteur et peut appliquer un modèle sectoriel sans accéder aux données privées futures.")} onClose={closeCreateDialog} className="h-[92dvh] max-w-6xl">
       <form onSubmit={createOrganization} className="grid min-w-0 max-w-full gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -518,45 +529,41 @@ export function ClientOrganizationsPanel({
 
 
       </>}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-        {organizations.map((organization) => {
-          const adminMembers = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "ACTIVE");
-          const pendingAdminMembers = organization.members.filter((member) => ADMIN_ROLES.has(member.role) && member.status === "INVITED");
-          return (
-            <article key={organization.id} className="dtsc-glass-list-item min-w-0 max-w-full rounded-2xl p-4">
-              <div className="flex min-w-0 items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <StatusBadge tone={consoleStatusTone(organization.status)}>{trStatus(organization.status)}</StatusBadge>
-                  <h3 className="mt-1 break-words text-xl font-black text-dtsc-ink">{organization.name}</h3>
-                  <p className="mt-1 break-words text-sm text-dtsc-muted">{[organization.industry, organization.city, organization.country].filter(Boolean).join(" · ") || tr("Informations générales à compléter.")}</p>
-                  <p className="mt-2 break-words text-xs font-bold text-cyan-700 dark:text-cyan-300">{tr("Secteur:")} {(locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry || tr("Non défini")}</p>
-                  <p className="mt-2 break-words text-xs font-bold text-dtsc-muted">{t("currentAdmin")}: {adminMembers.map((member) => member.user.name).join(", ") || t("noActiveAdmin")}</p>
-                  {pendingAdminMembers.length > 0 ? (
-                    <p className="mt-1 break-words text-xs font-bold text-amber-700 dark:text-amber-300">
-                      {t("pendingInvitation")}: {pendingAdminMembers.map((member) => member.user.name).join(", ")}
-                    </p>
-                  ) : null}
-                  <p className="break-words text-xs font-bold text-dtsc-muted">{tr("Abonnement:")} {organization.subscriptions[0]?.plan.name || tr("Aucun plan actif")}</p>
-                </div>
-                {canManage && <ActionMenu
-                  label={tr("Actions entreprise")}
-                  items={[
-                    { key: "activate", label: tr("Activer"), icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "ACTIVE" }); } },
-                    { key: "edit", label: tr("Modifier l'entreprise"), icon: Edit3, onSelect: () => setEditingOrganization(organization) },
-                    ...(canBill ? [{ key: "subscription", label: tr("Gérer l'abonnement"), icon: CreditCard, onSelect: () => setSubscriptionOrganization(organization) }] : []),
-                    ...(organization.sectorCode === "COMMERCE_RETAIL" ? [{ key: "retail-packs", label: locale === "en" ? "Retail extensions" : "Modules spécialisés RETAIL", icon: Layers3, onSelect: () => setRetailOrganization(organization) }] : []),
-                    { key: "suspend", label: tr("Suspendre"), icon: ShieldCheck, onSelect: () => { setReason(""); setTransition({ organization, status: "SUSPENDED" }); } },
-                    ...(organization.sectorId ? [{ key: "apply-template", label: tr("Appliquer le modèle sectoriel"), icon: Layers3, onSelect: () => updateOrganization(organization.id, { action: "apply_sector_template", sectorId: organization.sectorId || "" }) }] : []),
-                    { key: "archive", label: tr("Archiver"), icon: ShieldCheck, destructive: true, onSelect: () => { setReason(""); setTransition({ organization, status: "ARCHIVED" }); } },
-                    { key: "delete", label: tr("Supprimer"), icon: Trash2, destructive: true, onSelect: () => { setReason(""); setOrganizationToDelete(organization); } },
-                  ]}
-                />}
-              </div>
-            </article>
-          );
-        })}
-        {!organizations.length && <EmptyState compact title={tr("Aucune entreprise cliente trouvée.")} />}
-      </div>
+      {organizations.length ? (
+        <BusinessList ariaLabel={tr("Entreprises clientes")}>
+          {organizations.map((organization) => (
+            <BusinessListItem
+              key={organization.id}
+              title={organization.name}
+              status={<StatusBadge tone={consoleStatusTone(organization.status)}>{trStatus(organization.status)}</StatusBadge>}
+              meta={[organization.subscriptions[0]?.plan.name || tr("Aucun plan actif"), sectorOf(organization), organization.city].filter(Boolean).join(" · ")}
+              description={activeAdmins(organization) ? undefined : <span className="text-dtsc-warning">{tr("Aucun administrateur actif")}</span>}
+              onOpen={() => setOpenedId(organization.id)}
+              openLabel={tr("Ouvrir {0}", [organization.name])}
+              actions={canManage ? <ActionMenu label={tr("Actions sur {0}", [organization.name])} items={organizationActions(organization)} /> : undefined}
+            />
+          ))}
+        </BusinessList>
+      ) : <EmptyState compact title={tr("Aucune entreprise cliente trouvée.")} />}
+      <p className="text-meta text-dtsc-muted">{tr("DTSC gère l'abonnement et l'activation de l'espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.")}</p>
+      <ConsoleRecord
+        open={Boolean(opened)}
+        title={opened?.name || ""}
+        subtitle={tr("Entreprise cliente")}
+        onClose={closeRecord}
+        status={opened ? <StatusBadge tone={consoleStatusTone(opened.status)}>{trStatus(opened.status)}</StatusBadge> : null}
+        actions={opened && canManage ? <ActionMenu label={tr("Actions sur {0}", [opened.name])} items={organizationActions(opened)} orientation="horizontal" /> : undefined}
+        facts={opened ? [
+          { label: tr("Offre"), value: opened.subscriptions[0]?.plan.name || tr("Aucun plan actif") },
+          { label: tr("Secteur"), value: sectorOf(opened) || tr("Non défini") },
+          { label: t("currentAdmin"), value: activeAdmins(opened) || t("noActiveAdmin") },
+          { label: t("pendingInvitation"), value: adminNames(opened, "INVITED") || "—" },
+          { label: tr("Email"), value: opened.email || "—" },
+          { label: tr("Téléphone"), value: opened.phone || "—" },
+          { label: tr("Adresse"), value: [opened.address, opened.city, opened.country].filter(Boolean).join(", ") || "—" },
+          { label: tr("Membres"), value: String(opened.members.filter((member) => member.status === "ACTIVE").length) },
+        ] : []}
+      />
       <Dialog open={Boolean(transition)} title={transition?.organization.name || ""} onClose={() => setTransition(null)}>
         <form className="space-y-4" onSubmit={async event => {
           event.preventDefault();

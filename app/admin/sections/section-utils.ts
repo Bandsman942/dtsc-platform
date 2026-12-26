@@ -1,0 +1,29 @@
+import { buildConsolePagination, parseConsolePagination } from "@/lib/console/console-pagination";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
+
+export function validDate(value?: string) {
+  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().startsWith(value));
+}
+
+export function parsePeriod(period?: string, date?: string) {
+  const days = [1, 7, 30, 90, 200, 365].includes(Number(period)) ? Number(period) : 30;
+  const selectedDate = validDate(date) ? date : undefined;
+  const end = selectedDate ? new Date(selectedDate + "T23:59:59.999+01:00") : new Date();
+  const day = new Date(end.getTime() + 3600000).toISOString().slice(0, 10);
+  const start = new Date(day + "T00:00:00+01:00");
+  if (!selectedDate) start.setUTCDate(start.getUTCDate() - days + 1);
+  return { days, selectedDate, start, end };
+}
+
+export function enumValue<T extends Record<string, string>>(enumObject: T, value?: string): T[keyof T] | undefined {
+  return value && Object.values(enumObject).includes(value) ? value as T[keyof T] : undefined;
+}
+
+export const enumOptions = (values: string[], locale: "fr" | "en") => values.map((value) => ({ value, label: formatEnumLabelForLocale(value, locale) }));
+
+/** Pages of a list counted here rather than in its dataset. */
+export function listPage(total: number, page?: string, pageSize?: string) {
+  const asked = parseConsolePagination({ page, pageSize });
+  const pagination = buildConsolePagination(total, asked.page, asked.pageSize);
+  return { pagination, skip: (pagination.page - 1) * pagination.pageSize, take: pagination.pageSize };
+}

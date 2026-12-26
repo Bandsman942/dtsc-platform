@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bell, Blocks, CircleUserRound, Gauge, House, LifeBuoy, MessagesSquare, ShieldCheck } from "lucide-react";
-import { useState, type ElementType } from "react";
+import { useState, type ElementType, type ReactNode } from "react";
 import type { UserRole } from "@prisma/client";
 import { MobileAvatar } from "@/components/dtsc/ui-components";
 import { EnterpriseCommandTrigger } from "@/components/enterprise/enterprise-command-palette";
@@ -59,6 +59,7 @@ export function MobilePwaHeader({
   organizationOptions = [],
   productBranding = "Espace SaaS",
   showEnterpriseCommand = false,
+  search = null,
   showBack = false,
 }: {
   user: MobileShellUser;
@@ -67,6 +68,8 @@ export function MobilePwaHeader({
   organizationOptions?: Array<{ id: string; label: string; role?: string | null }>;
   productBranding?: string;
   showEnterpriseCommand?: boolean;
+  /** The search of the product, when it is not the one of the ERP modules. */
+  search?: ReactNode;
   /** A root screen has no parent: it shows the logo instead. */
   showBack?: boolean;
 }) {
@@ -99,7 +102,7 @@ export function MobilePwaHeader({
           <span className="w-full truncate text-body font-semibold text-dtsc-ink">{workspaceName}</span>
           <span className="w-full truncate text-caption text-dtsc-muted">{productBranding}</span>
         </button>
-        {showEnterpriseCommand ? <EnterpriseCommandTrigger locale={locale} variant="icon" /> : null}
+        {search ?? (showEnterpriseCommand ? <EnterpriseCommandTrigger locale={locale} variant="icon" /> : null)}
         <Link href="/notifications" className={cn(HEADER_CONTROL, "relative")} aria-label={translate(locale, "navigation.notifications")}>
           <Bell className="h-5 w-5" aria-hidden="true" />
           {unreadNotifications > 0 ? (

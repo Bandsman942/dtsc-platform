@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type InvalidEvent } from "react";
+import { useEffect, useState, type FormEvent, type InvalidEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { adminCreateUserT, type AdminCreateUserCopyKey } from "@/components/admin/create-user-i18n";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -41,8 +43,8 @@ const fieldErrorCopy: Record<UserField, AdminCreateUserCopyKey> = {
   dailyTokenLimit: "tokenLimitError",
 };
 
-/** `canAssignAdmin`: only an administrator is offered the administrator role; the server checks it again. */
-export function CreateUserForm({ canAssignAdmin }: { canAssignAdmin: boolean }) {
+/** The main action of the accounts, in the header. `startOpen`: the address asked for the form. `canAssignAdmin`: only an administrator is offered the administrator role; the server checks it again. */
+export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssignAdmin: boolean; startOpen?: boolean }) {
   const router = useRouter();
   const locale = useAppLocale();
   const t = (key: AdminCreateUserCopyKey) => adminCreateUserT(locale, key);
@@ -57,6 +59,8 @@ export function CreateUserForm({ canAssignAdmin }: { canAssignAdmin: boolean }) 
   const [identityError, setIdentityError] = useState("");
   const needsIdentityCheck = role === "ADMIN";
   useToastMessage(message, messageTone);
+  // After hydration: the dialog lives outside the page the server sends.
+  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
 
   function closeDialog() {
     if (busy) return;
@@ -162,14 +166,10 @@ export function CreateUserForm({ canAssignAdmin }: { canAssignAdmin: boolean }) 
   }
 
   return (
-    <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-dtsc-muted">{t("description")}</p>
-        <Button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-          <UserPlus className="h-4 w-4" />
-          {t("openButton")}
-        </Button>
-      </div>
+    <>
+      <ConsolePrimaryAction>
+        <Button type="button" aria-label={t("openButton")} onClick={() => setOpen(true)}><UserPlus aria-hidden="true" /><HeaderActionLabel label={t("openButton")} /></Button>
+      </ConsolePrimaryAction>
       <Dialog
         open={open}
         title={t("dialogTitle")}
@@ -253,6 +253,6 @@ export function CreateUserForm({ canAssignAdmin }: { canAssignAdmin: boolean }) 
           </div>
         </form>
       </Dialog>
-    </div>
+    </>
   );
 }

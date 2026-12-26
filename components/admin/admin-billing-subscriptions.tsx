@@ -1,6 +1,8 @@
 "use client";
 
 import { consoleStatusTone } from "@/components/admin/console-status-tone";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { consoleFetch } from "@/lib/client-console-fetch";
@@ -13,18 +15,16 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock3,
-  CreditCard,
   Edit3,
   History,
   PauseCircle,
   Plus,
   RefreshCw,
-  ShieldX,
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { AdminAuditTables } from "@/components/admin/admin-audit-tables";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { ConsoleRecord } from "@/components/admin/console-record";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -93,7 +93,6 @@ type BillingSummary = {
   monthlyRecurringRevenueUsd: number;
 };
 
-type PaymentAuditItem = Parameters<typeof AdminAuditTables>[0]["payments"][number];
 type SubscriptionFormMode = "create" | "edit" | "renew";
 type LifecycleAction = "activate" | "start_trial" | "suspend" | "mark_past_due" | "cancel" | "expire";
 
@@ -116,12 +115,10 @@ export function AdminBillingSubscriptions({
   subscriptions, canManage,
   plans,
   summary,
-  payments,
 }: {
   subscriptions: OrganizationBillingItem[]; canManage: boolean;
   plans: PlanOption[];
   summary: BillingSummary;
-  payments: PaymentAuditItem[];
 }) {
   const { tr, trStatus, dateLocale } = useConsoleCopy();
   const formatDate = (value: string | null) => value ? new Date(value).toLocaleDateString(dateLocale) : tr("Non défini");
@@ -133,15 +130,16 @@ export function AdminBillingSubscriptions({
   const [busy, setBusy] = useState(false);
   useToastMessage(message);
 
-  const summaryCards = [
-    { label: tr("Entreprises"), value: summary.organizations, icon: CreditCard },
-    { label: tr("Abonnements actifs"), value: summary.active, icon: CheckCircle2 },
-    { label: tr("Essais"), value: summary.trial, icon: Sparkles },
-    { label: tr("À traiter"), value: summary.attention, icon: AlertTriangle },
-    { label: tr("Sans abonnement"), value: summary.withoutSubscription, icon: ShieldX },
-    { label: tr("MRR estimé"), value: `${summary.monthlyRecurringRevenueUsd.toFixed(2)} USD`, icon: RefreshCw },
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [closeRecord] = useState(() => () => setOpenedId(null));
+  const totals = [
+    { label: tr("Entreprises"), value: summary.organizations },
+    { label: tr("Abonnements actifs"), value: summary.active },
+    { label: tr("Essais"), value: summary.trial },
+    { label: tr("À traiter"), value: summary.attention },
+    { label: tr("Sans abonnement"), value: summary.withoutSubscription },
+    { label: tr("Revenu mensuel estimé"), value: `${summary.monthlyRecurringRevenueUsd.toFixed(2)} USD` },
   ];
-
 
   async function sendSubscriptionRequest(url: string, method: "POST" | "PATCH", payload: Record<string, string>) {
     setBusy(true);
@@ -199,98 +197,83 @@ export function AdminBillingSubscriptions({
     });
   }
 
+  const dueOf = (organization: OrganizationBillingItem) => {
+    const subscription = organization.subscription;
+    if (!subscription) return null;
+    if (subscription.status === "TRIAL" && subscription.trialEndsAt) return tr("essai jusqu’au {0}", [formatDate(subscription.trialEndsAt)]);
+    return subscription.expiresAt ? tr("échéance {0}", [formatDate(subscription.expiresAt)]) : null;
+  };
+  const statusOf = (organization: OrganizationBillingItem) => (
+    <StatusBadge tone={consoleStatusTone(organization.subscription?.status || "NONE")}>{organization.subscription ? trStatus(organization.subscription.status) : tr("Sans abonnement")}</StatusBadge>
+  );
+  const actionsOf = (organization: OrganizationBillingItem): ActionMenuItem[] => {
+    const subscription = organization.subscription;
+    return [
+      { key: "create", label: tr("Créer un abonnement"), icon: Plus, disabled: !canManage || Boolean(subscription), onSelect: () => setFormTarget({ organization, mode: "create" }) },
+      { key: "edit", label: tr("Modifier l'abonnement"), icon: Edit3, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "edit" }) },
+      { key: "renew", label: tr("Renouveler avec historique"), icon: RefreshCw, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "renew" }) },
+      { key: "activate", label: tr("Activer"), icon: CheckCircle2, disabled: !canManage || !subscription || subscription.status === "ACTIVE", onSelect: () => setLifecycleTarget({ organization, action: "activate" }) },
+      { key: "trial", label: tr("Démarrer un essai"), icon: Sparkles, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "start_trial" }) },
+      { key: "past-due", label: tr("Signaler un retard"), icon: AlertTriangle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "mark_past_due" }) },
+      { key: "suspend", label: tr("Suspendre"), icon: PauseCircle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "suspend" }) },
+      { key: "history", label: tr("Voir l'historique"), icon: History, disabled: !subscription, onSelect: () => setHistoryTarget(organization) },
+      { key: "expire", label: tr("Clôturer comme expiré"), icon: Clock3, destructive: true, separatorBefore: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "expire" }) },
+      { key: "cancel", label: tr("Annuler l'abonnement"), icon: XCircle, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "cancel" }) },
+    ];
+  };
+  const opened = subscriptions.find((organization) => organization.organizationId === openedId);
+  const openedSubscription = opened?.subscription;
+
   return (
-    <div className="space-y-6">
-      <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Centre de contrôle SaaS")}</p>
-            <h2 className="mt-1 text-xl font-black text-dtsc-ink">{tr("Abonnements des organisations")}</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
-              {tr("Un abonnement relie une entreprise cliente à une offre commerciale. L’offre détermine ensuite un niveau de capacité distinct — Essentiel, Professionnel ou Entreprise — utilisé par les entitlements serveur.")}
-            </p>
-          </div>
-          <CreditCard className="h-5 w-5 text-cyan-700 dark:text-cyan-300" />
-        </div>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-          {summaryCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div key={card.label} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-3">
-                <Icon className="h-4 w-4 text-cyan-700 dark:text-cyan-300" />
-                <p className="mt-3 break-words text-xl font-black text-dtsc-ink">{card.value}</p>
-                <p className="mt-1 text-xs font-bold text-dtsc-muted">{card.label}</p>
-              </div>
-            );
-          })}
-        </div>
-
-
-        <div className="mt-4 grid gap-3">
+    <div className="min-w-0 space-y-4">
+      {subscriptions.length ? (
+        <BusinessList ariaLabel={tr("Abonnements des organisations")}>
           {subscriptions.map((organization) => {
             const subscription = organization.subscription;
+            const actions = actionsOf(organization);
             return (
-              <article key={organization.organizationId} className="min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">{organization.organizationSlug}</p>
-                    <h3 className="mt-1 break-words font-black text-dtsc-ink">{organization.organizationName}</h3>
-                    {subscription ? (
-                      <div className="mt-2 space-y-1 text-sm font-semibold text-dtsc-muted">
-                        <p><span className="font-black text-dtsc-ink">{tr("Offre commerciale :")}</span> {subscription.planName} · {subscription.priceUsd?.toFixed(2) ?? "—"} USD</p>
-                        <p><span className="font-black text-dtsc-ink">{tr("Niveau de capacité :")}</span> {subscription.capabilityLabel || subscription.planCode}</p>
-                      </div>
-                    ) : <p className="mt-1 text-sm font-semibold text-dtsc-muted">{tr("Aucun abonnement d’organisation configuré")}</p>}
-                  </div>
-                  <div className="flex shrink-0 items-start gap-2">
-                    <StatusBadge tone={consoleStatusTone(subscription?.status || "NONE")}>
-                      {subscription ? trStatus(subscription.status) : tr("Sans abonnement")}
-                    </StatusBadge>
-                    <ActionMenu
-                      label={tr("Actions abonnement {0}", [organization.organizationName])}
-                      items={[
-                        { key: "create", label: tr("Créer un abonnement"), icon: Plus, disabled: !canManage || Boolean(subscription), onSelect: () => setFormTarget({ organization, mode: "create" }) },
-                        { key: "edit", label: tr("Modifier l'abonnement"), icon: Edit3, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "edit" }) },
-                        { key: "renew", label: tr("Renouveler avec historique"), icon: RefreshCw, disabled: !canManage || !subscription, onSelect: () => setFormTarget({ organization, mode: "renew" }) },
-                        { key: "activate", label: tr("Activer"), icon: CheckCircle2, disabled: !canManage || !subscription || subscription.status === "ACTIVE", onSelect: () => setLifecycleTarget({ organization, action: "activate" }) },
-                        { key: "trial", label: tr("Démarrer un essai"), icon: Sparkles, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "start_trial" }) },
-                        { key: "past-due", label: tr("Signaler un retard"), icon: AlertTriangle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "mark_past_due" }) },
-                        { key: "suspend", label: tr("Suspendre"), icon: PauseCircle, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "suspend" }) },
-                        { key: "history", label: tr("Voir l'historique"), icon: History, disabled: !organization.subscription, onSelect: () => setHistoryTarget(organization) },
-                        { key: "expire", label: tr("Clôturer comme expiré"), icon: Clock3, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "expire" }) },
-                        { key: "cancel", label: tr("Annuler l'abonnement"), icon: XCircle, destructive: true, disabled: !canManage || !subscription, onSelect: () => setLifecycleTarget({ organization, action: "cancel" }) },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-4 grid gap-2 text-xs font-bold text-dtsc-muted sm:grid-cols-2 xl:grid-cols-4">
-                  <span>{tr("Organisation:")} {trStatus(organization.organizationStatus)}</span>
-                  <span>{tr("Début:")} {formatDate(subscription?.startedAt || null)}</span>
-                  <span>{tr("Essai:")} {formatDate(subscription?.trialEndsAt || null)}</span>
-                  <span>{tr("Fin / renouvellement:")} {formatDate(subscription?.expiresAt || null)}</span>
-                  <span>{tr("Utilisateurs:")} {organization.activeUsers}/{subscription?.limits.maxUsers ?? 0}</span>
-                  <span>{tr("Modules:")} {organization.enabledModules}/{organization.totalModules}{tr(", limite")} {subscription?.limits.maxActiveModules ?? 0}</span>
-                  <span>{tr("Documents métier: limite")} {subscription?.limits.maxDocuments ?? 0}</span>
-                  <span>{tr("Support:")} {subscription ? trStatus(subscription.limits.supportLevel) : tr("Non défini")}</span>
-                </div>
-                {organization.latestBillingRecord && (
-                  <p className="mt-3 rounded-lg bg-dtsc-surface px-3 py-2 text-xs font-bold text-dtsc-muted">
-                    {tr("Dernière écriture de facturation SaaS:")} {organization.latestBillingRecord.amount.toFixed(2)} {organization.latestBillingRecord.currency} · {trStatus(organization.latestBillingRecord.status)} · {formatDate(organization.latestBillingRecord.createdAt)}
-                  </p>
-                )}
-              </article>
+              <BusinessListItem
+                key={organization.organizationId}
+                title={organization.organizationName}
+                status={statusOf(organization)}
+                meta={subscription ? [subscription.planName, subscription.priceUsd === null ? null : `${subscription.priceUsd.toFixed(2)} USD`, dueOf(organization)].filter(Boolean).join(" · ") : tr("Aucun abonnement d’organisation configuré")}
+                onOpen={() => setOpenedId(organization.organizationId)}
+                openLabel={tr("Ouvrir l’abonnement de {0}", [organization.organizationName])}
+                actions={actions.some((action) => !action.disabled) ? <ActionMenu label={tr("Actions abonnement {0}", [organization.organizationName])} items={actions} /> : undefined}
+              />
             );
           })}
-          {!subscriptions.length && <EmptyState compact title={tr("Aucune entreprise cliente à afficher.")} />}
-        </div>
-      </section>
+        </BusinessList>
+      ) : <EmptyState compact title={tr("Aucune entreprise cliente à afficher.")} />}
+      <ModuleMetrics label={tr("Totaux de tous les abonnements")}>
+        {totals.map((total) => <ModuleMetric key={total.label} label={total.label} value={total.value} />)}
+      </ModuleMetrics>
+      <ConsoleRecord
+        open={Boolean(opened)}
+        title={opened?.organizationName || ""}
+        subtitle={tr("Abonnement")}
+        onClose={closeRecord}
+        status={opened ? statusOf(opened) : null}
+        actions={opened && actionsOf(opened).some((action) => !action.disabled) ? <ActionMenu label={tr("Actions abonnement {0}", [opened.organizationName])} items={actionsOf(opened)} orientation="horizontal" /> : undefined}
+        facts={opened ? [
+          { label: tr("Offre commerciale"), value: openedSubscription ? openedSubscription.planName : tr("Aucun abonnement d’organisation configuré") },
+          { label: tr("Prix par mois"), value: openedSubscription?.priceUsd != null ? `${openedSubscription.priceUsd.toFixed(2)} USD` : "—" },
+          { label: tr("Niveau de capacité"), value: openedSubscription ? openedSubscription.capabilityLabel || openedSubscription.planCode : "—" },
+          { label: tr("Entreprise"), value: trStatus(opened.organizationStatus) },
+          { label: tr("Début"), value: formatDate(openedSubscription?.startedAt || null) },
+          { label: tr("Fin d'essai"), value: formatDate(openedSubscription?.trialEndsAt || null) },
+          { label: tr("Fin ou renouvellement"), value: formatDate(openedSubscription?.expiresAt || null) },
+          { label: tr("Utilisateurs"), value: tr("{0} sur {1}", [opened.activeUsers, openedSubscription?.limits.maxUsers ?? 0]) },
+          { label: tr("Modules actifs"), value: tr("{0} sur {1}, limite {2}", [opened.enabledModules, opened.totalModules, openedSubscription?.limits.maxActiveModules ?? 0]) },
+          { label: tr("Limite de documents"), value: String(openedSubscription?.limits.maxDocuments ?? 0) },
+          { label: tr("Support"), value: openedSubscription ? trStatus(openedSubscription.limits.supportLevel) : tr("Non défini") },
+          { label: tr("Dernière facturation"), value: opened.latestBillingRecord ? `${opened.latestBillingRecord.amount.toFixed(2)} ${opened.latestBillingRecord.currency} · ${trStatus(opened.latestBillingRecord.status)} · ${formatDate(opened.latestBillingRecord.createdAt)}` : "—" },
+        ] : []}
+      />
 
       <SubscriptionFormDialog target={formTarget} plans={plans} busy={busy} onClose={() => setFormTarget(null)} onSubmit={submitSubscriptionForm} />
       <LifecycleDialog target={lifecycleTarget} busy={busy} onClose={() => setLifecycleTarget(null)} onSubmit={confirmLifecycleAction} />
       {historyTarget && <HistoryDialog key={historyTarget.organizationId} organization={historyTarget} onClose={() => setHistoryTarget(null)} />}
-      <AdminAuditTables mode="payments" payments={payments} logs={[]} />
     </div>
   );
 }
