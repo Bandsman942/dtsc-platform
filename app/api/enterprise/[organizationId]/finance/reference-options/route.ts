@@ -135,11 +135,15 @@ export async function GET(req: Request, { params }: Params) {
       select: { id: true, code: true, name: true, accountType: true, currencyCode: true, maskedReference: true },
     })).map((account) => ({ ...account, maskedReference: maskFinancialReference(account.maskedReference) }));
   } else if (kind === "payroll-run") {
-    items = await prisma.enterprisePayrollRun.findMany({
-      where: { organizationId, archivedAt: null, status: "APPROVED", ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { payrollPeriod: { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } }] } : {}) },
+    const runs = await prisma.enterprisePayrollRun.findMany({
+      where: { organizationId, archivedAt: null, status: "APPROVED", ...(id ? { id } : {}), ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { payrollPeriod: { OR: [{ code: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } }] } : {}) },
       orderBy: { approvedAt: "desc" }, take,
       select: { id: true, reference: true, status: true, currency: true, netAmount: true, payrollPeriod: { select: { code: true, name: true } } },
     });
+    // What is left to pay, with the rule of the payment itself: one being prepared already counts.
+    const committed = runs.length ? await prisma.enterprisePayment.groupBy({ by: ["payrollRunId"], where: { organizationId, payrollRunId: { in: runs.map((run) => run.id) }, status: { notIn: ["CANCELLED", "REVERSED"] } }, _sum: { amount: true } }) : [];
+    const committedByRun = new Map(committed.map((row) => [row.payrollRunId, row._sum.amount]));
+    items = runs.map((run) => ({ ...run, remainingAmount: run.netAmount.minus(committedByRun.get(run.id) || 0) }));
   } else if (kind === "employee") {
     items = await prisma.enterpriseEmployee.findMany({
       where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null, ...(search ? { OR: [{ employeeNumber: { contains: search, mode: "insensitive" } }, { displayName: { contains: search, mode: "insensitive" } }, { workEmail: { contains: search, mode: "insensitive" } }] } : {}) },

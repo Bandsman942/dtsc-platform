@@ -4,6 +4,7 @@ import { writeApiLog } from "@/lib/audit";
 import { listEnterpriseApprovalCandidates } from "@/lib/enterprise/approval-assignment";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { paidDuring } from "@/lib/enterprise/hr-payroll/employment-life";
+import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { canAccessOrganizationAdministration, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -39,9 +40,12 @@ export async function GET(req: Request, { params }: Params) {
       ? await listEnterpriseApprovalCandidates({ organizationId, requesterUserId: session.userId, moduleCode }).catch(() => ({ candidates: [] }))
       : { candidates: [] };
     const approvers = available.candidates.filter((item) => item.userId !== session.userId);
+    // Someone who can only ask, asks for themselves: their own record is the one person the form offers.
+    const self = submitAccess ? await getActiveEnterpriseSelfEmployee(session, organizationId) : null;
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "hr-payroll-lookups-self" } });
     return NextResponse.json({
-      members: [], employees: [], departments: [], positions: [], sites: [], currencies: [], approvers, payrollPeriods: [], projects: [], tasks: [], canManageOrganization: false,
+      members: [], employees: self ? [{ id: self.id, employeeNumber: self.employeeNumber, displayName: self.displayName, siteId: null }] : [], departments: [], positions: [], sites: [], currencies: [], approvers, payrollPeriods: [], projects: [], tasks: [], canManageOrganization: false,
+      canWrite: false, canAdminister: false, canSubmit: Boolean(submitAccess && self),
     }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
@@ -79,19 +83,19 @@ export async function GET(req: Request, { params }: Params) {
   const mappedMembers = members.map((member) => ({ id: member.userId, membershipId: member.id, label: member.user.name || member.user.email, email: member.user.email, role: member.role, positionCode: member.positionCode, positionTitle: member.positionTitle }));
   const approvers = approval.candidates.filter((candidate) => candidate.userId !== session.userId);
   const currencies = [...new Set([financeConfiguration?.functionalCurrencyCode, financeConfiguration?.presentationCurrencyCode, ...financialAccountCurrencies.map((item) => item.currencyCode)].filter((value): value is string => Boolean(value)).map((value) => value.toUpperCase()))].sort();
-  let modulePayload: Record<string, unknown> = {};
+  let modulePayload: Record<string, unknown> = moduleCode === "HUMAN_RESOURCES" ? {} : { canSubmit: Boolean(manageAccess || writeAccess) };
 
   if (moduleCode === "TIME_ATTENDANCE") {
     const [projects, tasks] = await Promise.all([
       prisma.enterpriseProject.findMany({ where: { organizationId, archivedAt: null, status: { notIn: ["CANCELLED", "ARCHIVED"] } }, orderBy: { name: "asc" }, take: 1500, select: { id: true, reference: true, name: true, status: true } }),
       prisma.enterpriseTask.findMany({ where: { organizationId, status: { notIn: ["DONE", "CANCELLED"] } }, orderBy: { createdAt: "desc" }, take: 1500, select: { id: true, title: true, status: true } }),
     ]);
-    modulePayload = { projects, tasks };
+    modulePayload = { ...modulePayload, projects, tasks };
   }
 
   if (moduleCode === "PAYROLL_OPERATIONS") {
     const payrollPeriods = await prisma.enterprisePayrollPeriod.findMany({ where: { organizationId }, orderBy: { periodStart: "desc" }, take: 250, select: { id: true, code: true, name: true, status: true, periodStart: true, periodEnd: true, payDate: true } });
-    modulePayload = { payrollPeriods };
+    modulePayload = { ...modulePayload, payrollPeriods };
   }
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "hr-payroll-lookups", moduleCode } });

@@ -138,8 +138,12 @@ const refused = (promise, code) => assert.rejects(promise, (error) => { assert.e
   assert.equal(matches(employee("e", { employmentStatus: "SUSPENDED" }), life.paidDuring(january.periodStart)), false);
   const payroll = read("lib/enterprise/hr-payroll/payroll.ts");
   assert.match(payroll, /\.\.\.paidDuring\(period\.periodStart\)/); assert.match(payroll, /where: contractInForce\(period\)/);
-  const dialog = read("components/enterprise/professional/enterprise-payroll-operations-workspace.tsx");
-  assert.match(dialog, /setSelectedEmployees\(payableEmployees\.map/, "“Select all” never takes someone the period cannot pay");
+  // #1431: the server lists who the period can pay, and the form selects among them only.
+  const people = read("app/api/enterprise/[organizationId]/payroll-periods/[payrollPeriodId]/people/handler.ts");
+  assert.match(people, /\.\.\.paidDuring\(period\.periodStart\)/); assert.match(people, /where: contractInForce\(period\)/);
+  const dialog = read("components/enterprise/professional/payroll-forms.tsx");
+  assert.match(dialog, /const payable = \(people \|\| \[\]\)\.filter\(\(person\) => person\.currency && !person\.run\);/);
+  assert.match(dialog, /setLeft\(all \? listed\.map/, "“Select all” never takes someone the period cannot pay");
 }
 // 7. To decide on: the same window for the list and for the badge.
 {

@@ -21,14 +21,16 @@ for (const [component, route] of [
   ["enterprise-time-attendance-workspace.tsx", "leave-requests"],
   ["enterprise-payroll-operations-workspace.tsx", "payroll-runs"],
 ]) {
-  check(`${root}professional/${component}`, "ErpDesign2Metric", "HrDesign2Tools", "dateFrom", "dateTo");
+  // #1431: the list first, the figures became its filters: both modules draw the same register.
+  check(`${root}professional/${component === "enterprise-time-attendance-workspace.tsx" ? "time-views.tsx" : component}`, "<HrRegister<", "quick={[");
   check(`app/api/enterprise/[organizationId]/${route}/route.ts`, "financeBusinessDateRange", "organizationId");
 }
+check(`${root}professional/hr-register.tsx`, "HrDesign2Tools", "folded={{", "statusTotals", "FilterChip", "dateFrom", "dateTo");
 // #1416: the contracts are a view of their module, list first: the figures became its filters.
 check(`${root}professional/hr-contracts-view.tsx`, 'HrDesign2Tools kind="contracts"', "folded={{", "statusTotals", "FilterChip", "dateFrom", "dateTo");
 check("app/api/enterprise/[organizationId]/employment-contracts/route.ts", "financeBusinessDateRange", "organizationId", "statusTotals");
 for (const name of ["work-schedules", "attendance", "timesheets", "payroll-periods"]) {
-  check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "businessDateFilter", "organizationId");
+  check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "businessPeriod.from", "organizationId", "statusTotals");
 }
 check(`${root}enterprise-activities-module.tsx`, "ErpDesign2Metric", "EnterpriseRequestsPanel", "organizationName={organization.name}");
 check(`${root}enterprise-activities-panels.tsx`, "ErpDesign2RegisterTools", "useEnterpriseV2Collection", "activity-requests", "onStatusChange", "onDateChange");

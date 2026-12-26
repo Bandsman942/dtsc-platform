@@ -2,6 +2,7 @@ import { canReadMeetingSource } from "@/lib/enterprise/core-v2/meeting-source-ac
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
+import { requiresApprovalStepUp } from "@/lib/auth/critical-actions";
 import { listEnterpriseApprovalCandidates } from "@/lib/enterprise/approval-assignment";
 import { enterpriseApprovalModuleForTarget, enterpriseApprovalTargetDeepLink } from "@/lib/enterprise/approval-targets";
 import { enterpriseApprovalVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
@@ -65,6 +66,9 @@ export async function GET(req: Request, { params }: Params) {
     canComment: true,
     canApprove: canDecide,
     canReject: canDecide,
+    // Asked by the panel before it sends the decision; the server checks it again.
+    approveNeedsIdentity: canDecide && requiresApprovalStepUp(approval.targetEntityType, "APPROVE"),
+    rejectNeedsIdentity: canDecide && requiresApprovalStepUp(approval.targetEntityType, "REJECT"),
     canRequestCorrection: correctionSupported && canDecide,
     canCancel: requiresIndependentReview && approval.status === "PENDING" && isRequester,
     canDelegate: !requiresIndependentReview && approval.status === "PENDING" && Boolean(moduleCode) && delegates.length > 0 && (access.canManage || (isAssignedValidator && !isRequester)),

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { decideEnterpriseLeaveRequest } from "@/lib/enterprise/hr-payroll/leave";
 import { approvalDecisionSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -21,13 +21,13 @@ export async function POST(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "approve" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = approvalDecisionSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Décision invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "ENTERPRISE_INPUT_INVALID", req);
   try {
     const leaveRequest = await decideEnterpriseLeaveRequest(organizationId, requestId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_LEAVE_${parsed.data.decision}`, entity: "EnterpriseLeaveRequest", entityId: leaveRequest.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "leave-requests", action: parsed.data.decision } });
     return NextResponse.json({ ok: true, leaveRequest });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "LEAVE_REQUEST_DECISION_FAILED");
+    return enterpriseDomainErrorResponse(error, "LEAVE_REQUEST_DECISION_FAILED", req);
   }
 }

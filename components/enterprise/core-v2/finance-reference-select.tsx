@@ -128,7 +128,7 @@ function mapOptions(kind: ReferenceKind, items: unknown[], locale?: string | nul
   if (kind === "asset") return (items as Array<{ id: string; code: string; name: string; serialNumber?: string | null; currency?: string | null; indicativeValue?: string | number | null; supplierId?: string | null; purchaseId?: string | null }>).map((item) => ({ id: item.id, label: `${item.code} · ${item.name}${item.serialNumber ? ` · ${item.serialNumber}` : ""}`, currency: item.currency, amount: item.indicativeValue, supplierId: item.supplierId, purchaseId: item.purchaseId }));
   if (kind === "catalog-item") return (items as Array<{ id: string; code: string; sku?: string | null; name: string; currency?: string | null; amount?: string | number | null }>).map((item) => ({ id: item.id, label: `${item.code}${item.sku ? ` · ${item.sku}` : ""} · ${item.name}`, currency: item.currency, amount: item.amount }));
   if (kind === "financial-account") return (items as Array<{ id: string; code: string; name: string; accountType: string; currencyCode: string; maskedReference?: string | null }>).map((item) => ({ id: item.id, label: `${item.code} · ${item.name} · ${item.currencyCode}${item.maskedReference ? ` · ${item.maskedReference}` : ""}`, currency: item.currencyCode, accountType: item.accountType }));
-  if (kind === "payroll-run") return (items as Array<{ id: string; reference: string; currency: string; netAmount: string | number; payrollPeriod: { code: string; name: string } }>).map((item) => ({ id: item.id, label: `${item.reference} · ${item.payrollPeriod.code} · ${item.payrollPeriod.name} · ${item.currency}`, currency: item.currency, amount: item.netAmount }));
+  if (kind === "payroll-run") return (items as Array<{ id: string; reference: string; currency: string; netAmount: string | number; remainingAmount?: string | number; payrollPeriod: { code: string; name: string } }>).map((item) => ({ id: item.id, label: `${item.reference} · ${item.payrollPeriod.code} · ${item.payrollPeriod.name} · ${item.currency}`, currency: item.currency, amount: item.remainingAmount ?? item.netAmount }));
   if (kind === "employee") return (items as Array<{ id: string; employeeNumber: string; displayName: string }>).map((item) => ({ id: item.id, label: `${item.employeeNumber} · ${item.displayName}` }));
   if (kind === "expense-account") return (items as Array<{ id: string; code: string; nameFr: string; nameEn: string }>).map((item) => ({ id: item.id, accountCode: item.code, label: `${item.code} · ${en ? item.nameEn : item.nameFr}` }));
   if (kind === "ledger-account") return (items as Array<{ id: string; code: string; nameFr: string; nameEn: string; currencyCode?: string | null }>).map((item) => ({ id: item.id, label: `${item.code} · ${en ? item.nameEn : item.nameFr}${item.currencyCode ? ` · ${item.currencyCode}` : ""}`, currency: item.currencyCode }));
@@ -159,7 +159,7 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
   autoSelectSingle?: boolean;
   moduleCode?: OperationalFinanceModuleCode;
   parentId?: string;
-  /** The record named by the link that opened the form: chosen for the person, who can still change it. Suppliers and purchases only. */
+  /** The record named by the link that opened the form: chosen for the person, who can still change it. Suppliers, purchases and payrolls only. */
   initialId?: string;
   /** What the record being modified holds, name included: shown at once, and kept even if the lists no longer offer it. */
   initialOption?: FinanceReferenceOption | null;

@@ -6,7 +6,8 @@ import { purchaseFormGuidance } from "@/lib/enterprise/purchase-form-i18n";
 import { approvalReviewLabel, approvalSnapshotFieldLabel } from "@/lib/standard-work-coordination/approval-review-i18n";
 import Link from "next/link";
 import { CheckCircle2, ExternalLink, FileCheck2, RefreshCcw, Send, UserRoundCog, XCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FinanceCriticalStepUpFields, performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { readSupplierReturnHistoricalFxSnapshot } from "@/lib/enterprise/inventory/supplier-return-fx-display";
@@ -29,7 +30,7 @@ type ApprovalCoordination = {
   sourceDeepLink: string;
   recoveryAssessment?:{executedAt?:string|null;recoveryJournalEntryId?:string|null;withdrawnAt?:string|null;withdrawalReason?:string|null;status:string;custodyStatus:string;stale:boolean;physicalReleaseAuthorized:false;accountingRecognitionAuthorized:false}|null;
   supplierReturn?: {status:string;cancelledAfterApprovalAt:string|null;cancellationReason:string|null}|null;
-  capabilities: { canCancel?: boolean; canApprove: boolean; canReject: boolean; canRequestCorrection: boolean; canDelegate: boolean; canResubmit: boolean };
+  capabilities: { canCancel?: boolean; approveNeedsIdentity?: boolean; rejectNeedsIdentity?: boolean; canApprove: boolean; canReject: boolean; canRequestCorrection: boolean; canDelegate: boolean; canResubmit: boolean };
 };
 
 type ApprovalAction = "PREPARE_REVIEW" | "CANCEL" | "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "RESUBMIT" | "DELEGATE";
@@ -42,6 +43,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const identity = useRef<HTMLFormElement>(null);
   const endpoint = `/api/enterprise/${organizationId}/approvals/${approvalId}`;
 
   const load = useCallback(async () => {
@@ -77,6 +79,16 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
     }
     setReasonError("");
     setSubmitting(true);
+    if ((action === "APPROVE" && data.capabilities.approveNeedsIdentity) || (action === "REJECT" && data.capabilities.rejectNeedsIdentity)) {
+      try {
+        await performFinanceCriticalStepUp(new FormData(identity.current || undefined), "APPROVE", locale);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : enterpriseCoreT(locale, "approvals.coordination.approval.action.failed"));
+        setSubmitting(false);
+        identity.current?.querySelector("input")?.focus();
+        return;
+      }
+    }
     const response = await fetch(`${endpoint}/actions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -150,6 +162,7 @@ export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, 
       <textarea value={reason} onChange={(event) => { setReason(event.target.value); if (reasonError) setReasonError(""); }} maxLength={3000} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? "approval-reason-error" : undefined} className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" />
       {reasonError ? <span id="approval-reason-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{reasonError}</span> : null}
     </label> : null}
+    {canFinalDecision && (data.capabilities.approveNeedsIdentity || data.capabilities.rejectNeedsIdentity) ? <form ref={identity} onSubmit={(event) => { event.preventDefault(); void act("APPROVE"); }} data-approval-identity><FinanceCriticalStepUpFields action="APPROVE" locale={locale} /></form> : null}
     <div className="flex min-w-0 flex-wrap gap-2">
       {data.capabilities.canCancel ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("CANCEL")}>{approvalSnapshotFieldLabel(locale, "cancelAllocation")}</Button> : null}
       {data.capabilities.canApprove && canFinalDecision ? <Button type="button" disabled={submitting} onClick={() => void act("APPROVE")} className="bg-emerald-600 text-white"><CheckCircle2 className="h-4 w-4" />{enterpriseCoreT(locale, "approval.decision.APPROVE")}</Button> : null}

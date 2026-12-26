@@ -50,12 +50,14 @@ for (const token of [
 assert.ok(types.includes("canonicalActionHandoffs"));
 assert.ok(moduleUi.includes("canonicalActionHandoffs={canonicalActionHandoffs}"));
 for (const token of ["canonicalActionHandoffs[item.blockCode]", "canonicalHandoff.href", "canonicalHandoff && !isReady", "disabled={!isReady}"]) assert.ok(panel.includes(token), token);
-assert.ok(time.includes('new URLSearchParams(window.location.search).get("activityAction") !== "DECLARE_TIME_WORKED"'));
-assert.ok(time.includes("if (timesheets.canWrite) setTimesheetOpen(true)"));
-assert.ok(time.includes("disabled={!timesheets.canWrite}"), "Manual timesheet creation must respect submit rights");
+assert.ok(time.includes('address.get("activityAction") === "DECLARE_TIME_WORKED"'));
+assert.ok(time.includes("if (!declares || !lookups.canSubmit) return;") && time.includes('setForm({ kind: "sheet" });'));
+assert.ok(time.includes('tab === "TIMESHEETS" ? lookups.canSubmit && {'), "Manual timesheet creation must respect submit rights");
+const lookupsApi = read("app/api/enterprise/[organizationId]/hr-payroll-lookups/route.ts");
+assert.ok(lookupsApi.includes("canSubmit: Boolean(submitAccess && self)") && lookupsApi.includes('action: "submit"'), "The selectors must expose the actual submit entitlement");
 assert.ok(timesheetApi.includes('moduleCode: "TIME_ATTENDANCE", action: "submit"'), "GET must check same authorization as POST");
 assert.ok(timesheetApi.includes("canWrite: Boolean(submitAccess)"), "GET must expose actual submit entitlement");
-assert.ok(time.includes('setTab("TIMESHEETS")'));
+assert.ok(time.includes('params.set("tab", "TIMESHEETS")'));
 assert.ok(deliverables.includes('new URLSearchParams(window.location.search).get("activityAction") !== "SUBMIT_DELIVERABLE"'));
 assert.ok(deliverables.includes("if (deliverables.canWrite) setCreateOpen(true)"));
 for (const code of ["DECLARE_TIME_WORKED", "SUBMIT_DELIVERABLE"]) assert.ok(contract.includes(code + ': { mode: "UNAVAILABLE"'), "Old fake form must remain blocked: " + code);
