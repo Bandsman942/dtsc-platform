@@ -116,7 +116,7 @@ const ENTITY = { ceo: "objectives", coo: "tasks", sco: "vendors", mpo: "projects
 const OPEN_TO_READERS = new Set(["publications POST", "publications/[id] PATCH", "publications/images POST", "manual-subscription-payments/[id] PATCH"]);
 const NAMED_VALIDATORS = new Set(["manual-subscription-payments/[id] PATCH"]);
 const ADMINISTRATORS_ONLY = new Set([
-  "access PATCH", "broadcast POST", "newsletter-broadcast POST", "collaboration-voice-settings PATCH", "individual-permissions POST", "individual-permissions PATCH",
+  "access PATCH", "broadcast POST", "broadcast PATCH", "newsletter-broadcast POST", "collaboration-voice-settings PATCH", "individual-permissions POST", "individual-permissions PATCH",
   "promotional-banners POST", "promotional-banners/[id] PATCH", "promotional-banners/[id] DELETE", "billing-plans/[id] PATCH",
   "newsletter-subscribers PATCH", "newsletter-subscribers POST",
 ]);
@@ -156,7 +156,7 @@ for (const name of [...OPEN_TO_READERS, ...ADMINISTRATORS_ONLY]) assert.ok(write
 const anything = new Proxy({ action: "suspend" }, { get: (target, key) => key in target ? target[key] : undefined });
 const SENSITIVE = [
   ["access PATCH"], ["individual-permissions POST"], ["individual-permissions PATCH"], ["settings PATCH"], ["settings PUT"], ["ai/policy PATCH"], ["ai/mcp/control PATCH"],
-  ["broadcast POST"], ["newsletter-broadcast POST"], ["billing-plans/[id] PATCH", anything], ["organization-subscriptions POST", anything], ["organization-subscriptions/[id] PATCH", anything],
+  ["broadcast POST"], ["broadcast PATCH", { broadcastId: `broadcast_${"0".repeat(32)}` }], ["newsletter-broadcast POST"], ["billing-plans/[id] PATCH", anything], ["organization-subscriptions POST", anything], ["organization-subscriptions/[id] PATCH", anything],
   ["users/[id]/role PATCH"], ["users/[id]/status PATCH"], ["users POST", { role: "ADMIN" }],
   ...["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"].map((action) => ["client-organizations/[id] PATCH", { action }]),
   ...Object.keys(ENTITY).map((area) => [`${area}/[entity]/[id] DELETE`]),

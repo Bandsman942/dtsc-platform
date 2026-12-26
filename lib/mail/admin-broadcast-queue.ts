@@ -23,6 +23,8 @@ type AdminBroadcastMailPayload = {
   htmlMessage?: string;
   heading?: string;
   source?: string;
+  /** Stays after the message is erased, for the summary of the Console. */
+  recipients: number;
 };
 
 function personalizeUserToken(content: string, name: string) {
@@ -51,7 +53,7 @@ export async function enqueueAdminBroadcast({
   type: string;
 }) {
   const broadcastId = `broadcast_${randomUUID().replaceAll("-", "")}`;
-  const hasUserPlaceholder = /\{user\}/i.test(`${body} ${bodyHtml || ""}`);
+  const hasUserPlaceholder = /\{user\}/i.test(`${title} ${body} ${bodyHtml || ""}`);
   if (!recipients.length) {
     return {
       broadcastId,
@@ -85,6 +87,7 @@ export async function enqueueAdminBroadcast({
     ...(bodyHtml ? { htmlMessage: bodyHtml } : {}),
     heading: "Admin-DTSC",
     source: "admin-broadcast",
+    recipients: recipients.length,
   };
 
   const payloadEvent = {

@@ -1,6 +1,7 @@
 "use client";
 
 import { confirmShorterRetention, NotificationRetentionStatus, type NotificationRetentionState } from "@/components/admin/notification-retention";
+import { BroadcastHistory } from "@/components/admin/broadcast-history";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { consoleFetch } from "@/lib/client-console-fetch";
+import type { BroadcastSummary } from "@/lib/mail/broadcast-summary";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
 
@@ -33,10 +35,12 @@ type Settings = {
 export function AdminSettingsPanel({
   settings,
   notificationRetention,
+  broadcasts,
   canEdit = true,
 }: {
   settings: Settings;
   notificationRetention: NotificationRetentionState;
+  broadcasts: BroadcastSummary[];
   canEdit?: boolean;
 }) {
   const { tr } = useConsoleCopy();
@@ -135,6 +139,7 @@ export function AdminSettingsPanel({
             : tr("L'envoi groupé en CCI sera traité en arrière-plan.")]),
         );
         form.reset();
+        router.refresh();
       } else {
         const reference = typeof body?.incidentId === "string" ? ` ${tr("Référence incident : {0}.", [body.incidentId])}` : "";
         setBroadcastMessage(
@@ -272,6 +277,7 @@ export function AdminSettingsPanel({
           </p>
           <Button disabled={!canEdit || broadcastSubmitting} title={canEdit ? tr("Créer une notification et mettre l'email en file pour les utilisateurs actifs.") : tr("Modification réservée au rôle Administrateur.")} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">{broadcastSubmitting ? tr("Mise en file en cours...") : tr("Notifier et mettre en file")}</Button>
         </form>
+        <BroadcastHistory broadcasts={broadcasts} canEdit={canEdit} />
       </div>
 
       <div className="dtsc-card p-6 xl:col-span-2">
