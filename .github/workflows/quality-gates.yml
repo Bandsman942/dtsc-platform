@@ -791,6 +791,8 @@ jobs:
         run: pnpm exec playwright test tests/e2e/issue-1351-company-accent.spec.mjs --browser=chromium --workers=1
       - name: Last chosen company, late answers and other tabs acceptance
         run: pnpm exec playwright test tests/e2e/issue-1401-workspace-switch.spec.mjs --browser=chromium --workers=1
+      - name: Human resources contracts, departures, payroll month and rights acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1416-human-resources.spec.mjs --browser=chromium --workers=1
       - name: Site messages, unsent email, answer and rights acceptance
         run: pnpm exec playwright test tests/e2e/issue-1393-site-messages.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before isolated Chatbot context acceptance

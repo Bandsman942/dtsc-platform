@@ -1,3 +1,9 @@
+## Ressources humaines · #1416
+
+- [ ] [Recette](ERP_PROFESSIONAL_HR.md#recette-1416) : ajouter une personne, préparer son contrat, le refuser avec un motif, le corriger, l’approuver, le terminer avec un départ, réintégrer.
+- [ ] Paie : le mois d’un départ se prépare ; le mois suivant ne propose plus la personne.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
 ## Changement d’entreprise et onglets · #1401
 
 - [ ] Deux onglets dans l’entreprise A. Passer à B dans le premier : le second demande « Continuer dans B » ou « Revenir à A ».

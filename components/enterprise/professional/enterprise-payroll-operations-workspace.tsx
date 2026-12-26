@@ -48,6 +48,7 @@ type Employee = {
   departmentId?: string | null;
   positionId?: string | null;
   siteId?: string | null;
+  terminationDate?: string | null;
 };
 type Member = { userId: string; name: string; email: string; role: string; positionTitle: string | null };
 type PayrollPeriodLookup = { id: string; code: string; name: string; status: string; periodStart: string; periodEnd: string; payDate: string | null };
@@ -86,7 +87,7 @@ const copyByLocale = {
     noEmployee: "Aucun dossier collaborateur RH actif n’est disponible. Créez d’abord les dossiers dans Ressources humaines.",
     noOpenPeriod: "Aucune période de paie ouverte n’est disponible. Ouvrez d’abord une période.",
     population: "Population de paie",
-    populationDescription: "Sélectionnez uniquement les collaborateurs à inclure dans ce cycle. Chaque personne doit posséder un contrat actif compatible avec la devise choisie.",
+    populationDescription: "Sélectionnez uniquement les collaborateurs à inclure dans ce cycle. Chaque personne doit avoir un contrat en vigueur pendant la période, compatible avec la devise choisie.",
     selectAll: "Tout sélectionner", clearAll: "Tout désélectionner",
     preparationFailed: "La préparation de la paie a échoué.", submitFailed: "La soumission de la paie a échoué.", decisionFailed: "La décision de paie a échoué.", cancelFailed: "L’annulation de la paie a échoué.", periodFailed: "La création de la période a échoué.",
     periodCurrency: "Période et devise", contractualBase: "Base contractuelle", approvedTimeEvidence: "Temps approuvé rattaché", notAvailable: "Non disponible",
@@ -101,7 +102,7 @@ const copyByLocale = {
     page: "Page", previous: "Previous", next: "Next",
     noApprover: "No independent approver is available. Another active member must receive approval rights for Operational payroll.",
     noEmployee: "No active HR employee record is available. Create the employee records in Human Resources first.", noOpenPeriod: "No open payroll period is available. Open a period first.",
-    population: "Payroll population", populationDescription: "Select only the employees to include in this cycle. Each person must have an active contract compatible with the selected currency.", selectAll: "Select all", clearAll: "Clear all",
+    population: "Payroll population", populationDescription: "Select only the employees to include in this cycle. Each person must have a contract in force during the period, compatible with the selected currency.", selectAll: "Select all", clearAll: "Clear all",
     preparationFailed: "Payroll preparation failed.", submitFailed: "Payroll submission failed.", decisionFailed: "Payroll decision failed.", cancelFailed: "Payroll cancellation failed.", periodFailed: "Payroll period creation failed.",
     periodCurrency: "Period and currency", contractualBase: "Contractual base", approvedTimeEvidence: "Linked approved time", notAvailable: "Not available",
   },
@@ -141,6 +142,7 @@ export function EnterprisePayrollOperationsWorkspace({ organizationId, organizat
   const [decisionTarget, setDecisionTarget] = useState<DecisionTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<PayrollRun | null>(null);
   const [selectedEmployees, setSelectedEmployees] = useState<string[]>([]);
+  const [preparePeriodId, setPreparePeriodId] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -177,6 +179,9 @@ export function EnterprisePayrollOperationsWorkspace({ organizationId, organizat
 
   const statusItems = [{ id: "", label: t("people.allStatuses") }, ...(tab === "PERIODS" ? PAYROLL_PERIOD_STATUSES : PAYROLL_RUN_STATUSES).map((id) => ({ id, label: professionalErpEnumLabel(locale, "payrollStatus", id) }))];
   const openPeriods = lookups.payrollPeriods.filter((period) => period.status === "OPEN");
+  // Someone who left is paid for the period of the departure, and for no later one.
+  const payableIn = (periodId: string) => { const start = openPeriods.find((period) => period.id === periodId)?.periodStart; return (employee: Employee) => !employee.terminationDate || Boolean(start && employee.terminationDate >= start); };
+  const payableEmployees = lookups.employees.filter(payableIn(preparePeriodId));
   const currencyItems = lookups.currencies.map((id) => ({ id, label: id }));
   const approverItems = [{ id: "", label: lookups.approvers.length ? (locale === "en" ? "Select an authorized approver" : "Choisir un validateur autorisé") : copy.noApprover }, ...lookups.approvers.map((member) => ({ id: member.userId, label: memberLabel(member) }))];
 
@@ -233,7 +238,7 @@ export function EnterprisePayrollOperationsWorkspace({ organizationId, organizat
     const missingReason = adjustments.find((item) => (item.bonusAmount > 0 && !item.bonusReason) || (item.deductionAmount > 0 && !item.deductionReason));
     if (missingReason) return setError(locale === "en" ? "Every non-zero payroll variable requires a precise reason." : "Chaque variable de paie non nulle exige un motif précis.");
     const ok = await mutate("payroll-prepare", `/api/enterprise/${organizationId}/payroll-runs`, { payrollPeriodId, currency, employeeIds: selectedEmployees, adjustments }, t("payroll.runPrepared"), copy.preparationFailed);
-    if (ok) { setPrepareOpen(false); setSelectedEmployees([]); setTab("RUNS"); }
+    if (ok) { setPrepareOpen(false); setSelectedEmployees([]); setPreparePeriodId(""); setTab("RUNS"); }
   }
 
   async function submitRun(event: FormEvent<HTMLFormElement>) {
@@ -328,15 +333,15 @@ export function EnterprisePayrollOperationsWorkspace({ organizationId, organizat
         {!lookups.employees.length ? <ProfessionalError message={copy.noEmployee} /> : null}
         {!openPeriods.length ? <ProfessionalError message={copy.noOpenPeriod} /> : null}
         <ProfessionalFormSection title={copy.periodCurrency} description={locale === "en" ? "The selected currency must match every active employment contract in the population." : "La devise choisie doit correspondre à chaque contrat de travail actif de la population."}>
-          <Field label={t("payroll.openPeriodField")}><NativeSelect name="payrollPeriodId" required disabled={!openPeriods.length} items={[{ id: "", label: openPeriods.length ? t("people.select") : copy.noOpenPeriod }, ...openPeriods.map((period) => ({ id: period.id, label: `${period.code} · ${period.name}` }))]} /></Field>
+          <Field label={t("payroll.openPeriodField")}><NativeSelect name="payrollPeriodId" value={preparePeriodId} onChange={(value) => { setPreparePeriodId(value); const kept = lookups.employees.filter(payableIn(value)).map((employee) => employee.id); setSelectedEmployees((current) => current.filter((id) => kept.includes(id))); }} required disabled={!openPeriods.length} items={[{ id: "", label: openPeriods.length ? t("people.select") : copy.noOpenPeriod }, ...openPeriods.map((period) => ({ id: period.id, label: `${period.code} · ${period.name}` }))]} /></Field>
           <Field label={t("payroll.currency")}><NativeSelect name="currency" defaultValue={currencyItems[0]?.id || ""} required disabled={!currencyItems.length} items={currencyItems} /></Field>
         </ProfessionalFormSection>
         <ProfessionalFormSection title={copy.population} description={copy.populationDescription}>
-          <div className="md:col-span-2 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!lookups.employees.length} onClick={() => setSelectedEmployees(lookups.employees.map((employee) => employee.id))}>{copy.selectAll}</Button><Button type="button" variant="outline" disabled={!selectedEmployees.length} onClick={() => setSelectedEmployees([])}>{copy.clearAll}</Button></div>
-          <div className="md:col-span-2 grid gap-3">{lookups.employees.map((employee) => {
+          <div className="md:col-span-2 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!payableEmployees.length} onClick={() => setSelectedEmployees(payableEmployees.map((employee) => employee.id))}>{copy.selectAll}</Button><Button type="button" variant="outline" disabled={!selectedEmployees.length} onClick={() => setSelectedEmployees([])}>{copy.clearAll}</Button></div>
+          <div className="md:col-span-2 grid gap-3">{payableEmployees.map((employee) => {
             const selected = selectedEmployees.includes(employee.id);
             return <section key={employee.id} className="grid gap-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-              <label className="flex min-h-11 items-center gap-3 font-black"><input type="checkbox" checked={selected} onChange={(event) => setSelectedEmployees((current) => event.target.checked ? [...new Set([...current, employee.id])] : current.filter((id) => id !== employee.id))} />{employee.displayName} · {employee.employeeNumber}</label>
+              <label className="flex min-h-11 items-center gap-3 font-black"><input type="checkbox" checked={selected} onChange={(event) => setSelectedEmployees((current) => event.target.checked ? [...new Set([...current, employee.id])] : current.filter((id) => id !== employee.id))} />{employee.displayName} · {employee.employeeNumber}{employee.terminationDate ? ` · ${t("hr.leftOn", { date: professionalErpDate(employee.terminationDate, locale) })}` : ""}</label>
               {selected ? <div className="grid gap-4 md:grid-cols-2">
                 <Field label={t("payroll.bonus")}><Input name={`bonus_${employee.id}`} type="number" min="0" step="0.01" defaultValue="0" /></Field>
                 <Field label={copy.bonusReason}><Input name={`bonusReason_${employee.id}`} placeholder={copy.noBonus} /></Field>
