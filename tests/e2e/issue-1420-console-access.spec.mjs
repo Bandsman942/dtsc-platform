@@ -86,7 +86,7 @@ test("Console access model · reading and managing, account roles, company subsc
     await form.goto(base + "/admin/users?focus=users-create", { waitUntil: "domcontentloaded" });
     const identity = form.locator("[data-create-admin-identity]");
     await expect(async () => {
-      if (!(await form.getByRole("dialog").isVisible())) await form.getByRole("button", { name: "Créer le compte", exact: true }).first().click({ timeout: 2000 });
+      if (!(await form.getByRole("dialog").isVisible())) await form.getByRole("button", { name: "Créer un compte", exact: true }).first().click({ timeout: 2000 });
       await expect(form.getByRole("dialog")).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 30000 });
     const dialog = form.getByRole("dialog");

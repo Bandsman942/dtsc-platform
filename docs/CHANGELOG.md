@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.74.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
+## 2026-12-26 — v1.75.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
 
 - Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.
 - Un congé approuvé peut être annulé, par la personne avant qu’il commence, par les RH à tout moment. Avant, il ne pouvait plus changer.
@@ -15,6 +15,17 @@
 - Notifications : le validateur, puis la personne concernée, sont prévenus. Jamais de motif de congé ni de montant dans la notification.
 - Le bulletin de paie porte le nom de l’entreprise, et le motif des primes et des retenues.
 - Aucune migration. [Congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#règles-1431), [paie](ERP_PROFESSIONAL_PAYROLL.md#règles-1431).
+
+## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
+
+- Six espaces remplacent les 22 rubriques en six groupes : À traiter, Clients, Messages et support, Site public, Équipe DTSC, Plateforme. Le menu reste visible sur ordinateur et devient la barre du bas sur téléphone.
+- Une recherche commune (loupe, ou Ctrl K) trouve une entreprise, un compte, un ticket, un message, une publication ou une rubrique. Chacun ne voit que ce qu’il peut ouvrir.
+- Sur téléphone, la première ligne des listes se lit sans défiler. Recherche, « Filtres » et « … » tiennent sur une ligne.
+- Une entreprise et un abonnement ont leur fiche. Le retour du téléphone la ferme.
+- À traiter : paies, prestations, tickets, paiements et incidents dans une seule liste. Une file à zéro disparaît.
+- Les espaces de poste portent un nom de métier : « RH et finances », « Achats et logistique », « Juridique »… Le poste reste indiqué, et les droits ne changent pas.
+- Les anciennes adresses mènent au bon endroit, liens des notifications compris.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426), [recette](QA_REGRESSION_CHECKLIST.md#1426--console--six-espaces-recherche-et-listes).
 
 ## 2026-12-26 — v1.73.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
 

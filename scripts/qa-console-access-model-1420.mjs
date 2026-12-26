@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 
@@ -246,8 +247,8 @@ assert.deepEqual(sources.filter((file) => file.startsWith("components/") && /pas
 // 9. The screens offer what the server accepts.
 assert.match(read("components/admin/create-user-form.tsx"), /canAssignAdmin \? <option value="ADMIN">/);
 assert.match(read("components/admin/user-role-select.tsx"), /canAssignAdmin \|\| value !== "ADMIN"/);
-const page = read("app/admin/console-page.tsx");
-assert.match(page, /<CreateUserForm canAssignAdmin=\{user\.role === UserRole\.ADMIN\} \/>/);
+const page = readConsolePages();
+assert.match(page, /canManage \? <CreateUserForm canAssignAdmin=\{user\.role === UserRole\.ADMIN\}/);
 assert.match(page, /canManageAdmins=\{user\.role === UserRole\.ADMIN\}/);
 
 console.log(`Console access model #1420: ${checked} personal refusals, account and subscription rules verified.`);

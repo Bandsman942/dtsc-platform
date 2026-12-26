@@ -8,6 +8,8 @@ import type { UserRole } from "@prisma/client";
 import { Archive, Eye, Pencil, Plus, Shield, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -97,17 +99,9 @@ export function PromotionalBannerManager({ banners, canManage }: { banners: Bann
 
   return (
     <section className="space-y-4">
-      <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Messages ciblés DTSC")}</p>
-          <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Bannières promotionnelles")}</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{tr("Gérez les messages courts affichés dans Chatbot, IA Assistant Entreprise, Mes collaborateurs et Annonces.")}</p>
-        </div>
-        <Button type="button" disabled={!canManage} onClick={() => { setSelectedBanner(null); setDialog("create"); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-          <Plus className="h-4 w-4" /> {tr("Nouvelle bannière")}
-        </Button>
-      </div>
-
+      {canManage ? <ConsolePrimaryAction>
+        <Button type="button" aria-label={tr("Créer une bannière")} onClick={() => { setSelectedBanner(null); setDialog("create"); }}><Plus aria-hidden="true" /><HeaderActionLabel label={tr("Créer une bannière")} /></Button>
+      </ConsolePrimaryAction> : null}
       <div className="grid gap-3 xl:grid-cols-2">
         {banners.map((banner) => {
           const surfaces = normalizeBannerSurfaces(banner.surfacesJson);
