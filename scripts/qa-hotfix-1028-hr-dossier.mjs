@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { hrScreens } from "./lib/hr-screens.mjs";
 
 const file = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 function includes(path, tokens) {
@@ -37,9 +38,7 @@ includes("components/enterprise/professional/enterprise-employee-dossier-dialog.
 includes("lib/enterprise/common/http.ts", [
   "EMPLOYEE_ARCHIVE_DEPENDENCIES", "EMPLOYEE_MANAGER_CYCLE", "EMPLOYEE_MEMBER_ALREADY_LINKED",
 ]);
-includes("components/enterprise/professional/enterprise-human-resources-workspace.tsx", [
-  "contractHistory", "historySelected", "setFocusedEmployeeId", "canViewHistory",
-]);
+for (const token of ["contractHistory", "historySelected", "setFocusedEmployeeId", "contract.canViewHistory ?"]) assert.ok(hrScreens().includes(token), "HR screens missing: " + token);
 assert.ok(!file("lib/enterprise/hr-payroll/employees.ts").includes("enterpriseEmployee.delete("),
   "Employee data must never be physically deleted");
 console.info("Hotfix #1028 HR dossiers/contracts/organization static guards: OK");

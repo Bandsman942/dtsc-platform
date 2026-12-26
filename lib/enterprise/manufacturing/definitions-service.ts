@@ -176,14 +176,13 @@ export async function createManufacturingBom(organizationId: string, actorUserId
         createdByUserId: actorUserId,
         lines: {
           create: input.lines.map((line, index) => ({
-            organizationId,
             catalogItemId: line.catalogItemId,
             quantity: manufacturingDecimal(line.quantity),
             scrapRate: manufacturingDecimal(line.scrapRate, 4),
             issueMethod: line.issueMethod,
             sequence: index + 1,
             notes: manufacturingNullable(line.notes),
-          })),
+          } satisfies Prisma.EnterpriseBillOfMaterialLineUncheckedCreateWithoutBomInput)),
         },
       },
       include: { lines: { orderBy: { sequence: "asc" } } },
@@ -250,7 +249,6 @@ export async function createManufacturingRouting(organizationId: string, actorUs
         createdByUserId: actorUserId,
         operations: {
           create: input.operations.map((operation, index) => ({
-            organizationId,
             sequence: index + 1,
             code: operation.code,
             name: operation.name,
@@ -259,7 +257,7 @@ export async function createManufacturingRouting(organizationId: string, actorUs
             standardMinutes: operation.standardMinutes || null,
             requiresQualityCheck: operation.requiresQualityCheck,
             instructions: manufacturingNullable(operation.instructions),
-          })),
+          } satisfies Prisma.EnterpriseManufacturingRoutingOperationUncheckedCreateWithoutRoutingInput)),
         },
       },
       include: { operations: { orderBy: { sequence: "asc" }, include: { workCenter: true } } },
