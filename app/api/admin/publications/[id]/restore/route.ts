@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 const payloadSchema = z.object({ version: z.number().int().min(1) });
 
 export async function POST(request: Request, { params }: Params) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_MANAGE);
+  const access = await requireConsoleWrite(request, CONSOLE_CAPABILITIES.CONTENT_MANAGE);
   if (access.response) return access.response;
   const { id } = await params;
   const body = payloadSchema.safeParse(await request.json().catch(() => null));

@@ -9,7 +9,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const access = await requireAdminBlockAccess("hrCfo");
+  const access = await requireAdminBlockAccess("hrCfo", "manage");
   if (access.response) return access.response;
   const session = access.session;
   if (!isDtscInternalSession(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

@@ -307,7 +307,7 @@ export const ITERATION04_USER_GUIDES = {
     ],
     steps: [
       { title: "Choisir le collaborateur", description: "Le collaborateur doit avoir un dossier RH actif et un compte DTSC actif." },
-      { title: "Choisir la permission", description: "Sélectionnez un acte du catalogue ; aucun code libre n'est accepté." },
+      { title: "Choisir la permission", description: "Sélectionnez un acte du catalogue ; aucun code libre n'est accepté. Pour un espace de poste, « Consulter » ouvre la lecture et « Gérer » ajoute la création, la modification et la suppression." },
       { title: "Justifier et limiter", description: "Renseignez le motif et, si nécessaire, une date d'expiration." },
       { title: "Révoquer", description: "Retirez la permission dès que le besoin métier disparaît ; la révocation reste auditée." },
     ],

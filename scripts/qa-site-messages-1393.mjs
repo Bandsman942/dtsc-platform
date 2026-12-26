@@ -53,7 +53,7 @@ assert.match(read("lib/ai/tools/executors/private-actions.ts"), /await recordCon
 const page = read("app/admin/console-page.tsx");
 assert.match(page, /id === "access" \|\| id === "site-messages"\) \{ allowedMap\.set\(id, user\.role === UserRole\.ADMIN\)/);
 const route = read("app/api/admin/newsletter-subscribers/route.ts");
-assert.match(route.slice(route.indexOf("export async function POST")), /requireConsoleCapability\(CONSOLE_CAPABILITIES\.USERS_MANAGE\)[\s\S]*role !== UserRole\.ADMIN\) return answer\(\{ error: "Forbidden" \}, 403\)[\s\S]*safeParse/);
+assert.match(route.slice(route.indexOf("export async function POST")), /requireConsoleWrite\(req, CONSOLE_CAPABILITIES\.USERS_MANAGE\)[\s\S]*role !== UserRole\.ADMIN\) return answer\(\{ error: "Forbidden" \}, 403\)[\s\S]*safeParse/);
 
 // 6. Additive migration: nothing removed, earlier messages say that their delivery was not measured.
 const migration = read("prisma/migrations/20261225210000_contact_message_follow_up/migration.sql");

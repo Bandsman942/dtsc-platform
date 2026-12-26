@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { mpoSchemas } from "@/lib/validators";
@@ -13,7 +13,7 @@ function isMpoEntity(value: string): value is MpoEntity {
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("mpo");
+  const { session, response } = await requireConsoleWrite(req, { block: "mpo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès MPO refusé." }, { status: 403 });
   }

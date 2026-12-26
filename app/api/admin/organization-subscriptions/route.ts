@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireRecentIdentity } from "@/lib/admin-api";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
@@ -50,6 +50,8 @@ export async function POST(req: Request) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Invalid payload", message: "Les informations de l’abonnement sont incomplètes ou invalides." }, { status: 400 });
   }
+  const identity = await requireRecentIdentity(req, session, "SUBSCRIPTION_CREATION");
+  if (identity) return identity;
 
   const [organization, plan, liveSubscription] = await Promise.all([
     prisma.organization.findFirst({

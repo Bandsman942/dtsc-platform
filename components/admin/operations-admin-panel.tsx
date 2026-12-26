@@ -17,6 +17,7 @@ import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import type { OperationDataset, OperationField, OperationRecord } from "@/lib/admin-operations-types";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -165,7 +166,7 @@ export function OperationsAdminPanel({
       setMessage(error instanceof Error ? error.message : t("uploadError"));
       return false;
     }
-    const response = await fetch(dataset.endpoint, {
+    const response = await consoleFetch(dataset.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -186,7 +187,7 @@ export function OperationsAdminPanel({
       setMessage(error instanceof Error ? error.message : t("uploadError"));
       return false;
     }
-    const response = await fetch(`${dataset.endpoint}/${record.id}`, {
+    const response = await consoleFetch(`${dataset.endpoint}/${record.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -199,7 +200,7 @@ export function OperationsAdminPanel({
   }
 
   async function removeRecord(dataset: OperationDataset, record: OperationRecord) {
-    const response = await fetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" }).catch(() => null);
+    const response = await consoleFetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" }).catch(() => null);
     if (!response) { setMessage(t("deleteError")); return; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setMessage(response.ok ? t("deleted") : body?.message || t("deleteError"));

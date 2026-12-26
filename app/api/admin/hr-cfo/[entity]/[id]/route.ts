@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizePositionCode } from "@/lib/business-roles";
 import { syncDtscInternalMembershipForEmployee } from "@/lib/dtsc-internal-membership";
@@ -10,13 +10,16 @@ import { hrcfoReferenceSchemas, hrcfoSchemas } from "@/lib/validators";
 type Params = { params: Promise<{ entity: string; id: string }> };
 type HrcfoEntity = "employees" | "budgets" | "transactions" | "departments" | "accounts" | "positions";
 
+/** Salary, official position and money accounts: the person confirms their identity first. */
+const identityEntities = new Set<HrcfoEntity>(["employees", "positions", "accounts"]);
+
 function isHrcfoEntity(value: string): value is HrcfoEntity {
   return value === "employees" || value === "budgets" || value === "transactions" || value === "departments" || value === "accounts" || value === "positions";
 }
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("hrCfo");
+  const { session, response } = await requireConsoleWrite(req, { block: "hrCfo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }
@@ -25,6 +28,11 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!isHrcfoEntity(entity)) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Unknown HR & CFO entity", message: "Module HR & CFO introuvable." }, { status: 404 });
+  }
+
+  if (identityEntities.has(entity)) {
+    const identity = await requireRecentIdentity(req, session, `HR_CFO_${entity.toUpperCase()}`);
+    if (identity) return identity;
   }
 
   const rawBody = await req.json();
@@ -56,7 +64,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("hrCfo");
+  const { session, response } = await requireConsoleWrite(req, { block: "hrCfo" }, { identity: "RECORD_DELETION" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }

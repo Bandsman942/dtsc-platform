@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +14,7 @@ function isCtoEntity(value: string): value is CtoEntity {
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("cto");
+  const { session, response } = await requireConsoleWrite(req, { block: "cto" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès CTO refusé." }, { status: 403 });
   }
@@ -51,7 +51,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("cto");
+  const { session, response } = await requireConsoleWrite(req, { block: "cto" }, { identity: "RECORD_DELETION" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès CTO refusé." }, { status: 403 });
   }
