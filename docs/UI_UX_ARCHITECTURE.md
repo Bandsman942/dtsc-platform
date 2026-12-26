@@ -289,6 +289,8 @@ Avant de migrer un autre module :
 
 ## Console DTSC — workspace partagé (Hotfix #824)
 
+> Navigation remplacée par #1426 : [six espaces, recherche commune et listes](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426).
+
 La Console DTSC utilise `ConsoleWorkspaceShell` pour les sections de `DtscConsolePage`. Ce shell compose les primitives canoniques `ModuleWorkspace`, `ModuleContent`, `ModuleHeader` et la navigation `AdminFloatingNav` avec :
 
 - un titre et une description de **la section active**, issus des catalogues i18n existants ;

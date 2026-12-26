@@ -28,7 +28,7 @@ const profiles = {
     }
   },
   renderSideEffects() {
-    const files = ["app/admin/page.tsx", "app/admin/console-page.tsx", ...fs.readdirSync(path.join(root, "lib/console")).filter((name) => name.endsWith(".ts") && name !== "console-webhooks.ts").map((name) => `lib/console/${name}`)];
+    const files = ["app/admin/page.tsx", "app/admin/console-page.tsx", ...fs.readdirSync(path.join(root, "app/admin/sections")).map((name) => `app/admin/sections/${name}`), ...fs.readdirSync(path.join(root, "lib/console")).filter((name) => name.endsWith(".ts") && name !== "console-webhooks.ts").map((name) => `lib/console/${name}`)];
     const forbidden = /(syncPaidSubscriptionIncomeTransactions|reconcileFinancialState|ensureDefaultPositions|prisma\.[A-Za-z0-9_]+\.(create|update|delete|upsert)\s*\()/;
     for (const file of files) noMatch(file, forbidden, "mutation métier interdite pendant une lecture Console");
     has("lib/settings.ts", "bootstrapAppSettings");
@@ -116,8 +116,8 @@ const profiles = {
     const content = read("lib/user-guides/iteration07-guides.ts");
     for (const code of iteration07Codes) if (!content.includes(`\"${code}\"`) && code !== "CONSOLE_MODULE_MATURITY") throw new Error(`Guide itération 7 absent: ${code}`);
     has("app/admin/console-page.tsx", "ConsoleWorkspaceShell");
-    has("components/admin/console-workspace-shell.tsx", "AdminFloatingNav");
-    has("components/admin/admin-floating-nav.tsx", "ContextualUserGuide");
+    has("components/admin/console-workspace-shell.tsx", "ConsoleSectionHeader");
+    has("components/admin/console-section-header.tsx", "ContextualUserGuide");
     has("app/admin/module-maturity/page.tsx", "COMMERCIAL_MATURITY_KANBAN");
   },
   internalDashboards() {

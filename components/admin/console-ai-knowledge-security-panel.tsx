@@ -24,7 +24,7 @@ export function ConsoleAiKnowledgeSecurityPanel({
         <h4 className="font-bold text-dtsc-ink">{t("Sources documentaires", "Document sources")}</h4>
         <p className="mt-1 text-xs text-dtsc-muted">{t("Documents personnels et sources de connaissance des entreprises", "Personal documents and enterprise knowledge sources")}</p>
         {data.knowledge === null ? <p className="mt-3 text-sm text-dtsc-muted">{t("Indicateurs indisponibles", "Metrics unavailable")}</p> : (
-          <div className="mt-3 overflow-x-auto">
+          <div role="group" tabIndex={0} aria-label={t("Tableau à faire défiler", "Scrollable table")} className="mt-3 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
             <table className="w-full min-w-[26rem] text-left text-sm">
               <thead><tr className="border-b border-dtsc-border text-xs text-dtsc-muted"><th className="py-2">{t("Statut", "Status")}</th><th>{t("Personnel", "Personal")}</th><th>{t("Entreprise (hors archives)", "Enterprise (not archived)")}</th></tr></thead>
               <tbody>{statuses.map((status) => <tr key={status} className="border-b border-dtsc-border/60">

@@ -2,8 +2,7 @@ export type AdminCreateUserLocale = "fr" | "en";
 
 const adminCreateUserCopy = {
   fr: {
-    description: "Créez un compte avec rôle, limites d’usage et coordonnées contrôlées.",
-    openButton: "Créer le compte",
+    openButton: "Créer un compte",
     dialogTitle: "Créer un compte utilisateur",
     dialogDescription: "Renseignez les informations nécessaires. Les contraintes de sécurité et les limites d’usage sont vérifiées avant la création.",
     nameLabel: "Nom complet",
@@ -61,8 +60,7 @@ const adminCreateUserCopy = {
     unexpectedError: "Le compte n’a pas pu être créé. Réessayez ou contactez le support si le problème persiste.",
   },
   en: {
-    description: "Create an account with a role, usage limits, and controlled contact details.",
-    openButton: "Create account",
+    openButton: "Create an account",
     dialogTitle: "Create a user account",
     dialogDescription: "Enter the required information. Security requirements and usage limits are checked before the account is created.",
     nameLabel: "Full name",

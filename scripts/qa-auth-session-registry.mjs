@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -58,7 +59,7 @@ assert.ok(migration.includes('CREATE TABLE "AuthSession"'), "Migration missing l
 assert.ok(preference.includes("legacySessionsInvalidBefore"), "Legacy invalidation preference missing");
 const consoleRoute = read("app/api/admin/security/sessions/route.ts");
 const consolePanel = read("components/admin/console-sessions-security-panel.tsx");
-const consolePage = read("app/admin/console-page.tsx");
+const consolePage = readConsolePages();
 assert.ok(consoleRoute.includes("CONSOLE_CAPABILITIES.SECURITY_READ"), "Console listing requires RBAC read");
 assert.ok(consoleRoute.includes("CONSOLE_CAPABILITIES.SECURITY_MANAGE"), "Console revocation requires RBAC manage");
 assert.ok(consoleRoute.includes("verifyPassword("), "Admin session revocation requires reauthentication");
