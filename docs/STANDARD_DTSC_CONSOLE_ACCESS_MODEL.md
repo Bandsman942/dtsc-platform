@@ -40,7 +40,7 @@ Les espaces HR & CFO, SCO, COO, CEO, MPO, CTO et LA ont deux permissions individ
 
 `canManageAdminSection()` autorise l’écriture à l’administrateur, au titulaire du poste officiel et à la personne qui a la permission « Gérer ». Le titulaire garde tous ses gestes, que l’espace soit ouvert par son rôle ou par une permission. Un refus de `manage` laisse la consultation ; un refus de `read` ferme tout.
 
-Une permission `read` donnée avant la v1.71.0 à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, un administrateur donne « Gérer l’espace ».
+Une permission `read` donnée avant la v1.72.0 à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, un administrateur donne « Gérer l’espace ».
 
 Les validations de paie et de prestations vérifient en plus le poste officiel dans leur service : « Gérer » ne permet pas de valider.
 

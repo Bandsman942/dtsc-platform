@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.71.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
+## 2026-12-26 — v1.72.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
 
 - HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.
 - **À vérifier après la mise en production** : une permission « Accéder à » déjà donnée à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, donnez-lui « Gérer l’espace ».
@@ -7,6 +7,15 @@
 - Le dernier administrateur reste protégé quand deux retraits arrivent en même temps.
 - La Console lit vos permissions une seule fois par page.
 - Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#consulter-et-gérer-un-espace-de-poste-1424), [recette](QA_REGRESSION_CHECKLIST.md#1424--console--consulter-gérer-confirmer).
+
+## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
+
+- Quand un texte légal change, chaque personne qui a déjà un compte voit à l’ouverture de DTSC ce qui change, et peut accepter. Avant, seule l’inscription recueillait un accord.
+- Un compte créé par un administrateur reçoit la même demande à sa première ouverture.
+- « Plus tard » laisse travailler. La fenêtre revient à la prochaine ouverture.
+- Chaque accord ajoute une preuve avec la phrase affichée, la langue, la version et la date. Les anciennes preuves restent.
+- Paramètres, Compte : la version acceptée, sa date et les deux textes.
+- Aucune migration. [Règles et recette](LEGAL_TEXTS.md#comptes-existants-1411).
 
 ## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
 
