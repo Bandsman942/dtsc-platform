@@ -1,3 +1,13 @@
+## 2026-12-26 — v1.71.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
+
+- HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.
+- **À vérifier après la mise en production** : une permission « Accéder à » déjà donnée à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, donnez-lui « Gérer l’espace ».
+- Les actions sensibles demandent votre mot de passe dans une même fenêtre : droits, réglages, abonnement ou suspension d’un client, envoi à tous, suppression d’un dossier. La confirmation vaut cinq minutes et votre saisie reste en place.
+- Les diffusions et les newsletters sont écrites dans le journal d’audit, avec leur auteur.
+- Le dernier administrateur reste protégé quand deux retraits arrivent en même temps.
+- La Console lit vos permissions une seule fois par page.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#consulter-et-gérer-un-espace-de-poste-1424), [recette](QA_REGRESSION_CHECKLIST.md#1424--console--consulter-gérer-confirmer).
+
 ## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
 
 - Un refus individuel prévaut maintenant sur les droits du rôle et du poste, dans toutes les rubriques. Il ne s’applique pas à un administrateur.
