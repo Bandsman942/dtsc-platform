@@ -1101,3 +1101,16 @@ Documenter dans le ticket ou la PR:
 - [ ] Suspendre une entreprise, changer un abonnement, enregistrer les réglages, publier l’identité, envoyer une diffusion : une confirmation, puis le résultat habituel.
 - [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
 - [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.
+
+## #1426 · Console · Six espaces, recherche et listes
+
+- [ ] `pnpm qa:console-spaces` et `tests/e2e/issue-1426-console-spaces.spec.mjs`.
+- [ ] Téléphone : la barre du bas montre les espaces ouverts à la personne. Chaque espace ouvre sa première rubrique ; les autres sont en onglets.
+- [ ] Ordinateur : les mêmes espaces restent dans le menu de gauche, ouvert ou réduit.
+- [ ] Clients, Abonnements, Comptes, Support, Journal : la première ligne se lit sans défiler sur téléphone.
+- [ ] Rechercher une entreprise depuis la loupe ou Ctrl K, l’ouvrir. Une personne du support ne trouve ni entreprise ni compte.
+- [ ] Une liste : écrire dans la recherche, choisir un filtre, le retirer par sa puce, enregistrer une vue, exporter.
+- [ ] Ouvrir une entreprise ou un abonnement : la fiche se ferme avec le retour du téléphone, et la liste reste en place.
+- [ ] Une ancienne notification de paie ou de blocage ouvre la bonne rubrique.
+- [ ] À traiter : une file à zéro ne prend pas de ligne.
+- [ ] 320, 390, 1024 et 1440 px, français et anglais, clair et sombre.

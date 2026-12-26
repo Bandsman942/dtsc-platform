@@ -1,3 +1,14 @@
+## 2026-12-26 — v1.73.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
+
+- Six espaces remplacent les 22 rubriques en six groupes : À traiter, Clients, Messages et support, Site public, Équipe DTSC, Plateforme. Le menu reste visible sur ordinateur et devient la barre du bas sur téléphone.
+- Une recherche commune (loupe, ou Ctrl K) trouve une entreprise, un compte, un ticket, un message, une publication ou une rubrique. Chacun ne voit que ce qu’il peut ouvrir.
+- Sur téléphone, la première ligne des listes se lit sans défiler. Recherche, « Filtres » et « … » tiennent sur une ligne.
+- Une entreprise et un abonnement ont leur fiche. Le retour du téléphone la ferme.
+- À traiter : paies, prestations, tickets, paiements et incidents dans une seule liste. Une file à zéro disparaît.
+- Les espaces de poste portent un nom de métier : « RH et finances », « Achats et logistique », « Juridique »… Le poste reste indiqué, et les droits ne changent pas.
+- Les anciennes adresses mènent au bon endroit, liens des notifications compris.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426), [recette](QA_REGRESSION_CHECKLIST.md#1426--console--six-espaces-recherche-et-listes).
+
 ## 2026-12-26 — v1.72.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
 
 - HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.

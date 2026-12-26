@@ -16,4 +16,21 @@ La source canonique est `lib/console/console-routes.ts`.
 | `/admin/hr-cfo` | `hrCfo` |
 | `/admin/legal` | `la` |
 
+## Six espaces (#1426)
+
+`CONSOLE_SECTION_GROUPS` et `CONSOLE_SPACE_SECTIONS` donnent les espaces, leurs rubriques et leur ordre. Une rubrique appartient à un seul espace. Son adresse ne change pas.
+
+| Espace | Rubriques |
+|---|---|
+| À traiter | `/admin` |
+| Clients | `organizations`, `subscriptions` |
+| Messages et support | `support`, `site-messages` |
+| Site public | `public-site`, `content`, `promotions`, `visits` |
+| Équipe DTSC | `hr-cfo`, `coo`, `sco`, `mpo`, `cto`, `legal`, `ceo` |
+| Plateforme | `users`, `access`, `security-audit`, `ai-control-center`, `platform-settings`, `module-maturity` |
+
+- Un espace ouvre sa première rubrique autorisée. Fermé à une personne, il n’est pas affiché.
+- `/admin?group=` ouvrait une page de cartes. L’adresse mène maintenant à l’espace : `governance` → À traiter, `customers` → Clients, `engagement` → Site public, `internal` → Équipe DTSC, `identity` et `platform` → Plateforme.
+- Une rubrique à plusieurs vues en montre une à la fois, avec son adresse `?focus=`. `resolveConsoleView()` choisit la vue quand l’adresse ne la nomme pas : un lien qui filtre les paiements ouvre les paiements.
+
 Les filtres sont conservés lors de la normalisation. Un alias ne redirige qu’une fois et ne produit jamais de boucle. Les liens du registre, de la navigation et des guides utilisent les routes canoniques.
