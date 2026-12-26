@@ -22,16 +22,16 @@ expect("app/api/enterprise/[organizationId]/my-hr/route.ts", [
   "employeeId: employee.id", 'status: "APPROVED"', 'status: "GENERATED"',
   '"Cache-Control": "private, no-store, max-age=0"',
 ]);
-expect("app/api/enterprise/[organizationId]/my-hr/clock/route.ts", [
+expect("app/api/enterprise/[organizationId]/my-hr/clock/handler.ts", [
   "isSameOriginRequest", "rateLimit", "hasEnterpriseSelfHrModule", "employeeId: employee.id",
   "new Date()", "TransactionIsolationLevel.Serializable", "revision: open.revision",
 ]);
-expect("app/api/enterprise/[organizationId]/my-hr/reports/route.ts", [
+expect("app/api/enterprise/[organizationId]/my-hr/reports/handler.ts", [
   "isSameOriginRequest", "timesheetCreateSchema", "employeeId: employee.id",
   "{ selfService: true }",
   "createEnterpriseTimesheet", "ENTERPRISE_SELF_WORK_REPORT_SUBMITTED",
 ]);
-expect("app/api/enterprise/[organizationId]/my-hr/payslips/[payslipId]/pdf/route.ts", [
+expect("app/api/enterprise/[organizationId]/my-hr/payslips/[payslipId]/pdf/handler.ts", [
   "getActiveEnterpriseSelfEmployee", "hasEnterpriseSelfHrModule", "findPayslip(organizationId, payslipId, { employeeId: employee.id })",
   "ENTERPRISE_SELF_PAYSLIP_DOWNLOADED",
 ]);
@@ -42,7 +42,7 @@ expect("lib/enterprise/hr-payroll/payslip-document.ts", [
 expect("app/api/enterprise/[organizationId]/payslips/[payslipId]/pdf/route.ts", [
   "enterprisePayrollRunReadScope", "findPayslip(organizationId, payslipId, { payrollRun: { is: scope } })", "ENTERPRISE_PAYSLIP_DOWNLOADED",
 ]);
-expect("app/api/enterprise/[organizationId]/my-hr/approvers/route.ts", [
+expect("app/api/enterprise/[organizationId]/my-hr/approvers/handler.ts", [
   "hasEnterpriseSelfHrModule", 'action: "approve"', "getActiveEnterpriseSelfEmployee",
 ]);
 expect("lib/enterprise/hr-payroll/timesheets.ts", [
@@ -75,9 +75,9 @@ expect("components/enterprise/professional/enterprise-my-hr-self-service.tsx", [
   "clockSessions", "payslips", "canSubmitReport", "canRequestLeave", "pdf?lang=", "setRefresh",
 ]);
 expect("app/enterprise-modules/my-hr/page.tsx", ["My HR space", "Mon espace RH"]);
-assert.ok(!file("app/api/enterprise/[organizationId]/my-hr/clock/route.ts").includes("enterpriseTimesheet.create"),
+assert.ok(!file("app/api/enterprise/[organizationId]/my-hr/clock/handler.ts").includes("enterpriseTimesheet.create"),
   "A clock session must not automatically create an approved timesheet");
-assert.ok(!(file("app/api/enterprise/[organizationId]/my-hr/payslips/[payslipId]/pdf/route.ts") + file("lib/enterprise/hr-payroll/payslip-document.ts")).includes("enterprisePayment.create"),
+assert.ok(!(file("app/api/enterprise/[organizationId]/my-hr/payslips/[payslipId]/pdf/handler.ts") + file("lib/enterprise/hr-payroll/payslip-document.ts")).includes("enterprisePayment.create"),
   "PDF payslips must never trigger payments");
 assert.ok(!file("components/enterprise/professional/enterprise-my-hr-self-service.tsx").includes("new Date().toISOString().slice(0, 10)"),
   "Business date input must use the browser local calendar date");

@@ -84,7 +84,7 @@ assert.ok(treasuryUi.includes("<FinanceCriticalStepUpFields"), "Treasury payment
 for (const p of [
   "app/api/admin/hr-cfo/payrolls/[id]/mark-paid/route.ts",
   "app/api/enterprise/[organizationId]/cash-sessions/[sessionId]/validate/route.ts",
-  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/route.ts",
+  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/handler.ts",
 ]) {
   const securedRoute = read(p);
   assert.ok(securedRoute.includes("hasRecentStepUp("), p + " requires server reauthentication");

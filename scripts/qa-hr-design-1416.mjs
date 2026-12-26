@@ -139,7 +139,7 @@ const refused = (promise, code) => assert.rejects(promise, (error) => { assert.e
   const payroll = read("lib/enterprise/hr-payroll/payroll.ts");
   assert.match(payroll, /\.\.\.paidDuring\(period\.periodStart\)/); assert.match(payroll, /where: contractInForce\(period\)/);
   // #1431: the server lists who the period can pay, and the form selects among them only.
-  const people = read("app/api/enterprise/[organizationId]/payroll-periods/[payrollPeriodId]/people/route.ts");
+  const people = read("app/api/enterprise/[organizationId]/payroll-periods/[payrollPeriodId]/people/handler.ts");
   assert.match(people, /\.\.\.paidDuring\(period\.periodStart\)/); assert.match(people, /where: contractInForce\(period\)/);
   const dialog = read("components/enterprise/professional/payroll-forms.tsx");
   assert.match(dialog, /const payable = \(people \|\| \[\]\)\.filter\(\(person\) => person\.currency && !person\.run\);/);

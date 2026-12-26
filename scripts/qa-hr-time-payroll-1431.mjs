@@ -234,13 +234,15 @@ const leaves = read(`${API}leave-requests/route.ts`);
 assert.match(leaves, /access\.canAdminister \? \{\} : \{/, "the reason of a leave is not for every reader");
 assert.match(leaves, /if \(!access\.canWrite\) \{[\s\S]*?EMPLOYEE_LEAVE_NOT_OWNED/);
 for (const [route, action] of [["attendance/[attendanceId]/correct", "manage"], ["work-clock-sessions/[sessionId]/close", "manage"], ["payroll-periods/[payrollPeriodId]/transition", "manage"], ["payroll-runs/[payrollRunId]/withdraw", "write"], ["timesheets/[timesheetId]/withdraw", "submit"]]) {
-  const source = read(`${API}${route}/route.ts`);
+  const path = [`${API}${route}/route.ts`, `${API}${route}/handler.ts`].find(existsSync);
+  assert.ok(path, route);
+  const source = read(path);
   assert.ok(source.includes("hrMutationSession(req,") && source.includes(`action: "${action}"`) && source.includes("writeAuditLog"), route);
 }
 assert.match(read(`${API}work-clock-sessions/route.ts`), /action: "manage"/);
 assert.match(read(`${API}payroll-periods/[payrollPeriodId]/people/route.ts`), /action: "write"/, "a pay is read by whoever prepares it");
 for (const route of ["leaves", "leaves/[requestId]/cancel", "reports/[timesheetId]/withdraw", "clock/[sessionId]/close"]) {
-  const source = read(`${API}my-hr/${route}/route.ts`);
+  const source = read(`${API}my-hr/${route}/handler.ts`);
   assert.ok(source.includes("selfTimeRequest(req,") && /employeeId: employee\.id|employee\.id\)/.test(source), `my-hr/${route}: only their own`);
 }
 assert.match(read(`${HR}route-tools.ts`), /isSameOriginRequest\(req\)[\s\S]*getSession\(\)[\s\S]*rateLimit\(/);
@@ -267,4 +269,35 @@ const paySteps = read("components/enterprise/professional/payroll-parts.tsx");
 for (const step of ["prepared", "submitted", "approved", "posted", "paid"]) assert.ok(paySteps.includes(`pr.step.${step}`), step);
 assert.match(read("components/enterprise/professional/enterprise-finance-payments-workspace.tsx"), /initialId=\{payrollRunId \|\| undefined\}/);
 assert.ok(read("components/enterprise/professional/enterprise-finance-close-workspace.tsx").includes("PAYROLL_OPERATIONS?view=TO_POST"));
+// 12. One route file for a family of addresses (ROUTES-02): the same addresses, methods and parameters as separate files.
+{
+  const responses = { NextResponse: { json: (body, init) => Response.json(body, init) } };
+  const { dispatchRoutes } = load("lib/enterprise/common/route-dispatch.ts", { "next/server": responses });
+  const families = { "my-hr/[...operation]": "operation", "payroll-runs/[payrollRunId]/[action]": "action", "payroll-periods/[payrollPeriodId]/[action]": "action", "timesheets/[timesheetId]/[action]": "action", "leave-requests/[requestId]/[action]": "action" };
+  let addresses = 0;
+  for (const [family, key] of Object.entries(families)) {
+    const file = read(`${API}${family}/route.ts`);
+    const modules = { "@/lib/enterprise/common/route-dispatch": { dispatchRoutes } };
+    const paths = [...file.matchAll(/from "\.\.\/(.+)\/handler"/g)].map((match) => match[1]);
+    for (const path of paths) {
+      const source = read(`${API}${family.replace(/\/?\[(action|\.\.\.operation)\]$/, "")}/${path}/handler.ts`);
+      const method = source.match(/export async function (GET|POST)\(/)[1];
+      modules[`../${path}/handler`] = { [method]: async (req, { params }) => Response.json({ path, method: req.method, params: await params }) };
+    }
+    const exports = {};
+    new Function("require", "exports", ts.transpileModule(file, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)((name) => modules[name], exports);
+    const call = (method, rest) => exports[method](new Request("http://localhost/", { method }), { params: Promise.resolve({ organizationId: "org", payrollRunId: "outer", [key]: rest }) });
+    for (const path of paths) {
+      const segments = path.split("/").map((part) => part.startsWith("[") ? "id-7" : part);
+      const method = Object.keys(modules[`../${path}/handler`])[0];
+      const body = await (await call(method, key === "action" ? segments[0] : segments)).json();
+      const name = path.match(/\[(\w+)\]/)?.[1];
+      assert.deepEqual(body, { path, method, params: { organizationId: "org", payrollRunId: "outer", ...(name ? { [name]: "id-7" } : {}) } });
+      assert.equal((await call(method === "GET" ? "POST" : "GET", key === "action" ? segments[0] : segments)).status, 405, path);
+      addresses += 1;
+    }
+    for (const unknown of key === "action" ? ["unknown", "../decision"] : [["unknown"], ["clock", "id-7"], ["clock", "", "close"], ["leaves", "id-7", "close"]]) assert.equal((await call("POST", unknown)).status, 404, String(unknown));
+  }
+  assert.equal(addresses, 19);
+}
 console.log("PASS #1431: leave, timesheets, attendance, clocks, payroll by currency, notices, identity check, rights, messages and screens.");

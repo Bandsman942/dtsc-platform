@@ -19,9 +19,9 @@ requirePaths([
   "app/api/enterprise/[organizationId]/work-schedules/route.ts",
   "app/api/enterprise/[organizationId]/work-schedules/[scheduleId]/end/route.ts",
   "app/api/enterprise/[organizationId]/attendance/route.ts",
-  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/cancel/route.ts",
+  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/cancel/handler.ts",
   "app/api/enterprise/[organizationId]/payroll-runs/route.ts",
-  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/route.ts",
+  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/handler.ts",
   "app/api/enterprise/invitations/[id]/route.ts",
 ]);
 
@@ -141,7 +141,7 @@ for (const path of [
   "app/api/enterprise/[organizationId]/work-schedules/route.ts",
   "app/api/enterprise/[organizationId]/work-schedules/[scheduleId]/end/route.ts",
   "app/api/enterprise/[organizationId]/attendance/route.ts",
-  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/cancel/route.ts",
+  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/cancel/handler.ts",
 ]) requireTokens(path, ["isSameOriginRequest", "rateLimit", "writeAuditLog", 'moduleCode: "TIME_ATTENDANCE"']);
 
 requireTokens("app/api/enterprise/[organizationId]/hr-payroll-lookups/route.ts", [
@@ -305,13 +305,13 @@ requireTokens("app/api/enterprise/[organizationId]/approval-eligibility/route.ts
 ]);
 for (const path of [
   "app/api/enterprise/[organizationId]/employment-contracts/[contractId]/decision/route.ts",
-  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/decision/route.ts",
-  "app/api/enterprise/[organizationId]/timesheets/[timesheetId]/decision/route.ts",
-  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/route.ts",
+  "app/api/enterprise/[organizationId]/leave-requests/[requestId]/decision/handler.ts",
+  "app/api/enterprise/[organizationId]/timesheets/[timesheetId]/decision/handler.ts",
+  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/handler.ts",
 ]) requireTokens(path, ['action: "approve"']);
 
 forbidTokens("app/api/enterprise/[organizationId]/employment-contracts/[contractId]/decision/route.ts", ['moduleCode: "HUMAN_RESOURCES", action: "manage"']);
-forbidTokens("app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/route.ts", ['moduleCode: "PAYROLL_OPERATIONS", action: "manage"']);
+forbidTokens("app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/handler.ts", ['moduleCode: "PAYROLL_OPERATIONS", action: "manage"']);
 forbidTokens("lib/enterprise/hr-payroll/payroll.ts", ["status: \"PAID\"", "financialTransaction.create", "ledger", "bankAccount"]);
 
 success("enterprise HR, time/attendance and operational payroll boundaries #562/#564/#566");
