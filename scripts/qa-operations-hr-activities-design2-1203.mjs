@@ -18,13 +18,15 @@ check("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "financeBusi
 check(`${root}professional/coordination-design2-tools.tsx`, "ErpDesign2RegisterTools", "taskType", "targetEntityType", "locationMode");
 check(`${root}professional/hr-design2-tools.tsx`, "ErpDesign2RegisterTools", "contracts", "attendance", "timesheets", "payroll-runs", "payroll-periods");
 for (const [component, route] of [
-  ["enterprise-human-resources-workspace.tsx", "employment-contracts"],
   ["enterprise-time-attendance-workspace.tsx", "leave-requests"],
   ["enterprise-payroll-operations-workspace.tsx", "payroll-runs"],
 ]) {
   check(`${root}professional/${component}`, "ErpDesign2Metric", "HrDesign2Tools", "dateFrom", "dateTo");
   check(`app/api/enterprise/[organizationId]/${route}/route.ts`, "financeBusinessDateRange", "organizationId");
 }
+// #1416: the contracts are a view of their module, list first: the figures became its filters.
+check(`${root}professional/hr-contracts-view.tsx`, 'HrDesign2Tools kind="contracts"', "folded={{", "statusTotals", "FilterChip", "dateFrom", "dateTo");
+check("app/api/enterprise/[organizationId]/employment-contracts/route.ts", "financeBusinessDateRange", "organizationId", "statusTotals");
 for (const name of ["work-schedules", "attendance", "timesheets", "payroll-periods"]) {
   check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "businessDateFilter", "organizationId");
 }

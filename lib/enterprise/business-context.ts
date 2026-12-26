@@ -42,6 +42,12 @@ export function formatEnterpriseBusinessDate(at: Date, timezone: string) {
   return `${year}-${month}-${day}`;
 }
 
+/** The calendar day it is now for the company, as it writes its dates. */
+export async function enterpriseBusinessToday(db: { organization: { findUnique(args: { where: { id: string }; select: { timezone: true } }): Promise<{ timezone: string } | null> } }, organizationId: string, now = new Date()) {
+  const organization = await db.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+  return formatEnterpriseBusinessDate(now, organization?.timezone || "Africa/Kinshasa");
+}
+
 function utcForLocalMidnight(yearValue: number, monthValue: number, dayValue: number, safeTimezone: string) {
   const desiredUtc = Date.UTC(yearValue, monthValue - 1, dayValue);
   let candidate = desiredUtc;

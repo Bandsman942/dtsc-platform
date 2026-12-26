@@ -59,3 +59,4 @@ Ces règles complètent le `AGENTS.md` racine pour tout travail dans `lib/enterp
 37. Les notifications métier utilisent un lien profond vers le module, l’objet et la section attendue.
 38. Les migrations restent additives et non destructives; une révocation ou désactivation ne supprime jamais les historiques légitimes.
 39. La Production provient uniquement de `main`; aucun déploiement Vercel manuel depuis une branche n’est autorisé.
+40. Une ligne créée avec son parent ne reçoit pas `organizationId` quand la relation le porte déjà : la base refuse l’écriture. Typer la ligne avec `satisfies Prisma.…UncheckedCreateWithout…Input` (#1423, `qa-nested-tenant-writes-1423`).

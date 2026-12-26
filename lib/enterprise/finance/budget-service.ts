@@ -341,7 +341,6 @@ async function createBudgetRevision(tx: Tx, organizationId: string, budgetId: st
       createdByUserId: actorUserId,
       lines: {
         create: existing.lines.map((line) => ({
-          organizationId,
           code: line.code,
           name: line.name,
           description: line.description,
@@ -352,12 +351,13 @@ async function createBudgetRevision(tx: Tx, organizationId: string, budgetId: st
           projectId: line.projectId,
           siteId: line.siteId,
           responsibleUserId: line.responsibleUserId,
+          fundingFinancialAccountId: line.fundingFinancialAccountId,
           quantity: line.quantity,
           unitCode: line.unitCode,
           hypothesis: line.hypothesis,
           plannedAmount: line.plannedAmount,
           forecastAmount: line.forecastAmount,
-        })),
+        } satisfies Prisma.EnterpriseBudgetLineUncheckedCreateWithoutBudgetInput)),
       },
     },
   });

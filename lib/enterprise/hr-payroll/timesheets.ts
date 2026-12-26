@@ -116,7 +116,6 @@ export async function createEnterpriseTimesheet(organizationId: string, actorUse
         approverUserId: input.approverUserId,
         entries: {
           create: entries.map((entry) => ({
-            organizationId,
             workDate: entry.workDate,
             startAt: entry.startAt || null,
             endAt: entry.endAt || null,
@@ -132,7 +131,7 @@ export async function createEnterpriseTimesheet(organizationId: string, actorUse
             serviceDescription: entry.serviceDescription || null,
             billable: entry.billable,
             notes: entry.notes || null,
-          })),
+          } satisfies Prisma.EnterpriseTimesheetEntryUncheckedCreateWithoutTimesheetInput)),
         },
       },
       include: { entries: { orderBy: [{ workDate: "asc" }, { createdAt: "asc" }] } },

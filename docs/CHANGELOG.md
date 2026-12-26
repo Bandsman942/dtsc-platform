@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.73.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+## 2026-12-26 — v1.74.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
 
 - Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
 - Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
@@ -6,6 +6,24 @@
 - Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
 - Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
 - La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
+
+## 2026-12-26 — v1.73.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
+
+- Un contrat actif se termine enfin : dernier jour, motif, et départ de la personne si elle quitte l’entreprise. Une date à venir s’inscrit sans arrêter le contrat.
+- Une personne partie va dans « Partis ». Son dossier et ses contrats restent, elle peut être réintégrée, et son dossier peut alors être archivé.
+- Un contrat proche de son dernier jour, ou qui l’a dépassé, est signalé. « Contrat suivant » reprend ses conditions.
+- Correction : approuver un contrat à venir empêchait de payer le mois en cours. La paie prend maintenant le contrat en vigueur pendant la période, et le mois d’un départ se paie encore.
+- Correction : le motif d’un refus n’était montré nulle part, et personne n’était averti. Le validateur est prévenu d’un contrat à décider, l’auteur d’un refus avec son motif.
+- Correction : un lien ou une notification vers un contrat ou une personne ouvrait la page sans la fiche.
+- Correction : approuver un contrat écrivait son type à la place de la relation de travail de la personne.
+- Correction : après l’archivage d’un contrat, le suivant de la même personne était refusé comme doublon.
+- Correction : si l’invitation échouait, un second essai créait la personne deux fois. Seule l’invitation est renvoyée.
+- Correction : dans les listes de validateurs, un propriétaire, un administrateur ou un membre s’appelait « Autre catégorie ».
+- Correction : « Bimensuelle » voulait dire deux fois par mois ; la fréquence s’appelle « Toutes les deux semaines ».
+- Correction : préparer une paie et envoyer une feuille de temps échouaient toujours. Même défaut corrigé pour les projets avec équipe, les soldes d’ouverture, les écritures périodiques, la nouvelle version d’un budget, la production, la réception de pharmacie, la couture et la facture médicale (#1423).
+- Correction : la nouvelle version d’un budget perdait le compte de financement de ses lignes (#1423).
+- Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
 
 ## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
 
