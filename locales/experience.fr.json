@@ -457,7 +457,8 @@
     "moreActions": "Autres actions",
     "finishSelection": "Terminer",
     "markPageRead": "Marquer cette page comme lue",
-    "retentionNote": "Les notifications sont conservées {days} jours.",
+    "retentionNote": "Une notification est effacée après {days} jours. Un favori reste tant que vous gardez l’étoile.",
+    "retentionHidden": "Une notification n’est plus affichée après {days} jours. Un favori reste tant que vous gardez l’étoile.",
     "actionKinds": "Type de travail",
     "actionsEmptyFilter": "Aucun travail ne correspond à ces filtres.",
     "types": {

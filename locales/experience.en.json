@@ -457,7 +457,8 @@
     "moreActions": "More actions",
     "finishSelection": "Done",
     "markPageRead": "Mark this page as read",
-    "retentionNote": "Notifications are kept for {days} days.",
+    "retentionNote": "A notification is erased after {days} days. A favorite stays as long as you keep its star.",
+    "retentionHidden": "A notification is no longer shown after {days} days. A favorite stays as long as you keep its star.",
     "actionKinds": "Kind of work",
     "actionsEmptyFilter": "No work matches these filters.",
     "types": {
