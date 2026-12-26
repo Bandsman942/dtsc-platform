@@ -64,6 +64,8 @@
 
 > **Couleurs DTSC · #1322** — Une couleur utilisée dans une classe doit être déclarée dans `@theme inline` (`app/globals.css`). `scripts/qa-design-tokens-1322.mjs` refuse un nom inconnu, un texte blanc sur `bg-dtsc-blue` et, dans `components/admin`, une pastille, un état vide ou un contrôle hors des composants communs.
 
+> **Administration DTSC · #1420** — [Ordre des décisions d’accès, comptes administrateur et lecture des comptes](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#ordre-de-décision-1420). Le client Prisma partagé ne rend pas la colonne d’authentification de `User` : une route qui en a besoin la nomme.
+
 > **Administration DTSC · #1320** — [Libellés, anglais, comptes sur mobile et historique des surfaces](ADMINISTRATION_DTSC_2.md). `useConsoleCopy` (client) et `consoleCopy` (serveur) lisent `locales/console-admin-copy.en.json`. `useSurfaceHistory` garde une entrée d’historique par surface plein écran.
 
 > **Administration DTSC · #1318** — [Totaux serveur des registres, garde des envois et période active](ADMINISTRATION_DTSC_2.md). `POST /api/admin/newsletter-broadcast` : rôle ADMIN, même origine, 409 `NEWSLETTER_REPEAT_BLOCKED` pour un contenu identique pendant dix minutes.

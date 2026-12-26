@@ -173,7 +173,7 @@ export function DtscIndividualPermissionsPanel() {
             <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Permissions individuelles DTSC")}</p>
             <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Accorder un acte précis sans changer le rôle global")}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
-              {tr("Chaque dérogation est nominative, limitée au catalogue autorisé, justifiée, révocable et journalisée. Un refus individuel prévaut sur une autorisation du même acte.")}
+              {tr("Chaque dérogation est nominative, limitée au catalogue autorisé, justifiée, révocable et journalisée. Un refus individuel prévaut sur les droits du rôle et du poste. Il ne s’applique pas à un administrateur.")}
             </p>
           </div>
         </div>

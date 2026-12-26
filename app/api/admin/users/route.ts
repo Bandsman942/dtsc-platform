@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { Prisma, SubscriptionStatus } from "@prisma/client";
+import { Prisma, SubscriptionStatus, UserRole } from "@prisma/client";
 import { requireConsoleCapability } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
+import { hasRecentStepUp } from "@/lib/auth/step-up";
 import { ensureBillingPlans, getNextBillingPeriod } from "@/lib/billing";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
+import { requiresGlobalAdministrator } from "@/lib/console/console-user-protection";
 import { prisma } from "@/lib/prisma";
+import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { hashPassword } from "@/lib/security";
 import { adminCreateUserSchema } from "@/lib/validators";
@@ -38,6 +41,11 @@ export async function POST(req: Request) {
   const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
   if (access.response) return access.response;
 
+  const limited = await rateLimit(getRateLimitKey(req, `console-user-create:${access.session.userId}`), 60, 60 * 60 * 1000);
+  if (!limited.ok) {
+    return NextResponse.json({ error: "Too many requests", reasonCode: "RATE_LIMITED" }, { status: 429 });
+  }
+
   const body = adminCreateUserSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     await auditRejectedCreate({ userId: access.session.userId, reasonCode: "VALIDATION_ERROR", request: req });
@@ -48,6 +56,21 @@ export async function POST(req: Request) {
         fieldErrors: validationFieldErrors(body.error.issues),
       },
       { status: 400 },
+    );
+  }
+
+  if (requiresGlobalAdministrator({ actorRole: access.session.role, nextRole: body.data.role })) {
+    await auditRejectedCreate({ userId: access.session.userId, reasonCode: "ADMIN_ROLE_RESERVED", request: req });
+    return NextResponse.json(
+      { error: "Administrator role reserved", reasonCode: "ADMIN_ROLE_RESERVED", fieldErrors: { role: "NOT_ALLOWED" } },
+      { status: 403 },
+    );
+  }
+  if (body.data.role === UserRole.ADMIN && !(await hasRecentStepUp(access.session))) {
+    await auditRejectedCreate({ userId: access.session.userId, reasonCode: "STEP_UP_REQUIRED", request: req });
+    return NextResponse.json(
+      { error: "Recent identity check required", reasonCode: "STEP_UP_REQUIRED" },
+      { status: 428 },
     );
   }
 

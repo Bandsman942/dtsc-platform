@@ -1,3 +1,12 @@
+## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
+
+- Un refus individuel prévaut maintenant sur les droits du rôle et du poste, dans toutes les rubriques. Il ne s’applique pas à un administrateur.
+- Comptes : seul un administrateur donne, modifie ou suspend un accès administrateur. Créer un compte administrateur demande votre mot de passe et, si elle est active, la double authentification. Personne ne change son propre rôle.
+- Les abonnements des entreprises se gèrent avec la permission « Administrer abonnements et facturation ». Un manager sans cette permission les consulte.
+- Chaque refus explique sa raison, en français et en anglais.
+- La liste des comptes charge seulement les colonnes affichées.
+- Aucune migration. [Règles d’accès](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#ordre-de-décision-1420), [recette](QA_REGRESSION_CHECKLIST.md#1420--console--règle-daccès).
+
 ## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
 
 - La durée de conservation choisie par une entreprise est appliquée chaque nuit : une conversation est effacée quand elle n’a reçu aucun message depuis cette durée. Avant, le réglage n’avait aucun effet.
