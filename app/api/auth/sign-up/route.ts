@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { SubscriptionStatus, UserRole } from "@prisma/client";
-import { ACCOUNT_CONSENT_TYPE, accountConsentStatement, digestAccountConsentStatement } from "@/lib/account-consent";
+import { accountConsentStatement } from "@/lib/account-consent";
+import { consentProof } from "@/lib/account-legal-update";
 import { passwordPolicyError } from "@/lib/password-policy";
 import { prisma } from "@/lib/prisma";
 import { signUpSchema } from "@/lib/validators";
@@ -84,17 +85,7 @@ export async function POST(req: Request) {
         dailyTokenLimit: freemium?.dailyTokenLimit || settings.defaultDailyTokenLimit,
       },
     });
-    await tx.accountConsentRecord.create({
-      data: {
-        userId: createdUser.id,
-        consentType: ACCOUNT_CONSENT_TYPE,
-        documentVersion: consent.version,
-        locale,
-        statementDigest: digestAccountConsentStatement(consent.text),
-        source: "ACCOUNT_SIGN_UP",
-        metadataJson: { statement: consent.text, termsPath: consent.termsPath, privacyPath: consent.privacyPath },
-      },
-    });
+    await tx.accountConsentRecord.create({ data: consentProof(createdUser.id, locale, "ACCOUNT_SIGN_UP") });
     if (freemium) {
       await tx.subscription.create({
         data: { userId: createdUser.id, planId: freemium.id, status: SubscriptionStatus.ACTIVE, currentPeriodStart: start, currentPeriodEnd: end },

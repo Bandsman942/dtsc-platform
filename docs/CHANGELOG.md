@@ -1,3 +1,12 @@
+## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
+
+- Quand un texte légal change, chaque personne qui a déjà un compte voit à l’ouverture de DTSC ce qui change, et peut accepter. Avant, seule l’inscription recueillait un accord.
+- Un compte créé par un administrateur reçoit la même demande à sa première ouverture.
+- « Plus tard » laisse travailler. La fenêtre revient à la prochaine ouverture.
+- Chaque accord ajoute une preuve avec la phrase affichée, la langue, la version et la date. Les anciennes preuves restent.
+- Paramètres, Compte : la version acceptée, sa date et les deux textes.
+- Aucune migration. [Règles et recette](LEGAL_TEXTS.md#comptes-existants-1411).
+
 ## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
 
 - La durée de conservation choisie par une entreprise est appliquée chaque nuit : une conversation est effacée quand elle n’a reçu aucun message depuis cette durée. Avant, le réglage n’avait aucun effet.

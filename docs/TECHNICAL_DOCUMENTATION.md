@@ -16,6 +16,8 @@
 
 > **Identité de DTSC · #1365** — `getDtscIdentity()` donne le nom, les contacts et les mentions légales de DTSC, modifiés dans la Console et rangés dans `DtscPublicIdentity`. Aucune page ne les recopie. Un texte déjà rédigé passe par `withIdentity()`, une donnée structurée par `jsonLd()`. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md#identité-de-dtsc-1365).
 
+> **Accord des comptes existants · #1411** — `components/auth/legal-update-notice.tsx`, monté par `AppShell`, interroge `/api/account/legal-consent` après l’affichage, une fois par ouverture : aucune requête de plus au rendu. `lib/account-legal-update.ts` écrit toutes les preuves, inscription comprise. `lib/legal/changes.ts` résume chaque version. [Règles](LEGAL_TEXTS.md#comptes-existants-1411).
+
 > **Conservation de l’IA d’entreprise · #1361** — `lib/enterprise-ai/retention.ts` efface chaque nuit les conversations au-delà de la durée choisie par l’entreprise, et celles supprimées par leur auteur sous 30 jours. Éteint en Production tant que `ENTERPRISE_AI_RETENTION_CRON_ENABLED` n’est pas `true`. [Règles](enterprise-ai-assistant.md#conservation-et-effacement-1361).
 
 > **Inscription et accord · #1356** — `accountConsentStatement()` (`lib/account-consent.ts`) écrit la phrase acceptée ; `components/auth/legal-consent-field.tsx` l’affiche et `AccountConsentRecord` la garde. `lib/public-i18n/account.ts` contient les textes des pages de compte. Une API de compte répond avec un `reason` ; `accountError(locale, reason)` donne le message : tout nouveau motif s’y ajoute dans les deux langues. [Règles](LEGAL_TEXTS.md#accord-donné-à-linscription-1356).

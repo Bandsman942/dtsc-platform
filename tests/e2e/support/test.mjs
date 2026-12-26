@@ -17,6 +17,7 @@ async function shown(page) {
 }
 
 const prepared = new WeakSet();
+let noticeShown = false;
 
 function preparePage(page) {
   if (prepared.has(page)) return page;
@@ -36,6 +37,8 @@ function preparePage(page) {
 export function prepareContext(context) {
   if (prepared.has(context)) return context;
   prepared.add(context);
+  // The notice about the legal texts (#1411) opens on the first page of an account without an agreement, as every fixture is.
+  if (!noticeShown) void context.addInitScript(() => { try { sessionStorage.setItem("dtsc_legal_update", "seen"); } catch { /* No storage on this page. */ } });
   context.on("page", preparePage);
   context.pages().forEach(preparePage);
   return context;
@@ -55,6 +58,9 @@ export const test = base.extend({
     browser.newContext = async (...args) => prepareContext(await open(...args));
     await run(browser);
   }, { scope: "worker" }],
+  /** `test.use({ legalNotice: true })`: the pages of the test show the notice about the legal texts. */
+  legalNotice: [false, { option: true }],
+  noticeChoice: [async ({ legalNotice }, run) => { noticeShown = legalNotice; await run(); noticeShown = false; }, { auto: true }],
   context: async ({ context }, run) => { await run(prepareContext(context)); },
   page: async ({ page }, run) => { await run(preparePage(page)); },
 });

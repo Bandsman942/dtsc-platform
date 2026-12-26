@@ -124,9 +124,9 @@ const pageDeps = {
   "@/components/auth/auth-form": { AuthForm: () => null },
   "@/lib/auth": { getSession: async () => authoritativeSession },
   "@/lib/auth/account-landing-redirect": landing,
-  "@/lib/domains": { getCurrentHostType: currentHost, getPublicUrl: (path) => path },
+  "@/lib/domains": { getCurrentHostType: currentHost },
   "@/lib/organizations": { isDtscInternalSession: (session) => Boolean(session) },
-  "@/lib/account-consent": { accountConsentStatement: (locale) => ({ locale, text: "", parts: [] }) },
+  "@/lib/account-legal-update": { consentForScreen: () => ({ text: "", parts: [] }) },
   "@/lib/public-i18n/account": { accountCopy: { fr: { signUp: {} }, en: { signUp: {} } } },
   "@/lib/public-locale": { getPreferredPublicLocale: async () => "fr" },
 };

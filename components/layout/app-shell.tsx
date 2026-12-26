@@ -36,6 +36,7 @@ import { getPendingEnterpriseInvitationCount } from "@/lib/enterprise-invitation
 import { getEnterpriseActivityBlocks } from "@/lib/enterprise/enterprise-activity-blocks-loader";
 import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
 import { getEnterpriseShellNavigation } from "@/lib/enterprise/enterprise-navigation";
+import { LegalUpdateNotice } from "@/components/auth/legal-update-notice";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { initials } from "@/lib/format";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
@@ -193,6 +194,7 @@ export async function AppShell({
         {accent ? <style data-company-accent={accent}>{companyAccentCss(accent)}</style> : null}
         <NavigationProgress locale={user.locale} />
         <SessionTimeoutGuard />
+        <LegalUpdateNotice />
         <AppResumeSync pushEnabled={Boolean(user.pushNotificationsEnabled)} initialUnreadCount={unreadNotifications} />
         <PrivateMobileChromeController />
         <ContextualNavigationHistory />

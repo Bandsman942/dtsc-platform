@@ -1,4 +1,4 @@
-# Textes légaux (#1354, #1355, #1356, #1357)
+# Textes légaux (#1354, #1355, #1356, #1357, #1411)
 
 Conditions d’utilisation, politique de confidentialité et politique des cookies, en français et en anglais. Le français s’applique.
 
@@ -10,6 +10,7 @@ Conditions d’utilisation, politique de confidentialité et politique des cooki
 | Lois citées et liens | `lib/legal/references.ts` |
 | Informations d’identification de DTSC | Console, Paramètres, « Identité de DTSC » ([règles](STANDARD_DTSC_PLATFORM_SETTINGS.md#identité-de-dtsc-1365)) |
 | Libellés de la page | `lib/public-i18n/legal-frame.ts` |
+| Ce que change chaque version, pour les comptes existants | `lib/legal/changes.ts` |
 | Mise en page | `components/public/legal-page.tsx` |
 | Version et phrase acceptée à l’inscription | `lib/account-consent.ts` |
 
@@ -18,8 +19,9 @@ Conditions d’utilisation, politique de confidentialité et politique des cooki
 1. Changer le français, puis l’anglais, dans la même PR.
 2. Citer la loi appliquée dans `references`, avec ses articles.
 3. Changer `ACCOUNT_LEGAL_DOCUMENT_VERSION`, puis `RELEASE` dans `scripts/qa-legal-texts-1355.mjs`.
-4. Attendre la relecture du propriétaire avant la fusion.
-5. Pour un contrat en cours, prévenir le client par écrit au moins 30 jours ouvrables avant (Code du numérique, article 34).
+4. Ajouter dans `lib/legal/changes.ts` ce que la version change, en une à trois phrases, dans les deux langues.
+5. Attendre la relecture du propriétaire avant la fusion.
+6. Pour un contrat en cours, prévenir le client par écrit au moins 30 jours ouvrables avant (Code du numérique, article 34).
 
 - Un texte décrit ce que le code fait aujourd’hui. Une évolution prévue va dans l’article qui les annonce, sans promesse.
 - Un nouveau cookie s’ajoute à la politique des cookies : la CI compare la liste au code.
@@ -50,6 +52,21 @@ Depuis la version 1.69.0, la preuve contient la phrase entière. Anciennes phras
 | `I accept the DTSC Terms of Use and Privacy Policy, version of 24 December 2026.` | `9c38295ad73cef8cd6ba7a6cc3cb8fa53ad54761e8c26392bc94fceae575351f` |
 
 Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sentences` dans `scripts/qa-sign-up-consent-1356.mjs`.
+
+## Comptes existants (#1411)
+
+- Un compte sans accord sur la version en vigueur voit une fenêtre à l'ouverture de l'application : ce qui change depuis sa dernière version, la phrase et les deux liens. Un compte créé par un administrateur n'a encore rien accepté : la fenêtre lui demande un premier accord.
+- « J'accepte » ajoute une preuve `ACCOUNT_LEGAL_UPDATE`. « Plus tard » ferme la fenêtre jusqu'à la prochaine ouverture. L'accès n'est jamais bloqué : le rendre obligatoire est une décision du propriétaire, avec le préavis de l'article 34.
+- `GET|POST /api/account/legal-consent` : même contrôle qu'à l'inscription, une preuve par compte et par version.
+- Paramètres, Compte : version acceptée, date, et « Lire et accepter » si une version attend.
+- Tests : `tests/e2e/support/test.mjs` masque la fenêtre. Un scénario qui la teste ajoute `test.use({ legalNotice: true })`.
+
+### Recette propriétaire (#1411)
+
+- [ ] Ouvrir DTSC avec un compte existant : la fenêtre résume ce qui change.
+- [ ] « Plus tard », puis fermer et rouvrir l'application : la fenêtre revient.
+- [ ] Accepter : elle ne revient plus. Paramètres, Compte affiche la version et la date.
+- [ ] Même parcours avec un compte en anglais.
 
 ## Ce que la CI vérifie
 
