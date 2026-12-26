@@ -211,10 +211,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
     return <AppShell user={user}><EnterpriseHumanResourcesWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
   }
   if (definition.code === "TIME_ATTENDANCE") {
-    const relatedModules = (await getEnterpriseNavigationModules(organizationId, user.id, user.locale))
-      .filter((module) => ["TIME_ATTENDANCE", "HUMAN_RESOURCES", "PAYROLL_OPERATIONS"].includes(module.code))
-      .map((module) => ({ code: module.code as "TIME_ATTENDANCE" | "HUMAN_RESOURCES" | "PAYROLL_OPERATIONS", href: module.href, label: module.label }));
-    return <AppShell user={user}><EnterpriseTimeAttendanceWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} relatedModules={relatedModules} /></AppShell>;
+    return <AppShell user={user}><EnterpriseTimeAttendanceWorkspace organizationId={organizationId} organizationName={organization.name} definition={definition} /></AppShell>;
   }
   if (definition.code === "PAYROLL_OPERATIONS") {
     return <AppShell user={user}><EnterprisePayrollOperationsWorkspace organizationId={organizationId} organizationName={organization.name} organizationLogoUrl={organization.logoUrl} locale={user.locale} definition={definition} /></AppShell>;

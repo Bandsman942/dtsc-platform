@@ -183,7 +183,7 @@ const PROFESSIONAL_FIELD_HELP: Record<"fr" | "en", Record<string, string>> = {
     projectId: "Rattachez le temps à un projet uniquement lorsque l’activité appartient réellement à ce projet.",
     taskId: "Rattachez l’activité à une tâche existante lorsque cela améliore la traçabilité.",
     serviceDescription: "Décrivez brièvement l’activité réellement effectuée afin que le validateur puisse la contrôler.",
-    payrollPeriodId: "Choisissez une période de paie ouverte et non déjà utilisée par un traitement actif.",
+    payrollPeriodId: "Choisissez une période de paie ouverte. Elle peut contenir plusieurs paies.",
     payDate: "Date de paiement prévue. Elle ne signifie pas que la paie est effectivement payée.",
   },
   en: {
@@ -216,7 +216,7 @@ const PROFESSIONAL_FIELD_HELP: Record<"fr" | "en", Record<string, string>> = {
     projectId: "Link time to a project only when the activity genuinely belongs to that project.",
     taskId: "Link the activity to an existing task when it improves traceability.",
     serviceDescription: "Briefly describe the actual activity so the approver can review it.",
-    payrollPeriodId: "Choose an open payroll period that is not already used by an active run.",
+    payrollPeriodId: "Choose an open payroll period. It can hold several payrolls.",
     payDate: "Planned payment date. It does not mean payroll has actually been paid.",
   },
 };

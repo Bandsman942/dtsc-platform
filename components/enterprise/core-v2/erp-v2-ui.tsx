@@ -62,7 +62,8 @@ export function Field({ label, help, error, required = false, children }: { labe
   const childName = childProps?.name;
   const effectiveRequired = required || childProps?.required === true;
   const automaticHelp = referenceFieldHelp(typeof childName === "string" ? childName : undefined, documentLocale);
-  const effectiveHelp = help || automaticHelp;
+  // An empty help says that the label is enough: the general one does not take its place.
+  const effectiveHelp = help ?? automaticHelp;
 
   return <label className="grid min-w-0 max-w-full gap-1.5"><span className="flex min-w-0 items-center gap-1 text-meta font-medium text-dtsc-ink"><span className="min-w-0 break-words">{label}{effectiveRequired ? <span aria-hidden="true" className="ml-1 text-red-700 dark:text-red-300">*</span> : null}</span>{effectiveHelp ? <span role="img" title={effectiveHelp} aria-label={`${label} : ${effectiveHelp}`} className="shrink-0 cursor-help"><CircleHelp className="h-3.5 w-3.5" /></span> : null}</span>{children}{effectiveHelp ? <span className="break-words text-sm leading-6 text-dtsc-muted">{effectiveHelp}</span> : null}{error ? <span role="alert" className="break-words text-sm font-semibold leading-6 text-red-700 dark:text-red-300">{error}</span> : null}</label>;
 }
