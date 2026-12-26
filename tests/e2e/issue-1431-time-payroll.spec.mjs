@@ -80,7 +80,6 @@ async function accessible(page, where) {
 
 const own = (extra) => ({ approverUserId: `${prefix}-boss`, ...extra });
 const read = async (context, path) => { const response = await context.request.get(`${api}/${path}`); expect(response.status(), path).toBe(200); return response.json(); };
-const record = (page, name) => page.getByRole("button", { name }).first();
 const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
 
 test("a leave is asked for in one's own space, approved, told, and given up", async ({ browser }, testInfo) => {
@@ -120,7 +119,7 @@ test("a leave is asked for in one's own space, approved, told, and given up", as
 
     // The person has no right on the module: the answer opens in their own space, and they can still give the leave up.
     const told = await db.notification.findFirstOrThrow({ where: { userId: `${prefix}-worker` } });
-    expect(told).toMatchObject({ title: `Congé ${leave.reference} approuvé`, targetUrl: `/enterprise-modules/my-hr?leave=${leave.id}` });
+    expect(told).toMatchObject({ title: `Congé ${leave.reference} : approuvé`, targetUrl: `/enterprise-modules/my-hr?leave=${leave.id}` });
     expect(await db.notification.count({ where: { userId: `${prefix}-worker` } }), "told once").toBe(1);
     await page.goto(base + told.targetUrl);
     await dialog(page).getByRole("button", { name: "Annuler le congé" }).click();
@@ -129,7 +128,7 @@ test("a leave is asked for in one's own space, approved, told, and given up", as
     await expect(dialog(page)).toHaveCount(0);
     expect(await db.enterpriseLeaveRequest.findUniqueOrThrow({ where: { id: leave.id }, select: { status: true, decisionComment: true } })).toEqual({ status: "CANCELLED", decisionComment: "Voyage reporté" });
     expect((await db.enterpriseApproval.findFirstOrThrow({ where: { organizationId: org, targetEntityId: leave.id } })).status, "the approval stays in the history").toBe("APPROVED");
-    expect((await db.notification.findFirstOrThrow({ where: { userId: `${prefix}-boss`, id: { not: asked.id } } })).title).toBe(`Congé ${leave.reference} annulé`);
+    expect((await db.notification.findFirstOrThrow({ where: { userId: `${prefix}-boss`, id: { not: asked.id } } })).title).toBe(`Congé ${leave.reference} : annulé`);
 
     // Refused from Validations: a sentence and never a code, and the record follows the request.
     const second = (await send(worker, "my-hr/leaves", own({ leaveType: "SICK", startDate: month(2), endDate: month(2), partialDay: false, reason: "Raison confidentielle" }), 201)).leaveRequest;
@@ -157,7 +156,7 @@ test("a refused day is corrected in its own record, and what HR notes is put rig
     await field(page, "description").fill("Caisse et inventaire");
     await field(page, "approverUserId").selectOption(`${prefix}-boss`);
     await accessible(page, '[role="dialog"]');
-    await dialog(page).getByRole("button", { name: "Renvoyer" }).click();
+    await dialog(page).getByRole("button", { name: "Renvoyer", exact: true }).click();
     await expect(dialog(page)).toHaveCount(0);
     const again = await db.enterpriseTimesheet.findMany({ where: { organizationId: org }, include: { entries: true } });
     expect(again.length, "one sheet a period").toBe(1);
@@ -179,7 +178,7 @@ test("a refused day is corrected in its own record, and what HR notes is put rig
     const office = await author.newPage();
     await send(author, "attendance", { employeeId: people.other, attendanceDate: yesterday, status: "ABSENT" }, 201);
     await office.goto(`${time}?tab=ATTENDANCE`);
-    await record(office, /Aline Mbuyi/).click();
+    await office.locator("[data-business-list-item]").getByText("Aline Mbuyi").first().click();
     await dialog(office).getByRole("button", { name: "Corriger la présence" }).click();
     await field(office, "status").selectOption("PRESENT");
     await field(office, "observedStart").fill("08:05");
@@ -208,9 +207,12 @@ test("two currencies are paid in the same month, each decision after the identit
     const page = await author.newPage();
     await page.goto(payroll);
     await page.getByRole("button", { name: "Préparer une paie" }).click();
+    await field(page, "currency").selectOption("CDF");
+    await expect(dialog(page)).toContainText("Aline Mbuyi");
+    await expect(dialog(page), "one currency at a time").not.toContainText("Patrick Mukendi");
+    await field(page, "currency").selectOption("USD");
     await expect(dialog(page)).toContainText("Patrick Mukendi");
     await accessible(page, '[role="dialog"]');
-    await page.keyboard.press("Escape");
     const usd = (await prepare("USD", [people.worker])).payrollRun;
     await prepare("USD", [people.worker], 409);
     const cdf = (await prepare("CDF", [people.other])).payrollRun;
