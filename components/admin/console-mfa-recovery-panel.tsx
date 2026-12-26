@@ -47,7 +47,7 @@ const strings = {
   },
 } as const;
 
-export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false }: { locale?: string; canManage?: boolean }) {
+export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false, decidedBy }: { locale?: string; canManage?: boolean; /** The queue: only the requests this person may answer. */ decidedBy?: string }) {
   const t = locale === "en" ? strings.en : strings.fr;
   const [requests, setRequests] = useState<Recovery[]>([]);
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,7 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false }: { 
       const res = await fetch("/api/admin/security/mfa-recovery", { cache: "no-store" });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.error || t.error);
-      setRequests(body.requests || []);
+      setRequests(((body.requests || []) as Recovery[]).filter((item) => !decidedBy || ![item.requestedByUserId, item.target.id].includes(decidedBy)));
       setLoaded(true);
     } catch (err) { toastError(err instanceof Error ? err.message : t.error); }
   }
@@ -130,7 +130,7 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false }: { 
         ))}
         {loaded && requests.length === 0 ? <p className="text-sm text-dtsc-muted">{t.empty}</p> : null}
       </div>
-      {canManage ? (
+      {canManage && (decision || !decidedBy) ? (
         <form onSubmit={e => void submit(e)} className="grid max-w-2xl gap-3 rounded-xl border border-dtsc-border p-3">
           <h4 className="text-sm font-bold text-dtsc-ink">{decision ? decision.action === "APPROVE" ? t.approve : t.reject : t.create}</h4>
           {!decision ? (
@@ -152,7 +152,7 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false }: { 
             {decision ? <Button type="button" variant="outline" disabled={busy} onClick={() => { setDecision(null); setReason(""); }} className="min-h-11">{t.cancel}</Button> : null}
           </div>
         </form>
-      ) : <p className="text-sm text-dtsc-muted">{t.readonly}</p>}
+      ) : canManage ? null : <p className="text-sm text-dtsc-muted">{t.readonly}</p>}
     </section>
   );
 }

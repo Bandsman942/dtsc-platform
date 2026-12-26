@@ -41,6 +41,8 @@ const listSchema = z.object({
   from: isoDateSchema.optional(),
   to: isoDateSchema.optional(),
   focusId: z.string().cuid().optional(),
+  /** Only what this person was named to validate. */
+  mine: z.literal("1").optional(),
 }).strict().refine((value) => !value.from || !value.to || value.from <= value.to, { message: "Période invalide." });
 
 const requestInclude = {
@@ -67,10 +69,10 @@ export async function GET(req: Request) {
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const filters = listSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!filters.success) return NextResponse.json({ error: "INVALID_FILTERS" }, { status: 400 });
-  const { search, status, from, to, focusId, pageSize } = filters.data;
+  const { search, status, from, to, focusId, pageSize, mine } = filters.data;
   const period = from || to ? { ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}), ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}) } : undefined;
   const baseWhere: Prisma.ManualSubscriptionPaymentWhereInput = {
-    ...(assignedOnly ? { validatorUserId: session.userId } : {}),
+    ...(assignedOnly || mine ? { validatorUserId: session.userId } : {}),
     ...(period ? { requestedAt: period } : {}),
     ...(search ? { OR: [
       { user: { name: { contains: search, mode: "insensitive" } } },

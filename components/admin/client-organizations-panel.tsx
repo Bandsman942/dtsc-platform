@@ -20,7 +20,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { ConsoleUserPicker } from "./console-user-picker";
 import { ReferenceCombobox } from "@/components/ui/reference-combobox";
-import { consoleFetch } from "@/lib/client-console-fetch";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { notifyToast, type ToastTone } from "@/lib/client-toast";
 import { translateClientOrganizations, type ClientOrganizationsLocale } from "@/lib/console/client-organizations-i18n";
 
@@ -89,7 +89,7 @@ type OrganizationUpdateBody = {
   field?: string | null;
   adminInvitationNotificationCreated?: boolean;
 };
-type OrganizationUpdateResult = { ok: boolean; message: string };
+type OrganizationUpdateResult = { ok: boolean; message: string; /** Sent to a second person: nothing has changed yet. */ waiting?: boolean };
 
 const ADMIN_ROLES = new Set(["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE", "OWNER"]);
 
@@ -259,6 +259,7 @@ export function ClientOrganizationsPanel({
     }).catch(() => null);
     if (!response) return { ok: false, message: tr("Connexion interrompue. Réessayez.") };
     const body = (await response.json().catch(() => null)) as OrganizationUpdateBody | null;
+    if (awaitsApproval(response)) return { ok: true, waiting: true, message: "" };
     return response.ok
       ? { ok: true, message: t("actionSaved") }
       : { ok: false, message: resolveUpdateError(body, response.status) };
@@ -266,7 +267,7 @@ export function ClientOrganizationsPanel({
 
   async function updateOrganization(organizationId: string, payload: Record<string, string>) {
     const result = await requestOrganizationUpdate(organizationId, payload);
-    feedback(result.message, result.ok ? "success" : "error");
+    if (!result.waiting) feedback(result.message, result.ok ? "success" : "error");
     if (result.ok) {
       router.refresh();
     }

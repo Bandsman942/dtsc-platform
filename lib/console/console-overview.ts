@@ -117,7 +117,8 @@ export async function getConsoleOverviewMetrics(input: {
     prisma.auditLog.findMany({ where: { OR: [{ action: { contains: "DELETE" } }, { action: { contains: "ARCHIVE" } }, { action: { contains: "ROLE" } }, { action: { contains: "PERMISSION" } }, { action: { contains: "DENIED" } }] }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, email: true } } }, take: 6 }),
     prisma.auditLog.findMany({ where: { OR: [{ action: { contains: "ACCESS_DENIED" } }, { action: { contains: "FORBIDDEN" } }, { action: { contains: "UNAUTHORIZED" } }, { action: { contains: "LOGIN" } }, { action: { contains: "SECURITY" } }] }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, email: true } } }, take: 6 }),
     prisma.supportTicket.findMany({ where: { resolvedAt: { not: null } }, select: { createdAt: true, resolvedAt: true }, orderBy: { resolvedAt: "desc" }, take: 1000 }),
-    prisma.commercialMaturityEvidence.count({ where: { ownerValidated: false } }),
+    // The list behind this count shows modules, so it counts modules.
+    prisma.commercialMaturityEvidence.groupBy({ by: ["moduleType", "moduleCode"], where: { ownerValidated: false } }).then((modules) => modules.length),
     countContactMessagesToHandle(),
     prisma.contactMessage.groupBy({ by: ["emailStatus"], where: { ...periodWhere, emailStatus: { in: ["SENT", "FAILED"] } }, _count: { _all: true } }),
   ]);

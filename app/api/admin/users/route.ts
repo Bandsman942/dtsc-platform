@@ -3,6 +3,7 @@ import { Prisma, SubscriptionStatus, UserRole } from "@prisma/client";
 import { requireConsoleCapability } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { hasRecentStepUp } from "@/lib/auth/step-up";
+import { approvalsActive, holdForSecondApproval, missingApprovalReason } from "@/lib/console/approvals/service";
 import { ensureBillingPlans, getNextBillingPeriod } from "@/lib/billing";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { requiresGlobalAdministrator } from "@/lib/console/console-user-protection";
@@ -87,6 +88,14 @@ export async function POST(req: Request) {
     );
   }
 
+  // The administrator role waits for a second person: the account is opened without it, and never holds a password in a request.
+  const waitsForAdmin = body.data.role === UserRole.ADMIN && await approvalsActive();
+  if (waitsForAdmin) {
+    const missing = await missingApprovalReason(req, access.session, "ADMIN_ROLE");
+    if (missing) return missing;
+  }
+  const openingRole = waitsForAdmin ? UserRole.CLIENT : body.data.role;
+
   try {
     const plans = await ensureBillingPlans();
     const freemium = plans.find((plan) => plan.id === "freemium");
@@ -105,7 +114,7 @@ export async function POST(req: Request) {
           name: body.data.name,
           email: body.data.email,
           passwordHash: hashPassword(body.data.password),
-          role: body.data.role,
+          role: openingRole,
           companyName: body.data.companyName || null,
           phone: body.data.phone || null,
           dailyMessageLimit: body.data.dailyMessageLimit,
@@ -137,6 +146,10 @@ export async function POST(req: Request) {
       request: req,
     });
 
+    if (waitsForAdmin) {
+      const held = await holdForSecondApproval(req, access.session, { action: "ADMIN_ROLE", targetId: user.id, targetLabel: body.data.name, subjectUserId: user.id, payload: { role: UserRole.ADMIN }, changes: [{ field: "role", before: openingRole, after: UserRole.ADMIN }] });
+      if (held) return held;
+    }
     return NextResponse.json({ ok: true, user: { id: user.id }, reasonCode: "USER_CREATED" }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

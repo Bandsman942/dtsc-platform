@@ -74,6 +74,8 @@
 
 > **Couleurs DTSC · #1322** — Une couleur utilisée dans une classe doit être déclarée dans `@theme inline` (`app/globals.css`). `scripts/qa-design-tokens-1322.mjs` refuse un nom inconnu, un texte blanc sur `bg-dtsc-blue` et, dans `components/admin`, une pastille, un état vide ou un contrôle hors des composants communs.
 
+> **Administration DTSC · #1434** — [Second accord : qui approuve, comment une demande est rejouée](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#second-accord-1434). `pnpm qa:console-approvals`.
+>
 > **Administration DTSC · #1426** — [Six espaces, recherche commune, un fichier par rubrique](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426) et [adresses](STANDARD_DTSC_CONSOLE_ROUTE_MODEL.md#six-espaces-1426).
 
 > **Administration DTSC · #1424** — [Consulter et gérer un espace de poste, entrée unique des écritures, confirmation d’identité](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#entrée-unique-des-écritures-1424).

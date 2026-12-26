@@ -85,6 +85,21 @@ export async function requireConsoleAdministrator(): Promise<AdminAccessResult> 
   return { session, reasonCode: "ALLOWED_GLOBAL_ADMIN" };
 }
 
+/**
+ * The second approval is given by the holder of an official post, not by a section or a role.
+ * This entrance checks the internal account and the hourly limit; the service then checks the post, the author and the person concerned.
+ */
+export async function requireConsoleApprover(req: Request): Promise<AdminAccessResult> {
+  const session = await getSession();
+  if (!session) return { response: errorResponse("Unauthenticated", 401, "UNAUTHENTICATED"), reasonCode: "UNAUTHENTICATED" };
+  if (!isDtscInternalSession(session) || session.role === UserRole.CLIENT) {
+    return { response: errorResponse("DTSC internal context required", 403, "NOT_DTSC_INTERNAL"), reasonCode: "NOT_DTSC_INTERNAL" };
+  }
+  const limited = await rateLimit(getRateLimitKey(req, `console-approval:${session.userId}`), 60, 60 * 60 * 1000);
+  if (!limited.ok) return { response: errorResponse("Too many requests", 429, "RATE_LIMITED"), reasonCode: "RATE_LIMITED" };
+  return { session, reasonCode: "ALLOWED" };
+}
+
 /** Sensitive actions need an identity check of less than five minutes. Null when it is there. */
 export async function requireRecentIdentity(req: Request, session: AdminSession, operation: string) {
   if (await hasRecentStepUp(session)) return null;

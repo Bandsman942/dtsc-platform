@@ -1,3 +1,15 @@
+## 2026-12-26 — v1.76.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
+
+- **Second accord** : donner le rôle Administrateur ou une permission, changer un salaire ou un poste, suspendre un client ou arrêter son abonnement peut attendre une seconde personne. Rien ne change avant sa réponse.
+- Le CEO approuve les accès, les salaires et les postes. Le COO approuve la suspension d’un client et l’arrêt d’un abonnement. Chacun remplace l’autre quand il est l’auteur ou la personne concernée, ou quand le poste est vacant.
+- L’auteur et la personne concernée n’approuvent jamais, même administrateurs. Une demande expire après 14 jours et devient caduque si le dossier a changé.
+- Suspendre un compte interne ou retirer un droit reste immédiat. Le CEO et le COO en sont avertis.
+- **Désactivé à la livraison.** Un administrateur l’active dans Plateforme, Droits d’accès, quand le CEO et le COO sont deux personnes avec un compte actif. Le désactiver demande aussi un second accord.
+- À traiter : les demandes d’accord, les paies, les prestations, les paiements manuels et les récupérations de compte s’ouvrent et se décident sur place.
+- Correction : les paiements manuels à valider et les récupérations de compte manquaient dans « À traiter ».
+- Correction : « Preuves de maturité en attente » comptait des preuves alors que la liste montre des modules.
+- Migration additive : une table et un réglage. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#second-accord-1434), [recette](QA_REGRESSION_CHECKLIST.md#1434--console--second-accord-et-file-de-décisions).
+
 ## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
 
 - Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.

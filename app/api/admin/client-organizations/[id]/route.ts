@@ -5,9 +5,11 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { applyCanonicalSectorTemplateToOrganization } from "@/lib/enterprise/sector-template-application";
 import { reconcileOrganizationModulesWithSubscription } from "@/lib/enterprise/module-subscription-reconciliation";
 import { persistBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
+import { holdForSecondApproval } from "@/lib/console/approvals/service";
+import { archiveClient, parseOptionalDate, stopsSubscription, tellClientAdministrators, writeClientSubscription } from "@/lib/console/mutations/client-contracts";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { canManageClientOrganizations, isDtscInternalSession } from "@/lib/organizations";
-import { notifyUser, notifyUsers } from "@/lib/notifications";
+import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -17,12 +19,6 @@ import { enterpriseOrganizationUpdateSchema } from "@/lib/validators";
 const sensitiveActions = new Set<string>(["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"]);
 
 type Params = { params: Promise<{ id: string }> };
-
-function parseOptionalDate(value: string | undefined | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -151,7 +147,7 @@ export async function PATCH(req: Request, { params }: Params) {
     const latestSubscription = await prisma.organizationSubscription.findFirst({
       where: { organizationId: id },
       orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      select: { id: true, planId: true },
+      select: { id: true, planId: true, status: true, expiresAt: true, plan: { select: { name: true } } },
     });
     if (data.expectedSubscriptionId !== undefined && data.expectedSubscriptionId !== (latestSubscription?.id || "")) {
       return NextResponse.json({ message: "Abonnement modifié. Actualisez la fiche." }, { status: 409 });
@@ -161,22 +157,21 @@ export async function PATCH(req: Request, { params }: Params) {
       await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
       return NextResponse.json({ error: "Missing plan", message: "Choisissez un plan avant de modifier l'abonnement." }, { status: 400 });
     }
-    const plan = await prisma.billingPlan.findFirst({ where: { id: planId, isActive: true }, select: { id: true } });
+    const plan = await prisma.billingPlan.findFirst({ where: { id: planId, isActive: true }, select: { id: true, name: true } });
     if (!plan) {
       await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
       return NextResponse.json({ error: "Invalid plan", message: "Le plan sélectionné est introuvable ou inactif." }, { status: 400 });
     }
-    const subscriptionData = {
-      planId,
-      status: data.subscriptionStatus || "ACTIVE",
-      startedAt: parseOptionalDate(data.startedAt) || new Date(),
-      expiresAt: parseOptionalDate(data.expiresAt),
-      trialEndsAt: parseOptionalDate(data.trialEndsAt),
-      updatedByDtscUserId: session.userId,
-    };
-    const subscription = latestSubscription
-      ? await prisma.organizationSubscription.update({ where: { id: latestSubscription.id }, data: subscriptionData })
-      : await prisma.organizationSubscription.create({ data: { organizationId: id, createdByDtscUserId: session.userId, ...subscriptionData } });
+    const terms = { planId, status: data.subscriptionStatus, startedAt: data.startedAt, expiresAt: data.expiresAt, trialEndsAt: data.trialEndsAt };
+    const next = { status: data.subscriptionStatus || "ACTIVE", expiresAt: parseOptionalDate(data.expiresAt) };
+    if (latestSubscription && stopsSubscription(latestSubscription, next)) {
+      const held = await holdForSecondApproval(req, session, {
+        action: "SUBSCRIPTION_TERMS", targetId: id, targetLabel: organization.name, payload: { organizationId: id, terms, reason: data.reason || null }, reason: data.reason,
+        changes: [{ field: "subscriptionStatus", before: latestSubscription.status, after: next.status }, ...(plan.id === latestSubscription.planId ? [] : [{ field: "plan" as const, before: latestSubscription.plan.name, after: plan.name }]), ...(next.expiresAt ? [{ field: "endDate" as const, before: latestSubscription.expiresAt?.toISOString() ?? null, after: next.expiresAt.toISOString() }] : [])],
+      });
+      if (held) return held;
+    }
+    const subscription = await writeClientSubscription(id, latestSubscription?.id ?? null, terms, session.userId);
     const moduleReconciliation = await reconcileOrganizationModulesWithSubscription(id);
     await writeAuditLog({
       userId: session.userId,
@@ -187,15 +182,22 @@ export async function PATCH(req: Request, { params }: Params) {
       metadata: { organizationId: id, planId, status: subscription.status, modulesAligned: moduleReconciliation.enabledModuleCodes.length },
     });
   } else if (data.action === "soft_delete") {
-    await prisma.$transaction(async (tx) => {
-      await tx.organization.update({ where: { id }, data: { status: "ARCHIVED", deletedAt: new Date(), notes: data.reason || organization.notes } });
-      await tx.organizationSubscription.updateMany({
-        where: { organizationId: id, status: { in: ["ACTIVE", "PENDING_PAYMENT", "PAST_DUE", "TRIAL", "SUSPENDED"] } },
-        data: { status: "CANCELED", expiresAt: new Date(), updatedByDtscUserId: session.userId },
-      });
+    const held = await holdForSecondApproval(req, session, {
+      action: "CLIENT_ARCHIVE", targetId: id, targetLabel: organization.name, payload: { reason: data.reason || null }, reason: data.reason,
+      changes: [{ field: "clientStatus", before: organization.status, after: "ARCHIVED" }],
     });
+    if (held) return held;
+    await prisma.$transaction((tx) => archiveClient(organization, data.reason || null, session.userId, tx));
     await writeAuditLog({ userId: session.userId, action: "CLIENT_ORGANIZATION_SOFT_DELETED", entity: "Organization", entityId: id, request: req, metadata: { reason: data.reason || null } });
   } else {
+    // Bringing a company back is direct. Taking it away waits for a second person.
+    if (data.action === "set_status" && data.status && data.status !== "ACTIVE" && data.status !== organization.status && (!data.expectedStatus || data.expectedStatus === organization.status)) {
+      const held = await holdForSecondApproval(req, session, {
+        action: "CLIENT_STATUS", targetId: id, targetLabel: organization.name, payload: { status: data.status, reason: data.reason || null }, reason: data.reason,
+        changes: [{ field: "clientStatus", before: organization.status, after: data.status }],
+      });
+      if (held) return held;
+    }
     const sector = data.sectorId
       ? await prisma.businessSector.findFirst({ where: { id: data.sectorId, isActive: true }, select: { id: true, code: true, labelFr: true } })
       : null;
@@ -252,8 +254,7 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     if (data.action === "set_status" && data.status && data.status !== organization.status) {
-      const adminIds = await prisma.organizationAdminGrant.findMany({ where: { organizationId: id, status: "ACTIVE", revokedAt: null }, select: { userId: true } });
-      await notifyUsers({ userIds: adminIds.map((grant) => grant.userId), title: `Statut de ${organization.name} modifié`, body: `${organization.status} → ${data.status}. ${data.reason || "Contactez le support DTSC pour toute précision."}`, type: "ORGANIZATION_STATUS", targetUrl: "/company", organizationId: id }).catch(() => null);
+      await tellClientAdministrators(organization, data.status, data.reason);
     }
     await writeAuditLog({ userId: session.userId, action: data.action === "set_status" ? "CLIENT_ORGANIZATION_STATUS_CHANGED" : "CLIENT_ORGANIZATION_UPDATED", entity: "Organization", entityId: id, reasonCode: capability.reasonCode, riskLevel: data.action === "set_status" ? "HIGH" : "MEDIUM", request: req, before: { status: organization.status, name: organization.name, sectorCode: organization.sectorCode }, after: { status: data.status || organization.status, name: data.name || organization.name, sectorCode: sectorChanged ? sector?.code || null : organization.sectorCode }, metadata: { status: data.status, reason: data.reason || null, subtypeReset: sectorChanged } });
   }
