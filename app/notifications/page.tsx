@@ -12,6 +12,7 @@ import { FilterChip, FilterRail, ViewSwitch } from "@/components/workspace/view-
 import { getSession, requireUser } from "@/lib/auth";
 import { fillExperienceTemplate, getExperienceCopy, getIntlLocale } from "@/lib/experience-i18n";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
+import { keptNotificationWhere, notificationRetentionActive } from "@/lib/notification-retention";
 import { notificationFilterWhere, notificationHref, notificationQuickFilterIds, parseNotificationFilter } from "@/lib/notification-filters";
 import { prisma } from "@/lib/prisma";
 import { getAppSettings } from "@/lib/settings";
@@ -47,15 +48,13 @@ export default async function NotificationsPage({searchParams}: {
   const range=notificationDateRange(params?.from,params?.to,user.timezone);
   const notificationWhere = session ? await getVisibleNotificationWhereForSession(session) : {userId:user.id,organizationId:null};
   const settings = await getAppSettings();
-  const retentionStart = new Date();
-  retentionStart.setDate(retentionStart.getDate() - settings.notificationRetentionDays);
   const searchWhere: Prisma.NotificationWhereInput = query ? { OR: [
     { title: { contains: query, mode: "insensitive" } },
     { body: { contains: query, mode: "insensitive" } },
     { type: { contains: query, mode: "insensitive" } },
   ] } : {};
   const historyWhere: Prisma.NotificationWhereInput = { AND: [
-    notificationWhere, {createdAt:{gte:retentionStart}}, searchWhere,
+    notificationWhere, keptNotificationWhere(settings.notificationRetentionDays), searchWhere,
     range.valid?{createdAt:range.where}:{id:{in:[]}},
   ] };
   const baseWhere: Prisma.NotificationWhereInput = { AND: [historyWhere, {archivedAt:null}] };
@@ -117,7 +116,7 @@ export default async function NotificationsPage({searchParams}: {
             <p className="text-meta tabular-nums text-dtsc-muted">{fillExperienceTemplate(copy.range,{first:number.format((page-1)*pageSize+1),last:number.format(Math.min(page*pageSize,filteredCount)),total:number.format(filteredCount)})}</p>
             {page<pageCount?<Button asChild variant="outline" size="icon"><Link href={href(filter,page+1)} aria-label={copy.next}><ChevronRight aria-hidden="true"/></Link></Button>:<span className="size-11" aria-hidden="true"/>}
           </nav>:null}
-          <p className="mt-4 text-center text-caption text-dtsc-muted">{fillExperienceTemplate(copy.retentionNote,{days:number.format(settings.notificationRetentionDays)})}</p>
+          <p className="mt-4 text-center text-caption text-dtsc-muted">{fillExperienceTemplate(notificationRetentionActive()?copy.retentionNote:copy.retentionHidden,{days:number.format(settings.notificationRetentionDays)})}</p>
         </ModuleSection>
       </ModuleContent>
     </ModuleWorkspace>

@@ -6,6 +6,7 @@ import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib
 import { listUserIdentityLinksForWorkspace } from "@/lib/enterprise/identity-links/service";
 import { fillExperienceTemplate } from "@/lib/experience-i18n";
 import { buildVisibleNotificationWhereForSession } from "@/lib/notification-access";
+import { keptNotifications } from "@/lib/notification-retention";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
@@ -243,6 +244,7 @@ export async function getPersonalWorkspaceSummary({
     },
     orderBy: { organization: { name: "asc" } },
   });
+  const keptNotificationsPromise = keptNotifications();
   const independentWorkspaceReads = Promise.all([
     listUserIdentityLinksForWorkspace(user.id),
     prisma.supportTicket.count({
@@ -270,6 +272,7 @@ export async function getPersonalWorkspaceSummary({
     .filter((membership) => membership.status === "INVITED" && membership.organization.organizationType === "CLIENT")
     .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   const notificationWhere = buildVisibleNotificationWhereForSession(session, membershipRows);
+  notificationWhere.AND = [await keptNotificationsPromise];
 
   const [
     unreadNotificationCount,

@@ -1143,6 +1143,21 @@
     "exportApprovalRequired": "Une approbation est requise pour cet export sensible."
   },
   "console": {
+    "notificationRetention": {
+      "label": "Durée de conservation des notifications (jours)",
+      "rule": "Une notification plus ancienne est effacée la nuit suivante. Un favori reste tant que l’étoile est gardée.",
+      "off": "L’effacement n’est pas encore activé. Les notifications plus anciennes sont seulement masquées.",
+      "expired": "Notifications au-delà de la durée enregistrée",
+      "last": "Dernier effacement",
+      "never": "Aucun pour le moment",
+      "confirmTitle": "Garder les notifications {days} jours ?",
+      "confirmTonight": "Notifications effacées la nuit prochaine, pour tous les comptes : {count}.",
+      "confirmLater": "Notifications au-delà de cette durée, pour tous les comptes : {count}. Elles seront effacées dès l’activation.",
+      "confirmWarning": "Cet effacement est définitif. Les tâches, factures et validations liées restent.",
+      "confirmNoLoss": "Aucune notification n’est perdue aujourd’hui.",
+      "confirm": "Raccourcir la durée",
+      "countFailed": "Le nombre de notifications concernées n’a pas pu être lu. Rien n’a été enregistré. Réessayez."
+    },
     "reliability": {
       "paymentPeriod": "Période des paiements",
       "auditPeriod": "Période des journaux",
