@@ -85,9 +85,39 @@ Les chunks RAG utilisent `vector(1536)` dans la baseline actuelle. Les migration
 
 `GET|PATCH /api/enterprise/ai/settings`
 
-- `GET`: paramètres IA et permissions de gestion.
+- `GET`: paramètres IA et permissions de gestion. `retentionDays` en option : nombre de conversations que cette durée effacerait, pour les gestionnaires seulement.
 - `PATCH`: activation, uploads, outils lecture, brouillons d'action et rétention.
 - Sécurité `PATCH`: origine, session, rate limit, validation Zod, audit.
+
+## Conservation et effacement (#1361)
+
+Règle : une conversation est effacée quand elle n'a reçu aucun message depuis `EnterpriseAiSetting.retentionDays` (30 à 3650 jours, 365 par défaut). Épinglée ou archivée, elle suit la même règle. Une conversation encore utilisée est gardée entière. Une conversation ou un message supprimé par son auteur est effacé sous 30 jours.
+
+`applyEnterpriseAiRetention()` (`lib/enterprise-ai/retention.ts`) est appelé chaque nuit à 01:23 UTC par `/api/internal/workflows/process?aiRetention=1`, par lots de 200 dans une transaction.
+
+| Donnée | Effacement |
+| --- | --- |
+| Messages, documents du Studio, recherches | Avec la conversation (clé étrangère) |
+| Préférences et consignes, avis | Ligne effacée |
+| Appels et résultats d'outils en lecture ou en préparation, confirmations, étapes de l'agent | Contenu vidé, ligne gardée pour les coûts |
+| Reçu d'une opération faite dans l'ERP (`MUTATE`) | Gardé |
+| Copie partagée dans un groupe | Gardée, suit les règles du groupe |
+
+Preuve : `ENTERPRISE_AI_RETENTION_APPLIED` dans `AuditLog`, une ligne par entreprise et par lot, avec les nombres. Jamais de titre ni de texte.
+
+Un nouveau modèle relié à une conversation sans clé étrangère doit être traité ici : `scripts/qa-enterprise-ai-retention-1361.mjs` échoue sinon.
+
+### Activation en Production
+
+Le traitement répond `503` tant que `ENTERPRISE_AI_RETENTION_CRON_ENABLED` n'est pas `true`. L'écran l'indique et n'annonce alors aucune date. Un effacement ne se rattrape pas : activer seulement après l'accord du propriétaire. Pour arrêter, remettre `false` et redéployer.
+
+### Recette propriétaire (#1361)
+
+- [ ] Assistant IA, Paramètres, « Historique et confidentialité » : la règle, le nombre de conversations et le dernier effacement sont clairs.
+- [ ] Raccourcir la durée : le nombre est annoncé avant l'enregistrement. Annuler ne change rien.
+- [ ] « Infos » d'une conversation : date d'effacement prévue, après activation.
+- [ ] Relire « Combien de temps nous les gardons » dans la politique de confidentialité, en français et en anglais.
+- [ ] Le lendemain de l'activation : « Dernier effacement » change si des conversations étaient concernées.
 
 ## Tool Gateway AI06
 

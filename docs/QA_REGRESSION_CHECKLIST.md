@@ -1,3 +1,8 @@
+## Conservation de l’IA d’entreprise · #1361
+
+- [ ] [Recette](enterprise-ai-assistant.md#recette-propriétaire-1361) : durée raccourcie, date d’effacement, politique de confidentialité, premier passage après activation.
+- [ ] Un membre sans gestion des paramètres voit la règle, pas le nombre de conversations de l’entreprise.
+
 ## Inscription et accord · #1356
 
 - [ ] [Recette](LEGAL_TEXTS.md#recette) : inscription en français puis en anglais, case non cochée, code reçu par e-mail.

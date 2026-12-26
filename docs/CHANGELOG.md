@@ -1,3 +1,15 @@
+## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
+
+- La durée de conservation choisie par une entreprise est appliquée chaque nuit : une conversation est effacée quand elle n’a reçu aucun message depuis cette durée. Avant, le réglage n’avait aucun effet.
+- Correction : une conversation ou un message supprimé était seulement masqué. Il est maintenant effacé définitivement sous 30 jours.
+- Les copies partent aussi : consignes, avis, résultats d’outils, documents du Studio. Les opérations faites dans l’ERP et leur reçu restent.
+- Paramètres : la règle en clair, les conversations concernées et le dernier effacement. Raccourcir la durée annonce d’abord le nombre de conversations effacées.
+- « Infos » d’une conversation donne la date d’effacement prévue et un statut lisible.
+- Chaque passage laisse une trace d’audit par entreprise, sans titre ni texte. Un changement de durée garde l’ancienne et la nouvelle valeur.
+- Politique de confidentialité : durées de l’assistant d’entreprise, en français et en anglais. Nouvelle version : 26 décembre 2026.
+- Retiré : une seconde durée, enregistrée avec les réglages de l’entreprise sans écran ni usage.
+- Éteint en Production jusqu’à l’accord du propriétaire (`ENTERPRISE_AI_RETENTION_CRON_ENABLED`). Aucune migration. Suite : notifications (#1414). [Règles et recette](enterprise-ai-assistant.md#conservation-et-effacement-1361).
+
 ## 2026-12-26 — v1.69.0 candidate — Inscription : la phrase acceptée est celle qui est enregistrée (#1356)
 
 - La case affiche la phrase exacte que DTSC enregistre, avec un lien vers les Conditions et un vers la Politique de confidentialité, dans la langue de la page. Avant, la preuve portait une autre phrase, dans la langue du navigateur.
