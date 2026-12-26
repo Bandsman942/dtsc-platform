@@ -96,8 +96,9 @@ function system(seed = {}) {
   const notices = { tellFinanceApprover: tell("decide"), tellFinanceAuthor: tell("refused"), tellDecision: tell("told") };
   const modules = {
     "@/lib/enterprise/common/errors": { EnterpriseDomainError: DomainError, EnterpriseDomainConflictError: ConflictError }, "@/lib/prisma": { prisma: store.tx }, [`${LIB}helpers`]: helpers, [`${LIB}employment-life`]: life, [`${LIB}work-clock`]: clockRules,
-    "@/lib/enterprise/accounting/finance-notices": notices, "@/lib/enterprise/business-context": { enterpriseBusinessToday: async () => TODAY }, "@prisma/client": { Prisma: { TransactionIsolationLevel: {} } }, zod, "node:crypto": { randomUUID },
+    "@/lib/enterprise/accounting/finance-notices": notices, "@prisma/client": { Prisma: { TransactionIsolationLevel: {} } }, zod, "node:crypto": { randomUUID },
   };
+  modules["@/lib/enterprise/business-context"] = { ...load("lib/enterprise/business-context.ts", modules), enterpriseBusinessToday: async () => TODAY };
   modules[`${LIB}decision-notices`] = load(`${HR}decision-notices.ts`, modules);
   return { ...store, events, told, leave: load(`${HR}leave.ts`, modules), sheets: load(`${HR}timesheets.ts`, modules), time: load(`${HR}time-attendance.ts`, modules), payroll: load(`${HR}payroll.ts`, modules) };
 }

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { CLOCK_LONGEST_SESSION_MS } from "@/lib/enterprise/hr-payroll/work-clock";
 import { assertActiveCustomerEmployee, publishHrEvent } from "@/lib/enterprise/hr-payroll/helpers";
@@ -105,7 +106,8 @@ async function observedDay(tx: Prisma.TransactionClient, organizationId: string,
   let observedStartAt = input.observedStartAt || null;
   let observedEndAt = input.observedEndAt || null;
   if (hasLocalObservedTime && site?.timezone) {
-    const dateKey = attendanceDate.toISOString().slice(0, 10);
+    // The day is a calendar date, kept at midnight UTC.
+    const dateKey = formatEnterpriseBusinessDate(attendanceDate, "UTC");
     try {
       observedStartAt = zonedMinuteToUtc(dateKey, Number(input.observedStartMinute), site.timezone);
       observedEndAt = zonedMinuteToUtc(dateKey, Number(input.observedEndMinute), site.timezone);
