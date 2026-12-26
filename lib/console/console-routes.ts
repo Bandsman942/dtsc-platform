@@ -216,6 +216,11 @@ export function getConsoleSectionHref(section: ConsoleSectionId, params?: URLSea
   return `${getConsoleSectionPath(section)}${query ? `?${query}` : ""}`;
 }
 
+/** The page of one client company. Links from a ticket, a payment, a contract and the search all lead here. */
+export function clientCompanyHref(organizationId: string, params: Record<string, string | undefined> = {}) {
+  return getConsoleSectionHref("organizations", { ...params, organization: organizationId });
+}
+
 export function getConsoleLegacyAliases(section: ConsoleSectionId) {
   return Object.entries(CONSOLE_SECTION_ALIASES)
     .filter(([alias, target]) => target === section && alias && alias !== section)

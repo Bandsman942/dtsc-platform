@@ -1395,10 +1395,11 @@
       "sector": "Secteur",
       "modules": "Modules",
       "modulesEnabled": "Avec modules actifs",
+      "company": "Entreprise",
       "searchUsers": "Nom, e-mail ou entreprise",
       "searchOrganizations": "Nom, e-mail ou secteur",
       "searchSubscriptions": "Nom de l’entreprise",
-      "searchPayments": "Référence ou e-mail",
+      "searchPayments": "Référence, entreprise ou e-mail",
       "searchContent": "Titre ou extrait",
       "searchFlags": "Code ou description",
       "searchLog": "Action, objet ou code"

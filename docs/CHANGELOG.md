@@ -1,3 +1,16 @@
+## 2026-12-26 — v1.78.0 candidate — Console : une page par entreprise cliente (#1438)
+
+- **Une page par entreprise**, avec son adresse : abonnement et périodes passées, paiements et factures, tickets, accès, note interne et activité de DTSC. On l’ouvre depuis la liste, un ticket, un paiement, un abonnement ou la recherche.
+- Chaque bloc suit le droit de sa rubrique. Sans ce droit, le serveur ne lit pas les données. L’activité ne montre que les actes de DTSC, jamais ceux de l’entreprise dans son espace.
+- Paiements : l’entreprise et son offre sont affichées, cherchées et exportées. Les totaux sont donnés par devise et par état ; leur somme est celle de l’export. Avant, l’offre d’une entreprise restait vide.
+- Paiements, tickets et comptes se filtrent sur une entreprise. Le filtre est nommé et se retire.
+- Correction : le nombre de membres était faux au-delà de 20 et un administrateur pouvait être déclaré absent.
+- Correction : le filtre par offre retenait les entreprises qui avaient quitté cette offre.
+- Correction : supprimer une entreprise remplaçait sa note interne par le motif. Le motif va au journal, la note reste.
+- Correction : une fiche modifiée par quelqu’un d’autre entre-temps n’est plus écrasée.
+- Un abonnement se modifie par un seul formulaire, toujours avec un motif.
+- Création d’une entreprise au nouveau design : le nom suffit, le reste est repliable.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#page-dune-entreprise-1438), [recette](QA_REGRESSION_CHECKLIST.md#1438--console--page-dune-entreprise-et-paiements-par-devise).
 ## 2026-12-26 — v1.77.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
 
 - Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.

@@ -39,6 +39,7 @@ const SAME_IN_BOTH = {
   "admin-data-tables.tsx": ["Nom", "Email", "Rôle", "Statut", "Limites / jour", "Conversations", "Créé le"],
   "admin-settings-panel.tsx": ["{user}"],
   "billing-plan-manager.tsx": ["Audience :"],
+  "client-organization-actions.tsx": ["error", "success"],
   "client-organizations-panel.tsx": ["error", "warning", "success"],
   "console-ai-configuration-panel.tsx": [": getAiModelCatalog() ·", "Tokens", ": SERVER_LIMITS / resolveAiAgentBudget() ·", ": BillingPlan ·"],
   "console-ai-overview.tsx": [": AiModelCall.providerCode ·", ": AiAgentRun.status ·", "AiToolExecution ·"],
@@ -77,7 +78,7 @@ for (const name of ["versionCopy", "seoLabels"]) {
   const block = publications.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\} as const`))[1];
   for (const [, text] of block.matchAll(/: "([^"]+)"/g)) used.add(text);
 }
-const lifecycle = read("components/admin/admin-billing-subscriptions.tsx").match(/const LIFECYCLE_LABELS[^{]*\{([\s\S]*?)\};/)[1];
+const lifecycle = read("components/admin/client-subscription-actions.tsx").match(/const LIFECYCLE_LABELS[^{]*\{([\s\S]*?)\};/)[1];
 for (const [, text] of lifecycle.matchAll(/: "([^"]+)"/g)) used.add(text);
 const identityPanel = read("components/admin/dtsc-identity-panel.tsx");
 for (const [, text] of [...identityPanel.match(/const ERRORS[^{]*\{([\s\S]*?)\};/)[1].matchAll(/: "([^"]+)"/g), ...identityPanel.matchAll(/\?\? "([^"]+)"\)/g)]) used.add(text);
@@ -103,7 +104,7 @@ const page = readConsolePages();
 assert.doesNotMatch(page, /label: value\b/);
 assert.match(page, /enumOptions = [^;]*label: formatEnumLabelForLocale\(value, locale\)/);
 assert.equal(page.match(/options: enumOptions\(/g)?.length, 5);
-assert.doesNotMatch(read("components/admin/client-organizations-panel.tsx"), /\{(transition\?|organization)\.(organization\.)?status\}/);
+for (const file of ["client-organizations-panel", "client-organization-actions", "client-organization-record"]) assert.doesNotMatch(read(`components/admin/${file}.tsx`), /\{(transition\?|organization)\.(organization\.)?status\}/);
 assert.doesNotMatch(read("components/admin/operations-admin-panel.tsx"), /· \$\{record\.id\}/);
 const { translateConsoleAdmin } = load("lib/i18n.ts");
 assert.equal(translateConsoleAdmin("en", "{0} jours", [30]), "30 days");

@@ -1,4 +1,5 @@
 import { consolePaymentWhere } from "@/lib/console/console-filters";
+import { consolePaymentItem, paymentInclude } from "@/lib/console/console-payments";
 import { PaymentStatus } from "@prisma/client";
 import { requireConsoleCapability } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
@@ -20,13 +21,16 @@ export async function GET(req: Request) {
   const payments = await prisma.payment.findMany({
     where: { ...consolePaymentWhere({ ...filters, paymentStatus: status }), ...(period ? { createdAt: { gte: period.start, lte: period.end } } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    include: { user: { select: { name: true, email: true } }, subscription: { include: { plan: { select: { name: true } } } } },
+    include: paymentInclude,
     take: CONSOLE_EXPORT_MAX_ROWS + 1,
   });
   await writeAuditLog({ userId: access.session.userId, action: "CONSOLE_PAYMENTS_EXPORTED", entity: "Payment", reasonCode: access.reasonCode, riskLevel: "HIGH", request: req, metadata: { start: period?.start.toISOString() || filters.from, end: period?.end.toISOString() || filters.until, status: status || null, rows: payments.length, truncated: payments.length > CONSOLE_EXPORT_MAX_ROWS } });
   return createCsvResponse({
     filename: `dtsc-payments-${new Date().toISOString().slice(0, 10)}.csv`,
-    headers: ["Date", "Reference", "Client", "Email", "Plan", "Montant", "Devise", "Statut", "Provider"],
-    rows: payments.map((payment) => [payment.createdAt, payment.reference, payment.user.name, payment.user.email, payment.subscription?.plan.name || "", Number(payment.amount).toFixed(2), payment.currency, payment.status, payment.provider]),
+    headers: ["Date", "Reference", "Client", "Email", "Plan", "Montant", "Devise", "Statut", "Provider", "Entreprise"],
+    rows: payments.map((payment) => {
+      const item = consolePaymentItem(payment);
+      return [payment.createdAt, item.reference, item.payerName, item.payerEmail, item.planName || "", item.amount, item.currency, item.status, item.provider, item.organization?.name || ""];
+    }),
   });
 }
