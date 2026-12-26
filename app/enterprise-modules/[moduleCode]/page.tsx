@@ -24,7 +24,6 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { MANUFACTURING_MODULE_CODES, type ManufacturingModuleCode } from "@/lib/enterprise/manufacturing/constants";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
-import { getEnterpriseNavigationModules } from "@/lib/enterprise/enterprise-navigation";
 import {
   getEnterpriseAdminLegacyRedirect,
   getEnterpriseModuleDescription,
