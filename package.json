@@ -296,6 +296,7 @@
     "qa:tax-jurisdiction-engine": "node scripts/qa-tax-jurisdiction-engine.mjs",
     "qa:conversational-foundations-1243": "node --experimental-strip-types scripts/qa-conversational-foundations-1243.mjs",
     "qa:support-1310": "node --experimental-strip-types scripts/qa-support-1310.mjs",
+    "qa:session-workspace-1401": "node scripts/qa-session-workspace-1401.mjs",
     "qa:company-1312": "node --experimental-strip-types scripts/qa-company-1312.mjs",
     "qa:security-lot-a": "node scripts/qa-security-lot-a.mjs",
     "qa:migration-drift": "node scripts/qa-prisma-migration-drift.mjs",

@@ -73,5 +73,7 @@ export async function POST(req: Request) {
     idleTimeoutMinutes: renewed.idleTimeoutMinutes,
     absoluteExpiresAt: renewed.absoluteExp ? new Date(renewed.absoluteExp * 1000).toISOString() : null,
     warningSeconds: sessionWarningSeconds(renewed.idleTimeoutMinutes),
+    // A tab compares it with the workspace it shows (#1401).
+    workspace: { id: renewed.activeOrganizationId || null, name: renewed.activeOrganizationName || null },
   });
 }

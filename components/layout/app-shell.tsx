@@ -193,7 +193,7 @@ export async function AppShell({
       <div data-enterprise-ai-page={enterpriseAiImmersive ? "true" : undefined} lang={user.locale === "en" ? "en" : "fr"} className="min-h-screen bg-dtsc-page text-dtsc-ink dtsc-mobile-mesh">
         {accent ? <style data-company-accent={accent}>{companyAccentCss(accent)}</style> : null}
         <NavigationProgress locale={user.locale} />
-        <SessionTimeoutGuard />
+        <SessionTimeoutGuard workspace={{ id: activeOrganizationId, name: session?.activeOrganizationName || null }} />
         <LegalUpdateNotice />
         <AppResumeSync pushEnabled={Boolean(user.pushNotificationsEnabled)} initialUnreadCount={unreadNotifications} />
         <PrivateMobileChromeController />

@@ -88,7 +88,7 @@ export async function POST(req: Request) {
       activeOrganizationName: context.activeOrganizationName,
       activeOrganizationRole: context.activeOrganizationRole,
     },
-    { previousSession: session }
+    { previousSession: session, workspaceChosen: true }
   );
   if (!renewedSession) {
     await writeApiLog({ request: req, statusCode: 401, userId: session.userId, startedAt });

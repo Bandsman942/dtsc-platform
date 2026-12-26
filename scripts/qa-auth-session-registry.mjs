@@ -17,17 +17,18 @@ const preference = read("prisma/session-policy.prisma");
 const user = read("prisma/schema.prisma");
 
 for(const marker of ["sessionId?: string", "absoluteExp", "exp"]) assert.ok(cookie.includes(marker), "Signed cookie missing " + marker);
-for(const marker of ["isAuthSessionActive", "registerAuthSession", "touchRegisteredSession", "newSessionId"]) assert.ok(auth.includes(marker), "Auth gateway missing " + marker);
+for(const marker of ["resolveAuthSession", "registerAuthSession", "touchRegisteredSession", "newSessionId"]) assert.ok(auth.includes(marker), "Auth gateway missing " + marker);
 assert.ok(auth.indexOf("registerAuthSession(created.session)") < auth.indexOf("cookieStore.set(SESSION_COOKIE"), "Register BEFORE issuing session cookie");
 assert.ok(auth.includes("const signed = await verifySessionToken"), "Auth gateway validates signatures first");
-assert.ok(
-  auth.includes("if (!(await isAuthSessionActive(signed))) return null;") ||
-  auth.includes("return await isAuthSessionActive(signed) ? signed : null;"),
+assert.match(
+  auth,
+  /const session = await resolveAuthSession\(signed\);\s*if \(!session\) return null;/,
   "Auth gateway must reject revoked sessions before any MFA or business authorization",
 );
 assert.ok(auth.includes("if (sessionOverride && session?.userId !== sessionOverride.userId) return null;"), "A caller-supplied session snapshot must never bypass current revocation checks");
 assert.ok(!auth.includes("sessionOverride ?? await getSession()"), "Auth gateway must revalidate the current signed cookie even when a session override is supplied");
 assert.ok(middleware.includes("sessionId: session.sessionId"), "Edge renewal MUST preserve session ID");
+assert.ok(middleware.includes("contextRevision: session.contextRevision"), "Edge renewal MUST preserve the rank of its workspace (#1401)");
 assert.ok(ledger.includes("id: session.sessionId"), "Ledger queries by signed session ID");
 assert.ok(ledger.includes("revokedAt: null"), "Ledger checks non-revoked status");
 assert.ok(ledger.includes("absoluteExpiresAt: { gt: new Date() }"), "Ledger checks expiration");

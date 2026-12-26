@@ -789,6 +789,8 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Company accent, contrast, isolation and audit acceptance
         run: pnpm exec playwright test tests/e2e/issue-1351-company-accent.spec.mjs --browser=chromium --workers=1
+      - name: Last chosen company, late answers and other tabs acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1401-workspace-switch.spec.mjs --browser=chromium --workers=1
       - name: Site messages, unsent email, answer and rights acceptance
         run: pnpm exec playwright test tests/e2e/issue-1393-site-messages.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before isolated Chatbot context acceptance
