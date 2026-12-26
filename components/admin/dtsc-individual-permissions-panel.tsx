@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { consoleFetch } from "@/lib/client-console-fetch";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 
  type PermissionCatalogItem = {
   code: string;
@@ -136,7 +136,7 @@ export function DtscIndividualPermissionsPanel() {
       }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response?.ok ? tr("Permission individuelle enregistrée.") : body?.message || tr("Enregistrement impossible."));
+    if (!awaitsApproval(response)) setMessage(response?.ok ? tr("Permission individuelle enregistrée.") : body?.message || tr("Enregistrement impossible."));
     if (response?.ok) {
       formElement.reset();
       await load();
@@ -158,7 +158,7 @@ export function DtscIndividualPermissionsPanel() {
       body: JSON.stringify({ grantId, reason }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response?.ok ? tr("Permission révoquée.") : body?.message || tr("Révocation impossible."));
+    if (!awaitsApproval(response)) setMessage(response?.ok ? tr("Permission révoquée.") : body?.message || tr("Révocation impossible."));
     if (response?.ok) await load();
     setSaving(false);
   }

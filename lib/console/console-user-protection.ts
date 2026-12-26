@@ -51,8 +51,8 @@ export async function getProtectedUserMutation(input: ProtectedUserMutation, db:
  * Checks and writes in one transaction. The active administrators stay locked until the end: of two removals
  * sent at the same time, the second waits, then counts again without the first.
  */
-export async function applyProtectedUserMutation(input: ProtectedUserMutation) {
-  return prisma.$transaction(async (tx) => {
+export async function applyProtectedUserMutation(input: ProtectedUserMutation, db?: Prisma.TransactionClient) {
+  const change = async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT "id" FROM "User" WHERE "role" = 'ADMIN' AND "status" = 'ACTIVE' ORDER BY "id" FOR UPDATE`;
     const protection = await getProtectedUserMutation(input, tx);
     if (!protection.allowed) return protection;
@@ -62,5 +62,6 @@ export async function applyProtectedUserMutation(input: ProtectedUserMutation) {
       select: { id: true, role: true, status: true },
     });
     return { ...protection, user };
-  });
+  };
+  return db ? change(db) : prisma.$transaction(change);
 }

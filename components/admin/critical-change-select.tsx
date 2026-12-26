@@ -7,6 +7,7 @@ import { ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Input } from "@/components/ui/input";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 
 type Option = { value: string; label: string };
@@ -39,11 +40,13 @@ export function CriticalChangeSelect({ currentValue, endpoint, field, options }:
       });
       const elevateBody = await elevated.json().catch(() => null);
       if (!elevated.ok) throw new Error(elevateBody?.error || tr("Impossible de vérifier votre identité."));
-      const response = await fetch(endpoint, {
+      const response = await consoleFetch(endpoint, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [field]: pending }),
       });
       const body = await response.json().catch(() => null);
+      // The account keeps its value until the second person answers.
+      if (awaitsApproval(response)) { setPending(null); setPassword(""); setCode(""); router.refresh(); return; }
       if (!response.ok) {
         switch (body?.reasonCode) {
           case "ADMIN_ROLE_RESERVED": throw new Error(tr("Seul un administrateur peut donner, modifier ou suspendre un accès administrateur."));
@@ -51,7 +54,7 @@ export function CriticalChangeSelect({ currentValue, endpoint, field, options }:
           case "SELF_SUSPENSION_PROTECTED": throw new Error(tr("Vous ne pouvez pas suspendre votre propre compte."));
           case "LAST_ADMIN_PROTECTED": throw new Error(tr("Ce compte est le dernier administrateur actif. Nommez-en un autre avant ce changement."));
           case "STEP_UP_REQUIRED": throw new Error(tr("La vérification de votre identité a expiré. Confirmez à nouveau votre mot de passe."));
-          default: throw new Error(tr("La modification a été refusée."));
+          default: throw new Error(body?.message || tr("La modification a été refusée."));
         }
       }
       setValue(pending);

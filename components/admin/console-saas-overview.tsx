@@ -20,9 +20,9 @@ type ConsoleSaasOverviewProps = {
   locale: "fr" | "en";
   timezone: string;
   security: boolean;
-  pendingPayroll: number;
-  pendingWork: number;
-  position: "ceo" | "coo" | null;
+  /** The decisions of this person, each opened on this same page. */
+  waiting: QueueLine[];
+  hasApprovals: boolean;
   metrics: ConsoleMetric[];
   actionQueue: ConsoleActionItem[];
   healthSignals: ConsoleHealthSignal[];
@@ -42,20 +42,19 @@ const icons = {
   platform: Gauge,
 } as const;
 
-export function ConsoleSaasOverview({ locale, timezone, position, pendingPayroll, pendingWork, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
+export function ConsoleSaasOverview({ locale, timezone, waiting, hasApprovals, security, metrics, actionQueue, healthSignals, incidents, sensitiveAudits, securityEvents }: ConsoleSaasOverviewProps) {
   const tr = consoleCopy(locale);
   const en = locale === "en";
   const formatDateTime = (value: string) => formatUserDateTime(value, { locale, timezone });
-  // A decision of the position comes first; a count at zero takes no line.
+  // What this person decides comes first; a count at zero takes no line.
   const queue: QueueLine[] = [
-    ...(position && pendingPayroll ? [{ id: "payroll", href: `/admin/${position}?panel=payroll-approvals`, count: pendingPayroll, title: en ? "Payroll to review" : "Paies à examiner", detail: en ? "They wait for your approval." : "Elles attendent votre validation.", critical: false }] : []),
-    ...(position && pendingWork ? [{ id: "work", href: `/admin/${position}?panel=work-approvals`, count: pendingWork, title: en ? "Work to review" : "Prestations à examiner", detail: en ? "They wait for your approval." : "Elles attendent votre validation.", critical: false }] : []),
+    ...waiting,
     ...actionQueue.map((action) => ({ id: action.id, href: action.href, count: action.count, title: action.title, detail: action.detail, critical: action.priority === "CRITICAL" })),
   ];
   const summary = "flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-dtsc-ink";
   return (
     <section data-console-decisions className="min-w-0 max-w-full divide-y divide-dtsc-border">
-      <ActionQueue actions={queue} en={en} />
+      {queue.length || !hasApprovals ? <ActionQueue actions={queue} en={en} /> : null}
       <details className="group">
         <summary className={summary}><ChevronRight className="shrink-0 group-open:rotate-90" size={16} aria-hidden />{en ? "Performance and sources" : "Indicateurs et sources"}</summary>
       <div className="max-w-full overflow-x-auto overscroll-x-contain pb-2" aria-label={tr("Indicateurs principaux de la Console")}>
@@ -102,7 +101,7 @@ export function ConsoleSaasOverview({ locale, timezone, position, pendingPayroll
   );
 }
 
-type QueueLine = { id: string; href: string; count: number; title: string; detail: string; critical: boolean };
+export type QueueLine = { id: string; href: string; count: number; title: string; detail: string; critical: boolean };
 
 function ActionQueue({ actions, en }: { actions: QueueLine[]; en: boolean }) {
   return <ul className="divide-y divide-dtsc-border">

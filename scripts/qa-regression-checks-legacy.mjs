@@ -240,6 +240,7 @@ const clientOrganizationCreateRoute = read("app/api/admin/client-organizations/r
 const clientOrganizationUpdateRoute = read("app/api/admin/client-organizations/[id]/route.ts");
 const organizationSubscriptionCreateRoute = read("app/api/admin/organization-subscriptions/route.ts");
 const organizationSubscriptionUpdateRoute = read("app/api/admin/organization-subscriptions/[id]/route.ts");
+const clientContracts = read("lib/console/mutations/client-contracts.ts");
 const billingPlanUpdateRoute = read("app/api/admin/billing-plans/[id]/route.ts");
 const billingCheckoutRoute = read("app/api/billing/checkout/route.ts");
 const enterpriseModuleToggleRoute = read("app/api/enterprise/[organizationId]/modules/[moduleId]/route.ts");
@@ -1051,10 +1052,10 @@ check(
       "isSameOriginRequest",
       "await rateLimit",
       "organizationSubscriptionUpdateSchema.safeParse",
-      "ORGANIZATION_SUBSCRIPTION_RENEWED",
-      '"CANCELED"',
-      '"EXPIRED"',
+      "changeClientSubscription(",
     ])
+    // The steps of a contract are shared with the second approval (#1434).
+    && containsAll(clientContracts, ["ORGANIZATION_SUBSCRIPTION_RENEWED", '"CANCELED"', '"EXPIRED"'])
 );
 
 check(

@@ -7,7 +7,7 @@ import { DtscIndividualPermissionsPanel } from "@/components/admin/dtsc-individu
 import { OperationalSlaPanel } from "@/components/admin/operational-sla-panel";
 import { Button } from "@/components/ui/button";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
-import { consoleFetch } from "@/lib/client-console-fetch";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { adminBlocks, type AdminRoleAccess } from "@/lib/admin-access";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
@@ -22,7 +22,9 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    const form = new FormData(event.currentTarget);
+    // React clears currentTarget once the handler has awaited.
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const payload = Object.fromEntries(configurableRoles.map((role) => [role, form.getAll(role).map(String)]));
     setSaving(true);
     const response = await consoleFetch("/api/admin/access", {
@@ -31,9 +33,14 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
       body: JSON.stringify(payload),
     }).catch(() => null);
     setSaving(false);
+    // The boxes go back to the rights in force: the request waits for a second person.
+    if (awaitsApproval(response)) { formElement.reset(); return; }
     if (!response) toastError(translate(locale, "console.reliability.networkAccess"));
     else if (response.ok) toastSuccess(tr("Droits d'administration enregistrés."));
-    else toastError(tr("Impossible d'enregistrer les droits d'administration."));
+    else {
+      const body = await response.json().catch(() => null) as { message?: string } | null;
+      toastError(body?.message || tr("Impossible d'enregistrer les droits d'administration."));
+    }
   }
 
   return (

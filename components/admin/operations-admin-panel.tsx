@@ -17,7 +17,7 @@ import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { consoleFetch } from "@/lib/client-console-fetch";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import type { OperationDataset, OperationField, OperationRecord } from "@/lib/admin-operations-types";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -173,7 +173,7 @@ export function OperationsAdminPanel({
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
+    if (!awaitsApproval(response)) setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
     if (response.ok) form.reset();
     if (response.ok) refreshRegister(dataset.id);
     return response.ok;
@@ -194,7 +194,7 @@ export function OperationsAdminPanel({
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
+    if (!awaitsApproval(response)) setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
     if (response.ok) refreshRegister(dataset.id);
     return response.ok;
   }

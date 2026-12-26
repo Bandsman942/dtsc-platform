@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.76.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
+## 2026-12-26 — v1.77.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
 
 - Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.
 - Un congé approuvé peut être annulé, par la personne avant qu’il commence, par les RH à tout moment. Avant, il ne pouvait plus changer.
@@ -15,6 +15,18 @@
 - Notifications : le validateur, puis la personne concernée, sont prévenus. Jamais de motif de congé ni de montant dans la notification.
 - Le bulletin de paie porte le nom de l’entreprise, et le motif des primes et des retenues.
 - Aucune migration. [Congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#règles-1431), [paie](ERP_PROFESSIONAL_PAYROLL.md#règles-1431).
+
+## 2026-12-26 — v1.76.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
+
+- **Second accord** : donner le rôle Administrateur ou une permission, changer un salaire ou un poste, suspendre un client ou arrêter son abonnement peut attendre une seconde personne. Rien ne change avant sa réponse.
+- Le CEO approuve les accès, les salaires et les postes. Le COO approuve la suspension d’un client et l’arrêt d’un abonnement. Chacun remplace l’autre quand il est l’auteur ou la personne concernée, ou quand le poste est vacant.
+- L’auteur et la personne concernée n’approuvent jamais, même administrateurs. Une demande expire après 14 jours et devient caduque si le dossier a changé.
+- Suspendre un compte interne ou retirer un droit reste immédiat. Le CEO et le COO en sont avertis.
+- **Désactivé à la livraison.** Un administrateur l’active dans Plateforme, Droits d’accès, quand le CEO et le COO sont deux personnes avec un compte actif. Le désactiver demande aussi un second accord.
+- À traiter : les demandes d’accord, les paies, les prestations, les paiements manuels et les récupérations de compte s’ouvrent et se décident sur place.
+- Correction : les paiements manuels à valider et les récupérations de compte manquaient dans « À traiter ».
+- Correction : « Preuves de maturité en attente » comptait des preuves alors que la liste montre des modules.
+- Migration additive : une table et un réglage. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#second-accord-1434), [recette](QA_REGRESSION_CHECKLIST.md#1434--console--second-accord-et-file-de-décisions).
 
 ## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
 

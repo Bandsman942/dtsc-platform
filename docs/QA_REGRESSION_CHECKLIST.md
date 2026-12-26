@@ -1125,6 +1125,20 @@ Documenter dans le ticket ou la PR:
 - [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
 - [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.
 
+## #1434 · Console · Second accord et file de décisions
+
+- [ ] `pnpm qa:console-approvals` et `tests/e2e/issue-1434-console-approvals.spec.mjs`.
+- [ ] Avant l’activation : un changement de rôle, de salaire ou d’abonnement s’applique directement, comme avant.
+- [ ] Plateforme, Droits d’accès : le CEO et le COO affichés sont les bons. Activer.
+- [ ] Un administrateur donne le rôle Administrateur : motif demandé, message « Demande envoyée au CEO », rôle inchangé.
+- [ ] Le CEO reçoit la notification, l’ouvre sur son téléphone, lit l’avant, l’après et le motif, puis approuve. Le rôle change une seule fois.
+- [ ] L’auteur ne voit pas de bouton « Approuver » sur sa demande et peut la retirer.
+- [ ] Le salaire du CEO part au COO.
+- [ ] Suspendre un client part au COO. Le réactiver est direct.
+- [ ] Suspendre un compte interne est immédiat ; le CEO et le COO sont avertis.
+- [ ] À traiter : un paiement manuel, une paie et une prestation se décident sans quitter la page. Le nombre affiché égale la liste ouverte.
+- [ ] Demander la désactivation : elle attend l’accord du CEO.
+
 ## #1426 · Console · Six espaces, recherche et listes
 
 - [ ] `pnpm qa:console-spaces` et `tests/e2e/issue-1426-console-spaces.spec.mjs`.

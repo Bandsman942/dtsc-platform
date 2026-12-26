@@ -78,9 +78,9 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
         await page.screenshot({ path: testInfo.outputPath("console-"+width+".png") });
       }
     }
-    const payroll = page.locator('[data-console-decisions] a[href*="payroll-approvals"]');
+    const payroll = page.locator('[data-console-decisions] a[href*="decide-payroll"]');
     await expect(payroll).toBeVisible();
-    for (const link of [payroll, page.locator('[data-console-decisions] a[href*="work-approvals"]')]) {
+    for (const link of [payroll, page.locator('[data-console-decisions] a[href*="decide-work"]')]) {
       expect(Number(await link.locator("span").first().innerText())).toBeGreaterThanOrEqual(13);
     }
     await page.emulateMedia({ colorScheme: "dark" });
@@ -92,6 +92,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await expect(payroll.locator("span").first()).toHaveCSS("background-color", designRgb("warning-soft"));
     await payroll.focus();
     await expect(payroll).toBeFocused();
+    // #1434: the decision opens on the same page, and its list holds what the line counts.
+    const waiting = Number(await payroll.locator("span").first().innerText());
+    await payroll.click();
+    await expect(page.locator('[data-console-decision-view="decide-payroll"]').getByRole("button", { name: new RegExp("À approuver|En attente|Pending", "i") }).first()).toContainText(String(waiting));
+    await page.getByRole("link", { name: /Retour à « À traiter »/ }).click();
+    await expect(payroll).toBeVisible();
     // #1426: the menu leads to each space and back; an old group address opens the space.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator('[data-console-spaces] [data-console-space="clients"]').click();

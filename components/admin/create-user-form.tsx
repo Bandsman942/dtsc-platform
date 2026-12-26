@@ -13,6 +13,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import type { ToastTone } from "@/lib/client-toast";
 
 type UserField =
@@ -29,6 +30,7 @@ type FieldErrors = Partial<Record<UserField, string>>;
 type AdminCreateUserResponse = {
   ok?: boolean;
   reasonCode?: string;
+  message?: string;
   fieldErrors?: Partial<Record<UserField, string>>;
 };
 
@@ -127,7 +129,7 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
     try {
       if (needsIdentityCheck && !(await confirmIdentity())) return;
       const payload = Object.fromEntries(new FormData(form).entries());
-      const response = await fetch("/api/admin/users", {
+      const response = await consoleFetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -147,12 +149,12 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
         else if (body?.reasonCode === "RATE_LIMITED") setMessage(t("rateLimited"));
         else if (response.status === 401 || response.status === 403) setMessage(t("accessDenied"));
         else if (body?.reasonCode === "PROVISIONING_UNAVAILABLE") setMessage(t("provisioningUnavailable"));
-        else setMessage(t("unexpectedError"));
+        else setMessage(body?.message || t("unexpectedError"));
         return;
       }
 
       setMessageTone("success");
-      setMessage(t("success"));
+      if (!awaitsApproval(response)) setMessage(t("success"));
       form.reset();
       resetIdentity();
       setOpen(false);
