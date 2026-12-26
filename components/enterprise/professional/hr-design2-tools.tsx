@@ -3,7 +3,7 @@ import { ErpDesign2RegisterTools, type ErpDesign2StatusOption } from "@/componen
 import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import { canonicalContractType, professionalErpEnumLabel, professionalErpT, professionalHrCodeLabel } from "@/components/enterprise/professional/professional-erp-i18n";
 
-type HrKind = "contracts" | "schedules" | "attendance" | "leave" | "timesheets" | "payroll-runs" | "payroll-periods";
+export type HrKind = "contracts" | "schedules" | "attendance" | "clocks" | "leave" | "timesheets" | "payroll-runs" | "payroll-periods";
 const txt = (value: unknown) => value == null ? "" : String(value);
 const date = (value: unknown) => txt(value).slice(0, 10);
 const name = (row: Record<string, unknown>, field: "employee" | "payrollPeriod", key: "displayName" | "name") => {
@@ -21,6 +21,7 @@ const columns: Record<HrKind, FinanceExportColumn[]> = {
   contracts: [reference, employee, col("contractType", "Type de contrat", "Contract type"), status, start("startDate"), end("endDate")],
   schedules: [employee, col("scheduleType", "Type d’horaire", "Schedule type"), start("effectiveFrom"), status, col("timezone", "Fuseau", "Timezone")],
   attendance: [employee, col("attendanceDate", "Date", "Date", (row) => date(row.attendanceDate)), status, col("source", "Origine", "Source")],
+  clocks: [employee, col("startedAt", "Début", "Start"), col("stoppedAt", "Fin", "End"), col("workSummary", "Travail réalisé", "Work done")],
   leave: [reference, employee, col("leaveType", "Type de congé", "Leave type"), start("startDate"), end("endDate"), status],
   timesheets: [reference, employee, start("periodStart"), end("periodEnd"), status, col("totalApprovedMinutes", "Minutes approuvées", "Approved minutes")],
   "payroll-runs": [
@@ -32,7 +33,7 @@ const columns: Record<HrKind, FinanceExportColumn[]> = {
   "payroll-periods": [col("code", "Code", "Code"), col("name", "Libellé", "Name"), start("periodStart"), end("periodEnd"), status, col("payDate", "Paiement prévu", "Planned pay date", (row) => date(row.payDate))],
 };
 const endpoint: Record<HrKind, string> = {
-  contracts: "employment-contracts", schedules: "work-schedules", attendance: "attendance",
+  contracts: "employment-contracts", schedules: "work-schedules", attendance: "attendance", clocks: "work-clock-sessions",
   leave: "leave-requests", timesheets: "timesheets",
   "payroll-runs": "payroll-runs", "payroll-periods": "payroll-periods",
 };

@@ -31,7 +31,7 @@ Chaîne : période → population → contrats en vigueur → temps approuvé �
 - Aucun contrat en vigueur pendant la période.
 - Personne partie avant le début de la période. Le mois de son départ se paie encore.
 - Devise incohérente.
-- Période déjà utilisée par une paie active.
+- Personne déjà dans une paie active de la période, ou d’une période qui couvre les mêmes jours (#1431).
 - Doublon de collaborateur.
 - Retenue supérieure au brut disponible.
 - Auto-approbation interdite.
@@ -39,7 +39,31 @@ Chaîne : période → population → contrats en vigueur → temps approuvé �
 
 ## Annulation et recréation
 
-Une paie `CANCELLED` reste conservée mais ne bloque pas une nouvelle paie active pour la même période. Il reste interdit d’avoir deux paies actives pour la même population et la même période.
+Une paie `CANCELLED` ou `REJECTED` reste conservée mais ne bloque pas une nouvelle paie pour les mêmes personnes. Une paie approuvée ne s’annule pas.
+
+## Règles (#1431)
+
+- Une paie porte une devise. Plusieurs paies vivent dans la même période ; `alreadyPaidDuring` interdit qu’une personne soit dans deux d’entre elles.
+- La période se clôture seule quand chaque personne sous contrat est dans une paie approuvée et qu’aucune paie n’attend. `POST /payroll-periods/{id}/transition` la clôture ou la rouvre à la main, avec le droit `manage`.
+- `POST /payroll-runs/{id}/withdraw` reprend une paie envoyée et non décidée : son auteur, ou `manage`.
+- Approuver ou refuser demande une identité confirmée depuis moins de cinq minutes, en Paie comme dans Validations (`requiresApprovalStepUp`).
+- Le salaire du contrat est repris en entier. Une arrivée ou un départ en cours de période est signalé ; la retenue est décidée par la personne qui prépare la paie.
+- La date de paiement prévue ne précède pas la fin de la période.
+- Une notification ne contient aucun montant.
+
+## Écran (#1431)
+
+Deux vues : Paies et Périodes (`?tab=PERIODS`). `?payroll=` ouvre une paie, `?view=TO_POST` celles qui restent à comptabiliser. La fiche montre cinq étapes : préparée, envoyée, approuvée, comptabilisée, payée. « Payer » ouvre Paiements avec la paie et son reste à payer. Le rapport imprimable et les bulletins sont dans la fiche.
+
+## Recette (#1431)
+
+- [ ] Préparer une paie en USD, puis une en CDF, dans la même période. Une personne déjà dans la première n’est plus proposée.
+- [ ] Envoyer, reprendre, renvoyer.
+- [ ] Approuver depuis Validations : le mot de passe est demandé.
+- [ ] Après la dernière approbation, la période est clôturée. La rouvrir.
+- [ ] Comptabiliser, puis « Payer » : la paie et le reste à payer sont déjà remplis.
+- [ ] Télécharger un bulletin : nom de l’entreprise et motifs des primes et retenues.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
 
 ## Bulletins
 

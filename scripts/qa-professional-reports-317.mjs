@@ -101,12 +101,12 @@ const advancedFinance = read(advancedFinancePath);
 expect(advancedFinancePath, advancedFinance, "FinancialStatementReportDialog", "états financiers raccordés au rapport professionnel");
 expect(advancedFinancePath, advancedFinance, "organizationLogoUrl", "logo client transmis aux états financiers");
 
-const payrollPath = "components/enterprise/professional/enterprise-payroll-operations-workspace.tsx";
+const payrollPath = "components/enterprise/professional/payroll-record.tsx";
 const payroll = read(payrollPath);
 expect(payrollPath, payroll, "ProfessionalReportView", "paie rendue via la primitive professionnelle");
 expect(payrollPath, payroll, "buildPayrollProfessionalReport", "projection professionnelle de paie");
 expect(payrollPath, payroll, "previousPayrollRun", "comparaison avec une période antérieure");
-expect(payrollPath, payroll, "Date.parse(run.payrollPeriod.periodStart) < currentStart", "comparaison strictement antérieure");
+expect(payrollPath, payroll, "Date.parse(other.payrollPeriod.periodStart) < start", "comparaison strictement antérieure");
 expect(payrollPath, payroll, "organizationLogoUrl", "branding client en paie");
 
 const payrollProjectionPath = "lib/reporting/payroll-professional-report.ts";

@@ -4,9 +4,11 @@ import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
-import { createEnterprisePayrollPeriod } from "@/lib/enterprise/hr-payroll/payroll";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
+import { activePayrollRun, createEnterprisePayrollPeriod } from "@/lib/enterprise/hr-payroll/payroll";
 import { payrollPeriodCreateSchema } from "@/lib/enterprise/hr-payroll/schemas";
+import { hrListRequest, statusCounts } from "@/lib/enterprise/hr-payroll/route-tools";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -20,27 +22,29 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const url = new URL(req.url);
+  const manageAccess = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "manage" });
+  const list = hrListRequest(req);
+  if (list.tooLong) return list.tooLong;
   const businessPeriod = financeBusinessDateRange(req);
   if (!businessPeriod.ok) return businessPeriod.response;
-  const businessDateFilter = businessPeriod.from || businessPeriod.to ? { periodStart: { gte: businessPeriod.from || undefined, lte: businessPeriod.to || undefined } } : {};
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
-  const status = url.searchParams.get("status")?.trim() || "";
-  const where = { organizationId, ...businessDateFilter, ...(status ? { status } : {}) };
-  const [items, total, open] = await Promise.all([
+  const searched: Prisma.EnterprisePayrollPeriodWhereInput = { AND: [
+    { organizationId, ...(businessPeriod.to ? { periodStart: { lte: businessPeriod.to } } : {}), ...(businessPeriod.from ? { periodEnd: { gte: businessPeriod.from } } : {}) },
+    list.id ? { id: list.id } : {},
+    list.search ? { OR: [{ code: { contains: list.search, mode: "insensitive" } }, { name: { contains: list.search, mode: "insensitive" } }] } : {},
+  ] };
+  const where: Prisma.EnterprisePayrollPeriodWhereInput = { AND: [searched, list.status ? { status: list.status } : {}] };
+  const [items, total, groups] = await Promise.all([
     prisma.enterprisePayrollPeriod.findMany({
       where,
       orderBy: { periodStart: "desc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      include: { _count: { select: { payrollRuns: true } } },
+      ...list.window,
+      include: { _count: { select: { payrollRuns: { where: activePayrollRun } } } },
     }),
     prisma.enterprisePayrollPeriod.count({ where }),
-    prisma.enterprisePayrollPeriod.count({ where: { organizationId, status: "OPEN" } }),
+    prisma.enterprisePayrollPeriod.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "payroll-periods", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { open }, canManage: access.canManage });
+  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "payroll-periods", page: list.page } });
+  return NextResponse.json({ items, statusTotals: statusCounts(groups), pagination: list.pagination(total), canManage: access.canManage, canAdminister: Boolean(manageAccess) });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -54,7 +58,7 @@ export async function POST(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "manage" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = payrollPeriodCreateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Période invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "PAYROLL_INPUT_INVALID", req);
   try {
     const payrollPeriod = await createEnterprisePayrollPeriod(organizationId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PAYROLL_PERIOD_CREATED", entity: "EnterprisePayrollPeriod", entityId: payrollPeriod.id, request: req, metadata: { organizationId } });
@@ -62,7 +66,7 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, payrollPeriod }, { status: 201 });
   } catch (error) {
     const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-    if (duplicate) return NextResponse.json({ error: "PAYROLL_PERIOD_DUPLICATE", message: "Cette période ou ce code existe déjà." }, { status: 409 });
-    return enterpriseDomainErrorResponse(error, "PAYROLL_PERIOD_CREATE_FAILED");
+    if (duplicate) return enterpriseDomainErrorResponse(new EnterpriseDomainError("PAYROLL_PERIOD_DUPLICATE", 409), "PAYROLL_PERIOD_CREATE_FAILED", req);
+    return enterpriseDomainErrorResponse(error, "PAYROLL_PERIOD_CREATE_FAILED", req);
   }
 }

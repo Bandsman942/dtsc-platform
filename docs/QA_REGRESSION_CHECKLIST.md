@@ -1,3 +1,11 @@
+## Congés, pointage, Mon espace RH et paie · #1431
+
+- [ ] [Recette congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#recette-1431) : demander, approuver, annuler ; refuser et renvoyer une feuille ; terminer un pointage oublié.
+- [ ] [Recette paie](ERP_PROFESSIONAL_PAYROLL.md#recette-1431) : deux devises dans la même période, reprise, approbation avec mot de passe, clôture, comptabilisation, paiement.
+- [ ] Validations : approuver une paie, une session de caisse ou un transfert demande le mot de passe ; annuler une demande libère sa fiche.
+- [ ] Un collègue sans droit de gestion ne lit aucun congé, aucun pointage, aucune paie d’une autre personne.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
 ## Ressources humaines · #1416
 
 - [ ] [Recette](ERP_PROFESSIONAL_HR.md#recette-1416) : ajouter une personne, préparer son contrat, le refuser avec un motif, le corriger, l’approuver, le terminer avec un départ, réintégrer.

@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.77.0 candidate — Console : une page par entreprise cliente (#1438)
+## 2026-12-26 — v1.78.0 candidate — Console : une page par entreprise cliente (#1438)
 
 - **Une page par entreprise**, avec son adresse : abonnement et périodes passées, paiements et factures, tickets, accès, note interne et activité de DTSC. On l’ouvre depuis la liste, un ticket, un paiement, un abonnement ou la recherche.
 - Chaque bloc suit le droit de sa rubrique. Sans ce droit, le serveur ne lit pas les données. L’activité ne montre que les actes de DTSC, jamais ceux de l’entreprise dans son espace.
@@ -11,6 +11,23 @@
 - Un abonnement se modifie par un seul formulaire, toujours avec un motif.
 - Création d’une entreprise au nouveau design : le nom suffit, le reste est repliable.
 - Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#page-dune-entreprise-1438), [recette](QA_REGRESSION_CHECKLIST.md#1438--console--page-dune-entreprise-et-paiements-par-devise).
+## 2026-12-26 — v1.77.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
+
+- Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.
+- Un congé approuvé peut être annulé, par la personne avant qu’il commence, par les RH à tout moment. Avant, il ne pouvait plus changer.
+- Correction : une feuille de temps refusée ne pouvait pas être renvoyée. Elle se corrige maintenant dans la même fiche, avec le motif du refus sous les yeux. Son auteur peut aussi la reprendre avant la décision.
+- Correction : un pointage oublié bloquait la personne. Elle indique son heure de départ, ou les RH le font ; 24 heures au plus. Les RH voient enfin les pointages.
+- Une présence mal notée se corrige sur place. L’ancienne valeur reste dans l’historique.
+- Paie : une paie par devise dans la même période, sans jamais payer une personne deux fois. Avant, la première paie fermait la période pour les autres.
+- Paie : la période se clôture seule quand chaque personne sous contrat a une paie approuvée ; elle peut être clôturée ou rouverte à la main. Une paie envoyée peut être reprise avant sa décision.
+- Paie : préparée, envoyée, approuvée, comptabilisée, payée se lisent sur une seule fiche. « Payer » ouvre le paiement déjà rempli avec le reste à payer.
+- Sécurité : approuver une paie depuis Validations ne demandait pas de confirmer son identité. C’est maintenant la même règle qu’en Paie ; elle vaut aussi pour les sessions de caisse et les transferts entre comptes.
+- Confidentialité : le motif d’un congé était lisible par toute personne ayant accès au module. Il se limite à la personne, à son validateur et aux responsables RH.
+- Correction : annuler une demande depuis Validations laissait le congé, la feuille ou la paie en attente pour toujours.
+- Correction : Validations affichait un code technique à la place d’un message. 64 messages sont ajoutés, en français et en anglais.
+- Notifications : le validateur, puis la personne concernée, sont prévenus. Jamais de motif de congé ni de montant dans la notification.
+- Le bulletin de paie porte le nom de l’entreprise, et le motif des primes et des retenues.
+- Aucune migration. [Congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#règles-1431), [paie](ERP_PROFESSIONAL_PAYROLL.md#règles-1431).
 
 ## 2026-12-26 — v1.76.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
 

@@ -8,6 +8,7 @@ import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access"
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { createEnterpriseWorkSchedule } from "@/lib/enterprise/hr-payroll/time-attendance";
 import { workScheduleCreateSchema } from "@/lib/enterprise/hr-payroll/time-schemas";
+import { hrListRequest, statusCounts } from "@/lib/enterprise/hr-payroll/route-tools";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -21,26 +22,26 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const url = new URL(req.url);
+  const list = hrListRequest(req);
+  if (list.tooLong) return list.tooLong;
   const businessPeriod = financeBusinessDateRange(req);
   if (!businessPeriod.ok) return businessPeriod.response;
-  const businessDateFilter = businessPeriod.from || businessPeriod.to
-    ? { effectiveFrom: { gte: businessPeriod.from || undefined, lte: businessPeriod.to || undefined } }
-    : {};
-
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
-  const employeeId = url.searchParams.get("employeeId")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
-  if (status && !["ACTIVE", "ENDED"].includes(status)) return NextResponse.json({ error: "INVALID_STATUS", message: "Statut d’horaire inconnu." }, { status: 400 });
-  const where: Prisma.EnterpriseWorkScheduleWhereInput = { organizationId, ...businessDateFilter, archivedAt: null, ...(employeeId ? { employeeId } : {}), ...(status ? { status } : {}) };
-  const [items, total, active] = await Promise.all([
-    prisma.enterpriseWorkSchedule.findMany({ where, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { employee: { select: { id: true, employeeNumber: true, displayName: true } } } }),
+  if (list.status && !["ACTIVE", "ENDED"].includes(list.status)) return NextResponse.json({ error: "INVALID_STATUS", message: "Statut d’horaire inconnu." }, { status: 400 });
+  const searched: Prisma.EnterpriseWorkScheduleWhereInput = { AND: [
+    { organizationId, archivedAt: null },
+    // A schedule belongs to a period when it applied during it.
+    { ...(businessPeriod.to ? { effectiveFrom: { lte: businessPeriod.to } } : {}), ...(businessPeriod.from ? { OR: [{ effectiveUntil: null }, { effectiveUntil: { gte: businessPeriod.from } }] } : {}) },
+    list.id ? { id: list.id } : {}, list.employeeId ? { employeeId: list.employeeId } : {},
+    list.search ? { employee: { displayName: { contains: list.search, mode: "insensitive" } } } : {},
+  ] };
+  const where: Prisma.EnterpriseWorkScheduleWhereInput = { AND: [searched, list.status ? { status: list.status } : {}] };
+  const [items, total, groups] = await Promise.all([
+    prisma.enterpriseWorkSchedule.findMany({ where, orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }], ...list.window, include: { employee: { select: { id: true, employeeNumber: true, displayName: true } } } }),
     prisma.enterpriseWorkSchedule.count({ where }),
-    prisma.enterpriseWorkSchedule.count({ where: { organizationId, archivedAt: null, status: "ACTIVE" } }),
+    prisma.enterpriseWorkSchedule.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "work-schedules", page } });
-  return NextResponse.json({ items, metrics: { active }, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage });
+  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "work-schedules", page: list.page } });
+  return NextResponse.json({ items, statusTotals: statusCounts(groups), pagination: list.pagination(total), canManage: access.canManage });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -29,6 +29,6 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "timesheets", action: parsed.data.decision } });
     return NextResponse.json({ ok: true, timesheet });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "TIMESHEET_DECISION_FAILED");
+    return enterpriseDomainErrorResponse(error, "TIMESHEET_DECISION_FAILED", req);
   }
 }
