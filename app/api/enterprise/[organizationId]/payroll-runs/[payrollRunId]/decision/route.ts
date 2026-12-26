@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { hasRecentStepUp } from "@/lib/auth/step-up";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { decideEnterprisePayrollRun } from "@/lib/enterprise/hr-payroll/payroll";
 import { payrollRunDecisionSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -28,13 +28,13 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Validez récemment votre identité avant cette décision de paie.", reasonCode: "STEP_UP_REQUIRED" }, { status: 428 });
   }
   const parsed = payrollRunDecisionSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Décision invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "ENTERPRISE_INPUT_INVALID", req);
   try {
     const payrollRun = await decideEnterprisePayrollRun(organizationId, payrollRunId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_PAYROLL_RUN_${parsed.data.decision}`, entity: "EnterprisePayrollRun", entityId: payrollRun.id, request: req, metadata: { organizationId, paymentCreated: false } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "payroll-runs", action: parsed.data.decision } });
     return NextResponse.json({ ok: true, payrollRun });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PAYROLL_RUN_DECISION_FAILED");
+    return enterpriseDomainErrorResponse(error, "PAYROLL_RUN_DECISION_FAILED", req);
   }
 }

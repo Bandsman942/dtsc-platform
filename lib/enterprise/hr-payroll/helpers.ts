@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { assertEnterpriseApprovalCandidate, assertEnterpriseApprovalDecision } from "@/lib/enterprise/approval-assignment";
+import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { enqueueWorkflowDomainEvent } from "@/lib/enterprise/workflows/domain-events";
 
 const STRICT_INDEPENDENT_APPROVAL_MODULES = new Set([
@@ -51,6 +52,16 @@ export async function assertOrganizationApprover(
   } catch (error) {
     throw normalizeApprovalError(error);
   }
+}
+
+/**
+ * What a person asks for from their own HR space. The route has already checked that the record is theirs, and asking
+ * needs no right on the module: the one who decides must still hold the right to approve, and be someone else.
+ */
+export async function assertSelfServiceApprover(organizationId: string, approverUserId: string, actorUserId: string) {
+  if (approverUserId === actorUserId) throw new EnterpriseDomainError("SELF_APPROVAL_FORBIDDEN", 409);
+  const candidate = await resolveEnterpriseModuleAccess({ userId: approverUserId, organizationId, moduleCode: "TIME_ATTENDANCE", action: "approve" });
+  if (!candidate.allowed) throw new EnterpriseDomainError("APPROVER_PERMISSION_DENIED", 403);
 }
 
 export async function assertOrganizationApprovalDecision({

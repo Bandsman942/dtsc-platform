@@ -1,10 +1,13 @@
 import { canReadMeetingSource } from "@/lib/enterprise/core-v2/meeting-source-access";
 import { NextResponse } from "next/server";
-import { financeRefusalIsTold } from "@/lib/enterprise/accounting/finance-notices";
+import { financeDecisionIsTold } from "@/lib/enterprise/accounting/finance-notices";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { requiresApprovalStepUp } from "@/lib/auth/critical-actions";
+import { hasRecentStepUp } from "@/lib/auth/step-up";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { financeErrorResponse } from "@/lib/enterprise/accounting/http";
 import { decideSalesInvoiceAssignedApproval } from "@/lib/enterprise/accounting/accounting-invoice-approval-orchestration";
 import { validateCashSessionAssignedApproval } from "@/lib/enterprise/accounting/accounting-operations-approval-orchestration";
 import { approveAssignedAccountTransfer, rejectAssignedAccountTransfer } from "@/lib/enterprise/accounting/treasury-approval-service";
@@ -18,9 +21,9 @@ import { enterpriseApprovalActionSchema } from "@/lib/enterprise/core-v2/validat
 import { decideEnterpriseBudgetApproval } from "@/lib/enterprise/finance/budget-service";
 import { decideEnterpriseExpenseApproval } from "@/lib/enterprise/finance/expense-service";
 import { decideEnterpriseEmploymentContract } from "@/lib/enterprise/hr-payroll/contracts";
-import { decideEnterpriseLeaveRequest } from "@/lib/enterprise/hr-payroll/leave";
-import { decideEnterprisePayrollRun } from "@/lib/enterprise/hr-payroll/payroll";
-import { decideEnterpriseTimesheet } from "@/lib/enterprise/hr-payroll/timesheets";
+import { cancelEnterpriseLeaveRequest, decideEnterpriseLeaveRequest } from "@/lib/enterprise/hr-payroll/leave";
+import { decideEnterprisePayrollRun, withdrawEnterprisePayrollRun } from "@/lib/enterprise/hr-payroll/payroll";
+import { decideEnterpriseTimesheet, withdrawEnterpriseTimesheet } from "@/lib/enterprise/hr-payroll/timesheets";
 import { decideEnterpriseInventoryCount, decideEnterpriseStockTransfer } from "@/lib/enterprise/inventory/service";
 import { decideStockLotReclassification, requireLotReclassificationOrganizationWideScope } from "@/lib/enterprise/inventory/lot-reclassification";
 import { assertSupplierReturnReviewAccess, decideSupplierReturnRequest, SUPPLIER_RETURN_TARGET } from "@/lib/enterprise/inventory/supplier-return-request-service";
@@ -88,9 +91,18 @@ async function decideDomainApproval(organizationId: string, current: CurrentAppr
   if (current.targetEntityType === "EnterpriseProjectMilestone" && data.action === "CANCEL") {
     return cancelEnterpriseProjectMilestoneApproval({ organizationId, approvalId: current.id, actorUserId, approvalRevision: data.revision, canManage });
   }
-  if (data.action === "CANCEL") return decideAssignedEnterpriseApproval(args);
-
   const revision = await targetRevision(organizationId, current);
+  if (data.action === "CANCEL") {
+    // Cancelling the request alone would leave its record waiting for a decision that nobody can take any more.
+    if (current.revision !== data.revision) throw new ApprovalCoordinationError("VERSION_MISMATCH", 409, "Cette validation a changé. Actualisez avant de continuer.");
+    const reason = data.decisionComment?.trim() || "Annulée depuis Validations";
+    if (current.targetEntityType === "EnterpriseLeaveRequest" && revision !== null) return cancelEnterpriseLeaveRequest(organizationId, current.targetEntityId, actorUserId, { revision, reason }, { canManage });
+    if (current.targetEntityType === "EnterpriseTimesheet" && revision !== null) return withdrawEnterpriseTimesheet(organizationId, current.targetEntityId, actorUserId, { revision, reason }, { canManage });
+    if (current.targetEntityType === "EnterprisePayrollRun" && revision !== null) return withdrawEnterprisePayrollRun(organizationId, current.targetEntityId, actorUserId, { revision }, { canManage });
+    if (current.targetEntityType === "EnterpriseEmploymentContract") throw new ApprovalCoordinationError("TARGET_ACTION_NOT_SUPPORTED", 409, "Ce contrat se modifie depuis sa fiche, dans Ressources humaines.");
+    return decideAssignedEnterpriseApproval(args);
+  }
+
   const revisionedTargets = ["EnterpriseAccountTransfer", "EnterpriseFundingOperation", "EnterpriseCashSession", "EnterpriseLeaveRequest", "EnterpriseEmploymentContract", "EnterpriseTimesheet", "EnterprisePayrollRun", "EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment", "EnterpriseProjectMilestone"];
   if (revisionedTargets.includes(current.targetEntityType) && revision === null) throw new ApprovalCoordinationError("TARGET_NOT_FOUND", 404, "L’objet métier lié à cette validation est introuvable.");
   if (current.targetEntityType === "EnterpriseAccountTransfer") return data.action === "APPROVE" ? approveAssignedAccountTransfer(organizationId, current.targetEntityId, actorUserId, revision!) : rejectAssignedAccountTransfer(organizationId, current.targetEntityId, actorUserId, revision!, data.decisionComment || "");
@@ -167,6 +179,10 @@ export async function POST(req: Request, { params }: Params) {
       const version = await reviewVersion(organizationId, current);
       if (!data.reviewedVersionId || data.reviewedVersionId !== version.id) throw new ApprovalCoordinationError("APPROVAL_REVIEW_REQUIRED", 409, "Ouvrez la validation et relisez la version soumise avant de prendre une décision.");
     }
+    if (requiresApprovalStepUp(current.targetEntityType, data.action) && !(await hasRecentStepUp(session))) {
+      await writeAuditLog({ userId: session.userId, action: "AUTH_CRITICAL_MUTATION_STEPUP_DENIED", entity: "EnterpriseApproval", entityId: id, request: req, result: "DENIED", reasonCode: "STEP_UP_REQUIRED", riskLevel: "CRITICAL", metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId } });
+      return NextResponse.json({ error: "STEP_UP_REQUIRED", reasonCode: "STEP_UP_REQUIRED", message: "Confirmez votre identité avant cette décision." }, { status: 428 });
+    }
     await decideDomainApproval(organizationId, current, session.userId, data, access.canManage);
     // The invoice orchestrator has already committed the approval decision
     // alongside the Finance invoice. A second generic decision would conflict.
@@ -176,8 +192,8 @@ export async function POST(req: Request, { params }: Params) {
       else await recordApprovalDecision(decisionArgs);
     }
     const approval = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } });
-    // A Finance refusal has already told its author, with its reason, in the transaction of the decision.
-    const told = data.action === "REJECT" && financeRefusalIsTold(current.targetEntityType);
+    // A Finance refusal, or a decision on time and pay, has already told its author in its own transaction.
+    const told = financeDecisionIsTold(current.targetEntityType, data.action);
     if (!told && current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title: data.action === "APPROVE" ? "Validation approuvée" : data.action === "REJECT" ? "Validation rejetée" : "Validation annulée", body: data.decisionComment || "Une décision a été prise sur votre demande de validation.", targetUrl: current.targetEntityType === "EnterpriseSalesInvoice" ? `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(current.targetEntityId)}` : current.targetEntityType === "EnterprisePurchase" ? enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId) : workCoordinationDeepLink("APPROVAL", id) });
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_APPROVAL_${data.action}`, entity: "EnterpriseApproval", entityId: id, request: req, metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId, fromStatus: current.status, toStatus: approval?.status, reviewedVersionId: data.reviewedVersionId || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action: data.action } });
@@ -185,8 +201,8 @@ export async function POST(req: Request, { params }: Params) {
   } catch (error) {
     if (current.targetEntityType === RECOVERY_ASSESSMENT_TARGET && error instanceof EnterpriseDomainError) { await writeApiLog({ request:req,statusCode:error.status,userId:session.userId,startedAt,metadata:{organizationId,domain:"approvals",approvalId:id,action,error:error.code} }); return enterpriseDomainErrorResponse(error,"INVENTORY_RETURN_CUSTODY_FAILED",req); }
     if (current.targetEntityType === SUPPLIER_RETURN_TARGET && error instanceof EnterpriseDomainError) { await writeApiLog({ request: req, statusCode: error.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: error.code } }); return enterpriseDomainErrorResponse(error, "SUPPLIER_RETURN_SUBMIT_FAILED", req); }
-    if (error instanceof ApprovalCoordinationError) { await writeApiLog({ request: req, statusCode: error.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: error.code } }); return NextResponse.json({ error: error.code, message: /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : "L’opération n’a pas pu être terminée." }, { status: error.status }); }
-    if (error instanceof EnterpriseDomainError || error instanceof EnterpriseAccountingError) { await writeApiLog({ request: req, statusCode: error.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: error.code } }); return NextResponse.json({ error: error.code, message: /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : "L’opération n’a pas pu être terminée." }, { status: error.status }); }
+    if (error instanceof ApprovalCoordinationError) { await writeApiLog({ request: req, statusCode: error.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: error.code } }); return NextResponse.json({ error: error.code, message: /^[A-Z][A-Z0-9_]+$/.test(error.message) ? "L’opération n’a pas pu être terminée." : error.message }, { status: error.status }); }
+    if (error instanceof EnterpriseDomainError || error instanceof EnterpriseAccountingError) { await writeApiLog({ request: req, statusCode: error.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: error.code } }); return error instanceof EnterpriseAccountingError ? financeErrorResponse(error, "ENTERPRISE_APPROVAL_FAILED") : enterpriseDomainErrorResponse(error, "ENTERPRISE_APPROVAL_FAILED", req); }
     const normalized = normalizeEnterpriseCoreV2Error(error); await writeApiLog({ request: req, statusCode: normalized.status, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action, error: normalized.code } }); return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status });
   }
 }

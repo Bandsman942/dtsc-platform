@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { submitEnterprisePayrollRun } from "@/lib/enterprise/hr-payroll/payroll";
 import { payrollRunSubmitSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -21,13 +21,13 @@ export async function POST(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PAYROLL_OPERATIONS", action: "write" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = payrollRunSubmitSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Soumission invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "ENTERPRISE_INPUT_INVALID", req);
   try {
     const payrollRun = await submitEnterprisePayrollRun(organizationId, payrollRunId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PAYROLL_RUN_SUBMITTED", entity: "EnterprisePayrollRun", entityId: payrollRun.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "payroll-runs", action: "submit" } });
     return NextResponse.json({ ok: true, payrollRun });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PAYROLL_RUN_SUBMIT_FAILED");
+    return enterpriseDomainErrorResponse(error, "PAYROLL_RUN_SUBMIT_FAILED", req);
   }
 }

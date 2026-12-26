@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
+import { enterpriseBusinessToday } from "@/lib/enterprise/business-context";
+import { leaveCanBeCancelled } from "@/lib/enterprise/hr-payroll/leave";
 import { getActiveEnterpriseSelfEmployee, hasEnterpriseSelfHrModule } from "@/lib/enterprise/hr-payroll/self-service";
 import { prisma } from "@/lib/prisma";
 
@@ -20,7 +22,7 @@ export async function GET(req: Request, { params }: Params) {
   const employee = await getActiveEnterpriseSelfEmployee(session, organizationId);
   if (!employee) return NextResponse.json({
     linked: false, payrollEnabled: Boolean(payAccess), timeEnabled: Boolean(timeAccess),
-    canClock: false, canSubmitReport: false, payslips: [], timesheets: [], clockSessions: [],
+    canClock: false, canSubmitReport: false, canRequestLeave: false, payslips: [], timesheets: [], clockSessions: [], leaves: [],
     message: "EMPLOYEE_SELF_LINK_REQUIRED",
   }, { headers: privateHeaders });
   const url = new URL(req.url);
@@ -28,6 +30,8 @@ export async function GET(req: Request, { params }: Params) {
   const page = boundedPage("page");
   const reportPage = boundedPage("reportPage");
   const clockPage = boundedPage("clockPage");
+  const leavePage = boundedPage("leavePage");
+  const today = await enterpriseBusinessToday(prisma, organizationId);
   const pageSize = Math.max(5, Math.min(25, Math.floor(Number(url.searchParams.get("pageSize")) || 10)));
   const payslipWhere = {
     organizationId, status: "GENERATED",
@@ -35,8 +39,9 @@ export async function GET(req: Request, { params }: Params) {
   };
   const timesheetWhere = { organizationId, employeeId: employee.id, archivedAt: null };
   const clockWhere = { organizationId, employeeId: employee.id };
+  const leaveWhere = { organizationId, employeeId: employee.id, archivedAt: null };
   const clockSelect = { id: true, startedAt: true, stoppedAt: true, workSummary: true, revision: true } as const;
-  const [payslips, totalPayslips, timesheets, totalReports, clockSessions, totalClockSessions, activeClockSession] = await Promise.all([
+  const [payslips, totalPayslips, timesheets, totalReports, clockSessions, totalClockSessions, activeClockSession, leaves, totalLeaves] = await Promise.all([
     payAccess ? prisma.enterprisePayslip.findMany({
       where: payslipWhere, orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }],
       skip: (page - 1) * pageSize, take: pageSize,
@@ -52,7 +57,7 @@ export async function GET(req: Request, { params }: Params) {
     (timeAccess) ? prisma.enterpriseTimesheet.findMany({
       where: timesheetWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (reportPage - 1) * pageSize, take: pageSize,
-      select: { id: true, reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, correctionComment: true, rejectionComment: true },
+      select: { id: true, reference: true, periodStart: true, periodEnd: true, status: true, totalDeclaredMinutes: true, totalApprovedMinutes: true, submittedAt: true, approvedAt: true, correctionComment: true, rejectionComment: true, revision: true, approverUserId: true, entries: { orderBy: [{ workDate: "asc" }, { createdAt: "asc" }], select: { workDate: true, startAt: true, endAt: true, breakMinutes: true, declaredMinutes: true, projectId: true, milestoneId: true, deliverableId: true, taskId: true, contractId: true, businessPartyId: true, catalogItemId: true, serviceDescription: true, billable: true, notes: true } } },
     }) : Promise.resolve([]),
     timeAccess ? prisma.enterpriseTimesheet.count({ where: timesheetWhere }) : Promise.resolve(0),
     timeAccess ? prisma.enterpriseWorkClockSession.findMany({
@@ -62,14 +67,21 @@ export async function GET(req: Request, { params }: Params) {
     }) : Promise.resolve([]),
     timeAccess ? prisma.enterpriseWorkClockSession.count({ where: clockWhere }) : Promise.resolve(0),
     timeAccess ? prisma.enterpriseWorkClockSession.findFirst({ where: { ...clockWhere, stoppedAt: null }, orderBy: { startedAt: "desc" }, select: clockSelect }) : Promise.resolve(null),
+    timeAccess ? prisma.enterpriseLeaveRequest.findMany({
+      where: leaveWhere, orderBy: [{ startDate: "desc" }, { id: "desc" }], skip: (leavePage - 1) * pageSize, take: pageSize,
+      select: { id: true, reference: true, leaveType: true, startDate: true, endDate: true, partialDay: true, startMinute: true, endMinute: true, status: true, reason: true, decisionComment: true, decidedAt: true, revision: true, employeeId: true, requestedByUserId: true },
+    }) : Promise.resolve([]),
+    timeAccess ? prisma.enterpriseLeaveRequest.count({ where: leaveWhere }) : Promise.resolve(0),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "my-hr", page, reportPage, clockPage } });
   return NextResponse.json({
     linked: true, employee, payrollEnabled: Boolean(payAccess), timeEnabled: Boolean(timeAccess),
-    canClock: Boolean(timeAccess), canSubmitReport: Boolean(timeAccess),
+    canClock: Boolean(timeAccess), canSubmitReport: Boolean(timeAccess), canRequestLeave: Boolean(timeAccess),
     payslips, payslipsPagination: { page, pageSize, total: totalPayslips, pages: Math.max(1, Math.ceil(totalPayslips / pageSize)) },
     timesheets, reportsPagination: { page: reportPage, pageSize, total: totalReports, pages: Math.max(1, Math.ceil(totalReports / pageSize)) },
     clockSessions, clockSessionsPagination: { page: clockPage, pageSize, total: totalClockSessions, pages: Math.max(1, Math.ceil(totalClockSessions / pageSize)) },
     activeClockSession,
+    leaves: leaves.map((leave) => ({ ...leave, canCancel: leaveCanBeCancelled(leave, { userId: session.userId, employeeId: employee.id, canManage: false }, today) })),
+    leavesPagination: { page: leavePage, pageSize, total: totalLeaves, pages: Math.max(1, Math.ceil(totalLeaves / pageSize)) },
   }, { headers: privateHeaders });
 }
