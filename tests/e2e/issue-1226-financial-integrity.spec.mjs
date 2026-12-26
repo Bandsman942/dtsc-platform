@@ -722,6 +722,11 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
     test.setTimeout(120000);
     const context=await signIn(browser,visualReviewer.email,process.env.E2E_ADMIN_PASSWORD);
     const page=await context.newPage();
+    // #1413: this page has been replaced now and then. A failure says by what, and what led there.
+    const trail=[];const told=Date.now();const note=text=>trail.push(`${Date.now()-told} ms · ${text}`);
+    page.on("framenavigated",frame=>{if(frame===page.mainFrame())note("address "+frame.url());});
+    page.on("response",response=>{if(response.status()>=300&&response.url().startsWith(base))note(response.status()+" "+response.request().method()+" "+response.url());});
+    page.on("request",request=>{if(request.headers().rsc)note("page asked again "+request.url());});
     try {
       for(const locale of ["fr","en"]){
         await prisma.user.update({where:{id:visualReviewer.id},data:{locale}});
@@ -740,7 +745,10 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
           await expect(async()=>{
             if(!(await support.isVisible()))await openHelp.press("Enter",{timeout:2_000});
             await expect(support).toBeVisible({timeout:2_000});
-          }).toPass({timeout:15_000});
+          }).toPass({timeout:15_000}).catch(async error=>{
+            const shown=await page.locator("body").innerText().catch(cause=>String(cause));
+            throw new Error([error.message,"#1413 · "+page.url(),...trail,"lang "+await page.locator("html").getAttribute("lang"),shown.slice(0,1500)].join("\n"));
+          });
           const back=support.getByRole("link",{name:locale==="fr"?"Revenir au module":"Return to the module",exact:true});
           await expect(back).toHaveAttribute("href","/enterprise-modules/"+module);
           await back.click();
