@@ -95,6 +95,8 @@ async function decideDomainApproval(organizationId: string, current: CurrentAppr
   if (data.action === "CANCEL") {
     // Cancelling the request alone would leave its record waiting for a decision that nobody can take any more.
     if (current.revision !== data.revision) throw new ApprovalCoordinationError("VERSION_MISMATCH", 409, "Cette validation a changé. Actualisez avant de continuer.");
+    // What is already decided is given up in its own module, by whoever has the right to there.
+    if (current.status !== "PENDING") throw new ApprovalCoordinationError("INVALID_STATE", 409, "Cette validation n’est plus en attente.");
     const reason = data.decisionComment?.trim() || "Annulée depuis Validations";
     if (current.targetEntityType === "EnterpriseLeaveRequest" && revision !== null) return cancelEnterpriseLeaveRequest(organizationId, current.targetEntityId, actorUserId, { revision, reason }, { canManage });
     if (current.targetEntityType === "EnterpriseTimesheet" && revision !== null) return withdrawEnterpriseTimesheet(organizationId, current.targetEntityId, actorUserId, { revision, reason }, { canManage });
