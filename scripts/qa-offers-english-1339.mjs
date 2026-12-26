@@ -30,7 +30,7 @@ const four = (row) => `name: ${row}.name, nameEn: ${row}.nameEn, description: ${
 for (const [row, count] of [["current", 2], ["next", 1], ["updated", 1]]) assert.equal(route.split(four(row)).length - 1, count, `billing-plans: the four texts of ${row}`);
 
 // 4. Reading: every surface asks offerText, none shows the French name by itself.
-for (const file of ["app/tarifs/page.tsx", "app/billing/page.tsx", "lib/account/personal-workspace.ts", "lib/console/console-billing.ts", "lib/console/console-organizations.ts", "lib/console/console-ai-configuration.ts", "lib/console/registers/subscription-history.ts", "components/admin/manual-subscription-payments-admin.tsx"]) assert.match(read(file), /\bofferText\(/, file);
+for (const file of ["app/tarifs/page.tsx", "app/billing/page.tsx", "lib/account/personal-workspace.ts", "lib/console/console-billing.ts", "lib/console/console-organizations.ts", "lib/console/console-payments.ts", "lib/console/console-client-record.ts", "lib/console/console-ai-configuration.ts", "lib/console/registers/subscription-history.ts", "components/admin/manual-subscription-payments-admin.tsx"]) assert.match(read(file), /\bofferText\(/, file);
 const billing = read("app/billing/page.tsx");
 assert.doesNotMatch(billing, /\{[\w.?]*(plan|offer)\??\.name[ }]|positioningFr|\.capabilityLabel/, "Subscription: an offer or a level shown in French only.");
 for (const file of ["components/billing/billing-plans.tsx", "components/billing/organization-billing-plans.tsx"]) assert.match(read(file), /lang=\{plan\.nameLang\}[\s\S]*lang=\{plan\.descriptionLang\}/, file);

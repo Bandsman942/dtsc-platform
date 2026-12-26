@@ -33,4 +33,6 @@ La source canonique est `lib/console/console-routes.ts`.
 - `/admin?group=` ouvrait une page de cartes. L’adresse mène maintenant à l’espace : `governance` → À traiter, `customers` → Clients, `engagement` → Site public, `internal` → Équipe DTSC, `identity` et `platform` → Plateforme.
 - Une rubrique à plusieurs vues en montre une à la fois, avec son adresse `?focus=`. `resolveConsoleView()` choisit la vue quand l’adresse ne la nomme pas : un lien qui filtre les paiements ouvre les paiements.
 
+`/admin/organizations?organization=<id>` ouvre la page d’une entreprise (#1438). `organizationId=<id>` filtre les paiements, les tickets et les comptes sur elle.
+
 Les filtres sont conservés lors de la normalisation. Un alias ne redirige qu’une fois et ne produit jamais de boucle. Les liens du registre, de la navigation et des guides utilisent les routes canoniques.

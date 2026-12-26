@@ -6,11 +6,12 @@ import { ConsoleSubsection, ConsoleViews } from "@/components/admin/console-subs
 import { CreateUserForm } from "@/components/admin/create-user-form";
 import { NewsletterSubscribersManager } from "@/components/admin/newsletter-subscribers-manager";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
+import { clientCompanyName } from "@/lib/console/console-client-record";
 import { exportHref } from "@/lib/console/console-export";
 import { getConsoleUsersDataset } from "@/lib/console/console-users";
 import { toJsonSafe } from "@/lib/console/console-utils";
 import type { ConsoleSectionContext } from "./context";
-import { enumOptions, enumValue } from "./section-utils";
+import { companyFilter, enumOptions, enumValue } from "./section-utils";
 
 export default async function UsersSection(context: ConsoleSectionContext) {
   const { section, user, t, view, canManage } = context;
@@ -31,7 +32,10 @@ export default async function UsersSection(context: ConsoleSectionContext) {
 async function Accounts({ user, locale, t, params, view, pathname, pageSize, canManage, can }: ConsoleSectionContext) {
   const role = enumValue(UserRole, params.role);
   const status = enumValue(UserStatus, params.status);
-  const dataset = await getConsoleUsersDataset({ page: params.page, pageSize, search: params.search, role, status, organizationId: params.organizationId });
+  const [dataset, company] = await Promise.all([
+    getConsoleUsersDataset({ page: params.page, pageSize, search: params.search, role, status, organizationId: params.organizationId }),
+    clientCompanyName(params.organizationId),
+  ]);
   return (
     <div className="min-w-0 space-y-3">
       {canManage ? <CreateUserForm canAssignAdmin={user.role === UserRole.ADMIN} startOpen={view === "users-create"} /> : null}
@@ -40,6 +44,7 @@ async function Accounts({ user, locale, t, params, view, pathname, pageSize, can
         filters={[
           { name: "role", label: t("console.filters.role"), value: role, options: enumOptions(Object.values(UserRole), locale), quick: ["ADMIN", "MANAGER", "SUPPORT"] },
           { name: "status", label: t("console.filters.status"), value: status, options: enumOptions(Object.values(UserStatus), locale) },
+          ...companyFilter(t, params.organizationId, company),
         ]}
         exports={await can(CONSOLE_CAPABILITIES.AUDIT_EXPORT) ? [{ href: exportHref("users", params), label: locale === "en" ? "Export users" : "Exporter les utilisateurs" }] : []}
       />

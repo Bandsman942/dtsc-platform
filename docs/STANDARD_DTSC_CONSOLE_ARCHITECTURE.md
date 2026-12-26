@@ -30,6 +30,17 @@
 - `DockedFloatingActions` range les actions rapides dans l’en-tête : le bouton flottant recouvrait les actions des lignes.
 - Limite : la recherche respecte les accents des données (« ecole » ne trouve pas « École »).
 
+### Page d’une entreprise (#1438)
+
+- Adresse : `/admin/organizations?organization=<id>`, produite par `clientCompanyHref()`. Aucune route ajoutée. Les filtres de la liste restent dans l’adresse et le lien de retour les rend.
+- `getConsoleClientRecord()` lit la page. Un bloc fermé à la personne n’est pas lu : `subscriptions` ouvre l’abonnement et les paiements, `support` les tickets, `security-audit` l’activité. Le reste suit `organizations`.
+- `CLIENT_ACTIVITY` est la liste fermée des actes de DTSC. Le journal contient aussi ce que l’entreprise fait dans son espace : une action absente de la liste n’arrive jamais sur la page. Une nouvelle action de la Console s’ajoute à la liste et à ses mots.
+- La page ne lit que la relation entre DTSC et son client. Le texte d’un ticket se lit dans Support, avec son droit.
+- `consolePaymentWhere()` filtre la liste, ses totaux et son export. `paymentTotals()` donne un total par devise et par état, sans conversion. Un paiement appartient à une entreprise directement ou par l’abonnement qu’il règle.
+- `consoleOrganizationFilter()` sert la liste et son export. Une offre désigne l’abonnement actuel.
+- `ClientOrganizationActions` et `ClientSubscriptionActions` portent les actions et leurs formulaires, pour les listes et pour la page.
+- `PATCH /api/admin/client-organizations/[id]`, action `update` : `expectedUpdatedAt` refuse en 409 `RECORD_CHANGED` une fiche changée entre-temps. Action `update_subscription` : motif obligatoire.
+
 ### Décider depuis « À traiter » (#1434)
 
 `app/admin/sections/overview.tsx` montre d’abord les demandes de second accord de la personne, puis ses files. Une file s’ouvre dans la même page par `?focus=` : `decide-payroll`, `decide-work`, `decide-payments`, `decide-recovery`. Elle réutilise le panneau de sa rubrique, filtré sur ce que la personne peut décider, avec la même condition que son compteur.

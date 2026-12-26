@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { buildConsoleNavigation, getConsoleSectionAccess } from "@/lib/console/console-navigation";
 import { consoleOrganizationWhere } from "@/lib/console/console-organizations";
 import { normalizeConsoleSearch } from "@/lib/console/console-pagination";
-import { getConsoleSectionHref, type ConsoleSectionId } from "@/lib/console/console-routes";
+import { clientCompanyHref, getConsoleSectionHref, type ConsoleSectionId } from "@/lib/console/console-routes";
 import { consoleUserWhere } from "@/lib/console/console-users";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +21,7 @@ const sources: Partial<Record<ConsoleSectionId, (search: string) => Promise<Cons
   organizations: async (search) => (await prisma.organization.findMany({
     where: consoleOrganizationWhere({ search }), orderBy: [{ name: "asc" }, { id: "asc" }], take: LIMIT + 1,
     select: { id: true, name: true, status: true, city: true, country: true },
-  })).map((item) => ({ id: item.id, title: item.name, meta: [item.city, item.country].filter(Boolean).join(" · "), status: item.status, href: getConsoleSectionHref("organizations", { search: item.name }) })),
+  })).map((item) => ({ id: item.id, title: item.name, meta: [item.city, item.country].filter(Boolean).join(" · "), status: item.status, href: clientCompanyHref(item.id) })),
   users: async (search) => (await prisma.user.findMany({
     where: consoleUserWhere({ search }), orderBy: [{ name: "asc" }, { id: "asc" }], take: LIMIT + 1,
     select: { id: true, name: true, email: true, status: true },
