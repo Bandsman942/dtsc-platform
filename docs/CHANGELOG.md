@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.75.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
+## 2026-12-26 — v1.76.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
 
 - **Second accord** : donner le rôle Administrateur ou une permission, changer un salaire ou un poste, suspendre un client ou arrêter son abonnement peut attendre une seconde personne. Rien ne change avant sa réponse.
 - Le CEO approuve les accès, les salaires et les postes. Le COO approuve la suspension d’un client et l’arrêt d’un abonnement. Chacun remplace l’autre quand il est l’auteur ou la personne concernée, ou quand le poste est vacant.
@@ -9,6 +9,15 @@
 - Correction : les paiements manuels à valider et les récupérations de compte manquaient dans « À traiter ».
 - Correction : « Preuves de maturité en attente » comptait des preuves alors que la liste montre des modules.
 - Migration additive : une table et un réglage. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#second-accord-1434), [recette](QA_REGRESSION_CHECKLIST.md#1434--console--second-accord-et-file-de-décisions).
+
+## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+
+- Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
+- Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
+- « Relancer l’envoi » reprend seulement les e-mails non partis, pendant 7 jours. Ensuite leur contenu est effacé.
+- Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
+- Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
+- La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
 
 ## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
 

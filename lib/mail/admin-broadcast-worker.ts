@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { emptyFinishedBroadcasts } from "@/lib/mail/sent-content";
 import { sendZohoMailWebhook, sendZohoOutboundMail } from "@/lib/zoho-mail";
 import {
   ADMIN_BROADCAST_EMAIL_DELIVERY_ENTITY_TYPE,
@@ -213,6 +214,7 @@ async function dispatch(event: ClaimedBroadcastEmailEvent) {
     ? {
         ...master,
         to: [delivery.recipientEmail!],
+        subject: personalizeUserToken(master.subject, delivery.recipientName || "client DTSC") || master.subject,
         message: personalizeUserToken(master.message, delivery.recipientName || "client DTSC") || master.message,
         htmlMessage: personalizeUserToken(master.htmlMessage, delivery.recipientName || "client DTSC"),
       }
@@ -231,7 +233,8 @@ async function settleEvent(event: ClaimedBroadcastEmailEvent, workerId: string) 
     await dispatch(event);
     await prisma.enterpriseDomainEvent.updateMany({
       where: { id: event.id, processingStatus: "PROCESSING", lockedBy: workerId },
-      data: { processingStatus: "PROCESSED", processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+      // Sent: the addresses leave in the same write. The row and its key stay, so that it can never be queued twice.
+      data: { processingStatus: "PROCESSED", processedAt: new Date(), lockedAt: null, lockedBy: null, lastError: null, payloadJson: Prisma.DbNull },
     });
     return "processed" as const;
   } catch (error) {
@@ -277,6 +280,9 @@ export async function processPendingAdminBroadcastEmailJobs({
       else failed += 1;
     }
   }
+
+  // The nightly run does it again if this fails: a cleaning never turns a sent e-mail into an error.
+  if (processed) await emptyFinishedBroadcasts().catch(() => console.error("Broadcast content not emptied yet"));
 
   const queueAfter = await getAdminBroadcastEmailQueueSnapshot();
   return {
