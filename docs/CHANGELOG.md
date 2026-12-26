@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.71.1 candidate — Notifications : effacer à l’échéance (#1414)
+## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
 
 - Une notification plus ancienne que la durée réglée dans la Console est effacée chaque nuit. Avant, elle était seulement masquée dans deux écrans.
 - Un favori reste tant que l’étoile est gardée. Avant, il disparaissait comme les autres.
@@ -8,6 +8,16 @@
 - Console, Paramètres globaux : notifications au-delà de la durée et dernier effacement. Raccourcir la durée annonce d’abord le nombre effacé.
 - Chaque passage laisse une trace d’audit, avec le nombre et la durée seulement.
 - Éteint en Production jusqu’à l’accord du propriétaire (`NOTIFICATION_RETENTION_CRON_ENABLED`). Aucune migration. [Règles et recette](NOTIFICATIONS_ACTION_CENTER_2.md#conservation-et-effacement-1414).
+
+## 2026-12-26 — v1.72.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
+
+- HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.
+- **À vérifier après la mise en production** : une permission « Accéder à » déjà donnée à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, donnez-lui « Gérer l’espace ».
+- Les actions sensibles demandent votre mot de passe dans une même fenêtre : droits, réglages, abonnement ou suspension d’un client, envoi à tous, suppression d’un dossier. La confirmation vaut cinq minutes et votre saisie reste en place.
+- Les diffusions et les newsletters sont écrites dans le journal d’audit, avec leur auteur.
+- Le dernier administrateur reste protégé quand deux retraits arrivent en même temps.
+- La Console lit vos permissions une seule fois par page.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#consulter-et-gérer-un-espace-de-poste-1424), [recette](QA_REGRESSION_CHECKLIST.md#1424--console--consulter-gérer-confirmer).
 
 ## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
 

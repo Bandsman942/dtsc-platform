@@ -45,7 +45,7 @@ const profiles = {
   users() {
     has("lib/console/console-users.ts", "parseConsolePagination");
     has("lib/console/console-user-protection.ts", "LAST_ADMIN_PROTECTED");
-    for (const file of ["role", "status", "limits"]) has(`app/api/admin/users/[id]/${file}/route.ts`, "requireConsoleCapability");
+    for (const file of ["role", "status", "limits"]) has(`app/api/admin/users/[id]/${file}/route.ts`, "requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE");
     has("app/api/admin/exports/users/handler.ts", "CONSOLE_USERS_EXPORTED");
   },
   organizations() {
@@ -85,7 +85,7 @@ const profiles = {
     has("prisma/schema.prisma", "model FeatureFlag");
     has("prisma/schema.prisma", "model PlatformSettingHistory");
     has("app/api/admin/settings/route.ts", "platformSettingHistory");
-    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleCapability");
+    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
     noMatch("components/admin/admin-settings-panel.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
   },
   security() {

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { dtscIdentityFields, dtscIdentitySchema, legalIdentityFields, type DtscIdentity, type DtscIdentityField } from "@/lib/identity/dtsc-identity";
 
@@ -103,7 +104,7 @@ export function DtscIdentityPanel({ identity, revision, lastChange, mailbox, lin
       confirmLabel: tr("Publier"), cancelLabel: tr("Annuler"), reason: { label: tr("Motif"), minLength: 3 },
     });
     if (!answer.confirmed) { setSubmitting(false); return; }
-    const response = await fetch("/api/admin/settings", {
+    const response = await consoleFetch("/api/admin/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ revision, reason: answer.reason, identity: parsed.data }),
     }).catch(() => null);

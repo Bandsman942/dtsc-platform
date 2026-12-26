@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./support/test.mjs";
+import { answerIdentityDialog, confirmIdentity } from "./support/identity.mjs";
 import { PrismaClient } from "@prisma/client";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -69,6 +70,7 @@ test("a change made in the Console shows on every public page", async ({ page, c
   await expect(dialog.getByRole("button", { name: "Publier" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("Essai automatique");
   await dialog.getByRole("button", { name: "Publier" }).click();
+  await answerIdentityDialog(page);
   await expect(page.getByText("Identité publiée.")).toBeVisible();
   await expect(form.getByText("Mentions légales renseignées : 1 sur 6")).toBeVisible();
   await expect(form.getByText(/par QA Identity admin/)).toBeVisible();
@@ -129,6 +131,8 @@ test("permissions, origin and simultaneous changes are checked", async ({ browse
   const other = await browser.newContext();
   await signIn(other, "other");
   expect((await put(other, change, { origin: "https://example.com" })).status()).toBe(403);
+  expect((await put(other, change)).status()).toBe(428);
+  await confirmIdentity(other);
   expect((await put(other, { ...change, reason: " " })).status()).toBe(400);
   const invalid = await put(other, { ...change, identity: { ...identity, fullName: "<b>x</b>", facebookUrl: "javascript:alert(1)" } });
   expect(await invalid.json()).toEqual({ reasonCode: "VALIDATION_ERROR", fields: { fullName: "CHARACTERS", facebookUrl: "LINK" } });

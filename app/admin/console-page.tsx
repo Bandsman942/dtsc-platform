@@ -15,6 +15,7 @@ import { ConsoleAiConfigurationPanel } from "@/components/admin/console-ai-confi
 import { ConsoleAiPolicyManager } from "@/components/admin/console-ai-policy-manager";
 import { AdminAuditTables } from "@/components/admin/admin-audit-tables";
 import { ConsoleSessionsSecurityPanel } from "@/components/admin/console-sessions-security-panel";
+import { ConsoleIdentityDialog } from "@/components/admin/console-identity-dialog";
 import { ConsoleMfaRecoveryPanel } from "@/components/admin/console-mfa-recovery-panel";
 import { ConsoleMfaPolicyPanel } from "@/components/admin/console-mfa-policy-panel";
 import { AdminBillingSubscriptions } from "@/components/admin/admin-billing-subscriptions";
@@ -58,7 +59,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { TicketBoard } from "@/components/support/ticket-board";
 import { canAccessAdministration, parseAdminRoleAccess, type AdminBlockId } from "@/lib/admin-access";
 import { getSession, requireUser } from "@/lib/auth";
-import { canAccessAdminSection } from "@/lib/business-roles";
+import { canAccessAdminSection, canManageAdminSection } from "@/lib/business-roles";
 import { getConsoleAuditDataset } from "@/lib/console/console-audit";
 import { getConsoleAiDataset } from "@/lib/console/console-ai";
 import { getConsoleMcpGovernance } from "@/lib/console/console-ai-mcp";
@@ -154,7 +155,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
   const activeManageCapability = manageCapability[activeSection];
   const canManage = activeManageCapability
     ? (await getConsoleAccessDecision({ user, capability: activeManageCapability, adminRoleAccess })).allowed
-    : Boolean(CONSOLE_SECTION_ADMIN_BLOCK[activeSection] && await canAccessAdminSection(user, CONSOLE_SECTION_ADMIN_BLOCK[activeSection] as AdminBlockId, adminRoleAccess));
+    : Boolean(CONSOLE_SECTION_ADMIN_BLOCK[activeSection] && await canManageAdminSection(user, CONSOLE_SECTION_ADMIN_BLOCK[activeSection] as AdminBlockId, adminRoleAccess));
   const t = (key: string) => translate(user.locale, key);
   const locale = user.locale === "en" ? "en" : "fr";
   // A read-only Console user may open /admin/users but must not be routed into
@@ -310,6 +311,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
         }))}
       >
         {content}
+        <ConsoleIdentityDialog />
       </ConsoleWorkspaceShell>
     </AppShell>
   );
@@ -357,7 +359,7 @@ function renderInternalSection(
   const copy = (source: string) => translateInternalAdminSystemCopy(locale, source);
   if (section === "hr-cfo") return (
     <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "payroll", titleKey: "payroll", content: <PayrollWorkflowPanel locale={locale} embedded /> },
+      { id: "payroll", titleKey: "payroll", content: <PayrollWorkflowPanel locale={locale} canManage={canManage} embedded /> },
       { id: "invoices", titleKey: "invoices", content: <HrcfoInvoiceList canRead={canReadHrcfoInvoices} /> },
       { id: "treasury", titleKey: "operations", content: <InternalFinanceControls /> },
       { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow={copy("Gestion interne")} title={copy("Opérations HR & CFO")} description={copy("Dossiers RH, budgets, dépenses, comptes et contrôles depuis les moteurs canoniques.")} playbook={["Dossier RH", "Budget", "Dépense", "Validation", "Paiement", "Audit"].map(copy)} datasets={data.hrcfoDatasets.filter((item) => item.id !== "payrolls")} canEdit={canManage} embedded /> },
@@ -370,16 +372,20 @@ function renderInternalSection(
   );
   if (section === "coo") return (
     <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="COO" locale={locale} embedded /> },
-      { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="COO" locale={locale} embedded /> },
+      ...(canManage ? [
+        { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="COO" locale={locale} embedded /> },
+        { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="COO" locale={locale} embedded /> },
+      ] as const : []),
       { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Chief Operating Officer" title={copy("Pilotage COO")} description={copy("Opérations, tâches, demandes, blocages, réunions et rapports.")} playbook={["Cadrage", "Assignation", "Coordination", "Validation", "Rapport"].map(copy)} datasets={data.cooDatasets} canEdit={canManage} embedded /> },
     ]} />
   );
   if (section === "ceo") return (
     <InternalDepartmentWorkspace locale={locale} sections={[
       { id: "executive", titleKey: "executive", content: <CeoExecutiveSummary groups={data.ceoExecutiveGroups} dateStart={ceoStart} dateEnd={ceoEnd} embedded /> },
-      { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="CEO" locale={locale} embedded /> },
-      { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="CEO" locale={locale} embedded /> },
+      ...(canManage ? [
+        { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="CEO" locale={locale} embedded /> },
+        { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="CEO" locale={locale} embedded /> },
+      ] as const : []),
       { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Chief Executive Officer" title={copy("Supervision CEO")} description={copy("Objectifs, décisions, risques et indicateurs réels consolidés.")} playbook={["Synthèse", "Alerte", "Décision", "Arbitrage", "Suivi"].map(copy)} datasets={data.ceoDatasets} canEdit={canManage} embedded /> },
     ]} />
   );

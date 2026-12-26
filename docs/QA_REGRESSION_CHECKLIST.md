@@ -1093,3 +1093,15 @@ Documenter dans le ticket ou la PR:
 - [ ] Manager sans « Administrer abonnements et facturation » : les abonnements se consultent, aucune action n’est proposée. Avec la permission, les actions reviennent.
 - [ ] Connexion, changement et réinitialisation du mot de passe, double authentification : inchangés.
 - [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur le formulaire de création.
+
+## #1424 · Console · Consulter, gérer, confirmer
+
+- [ ] `pnpm qa:console-write-guards` et `tests/e2e/issue-1420-console-access.spec.mjs`.
+- [ ] Permissions individuelles : donner « Consulter l’espace SCO » à une personne sans le poste. Elle voit les fournisseurs, sans Nouveau, Modifier ni Supprimer. Donner « Gérer l’espace SCO » : les boutons arrivent.
+- [ ] Titulaire d’un poste : créer et modifier un dossier de son espace, sans changement.
+- [ ] Supprimer un dossier : la fenêtre « Confirmez votre identité » s’ouvre. Un mauvais mot de passe affiche l’erreur ; Annuler ne supprime rien ; le bon mot de passe supprime.
+- [ ] Une seconde action sensible dans les cinq minutes ne redemande pas le mot de passe.
+- [ ] Avec la double authentification active : le code de sécurité est demandé et accepté.
+- [ ] Suspendre une entreprise, changer un abonnement, enregistrer les réglages, publier l’identité, envoyer une diffusion : une confirmation, puis le résultat habituel.
+- [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
+- [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.

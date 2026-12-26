@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { consoleFetch } from "@/lib/client-console-fetch";
 
  type PermissionCatalogItem = {
   code: string;
@@ -122,7 +123,7 @@ export function DtscIndividualPermissionsPanel() {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const expiresOn = String(form.get("expiresOn") || "");
-    const response = await fetch("/api/admin/individual-permissions", {
+    const response = await consoleFetch("/api/admin/individual-permissions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -151,7 +152,7 @@ export function DtscIndividualPermissionsPanel() {
     const reason = answer.reason;
     if (!answer.confirmed || !reason) return;
     setSaving(true);
-    const response = await fetch("/api/admin/individual-permissions", {
+    const response = await consoleFetch("/api/admin/individual-permissions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ grantId, reason }),

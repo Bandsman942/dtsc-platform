@@ -7,6 +7,7 @@ import { DtscIndividualPermissionsPanel } from "@/components/admin/dtsc-individu
 import { OperationalSlaPanel } from "@/components/admin/operational-sla-panel";
 import { Button } from "@/components/ui/button";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { adminBlocks, type AdminRoleAccess } from "@/lib/admin-access";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
@@ -24,7 +25,7 @@ export function AdminAccessPanel({ access }: { access: AdminRoleAccess }) {
     const form = new FormData(event.currentTarget);
     const payload = Object.fromEntries(configurableRoles.map((role) => [role, form.getAll(role).map(String)]));
     setSaving(true);
-    const response = await fetch("/api/admin/access", {
+    const response = await consoleFetch("/api/admin/access", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

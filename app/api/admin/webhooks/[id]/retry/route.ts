@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { processStoredWebhookEvent } from "@/lib/console/console-webhooks";
@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, { params }: Params) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.WEBHOOK_RETRY);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.WEBHOOK_RETRY);
   if (access.response) return access.response;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid retry request", reasonCode: "VALIDATION_ERROR" }, { status: 400 });

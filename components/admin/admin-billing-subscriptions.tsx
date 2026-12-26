@@ -3,6 +3,7 @@
 import { consoleStatusTone } from "@/components/admin/console-status-tone";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -146,7 +147,7 @@ export function AdminBillingSubscriptions({
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(url, {
+      const response = await consoleFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

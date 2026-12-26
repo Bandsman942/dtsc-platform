@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
+import { answerIdentityDialog } from "./support/identity.mjs";
 import { expect, test } from "./support/test.mjs";
 
 const base = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
@@ -142,6 +143,7 @@ test("the Console announces the number before a shorter duration is saved, on ev
 
   await save.click();
   await dialog.getByRole("button", { name: "Raccourcir la durée" }).click();
+  await answerIdentityDialog(page);
   await expect.poll(duration).toBe(30);
   const change = await db.auditLog.findFirst({ where: { action: "CONSOLE_SETTINGS_UPDATED", userId: `${prefix}-admin` }, orderBy: { createdAt: "desc" } });
   expect([change.beforeJson.notificationRetentionDays, change.afterJson.notificationRetentionDays]).toEqual([60, 30]);

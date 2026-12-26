@@ -1,19 +1,15 @@
-import { isDtscInternalSession } from "@/lib/organizations";
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { getSession } from "@/lib/auth";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { adminBlocks } from "@/lib/admin-access";
 import { prisma } from "@/lib/prisma";
 import { adminAccessSchema } from "@/lib/validators";
 
 export async function PATCH(req: Request) {
-  const session = await getSession();
-  if (!session || !isDtscInternalSession(session) || session.role !== UserRole.ADMIN) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const { session, response } = await requireConsoleWrite(req, "ADMINISTRATOR", { identity: "ACCESS_MATRIX" });
+  if (!session) return response;
 
-  const body = adminAccessSchema.safeParse(await req.json());
+  const body = adminAccessSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     return NextResponse.json({ error: "Invalid admin access settings" }, { status: 400 });
   }

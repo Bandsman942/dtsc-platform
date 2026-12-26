@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { reconcilePaidSubscriptionIncomeTransactions } from "@/lib/hr-cfo-finance";
@@ -13,7 +13,7 @@ const schema = z.object({ reason: z.string().trim().min(3).max(500), limit: z.co
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.RECONCILE_BILLING);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.RECONCILE_BILLING);
   if (access.response) return access.response;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid reconciliation request", reasonCode: "VALIDATION_ERROR" }, { status: 400 });

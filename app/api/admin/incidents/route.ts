@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { prisma } from "@/lib/prisma";
@@ -32,7 +32,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.SECURITY_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.SECURITY_MANAGE);
   if (access.response) return access.response;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid incident", reasonCode: "VALIDATION_ERROR" }, { status: 400 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma, UserRole } from "@prisma/client";
 import { z } from "zod";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +13,7 @@ import { getAppSettings } from "@/lib/settings";
 import { publicPublicationEditorSchema } from "@/lib/publication-editor-schema";
 
 export async function POST(req: Request) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_READ);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.CONTENT_READ);
   if (access.response) return access.response;
   const settings = await getAppSettings();
   const canCreateDraft = access.session.role === UserRole.ADMIN || (access.session.role !== UserRole.CLIENT && settings.allowNonClientPublicationDrafts);
@@ -76,7 +76,7 @@ const conflict = () => NextResponse.json({ reasonCode: "REVISION_CONFLICT" }, { 
 /** One section of the public site: registers, logos, testimonials or questions. Same route as the publications: the number of routes is capped. */
 export async function PUT(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ reasonCode: "ORIGIN_DENIED" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.CONTENT_MANAGE);
   if (access.response) return access.response;
   const body = siteContentRequestSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ reasonCode: "VALIDATION_ERROR", fields: {} }, { status: 400 });

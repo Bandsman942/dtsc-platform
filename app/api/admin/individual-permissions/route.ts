@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
+import { requireConsoleAdministrator, requireConsoleWrite } from "@/lib/admin-api";
 import { z } from "zod";
-import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import {
   buildDtscPermissionGrantKey,
   DTSC_INDIVIDUAL_PERMISSION_CATALOG,
   isKnownDtscIndividualPermission,
 } from "@/lib/dtsc-individual-permissions";
-import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
-import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 const grantSchema = z.object({
@@ -28,17 +25,12 @@ const revokeSchema = z.object({
   reason: z.string().min(3).max(800),
 });
 
-async function requireAdmin(req: Request, startedAt: number) {
-  const session = await getSession();
-  if (!session) {
-    await writeApiLog({ request: req, statusCode: 401, startedAt });
-    return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }), session: null };
-  }
-  if (!isDtscInternalSession(session) || session.role !== UserRole.ADMIN) {
-    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
-    return { response: NextResponse.json({ error: "Forbidden", message: "Seul un administrateur DTSC peut gérer les permissions individuelles." }, { status: 403 }), session: null };
-  }
-  return { response: null, session };
+async function requireAdmin(req: Request, startedAt: number, identity?: string) {
+  const access = identity
+    ? await requireConsoleWrite(req, "ADMINISTRATOR", { identity })
+    : await requireConsoleAdministrator();
+  if (access.response) await writeApiLog({ request: req, statusCode: access.response.status, startedAt, metadata: { reasonCode: access.reasonCode } });
+  return access;
 }
 
 export async function GET(req: Request) {
@@ -73,10 +65,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const auth = await requireAdmin(req, startedAt);
+  const auth = await requireAdmin(req, startedAt, "INDIVIDUAL_PERMISSION");
   if (!auth.session) return auth.response;
-  const limited = await rateLimit(getRateLimitKey(req, `individual-permission-grant:${auth.session.userId}`), 120, 60 * 60 * 1000);
-  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
   const parsed = grantSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success || !isKnownDtscIndividualPermission(parsed.data?.permissionCode || "")) {
@@ -140,10 +130,8 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const auth = await requireAdmin(req, startedAt);
+  const auth = await requireAdmin(req, startedAt, "INDIVIDUAL_PERMISSION");
   if (!auth.session) return auth.response;
-  const limited = await rateLimit(getRateLimitKey(req, `individual-permission-revoke:${auth.session.userId}`), 120, 60 * 60 * 1000);
-  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
   const parsed = revokeSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });

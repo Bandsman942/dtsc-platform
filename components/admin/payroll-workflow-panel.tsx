@@ -53,7 +53,7 @@ const emptyForm: FormState = {
   notes: "",
 };
 
-export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: string | null; embedded?: boolean }) {
+export function PayrollWorkflowPanel({ locale, canManage, embedded = false }: { locale?: string | null; canManage: boolean; embedded?: boolean }) {
   const { tr } = useConsoleCopy();
   const t = useCallback((key: string) => translate(locale, `payrollWorkflow.${key}`), [locale]);
   const [employees, setEmployees] = useState<PayrollEmployeeOption[]>([]);
@@ -251,7 +251,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
       {!embedded ? (
       <ModuleHeader eyebrow="HR & CFO" title={t("hrTitle")} count={`${filtered.length}/${payrolls.length}`} description={t("hrDescription")} />
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("metricDraft"), metrics.draft], [t("metricPending"), metrics.pending], [t("metricValidated"), metrics.validated], [t("metricPaid"), metrics.paid]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}<Button type="button" onClick={openCreate} className="ml-auto rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" />{t("prepare")}</Button></div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("metricDraft"), metrics.draft], [t("metricPending"), metrics.pending], [t("metricValidated"), metrics.validated], [t("metricPaid"), metrics.paid]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}{canManage ? <Button type="button" onClick={openCreate} className="ml-auto rounded-lg bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" />{t("prepare")}</Button> : null}</div>
       <div className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Période du")}<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-11 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Au")}<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-11 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>{tr("Effacer")}</Button> : null}</div>
       <nav aria-label={t("filters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "DRAFT", "PENDING_APPROVAL", "CHANGES_REQUESTED", "VALIDATED", "REJECTED", "PAID", "CANCELLED"].map((value) => <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? payrolls.length : payrolls.filter((item) => item.status === value).length}</button>)}</nav>
       <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={payrolls.length} filteredCount={filtered.length} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
@@ -269,7 +269,7 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
                   openLabel={`${t("open")} ${payroll.employee.fullName}`}
                   actions={<ContextActions label={t("actions")} actions={[
                     { id: "open", label: t("open"), icon: Eye, onSelect: () => setSelected(payroll) },
-                    ...(!payroll.isLegacy && (payroll.status === "DRAFT" || payroll.status === "CHANGES_REQUESTED") ? [{ id: "edit", label: t("edit"), icon: RefreshCw, onSelect: () => openEdit(payroll) }] : []),
+                    ...(canManage && !payroll.isLegacy && (payroll.status === "DRAFT" || payroll.status === "CHANGES_REQUESTED") ? [{ id: "edit", label: t("edit"), icon: RefreshCw, onSelect: () => openEdit(payroll) }] : []),
                   ]} />}
                 />
               ))}
@@ -330,9 +330,9 @@ export function PayrollWorkflowPanel({ locale, embedded = false }: { locale?: st
       >
         {selected ? <PayrollDetail payroll={selected} locale={locale} t={t} /> : null}
         {selected && !selected.isLegacy ? <div data-responsive-actions className="mt-4 flex flex-wrap gap-2 border-t border-dtsc-border pt-4">
-          {(selected.status === "DRAFT" || selected.status === "CHANGES_REQUESTED") ? <Button type="button" disabled={selected.submissionReadiness?.ready === false} title={selected.submissionReadiness?.blockers[0]?.message} onClick={() => { setActionError(""); setConfirmAction("SUBMIT"); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><Send className="h-4 w-4" />{t("submit")}</Button> : null}
-          {selected.status === "DRAFT" ? <Button type="button" variant="outline" onClick={() => { setActionError(""); setConfirmAction("CANCEL"); }} className="rounded-xl border-red-500/40 text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{t("cancelPayroll")}</Button> : null}
-          {selected.status === "VALIDATED" ? <Button type="button" onClick={() => { setActionError(""); setConfirmAction("PAID"); }} className="rounded-xl bg-emerald-700 text-white"><CheckCircle2 className="h-4 w-4" />{t("markPaid")}</Button> : null}
+          {canManage && (selected.status === "DRAFT" || selected.status === "CHANGES_REQUESTED") ? <Button type="button" disabled={selected.submissionReadiness?.ready === false} title={selected.submissionReadiness?.blockers[0]?.message} onClick={() => { setActionError(""); setConfirmAction("SUBMIT"); }} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><Send className="h-4 w-4" />{t("submit")}</Button> : null}
+          {canManage && selected.status === "DRAFT" ? <Button type="button" variant="outline" onClick={() => { setActionError(""); setConfirmAction("CANCEL"); }} className="rounded-xl border-red-500/40 text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{t("cancelPayroll")}</Button> : null}
+          {canManage && selected.status === "VALIDATED" ? <Button type="button" onClick={() => { setActionError(""); setConfirmAction("PAID"); }} className="rounded-xl bg-emerald-700 text-white"><CheckCircle2 className="h-4 w-4" />{t("markPaid")}</Button> : null}
         </div> : null}
       </InternalFullScreenSurface>
 
