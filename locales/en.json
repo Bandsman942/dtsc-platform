@@ -1146,7 +1146,7 @@
     "notificationRetention": {
       "label": "How long notifications are kept (days)",
       "rule": "An older notification is erased the next night. A favorite stays as long as its star is kept.",
-      "off": "Erasure is not turned on yet. Older notifications are only hidden.",
+      "off": "Erasure is not turned on yet: an older notification is only hidden. A favorite stays on screen as long as its star is kept.",
       "expired": "Notifications past the saved duration",
       "last": "Last erasure",
       "never": "None yet",

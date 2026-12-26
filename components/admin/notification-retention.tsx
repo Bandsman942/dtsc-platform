@@ -15,8 +15,7 @@ const number = (locale: string | null | undefined, value: number) => new Intl.Nu
 export function NotificationRetentionStatus({ id, state }: { id: string; state: NotificationRetentionState }) {
   const locale = useAppLocale();
   return <div id={id} className="mt-2 grid gap-1 text-sm font-normal leading-6 text-dtsc-muted">
-    <p>{text(locale, "rule")}</p>
-    {state.active ? null : <p role="status" className="rounded-control border border-dtsc-warning bg-dtsc-warning-soft px-3 py-2 text-dtsc-ink">{text(locale, "off")}</p>}
+    {state.active ? <p>{text(locale, "rule")}</p> : <p role="status" className="rounded-control border border-dtsc-warning bg-dtsc-warning-soft px-3 py-2 text-dtsc-ink">{text(locale, "off")}</p>}
     <dl className="divide-y divide-dtsc-border border-y border-dtsc-border">
       <div className="flex flex-wrap justify-between gap-x-4 py-1.5"><dt>{text(locale, "expired")}</dt><dd className="font-semibold tabular-nums text-dtsc-ink">{number(locale, state.expired)}</dd></div>
       <div className="flex flex-wrap justify-between gap-x-4 py-1.5"><dt>{text(locale, "last")}</dt><dd className="font-semibold text-dtsc-ink">{state.lastRunAt ? formatUserDateTime(state.lastRunAt, { locale }) : text(locale, "never")}</dd></div>

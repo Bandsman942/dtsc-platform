@@ -1146,7 +1146,7 @@
     "notificationRetention": {
       "label": "Durée de conservation des notifications (jours)",
       "rule": "Une notification plus ancienne est effacée la nuit suivante. Un favori reste tant que l’étoile est gardée.",
-      "off": "L’effacement n’est pas encore activé. Les notifications plus anciennes sont seulement masquées.",
+      "off": "L’effacement n’est pas encore activé : une notification plus ancienne est seulement masquée. Un favori reste affiché tant que l’étoile est gardée.",
       "expired": "Notifications au-delà de la durée enregistrée",
       "last": "Dernier effacement",
       "never": "Aucun pour le moment",
