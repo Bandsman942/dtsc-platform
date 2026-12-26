@@ -19,6 +19,25 @@ Statut : **implémentation initiale en branche**, non livrée en Production.
 - `/api/account/security/sessions` : liste paginée des appareils actifs, déconnexion d'une session ou de toutes les autres sessions, portée à `session.userId`, même origine, limitation des tentatives, audit.
 - Interface dans Paramètres : états, recherche parmi les sessions chargées, confirmations destructrices, FR/EN, responsive.
 
+## Espace actif et preuve MFA (#1401)
+
+Cinq réponses peuvent réécrire le cookie : le heartbeat, le changement d’espace, la durée de session, la confirmation TOTP et le middleware. Le navigateur garde la dernière reçue, qui peut avoir été signée avant le dernier choix de la personne. Le registre fait donc autorité :
+
+| Colonne | Rôle |
+|---|---|
+| `activeContext`, `activeOrganizationId` | espace choisi en dernier |
+| `contextRevision` | rang du choix, augmenté dans l’écriture même du choix |
+| `mfaVerifiedAt` | dernière preuve MFA de cette session |
+
+- Un cookie de rang inférieur prend l’espace du registre. Le nom et le rôle viennent du membership actuel : les droits de A ne suivent jamais dans B.
+- Membership terminé, session révoquée ou expirée : aucun accès, comme avant.
+- La règle MFA appliquée est celle de l’espace actuel. Une preuve ne sert qu’à la session qui l’a donnée.
+- Le middleware ne lit pas la base : il recopie le rang. Le heartbeat suivant répare le cookie. Jusque-là, le middleware peut orienter d’après l’ancien espace ; les pages et les API suivent toujours le registre.
+
+Migration additive `20261226010000_auth_session_workspace`. Les sessions ouvertes ont le rang 0 et gardent l’espace de leur cookie jusqu’au prochain choix.
+
+Retour arrière : annuler la PR suffit, les colonnes peuvent rester. L’ancienne version ignore le rang et suit de nouveau le cookie.
+
 ## Migration et compatibilité
 
 Migration additive `20261102183000_auth_sessions_registry` : table `AuthSession` et colonne `UserSessionPreference.legacySessionsInvalidBefore`.

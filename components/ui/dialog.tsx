@@ -22,6 +22,8 @@ type DialogProps = {
   className?: string;
   presentation?: "default" | "editor";
   mobileFullscreen?: boolean;
+  /** False when going on without a choice is not safe: no cross, no Escape, no press outside. The footer holds every way out. */
+  dismissible?: boolean;
 };
 
 const EDITABLE_DIALOG_CONTROL_SELECTOR = [
@@ -55,6 +57,7 @@ export function Dialog({
   className,
   presentation = "default",
   mobileFullscreen = false,
+  dismissible = true,
 }: DialogProps) {
   const locale = useAppLocale();
   const titleId = useId();
@@ -97,12 +100,13 @@ export function Dialog({
   }, [onMinimize]);
 
   const handleClose = useCallback(() => {
+    if (!dismissible) return;
     if (persistentCallDialog) {
       void minimizePersistentCall().catch(() => undefined);
       return;
     }
     onClose();
-  }, [minimizePersistentCall, onClose, persistentCallDialog]);
+  }, [dismissible, minimizePersistentCall, onClose, persistentCallDialog]);
 
   useEffect(() => {
     if (!open || minimized) {
@@ -303,7 +307,7 @@ export function Dialog({
                 <Minimize2 className="h-4 w-4" />
               </Button>
             ) : null}
-            {!persistentCallDialog ? (
+            {!persistentCallDialog && dismissible ? (
               <Button
                 type="button"
                 variant="ghost"

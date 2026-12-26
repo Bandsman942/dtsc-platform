@@ -292,6 +292,7 @@ export async function middleware(request: NextRequest) {
         activeOrganizationId: session.activeOrganizationId || null,
         activeOrganizationName: session.activeOrganizationName || null,
         activeOrganizationRole: session.activeOrganizationRole || null,
+        contextRevision: session.contextRevision,
       },
       secret,
       {
