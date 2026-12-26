@@ -4,6 +4,11 @@
 - [ ] Paie : le mois d’un départ se prépare ; le mois suivant ne propose plus la personne.
 - [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
 
+## Conservation de l’IA d’entreprise · #1361
+
+- [ ] [Recette](enterprise-ai-assistant.md#recette-propriétaire-1361) : durée raccourcie, date d’effacement, politique de confidentialité, premier passage après activation.
+- [ ] Un membre sans gestion des paramètres voit la règle, pas le nombre de conversations de l’entreprise.
+
 ## Changement d’entreprise et onglets · #1401
 
 - [ ] Deux onglets dans l’entreprise A. Passer à B dans le premier : le second demande « Continuer dans B » ou « Revenir à A ».

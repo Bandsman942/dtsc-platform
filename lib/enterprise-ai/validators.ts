@@ -92,6 +92,10 @@ export const enterpriseAiUsageQuerySchema = z.object({
   organizationId: z.string().min(1).max(160),
 });
 
+const retentionDays = z.coerce.number().int().min(30).max(3650);
+
+export const enterpriseAiSettingsQuerySchema = enterpriseAiUsageQuerySchema.extend({ retentionDays: retentionDays.optional() });
+
 export const enterpriseAiSettingsUpdateSchema = z.object({
   organizationId: z.string().min(1).max(160),
   enabled: z.coerce.boolean(),
@@ -99,5 +103,5 @@ export const enterpriseAiSettingsUpdateSchema = z.object({
   allowKnowledgeUpload: z.coerce.boolean(),
   allowReadTools: z.coerce.boolean(),
   allowActionDrafts: z.coerce.boolean(),
-  retentionDays: z.coerce.number().int().min(30).max(3650),
+  retentionDays,
 });

@@ -260,7 +260,6 @@ export async function POST(req: Request, { params }: Params) {
     fiscalYearStartMonth: data.fiscalYearStartMonth,
     dateFormat: data.dateFormat,
     numberFormat: data.numberFormat,
-    retentionDays: data.retentionDays,
     ...(previous?.sectorCode === "HEALTH_CARE" ? { health: {
       establishmentType: data.establishmentType,
       patientPrefix: data.patientPrefix,

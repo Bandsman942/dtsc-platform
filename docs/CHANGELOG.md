@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.70.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
+## 2026-12-26 — v1.71.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
 
 - Un contrat actif se termine enfin : dernier jour, motif, et départ de la personne si elle quitte l’entreprise. Une date à venir s’inscrit sans arrêter le contrat.
 - Une personne partie va dans « Partis ». Son dossier et ses contrats restent, elle peut être réintégrée, et son dossier peut alors être archivé.
@@ -13,6 +13,18 @@
 - Correction : « Bimensuelle » voulait dire deux fois par mois ; la fréquence s’appelle « Toutes les deux semaines ».
 - Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
 - Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
+
+## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
+
+- La durée de conservation choisie par une entreprise est appliquée chaque nuit : une conversation est effacée quand elle n’a reçu aucun message depuis cette durée. Avant, le réglage n’avait aucun effet.
+- Correction : une conversation ou un message supprimé était seulement masqué. Il est maintenant effacé définitivement sous 30 jours.
+- Les copies partent aussi : consignes, avis, résultats d’outils, documents du Studio. Les opérations faites dans l’ERP et leur reçu restent.
+- Paramètres : la règle en clair, les conversations concernées et le dernier effacement. Raccourcir la durée annonce d’abord le nombre de conversations effacées.
+- « Infos » d’une conversation donne la date d’effacement prévue et un statut lisible.
+- Chaque passage laisse une trace d’audit par entreprise, sans titre ni texte. Un changement de durée garde l’ancienne et la nouvelle valeur.
+- Politique de confidentialité : durées de l’assistant d’entreprise, en français et en anglais. Nouvelle version : 26 décembre 2026.
+- Retiré : une seconde durée, enregistrée avec les réglages de l’entreprise sans écran ni usage.
+- Éteint en Production jusqu’à l’accord du propriétaire (`ENTERPRISE_AI_RETENTION_CRON_ENABLED`). Aucune migration. Suite : notifications (#1414). [Règles et recette](enterprise-ai-assistant.md#conservation-et-effacement-1361).
 
 ## 2026-12-26 — v1.69.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
 

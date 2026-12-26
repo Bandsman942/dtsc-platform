@@ -8,8 +8,8 @@ const prefix = `qa1356-${Date.now()}`;
 const password = `Recette-${prefix}-A1!`;
 const code = "123456";
 const sentences = {
-  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 24 décembre 2026.",
-  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 24 December 2026.",
+  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 26 décembre 2026.",
+  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 26 December 2026.",
 };
 const texts = {
   fr: { name: "Nom complet", company: "Organisation (facultatif)", email: "Email professionnel", password: "Mot de passe", confirm: "Confirmer le mot de passe", submit: "Créer mon compte", code: "Code de vérification", verify: "Vérifier et créer le compte", tick: "Cochez cette case pour créer votre compte." },
@@ -95,7 +95,7 @@ for (const locale of ["fr", "en"]) {
     expect(user.locale).toBe(locale);
     const proofs = await db.accountConsentRecord.findMany({ where: { userId: user.id } });
     expect(proofs).toHaveLength(1);
-    expect(proofs[0]).toMatchObject({ locale, documentVersion: "2026-12-24", source: "ACCOUNT_SIGN_UP" });
+    expect(proofs[0]).toMatchObject({ locale, documentVersion: "2026-12-26", source: "ACCOUNT_SIGN_UP" });
     expect(proofs[0].metadataJson).toMatchObject({ statement: sentences[locale] });
   });
 }

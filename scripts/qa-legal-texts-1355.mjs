@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /** Version of the texts and their digest. A changed text needs both languages, a new version and a new digest. */
-const RELEASE = { version: "2026-12-24", digest: "c69198565c0fd20a" };
+const RELEASE = { version: "2026-12-26", digest: "eea7c25b5a5de168" };
 
 const folder = mkdtempSync(join(tmpdir(), "legal-texts-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
@@ -87,6 +87,9 @@ const facts = [
   ["lib/auth/mfa-challenge.ts", /FIVE_MINUTES = 5 \* 60 \* 1000/, "Two-factor sign-in: 5 minutes"],
   ["app/api/enterprise/[organizationId]/retail/active-customer/route.ts", /maxAge: 8 \* 60 \* 60/, "Retail customer: 8 hours"],
   ["components/auth/auth-form.tsx", /minLength=\{12\}/, "Password: 12 characters"],
+  ["lib/enterprise-ai/validators.ts", /const retentionDays = z\.coerce\.number\(\)\.int\(\)\.min\(30\)\.max\(3650\);/, "Company assistant: 30 to 3650 days"],
+  ["prisma/schema.prisma", /model EnterpriseAiSetting \{[^}]*retentionDays +Int +@default\(365\)/, "Company assistant: 365 days by default"],
+  ["lib/enterprise-ai/retention.ts", /DELETED_CONTENT_DAYS = 29;/, "Company assistant: deleted content erased within 30 days"],
   ["lib/ai/providers/openai-responses.ts", /store: false/, "OpenAI: answers not stored"],
   ["lib/ai/providers/openrouter-chat-completions.ts", /data_collection: "deny", zdr: true/, "OpenRouter: no retention, no collection"],
 ];

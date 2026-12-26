@@ -42,11 +42,18 @@ Avant la version 1.69.0, la preuve gardait seulement l’empreinte, dans la lang
 | `J’accepte les Conditions d’utilisation et la Politique de confidentialité DTSC, version 2026-12-24.` | `0b79e73e648bb33da230cc42ab3cfbcaf271173e28f6ff2d6e83fb1345e441d3` |
 | `I accept the DTSC Terms of Use and Privacy Policy, version 2026-12-24.` | `38abbff32e422dea2a2500d9eb70146a51508625fe7b49f69b4b009474b5b4b0` |
 
+Depuis la version 1.69.0, la preuve contient la phrase entière. Anciennes phrases de cette période :
+
+| Phrase enregistrée | Empreinte |
+| --- | --- |
+| `J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 24 décembre 2026.` | `de2eeeed85fa8c2da83916d460ffcc3e242b6a00b6bfff287144b6f8e6157aa8` |
+| `I accept the DTSC Terms of Use and Privacy Policy, version of 24 December 2026.` | `9c38295ad73cef8cd6ba7a6cc3cb8fa53ad54761e8c26392bc94fceae575351f` |
+
 Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sentences` dans `scripts/qa-sign-up-consent-1356.mjs`.
 
 ## Ce que la CI vérifie
 
-`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session, réglages des fournisseurs d’IA, version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
+`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session et de conservation de l’IA d’entreprise, réglages des fournisseurs d’IA, version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
 
 `scripts/qa-sign-up-consent-1356.mjs` : phrase affichée égale à la phrase enregistrée, anciennes empreintes, ordre des contrôles du serveur, messages dans les deux langues. `tests/e2e/issue-1356-sign-up-consent.spec.mjs` : inscription complète en français et en anglais, preuve lue en base, texte modifié entre les deux étapes.
 
