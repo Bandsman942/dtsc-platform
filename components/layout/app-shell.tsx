@@ -42,6 +42,7 @@ import { initials } from "@/lib/format";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { COMPANY_RELATIONSHIP_USER_ACTION_STATUSES } from "@/lib/navigation/company-relationships";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
+import { keptNotifications } from "@/lib/notification-retention";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getVisiblePromotionalBannersForUser } from "@/lib/promotional-banners";
@@ -103,10 +104,10 @@ export async function AppShell({
   const unreadNotificationsPromise = precomputed?.unreadNotifications !== undefined
     ? Promise.resolve(precomputed.unreadNotifications)
     : session
-      ? getVisibleNotificationWhereForSession(session).then((notificationWhere) => prisma.notification.count({
-          where: { ...notificationWhere, readAt: null, archivedAt: null },
+      ? Promise.all([getVisibleNotificationWhereForSession(session), keptNotifications()]).then(([notificationWhere, kept]) => prisma.notification.count({
+          where: { ...notificationWhere, AND: [kept], readAt: null, archivedAt: null },
         }))
-      : prisma.notification.count({ where: { userId: user.id, organizationId: null, readAt: null, archivedAt: null } });
+      : keptNotifications().then((kept) => prisma.notification.count({ where: { userId: user.id, organizationId: null, AND: [kept], readAt: null, archivedAt: null } }));
   const pendingEnterpriseInvitationsPromise = precomputed?.pendingEnterpriseInvitations !== undefined
     ? Promise.resolve(precomputed.pendingEnterpriseInvitations)
     : getPendingEnterpriseInvitationCount(user.id);

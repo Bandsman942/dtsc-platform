@@ -1,3 +1,14 @@
+## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
+
+- Une notification plus ancienne que la durée réglée dans la Console est effacée chaque nuit. Avant, elle était seulement masquée dans deux écrans.
+- Un favori reste tant que l’étoile est gardée. Avant, il disparaissait comme les autres.
+- Correction : la pastille, le tableau de bord et les alertes à l’ouverture comptaient des notifications que la liste ne montrait plus. Tous suivent maintenant la même règle.
+- Les anciennes notifications d’une entreprise quittée partent, même favorites.
+- Un rappel déjà envoyé ne repart pas : sa trace d’envoi reste, sans contenu.
+- Console, Paramètres globaux : notifications au-delà de la durée et dernier effacement. Raccourcir la durée annonce d’abord le nombre effacé.
+- Chaque passage laisse une trace d’audit, avec le nombre et la durée seulement.
+- Éteint en Production jusqu’à l’accord du propriétaire (`NOTIFICATION_RETENTION_CRON_ENABLED`). Aucune migration. [Règles et recette](NOTIFICATIONS_ACTION_CENTER_2.md#conservation-et-effacement-1414).
+
 ## 2026-12-26 — v1.72.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
 
 - HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.

@@ -26,6 +26,7 @@ import { getProfileContactPage, getCollaborationPresenceMap } from "@/lib/standa
 import { announcementVisibilityWhere } from "@/lib/announcement-access";
 import { getActiveOrganizationId, isDtscInternalSession } from "@/lib/organizations";
 import { getVisibleNotificationWhereForSession } from "@/lib/notification-access";
+import { keptNotificationWhere, notificationRetentionActive } from "@/lib/notification-retention";
 
 type Params = { profileId?: string; tab?: string; contactId?: string; q?: string; page?: string; activityType?: string; day?: string; before?: string };
 const pageSize = 20;
@@ -123,10 +124,9 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
   const includeActivity = (type: typeof activityTypes[number]) => activityType === "all" || activityType === type;
   let activities: ProfileActivityItem[] = [];
   if (settings) {
-    const since = new Date(Date.now() - settings.notificationRetentionDays * 86400000);
     const notificationWhere = await getVisibleNotificationWhereForSession(session);
     const [notifications, conversations, tickets, messages] = await Promise.all([
-      includeActivity("notification") ? prisma.notification.findMany({ where: { AND: [notificationWhere, { createdAt: { gte: since } }, ...activityDateWhere("createdAt","notification")] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, createdAt: true } }) : Promise.resolve([]),
+      includeActivity("notification") ? prisma.notification.findMany({ where: { AND: [notificationWhere, keptNotificationWhere(settings.notificationRetentionDays), ...activityDateWhere("createdAt","notification")] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, createdAt: true } }) : Promise.resolve([]),
       includeActivity("conversation") ? prisma.conversation.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","conversation") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, title: true, updatedAt: true } }) : Promise.resolve([]),
       includeActivity("ticket") ? prisma.supportTicket.findMany({ where: { userId: user.id, organizationId, AND: activityDateWhere("updatedAt","ticket") }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, subject: true, updatedAt: true } }) : Promise.resolve([]),
       includeActivity("group_message") ? prisma.collaborationGroupMessage.findMany({ where: { authorId: user.id, deletedAt: null, group: { organizationId, status: "ACTIVE", members: { some: { userId: user.id, status: "ACTIVE", leftAt: null } } } , AND: activityDateWhere("createdAt","group_message") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: pageSize + 1, select: { id: true, groupId: true, createdAt: true } }) : Promise.resolve([]),
@@ -258,7 +258,7 @@ export default async function ProfilePage({ searchParams }: { searchParams?: Pro
               <label className="grid min-w-0 flex-1 gap-1 text-xs text-dtsc-muted">{t("Jour","Day")}<input name="day" type="date" defaultValue={activityDay} className="min-h-11 rounded-md border border-dtsc-border bg-dtsc-page px-2 text-sm text-dtsc-ink"/></label>
               <Button type="submit" variant="outline">{t("Filtrer","Filter")}</Button>
             </form>
-            <ProfileActivityHistory items={activities.slice(0,pageSize)} retentionDays={settings.notificationRetentionDays} locale={user.locale} timezone={timezone} />
+            <ProfileActivityHistory items={activities.slice(0,pageSize)} retentionDays={settings.notificationRetentionDays} erased={notificationRetentionActive()} locale={user.locale} timezone={timezone} />
             <nav aria-label={t("Pages d’activité","Activity pages")} className="mt-3 flex flex-wrap gap-2">{validCursor && <Button asChild variant="outline"><Link href={activityStartHref}>{t("Retour au début","Back to start")}</Link></Button>}{nextActivity && <Button asChild variant="outline"><Link href={nextActivity}>{t("Plus anciennes","Older")}</Link></Button>}</nav></ModuleSection>}
           {(hasNext || (offset > 0 && ["contacts", "posts", "career"].includes(tab))) && <nav aria-label={t("Pagination", "Pagination")} className="flex flex-wrap justify-between gap-2">
             {offset > 0 && <Button asChild variant="outline"><Link href={pageHref(offset / pageSize)}>{t("Précédent", "Previous")}</Link></Button>}

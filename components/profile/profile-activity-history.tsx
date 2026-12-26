@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Bell, Bot, MessageSquare, Ticket } from "lucide-react";
+import { fillExperienceTemplate, getExperienceCopy } from "@/lib/experience-i18n";
 
 type ProfileActivityItem = {
   id: string;
@@ -20,19 +21,22 @@ const icons = {
 export function ProfileActivityHistory({
   items,
   retentionDays,
+  erased,
   locale = "fr",
   timezone = "UTC",
 }: {
   items: ProfileActivityItem[];
   retentionDays: number;
+  erased: boolean;
   locale?: string;
   timezone?: string;
 }) {
   const en = locale === "en";
+  const copy = getExperienceCopy(locale).notificationCenter;
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4 text-sm leading-6 text-dtsc-muted">
-        {en ? "Notifications are retained for " + retentionDays + " days; other sources follow their own rules." : "Les notifications suivent une rétention de " + retentionDays + " jours ; les autres sources suivent leurs propres règles."}
+        {fillExperienceTemplate(erased ? copy.retentionNote : copy.retentionHidden, { days: String(retentionDays) })} {en ? "Other items follow their own rules." : "Les autres éléments suivent leurs propres règles."}
       </div>
       <div className="divide-y divide-dtsc-border">
         {items.map((item) => {
