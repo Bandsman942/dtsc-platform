@@ -313,7 +313,7 @@ async function verifyFilterPanel(page,location,day){
   await expect(page.locator("[data-notification-id]")).toHaveCount(30);
 }
 
-// #1372: on one run two rows were touched and none was selected. If it happens again, the log of the CI says what the page received.
+// Keep the pointer trail to diagnose a missed click after the rows have loaded.
 async function recordPointer(page){
   await page.evaluate(()=>{
     if(window.selectionTrail)return;
@@ -335,7 +335,8 @@ async function expectSelected(page,status,text){
 async function verifySelection(page,db,location){
   await page.goto(location);
   const rows=page.locator("[data-notification-id]");
-  const ids=await rows.evaluateAll(items=>items.slice(0,2).map(item=>item.dataset.notificationId));
+  // #1372: evaluateAll snapshots the current DOM, even when the feed is still empty.
+  await expect(rows).toHaveCount(30);
   const start=page.getByRole("button",{name:"Sélectionner",exact:true});
   await recordPointer(page);
   await start.click();
@@ -351,7 +352,15 @@ async function verifySelection(page,db,location){
   await expect(start).toBeFocused();
   await start.click();
   // The whole row chooses: it opens nothing while selecting.
-  for(const id of ids)await page.locator(`[data-notification-id="${id}"] [data-notification-title]`).click();
+  await expect(rows.getByRole("checkbox")).toHaveCount(30);
+  const ids=await rows.evaluateAll(items=>items.slice(0,2).map(item=>item.dataset.notificationId));
+  expect(ids,"two non-empty notification IDs").toEqual([expect.stringMatching(/\S/),expect.stringMatching(/\S/)]);
+  expect(ids[0],"distinct notification IDs").not.toBe(ids[1]);
+  for(const id of ids){
+    const row=page.locator(`[data-notification-id="${id}"]`);
+    await row.locator("[data-notification-title]").click();
+    await expect(row.getByRole("checkbox")).toBeChecked();
+  }
   await expectSelected(page,bar.getByRole("status"),"2 sélectionnées");
   await auditNotifications(page,"Selection");
   await rows.nth(12).scrollIntoViewIfNeeded();

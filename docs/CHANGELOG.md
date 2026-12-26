@@ -1,3 +1,8 @@
+## 2026-12-26 — v1.78.1 candidate — Sélection de deux notifications (#1372)
+
+- Le test attend les 30 lignes de la page avant de sélectionner deux notifications distinctes. Il vérifie chaque case cochée, le compteur et les deux changements en base.
+- Le comportement de l’application et les délais de test restent inchangés.
+
 ## 2026-12-26 — v1.78.0 candidate — Console : une page par entreprise cliente (#1438)
 
 - **Une page par entreprise**, avec son adresse : abonnement et périodes passées, paiements et factures, tickets, accès, note interne et activité de DTSC. On l’ouvre depuis la liste, un ticket, un paiement, un abonnement ou la recherche.
