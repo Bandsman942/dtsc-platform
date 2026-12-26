@@ -3,7 +3,8 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
-import { enterpriseAiUsageQuerySchema, enterpriseAiSettingsUpdateSchema } from "@/lib/enterprise-ai/validators";
+import { countExpiredConversations, enterpriseAiRetentionActive, RETENTION_AUDIT_ACTION } from "@/lib/enterprise-ai/retention";
+import { enterpriseAiSettingsQuerySchema, enterpriseAiSettingsUpdateSchema } from "@/lib/enterprise-ai/validators";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -11,6 +12,15 @@ import { getRadarSettings, patchRadarSettings, runRadarAnalysis } from "@/lib/en
 
 function isRadarRequest(req: Request) {
   return new URL(req.url).searchParams.get("feature") === "radar";
+}
+
+/** What the chosen duration erases at the next run, and what the last runs erased. */
+async function retentionState(organizationId: string, retentionDays: number) {
+  const [expired, last] = await Promise.all([
+    countExpiredConversations(organizationId, retentionDays),
+    prisma.auditLog.findFirst({ where: { organizationId, action: RETENTION_AUDIT_ACTION }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+  ]);
+  return { expired, lastRunAt: last?.createdAt.toISOString() ?? null };
 }
 
 export async function GET(req: Request) {
@@ -22,7 +32,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const url = new URL(req.url);
-  const parsed = enterpriseAiUsageQuerySchema.safeParse({ organizationId: url.searchParams.get("organizationId") || "" });
+  const parsed = enterpriseAiSettingsQuerySchema.safeParse({ organizationId: url.searchParams.get("organizationId") || "", retentionDays: url.searchParams.get("retentionDays") || undefined });
   if (!parsed.success) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
     return enterpriseValidationErrorResponse(parsed.error, "ENTERPRISE_AI_SETTINGS_QUERY_INVALID", req);
@@ -36,8 +46,14 @@ export async function GET(req: Request) {
   // empty-update upsert can race with the first request and throw P2002.
   const settings = await prisma.enterpriseAiSetting.findUnique({ where: { organizationId: parsed.data.organizationId } });
   if (!settings) return NextResponse.json({ error: "PROVIDER_UNAVAILABLE" }, { status: 503 });
+  // The number covers every member, so only the people who set the duration see it.
+  const retention = {
+    active: enterpriseAiRetentionActive(),
+    ...(access.canManageSettings ? await retentionState(parsed.data.organizationId, parsed.data.retentionDays ?? settings.retentionDays) : {}),
+  };
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId: parsed.data.organizationId } });
   return NextResponse.json({
+    retention,
     settings: {
       enabled: settings.enabled,
       defaultLanguage: settings.defaultLanguage,
@@ -77,6 +93,7 @@ export async function PATCH(req: Request) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const previous = await prisma.enterpriseAiSetting.findUnique({ where: { organizationId: parsed.data.organizationId }, select: { retentionDays: true } });
   const settings = await prisma.enterpriseAiSetting.upsert({
     where: { organizationId: parsed.data.organizationId },
     create: { ...parsed.data, updatedById: session.userId },
@@ -90,7 +107,7 @@ export async function PATCH(req: Request) {
       updatedById: session.userId,
     },
   });
-  await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_AI_SETTINGS_UPDATED", entity: "EnterpriseAiSetting", entityId: settings.id, request: req, metadata: { organizationId: parsed.data.organizationId } });
+  await writeAuditLog({ userId: session.userId, organizationId: parsed.data.organizationId, before: { retentionDays: previous?.retentionDays ?? null }, after: { retentionDays: settings.retentionDays }, action: "ENTERPRISE_AI_SETTINGS_UPDATED", entity: "EnterpriseAiSetting", entityId: settings.id, request: req, metadata: { organizationId: parsed.data.organizationId } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId: parsed.data.organizationId } });
   return NextResponse.json({ ok: true, settings });
 }

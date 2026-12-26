@@ -18,6 +18,8 @@
 
 > **Identité de DTSC · #1365** — `getDtscIdentity()` donne le nom, les contacts et les mentions légales de DTSC, modifiés dans la Console et rangés dans `DtscPublicIdentity`. Aucune page ne les recopie. Un texte déjà rédigé passe par `withIdentity()`, une donnée structurée par `jsonLd()`. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md#identité-de-dtsc-1365).
 
+> **Conservation de l’IA d’entreprise · #1361** — `lib/enterprise-ai/retention.ts` efface chaque nuit les conversations au-delà de la durée choisie par l’entreprise, et celles supprimées par leur auteur sous 30 jours. Éteint en Production tant que `ENTERPRISE_AI_RETENTION_CRON_ENABLED` n’est pas `true`. [Règles](enterprise-ai-assistant.md#conservation-et-effacement-1361).
+
 > **Inscription et accord · #1356** — `accountConsentStatement()` (`lib/account-consent.ts`) écrit la phrase acceptée ; `components/auth/legal-consent-field.tsx` l’affiche et `AccountConsentRecord` la garde. `lib/public-i18n/account.ts` contient les textes des pages de compte. Une API de compte répond avec un `reason` ; `accountError(locale, reason)` donne le message : tout nouveau motif s’y ajoute dans les deux langues. [Règles](LEGAL_TEXTS.md#accord-donné-à-linscription-1356).
 
 > **Textes légaux · #1354, #1355, #1357** — `lib/legal` contient les articles et les lois citées ; `components/public/legal-page.tsx` les affiche. La version enregistrée à l’inscription est celle des pages. `scripts/qa-legal-texts-1355.mjs` compare les deux langues, la liste des cookies et les durées avec le code. [Règles](LEGAL_TEXTS.md).

@@ -50,6 +50,7 @@ const fr: Record<Iteration05GuideCode, ContextualUserGuide> = {
       { title: "Retrouver", description: "Utilisez la recherche, les filtres et les projets pour retrouver une conversation." },
       { title: "Configurer", description: "Définissez le style, la longueur, le modèle autorisé et les sources de contexte pour cette conversation." },
       { title: "Changer de langue", description: "Demandez explicitement une autre langue dans la conversation sans modifier la langue globale du compte." },
+      { title: "Savoir quand une conversation est effacée", description: "Dans l’assistant d’une entreprise, « Infos » donne la date d’effacement prévue. Elle suit la durée choisie par l’entreprise, à partir du dernier message. Exportez la conversation si vous voulez la garder." },
     ],
   },
   AI_FILES_AND_SOURCES: {
@@ -164,6 +165,7 @@ const en: Record<Iteration05GuideCode, ContextualUserGuide> = {
       { title: "Find a conversation", description: "Use search, filters and projects to locate a conversation." },
       { title: "Configure", description: "Set style, length, authorized model and context sources for that conversation." },
       { title: "Change response language", description: "Request another language explicitly without changing the account-wide interface locale." },
+      { title: "Know when a conversation is erased", description: "In a company assistant, “Conversation info” gives the erasure date. It follows the period chosen by the company, from the last message. Export the conversation if you want to keep it." },
     ],
   },
   AI_FILES_AND_SOURCES: {
