@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import { switchWorkspace } from "@/lib/client/workspace-switch";
 import { publishEnterpriseCrmUpdate } from "@/lib/enterprise/crm-sales/client-sync";
 export type EnterpriseInvitationItem = {
   id: string;
@@ -34,19 +35,15 @@ export function EnterpriseInvitationsClient({ invitations, timezone }: { invitat
   const [acceptedOrganizationId, setAcceptedOrganizationId] = useState<string | null>(null);
 
   async function switchToOrganization(organizationId: string) {
-    const contextResponse = await fetch("/api/account/context", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ organizationId }),
-    }).catch(() => null);
-    if (!contextResponse?.ok) {
+    const result = await switchWorkspace(organizationId);
+    if (!result.ok) {
       setAcceptedOrganizationId(organizationId);
       toastError(t("Invitation acceptée. Ouvrez votre nouvel espace depuis Entreprise.", "Invitation accepted. Open your new workspace from Companies."));
       router.refresh();
       return;
     }
-    router.refresh();
-    router.push("/dashboard");
+    // The whole application is rebuilt for the new workspace, as from the workspace list.
+    window.location.assign("/dashboard");
   }
 
   async function respond(invitation: EnterpriseInvitationItem, action: "ACCEPT" | "DECLINE") {

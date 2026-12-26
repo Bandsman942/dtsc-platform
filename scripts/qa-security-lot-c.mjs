@@ -82,7 +82,7 @@ const auth = read("lib/auth.ts");
 assert.ok(auth.includes('import { cache } from "react";'));
 assert.ok(auth.includes("export const getSession = cache(readAuthoritativeSession);"));
 assert.ok(auth.includes("const [identity, factor] = await Promise.all(["), "Independent reads run together");
-assert.ok(auth.indexOf("isAuthSessionActive(signed)") < auth.indexOf("Promise.all(["), "Revocation still checked first");
+assert.ok(auth.includes("await resolveAuthSession(signed)") && auth.indexOf("await resolveAuthSession(signed)") < auth.indexOf("Promise.all(["), "Revocation still checked first");
 for (const check of ["identity.status !== \"ACTIVE\"", "identity.mfaRecoveryRequired", "isMfaRequiredForContext(session)", "factor.enabledAt.getTime()"]) {
   assert.ok(auth.includes(check), `Session check kept: ${check}`);
 }

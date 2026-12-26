@@ -10,6 +10,14 @@
 - Retiré : une seconde durée, enregistrée avec les réglages de l’entreprise sans écran ni usage.
 - Éteint en Production jusqu’à l’accord du propriétaire (`ENTERPRISE_AI_RETENTION_CRON_ENABLED`). Aucune migration. Suite : notifications (#1414). [Règles et recette](enterprise-ai-assistant.md#conservation-et-effacement-1361).
 
+## 2026-12-26 — v1.69.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
+
+- Correction : après un changement d’entreprise, un renouvellement de session en cours pouvait ramener la personne dans l’entreprise précédente. Le registre des sessions garde maintenant le dernier choix, et chaque lecture de session le suit.
+- Correction : un onglet resté ouvert sur l’ancienne entreprise enregistrait dans la nouvelle sans le dire. Il demande maintenant dans laquelle continuer. « Revenir » garde le texte en cours de saisie.
+- Correction : le même croisement pouvait effacer la preuve de double authentification donnée à l’instant, et déconnecter la personne.
+- L’avertissement de fin de session s’affiche aussi en anglais.
+- Une migration additive : quatre colonnes sur `AuthSession`. Les sessions ouvertes continuent sans reconnexion.
+
 ## 2026-12-26 — v1.69.0 candidate — Inscription : la phrase acceptée est celle qui est enregistrée (#1356)
 
 - La case affiche la phrase exacte que DTSC enregistre, avec un lien vers les Conditions et un vers la Politique de confidentialité, dans la langue de la page. Avant, la preuve portait une autre phrase, dans la langue du navigateur.
