@@ -114,7 +114,7 @@ test("a logo needs its written agreement, then shows on the home page", async ({
   expect(await db.dtscPublicSiteContent.count(), "nothing is saved before the publication").toBe(0);
 
   // Leaving with unpublished changes asks first.
-  await page.locator("[data-console-breadcrumb]").getByRole("link", { name: "Site public" }).click();
+  await page.locator("[data-console-breadcrumb]").getByRole("link", { name: "Pages du site" }).click();
   await page.getByRole("dialog", { name: "Quitter sans publier ?" }).getByRole("button", { name: "Rester" }).click();
   await expect(page.getByText("Changements non publiés")).toBeVisible();
   expect(await publish(page)).toContain("QA Client");

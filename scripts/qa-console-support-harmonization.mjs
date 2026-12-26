@@ -7,7 +7,7 @@ const failures = [];
 const assert = (condition, message) => { if (!condition) failures.push(message); };
 
 const navigation = read("components/workspace/product-section-navigation.tsx");
-const adminNavigation = read("components/admin/admin-floating-nav.tsx");
+const adminNavigation = read("components/admin/console-section-header.tsx");
 const consoleRoutes = read("lib/console/console-routes.ts");
 const supportPage = read("app/support/page.tsx");
 const ticketBoard = read("components/support/ticket-board.tsx");
@@ -20,10 +20,10 @@ const registryData = JSON.parse(read("lib/modules/standard-module-registry-data.
 assert(navigation.includes("ProductSectionNavigation"), "La primitive ProductSectionNavigation doit exister.");
 assert(navigation.includes("safe-area-inset-bottom"), "La navigation produit doit respecter la safe-area mobile.");
 assert(navigation.includes('role="dialog"') && navigation.includes("overflow-y-auto"), "Le sélecteur mobile doit être un dialogue défilable.");
-assert(adminNavigation.includes("ProductSectionNavigation"), "Administration DTSC doit utiliser la primitive de navigation produit commune.");
+assert(adminNavigation.includes("ConsoleSectionTabs") && read("components/layout/app-shell.tsx").includes("consoleNavigation"), "Administration DTSC doit utiliser le menu commun de l'application.");
 assert(adminNavigation.includes("CONSOLE_SECTION_GROUP"), "Administration DTSC doit utiliser le regroupement canonique des sections.");
 
-for (const group of ["governance", "customers", "identity", "engagement", "platform", "internal"]) {
+for (const group of ["todo", "clients", "messages", "site", "team", "platform"]) {
   assert(consoleRoutes.includes(`id: \"${group}\"`), `Groupe Console manquant: ${group}.`);
 }
 for (const mapping of ["CONSOLE_SECTION_GROUP", "CONSOLE_SECTION_ADMIN_BLOCK", "CONSOLE_SECTION_MODULE_CODE"]) {

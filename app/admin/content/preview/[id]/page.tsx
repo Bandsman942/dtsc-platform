@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { canAccessAdministration, parseAdminRoleAccess } from "@/lib/admin-access";
 import { getSession, requireUser } from "@/lib/auth";
 import { CONSOLE_CAPABILITIES, getConsoleAccessDecision } from "@/lib/console/console-capabilities";
+import { buildConsoleNavigation, getConsoleSectionAccess } from "@/lib/console/console-navigation";
 import { getDashboardUrl } from "@/lib/domains";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -21,7 +22,7 @@ export default async function PublicationPreviewPage({ params }: { params: Promi
   const publication = await prisma.publicPublication.findUnique({ where: { id }, include: { author: { select: { name: true, email: true } } } });
   if (!publication) notFound();
   return (
-    <AppShell user={user}>
+    <AppShell user={user} consoleNavigation={buildConsoleNavigation(await getConsoleSectionAccess(user, parseAdminRoleAccess(settings.adminRoleAccess)), "content", user.locale)}>
       <article className="mx-auto w-full max-w-4xl space-y-5 rounded-3xl border border-dtsc-border bg-dtsc-surface p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300">Prévisualisation protégée · {publication.locale}</p><h1 className="mt-2 text-3xl font-black text-dtsc-ink">{publication.title}</h1></div><Link href="/admin/content" className="rounded-xl border border-dtsc-border px-4 py-2 text-sm font-black">Retour au contenu</Link></div>
         <p className="text-lg leading-8 text-dtsc-muted">{publication.excerpt}</p>

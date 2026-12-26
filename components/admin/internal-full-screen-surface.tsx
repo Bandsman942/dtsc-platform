@@ -79,12 +79,12 @@ export function InternalFullScreenSurface({
       className={`fixed inset-0 flex min-w-0 flex-col overflow-hidden bg-dtsc-page text-dtsc-ink ${level === 3 ? "z-[990]" : level === 2 ? "z-[980]" : "z-[970]"}`}
     >
       <header className="z-10 flex min-h-14 shrink-0 items-center gap-2 border-b border-dtsc-border bg-dtsc-surface px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6">
-        <button type="button" onClick={onClose} aria-label={en ? "Back to list" : "Retour à la liste"} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+        <button type="button" onClick={onClose} aria-label={en ? "Back to list" : "Retour à la liste"} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{en ? "Back" : "Retour"}</span>
         </button>
-        <div className="min-w-0 flex-1 border-l-2 border-cyan-500 pl-3">
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="truncate text-base font-black text-dtsc-ink outline-none sm:text-lg">{title}</h2>
-          {subtitle ? <p className="truncate text-[0.7rem] text-dtsc-muted sm:text-xs">{subtitle}</p> : null}
+        <div className="min-w-0 flex-1 pl-1">
+          <h2 id={titleId} ref={headingRef} tabIndex={-1} className="truncate text-heading text-dtsc-ink outline-none">{title}</h2>
+          {subtitle ? <p className="truncate text-caption text-dtsc-muted">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
         <button type="button" onClick={onClose} aria-label={en ? "Close full-screen view" : "Fermer la vue plein écran"} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><X className="h-4 w-4" /></button>

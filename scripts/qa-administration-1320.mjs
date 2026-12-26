@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import ts from "typescript";
 import { scanConsoleCopy } from "./lib/console-copy-scan.mjs";
+import { readConsolePages } from "./lib/console-pages.mjs";
 
 const read = (path) => readFileSync(path, "utf8");
 const json = (path) => JSON.parse(read(path));
@@ -43,6 +44,8 @@ const SAME_IN_BOTH = {
   "console-ai-overview.tsx": [": AiModelCall.providerCode ·", ": AiAgentRun.status ·", "AiToolExecution ·"],
   "console-ai-policy-manager.tsx": ["READ_ERROR"],
   "console-mfa-policy-panel.tsx": ["Unavailable"],
+  "console-search.tsx": ["Ctrl K"],
+  "console-server-pagination.tsx": ["· page"],
   "cto-scalability-dashboard.tsx": ["VU"],
   "dtsc-identity-panel.tsx": ["Facebook", "Instagram", "LinkedIn"],
   "erp-commercial-readiness-dashboard.tsx": ["STANDARD-05", "SHA", "PR #", "PR —", "SHA —"],
@@ -96,9 +99,10 @@ for (const [code, [fr, en]] of Object.entries(codes)) {
   assert.equal(formatEnumLabelForLocale(code, "fr"), fr);
   assert.equal(formatEnumLabelForLocale(code, "en"), en);
 }
-const page = read("app/admin/console-page.tsx");
+const page = readConsolePages();
 assert.doesNotMatch(page, /label: value\b/);
-assert.equal(page.match(/label: formatEnumLabelForLocale\(value, locale\)/g)?.length, 5);
+assert.match(page, /enumOptions = [^;]*label: formatEnumLabelForLocale\(value, locale\)/);
+assert.equal(page.match(/options: enumOptions\(/g)?.length, 5);
 assert.doesNotMatch(read("components/admin/client-organizations-panel.tsx"), /\{(transition\?|organization)\.(organization\.)?status\}/);
 assert.doesNotMatch(read("components/admin/operations-admin-panel.tsx"), /· \$\{record\.id\}/);
 const { translateConsoleAdmin } = load("lib/i18n.ts");

@@ -27,41 +27,45 @@ export const CONSOLE_SECTION_IDS = [
 
 export type ConsoleSectionId = (typeof CONSOLE_SECTION_IDS)[number];
 
+/** The six spaces of the Console, in menu order. The order of `CONSOLE_SPACE_SECTIONS` is the order of the tabs. */
 export const CONSOLE_SECTION_GROUPS = [
-  { id: "governance", labelFr: "Pilotage et gouvernance", labelEn: "Steering and governance", descriptionFr: "Suivre l’activité, la maturité des offres et les indicateurs clés.", descriptionEn: "Track activity, offer maturity and key indicators." },
-  { id: "customers", labelFr: "Clients, revenus et service", labelEn: "Customers, revenue and service", descriptionFr: "Gérer les entreprises clientes, les offres, les abonnements et l’assistance.", descriptionEn: "Manage client companies, offers, subscriptions and support." },
-  { id: "identity", labelFr: "Comptes et accès", labelEn: "Accounts and access", descriptionFr: "Gérer les comptes, les droits d’accès et les protections associées.", descriptionEn: "Manage accounts, access rights and related protections." },
-  { id: "engagement", labelFr: "Contenus et engagement", labelEn: "Content and engagement", descriptionFr: "Gérer le site public, les publications, les promotions et la communication.", descriptionEn: "Manage the public site, publications, promotions and communication." },
-  { id: "platform", labelFr: "Réglages de la plateforme", labelEn: "Platform settings", descriptionFr: "Configurer le fonctionnement de la plateforme et les options disponibles.", descriptionEn: "Configure how the platform works and the options available." },
-  { id: "internal", labelFr: "Opérations internes DTSC", labelEn: "DTSC internal operations", descriptionFr: "Retrouver les espaces de travail liés aux responsabilités de chaque poste.", descriptionEn: "Access work areas linked to each position's responsibilities." },
+  { id: "todo", labelFr: "À traiter", labelEn: "To do", shortFr: "À traiter", shortEn: "To do", descriptionFr: "Ce qui attend une décision ou une réponse.", descriptionEn: "What is waiting for a decision or an answer." },
+  { id: "clients", labelFr: "Clients", labelEn: "Clients", shortFr: "Clients", shortEn: "Clients", descriptionFr: "Entreprises, abonnements et paiements.", descriptionEn: "Companies, subscriptions and payments." },
+  { id: "messages", labelFr: "Messages et support", labelEn: "Messages and support", shortFr: "Messages", shortEn: "Messages", descriptionFr: "Tickets et messages reçus du site.", descriptionEn: "Tickets and messages received from the site." },
+  { id: "site", labelFr: "Site public", labelEn: "Public site", shortFr: "Site", shortEn: "Site", descriptionFr: "Pages, publications, bannières et visites.", descriptionEn: "Pages, publications, banners and visits." },
+  { id: "team", labelFr: "Équipe DTSC", labelEn: "DTSC team", shortFr: "Équipe", shortEn: "Team", descriptionFr: "Le travail interne, par métier.", descriptionEn: "Internal work, by line of work." },
+  { id: "platform", labelFr: "Plateforme", labelEn: "Platform", shortFr: "Plateforme", shortEn: "Platform", descriptionFr: "Comptes, droits d’accès, sécurité, IA et réglages.", descriptionEn: "Accounts, access rights, security, AI and settings." },
 ] as const;
 
 export type ConsoleSectionGroupId = (typeof CONSOLE_SECTION_GROUPS)[number]["id"];
 
-export const CONSOLE_SECTION_GROUP: Record<ConsoleSectionId, ConsoleSectionGroupId> = {
-  overview: "governance",
-  "module-maturity": "governance",
-  visits: "governance",
-  "security-audit": "governance",
-  organizations: "customers",
-  subscriptions: "customers",
-  "site-messages": "customers",
-  support: "customers",
-  users: "identity",
-  access: "identity",
-  content: "engagement",
-  "public-site": "engagement",
-  promotions: "engagement",
-  "platform-settings": "platform",
-  "ai-control-center": "platform",
-  cto: "platform",
-  "hr-cfo": "internal",
-  sco: "internal",
-  coo: "internal",
-  ceo: "internal",
-  mpo: "internal",
-  legal: "internal",
+export const CONSOLE_SPACE_SECTIONS: Record<ConsoleSectionGroupId, readonly ConsoleSectionId[]> = {
+  todo: ["overview"],
+  clients: ["organizations", "subscriptions"],
+  messages: ["support", "site-messages"],
+  site: ["public-site", "content", "promotions", "visits"],
+  team: ["hr-cfo", "coo", "sco", "mpo", "cto", "legal", "ceo"],
+  platform: ["users", "access", "security-audit", "ai-control-center", "platform-settings", "module-maturity"],
 };
+
+export const CONSOLE_SECTION_GROUP = Object.fromEntries(
+  Object.entries(CONSOLE_SPACE_SECTIONS).flatMap(([space, sections]) => sections.map((section) => [section, space])),
+) as Record<ConsoleSectionId, ConsoleSectionGroupId>;
+
+/** `?group=` addresses of the six groups replaced by #1426. */
+const LEGACY_GROUPS: Record<string, ConsoleSectionGroupId> = {
+  governance: "todo",
+  customers: "clients",
+  identity: "platform",
+  engagement: "site",
+  internal: "team",
+};
+
+export function resolveConsoleSpace(value: string | null | undefined): ConsoleSectionGroupId | null {
+  const key = String(value || "").trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(CONSOLE_SPACE_SECTIONS, key)) return key as ConsoleSectionGroupId;
+  return Object.prototype.hasOwnProperty.call(LEGACY_GROUPS, key) ? LEGACY_GROUPS[key] : null;
+}
 
 const CANONICAL_SECTION_SET = new Set<string>(CONSOLE_SECTION_IDS);
 

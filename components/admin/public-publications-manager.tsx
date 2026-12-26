@@ -1,5 +1,9 @@
 "use client";
 
+import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
@@ -9,10 +13,8 @@ import { Edit3, Eye, Globe2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ListControls } from "@/components/ui/list-controls";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { sanitizeRichHtml } from "@/lib/rich-content";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 
@@ -103,25 +105,6 @@ export function PublicPublicationsManager({
   const [createPreviewHtml, setCreatePreviewHtml] = useState("");
   const [editingPreviewHtml, setEditingPreviewHtml] = useState("");
   useToastMessage(message);
-  const getPublicationSearchText = useCallback((publication: Publication) => {
-    return [
-      publication.title,
-      publication.slug,
-      publication.excerpt,
-      publication.category,
-      trStatus(publication.category),
-      publication.published ? "publie publié publication" : "brouillon draft",
-      publication.createdAt,
-      publication.updatedAt,
-      publication.author?.name,
-      publication.author?.email,
-    ].join(" ");
-  }, [trStatus]);
-  const publicationList = useSmartList({
-    items,
-    pageSize: 5,
-    getSearchText: getPublicationSearchText,
-  });
   const canEditPublication = useCallback((publication: Publication) => {
     return canPublish || (!publication.published && publication.authorId === currentUserId);
   }, [canPublish, currentUserId]);
@@ -235,91 +218,52 @@ export function PublicPublicationsManager({
     }
   }
 
-  return (
-    <section className="dtsc-card p-6">
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.4fr)_minmax(0,1fr)]">
-        <div>
-          <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{tr("Publications publiques")}</p>
-          <h2 className="mt-2 text-2xl font-black text-dtsc-ink">{tr("Contenus administrables pour les pages publiques")}</h2>
-          <p className="mt-3 text-sm leading-6 text-dtsc-muted">
-            {tr("Réservez ici les articles, guides, annonces publiques, projets ou cas pratiques qui alimenteront la page Ressources. Les publications non publiées restent en brouillon.")}
-          </p>
-          <Button type="button" disabled={!canCreateDrafts} onClick={() => { setCreateDirty(false); setShowCreate(true); }} className="mt-6 w-full rounded-xl bg-dtsc-action px-5 py-3 text-dtsc-action-text">
-            <Edit3 className="h-4 w-4" />
-            {tr("Rédiger une publication")}
-          </Button>
-        </div>
+  const preview = (publication: Publication) => { window.open(`/admin/content/preview/${publication.id}`, "_blank", "noopener,noreferrer"); };
+  const openEditor = (publication: Publication) => {
+    setEditing(publication);
+    setEditingDirty(false);
+    setVersionHistory(null);
+    setHistoryError("");
+    setEditingDraft({
+      seoTitle: typeof publication.seoJson === "object" && publication.seoJson && !Array.isArray(publication.seoJson) && typeof (publication.seoJson as Record<string, unknown>).title === "string" ? (publication.seoJson as { title: string }).title : "",
+      seoDescription: typeof publication.seoJson === "object" && publication.seoJson && !Array.isArray(publication.seoJson) && typeof (publication.seoJson as Record<string, unknown>).description === "string" ? (publication.seoJson as { description: string }).description : "",
+      title: publication.title,
+      slug: publication.slug,
+      category: publication.category,
+      excerpt: publication.excerpt,
+      coverLabel: publication.coverLabel,
+      content: publication.content,
+      contentHtml: publication.content,
+      published: publication.published,
+    });
+    setEditingPreviewHtml(publication.content);
+  };
 
-        <div className="space-y-3">
-          <div>
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-cyan-700 dark:text-cyan-300">{tr("Catalogue public")}</p>
-            <h3 className="mt-2 text-xl font-black text-dtsc-ink">{tr("Articles publiés et brouillons")}</h3>
-            <p className="mt-2 text-sm leading-6 text-dtsc-muted">
-              {tr("Recherchez instantanément par titre, statut, catégorie ou slug, puis parcourez la liste paginée.")}
-            </p>
-          </div>
-          {items.length > 0 && (
-            <ListControls
-              query={publicationList.query}
-              onQueryChange={publicationList.setQuery}
-              page={publicationList.page}
-              pageCount={publicationList.pageCount}
-              totalCount={publicationList.totalCount}
-              filteredCount={publicationList.filteredCount}
-              placeholder={tr("Rechercher un article, brouillon, statut ou slug...")}
-              onPageChange={publicationList.setPage}
+  return (
+    <section className="min-w-0">
+      {canCreateDrafts ? <ConsolePrimaryAction>
+        <Button type="button" aria-label={tr("Rédiger une publication")} onClick={() => { setCreateDirty(false); setShowCreate(true); }}><Edit3 aria-hidden="true" /><HeaderActionLabel label={tr("Rédiger une publication")} /></Button>
+      </ConsolePrimaryAction> : null}
+      {items.length ? (
+        <BusinessList ariaLabel={tr("Publications")}>
+          {items.map((publication) => (
+            <BusinessListItem
+              key={publication.id}
+              title={publication.title}
+              status={<StatusBadge tone={publication.archivedAt ? "neutral" : publication.published ? "success" : "warning"}>{publication.archivedAt ? tr("Archivé") : publication.published ? tr("Publié") : tr("Brouillon")}</StatusBadge>}
+              meta={`${trStatus(publication.category)} · ${publication.author?.name || "DTSC"} · ${formatPublicationDate(publication.updatedAt || publication.createdAt, dateLocale)}`}
+              description={publication.excerpt}
+              onOpen={canEditPublication(publication) ? () => openEditor(publication) : () => preview(publication)}
+              openLabel={tr("Ouvrir {0}", [publication.title])}
+              actions={<ActionMenu label={tr("Actions sur {0}", [publication.title])} items={[
+                { key: "preview", label: tr("Prévisualiser"), icon: Eye, onSelect: () => preview(publication) },
+                { key: "edit", label: tr("Modifier"), icon: Edit3, disabled: !canEditPublication(publication), onSelect: () => openEditor(publication) },
+                { key: "archive", label: tr("Archiver"), icon: Trash2, destructive: true, separatorBefore: true, disabled: !canDelete || Boolean(publication.archivedAt), onSelect: () => setPendingDelete(publication) },
+              ]} />}
             />
-          )}
-          {publicationList.paginatedItems.map((publication) => (
-            <article key={publication.id} className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{trStatus(publication.category)} · {publication.archivedAt ? tr("Archivé") : publication.published ? tr("Publié") : tr("Brouillon")}</p>
-                  <h3 className="mt-1 font-black text-dtsc-ink">{publication.title}</h3>
-                  <p className="mt-1 text-xs text-dtsc-muted">/{publication.slug}</p>
-                  <p className="mt-2 text-xs font-semibold leading-5 text-dtsc-muted">
-                    {publication.archivedAt ? tr("Archivé") : publication.published ? tr("Publié") : tr("Mis en brouillon")} {tr("par")} {publication.author?.name || "DTSC"} · {formatPublicationDate(publication.updatedAt || publication.createdAt, dateLocale)}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={() => window.open(`/admin/content/preview/${publication.id}`, "_blank", "noopener,noreferrer")} className="rounded-xl" aria-label={tr("Prévisualiser")}><Eye className="h-4 w-4" /></Button>
-                  <Button type="button" variant="outline" disabled={!canEditPublication(publication)} onClick={() => {
-                    setEditing(publication);
-                    setEditingDirty(false);
-                    setVersionHistory(null);
-                    setHistoryError("");
-                    setEditingDraft({
-                      seoTitle: typeof publication.seoJson === "object" && publication.seoJson && !Array.isArray(publication.seoJson) && typeof (publication.seoJson as Record<string, unknown>).title === "string" ? (publication.seoJson as { title: string }).title : "",
-                      seoDescription: typeof publication.seoJson === "object" && publication.seoJson && !Array.isArray(publication.seoJson) && typeof (publication.seoJson as Record<string, unknown>).description === "string" ? (publication.seoJson as { description: string }).description : "",
-                      title: publication.title,
-                      slug: publication.slug,
-                      category: publication.category,
-                      excerpt: publication.excerpt,
-                      coverLabel: publication.coverLabel,
-                      content: publication.content,
-                      contentHtml: publication.content,
-                      published: publication.published,
-                    });
-                    setEditingPreviewHtml(publication.content);
-                  }} className="rounded-xl">
-                    <Edit3 className="h-4 w-4" />
-                  </Button>
-                  <Button type="button" variant="outline" disabled={!canDelete} onClick={() => setPendingDelete(publication)} className="rounded-xl text-red-700 dark:text-red-300">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              <p className="mt-3 line-clamp-2 text-sm leading-6 text-dtsc-muted">{publication.excerpt}</p>
-            </article>
           ))}
-          {items.length > 0 && publicationList.filteredCount === 0 && (
-            <p className="rounded-2xl border border-dtsc-border bg-dtsc-page p-5 text-sm text-dtsc-muted">
-              {tr("Aucun contenu ne correspond à cette recherche.")}
-            </p>
-          )}
-          {!items.length && <EmptyState compact title={tr("Aucune publication publique enregistrée.")} />}
-        </div>
-      </div>
+        </BusinessList>
+      ) : <EmptyState compact title={tr("Aucune publication ne correspond.")} />}
 
       <Dialog
         open={showCreate}

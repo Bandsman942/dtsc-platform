@@ -1176,15 +1176,15 @@
       "legalOperations": "Dossiers, contrats et conformité"
     },
     "detailSections": {
-      "jumpNav": "Accéder à une sous-section",
+      "jumpNav": "Vues de la rubrique",
       "supportIndicators": "Indicateurs du support",
       "supportOpen": "Tickets ouverts",
       "supportUrgent": "Tickets urgents",
       "supportOverdue": "SLA dépassé",
       "supportResolution": "Résolution moyenne",
       "platformIndicators": "Indicateurs détaillés de la plateforme",
-      "aiModels": "Modèles, fournisseurs et budgets",
-      "aiConnectors": "Serveurs MCP et assistants",
+      "aiModels": "Modèles",
+      "aiConnectors": "Connecteurs",
       "aiSafety": "Connaissances et sécurité",
       "siteRegisters": "Registres défilants",
       "siteRegistersText": "Les cahiers d’exemple en haut de la page d’accueil.",
@@ -1207,27 +1207,30 @@
       "siteShown": "{0} affichés",
       "siteShownOne": "1 affiché",
       "siteHidden": "Section masquée",
-      "createUser": "Créer un compte utilisateur",
-      "newsletter": "Abonnés à la newsletter",
-      "userList": "Liste des utilisateurs",
-      "platformIdentity": "Identité de DTSC",
+      "createUser": "Créer un compte",
+      "newsletter": "Newsletter",
+      "userList": "Comptes",
+      "platformIdentity": "Identité",
       "platformIdentityText": "Nom, contacts, siège et mentions légales affichés sur le site public, dans les textes légaux et les e-mails.",
-      "platformPreferences": "Préférences générales",
-      "platformFlags": "Fonctionnalités configurables",
-      "billingPlans": "Offres et plans",
+      "platformPreferences": "Limites et envois",
+      "platformFlags": "Fonctionnalités",
+      "billingPlans": "Offres",
       "billingManual": "Paiements manuels",
-      "billingSubscriptions": "Abonnements et factures",
-      "incidents": "Incidents de plateforme",
-      "auditLogs": "Journaux et traçabilité"
+      "billingSubscriptions": "Abonnements",
+      "incidents": "Incidents",
+      "auditLogs": "Journal",
+      "aiUsage": "Consommation",
+      "billingPayments": "Paiements",
+      "securityAccess": "Connexions"
     },
     "workspace": {
-      "tabs": "Espaces de travail associés",
-      "allSections": "Tous les espaces de travail",
-      "closeSections": "Fermer les espaces de travail",
-      "resources": "Ressources du workspace",
+      "tabs": "Rubriques de {space}",
+      "spaces": "Espaces de la Console",
+      "location": "Fil d’Ariane",
+      "resources": "Ressources",
       "guide": "Guide utilisateur",
       "support": "Contacter le support",
-      "access": "Permissions et configuration"
+      "access": "Droits d’accès"
     },
     "title": "Centre de pilotage DTSC Platform",
     "eyebrow": "Console DTSC SaaS",
@@ -1239,96 +1242,110 @@
       "source": "Source",
       "priority": "Priorité",
       "pageSize": "Par page",
-      "apply": "Appliquer"
+      "apply": "Appliquer",
+      "result": "Résultat",
+      "resultSecurity": "Sécurité",
+      "resultFailed": "En échec",
+      "plan": "Offre",
+      "sector": "Secteur",
+      "modules": "Modules",
+      "modulesEnabled": "Avec modules actifs",
+      "searchUsers": "Nom, e-mail ou entreprise",
+      "searchOrganizations": "Nom, e-mail ou secteur",
+      "searchSubscriptions": "Nom de l’entreprise",
+      "searchPayments": "Référence ou e-mail",
+      "searchContent": "Titre ou extrait",
+      "searchFlags": "Code ou description",
+      "searchLog": "Action, objet ou code"
     },
     "sections": {
       "overview": {
-        "label": "Vue générale",
-        "description": "KPIs, santé et actions attendues"
+        "label": "À traiter",
+        "description": "Décisions, alertes et état de la plateforme"
       },
       "module-maturity": {
-        "label": "Maturité commerciale",
-        "description": "Modules, preuves et Kanban"
+        "label": "Maturité",
+        "description": "Modules vendables et preuves"
       },
       "access": {
-        "label": "Accès RBAC",
-        "description": "Capacités et permissions individuelles"
+        "label": "Droits d’accès",
+        "description": "Rubriques ouvertes par rôle et permissions de chaque personne"
       },
       "ai-control-center": {
-        "label": "Centre IA & intégrations",
-        "description": "Consommation, coûts et supervision"
+        "label": "Intelligence artificielle",
+        "description": "Consommation, coûts, modèles et connecteurs"
       },
       "platform-settings": {
-        "label": "Paramètres plateforme",
-        "description": "Configuration globale et feature flags"
+        "label": "Réglages",
+        "description": "Identité de DTSC, limites et envois"
       },
       "promotions": {
-        "label": "Bannières promo",
-        "description": "Messages ciblés et statistiques"
+        "label": "Bannières",
+        "description": "Messages affichés aux utilisateurs"
       },
       "content": {
-        "label": "Publications & contenus",
-        "description": "Contenus publics versionnés"
+        "label": "Publications",
+        "description": "Articles et pages publiés sur le site"
       },
       "public-site": {
-        "label": "Site public",
+        "label": "Pages du site",
         "description": "Accueil, clients, réalisations, équipe et photos"
       },
       "users": {
-        "label": "Utilisateurs & accès",
-        "description": "Comptes, rôles, statuts et limites"
+        "label": "Comptes",
+        "description": "Personnes, rôles, statuts et limites"
       },
       "organizations": {
-        "label": "Entreprises clientes",
-        "description": "Cycle de vie et isolation"
+        "label": "Entreprises",
+        "description": "Entreprises clientes et leur administrateur"
       },
       "subscriptions": {
-        "label": "Abonnements & facturation",
-        "description": "Plans, paiements et revenus"
+        "label": "Abonnements",
+        "description": "Abonnements, paiements et offres"
       },
       "site-messages": {
         "label": "Messages du site",
         "description": "Demandes envoyées depuis la page Contact"
       },
       "support": {
-        "label": "Support client",
-        "description": "Tickets, SLA et escalades"
+        "label": "Support",
+        "description": "Tickets, délais et suivi"
       },
       "visits": {
         "label": "Visites",
-        "description": "Audience et acquisition collectées"
+        "description": "Fréquentation du site public"
       },
       "security-audit": {
-        "label": "Sécurité & audit",
-        "description": "Audit, API et webhooks"
+        "label": "Sécurité et journal",
+        "description": "Journal, incidents et connexions"
       },
       "hr-cfo": {
-        "label": "HR & CFO",
-        "description": "RH, finances et contrôle"
+        "label": "RH et finances",
+        "description": "HR & CFO · Équipe, paie, dépenses et trésorerie"
       },
       "sco": {
-        "label": "SCO",
-        "description": "Achats, stocks et logistique"
+        "label": "Achats et logistique",
+        "description": "SCO · Fournisseurs, achats, stocks et actifs"
       },
       "coo": {
-        "label": "COO",
-        "description": "Opérations et coordination"
+        "label": "Opérations",
+        "description": "COO · Tâches, demandes, réunions et validations"
       },
       "ceo": {
-        "label": "CEO",
-        "description": "Pilotage exécutif"
+        "label": "Direction",
+        "description": "CEO · Synthèse, décisions et validations"
       },
       "mpo": {
-        "label": "MPO",
-        "description": "Projets et livrables"
+        "label": "Projets",
+        "description": "MPO · Projets, livrables, risques et jalons"
       },
       "cto": {
-        "label": "CTO",
-        "description": "Technologie et qualité"
+        "label": "Technique",
+        "description": "CTO · Projets techniques, qualité et incidents"
       },
       "legal": {
-        "label": "Legal Advisor",
-        "description": "Juridique et conformité"
+        "label": "Juridique",
+        "description": "Legal Advisor · Dossiers, contrats, litiges et échéances"
       }
     },
     "errors": {

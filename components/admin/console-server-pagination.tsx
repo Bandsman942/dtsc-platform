@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ConsolePagination } from "@/lib/console/console-pagination";
+import { cn } from "@/lib/utils";
 
-/** URL-first server pagination with stable filters and deep subsection routes. */
+/** Pages of a list read by the server. Filters and the open view stay in the address. One page: the total alone. */
 export function ConsoleServerPagination({
   pagination, pathname, searchParams, focus, pageKey = "page", locale = "fr",
 }: {
@@ -22,27 +23,28 @@ export function ConsoleServerPagination({
   const maxPage = Math.min(pagination.totalPages, minPage + 4);
   const startPage = Math.max(1, maxPage - 4);
   const pages = Array.from({ length: maxPage - startPage + 1 }, (_, i) => startPage + i);
+  const number = (value: number) => value.toLocaleString(en ? "en-US" : "fr-FR");
   const navLink = (target: number, label: string, enabled: boolean, current = false) => (
     <Link key={label} href={href(target)} aria-disabled={!enabled} tabIndex={enabled ? 0 : -1}
       aria-current={current ? "page" : undefined}
-      className={`inline-flex min-h-11 min-w-10 items-center justify-center rounded-xl border px-2.5 text-xs font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${current ? "border-cyan-500 bg-cyan-500/10 text-dtsc-blue" : enabled ? "border-dtsc-border text-dtsc-blue hover:border-cyan-400 hover:bg-dtsc-soft" : "pointer-events-none border-dtsc-border/50 text-dtsc-muted/50"}`}>
+      className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-control px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus",
+        current ? "bg-dtsc-selected font-semibold text-dtsc-ink" : enabled ? "font-medium text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink" : "pointer-events-none text-dtsc-muted opacity-50")}>
       {label}
     </Link>
   );
   return (
     <nav data-console-server-pagination
-      className="mt-4 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3"
-      aria-label={en ? "Server pagination" : "Pagination serveur"}>
-      <p className="min-w-0 break-words text-xs font-semibold text-dtsc-muted">
-        {en ? "Page" : "Page"} {pagination.page} {en ? "of" : "sur"} {pagination.totalPages} · {pagination.total} {en ? "items" : "éléments"}
+      className="mt-3 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2"
+      aria-label={en ? "Pages of the list" : "Pages de la liste"}>
+      <p className="min-w-0 break-words text-meta text-dtsc-muted">
+        {number(pagination.total)} {en ? pagination.total === 1 ? "item" : "items" : pagination.total > 1 ? "éléments" : "élément"}
+        {pagination.totalPages > 1 ? ` · page ${number(pagination.page)} ${en ? "of" : "sur"} ${number(pagination.totalPages)}` : null}
       </p>
-      <div className="flex min-w-0 flex-wrap gap-1.5" data-responsive-actions>
-        {navLink(1, en ? "First" : "Début", pagination.hasPreviousPage)}
-        {navLink(Math.max(1,pagination.page-1), en ? "Previous" : "Précédent", pagination.hasPreviousPage)}
-        {pages.map(page => navLink(page, String(page), true, page === pagination.page))}
-        {navLink(Math.min(pagination.totalPages,pagination.page+1), en ? "Next" : "Suivant", pagination.hasNextPage)}
-        {navLink(pagination.totalPages, en ? "Last" : "Fin", pagination.hasNextPage)}
-      </div>
+      {pagination.totalPages > 1 ? <div className="flex min-w-0 flex-wrap gap-1">
+        {navLink(Math.max(1, pagination.page - 1), en ? "Previous" : "Précédent", pagination.hasPreviousPage)}
+        {pages.map((page) => navLink(page, String(page), true, page === pagination.page))}
+        {navLink(Math.min(pagination.totalPages, pagination.page + 1), en ? "Next" : "Suivant", pagination.hasNextPage)}
+      </div> : null}
     </nav>
   );
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
@@ -215,7 +216,7 @@ for (const block of allBlocks) await sections.canManageAdminSection({ id: "me", 
 assert.equal(store.grantReads, 1);
 
 // The screens: one identity dialog, and no writing button for a reader.
-const page = read("app/admin/console-page.tsx");
+const page = readConsolePages();
 assert.match(page, /<ConsoleIdentityDialog \/>/);
 assert.match(page, /canManageAdminSection\(user, CONSOLE_SECTION_ADMIN_BLOCK/);
 assert.match(page, /<PayrollWorkflowPanel locale=\{locale\} canManage=\{canManage\} embedded \/>/);

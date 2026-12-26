@@ -80,6 +80,7 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
 
   return (
     <div data-console-internal-workspace className="min-w-0 max-w-full space-y-3">
+      {sections.length > 6 ? <>
       <div className="flex min-w-0 items-center justify-between gap-2 border-b border-dtsc-border pb-2">
         <h2 className="flex min-w-0 items-center gap-2 truncate text-sm font-black text-dtsc-ink"><SlidersHorizontal className="h-4 w-4 shrink-0 text-cyan-500" />{navigationLabel}</h2>
         <span className="shrink-0 text-xs font-bold tabular-nums text-dtsc-muted">{sections.length} {t("sectionCount")}</span>
@@ -89,6 +90,7 @@ export function InternalDepartmentWorkspaceClient({ sections, navigationLabel, l
         {availableGroups.map((item) => <button key={item.value} type="button" onClick={() => setGroup(item.value)} aria-pressed={group === item.value} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-black ${group === item.value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{t(item.translationKey)} · {sections.filter((section) => groupOf(section.id) === item.value).length}</button>)}
       </nav>
       <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder={t("searchSection")} />
+      </> : null}
       {list.paginatedItems.length ? (
         <div className="divide-y divide-dtsc-border border-y border-dtsc-border">
           {list.paginatedItems.map((item) => (
