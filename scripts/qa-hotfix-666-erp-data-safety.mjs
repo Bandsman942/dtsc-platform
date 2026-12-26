@@ -57,6 +57,7 @@ has(paymentUi, "businessContext?.functionalCurrencyCode", "Active payment UI mus
 for (const path of [
   ...HR_SCREENS,
   "components/enterprise/professional/enterprise-payroll-operations-workspace.tsx",
+  "components/enterprise/professional/payroll-forms.tsx",
 ]) {
   lacks(read(path), 'lookups.currencies.length ? lookups.currencies : ["USD"]', `${path} must not fabricate an HR/payroll currency option.`);
 }

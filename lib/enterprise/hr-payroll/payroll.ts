@@ -1,22 +1,51 @@
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { tellDecision, tellFinanceApprover, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { assertOrganizationApprovalDecision, assertOrganizationApprover, hrReference, publishHrEvent } from "@/lib/enterprise/hr-payroll/helpers";
 import type {
   payrollPeriodCreateSchema,
+  payrollPeriodTransitionSchema,
   payrollRunCancelSchema,
   payrollRunDecisionSchema,
   payrollRunPrepareSchema,
   payrollRunSubmitSchema,
+  payrollRunWithdrawSchema,
 } from "@/lib/enterprise/hr-payroll/schemas";
 import { contractInForce, paidDuring } from "@/lib/enterprise/hr-payroll/employment-life";
 import { prisma } from "@/lib/prisma";
 
 type PayrollPeriodCreateInput = z.infer<typeof payrollPeriodCreateSchema>;
+type PayrollPeriodTransitionInput = z.infer<typeof payrollPeriodTransitionSchema>;
+type PayrollRunWithdrawInput = z.infer<typeof payrollRunWithdrawSchema>;
 type PayrollRunPrepareInput = z.infer<typeof payrollRunPrepareSchema>;
 type PayrollRunSubmitInput = z.infer<typeof payrollRunSubmitSchema>;
 type PayrollRunDecisionInput = z.infer<typeof payrollRunDecisionSchema>;
 type PayrollRunCancelInput = z.infer<typeof payrollRunCancelSchema>;
+
+/** A payroll that counts: prepared, waiting or approved. A refused or cancelled one leaves its people to another. */
+export const activePayrollRun = { archivedAt: null, status: { notIn: ["CANCELLED", "REJECTED"] } };
+
+/**
+ * Who is already in a payroll of these days. A period can hold several payrolls, one a currency for instance, and two
+ * periods can share days: a person is paid once for each of them.
+ */
+export function alreadyPaidDuring(organizationId: string, period: { periodStart: Date; periodEnd: Date }) {
+  return {
+    organizationId,
+    payrollRun: { is: { organizationId, ...activePayrollRun, payrollPeriod: { is: { organizationId, periodStart: { lte: period.periodEnd }, periodEnd: { gte: period.periodStart } } } } },
+  } satisfies Prisma.EnterprisePayrollItemWhereInput;
+}
+
+/** People this period still owes a pay: a contract covers it, and no payroll holds them yet. */
+function leftToPay(organizationId: string, period: { periodStart: Date; periodEnd: Date }, paidEmployeeIds: string[]) {
+  return {
+    organizationId,
+    id: { notIn: paidEmployeeIds },
+    ...paidDuring(period.periodStart),
+    contracts: { some: contractInForce(period) },
+  } satisfies Prisma.EnterpriseEmployeeWhereInput;
+}
 
 function money(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -43,6 +72,25 @@ export async function createEnterprisePayrollPeriod(
   });
 }
 
+/** Closed when everyone meant to be paid is; opened again for someone who was left out. An approved payroll never changes. */
+export async function transitionEnterprisePayrollPeriod(organizationId: string, payrollPeriodId: string, actorUserId: string, input: PayrollPeriodTransitionInput) {
+  return prisma.$transaction(async (tx) => {
+    const from = input.action === "CLOSE" ? "OPEN" : "CLOSED";
+    const to = input.action === "CLOSE" ? "CLOSED" : "OPEN";
+    const period = await tx.enterprisePayrollPeriod.findFirst({ where: { id: payrollPeriodId, organizationId } });
+    if (!period) throw new EnterpriseDomainError("PAYROLL_PERIOD_NOT_FOUND", 404);
+    if (period.status !== from) throw new EnterpriseDomainError("PAYROLL_PERIOD_STATE_CHANGED", 409);
+    if (input.action === "CLOSE") {
+      const waiting = await tx.enterprisePayrollRun.count({ where: { organizationId, payrollPeriodId: period.id, archivedAt: null, status: { in: ["PREPARED", "PENDING_APPROVAL"] } } });
+      if (waiting) throw new EnterpriseDomainError("PAYROLL_PERIOD_RUN_WAITING", 409);
+    }
+    const updated = await tx.enterprisePayrollPeriod.updateMany({ where: { id: period.id, organizationId, status: from, revision: input.revision }, data: { status: to, revision: { increment: 1 } } });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await publishHrEvent(tx, { organizationId, entityType: "EnterprisePayrollPeriod", entityId: period.id, eventType: input.action === "CLOSE" ? "PAYROLL_PERIOD_CLOSED" : "PAYROLL_PERIOD_REOPENED", summary: `Période de paie ${period.code} ${input.action === "CLOSE" ? "clôturée" : "rouverte"}`, actorUserId, fromStatus: from, toStatus: to });
+    return tx.enterprisePayrollPeriod.findUniqueOrThrow({ where: { id: period.id } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
 export async function prepareEnterprisePayrollRun(
   organizationId: string,
   actorUserId: string,
@@ -58,10 +106,7 @@ export async function prepareEnterprisePayrollRun(
     const period = await tx.enterprisePayrollPeriod.findFirst({ where: { id: input.payrollPeriodId, organizationId, status: "OPEN" } });
     if (!period) throw new EnterpriseDomainError("PAYROLL_PERIOD_NOT_OPEN", 404);
 
-    const existing = await tx.enterprisePayrollRun.findFirst({
-      where: { organizationId, payrollPeriodId: period.id, archivedAt: null, status: { notIn: ["CANCELLED", "REJECTED"] } },
-      select: { id: true },
-    });
+    const existing = await tx.enterprisePayrollItem.findFirst({ where: { ...alreadyPaidDuring(organizationId, period), employeeId: { in: employeeIds } }, select: { id: true } });
     if (existing) throw new EnterpriseDomainError("PAYROLL_RUN_ALREADY_EXISTS", 409);
 
     const employees = await tx.enterpriseEmployee.findMany({
@@ -171,8 +216,30 @@ export async function submitEnterprisePayrollRun(
       data: { status: "PENDING_APPROVAL", submittedByUserId: actorUserId, approverUserId: input.approverUserId, submittedAt: new Date(), revision: { increment: 1 } },
     });
     if (updated.count !== 1) throw new EnterpriseDomainConflictError();
-    await tx.enterpriseApproval.create({ data: { organizationId, targetEntityType: "EnterprisePayrollRun", targetEntityId: run.id, requestedByUserId: actorUserId, approverUserId: input.approverUserId } });
+    const target = { organizationId, targetEntityType: "EnterprisePayrollRun", targetEntityId: run.id };
+    const approval = await tx.enterpriseApproval.create({ data: { ...target, requestedByUserId: actorUserId, approverUserId: input.approverUserId } });
+    await tellFinanceApprover(tx, { ...target, approvalId: approval.id, recipientUserId: input.approverUserId });
     await publishHrEvent(tx, { organizationId, entityType: "EnterprisePayrollRun", entityId: run.id, eventType: "PAYROLL_RUN_SUBMITTED", summary: `Paie ${run.reference} soumise pour approbation`, actorUserId, fromStatus: "PREPARED", toStatus: "PENDING_APPROVAL" });
+    return tx.enterprisePayrollRun.findUniqueOrThrow({ where: { id: run.id }, include: { items: true, payrollPeriod: true } });
+  });
+}
+
+/** Sent to the wrong person, or with a mistake: taken back before the decision, by whoever sent it or a payroll manager. */
+export async function withdrawEnterprisePayrollRun(organizationId: string, payrollRunId: string, actorUserId: string, input: PayrollRunWithdrawInput, actor: { canManage?: boolean } = {}) {
+  return prisma.$transaction(async (tx) => {
+    const run = await tx.enterprisePayrollRun.findFirst({ where: { id: payrollRunId, organizationId, archivedAt: null } });
+    if (!run || run.status !== "PENDING_APPROVAL") throw new EnterpriseDomainError("PAYROLL_RUN_NOT_PENDING", 409);
+    if (!actor.canManage && run.submittedByUserId !== actorUserId) throw new EnterpriseDomainError("PAYROLL_RUN_WITHDRAW_FORBIDDEN", 403);
+    const updated = await tx.enterprisePayrollRun.updateMany({
+      where: { id: run.id, organizationId, status: "PENDING_APPROVAL", revision: input.revision },
+      data: { status: "PREPARED", submittedAt: null, submittedByUserId: null, approverUserId: null, revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await tx.enterpriseApproval.updateMany({
+      where: { organizationId, targetEntityType: "EnterprisePayrollRun", targetEntityId: run.id, status: "PENDING", archivedAt: null },
+      data: { status: "CANCELLED", decidedAt: new Date(), archivedAt: new Date(), revision: { increment: 1 } },
+    });
+    await publishHrEvent(tx, { organizationId, entityType: "EnterprisePayrollRun", entityId: run.id, eventType: "PAYROLL_RUN_WITHDRAWN", summary: `Paie ${run.reference} reprise avant décision`, actorUserId, fromStatus: "PENDING_APPROVAL", toStatus: "PREPARED" });
     return tx.enterprisePayrollRun.findUniqueOrThrow({ where: { id: run.id }, include: { items: true, payrollPeriod: true } });
   });
 }
@@ -197,6 +264,7 @@ export async function decideEnterprisePayrollRun(
     const approval = await tx.enterpriseApproval.findFirst({ where: { organizationId, targetEntityType: "EnterprisePayrollRun", targetEntityId: run.id, status: "PENDING", approverUserId: actorUserId, archivedAt: null } });
     if (!approval) throw new EnterpriseDomainError("APPROVAL_NOT_FOUND", 404);
 
+    const notice = { organizationId, approvalId: approval.id, targetEntityType: "EnterprisePayrollRun", targetEntityId: run.id };
     if (input.decision === "REJECT") {
       const updated = await tx.enterprisePayrollRun.updateMany({
         where: { id: run.id, organizationId, status: "PENDING_APPROVAL", revision: input.revision },
@@ -205,6 +273,7 @@ export async function decideEnterprisePayrollRun(
       if (updated.count !== 1) throw new EnterpriseDomainConflictError();
       await tx.enterpriseApproval.update({ where: { id: approval.id }, data: { status: "REJECTED", decidedAt: new Date(), decisionComment: input.comment, revision: { increment: 1 } } });
       await publishHrEvent(tx, { organizationId, entityType: "EnterprisePayrollRun", entityId: run.id, eventType: "PAYROLL_RUN_REJECTED", summary: `Paie ${run.reference} rejetée`, actorUserId, fromStatus: "PENDING_APPROVAL", toStatus: "REJECTED" });
+      await tellFinanceAuthor(tx, { ...notice, recipientUserId: approval.requestedByUserId, actorUserId, reason: input.comment });
       return tx.enterprisePayrollRun.findUniqueOrThrow({ where: { id: run.id }, include: { items: true, payrollPeriod: true } });
     }
 
@@ -218,7 +287,13 @@ export async function decideEnterprisePayrollRun(
         create: { organizationId, payrollItemId: item.id, payslipNumber: hrReference("PSL"), status: "GENERATED", generatedAt: new Date(), grossAmount: item.grossAmount, deductionAmount: item.deductionAmount, netAmount: item.netAmount, currency: run.currency, createdByUserId: actorUserId },
       });
     }
-    await tx.enterprisePayrollPeriod.update({ where: { id: run.payrollPeriodId }, data: { status: "CLOSED", revision: { increment: 1 } } });
+    // The period closes with its last payroll. One that still owes a pay, in another currency for instance, stays open.
+    const [paid, waiting] = await Promise.all([
+      tx.enterprisePayrollItem.findMany({ where: alreadyPaidDuring(organizationId, run.payrollPeriod), select: { employeeId: true } }),
+      tx.enterprisePayrollRun.count({ where: { organizationId, payrollPeriodId: run.payrollPeriodId, archivedAt: null, status: { in: ["PREPARED", "PENDING_APPROVAL"] } } }),
+    ]);
+    const unpaid = waiting || await tx.enterpriseEmployee.count({ where: leftToPay(organizationId, run.payrollPeriod, paid.map((item) => item.employeeId)) });
+    if (!unpaid) await tx.enterprisePayrollPeriod.updateMany({ where: { id: run.payrollPeriodId, organizationId, status: "OPEN" }, data: { status: "CLOSED", revision: { increment: 1 } } });
     await tx.enterpriseApproval.update({ where: { id: approval.id }, data: { status: "APPROVED", decidedAt: new Date(), decisionComment: input.comment || null, revision: { increment: 1 } } });
     await publishHrEvent(tx, {
       organizationId,
@@ -231,6 +306,7 @@ export async function decideEnterprisePayrollRun(
       toStatus: "APPROVED",
       metadataJson: { payslipCount: run.items.length, paymentCreated: false },
     });
+    await tellDecision(tx, { ...notice, recipientUserId: approval.requestedByUserId, actorUserId, kind: "approved" });
     return tx.enterprisePayrollRun.findUniqueOrThrow({ where: { id: run.id }, include: { items: { include: { payslip: true } }, payrollPeriod: true } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }

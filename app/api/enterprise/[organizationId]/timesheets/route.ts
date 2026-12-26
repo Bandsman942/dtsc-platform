@@ -5,11 +5,13 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { timesheetCreateSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { createEnterpriseTimesheet } from "@/lib/enterprise/hr-payroll/timesheets";
 import { enterpriseEmployeeApprovalReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { hrListRequest, hrSearch, PRIVATE_HEADERS, statusCounts } from "@/lib/enterprise/hr-payroll/route-tools";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -29,46 +31,53 @@ export async function GET(req: Request, { params }: Params) {
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "manage" }),
     getActiveEnterpriseSelfEmployee(session, organizationId),
   ]);
-  const url = new URL(req.url);
+  const list = hrListRequest(req);
+  if (list.tooLong) return list.tooLong;
   const businessPeriod = financeBusinessDateRange(req);
   if (!businessPeriod.ok) return businessPeriod.response;
-  const businessDateFilter = businessPeriod.from || businessPeriod.to ? { periodStart: { gte: businessPeriod.from || undefined, lte: businessPeriod.to || undefined } } : {};
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
-  const employeeId = url.searchParams.get("employeeId")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
   const actorScope = enterpriseEmployeeApprovalReadScope({
     canManage: Boolean(manageAccess),
     selfEmployeeId: selfEmployee?.id,
     approverUserId: approvalAccess ? session.userId : undefined,
   });
-  const where: Prisma.EnterpriseTimesheetWhereInput = {
-    organizationId, ...businessDateFilter, archivedAt: null,
-    ...actorScope,
-    ...(employeeId ? { employeeId } : {}), ...(status ? { status } : {}),
-  };
-  const metricScope = actorScope;
-  const [rawItems, total, pending, approvedMinutes] = await Promise.all([
+  const searched: Prisma.EnterpriseTimesheetWhereInput = { AND: [
+    { organizationId, archivedAt: null }, actorScope, hrSearch(list.search),
+    list.id ? { id: list.id } : {}, list.employeeId ? { employeeId: list.employeeId } : {},
+    { ...(businessPeriod.to ? { periodStart: { lte: businessPeriod.to } } : {}), ...(businessPeriod.from ? { periodEnd: { gte: businessPeriod.from } } : {}) },
+  ] };
+  const toDecide: Prisma.EnterpriseTimesheetWhereInput = { status: "SUBMITTED", approverUserId: approvalAccess ? session.userId : "" };
+  const where: Prisma.EnterpriseTimesheetWhereInput = { AND: [searched, list.scope === "TO_DECIDE" ? toDecide : list.status ? { status: list.status } : {}] };
+  const [rawItems, total, groups, decideTotal] = await Promise.all([
     prisma.enterpriseTimesheet.findMany({
       where,
       orderBy: [{ periodEnd: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      ...list.window,
       include: {
         employee: { select: { id: true, employeeNumber: true, displayName: true } },
         entries: { orderBy: [{ workDate: "asc" }, { createdAt: "asc" }] },
       },
     }),
     prisma.enterpriseTimesheet.count({ where }),
-    prisma.enterpriseTimesheet.count({ where: { organizationId, archivedAt: null, ...metricScope, status: "SUBMITTED" } }),
-    prisma.enterpriseTimesheet.aggregate({ where: { organizationId, archivedAt: null, ...metricScope, status: "APPROVED" }, _sum: { totalApprovedMinutes: true } }),
+    prisma.enterpriseTimesheet.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseTimesheet.count({ where: { AND: [searched, toDecide] } }),
   ]);
-  const items = rawItems.map((item) => ({
-    ...item,
-    canDecide: Boolean(approvalAccess && item.status === "SUBMITTED" && item.approverUserId === session.userId),
-  }));
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "timesheets", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { pending, approvedMinutes: approvedMinutes._sum.totalApprovedMinutes || 0 }, canManage: access.canManage, canWrite: Boolean(submitAccess) });
+  const senders = rawItems.some((item) => item.status === "SUBMITTED") ? await prisma.enterpriseApproval.findMany({
+    where: { organizationId, targetEntityType: "EnterpriseTimesheet", targetEntityId: { in: rawItems.map((item) => item.id) }, status: "PENDING", archivedAt: null, requestedByUserId: session.userId },
+    select: { targetEntityId: true },
+  }) : [];
+  const sentByMe = new Set(senders.map((approval) => approval.targetEntityId));
+  const items = rawItems.map((item) => {
+    const theirs = item.employeeId === selfEmployee?.id;
+    return {
+      ...item,
+      canDecide: Boolean(approvalAccess && item.status === "SUBMITTED" && item.approverUserId === session.userId),
+      canWithdraw: Boolean(submitAccess && item.status === "SUBMITTED" && (manageAccess || theirs || sentByMe.has(item.id))),
+      // A refused or withdrawn sheet is corrected by its person, or by whoever writes them for others.
+      canResend: Boolean(submitAccess && ["REJECTED", "CANCELLED"].includes(item.status) && (access.canWrite || theirs)),
+    };
+  });
+  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "timesheets", page: list.page } });
+  return NextResponse.json({ items, pagination: list.pagination(total), statusTotals: { ...statusCounts(groups), TO_DECIDE: decideTotal }, canManage: access.canManage, canWrite: Boolean(submitAccess) }, { headers: PRIVATE_HEADERS });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -89,7 +98,7 @@ export async function POST(req: Request, { params }: Params) {
   ]);
   if (!manageAccess && !writeAccess) {
     const selfEmployee = await getActiveEnterpriseSelfEmployee(session, organizationId);
-    if (!selfEmployee || selfEmployee.id !== parsed.data.employeeId) return NextResponse.json({ error: "EMPLOYEE_TIMESHEET_NOT_OWNED" }, { status: 403 });
+    if (!selfEmployee || selfEmployee.id !== parsed.data.employeeId) return enterpriseDomainErrorResponse(new EnterpriseDomainError("EMPLOYEE_TIMESHEET_NOT_OWNED", 403), "TIMESHEET_CREATE_FAILED", req);
   }
   try {
     const timesheet = await createEnterpriseTimesheet(organizationId, session.userId, parsed.data);

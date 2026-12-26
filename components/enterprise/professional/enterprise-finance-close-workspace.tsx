@@ -41,7 +41,7 @@ const BLOCKERS: Array<{ key: string; label: EnterpriseFinanceKey; href: string }
   { key: "unreconciledTreasuryTransactions", label: "unreconciledTreasuryTransactions", href: "/enterprise-modules/FINANCE_RECONCILIATION" },
   { key: "nonFinalSalesInvoices", label: "nonFinalSalesInvoices", href: "/enterprise-modules/FINANCE_RECEIVABLES" },
   { key: "nonFinalSupplierInvoices", label: "nonFinalSupplierInvoices", href: "/enterprise-modules/FINANCE_PAYABLES" },
-  { key: "approvedPayrollRuns", label: "approvedPayrollRuns", href: "/enterprise-modules/PAYROLL_OPERATIONS" },
+  { key: "approvedPayrollRuns", label: "approvedPayrollRuns", href: "/enterprise-modules/PAYROLL_OPERATIONS?view=TO_POST" },
   { key: "unresolvedClearingAccounts", label: "unresolvedClearingAccounts", href: "/enterprise-modules/FINANCE_ACCOUNTING?tab=trial" },
 ];
 const blockersOf = (close: Close) => ["CLOSED", "REOPENED", "REJECTED"].includes(String(close.status)) ? [] : BLOCKERS.map((blocker) => ({ ...blocker, count: Number(close.blockersJson?.[blocker.key] || 0) })).filter((blocker) => blocker.count > 0);

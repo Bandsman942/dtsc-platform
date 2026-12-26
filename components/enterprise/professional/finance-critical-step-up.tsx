@@ -25,16 +25,17 @@ export function FinanceCriticalStepUpFields({ action, locale = "fr" }: { action:
   </section>;
 }
 
-export async function performFinanceCriticalStepUp(form: FormData, action: string): Promise<void> {
+export async function performFinanceCriticalStepUp(form: FormData, action: string, locale?: string | null): Promise<void> {
+  const en = locale === "en";
   if (!requiresPaymentStepUp(action)) return;
   const password = String(form.get("financialStepUpPassword") || "");
   const code = String(form.get("financialStepUpCode") || "").trim();
-  if (!password) throw new Error("Mot de passe requis avant cette opération.");
+  if (!password) throw new Error(en ? "Enter your password before this decision." : "Mot de passe requis avant cette opération.");
   const response = await fetch("/api/auth/step-up", {
     method: "POST", headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     body: JSON.stringify({ password, ...(code ? { code } : {}) }),
   });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || "Vérification de sécurité refusée.");
+  if (!response.ok) throw new Error(body?.error || (en ? "The identity check was refused." : "Vérification de sécurité refusée."));
 }

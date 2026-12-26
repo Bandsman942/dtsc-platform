@@ -104,10 +104,10 @@ La révocation retire les accès dérivés mais ne supprime pas le dossier RH.
 1. Ouvrir **Congés, présence et feuilles de temps**.
 2. Cliquer **Demander un congé**.
 3. Choisir le type, la période et l’approbateur.
-4. Préciser une demi-journée si nécessaire.
-5. Soumettre.
+4. Cocher **Une partie de la journée seulement** si nécessaire.
+5. Envoyer.
 
-Les chevauchements sont contrôlés côté serveur.
+Pour soi-même, la demande se fait dans **Mon espace RH**. Deux congés ne peuvent pas couvrir les mêmes jours. Un congé approuvé peut être annulé jusqu’à la veille ; ensuite, demander aux RH.
 
 ## Déclarer du temps
 
@@ -115,24 +115,22 @@ Les chevauchements sont contrôlés côté serveur.
 2. Choisir le collaborateur, la période et l’approbateur.
 3. Ajouter la date, la durée, le projet éventuel et la description.
 4. Indiquer si le temps est facturable.
-5. Soumettre.
+5. Envoyer.
 
-Le temps déclaré n’est utilisable par la paie qu’après approbation.
+Le temps déclaré n’est utilisable par la paie qu’après approbation. Une feuille refusée s’ouvre avec son motif : choisir **Corriger et renvoyer**.
 
 ## Préparer une paie
 
 1. Créer une période de paie ouverte.
 2. Cliquer **Préparer une paie**.
 3. Choisir la période et la devise.
-4. Sélectionner les collaborateurs éligibles.
+4. Décocher les personnes à ne pas payer. Celles qui n’ont pas de contrat, ou qui sont déjà dans une paie, sont nommées dessous.
 5. Ajouter primes et retenues justifiées.
-6. Lancer le calcul.
-7. Examiner les anomalies.
-8. Soumettre à un approbateur distinct.
-9. Faire approuver.
-10. Consulter les bulletins privés.
+6. Choisir **Préparer la paie**.
+7. Relire la fiche, puis **Envoyer pour validation** à une autre personne.
+8. Une fois la paie approuvée, la comptabiliser, puis choisir **Payer**.
 
-Une paie annulée peut être recréée pour la même période. Une paie approuvée ne crée pas automatiquement un paiement financier.
+Une paie se prépare par devise ; plusieurs peuvent vivre dans la même période. Une paie refusée ou annulée laisse ses personnes libres pour la suivante. Une paie approuvée ne crée pas automatiquement un paiement financier.
 
 ## Gérer un projet et un livrable
 
