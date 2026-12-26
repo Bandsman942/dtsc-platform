@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { hrScreens } from "./lib/hr-screens.mjs";
 
 const read = (file) => readFileSync(file, "utf8");
-const hr = read("components/enterprise/professional/enterprise-human-resources-workspace.tsx");
+const hr = hrScreens();
 const lookups = read("app/api/enterprise/[organizationId]/hr-payroll-lookups/route.ts");
 const departments = read("components/enterprise/enterprise-administration-panels-base.tsx");
 const positions = read("components/enterprise/enterprise-positions-guided-panel.tsx");
@@ -17,13 +18,14 @@ for (const token of [
   "allowPermissionsEdit={false}",
   "organizationRefresh",
   "getEnterpriseModuleDefinition",
-  "setFocusedEmployeeId(employee.id)",
+  "onOpen={() => onOpen(employee.id)}",
+  "onOpen={setFocusedEmployeeId}",
   "grid-cols-[minmax(0,1fr)]",
-  "dark:text-indigo-300",
 ]) {
   assert.ok(hr.includes(token), `RH organization workspace missing: ${token}`);
 }
-assert.ok(hr.includes('if (tab !== "ORG" || !lookups.canManageOrganization)'), "Admin data must load only for eligible users in organization tab.");
+assert.ok(hr.includes("if (!managing || !lookups.canManageOrganization) return;"), "Admin data must load only for eligible users, once they open the management part.");
+assert.ok(hr.includes('tab === "ORG" ? <HrOrganizationView'), "The management part lives in the organization view.");
 assert.ok(hr.includes("professionalRequest<OrganizationAdminData>"), "Organization must use the canonical guarded administration route.");
 assert.ok(!hr.includes("fetch(`/api/enterprise/${organizationId}/administration/positions-guided`"), "HR must not duplicate position mutations.");
 assert.ok(lookups.includes('moduleCode: "ADMIN_DASHBOARD", action: "manage"'), "Administration permission gate must remain distinct from HR manage.");

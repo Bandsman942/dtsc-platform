@@ -82,6 +82,11 @@ export const employmentContractDecisionSchema = z.object({
   comment: z.string().trim().max(2000).optional().nullable(),
 }).superRefine(requireRejectionReason);
 
+const endReason = z.string().trim().min(3).max(500);
+export const employmentContractEndSchema = z.object({ revision: z.coerce.number().int().positive(), endDate: z.coerce.date(), reason: endReason, departure: z.boolean().default(false) });
+export const employeeDepartureSchema = z.object({ action: z.literal("DEPART"), revision: z.coerce.number().int().positive(), date: z.coerce.date(), reason: endReason });
+export const employeeReinstateSchema = z.object({ action: z.literal("REINSTATE"), revision: z.coerce.number().int().positive() });
+
 export const leaveRequestCreateSchema = z.object({
   employeeId: z.string().trim().min(1),
   leaveType: z.enum(LEAVE_TYPES),

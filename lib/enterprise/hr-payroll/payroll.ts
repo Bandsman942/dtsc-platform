@@ -9,6 +9,7 @@ import type {
   payrollRunPrepareSchema,
   payrollRunSubmitSchema,
 } from "@/lib/enterprise/hr-payroll/schemas";
+import { contractInForce, paidDuring } from "@/lib/enterprise/hr-payroll/employment-life";
 import { prisma } from "@/lib/prisma";
 
 type PayrollPeriodCreateInput = z.infer<typeof payrollPeriodCreateSchema>;
@@ -64,15 +65,10 @@ export async function prepareEnterprisePayrollRun(
     if (existing) throw new EnterpriseDomainError("PAYROLL_RUN_ALREADY_EXISTS", 409);
 
     const employees = await tx.enterpriseEmployee.findMany({
-      where: { organizationId, id: { in: employeeIds }, employmentStatus: "ACTIVE", archivedAt: null },
+      where: { organizationId, id: { in: employeeIds }, ...paidDuring(period.periodStart) },
       include: {
         contracts: {
-          where: {
-            status: "ACTIVE",
-            archivedAt: null,
-            startDate: { lte: period.periodEnd },
-            OR: [{ endDate: null }, { endDate: { gte: period.periodStart } }],
-          },
+          where: contractInForce(period),
           orderBy: { versionNumber: "desc" },
           take: 1,
         },

@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { createEnterpriseEmployee } from "@/lib/enterprise/hr-payroll/employees";
 import { employeeCreateSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { prisma } from "@/lib/prisma";
@@ -25,13 +26,19 @@ export async function GET(req: Request, { params }: Params) {
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
   const departmentId = url.searchParams.get("departmentId")?.trim() || "";
+  const withoutContractOnly = url.searchParams.get("scope")?.trim().toUpperCase() === "WITHOUT_CONTRACT";
+  const id = url.searchParams.get("id")?.trim() || "";
+  if (search.length > 120) return NextResponse.json({ error: "SEARCH_TOO_LONG", message: "Affinez votre recherche (120 caractères maximum)." }, { status: 400 });
   const archivedRequested = url.searchParams.get("archived") === "true";
   if (archivedRequested && !access.canAdminister) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const includeArchived = archivedRequested;
-  const where: Prisma.EnterpriseEmployeeWhereInput = {
+  // Someone who works here without a contract in force: neither payroll nor an end date can hold them.
+  const missingContract: Prisma.EnterpriseEmployeeWhereInput = { employmentStatus: "ACTIVE", contracts: { none: { status: "ACTIVE", archivedAt: null } } };
+  // Every filter except the status: its totals are those of the lists they open.
+  const searched: Prisma.EnterpriseEmployeeWhereInput = {
     organizationId,
+    ...(id ? { id } : {}),
     archivedAt: includeArchived ? { not: null } : null,
-    ...(status ? { employmentStatus: status } : {}),
     ...(departmentId ? { departmentId } : {}),
     ...(search ? {
       OR: [
@@ -41,20 +48,23 @@ export async function GET(req: Request, { params }: Params) {
       ],
     } : {}),
   };
-  const [rawItems, total, active, withoutContract] = await Promise.all([
+  const where: Prisma.EnterpriseEmployeeWhereInput = { ...searched, ...(withoutContractOnly ? missingContract : status ? { employmentStatus: status } : {}) };
+  const [rawItems, total, active, withoutContract, statusGroups, missingTotal] = await Promise.all([
     prisma.enterpriseEmployee.findMany({
       where,
       orderBy: [{ employmentStatus: "asc" }, { displayName: "asc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
-        contracts: { where: { status: "ACTIVE", archivedAt: null }, orderBy: { versionNumber: "desc" }, take: 1, select: { id: true, reference: true, status: true, contractType: true, versionNumber: true } },
+        contracts: { where: { status: "ACTIVE", archivedAt: null }, orderBy: { versionNumber: "desc" }, take: 1, select: { id: true, reference: true, status: true, contractType: true, versionNumber: true, startDate: true, endDate: true } },
         _count: { select: { directReports: true, timesheets: true, leaveRequests: true } },
       },
     }),
     prisma.enterpriseEmployee.count({ where }),
     prisma.enterpriseEmployee.count({ where: { organizationId, archivedAt: null, employmentStatus: "ACTIVE" } }),
-    prisma.enterpriseEmployee.count({ where: { organizationId, archivedAt: null, employmentStatus: "ACTIVE", contracts: { none: { status: "ACTIVE", archivedAt: null } } } }),
+    prisma.enterpriseEmployee.count({ where: { organizationId, archivedAt: null, ...missingContract } }),
+    prisma.enterpriseEmployee.groupBy({ by: ["employmentStatus"], where: searched, _count: { _all: true } }),
+    prisma.enterpriseEmployee.count({ where: { ...searched, ...missingContract } }),
   ]);
   const references = rawItems.length ? await prisma.enterprisePersonBusinessReference.findMany({
     where: { organizationId, employeeId: { in: rawItems.map((item) => item.id) } },
@@ -81,6 +91,7 @@ export async function GET(req: Request, { params }: Params) {
     items,
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     metrics: { active, withoutContract },
+    statusTotals: { ...Object.fromEntries(statusGroups.map((group) => [group.employmentStatus, group._count._all])), WITHOUT_CONTRACT: missingTotal },
     canManage: access.canManage,
     canAdminister: access.canAdminister,
   });
@@ -97,7 +108,7 @@ export async function POST(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "HUMAN_RESOURCES", action: "write" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = employeeCreateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Employé invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "ENTERPRISE_INPUT_INVALID", req);
   try {
     const employee = await createEnterpriseEmployee(organizationId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_EMPLOYEE_CREATED", entity: "EnterpriseEmployee", entityId: employee.id, request: req, metadata: { organizationId } });
@@ -105,7 +116,7 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, employee }, { status: 201 });
   } catch (error) {
     const duplicate = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-    if (duplicate) return NextResponse.json({ error: "EMPLOYEE_DUPLICATE", message: "Ce membre ou numéro employé est déjà utilisé." }, { status: 409 });
-    return enterpriseDomainErrorResponse(error, "EMPLOYEE_CREATE_FAILED");
+    if (duplicate) return enterpriseDomainErrorResponse(new EnterpriseDomainError("EMPLOYEE_DUPLICATE", 409), "EMPLOYEE_DUPLICATE", req);
+    return enterpriseDomainErrorResponse(error, "EMPLOYEE_CREATE_FAILED", req);
   }
 }

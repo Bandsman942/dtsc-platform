@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DESIGN } from './lib/design-contract.mjs';
+import { hrScreens } from './lib/hr-screens.mjs';
 
 const dossier = fs.readFileSync('components/enterprise/professional/enterprise-employee-dossier-dialog.tsx', 'utf8');
-const hr = fs.readFileSync('components/enterprise/professional/enterprise-human-resources-workspace.tsx', 'utf8');
+const hr = hrScreens();
 const self = fs.readFileSync('components/enterprise/professional/enterprise-my-hr-self-service.tsx', 'utf8');
 const workspace = fs.readFileSync('components/enterprise/professional/enterprise-time-attendance-workspace.tsx', 'utf8');
 const route = fs.readFileSync('app/api/enterprise/[organizationId]/my-hr/route.ts', 'utf8');
@@ -19,13 +20,13 @@ assert.doesNotMatch(dossier, /<Section[^>]*\bcolor=/);
 assert.doesNotMatch(dossier, /border-(sky|violet|fuchsia|amber|emerald)-500\//);
 assert.match(dossier, /<StatusBadge tone=\{employee\.archivedAt/);
 
-assert.match(hr, /grouped\.map\(\(\[departmentId, employees\], index\) => <details/);
-assert.match(hr, /border-dtsc-border bg-dtsc-surface p-3 sm:p-4/);
+assert.match(hr, /grouped\.map\(\(\[departmentId, employees\]\) => <details/);
+assert.match(hr, /divide-dtsc-border border-y border-dtsc-border/);
 for (const name of ['sky', 'violet', 'emerald', 'amber']) {
-  assert.doesNotMatch(hr, new RegExp('group min-w-0 rounded-xl border border-' + name + '-500'));
+  assert.doesNotMatch(hr, new RegExp('(?:bg|border|text)-' + name + '-\\d'));
 }
-assert.match(hr, /<StatusBadge tone=\{detail\.status/);
-assert.match(hr, /border-rose-400\/30 bg-rose-500\/10/); // archived warning is semantic
+assert.match(hr, /<StatusBadge tone=\{contract\.status === \"ACTIVE\" \? \"success\"/);
+assert.match(hr, /if \(contract\.archivedAt\) return [^\n]+hr\.archived/); // an archived contract says so before anything else
 
 for (const section of ['pays', 'time', 'report']) {
   assert.match(self, new RegExp('className="grid min-w-0 gap-[34] ' + DESIGN.panel + ' p-4"[\\s\\S]*?\\{c\\.' + section + '\\}'));
