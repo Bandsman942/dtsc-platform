@@ -11,6 +11,8 @@
 - Correction : si l’invitation échouait, un second essai créait la personne deux fois. Seule l’invitation est renvoyée.
 - Correction : dans les listes de validateurs, un propriétaire, un administrateur ou un membre s’appelait « Autre catégorie ».
 - Correction : « Bimensuelle » voulait dire deux fois par mois ; la fréquence s’appelle « Toutes les deux semaines ».
+- Correction : préparer une paie et envoyer une feuille de temps échouaient toujours. Même défaut corrigé pour les projets avec équipe, les soldes d’ouverture, les écritures périodiques, la nouvelle version d’un budget, la production, la réception de pharmacie, la couture et la facture médicale (#1423).
+- Correction : la nouvelle version d’un budget perdait le compte de financement de ses lignes (#1423).
 - Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
 - Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
 

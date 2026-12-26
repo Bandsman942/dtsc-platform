@@ -105,7 +105,6 @@ export async function prepareEnterprisePayrollRun(
       const grossAmount = money(baseGrossAmount + bonusAmount);
       if (deductionAmount > grossAmount) throw new EnterpriseDomainError("PAYROLL_DEDUCTION_EXCEEDS_GROSS", 409);
       return {
-        organizationId,
         employeeId: employee.id,
         employmentContractId: contract.id,
         baseGrossAmount,
@@ -117,7 +116,7 @@ export async function prepareEnterprisePayrollRun(
         deductionReason: adjustment?.deductionReason || null,
         grossAmount,
         netAmount: money(grossAmount - deductionAmount),
-      };
+      } satisfies Prisma.EnterprisePayrollItemUncheckedCreateWithoutPayrollRunInput;
     });
 
     const grossAmount = money(items.reduce((sum, item) => sum + item.grossAmount, 0));

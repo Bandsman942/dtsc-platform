@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   const plan = await db.billingPlan.findUniqueOrThrow({ where: { slug: "enterprise" }, select: { id: true } });
   await db.organization.create({ data: { id: org, slug: org, name: "QA Pharmacie RH", status: "ACTIVE", organizationType: "CLIENT", timezone: "Africa/Kinshasa", createdByDtscUserId: admin.id } });
   await db.organizationSubscription.create({ data: { organizationId: org, planId: plan.id, status: "ACTIVE", startedAt: new Date(Date.now() - 86_400_000), expiresAt: new Date(Date.now() + 30 * 86_400_000), createdByDtscUserId: admin.id, updatedByDtscUserId: admin.id } });
-  for (const [index, moduleCode] of ["HUMAN_RESOURCES", "TIME_ATTENDANCE", "PAYROLL_OPERATIONS"].entries()) {
+  for (const [index, moduleCode] of ["HUMAN_RESOURCES", "TIME_ATTENDANCE", "PAYROLL_OPERATIONS", "PROJECTS_SERVICES"].entries()) {
     await db.enterpriseModule.create({ data: { organizationId: org, moduleCode, labelFr: moduleCode, labelEn: moduleCode, moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "BUSINESS", sortOrder: index } });
   }
   await db.enterpriseFinanceConfiguration.create({ data: { organizationId: org, functionalCurrencyCode: "USD", createdByUserId: admin.id } });
@@ -183,8 +183,15 @@ test("a departure ends the contract, keeps the record, and its month is still pa
     const former = await db.enterpriseEmploymentContract.findUniqueOrThrow({ where: { id: first.id } });
     expect([former.status, former.endedAt.toISOString().slice(0, 10)]).toEqual(["ENDED", month(0, true)]);
     expect((await db.enterpriseEmployee.findUniqueOrThrow({ where: { id: employee.id } })).employmentType).toBe("CONTRACTOR");
+    // Rows created with their parent reach the database (#1423): a project and its team, a timesheet and its days, a payroll.
+    const { project } = await send(author, "projects", { name: "Inventaire annuel", projectType: "INTERNAL", members: [{ employeeId: employee.id, role: "Responsable", allocationPercent: 50 }] }, 201);
+    expect(await db.enterpriseProjectMember.findMany({ where: { projectId: project.id }, select: { organizationId: true, employeeId: true } })).toEqual([{ organizationId: org, employeeId: employee.id }]);
+    const { timesheet } = await send(author, "timesheets", { employeeId: employee.id, periodStart: month(0), periodEnd: month(0, true), approverUserId: `${prefix}-boss`, entries: [{ workDate: month(0), declaredMinutes: 480, projectId: project.id }, { workDate: today, declaredMinutes: 240 }] }, 201);
+    expect(await db.enterpriseTimesheetEntry.count({ where: { organizationId: org, timesheetId: timesheet.id } })).toBe(2);
+    await send(boss, `timesheets/${timesheet.id}/decision`, { decision: "APPROVE", revision: timesheet.revision });
     const { payrollRun } = await send(author, "payroll-runs", { payrollPeriodId: current, currency: "USD", employeeIds: [employeeId, employee.id], adjustments: [] }, 201);
     expect(payrollRun.items.map((item) => [item.employeeId, item.employmentContractId, Number(item.baseGrossAmount)]).sort()).toEqual([[employeeId, left.contracts[0].id, 450], [employee.id, first.id, 450]].sort());
+    expect(payrollRun.items.find((item) => item.employeeId === employee.id).approvedTimeMinutes).toBe(720);
     await boss.close();
 
     // The return: active again, with the former departure in the history.
