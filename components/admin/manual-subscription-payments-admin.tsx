@@ -63,7 +63,7 @@ function paymentStatusTone(status: string): StatusBadgeTone {
   return "warning";
 }
 
-export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focusId }: { canManage: boolean; currentUserId: string; focusId?: string }) {
+export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focusId, mine = false }: { canManage: boolean; currentUserId: string; focusId?: string; /** The queue: only what this person validates, pending first. */ mine?: boolean }) {
   const { tr } = useConsoleCopy();
   const [dataset, setDataset] = useState<Dataset>(emptyDataset);
   const [createOpen, setCreateOpen] = useState(false);
@@ -71,7 +71,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
   const [selectedRequest, setSelectedRequest] = useState<RequestItem | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING_VALIDATION" | "APPROVED" | "REJECTED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "PENDING_VALIDATION" | "APPROVED" | "REJECTED">(mine ? "PENDING_VALIDATION" : "ALL");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
@@ -91,6 +91,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
   const load = useCallback(async (signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(page), pageSize: "20" });
     if (focusId) params.set("focusId", focusId);
+    if (mine) params.set("mine", "1");
     if (debouncedQuery) params.set("search", debouncedQuery);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (from) params.set("from", from);
@@ -103,7 +104,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
     } catch (error) {
       if (!signal?.aborted && !(error instanceof DOMException && error.name === "AbortError")) setMessage(english ? "Unable to load payment requests." : "Impossible de charger les paiements attribués.");
     }
-  }, [debouncedQuery, english, focusId, from, page, statusFilter, to]);
+  }, [debouncedQuery, english, focusId, from, mine, page, statusFilter, to]);
   useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load]);
   useEffect(() => {
     if (!focusId || openedFocusRef.current === focusId) return;
@@ -170,7 +171,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
 
   return (
     <section className="w-full min-w-0 max-w-full space-y-4 overflow-x-clip" data-manual-payment-workspace>
-      <header className="flex w-full min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-4">
+      {mine ? null : <header className="flex w-full min-w-0 flex-wrap items-start justify-between gap-3 border-b border-dtsc-border pb-4">
         <div className="min-w-0 flex-1">
           <p className="text-[0.65rem] font-black uppercase tracking-[0.12em] text-cyan-700 dark:text-cyan-300">{english ? "Subscription billing" : "Facturation des abonnements"}</p>
           <h2 className="mt-1 break-words text-xl font-black leading-7 text-dtsc-ink sm:text-2xl">{dataset.assignedOnly ? (english ? "Payments to approve" : "Paiements à valider") : (english ? "Manual payments" : "Paiements manuels")}</h2>
@@ -180,7 +181,7 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           <Button type="button" variant="outline" size="icon" onClick={() => void load()} aria-label={english ? "Refresh" : "Actualiser"}><RefreshCw className="h-4 w-4" /></Button>
           {canManage ? <Button type="button" onClick={() => { createRequestIdRef.current = crypto.randomUUID(); setScope("PERSONAL"); setPlanId(""); setCreateOpen(true); }}><CreditCard className="h-4 w-4" />{english ? "New payment" : "Nouveau paiement"}</Button> : null}
         </div>
-      </header>
+      </header>}
 
       <nav aria-label={english ? "Filter by payment status" : "Filtrer par statut"} className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {statusFilters.map((filter) => <button
@@ -191,10 +192,10 @@ export function ManualSubscriptionPaymentsAdmin({ canManage, currentUserId, focu
           className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus ${statusFilter === filter.value ? "border-cyan-500 bg-cyan-500/12 text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}
         >{filter.label}<span className="tabular-nums text-[0.68rem] opacity-80">{filter.count}</span></button>)}
       </nav>
-      <div className="grid w-full min-w-0 gap-2 sm:grid-cols-2">
+      {mine ? null : <div className="grid w-full min-w-0 gap-2 sm:grid-cols-2">
         <label className="min-w-0 text-xs font-bold text-dtsc-muted">{english ? "From" : "Du"}<input type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className="mt-1 block h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink" /></label>
         <label className="min-w-0 text-xs font-bold text-dtsc-muted">{english ? "To" : "Au"}<input type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); }} className="mt-1 block h-11 w-full min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink" /></label>
-      </div>
+      </div>}
       <ListControls
         query={query}
         onQueryChange={(value) => { setQuery(value); setPage(1); }}

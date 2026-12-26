@@ -5,7 +5,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { consoleFetch } from "@/lib/client-console-fetch";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -151,7 +151,7 @@ export function AdminBillingSubscriptions({
         body: JSON.stringify(payload),
       });
       const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setMessage(response.ok ? tr("Opération d'abonnement enregistrée et journalisée.") : body?.message || tr("Action impossible."));
+      if (!awaitsApproval(response)) setMessage(response.ok ? tr("Opération d'abonnement enregistrée et journalisée.") : body?.message || tr("Action impossible."));
       if (response.ok) {
         setFormTarget(null);
         setLifecycleTarget(null);

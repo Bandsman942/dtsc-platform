@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { requireConsoleAdministrator, requireConsoleWrite } from "@/lib/admin-api";
 import { z } from "zod";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { holdForSecondApproval, tellAccessCut } from "@/lib/console/approvals/service";
+import { revokeIndividualPermission, saveIndividualPermission, type IndividualPermissionInput } from "@/lib/console/mutations/access-rights";
 import {
-  buildDtscPermissionGrantKey,
   DTSC_INDIVIDUAL_PERMISSION_CATALOG,
   isKnownDtscIndividualPermission,
 } from "@/lib/dtsc-individual-permissions";
@@ -75,45 +76,25 @@ export async function POST(req: Request) {
   }
   const employee = await prisma.hrcfoEmployee.findFirst({
     where: { userId: parsed.data.userId, status: { not: "EXITED" } },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, fullName: true },
   });
   if (!employee?.userId) {
     return NextResponse.json({ error: "Invalid collaborator", message: "Le collaborateur doit disposer d'un compte DTSC actif." }, { status: 400 });
   }
 
-  const scopeValue = parsed.data.scopeValue || null;
-  const grantKey = buildDtscPermissionGrantKey({
-    userId: employee.userId,
-    permissionCode: parsed.data.permissionCode,
-    scopeType: parsed.data.scopeType,
-    scopeValue,
-  });
-  const validUntil = parsed.data.validUntil ? new Date(parsed.data.validUntil) : null;
-  const grant = await prisma.dtscIndividualPermissionGrant.upsert({
-    where: { grantKey },
-    update: {
-      employeeId: employee.id,
-      effect: parsed.data.effect,
-      reason: parsed.data.reason,
-      validFrom: new Date(),
-      validUntil,
-      grantedById: auth.session.userId,
-      revokedAt: null,
-      revokedById: null,
-    },
-    create: {
-      grantKey,
-      userId: employee.userId,
-      employeeId: employee.id,
-      permissionCode: parsed.data.permissionCode,
-      scopeType: parsed.data.scopeType,
-      scopeValue,
-      effect: parsed.data.effect,
-      reason: parsed.data.reason,
-      validUntil,
-      grantedById: auth.session.userId,
-    },
-  });
+  const { permissionCode, scopeType, effect, reason } = parsed.data;
+  const input: IndividualPermissionInput = {
+    userId: employee.userId, employeeId: employee.id, permissionCode, scopeType, scopeValue: parsed.data.scopeValue || null, effect, reason, validUntil: parsed.data.validUntil || null,
+  };
+  if (effect === "ALLOW") {
+    const held = await holdForSecondApproval(req, auth.session, {
+      action: "PERMISSION_ALLOW", targetId: [input.userId, permissionCode, scopeType, input.scopeValue || "*"].join(":"), targetLabel: employee.fullName, subjectUserId: input.userId, payload: input, reason,
+      changes: [{ field: "permission", before: null, after: permissionCode }, ...(input.validUntil ? [{ field: "validUntil" as const, before: null, after: input.validUntil }] : [])],
+    });
+    if (held) return held;
+  }
+  const grant = await saveIndividualPermission(input, auth.session.userId);
+  if (effect === "DENY") await tellAccessCut(auth.session, employee.fullName, "permissionRefused");
 
   await writeAuditLog({
     userId: auth.session.userId,
@@ -138,10 +119,17 @@ export async function PATCH(req: Request) {
   const existing = await prisma.dtscIndividualPermissionGrant.findUnique({ where: { id: parsed.data.grantId } });
   if (!existing || existing.revokedAt) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const grant = await prisma.dtscIndividualPermissionGrant.update({
-    where: { id: existing.id },
-    data: { revokedAt: new Date(), revokedById: auth.session.userId, reason: `${existing.reason || ""}\nRévocation: ${parsed.data.reason}`.trim() },
-  });
+  const person = (await prisma.hrcfoEmployee.findFirst({ where: { userId: existing.userId }, select: { fullName: true } }))?.fullName || existing.userId;
+  // Lifting a refusal opens an access again; taking a permission away cuts one.
+  if (existing.effect === "DENY") {
+    const held = await holdForSecondApproval(req, auth.session, {
+      action: "PERMISSION_RESTORE", targetId: existing.id, targetLabel: person, subjectUserId: existing.userId, payload: { reason: parsed.data.reason }, reason: parsed.data.reason,
+      changes: [{ field: "permission", before: existing.permissionCode, after: existing.permissionCode }, { field: "permissionEffect", before: "DENY", after: null }],
+    });
+    if (held) return held;
+  }
+  const grant = await revokeIndividualPermission(existing.id, parsed.data.reason, auth.session.userId);
+  if (existing.effect !== "DENY") await tellAccessCut(auth.session, person, "permissionRevoked");
   await writeAuditLog({
     userId: auth.session.userId,
     action: "DTSC_INDIVIDUAL_PERMISSION_REVOKED",

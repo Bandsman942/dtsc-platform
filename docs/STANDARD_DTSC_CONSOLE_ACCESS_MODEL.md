@@ -62,6 +62,30 @@ Quand l’action dépend du contenu envoyé, la route appelle `requireRecentIden
 
 Côté écran, `consoleFetch()` remplace `fetch()` pour ces écritures. Sur un 428, elle ouvre `ConsoleIdentityDialog`, puis renvoie la même requête : la saisie reste en place.
 
+## Second accord (#1434)
+
+Réglage `AppSetting.consoleSecondApproval`, faux par défaut. `PUT /api/admin/access` l’active pour un administrateur si `canStartApprovals()` trouve un CEO et un COO différents. Le désactiver crée une demande comme les autres.
+
+| Geste | Action | Approbateur |
+|---|---|---|
+| Rôle Administrateur, retour d’un administrateur suspendu, compte créé administrateur | `ADMIN_ROLE`, `ADMIN_RESTORE` | CEO |
+| Permission individuelle accordée, refus levé, rubrique ouverte à un rôle | `PERMISSION_ALLOW`, `PERMISSION_RESTORE`, `ACCESS_MATRIX` | CEO |
+| Collaborateur ajouté, salaire ou poste changé, départ d’un CEO ou d’un COO, retour d’un collaborateur parti, code d’un poste | `EMPLOYEE_CREATE`, `EMPLOYEE_CHANGE`, `POSITION_CODE` | CEO |
+| Client suspendu ou archivé, abonnement arrêté par son statut ou une date passée | `CLIENT_STATUS`, `CLIENT_ARCHIVE`, `SUBSCRIPTION_STEP`, `SUBSCRIPTION_TERMS` | COO |
+| Règle désactivée | `APPROVAL_RULE_OFF` | CEO |
+
+- **Qui décide** : `approversFor()` retire l’auteur et la personne concernée, puis passe à l’autre poste s’il ne reste personne. Sans approbateur, la route répond 409 `NO_APPROVER` et n’écrit rien. Le titulaire est lu au moment de la décision : poste officiel, dossier ni parti ni suspendu, compte actif et non client.
+- **Demander** : la route appelle `holdForSecondApproval()` après ses propres contrôles et juste avant d’écrire. Sans motif : 428 `APPROVAL_REASON_REQUIRED`, et `consoleFetch()` ouvre la fenêtre du motif. Avec motif : 202 et l’en-tête `x-console-approval: requested`. Un écran teste `awaitsApproval()` avant d’annoncer un enregistrement.
+- **Décider** : `POST /api/admin/access` avec identité confirmée. `decideApproval()` verrouille la demande, revérifie les droits de l’auteur et l’état du dossier, puis écrit le changement et la réponse dans la même transaction. Une seconde réponse reçoit `CLOSED`. Un dossier modifié entre-temps donne `OBSOLETE`.
+- **Garder** : `ConsoleApprovalRequest` conserve l’avant, l’après, le motif et les deux noms. Le contenu à rejouer est vidé dès la fermeture. Une demande ne contient jamais de mot de passe : un compte créé administrateur s’ouvre avec le rôle Client, puis le rôle est demandé.
+- **Couper reste immédiat** : suspendre un compte, retirer un rôle ou une permission, refuser un accès, fermer une rubrique. `tellAccessCut()` avertit le CEO et le COO.
+- Un titulaire CEO ou COO ne se supprime pas tant que la règle est active.
+- Personne d’autre que l’auteur et l’approbateur ne lit une demande.
+
+Contrôle : `pnpm qa:console-approvals` exécute la règle et échoue si une nouvelle route écrit un poste, un salaire, une permission ou l’état d’un client sans passer par là. `tests/e2e/issue-1434-console-approvals.spec.mjs` joue les parcours sur une base réelle.
+
+Retour arrière : désactiver la règle, ou revert de la PR. La table et le réglage restent, sans effet.
+
 ## Dernier administrateur (#1424)
 
 `applyProtectedUserMutation()` contrôle et écrit dans une transaction qui verrouille les administrateurs actifs. Deux retraits simultanés passent l’un après l’autre et le second reçoit 409 `LAST_ADMIN_PROTECTED`. Le dernier administrateur d’une entreprise cliente est protégé de la même façon.

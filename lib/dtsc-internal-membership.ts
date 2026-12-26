@@ -1,4 +1,4 @@
-import { UserRole, UserStatus } from "@prisma/client";
+import { UserRole, UserStatus, type Prisma } from "@prisma/client";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
  * Internal routes require both an active HrcfoEmployee and an ACTIVE membership
  * in the dtsc-internal organization.
  */
-export async function syncDtscInternalMembershipForEmployee(userId: string, employeeStatus: string) {
-  const user = await prisma.user.findUnique({
+export async function syncDtscInternalMembershipForEmployee(userId: string, employeeStatus: string, db: Prisma.TransactionClient = prisma) {
+  const user = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, role: true, status: true },
   });
@@ -17,7 +17,7 @@ export async function syncDtscInternalMembershipForEmployee(userId: string, empl
     throw new Error("Le collaborateur DTSC doit être lié à un compte interne valide.");
   }
 
-  const existing = await prisma.organizationMember.findUnique({
+  const existing = await db.organizationMember.findUnique({
     where: {
       organizationId_userId: {
         organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
@@ -30,7 +30,7 @@ export async function syncDtscInternalMembershipForEmployee(userId: string, empl
   const isActive = employeeStatus !== "EXITED" && user.status === UserStatus.ACTIVE;
   const now = new Date();
 
-  return prisma.organizationMember.upsert({
+  return db.organizationMember.upsert({
     where: {
       organizationId_userId: {
         organizationId: DTSC_INTERNAL_ORGANIZATION_ID,

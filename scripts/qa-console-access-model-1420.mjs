@@ -65,6 +65,9 @@ const stubs = {
     organizationSubscriptionUpdateSchema: { safeParse: () => { store.reached = true; return { success: false }; } },
   },
   "@/lib/enterprise/module-subscription-reconciliation": {},
+  "@/lib/notifications": {},
+  // The second approval (#1434) is off here: this check is about who may ask. Its own check is qa-console-approvals-1434.
+  "@/lib/console/approvals/service": { approvalsActive: async () => false, holdForSecondApproval: async () => null, missingApprovalReason: async () => null, tellAccessCut: async () => undefined },
 };
 const loaded = new Map();
 function load(path) {

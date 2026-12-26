@@ -40,6 +40,8 @@ export function SensitiveActionConfirmationProvider() {
   const reasonValid = !request?.reason || reason.trim().length >= minimumReasonLength;
   const danger = request?.tone === "danger";
   const warning = request?.tone === "warning";
+  // Mounted above the language provider: the page itself says its language.
+  const english = Boolean(request) && document.documentElement.lang === "en";
 
   return (
     <Dialog
@@ -71,7 +73,7 @@ export function SensitiveActionConfirmationProvider() {
               {danger || warning ? <AlertTriangle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
             </span>
             <p className="text-sm leading-6 text-dtsc-muted">
-              Vérifiez les informations avant de continuer. L’action ne sera exécutée qu’après votre confirmation.
+              {english ? "Check the details before you continue. Nothing happens until you confirm." : "Vérifiez les informations avant de continuer. L’action ne sera exécutée qu’après votre confirmation."}
             </p>
           </div>
           {request.reason ? (
@@ -86,7 +88,7 @@ export function SensitiveActionConfirmationProvider() {
                 className="min-h-24 resize-y rounded-2xl border border-dtsc-border bg-dtsc-page px-3 py-2.5 text-base font-medium leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus sm:text-sm"
               />
               <span className="text-xs font-semibold text-dtsc-muted">
-                {reasonValid ? "Motif renseigné." : `Saisissez au moins ${minimumReasonLength} caractères.`}
+                {english ? (reasonValid ? "Reason given." : `Enter at least ${minimumReasonLength} characters.`) : reasonValid ? "Motif renseigné." : `Saisissez au moins ${minimumReasonLength} caractères.`}
               </span>
             </label>
           ) : null}

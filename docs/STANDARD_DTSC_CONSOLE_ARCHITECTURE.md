@@ -30,6 +30,10 @@
 - `DockedFloatingActions` range les actions rapides dans l’en-tête : le bouton flottant recouvrait les actions des lignes.
 - Limite : la recherche respecte les accents des données (« ecole » ne trouve pas « École »).
 
+### Décider depuis « À traiter » (#1434)
+
+`app/admin/sections/overview.tsx` montre d’abord les demandes de second accord de la personne, puis ses files. Une file s’ouvre dans la même page par `?focus=` : `decide-payroll`, `decide-work`, `decide-payments`, `decide-recovery`. Elle réutilise le panneau de sa rubrique, filtré sur ce que la personne peut décider, avec la même condition que son compteur.
+
 ## Frontières
 
 La Console peut lire les métadonnées globales autorisées. Elle ne donne jamais un accès implicite aux données métier privées d’un tenant. Les moteurs Support, facturation, publications, audit, ERP et tableaux internes restent canoniques.

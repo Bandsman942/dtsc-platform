@@ -5,7 +5,7 @@ import type { ConsoleSectionId } from "@/lib/console/console-routes";
  * a malformed address never hides the content.
  */
 export const CONSOLE_SUBSECTION_REGISTRY: Partial<Record<ConsoleSectionId, readonly string[]>> = {
-  overview: ["platform-indicators"],
+  overview: ["platform-indicators", "decide-payroll", "decide-work", "decide-payments", "decide-recovery"],
   "ai-control-center": ["ai-usage", "ai-models", "ai-connectors", "ai-safety"],
   "platform-settings": ["platform-identity", "platform-preferences", "platform-flags"],
   "public-site": ["site-registers", "site-logos", "site-testimonials", "site-questions", "site-services", "site-projects", "site-ideas", "site-team", "site-photos"],
