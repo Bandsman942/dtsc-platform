@@ -60,6 +60,7 @@ export function AdminDataTables({
   showUsers = true,
   showActivity = true,
   canManageUsers = true,
+  canManageAdmins = false,
 }: {
   users: ManagedUser[];
   conversations: AdminConversation[];
@@ -67,6 +68,8 @@ export function AdminDataTables({
   showUsers?: boolean;
   showActivity?: boolean;
   canManageUsers?: boolean;
+  /** Only an administrator gives, changes or suspends an administrator account. */
+  canManageAdmins?: boolean;
 }) {
   const { tr, trStatus, dateLocale } = useConsoleCopy();
   const formatDate = (value: string) => new Date(value).toLocaleDateString(dateLocale, { day: "2-digit", month: "short", year: "numeric" });
@@ -133,7 +136,7 @@ export function AdminDataTables({
               ))}
             </div>
           </div>
-          <AdminUsersMobileList users={users} canManage={canManageUsers} formatDate={formatDate} />
+          <AdminUsersMobileList users={users} canManage={canManageUsers} canManageAdmins={canManageAdmins} formatDate={formatDate} />
           <p className="mt-3 hidden text-xs font-semibold text-dtsc-muted md:block">{tr("Faites défiler horizontalement et tirez le bord droit d'un en-tête pour ajuster une colonne.")}</p>
           <div className="mt-4 hidden max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-dtsc-border md:block">
             <table className="text-left text-sm" style={{ minWidth: userTableWidth, width: userTableWidth, tableLayout: "fixed" }}>
@@ -183,8 +186,8 @@ export function AdminDataTables({
                   <tr key={managedUser.id}>
                     <td className="truncate px-3 py-3 font-bold text-dtsc-ink" title={managedUser.name}>{managedUser.name}</td>
                     <td className="truncate px-3 py-3" title={managedUser.email}>{managedUser.email}</td>
-                    <td className="px-3 py-3">{canManageUsers ? <UserRoleSelect userId={managedUser.id} role={managedUser.role} /> : trStatus(managedUser.role)}</td>
-                    <td className="px-3 py-3">{canManageUsers ? <UserStatusSelect userId={managedUser.id} status={managedUser.status} /> : trStatus(managedUser.status)}</td>
+                    <td className="px-3 py-3">{canManageUsers && (canManageAdmins || managedUser.role !== "ADMIN") ? <UserRoleSelect userId={managedUser.id} role={managedUser.role} canAssignAdmin={canManageAdmins} /> : trStatus(managedUser.role)}</td>
+                    <td className="px-3 py-3">{canManageUsers && (canManageAdmins || managedUser.role !== "ADMIN") ? <UserStatusSelect userId={managedUser.id} status={managedUser.status} /> : trStatus(managedUser.status)}</td>
                     <td className="px-3 py-3">
                       {canManageUsers ? (
                         <UserLimitsForm

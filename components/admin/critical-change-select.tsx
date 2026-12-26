@@ -44,7 +44,16 @@ export function CriticalChangeSelect({ currentValue, endpoint, field, options }:
         body: JSON.stringify({ [field]: pending }),
       });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error || tr("La modification a été refusée."));
+      if (!response.ok) {
+        switch (body?.reasonCode) {
+          case "ADMIN_ROLE_RESERVED": throw new Error(tr("Seul un administrateur peut donner, modifier ou suspendre un accès administrateur."));
+          case "SELF_ROLE_CHANGE_PROTECTED": throw new Error(tr("Vous ne pouvez pas modifier votre propre rôle. Demandez à un autre administrateur."));
+          case "SELF_SUSPENSION_PROTECTED": throw new Error(tr("Vous ne pouvez pas suspendre votre propre compte."));
+          case "LAST_ADMIN_PROTECTED": throw new Error(tr("Ce compte est le dernier administrateur actif. Nommez-en un autre avant ce changement."));
+          case "STEP_UP_REQUIRED": throw new Error(tr("La vérification de votre identité a expiré. Confirmez à nouveau votre mot de passe."));
+          default: throw new Error(tr("La modification a été refusée."));
+        }
+      }
       setValue(pending);
       setPending(null); setPassword(""); setCode("");
       toastSuccess(tr("Modification sécurisée enregistrée."));

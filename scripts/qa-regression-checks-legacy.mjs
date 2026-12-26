@@ -1039,7 +1039,7 @@ check(
   "SaaS: CRUD abonnements admin protégé, validé, rate limité et audité",
   containsAll(organizationSubscriptionCreateRoute, [
     "isDtscInternalSession",
-    "canManageClientOrganizations",
+    "requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE)",
     "isSameOriginRequest",
     "await rateLimit",
     "organizationSubscriptionCreateSchema.safeParse",
@@ -1047,7 +1047,7 @@ check(
   ])
     && containsAll(organizationSubscriptionUpdateRoute, [
       "isDtscInternalSession",
-      "canManageClientOrganizations",
+      "requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE)",
       "isSameOriginRequest",
       "await rateLimit",
       "organizationSubscriptionUpdateSchema.safeParse",

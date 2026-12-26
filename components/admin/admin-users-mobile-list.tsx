@@ -12,7 +12,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { StatusBadge } from "@/components/workspace/status-badge";
 
 /** Below 768 px the accounts read as a list; the same actions as the table open in a full-screen detail. */
-export function AdminUsersMobileList({ users, canManage, formatDate }: { users: ManagedUser[]; canManage: boolean; formatDate: (value: string) => string }) {
+export function AdminUsersMobileList({ users, canManage, canManageAdmins, formatDate }: { users: ManagedUser[]; canManage: boolean; canManageAdmins: boolean; formatDate: (value: string) => string }) {
   const { tr, trStatus } = useConsoleCopy();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [close] = useState(() => () => setSelectedId(null));
@@ -36,8 +36,8 @@ export function AdminUsersMobileList({ users, canManage, formatDate }: { users: 
       <InternalFullScreenSurface open={Boolean(selected)} title={selected?.name || tr("Utilisateur")} subtitle={selected?.email} onClose={close} level={2}>
         {selected ? (
           <div key={selected.id} data-console-user-detail className="min-w-0 space-y-4">
-            <section className={block}><h3 className={heading}>{tr("Rôle")}</h3>{canManage ? <UserRoleSelect userId={selected.id} role={selected.role} /> : <p>{trStatus(selected.role)}</p>}</section>
-            <section className={block}><h3 className={heading}>{tr("Statut")}</h3>{canManage ? <UserStatusSelect userId={selected.id} status={selected.status} /> : <p>{trStatus(selected.status)}</p>}</section>
+            <section className={block}><h3 className={heading}>{tr("Rôle")}</h3>{canManage && (canManageAdmins || selected.role !== "ADMIN") ? <UserRoleSelect userId={selected.id} role={selected.role} canAssignAdmin={canManageAdmins} /> : <p>{trStatus(selected.role)}</p>}</section>
+            <section className={block}><h3 className={heading}>{tr("Statut")}</h3>{canManage && (canManageAdmins || selected.role !== "ADMIN") ? <UserStatusSelect userId={selected.id} status={selected.status} /> : <p>{trStatus(selected.status)}</p>}</section>
             <section className={block}>
               <h3 className={heading}>{tr("Limites quotidiennes")}</h3>
               {canManage
