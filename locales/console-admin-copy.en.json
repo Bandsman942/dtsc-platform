@@ -1134,5 +1134,20 @@
   "{0} e-mail(s) du site partis, {1} non partis sur la période.": "{0} email(s) of the site sent, {1} not sent over the period.",
   "{0} messages marqués traités.": "{0} messages marked as handled.",
   "Écrire sur WhatsApp": "Write on WhatsApp",
-  "Écrire un e-mail": "Write an email"
+  "Écrire un e-mail": "Write an email",
+  "Dernières diffusions": "Latest broadcasts",
+  "Le message et les adresses sont effacés après l’envoi. Un envoi en échec les garde 7 jours, le temps de le relancer.": "The message and the addresses are erased once sent. A failed send keeps them for 7 days, so that it can be sent again.",
+  "Aucune diffusion pour le moment.": "No broadcast yet.",
+  "Diffusion sans objet": "Broadcast without a subject",
+  "Envoi en cours : {0} sur {1}": "Sending: {0} of {1}",
+  "E-mails non envoyés : {0}": "Emails not sent: {0}",
+  "E-mail non envoyé": "Email not sent",
+  "E-mails envoyés : {0}": "Emails sent: {0}",
+  "E-mail envoyé": "Email sent",
+  "Relancer l’envoi": "Send again",
+  "Relance en cours…": "Sending again…",
+  "Envoi relancé. Il part dans la minute.": "Queued again. It leaves within a minute.",
+  "Rien à relancer : la liste est à jour.": "Nothing to send again: the list is up to date.",
+  "L’envoi n’a pas été relancé. Réessayez.": "The send was not started again. Try again.",
+  "Le contenu a été effacé. Écrivez une nouvelle diffusion si le message reste utile.": "The content was erased. Write a new broadcast if the message is still useful."
 }

@@ -1,3 +1,12 @@
+## 2026-12-26 — v1.73.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+
+- Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
+- Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
+- « Relancer l’envoi » reprend seulement les e-mails non partis, pendant 7 jours. Ensuite leur contenu est effacé.
+- Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
+- Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
+- La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
+
 ## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
 
 - Une notification plus ancienne que la durée réglée dans la Console est effacée chaque nuit. Avant, elle était seulement masquée dans deux écrans.

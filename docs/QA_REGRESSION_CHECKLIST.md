@@ -2,6 +2,10 @@
 
 - [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.
 
+## Diffusions par e-mail · #1428
+
+- [ ] [Recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#recette-propriétaire-1428) : bilan des diffusions, relance d’un échec, nom dans l’objet.
+
 ## Conservation des notifications · #1414
 
 - [ ] [Recette](NOTIFICATIONS_ACTION_CENTER_2.md#recette-propriétaire-1414) : pastille et liste, durée raccourcie, premier passage après activation.
