@@ -747,7 +747,14 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
             await expect(support).toBeVisible({timeout:2_000});
           }).toPass({timeout:15_000}).catch(async error=>{
             const shown=await page.locator("body").innerText().catch(cause=>String(cause));
-            throw new Error([error.message,"#1413 · "+page.url(),...trail,"lang "+await page.locator("html").getAttribute("lang"),shown.slice(0,1500)].join("\n"));
+            // The window is on screen and yet not found by its role and name: what its element, its title and its parents say.
+            const seen=await page.evaluate(()=>[...document.querySelectorAll("[data-workspace-section]")].map(section=>{
+              const label=section.getAttribute("aria-labelledby");const parents=[];
+              for(let node=section;node;node=node.parentElement){const style=getComputedStyle(node);const box=node.getBoundingClientRect();
+                parents.push([node.tagName.toLowerCase(),node.id&&"#"+node.id,node.getAttribute("role"),node.hidden&&"hidden",node.inert&&"inert",node.getAttribute("aria-hidden")&&"aria-hidden="+node.getAttribute("aria-hidden"),style.display,style.visibility,style.opacity!=="1"&&"opacity "+style.opacity,Math.round(box.width)+"x"+Math.round(box.height)].filter(Boolean).join(" "));}
+              return `open ${section.dataset.workspaceSectionOpen} · visible ${section.checkVisibility()} · label ${label} → ${[...document.querySelectorAll("#"+CSS.escape(label||"none"))].map(title=>JSON.stringify(title.textContent)).join(" and ")}\n  ${parents.join("\n  < ")}`;
+            }).join("\n")).catch(cause=>String(cause));
+            throw new Error([error.message,"#1413 · "+page.url(),...trail,seen,"lang "+await page.locator("html").getAttribute("lang"),shown.slice(0,1500)].join("\n"));
           });
           const back=support.getByRole("link",{name:locale==="fr"?"Revenir au module":"Return to the module",exact:true});
           await expect(back).toHaveAttribute("href","/enterprise-modules/"+module);
