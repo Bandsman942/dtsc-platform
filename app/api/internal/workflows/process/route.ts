@@ -8,6 +8,7 @@ import { announcementSchedulingAvailable, processAnnouncementSchedules } from "@
 import { processCalendarReminders } from "@/lib/calendar-reminders";
 import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
+import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 import { isSharedCronDispatchPaused } from "@/lib/scheduled-cron-activation";
 
@@ -52,6 +53,16 @@ async function handle(request: NextRequest) {
     const auth=authorizeMeetingMaintenance(request,process.env.CALENDAR_REMINDER_WORKER_SECRET,process.env.CALENDAR_REMINDER_WORKER_ENABLED==="true",process.env.CALENDAR_REMINDER_CRON_ENABLED==="true");
     if(!auth.ok)return NextResponse.json({error:auth.status===503?"CALENDAR_REMINDER_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
     return NextResponse.json({ok:true,reminders:await processCalendarReminders()},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Data retention (#1408) is off until DATA_RETENTION_WORKER_ENABLED, and the
+  // daily Vercel cron also needs DATA_RETENTION_CRON_ENABLED.
+  if(request.nextUrl.searchParams.get("dataRetention")==="1"){
+    const auth=authorizeMeetingMaintenance(request,process.env.DATA_RETENTION_WORKER_SECRET,dataRetentionAvailable(),process.env.DATA_RETENTION_CRON_ENABLED==="true");
+    if(!auth.ok)return NextResponse.json({error:auth.status===503?"DATA_RETENTION_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    const startedAt=Date.now();
+    const result=await processDataRetention();
+    console.info("data_retention",{durationMs:Date.now()-startedAt,...result});
+    return NextResponse.json({ok:true,durationMs:Date.now()-startedAt,...result},{headers:{"Cache-Control":"private, no-store"}});
   }
   // Conversations of the enterprise assistant past the duration chosen by the company (#1361).
   if (request.nextUrl.searchParams.get("aiRetention") === "1") {
