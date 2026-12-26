@@ -1,10 +1,20 @@
-## 2026-12-26 — v1.68.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
+## 2026-12-26 — v1.69.1 candidate — Changement d’entreprise : le dernier choix est gardé (#1401)
 
 - Correction : après un changement d’entreprise, un renouvellement de session en cours pouvait ramener la personne dans l’entreprise précédente. Le registre des sessions garde maintenant le dernier choix, et chaque lecture de session le suit.
 - Correction : un onglet resté ouvert sur l’ancienne entreprise enregistrait dans la nouvelle sans le dire. Il demande maintenant dans laquelle continuer. « Revenir » garde le texte en cours de saisie.
 - Correction : le même croisement pouvait effacer la preuve de double authentification donnée à l’instant, et déconnecter la personne.
 - L’avertissement de fin de session s’affiche aussi en anglais.
 - Une migration additive : quatre colonnes sur `AuthSession`. Les sessions ouvertes continuent sans reconnexion.
+
+## 2026-12-26 — v1.69.0 candidate — Inscription : la phrase acceptée est celle qui est enregistrée (#1356)
+
+- La case affiche la phrase exacte que DTSC enregistre, avec un lien vers les Conditions et un vers la Politique de confidentialité, dans la langue de la page. Avant, la preuve portait une autre phrase, dans la langue du navigateur.
+- La preuve garde la phrase entière, sa langue, sa version et la date. Les preuves déjà enregistrées ne changent pas. Aucune migration.
+- Si un texte légal change pendant une inscription, aucun compte n’est créé : la page montre la nouvelle phrase et demande un nouvel accord.
+- Un champ oublié ou une case non cochée s’explique à côté du champ. Avant, un seul message disait « informations incomplètes ».
+- Inscription, connexion, mot de passe oublié et nouveau mot de passe suivent le choix FR/EN. Les messages d’erreur, le code et le lien envoyés par e-mail aussi.
+- Un compte créé en anglais s’ouvre en anglais.
+- Étape du code : « Modifier mes informations » revient au formulaire sans tout ressaisir. [Règles et recette](LEGAL_TEXTS.md#accord-donné-à-linscription-1356).
 
 ## 2026-12-25 — v1.68.0 candidate — Comptabilité & conformité au nouveau design, accès aux finances choisi par le propriétaire (#1392)
 

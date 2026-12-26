@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChartNoAxesCombined, CheckCircle2, HelpCircle, Layers3, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, ChartNoAxesCombined, HelpCircle, Layers3, ShieldCheck, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { DtscLogo } from "@/components/brand/dtsc-logo";
 import { ProductNavigation } from "@/components/layout/product-navigation";
 import { ProductPreferencesControls } from "@/components/layout/product-preferences-controls";
 import { getPublicUrl, getSupportUrl, type HostType } from "@/lib/domains";
+import { accountCopy } from "@/lib/public-i18n/account";
 import { publicHref } from "@/lib/public-urls";
 
 type AccountProductShellProps = {
@@ -19,12 +20,6 @@ type AccountProductShellProps = {
   variant?: "default" | "erp-sign-in";
   locale?: "fr" | "en";
 };
-
-const trustItems = [
-  "Session sécurisée sur l’écosystème DTSC",
-  "Accès séparé par produit et organisation",
-  "Actions sensibles protégées et auditées",
-];
 
 const ERP_PHOTO = "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=80";
 
@@ -70,16 +65,17 @@ export function AccountProductShell({
 }: AccountProductShellProps) {
   const premium = variant === "erp-sign-in";
   const t = premiumText[locale];
+  const copy = accountCopy[locale].shell;
   return (
     <main className="min-h-screen overflow-x-clip bg-dtsc-page text-dtsc-ink">
       <header className="border-b border-dtsc-border bg-dtsc-surface/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 lg:px-8">
           <div className="min-w-0"><DtscLogo href={getPublicUrl(publicHref("/", locale))} /></div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link href={getSupportUrl("/support")} className="hidden min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-dtsc-muted transition hover:bg-dtsc-soft hover:text-dtsc-blue sm:inline-flex">
-              <HelpCircle className="h-4 w-4" aria-hidden="true" /> {locale === "en" && premium ? "Help" : "Aide"}
+              <HelpCircle className="h-4 w-4" aria-hidden="true" /> {copy.help}
             </Link>
-            <ProductPreferencesControls />
+            <ProductPreferencesControls initialLocale={locale} />
           </div>
         </div>
       </header>
@@ -149,24 +145,13 @@ export function AccountProductShell({
         </div>
       ) : (
         <div className="mx-auto grid min-h-[calc(100vh-13rem)] max-w-7xl items-stretch lg:grid-cols-[minmax(0,0.88fr)_minmax(25rem,0.72fr)]">
-          <section className="relative hidden overflow-hidden border-r border-dtsc-border bg-dtsc-navy p-10 text-white lg:flex lg:flex-col lg:justify-between">
-            <div className="pointer-events-none absolute inset-0 opacity-35" aria-hidden="true">
-              <div className="absolute -left-28 top-16 h-72 w-72 rounded-full border border-cyan-300/30" />
-              <div className="absolute left-24 top-44 h-px w-[36rem] rotate-[-16deg] bg-cyan-300/25" />
-              <div className="absolute bottom-[-8rem] right-[-5rem] h-96 w-96 rounded-full border border-blue-300/20" />
-            </div>
-            <div className="relative">
-              <p className="dtsc-label text-cyan-200">Compte DTSC</p>
-              <h2 className="mt-5 max-w-xl text-4xl font-semibold leading-tight tracking-[-0.04em]">Votre identité numérique, protégée sans compliquer votre travail.</h2>
-              <p className="mt-5 max-w-lg text-base leading-7 text-slate-200">Account centralise la connexion, l’inscription, la récupération et le choix du contexte avant de vous orienter vers le bon produit DTSC.</p>
-            </div>
-            <div className="relative grid gap-3">
-              {trustItems.map((item) => (
-                <div key={item} className="flex items-start gap-3 border-t border-white/15 py-4 text-sm text-slate-100">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-cyan-300" />
-                  <span>{item}</span>
-                </div>
-              ))}
+          <section className="hidden border-r border-dtsc-cloth-rule bg-dtsc-navy px-10 py-16 text-white lg:block xl:px-14">
+            <div className="sticky top-16 max-w-xl">
+              <p className="text-sm font-semibold text-dtsc-gold-action">{copy.eyebrow}</p>
+              <h2 className="mt-4 text-balance text-4xl font-semibold leading-tight tracking-[-0.03em]">{copy.headline}</h2>
+              <ul className="mt-10 border-t border-dtsc-cloth-rule">
+                {copy.items.map((item) => <li key={item} className="border-b border-dtsc-cloth-rule py-4 text-base leading-7">{item}</li>)}
+              </ul>
             </div>
           </section>
 
@@ -192,8 +177,8 @@ export function AccountProductShell({
       <footer className="border-t border-dtsc-border bg-dtsc-surface px-4 py-5 text-center text-xs text-dtsc-muted">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-2">
           <span>© 2026 DTSC</span>
-          <Link href={getPublicUrl(publicHref("/conditions-utilisation", locale))} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Terms" : "Conditions"}</Link>
-          <Link href={getPublicUrl(publicHref("/politique-confidentialite", locale))} className="hover:text-dtsc-blue">{locale === "en" && premium ? "Privacy" : "Confidentialité"}</Link>
+          <Link href={getPublicUrl(publicHref("/conditions-utilisation", locale))} className="hover:text-dtsc-blue">{copy.terms}</Link>
+          <Link href={getPublicUrl(publicHref("/politique-confidentialite", locale))} className="hover:text-dtsc-blue">{copy.privacy}</Link>
           <Link href={getPublicUrl(publicHref("/politique-cookies", locale))} className="hover:text-dtsc-blue">Cookies</Link>
         </div>
       </footer>

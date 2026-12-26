@@ -4,15 +4,18 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { ArrowRight, Building2, CheckCircle2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { FieldError } from "@/components/auth/field-error";
+import { LegalConsentField, type LegalConsent } from "@/components/auth/legal-consent-field";
 import { MandatoryMfaEnrollment } from "@/components/auth/mandatory-mfa-enrollment";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { toastError, toastInfo } from "@/lib/client-toast";
 import { buildUrlForHostType, getDashboardUrl } from "@/lib/domains";
+import { passwordPolicyError } from "@/lib/password-policy";
 import { resolveTrustedInternalRedirect } from "@/lib/post-login-redirect";
+import { accountCopy, accountError, fillAccountCopy } from "@/lib/public-i18n/account";
 
-const SESSION_EXPIRED_NOTICE = "Votre session a expiré. Reconnectez-vous pour continuer.";
 const UNSELECTED_WORKSPACE = "__UNSELECTED_WORKSPACE__";
 
 function normalizeRedirectTarget(target: unknown) {
@@ -47,8 +50,25 @@ const MFA_UI = {
   },
 } as const;
 
-export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up"; uiLocale?: "fr" | "en" }) {
+type SignUpField = keyof typeof accountCopy.fr.signUp.fields;
+const signUpFields: SignUpField[] = ["name", "email", "password", "confirmPassword", "legalConsent"];
+
+/** Fields to correct before anything is sent. The server checks them again. */
+function invalidSignUpFields(formData: FormData) {
+  const value = (name: string) => String(formData.get(name) || "").trim();
+  const invalid: Record<SignUpField, boolean> = {
+    name: value("name").length < 2,
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value("email")),
+    password: Boolean(passwordPolicyError(String(formData.get("password") || ""))),
+    confirmPassword: !formData.get("confirmPassword") || formData.get("password") !== formData.get("confirmPassword"),
+    legalConsent: !formData.get("legalConsent"),
+  };
+  return signUpFields.filter((field) => invalid[field]);
+}
+
+export function AuthForm({ mode, uiLocale = "fr", consent }: { mode: "sign-in" | "sign-up"; uiLocale?: "fr" | "en"; consent?: LegalConsent }) {
   const mfaCopy = MFA_UI[uiLocale];
+  const { signUp: signUpCopy, signIn: signInCopy } = accountCopy[uiLocale];
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, setIsPending] = useState(false);
@@ -58,7 +78,9 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
   const [mfaCode, setMfaCode] = useState("");
 
   const [pendingRegistration, setPendingRegistration] = useState<Record<string, FormDataEntryValue> | null>(null);
-  const [otpExpiresAt, setOtpExpiresAt] = useState("");
+  const [draft, setDraft] = useState<Record<string, FormDataEntryValue>>({});
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<SignUpField, string>>>({});
   const [emailValue, setEmailValue] = useState("");
   const [passwordValue, setPasswordValue] = useState("");
   const [organizations, setOrganizations] = useState<Array<{ id: string; name: string; role: string }>>([]);
@@ -90,50 +112,80 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        toastError("Impossible de charger vos espaces pour le moment. Réessayez dans un instant.");
+        toastError(signInCopy.workspacesFailed);
         return;
       }
       setOrganizations(body?.organizations || []);
       setPendingInvitations(body?.pendingInvitations || []);
       setOrganizationsLoaded(true);
     } catch {
-      toastError("Impossible de charger vos espaces. Vérifiez votre connexion puis réessayez.");
+      toastError(signInCopy.workspacesFailed);
     } finally {
       setOrganizationLoading(false);
     }
   }
 
   async function submitPayload(payload: Record<string, FormDataEntryValue>) {
-    const response = await fetch(`/api/auth/${mode}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    return { response, body: await response.json().catch(() => null) };
+    try {
+      const response = await fetch(`/api/auth/${mode}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return { ok: response.ok, body: await response.json().catch(() => null) };
+    } catch {
+      return { ok: false, body: null };
+    }
+  }
+
+  function showFieldErrors(form: HTMLFormElement, fields: SignUpField[]) {
+    setFieldErrors(Object.fromEntries(fields.map((field) => [field, signUpCopy.fields[field]])));
+    form.querySelector<HTMLInputElement>(`[name="${fields[0]}"]`)?.focus();
+  }
+
+  function returnToSignUpFields() {
+    setDraft(pendingRegistration || {});
+    setPendingRegistration(null);
+    setConsentChecked(false);
+  }
+
+  function showRefusal(reason: unknown) {
+    if (isSignUp && reason === "LEGAL_TEXT_CHANGED") {
+      // The page holds an older sentence: get the current one, and ask for a new agreement.
+      returnToSignUpFields();
+      setFieldErrors({ legalConsent: accountError(uiLocale, reason) });
+      router.refresh();
+      return;
+    }
+    toastError(accountError(uiLocale, reason));
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isSignUp && !signInReady) {
-      toastInfo("Chargez vos espaces puis choisissez celui dans lequel vous souhaitez continuer.", "Choisissez votre espace");
+      toastInfo(accountError(uiLocale, "WORKSPACE_REQUIRED"), signInCopy.chooseTitle);
       return;
     }
 
     const formData = new FormData(event.currentTarget);
-    if (isSignUp && !pendingRegistration && String(formData.get("password")) !== String(formData.get("confirmPassword"))) {
-      toastError("Les deux mots de passe ne correspondent pas.");
-      return;
+    if (isSignUp && !pendingRegistration) {
+      const invalid = invalidSignUpFields(formData);
+      if (invalid.length) {
+        showFieldErrors(event.currentTarget, invalid);
+        return;
+      }
+      setFieldErrors({});
     }
 
     setIsPending(true);
-    const payload = pendingRegistration
+    const payload: Record<string, FormDataEntryValue> = pendingRegistration
       ? { ...pendingRegistration, otp: String(formData.get("otp") || "") }
-      : Object.fromEntries(formData.entries());
+      : { ...Object.fromEntries(formData.entries()), ...(isSignUp ? { locale: uiLocale, legalStatement: consent?.text || "" } : {}) };
     const nextTarget = !isSignUp ? searchParams.get("next") : null;
-    const { response, body } = await submitPayload(nextTarget ? { ...payload, next: nextTarget } : payload);
+    const { ok, body } = await submitPayload(nextTarget ? { ...payload, next: nextTarget } : payload);
     setIsPending(false);
-    if (!response.ok) {
-      toastError(body?.error || "Impossible de poursuivre pour le moment. Réessayez dans un instant.");
+    if (!ok) {
+      showRefusal(body?.reason);
       return;
     }
     if (!isSignUp && body?.mfaEnrollmentRequired) {
@@ -151,8 +203,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
     }
     if (isSignUp && body?.otpRequired) {
       setPendingRegistration(payload);
-      setOtpExpiresAt(body.expiresAt || "");
-      toastInfo("Un code de vérification vient d’être envoyé à votre adresse email.", "Vérification email");
+      toastInfo(signUpCopy.codeSent, signUpCopy.codeSentTitle);
       return;
     }
     const target = normalizeRedirectTarget(body?.redirectTo);
@@ -166,14 +217,13 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
   async function resendOtp() {
     if (!pendingRegistration) return;
     setIsPending(true);
-    const { response, body } = await submitPayload(pendingRegistration);
+    const { ok, body } = await submitPayload(pendingRegistration);
     setIsPending(false);
-    if (!response.ok || !body?.otpRequired) {
-      toastError(body?.error || "Impossible de renvoyer le code de vérification.");
+    if (!ok || !body?.otpRequired) {
+      showRefusal(body?.reason);
       return;
     }
-    setOtpExpiresAt(body.expiresAt || "");
-    toastInfo("Un nouveau code de vérification vient d’être envoyé.", "Code envoyé");
+    toastInfo(signUpCopy.codeResent, signUpCopy.codeSentTitle);
   }
 
   async function submitMfa(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +238,7 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
-        toastError(body?.error || mfaCopy.genericError);
+        toastError(body?.reason ? accountError(uiLocale, body.reason) : mfaCopy.genericError);
         return;
       }
       setMfaCode("");
@@ -272,95 +322,108 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
       ) : null}
       {sessionExpired ? (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
-          {SESSION_EXPIRED_NOTICE}
+          {signInCopy.expired}
         </p>
       ) : null}
 
       {isSignUp && !pendingRegistration ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="grid gap-2 text-sm font-semibold text-dtsc-ink sm:col-span-2">
-            Nom complet
-            <Input name="name" autoComplete="name" required />
+          <div className="grid gap-2 sm:col-span-2">
+            <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
+              {signUpCopy.name}
+              <Input name="name" autoComplete="name" required defaultValue={String(draft.name || "")} aria-invalid={fieldErrors.name ? true : undefined} aria-describedby={fieldErrors.name ? "sign-up-name-error" : undefined} />
+            </label>
+            <FieldError id="sign-up-name-error" text={fieldErrors.name} />
+          </div>
+          <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
+            {signUpCopy.company}
+            <Input name="companyName" autoComplete="organization" defaultValue={String(draft.companyName || "")} />
           </label>
           <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-            Organisation <span className="sr-only">optionnelle</span>
-            <Input name="companyName" autoComplete="organization" />
-          </label>
-          <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-            Téléphone <span className="sr-only">optionnel</span>
-            <Input name="phone" autoComplete="tel" />
+            {signUpCopy.phone}
+            <Input name="phone" type="tel" autoComplete="tel" defaultValue={String(draft.phone || "")} />
           </label>
         </div>
       ) : null}
 
       {pendingRegistration ? (
         <>
-          <div className="rounded-2xl border border-cyan-400/30 bg-cyan-400/10 p-4">
-            <div className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 text-cyan-500" />
-              <div>
-                <p className="font-semibold text-dtsc-ink">Vérification email</p>
-                <p className="mt-1 text-sm leading-6 text-dtsc-muted">
-                  Entrez le code à 6 chiffres envoyé à {String(pendingRegistration.email)}.
-                </p>
-                {otpExpiresAt ? <p className="mt-2 text-xs text-dtsc-muted">Le code expire prochainement.</p> : null}
-              </div>
-            </div>
+          <div className="rounded-control border border-dtsc-border bg-dtsc-page p-4">
+            <h2 className="flex items-center gap-2 font-semibold text-dtsc-ink"><Mail aria-hidden="true" className="h-5 w-5 shrink-0 text-dtsc-blue" />{signUpCopy.codeTitle}</h2>
+            <p className="mt-1 break-words text-sm leading-6 text-dtsc-muted">{fillAccountCopy(signUpCopy.codeHelp, { email: String(pendingRegistration.email) })}</p>
           </div>
           <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-            Code de vérification
-            <Input name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required />
+            {signUpCopy.code}
+            <Input name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required autoFocus />
           </label>
         </>
       ) : (
         <>
-          <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-            <span className="inline-flex items-center gap-2"><Mail aria-hidden="true" className="h-4 w-4 text-dtsc-blue" /> {uiLocale === "en" ? "Work email" : "Email professionnel"}</span>
-            <Input
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"
-              placeholder={uiLocale === "en" ? "name@company.com" : "nom@entreprise.com"}
-              value={emailValue}
-              onChange={(event) => {
-                setEmailValue(event.target.value);
-                if (!isSignUp) resetWorkspaceChoice();
-              }}
-            />
-          </label>
-          <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-            <span className="inline-flex items-center gap-2"><LockKeyhole aria-hidden="true" className="h-4 w-4 text-dtsc-blue" /> {uiLocale === "en" ? "Password" : "Mot de passe"}</span>
-            <PasswordInput
-              name="password"
-              autoComplete={isSignUp ? "new-password" : "current-password"}
-              required
-              minLength={isSignUp ? 12 : undefined}
-              className="min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"
-              showPasswordLabel={uiLocale === "en" ? "Show password" : "Afficher le mot de passe"}
-              hidePasswordLabel={uiLocale === "en" ? "Hide password" : "Masquer le mot de passe"}
-              value={passwordValue}
-              onChange={(event) => {
-                setPasswordValue(event.target.value);
-                if (!isSignUp) resetWorkspaceChoice();
-              }}
-            />
-          </label>
+          <div className="grid gap-2">
+            <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
+              <span className="inline-flex items-center gap-2">{isSignUp ? null : <Mail aria-hidden="true" className="h-4 w-4 text-dtsc-blue" />} {uiLocale === "en" ? "Work email" : "Email professionnel"}</span>
+              <Input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                className={isSignUp ? undefined : "min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"}
+                placeholder={uiLocale === "en" ? "name@company.com" : "nom@entreprise.com"}
+                aria-label={uiLocale === "en" ? "Work email" : "Email professionnel"}
+                aria-invalid={fieldErrors.email ? true : undefined}
+                aria-describedby={fieldErrors.email ? "sign-up-email-error" : undefined}
+                value={emailValue}
+                onChange={(event) => {
+                  setEmailValue(event.target.value);
+                  if (!isSignUp) resetWorkspaceChoice();
+                }}
+              />
+            </label>
+            <FieldError id="sign-up-email-error" text={fieldErrors.email} />
+          </div>
+          <div className="grid gap-2">
+            <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
+              <span className="inline-flex items-center gap-2">{isSignUp ? null : <LockKeyhole aria-hidden="true" className="h-4 w-4 text-dtsc-blue" />} {uiLocale === "en" ? "Password" : "Mot de passe"}</span>
+              <PasswordInput
+                name="password"
+                autoComplete={isSignUp ? "new-password" : "current-password"}
+                required
+                minLength={isSignUp ? 12 : undefined}
+                className={isSignUp ? undefined : "min-h-12 rounded-xl border-dtsc-border bg-dtsc-page px-4 text-base focus-visible:border-dtsc-focus"}
+                showPasswordLabel={uiLocale === "en" ? "Show password" : "Afficher le mot de passe"}
+                hidePasswordLabel={uiLocale === "en" ? "Hide password" : "Masquer le mot de passe"}
+                aria-invalid={fieldErrors.password ? true : undefined}
+                aria-describedby={isSignUp ? (fieldErrors.password ? "sign-up-password-error sign-up-password-rule" : "sign-up-password-rule") : undefined}
+                value={passwordValue}
+                onChange={(event) => {
+                  setPasswordValue(event.target.value);
+                  if (!isSignUp) resetWorkspaceChoice();
+                }}
+              />
+            </label>
+            <FieldError id="sign-up-password-error" text={fieldErrors.password} />
+            {isSignUp ? <p id="sign-up-password-rule" className="text-xs leading-5 text-dtsc-muted">{signUpCopy.passwordRule}</p> : null}
+          </div>
 
           {isSignUp ? (
             <>
-              <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
-                Confirmer le mot de passe
-                <PasswordInput name="confirmPassword" autoComplete="new-password" required minLength={12} />
-              </label>
-              <p className="text-xs leading-5 text-dtsc-muted">
-                12 caractères minimum, avec majuscule, minuscule, chiffre et caractère spécial.
-              </p>
-              <label className="flex items-start gap-3 text-sm leading-6 text-dtsc-muted">
-                <input name="legalConsent" value="true" type="checkbox" required className="mt-1 h-4 w-4 rounded border-dtsc-border" />
-                <span>J’accepte les conditions d’utilisation et la politique de confidentialité applicables.</span>
-              </label>
+              <div className="grid gap-2">
+                <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">
+                  {signUpCopy.confirmPassword}
+                  <PasswordInput
+                    name="confirmPassword"
+                    autoComplete="new-password"
+                    required
+                    minLength={12}
+                    showPasswordLabel={uiLocale === "en" ? "Show password confirmation" : "Afficher la confirmation"}
+                    hidePasswordLabel={uiLocale === "en" ? "Hide password confirmation" : "Masquer la confirmation"}
+                    aria-invalid={fieldErrors.confirmPassword ? true : undefined}
+                    aria-describedby={fieldErrors.confirmPassword ? "sign-up-confirm-error" : undefined}
+                  />
+                </label>
+                <FieldError id="sign-up-confirm-error" text={fieldErrors.confirmPassword} />
+              </div>
+              {consent ? <LegalConsentField consent={consent} checked={consentChecked} onChange={setConsentChecked} hint={signUpCopy.legalHint} error={fieldErrors.legalConsent} /> : null}
             </>
           ) : (
             <div className="space-y-4 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 sm:p-5">
@@ -421,8 +484,10 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
 
               {pendingInvitations.length ? (
                 <div className="rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs leading-5 text-dtsc-blue">
-                  <p>Vous avez une invitation en attente pour : {pendingInvitations.map((item) => item.name).join(", ")}.</p>
-                  <p>Connectez-vous à votre espace standard pour l&apos;accepter. Votre espace personnel centralise vos invitations et vos accès.</p>
+                  <p>{uiLocale === "en" ? "You have a pending invitation for:" : "Vous avez une invitation en attente pour :"} {pendingInvitations.map((item) => item.name).join(", ")}.</p>
+                  {uiLocale === "en"
+                    ? <p>Sign in to your personal workspace to accept it. It holds your invitations and your access.</p>
+                    : <p>Connectez-vous à votre espace standard pour l&apos;accepter. Votre espace personnel centralise vos invitations et vos accès.</p>}
                 </div>
               ) : null}
             </div>
@@ -435,31 +500,31 @@ export function AuthForm({ mode, uiLocale = "fr" }: { mode: "sign-in" | "sign-up
         className="min-h-12 w-full rounded-xl bg-dtsc-action text-dtsc-action-text shadow-[var(--dtsc-shadow-md)] transition hover:bg-dtsc-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus"
         disabled={isPending || (!isSignUp && !pendingRegistration && !signInReady)}
       >
-        {isPending ? "Connexion…" : pendingRegistration ? "Vérifier et créer le compte" : isSignUp ? "Créer mon compte" : "Se connecter"}
+        {pendingRegistration
+          ? (isPending ? signUpCopy.codeSubmitting : signUpCopy.codeSubmit)
+          : isSignUp
+            ? (isPending ? signUpCopy.submitting : signUpCopy.submit)
+            : (isPending ? signInCopy.submitting : signInCopy.submit)}
         <ArrowRight className="h-4 w-4" />
       </Button>
 
       {pendingRegistration ? (
-        <button
-          type="button"
-          onClick={resendOtp}
-          className="w-full text-center text-sm font-semibold text-dtsc-blue hover:underline"
-          disabled={isPending}
-        >
-          Renvoyer un nouveau code
-        </button>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button type="button" variant="outline" onClick={resendOtp} disabled={isPending}>{signUpCopy.resend}</Button>
+          <Button type="button" variant="ghost" onClick={returnToSignUpFields} disabled={isPending}>{signUpCopy.edit}</Button>
+        </div>
       ) : null}
       {!isSignUp && !pendingRegistration ? (
         <div className="text-center">
-          <Link href={buildUrlForHostType("account", "/auth/forgot-password")} className="text-sm font-semibold text-dtsc-blue hover:underline">
-            Mot de passe oublié ?
+          <Link href={buildUrlForHostType("account", "/auth/forgot-password")} className="inline-flex min-h-11 items-center text-sm font-semibold text-dtsc-blue hover:underline">
+            {signInCopy.forgot}
           </Link>
         </div>
       ) : null}
       <p className="text-center text-sm text-dtsc-muted">
-        {isSignUp ? "Déjà un compte ?" : "Pas encore de compte ?"}{" "}
-        <Link href={buildUrlForHostType("account", isSignUp ? "/auth/sign-in" : "/auth/sign-up")} className="font-semibold text-dtsc-blue hover:underline">
-          {isSignUp ? "Connexion" : "Inscription"}
+        {isSignUp ? signUpCopy.haveAccount : signInCopy.noAccount}{" "}
+        <Link href={buildUrlForHostType("account", isSignUp ? "/auth/sign-in" : "/auth/sign-up")} className="inline-flex min-h-11 items-center font-semibold text-dtsc-blue hover:underline">
+          {isSignUp ? signUpCopy.signIn : signInCopy.signUp}
         </Link>
       </p>
     </form>

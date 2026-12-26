@@ -9,6 +9,12 @@
 - [ ] Activer la double authentification avec deux onglets ouverts : aucun n’est déconnecté.
 - [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
 
+## Inscription et accord · #1356
+
+- [ ] [Recette](LEGAL_TEXTS.md#recette) : inscription en français puis en anglais, case non cochée, code reçu par e-mail.
+- [ ] Choisir EN sur un navigateur en français : connexion, inscription, mot de passe oublié et nouveau mot de passe sont en anglais.
+- [ ] Mot de passe refusé, deux mots de passe différents, adresse incomplète : chaque message est sous son champ.
+
 ## Comptabilité & conformité, accès aux finances · #1392
 
 - [ ] Propriétaire : Administration entreprise, « Qui voit toutes les finances ». Cocher un comptable, confirmer. Le comptable voit tous les comptes et ouvre Comptabilité.
