@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { adminSettingsSchema } from "@/lib/validators";
 import { writeAuditLog } from "@/lib/audit";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 
 const editableFields = [
@@ -21,7 +21,7 @@ function snapshot(value: Record<string, unknown>): Prisma.InputJsonObject {
 }
 
 export async function PATCH(req: Request) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.SETTINGS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE, { identity: "PLATFORM_SETTINGS" });
   if (access.response) return access.response;
   const body = adminSettingsSchema.safeParse(await req.json());
   if (!body.success) return NextResponse.json({ error: "Invalid settings", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
@@ -81,7 +81,7 @@ const conflict = () => NextResponse.json({ reasonCode: "REVISION_CONFLICT" }, { 
 /** Identity and contacts of DTSC. Same route as the other settings: the number of routes is capped. */
 export async function PUT(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ reasonCode: "ORIGIN_DENIED" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.SETTINGS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE, { identity: "PUBLIC_IDENTITY" });
   if (access.response) return access.response;
   const parsed = identityRequestSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

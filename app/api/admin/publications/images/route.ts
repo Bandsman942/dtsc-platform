@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { getAppSettings } from "@/lib/settings";
 import { uploadPublicPublicationImageToSupabase } from "@/lib/supabase-storage";
 
@@ -14,9 +15,9 @@ function toPublicPublicationImageUrl(path: string) {
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
-  const access = await requireAdminBlockAccess("publications");
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.CONTENT_READ);
   if (access.response) {
-    await writeApiLog({ request: req, statusCode: 403, startedAt });
+    await writeApiLog({ request: req, statusCode: access.response.status, startedAt });
     return access.response;
   }
   const session = access.session;

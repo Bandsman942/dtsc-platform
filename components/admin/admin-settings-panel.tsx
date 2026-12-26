@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
 
@@ -86,7 +87,7 @@ export function AdminSettingsPanel({
       applyLimitsToExistingUsers: form.get("applyLimitsToExistingUsers") === "on",
       reason: form.get("reason"),
     };
-    const response = await fetch("/api/admin/settings", {
+    const response = await consoleFetch("/api/admin/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -108,7 +109,7 @@ export function AdminSettingsPanel({
     const payload = Object.fromEntries(new FormData(form).entries());
 
     try {
-      const response = await fetch("/api/admin/broadcast", {
+      const response = await consoleFetch("/api/admin/broadcast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -143,7 +144,7 @@ export function AdminSettingsPanel({
     setNewsletterSubmitting(true);
     if (!await confirmMassSend("Newsletter")) { setNewsletterSubmitting(false); return; }
     const payload = Object.fromEntries(new FormData(form).entries());
-    const response = await fetch("/api/admin/newsletter-broadcast", {
+    const response = await consoleFetch("/api/admin/newsletter-broadcast", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

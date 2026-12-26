@@ -64,7 +64,7 @@ const schema = read("prisma/schema.prisma");
 const migration = read("prisma/migrations/20261013143000_ai_platform_runtime_policy/migration.sql");
 assert(schema.includes("model AiPlatformRuntimePolicy") && migration.includes('CREATE TABLE "AiPlatformRuntimePolicy"'), "Global AI policy must have additive persisted versioning");
 assert(runtimePolicy.includes("revision: row.revision") && runtimePolicy.includes("agentCeilingsSchema.parse") && runtimePolicy.includes("disabledProviderCodes: codes.parse"), "Policy runtime must validate persisted restrictions");
-assert(policyApi.includes("isSameOriginRequest") && policyApi.includes("requireConsoleCapability(CONSOLE_CAPABILITIES.AI_MANAGE)"), "Writing policies requires same-origin and dedicated AI_MANAGE");
+assert(policyApi.includes("isSameOriginRequest") && policyApi.includes('requireConsoleWrite(req, CONSOLE_CAPABILITIES.AI_MANAGE, { identity: "AI_POLICY" })'), "Writing policies requires same-origin and dedicated AI_MANAGE");
 assert(policyApi.includes("revision: expectedRevision") && policyApi.includes("REVISION_CONFLICT"), "Optimistic concurrency must prevent stale policy writes");
 assert(policyApi.includes("tx.platformSettingHistory.create") && policyApi.includes("writeAuditLog") && policyApi.includes("reason"), "Policy changes must be versioned and audited with a reason");
 assert(policyApi.includes("AI_POLICY_SERVER_LIMIT_EXCEEDED") && policyApi.includes("getAiProviderCatalog") && policyApi.includes("getAiModelCatalog"), "Unknown codes and Agent limit increases must be refused");

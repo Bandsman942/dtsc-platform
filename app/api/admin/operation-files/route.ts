@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   }
   let lastResponse: NextResponse | undefined;
   for (const blockId of operationFileBlocks) {
-    const { session, response } = await requireAdminBlockAccess(blockId);
+    const { session, response } = await requireAdminBlockAccess(blockId, "manage");
     if (session) {
       return uploadForSession(req, session.userId, startedAt);
     }

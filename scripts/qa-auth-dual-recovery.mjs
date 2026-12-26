@@ -47,8 +47,8 @@ assert.ok(decide.includes("await prisma.$transaction"), "Recovery commits atomic
 assert.ok(consoleUI.includes('fetch("/api/auth/step-up"'), "Console requires step-up before recovery");
 assert.ok(consolePage.includes("<ConsoleMfaRecoveryPanel"), "Recovery must have real Console UI");
 for (const endpoint of [role, status]) {
-  assert.ok(endpoint.includes('reasonCode: "STEP_UP_REQUIRED"'), "Role/status mutations must reject without step-up");
-  assert.ok(endpoint.includes("hasRecentStepUp(access.session)"));
+  // The 428 answer and its trace come from the shared guard; qa-console-write-guards-1424 runs both routes.
+  assert.match(endpoint, /requireConsoleWrite\(req, CONSOLE_CAPABILITIES\.USERS_MANAGE, \{ identity: "USER_(ROLE|STATUS)_CHANGE" \}\)/, "Role/status mutations must reject without step-up");
 }
 assert.ok(changed.includes('fetch("/api/auth/step-up"'));
 assert.ok(roleSelect.includes("CriticalChangeSelect") && statusSelect.includes("CriticalChangeSelect"));

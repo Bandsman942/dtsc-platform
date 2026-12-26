@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import { translate } from "@/lib/i18n";
 
 // Compatibilité QA historique : plansAndPricing, editPlanPricing et
@@ -93,7 +94,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(`/api/admin/billing-plans/${editingPlan.id}`, {
+      const response = await consoleFetch(`/api/admin/billing-plans/${editingPlan.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

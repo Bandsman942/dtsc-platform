@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { detectCalendarConflicts } from "@/lib/internal-calendar";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
@@ -47,7 +47,7 @@ function parseCooEntity(entity: CooEntity, body: unknown) {
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("coo");
+  const { session, response } = await requireConsoleWrite(req, { block: "coo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }

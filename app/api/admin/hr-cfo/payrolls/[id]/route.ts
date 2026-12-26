@@ -31,7 +31,7 @@ export async function GET(req: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const access = await requireAdminBlockAccess("hrCfo");
+  const access = await requireAdminBlockAccess("hrCfo", "manage");
   if (access.response) return access.response;
   const session = access.session;
   if (!isDtscInternalSession(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
