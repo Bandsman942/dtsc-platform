@@ -104,13 +104,12 @@ export async function createEnterpriseProject(
         createdByUserId: actorUserId,
         members: {
           create: input.members.map((member) => ({
-            organizationId,
             employeeId: member.employeeId,
             role: member.role,
             allocationPercent: member.allocationPercent,
             startsAt: input.startDate || null,
             createdByUserId: actorUserId,
-          })),
+          } satisfies Prisma.EnterpriseProjectMemberUncheckedCreateWithoutProjectInput)),
         },
       },
       include: { members: { include: { employee: true } } },

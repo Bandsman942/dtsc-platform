@@ -28,6 +28,6 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "employment-contracts", action: parsed.data.decision } });
     return NextResponse.json({ ok: true, contract });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "EMPLOYMENT_CONTRACT_DECISION_FAILED");
+    return enterpriseDomainErrorResponse(error, "EMPLOYMENT_CONTRACT_DECISION_FAILED", req);
   }
 }

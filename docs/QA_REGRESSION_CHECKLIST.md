@@ -1,3 +1,10 @@
+## Ressources humaines · #1416
+
+- [ ] [Recette](ERP_PROFESSIONAL_HR.md#recette-1416) : ajouter une personne, préparer son contrat, le refuser avec un motif, le corriger, l’approuver, le terminer avec un départ, réintégrer.
+- [ ] Paie : le mois d’un départ se prépare ; le mois suivant ne propose plus la personne.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+- [ ] #1423 : envoyer une feuille de temps, préparer une paie, créer un projet avec son équipe, réviser un budget, créer une facture médicale. Aucun message d’erreur.
+
 ## Accord des comptes existants · #1411
 
 - [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.

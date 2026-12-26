@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.73.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
+## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
 
 - Six espaces remplacent les 22 rubriques en six groupes : À traiter, Clients, Messages et support, Site public, Équipe DTSC, Plateforme. Le menu reste visible sur ordinateur et devient la barre du bas sur téléphone.
 - Une recherche commune (loupe, ou Ctrl K) trouve une entreprise, un compte, un ticket, un message, une publication ou une rubrique. Chacun ne voit que ce qu’il peut ouvrir.
@@ -8,6 +8,24 @@
 - Les espaces de poste portent un nom de métier : « RH et finances », « Achats et logistique », « Juridique »… Le poste reste indiqué, et les droits ne changent pas.
 - Les anciennes adresses mènent au bon endroit, liens des notifications compris.
 - Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426), [recette](QA_REGRESSION_CHECKLIST.md#1426--console--six-espaces-recherche-et-listes).
+
+## 2026-12-26 — v1.73.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
+
+- Un contrat actif se termine enfin : dernier jour, motif, et départ de la personne si elle quitte l’entreprise. Une date à venir s’inscrit sans arrêter le contrat.
+- Une personne partie va dans « Partis ». Son dossier et ses contrats restent, elle peut être réintégrée, et son dossier peut alors être archivé.
+- Un contrat proche de son dernier jour, ou qui l’a dépassé, est signalé. « Contrat suivant » reprend ses conditions.
+- Correction : approuver un contrat à venir empêchait de payer le mois en cours. La paie prend maintenant le contrat en vigueur pendant la période, et le mois d’un départ se paie encore.
+- Correction : le motif d’un refus n’était montré nulle part, et personne n’était averti. Le validateur est prévenu d’un contrat à décider, l’auteur d’un refus avec son motif.
+- Correction : un lien ou une notification vers un contrat ou une personne ouvrait la page sans la fiche.
+- Correction : approuver un contrat écrivait son type à la place de la relation de travail de la personne.
+- Correction : après l’archivage d’un contrat, le suivant de la même personne était refusé comme doublon.
+- Correction : si l’invitation échouait, un second essai créait la personne deux fois. Seule l’invitation est renvoyée.
+- Correction : dans les listes de validateurs, un propriétaire, un administrateur ou un membre s’appelait « Autre catégorie ».
+- Correction : « Bimensuelle » voulait dire deux fois par mois ; la fréquence s’appelle « Toutes les deux semaines ».
+- Correction : préparer une paie et envoyer une feuille de temps échouaient toujours. Même défaut corrigé pour les projets avec équipe, les soldes d’ouverture, les écritures périodiques, la nouvelle version d’un budget, la production, la réception de pharmacie, la couture et la facture médicale (#1423).
+- Correction : la nouvelle version d’un budget perdait le compte de financement de ses lignes (#1423).
+- Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
 
 ## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
 

@@ -3,10 +3,14 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { listEnterpriseApprovalCandidates } from "@/lib/enterprise/approval-assignment";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
+import { paidDuring } from "@/lib/enterprise/hr-payroll/employment-life";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { canAccessOrganizationAdministration, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
+/** How long someone who left stays offered to payroll: the time to pay the month of the departure. */
+const DEPARTED_PAYROLL_DAYS = 92;
 const ALLOWED = new Set(["HUMAN_RESOURCES", "TIME_ATTENDANCE", "PAYROLL_OPERATIONS"]);
 
 export async function GET(req: Request, { params }: Params) {
@@ -25,7 +29,9 @@ export async function GET(req: Request, { params }: Params) {
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode, action: "approve" }),
   ]);
   // A personal read permission never exposes the HR directory or payroll preparation selectors.
-  if (!manageAccess && !writeAccess && !approvalAccess) {
+  // Reading Human resources is another right: it opens the list of people itself, so their positions and departments are named below.
+  const readOnly = !manageAccess && !writeAccess && !approvalAccess;
+  if (readOnly && moduleCode !== "HUMAN_RESOURCES") {
     const submitAccess = moduleCode === "TIME_ATTENDANCE"
       ? await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode, action: "submit" })
       : null;
@@ -44,6 +50,10 @@ export async function GET(req: Request, { params }: Params) {
     ? (await resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "ADMIN_DASHBOARD", action: "manage" })).allowed
     : false;
 
+  // What the screen offers before any list is read: the server checks each of these again.
+  const membership = moduleCode === "HUMAN_RESOURCES" ? await requireActiveOrganizationMembership(session, organizationId) : null;
+  const capabilities = { canWrite: Boolean(writeAccess), canAdminister: Boolean(manageAccess), canInvite: Boolean(membership && canAccessOrganizationAdministration(membership.role)) };
+
   const [members, employees, departments, positions, sites, financeConfiguration, financialAccountCurrencies, approval] = await Promise.all([
     prisma.organizationMember.findMany({
       where: { organizationId, status: "ACTIVE", removedAt: null },
@@ -52,10 +62,11 @@ export async function GET(req: Request, { params }: Params) {
       select: { id: true, userId: true, role: true, positionCode: true, positionTitle: true, user: { select: { name: true, email: true } } },
     }),
     prisma.enterpriseEmployee.findMany({
-      where: { organizationId, employmentStatus: "ACTIVE", archivedAt: null },
+      // A payroll still holds the month of a departure.
+      where: { organizationId, ...(moduleCode === "PAYROLL_OPERATIONS" ? paidDuring(new Date(Date.now() - DEPARTED_PAYROLL_DAYS * 24 * 60 * 60 * 1000)) : { employmentStatus: "ACTIVE", archivedAt: null }) },
       orderBy: { displayName: "asc" },
       take: 2000,
-      select: { id: true, employeeNumber: true, displayName: true, workEmail: true, departmentId: true, positionId: true, siteId: true, organizationMemberId: true },
+      select: { id: true, employeeNumber: true, displayName: true, workEmail: true, departmentId: true, positionId: true, siteId: true, organizationMemberId: true, terminationDate: true },
     }),
     prisma.enterpriseDepartment.findMany({ where: { organizationId, isActive: true }, orderBy: [{ sortOrder: "asc" }, { labelFr: "asc" }], take: 500, select: { id: true, departmentCode: true, labelFr: true, labelEn: true } }),
     prisma.enterprisePosition.findMany({ where: { organizationId, isActive: true }, orderBy: [{ hierarchyLevel: "asc" }, { labelFr: "asc" }], take: 1000, select: { id: true, positionCode: true, labelFr: true, labelEn: true, departmentId: true } }),
@@ -84,5 +95,5 @@ export async function GET(req: Request, { params }: Params) {
   }
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "hr-payroll-lookups", moduleCode } });
-  return NextResponse.json({ members: mappedMembers, employees, departments, positions, sites, approvers, currencies, canManageOrganization, ...modulePayload }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ members: readOnly ? [] : mappedMembers, employees, departments, positions, sites, approvers: readOnly ? [] : approvers, currencies: readOnly ? [] : currencies, canManageOrganization, ...capabilities, ...modulePayload }, { headers: { "Cache-Control": "private, no-store" } });
 }

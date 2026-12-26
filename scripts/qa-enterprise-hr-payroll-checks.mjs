@@ -1,3 +1,4 @@
+import { HR_SCREENS, hrDialogs, hrScreens, hrTexts } from "./lib/hr-screens.mjs";
 import { forbidTokens, requirePaths, requireTokens, success } from "./qa-enterprise-common-domain-lib.mjs";
 
 requirePaths([
@@ -206,7 +207,6 @@ requireTokens("lib/forms/reference-catalog.ts", [
 requireTokens("components/ui/toast-provider.tsx", ["z-[1200]", "env(safe-area-inset-top)"]);
 
 for (const path of [
-  "components/enterprise/professional/enterprise-human-resources-workspace.tsx",
   "components/enterprise/professional/enterprise-time-attendance-workspace.tsx",
   "components/enterprise/professional/enterprise-payroll-operations-workspace.tsx",
 ]) {
@@ -214,24 +214,34 @@ for (const path of [
   forbidTokens(path, ["window.prompt"]);
 }
 
-requireTokens("components/enterprise/professional/enterprise-human-resources-workspace.tsx", [
-  "disabled={saving}",
+// #1416: the HR module is one workspace whose views, forms and records have their own files; its words are in the catalogue.
+function need(content, tokens, where) { for (const token of tokens) if (!content.includes(token)) throw new Error(`${where} is missing required token: ${token}`); }
+need(hrDialogs(), ['presentation={editor ? "editor" : undefined}', "disabled={busy || disabled}", "ProfessionalError message={error}"], "HR dialogs");
+for (const path of HR_SCREENS) forbidTokens(path, ["window.prompt"]);
+need(hrScreens(), [
+  "FinanceFormDialog",
+  "useToastMessage",
+  "ProfessionalError",
+  "busy={saving}",
+  "if (saving) return false;",
   "contract.canDecide",
-  't("hr.newContractDialog")',
-  't("hr.orgSection")',
+  'hr.newContractDialog")',
+  't("hr.orgTab")',
   "CONTRACT_TYPES",
   "applyCollaboratorSelection",
   "selectedOrganizationMemberId",
   "contractCandidateItems",
   '`member:${member.membershipId}`',
-  "Administration entreprise",
   "selectedPositionCode",
   "selectedDepartmentId",
   "selectedSiteId",
   "membersWithoutHrRecord",
-  "Aucun validateur indépendant",
-]);
-forbidTokens("components/enterprise/professional/enterprise-human-resources-workspace.tsx", [
+  't("hr.form.noApprover")',
+  't("hr.form.noPerson")',
+], "HR screens");
+need(hrTexts("fr")["hr.form.noApprover"], ["Aucun validateur indépendant", "Administration entreprise"], "hr.form.noApprover");
+need(hrTexts("fr")["hr.form.noPerson"], ["Administration entreprise"], "hr.form.noPerson");
+for (const path of HR_SCREENS) forbidTokens(path, [
   'contractType: String(data.get("contractType") || "EMPLOYEE")',
   "Employés et collaborateurs",
   "Aucun dossier collaborateur RH actif n’est disponible",

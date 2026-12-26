@@ -4,7 +4,7 @@
 
 Module canonique : `PAYROLL_OPERATIONS`.
 
-Chaîne : période → population → contrats actifs → temps approuvé → variables → calcul → contrôle → soumission → approbation → bulletins.
+Chaîne : période → population → contrats en vigueur → temps approuvé → variables → calcul → contrôle → soumission → approbation → bulletins.
 
 ## Frontières
 
@@ -17,7 +17,7 @@ Chaîne : période → population → contrats actifs → temps approuvé → va
 
 1. Ouvrir ou sélectionner une période.
 2. Sélectionner la population éligible.
-3. Charger les contrats actifs.
+3. Charger le contrat en vigueur de chaque personne pendant la période (#1416) : actif, ou terminé après le début de la période.
 4. Charger le temps approuvé.
 5. Ajouter primes et retenues justifiées.
 6. Calculer côté serveur.
@@ -28,7 +28,8 @@ Chaîne : période → population → contrats actifs → temps approuvé → va
 
 ## Contrôles serveur
 
-- Contrat manquant ou inactif.
+- Aucun contrat en vigueur pendant la période.
+- Personne partie avant le début de la période. Le mois de son départ se paie encore.
 - Devise incohérente.
 - Période déjà utilisée par une paie active.
 - Doublon de collaborateur.
