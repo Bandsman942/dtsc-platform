@@ -89,7 +89,7 @@ async function signIn(page, email, password, next = "/dashboard") {
   }
 
   const signInResponse = page.waitForResponse((response) => response.url().endsWith("/api/auth/sign-in") && response.request().method() === "POST", { timeout: 15_000 });
-  await page.getByRole("button", { name: /connexion|se connecter/i }).click();
+  await page.getByRole("button", { name: /^(Se connecter|Sign in)$/i }).click();
   const response = await signInResponse;
   expect(response.ok(), `Sign-in failed with ${response.status()}`).toBeTruthy();
   await page.waitForURL((url) => !url.pathname.startsWith("/auth/"), { timeout: 15_000 });

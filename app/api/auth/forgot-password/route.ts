@@ -5,9 +5,10 @@ import { writeAuditLog } from "@/lib/audit";
 import { getAccountBaseUrl } from "@/lib/domains";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+import { accountCopy, fillAccountCopy } from "@/lib/public-i18n/account";
 import { sendZohoOutboundMail } from "@/lib/zoho-mail";
 
-const schema = z.object({ email: z.string().email().max(320) });
+const schema = z.object({ email: z.string().email().max(320), locale: z.enum(["fr", "en"]).default("fr") });
 const accepted = { ok: true, reason: "RESET_REQUEST_ACCEPTED" };
 
 export async function POST(req: Request) {
@@ -31,14 +32,15 @@ export async function POST(req: Request) {
   const accountBaseUrl = getAccountBaseUrl() || new URL(req.url).origin;
   const resetUrl = new URL("/auth/reset-password", accountBaseUrl);
   resetUrl.searchParams.set("token", token);
+  const mail = accountCopy[parsed.data.locale].resetMail;
   let deliveryAccepted = false;
 
   try {
     const delivery = await sendZohoOutboundMail({
       to: [user.email],
-      subject: "Réinitialisation de votre mot de passe DTSC",
-      heading: "Lien sécurisé à usage unique",
-      message: `Bonjour ${user.name},\n\nUne demande de réinitialisation a été reçue pour votre compte DTSC. Utilisez ce lien dans les ${PASSWORD_RESET_TTL_MINUTES} prochaines minutes :\n\n${resetUrl.toString()}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.`,
+      subject: mail.subject,
+      heading: mail.heading,
+      message: fillAccountCopy(mail.message, { name: user.name, minutes: PASSWORD_RESET_TTL_MINUTES, url: resetUrl.toString() }),
       deliveryMode: "direct",
       source: "account-password-recovery",
     });

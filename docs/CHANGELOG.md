@@ -1,3 +1,13 @@
+## 2026-12-26 — v1.69.0 candidate — Inscription : la phrase acceptée est celle qui est enregistrée (#1356)
+
+- La case affiche la phrase exacte que DTSC enregistre, avec un lien vers les Conditions et un vers la Politique de confidentialité, dans la langue de la page. Avant, la preuve portait une autre phrase, dans la langue du navigateur.
+- La preuve garde la phrase entière, sa langue, sa version et la date. Les preuves déjà enregistrées ne changent pas. Aucune migration.
+- Si un texte légal change pendant une inscription, aucun compte n’est créé : la page montre la nouvelle phrase et demande un nouvel accord.
+- Un champ oublié ou une case non cochée s’explique à côté du champ. Avant, un seul message disait « informations incomplètes ».
+- Inscription, connexion, mot de passe oublié et nouveau mot de passe suivent le choix FR/EN. Les messages d’erreur, le code et le lien envoyés par e-mail aussi.
+- Un compte créé en anglais s’ouvre en anglais.
+- Étape du code : « Modifier mes informations » revient au formulaire sans tout ressaisir. [Règles et recette](LEGAL_TEXTS.md#accord-donné-à-linscription-1356).
+
 ## 2026-12-25 — v1.68.0 candidate — Comptabilité & conformité au nouveau design, accès aux finances choisi par le propriétaire (#1392)
 
 - Trésorerie et Banque : un collaborateur affecté à des boutiques ne voit et ne déplace que l’argent de ses boutiques. Le propriétaire et les administrateurs de l’entreprise gardent tous les droits sur toutes les boutiques.

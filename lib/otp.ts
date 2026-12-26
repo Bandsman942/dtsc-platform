@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, verifyPassword } from "@/lib/security";
+import { accountCopy, fillAccountCopy, type AccountLocale } from "@/lib/public-i18n/account";
 import { sendZohoOutboundMail } from "@/lib/zoho-mail";
 
 export function generateOtpCode() {
@@ -60,29 +61,22 @@ export async function sendSignUpOtpEmail({
   name,
   code,
   expiresInMinutes,
+  locale,
 }: {
   email: string;
   name: string;
   code: string;
   expiresInMinutes: number;
+  locale: AccountLocale;
 }) {
+  const mail = accountCopy[locale].codeMail;
   return sendZohoOutboundMail({
     deliveryMode: "direct",
-    subject: "Code de vérification DTSC Platform",
+    subject: mail.subject,
     to: [email],
-    heading: "Sécurité du compte DTSC",
+    heading: mail.heading,
     source: "signup-otp",
-    message: [
-      `Bonjour ${name},`,
-      "",
-      "Votre demande de création de compte DTSC Platform a bien été reçue.",
-      "",
-      `Code OTP: ${code}`,
-      "",
-      `Ce code expire dans ${expiresInMinutes} minute(s). Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.`,
-      "",
-      "Equipe DTSC",
-    ].join("\n"),
+    message: fillAccountCopy(mail.message, { name, code, minutes: expiresInMinutes }),
   });
 }
 
@@ -92,17 +86,17 @@ export async function verifyPendingRegistrationOtp(email: string, otp: string) {
   });
 
   if (!pendingRegistration) {
-    return { ok: false as const, reason: "NOT_FOUND" };
+    return { ok: false as const, reason: "NOT_FOUND" as const };
   }
 
   if (pendingRegistration.expiresAt < new Date()) {
     await prisma.pendingRegistration.delete({ where: { email } }).catch(() => null);
-    return { ok: false as const, reason: "EXPIRED" };
+    return { ok: false as const, reason: "EXPIRED" as const };
   }
 
   if (pendingRegistration.attempts >= 5) {
     await prisma.pendingRegistration.delete({ where: { email } }).catch(() => null);
-    return { ok: false as const, reason: "LOCKED" };
+    return { ok: false as const, reason: "LOCKED" as const };
   }
 
   if (!verifyPassword(otp, pendingRegistration.otpHash)) {
@@ -110,7 +104,7 @@ export async function verifyPendingRegistrationOtp(email: string, otp: string) {
       where: { email },
       data: { attempts: { increment: 1 } },
     });
-    return { ok: false as const, reason: "INVALID" };
+    return { ok: false as const, reason: "INVALID" as const };
   }
 
   return { ok: true as const, pendingRegistration };

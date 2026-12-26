@@ -31,9 +31,9 @@ export function ProductPreferencesControls({ initialLocale = "fr", publicSite = 
   }
 
   return (
-    <div role="group" className={cn("flex items-center", publicSite ? "gap-1" : "gap-2")} aria-label={locale === "en" ? "Display preferences" : "Préférences d’affichage"}>
-      <div className={cn("flex items-center", !publicSite && "overflow-hidden rounded-xl border border-dtsc-border bg-dtsc-surface px-1 shadow-sm")}>
-        {publicSite ? null : <Languages className="mx-1 h-4 w-4 text-dtsc-muted" aria-hidden="true" />}
+    <div role="group" className={cn("flex shrink-0 items-center", publicSite ? "gap-1" : "gap-2")} aria-label={locale === "en" ? "Display preferences" : "Préférences d’affichage"}>
+      <div className={cn("flex shrink-0 items-center", !publicSite && "overflow-hidden rounded-xl border border-dtsc-border bg-dtsc-surface px-1 shadow-sm")}>
+        {publicSite ? null : <Languages className="mx-1 h-4 w-4 text-dtsc-muted max-sm:hidden" aria-hidden="true" />}
         {(["fr", "en"] as const).map((item) => (
           <button
             key={item}
@@ -41,7 +41,7 @@ export function ProductPreferencesControls({ initialLocale = "fr", publicSite = 
             onClick={() => changeLocale(item)}
             className={publicSite
               ? cn("min-h-11 min-w-9 rounded-label text-sm uppercase transition-colors focus-visible:outline-2 focus-visible:outline-dtsc-focus", locale === item ? "font-semibold text-dtsc-gold-action" : "text-dtsc-cloth-muted hover:text-white")
-              : cn("min-h-11 rounded-lg px-2 py-1 text-xs font-bold uppercase transition", locale === item ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-muted hover:text-dtsc-blue")}
+              : cn("min-h-11 min-w-9 rounded-lg px-2 py-1 text-xs font-bold uppercase transition", locale === item ? "bg-dtsc-soft text-dtsc-blue" : "text-dtsc-muted hover:text-dtsc-blue")}
             aria-pressed={locale === item}
           >
             {item}
@@ -51,7 +51,7 @@ export function ProductPreferencesControls({ initialLocale = "fr", publicSite = 
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-        className={cn("inline-flex h-11 w-11 items-center justify-center", publicSite
+        className={cn("inline-flex h-11 w-11 shrink-0 items-center justify-center", publicSite
           ? "rounded-label text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-dtsc-focus"
           : "rounded-xl border border-dtsc-border bg-dtsc-surface text-dtsc-blue shadow-sm transition hover:bg-dtsc-soft")}
         aria-label={locale === "en" ? (resolvedTheme === "dark" ? "Use light theme" : "Use dark theme") : (resolvedTheme === "dark" ? "Utiliser le thème clair" : "Utiliser le thème sombre")}
