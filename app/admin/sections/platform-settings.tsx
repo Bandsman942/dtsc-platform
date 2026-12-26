@@ -9,6 +9,7 @@ import { getPublicUrl } from "@/lib/domains";
 import { env } from "@/lib/env";
 import { resolveDtscIdentity } from "@/lib/identity/dtsc-identity";
 import { getDtscIdentityRecord } from "@/lib/identity/get-dtsc-identity";
+import { getNotificationRetentionState } from "@/lib/notification-retention";
 import { prisma } from "@/lib/prisma";
 import { publicHref } from "@/lib/public-urls";
 import { formatUserDateTime } from "@/lib/user-format";
@@ -26,7 +27,7 @@ export default async function PlatformSettingsSection(context: ConsoleSectionCon
       ]} />
       {view === "platform-identity" && <ConsoleSubsection id="platform-identity" title={t("console.detailSections.platformIdentity")} description={t("console.detailSections.platformIdentityText")}><Identity {...context} /></ConsoleSubsection>}
       {view === "platform-preferences" && <ConsoleSubsection id="platform-preferences" quiet title={t("console.detailSections.platformPreferences")}>
-        <AdminSettingsPanel canEdit={canManage} settings={{
+        <AdminSettingsPanel canEdit={canManage} notificationRetention={await getNotificationRetentionState(settings.notificationRetentionDays)} settings={{
           defaultDailyMessageLimit: settings.defaultDailyMessageLimit, defaultDailyTokenLimit: settings.defaultDailyTokenLimit,
           chatbotEnabled: settings.chatbotEnabled, publicAgentEnabled: settings.publicAgentEnabled,
           allowNonClientPublicationDrafts: settings.allowNonClientPublicationDrafts, maintenanceMode: settings.maintenanceMode,

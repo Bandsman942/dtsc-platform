@@ -61,3 +61,29 @@ Densité de la liste : grille stable, aperçu borné, métadonnées courtes, men
 
 ## Composition au nouveau design #1359
 Remplace la composition décrite plus haut ; les périmètres, droits, API, bornes et cibles des tranches 1 à 9 restent en vigueur. En-tête compact commun aux deux vues, `ViewSwitch`, recherche et panneau Filtres sur une ligne, puces Toutes / Non lues / Favoris / Archives, puis le fil groupé par jour local. Les indicateurs sont retirés : leurs totaux figurent dans les puces, la durée de conservation en bas de liste. Sélection à la demande, 30 lignes de la page au plus, même API atomique. `notificationTypeLabel` remplace le code technique ; un type inconnu se lit « Notification ». Dans À traiter, une échéance et une catégorie se combinent, sauf pour les validations, qui n'ont pas d'échéance propre.
+
+## Conservation et effacement (#1414)
+
+La durée vient de `AppSetting.notificationRetentionDays` (Console, Paramètres globaux, 7 à 365 jours, 60 par défaut). `lib/notification-retention.ts` porte la seule règle :
+
+| Notification | Après la durée |
+| --- | --- |
+| Lue ou non, archivée ou non | Effacée la nuit suivante |
+| Favorite | Gardée tant que l'étoile reste |
+| Favorite, venue d'une entreprise quittée | Effacée : la personne n'y a plus accès |
+
+- **Lecture.** `keptNotifications()` s'ajoute au périmètre de `getVisibleNotificationWhereForSession()` : liste, pastille, alertes, tableau de bord, profil. Un nouvel écran qui compte ou liste des notifications doit l'appliquer : `scripts/qa-notification-retention-1414.mjs` échoue sinon. Les actions (lire, archiver, supprimer, vider) gardent le périmètre complet.
+- **Effacement.** `applyNotificationRetention()` est appelé chaque nuit à 01:41 UTC par `/api/internal/workflows/process?notificationRetention=1`, par lots de 2 000 dans une transaction, 40 secondes au plus. Le reste attend la nuit suivante. Une durée hors limites arrête le passage.
+- **Rappels.** Un envoi Web Push garde sa ligne `EnterpriseDomainEvent`, dont la clé `platform:web-push:<id>` est unique. Un identifiant déterministe déjà utilisé ne peut donc pas être remis en file, même après l'effacement. Ne jamais supprimer ces lignes.
+- **Preuve.** `NOTIFICATION_RETENTION_APPLIED` dans `AuditLog`, une ligne par lot, avec le nombre et la durée. Jamais de titre, de texte ni de personne.
+
+### Activation en Production
+
+Le traitement répond `503` tant que `NOTIFICATION_RETENTION_CRON_ENABLED` n'est pas `true`. Les écrans disent alors « n'est plus affichée » et la Console indique que l'effacement n'est pas activé. Un effacement ne se rattrape pas : activer seulement après l'accord du propriétaire. Pour arrêter, remettre `false` et redéployer.
+
+### Recette propriétaire (#1414)
+
+- [ ] Notifications : la phrase sous la liste est claire, et la pastille correspond au nombre de non-lues affichées.
+- [ ] Console, Paramètres globaux : le nombre au-delà de la durée et le dernier effacement sont clairs.
+- [ ] Raccourcir la durée : le nombre est annoncé avant l'enregistrement. Annuler ne change rien.
+- [ ] Le lendemain de l'activation : « Dernier effacement » porte la date de la nuit.

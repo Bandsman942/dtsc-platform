@@ -60,6 +60,10 @@
     {
       "path": "/api/internal/workflows/process?aiRetention=1",
       "schedule": "23 1 * * *"
+    },
+    {
+      "path": "/api/internal/workflows/process?notificationRetention=1",
+      "schedule": "41 1 * * *"
     }
   ],
   "git": {

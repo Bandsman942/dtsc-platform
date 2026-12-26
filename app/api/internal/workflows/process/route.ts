@@ -7,6 +7,7 @@ import { reconcileMeetingMedia, meetingMediaAvailable } from "@/lib/enterprise/c
 import { announcementSchedulingAvailable, processAnnouncementSchedules } from "@/lib/announcement-scheduling";
 import { processCalendarReminders } from "@/lib/calendar-reminders";
 import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
+import { applyNotificationRetention } from "@/lib/notification-retention";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 import { isSharedCronDispatchPaused } from "@/lib/scheduled-cron-activation";
@@ -60,6 +61,15 @@ async function handle(request: NextRequest) {
     if (isSharedCronDispatchPaused(request, "ENTERPRISE_AI_RETENTION_CRON_ENABLED")) return NextResponse.json({ error: "CRON_DISPATCH_DISABLED" }, { status: 503 });
     const retention = await applyEnterpriseAiRetention();
     console.info("enterprise_ai_retention", retention);
+    return NextResponse.json({ ok: true, retention }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  // Notifications past the duration of the platform settings (#1414).
+  if (request.nextUrl.searchParams.get("notificationRetention") === "1") {
+    const auth = authorize(request);
+    if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
+    if (isSharedCronDispatchPaused(request, "NOTIFICATION_RETENTION_CRON_ENABLED")) return NextResponse.json({ error: "CRON_DISPATCH_DISABLED" }, { status: 503 });
+    const retention = await applyNotificationRetention();
+    console.info("notification_retention", retention);
     return NextResponse.json({ ok: true, retention }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // Reminder dispatch is independent of workflow and media activation.

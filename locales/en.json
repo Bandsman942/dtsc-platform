@@ -1143,6 +1143,21 @@
     "exportApprovalRequired": "Approval is required for this sensitive export."
   },
   "console": {
+    "notificationRetention": {
+      "label": "How long notifications are kept (days)",
+      "rule": "An older notification is erased the next night. A favorite stays as long as its star is kept.",
+      "off": "Erasure is not turned on yet: an older notification is only hidden. A favorite stays on screen as long as its star is kept.",
+      "expired": "Notifications past the saved duration",
+      "last": "Last erasure",
+      "never": "None yet",
+      "confirmTitle": "Keep notifications for {days} days?",
+      "confirmTonight": "Notifications erased tonight, for all accounts: {count}.",
+      "confirmLater": "Notifications past this duration, for all accounts: {count}. They will be erased once erasure is turned on.",
+      "confirmWarning": "This erasure is permanent. The related tasks, invoices and approvals stay.",
+      "confirmNoLoss": "No notification is lost today.",
+      "confirm": "Shorten the duration",
+      "countFailed": "The number of notifications concerned could not be read. Nothing was saved. Try again."
+    },
     "reliability": {
       "paymentPeriod": "Payment period",
       "auditPeriod": "Log period",
