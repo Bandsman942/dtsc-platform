@@ -1078,7 +1078,7 @@ Documenter dans le ticket ou la PR:
 
 ## #1420 · Console · Règle d’accès
 
-- [ ] `pnpm qa:console-access-model`.
+- [ ] `pnpm qa:console-access-model` et `tests/e2e/issue-1420-console-access.spec.mjs`.
 - [ ] Administrateur : créer un compte Client sans confirmation, puis un compte Administrateur avec mot de passe (et code si la double authentification est active). Un mauvais mot de passe garde la saisie et affiche l’erreur.
 - [ ] Manager avec « Administrer les utilisateurs globaux » : le rôle Administrateur n’est pas proposé ; le rôle et le statut d’un administrateur s’affichent sans sélecteur.
 - [ ] Manager : refuser une rubrique dans Permissions individuelles ; elle quitte la navigation et son adresse directe renvoie vers une rubrique autorisée. Révoquer le refus la rend.
