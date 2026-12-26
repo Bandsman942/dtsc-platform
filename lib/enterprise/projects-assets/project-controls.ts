@@ -7,6 +7,9 @@ import type {
   projectMilestoneTransitionSchema,
   projectRiskTransitionSchema,
 } from "@/lib/enterprise/projects-assets/schemas";
+import { tellDecision, tellFinanceApprover } from "@/lib/enterprise/accounting/finance-notices";
+import { cancelEnterpriseProjectMilestoneApproval } from "@/lib/enterprise/projects-assets/milestone-approval-cancel";
+import { ITEM_REMOVED, MILESTONE_EDITABLE, projectIsOpen } from "@/lib/enterprise/projects-assets/project-rules";
 import { prisma } from "@/lib/prisma";
 
 type MilestoneTransitionInput = z.infer<typeof projectMilestoneTransitionSchema>;
@@ -17,8 +20,6 @@ type MilestoneDecisionInput = {
   revision: number;
   comment?: string | null;
 };
-
-const EDITABLE_PROJECT_STATUSES = new Set(["DRAFT", "PLANNED", "ACTIVE", "IN_PROGRESS", "AT_RISK", "BLOCKED"]);
 
 function approvalError(error: unknown, fallback: string) {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : fallback;
@@ -68,7 +69,20 @@ export async function transitionEnterpriseProjectMilestone(
   milestoneId: string,
   actorUserId: string,
   input: MilestoneTransitionInput,
+  options: { canManage?: boolean } = {},
 ) {
+  if (input.action === "WITHDRAW") {
+    const pending = await prisma.enterpriseApproval.findFirst({
+      where: { organizationId, targetEntityType: "EnterpriseProjectMilestone", targetEntityId: milestoneId, status: "PENDING", archivedAt: null },
+      select: { id: true, revision: true },
+    });
+    const milestone = await prisma.enterpriseProjectMilestone.findFirst({ where: { id: milestoneId, projectId, organizationId }, select: { id: true } });
+    if (!milestone) throw new EnterpriseDomainError("PROJECT_MILESTONE_NOT_FOUND", 404);
+    if (!pending) throw new EnterpriseDomainError("APPROVAL_NOT_FOUND", 404);
+    await cancelEnterpriseProjectMilestoneApproval({ organizationId, approvalId: pending.id, actorUserId, approvalRevision: pending.revision, canManage: Boolean(options.canManage) });
+    return { milestone: await prisma.enterpriseProjectMilestone.findFirstOrThrow({ where: { id: milestoneId, projectId, organizationId } }), approval: null };
+  }
+
   if (input.action === "SUBMIT_APPROVAL") {
     if (!input.approverUserId) throw new EnterpriseDomainError("MILESTONE_APPROVER_REQUIRED", 400);
     await assertIndependentProjectApprover(organizationId, actorUserId, input.approverUserId);
@@ -80,7 +94,7 @@ export async function transitionEnterpriseProjectMilestone(
       include: { project: { select: { status: true, reference: true } } },
     });
     if (!milestone) throw new EnterpriseDomainError("PROJECT_MILESTONE_NOT_FOUND", 404);
-    if (!EDITABLE_PROJECT_STATUSES.has(milestone.project.status)) throw new EnterpriseDomainError("PROJECT_NOT_EDITABLE", 409);
+    if (!projectIsOpen(milestone.project.status)) throw new EnterpriseDomainError("PROJECT_NOT_EDITABLE", 409);
 
     if (input.action === "COMPLETE") {
       if (milestone.approvalRequired) throw new EnterpriseDomainError("MILESTONE_APPROVAL_REQUIRED", 409);
@@ -100,6 +114,23 @@ export async function transitionEnterpriseProjectMilestone(
         fromStatus: milestone.status,
         toStatus: "COMPLETED",
         metadataJson: input.comment ? { comment: input.comment } : undefined,
+      });
+      return { milestone: await tx.enterpriseProjectMilestone.findUniqueOrThrow({ where: { id: milestone.id } }), approval: null };
+    }
+
+    if (input.action === "CANCEL" || input.action === "REOPEN") {
+      // Taken out with its reason, or brought back. What someone else approved stays approved.
+      const allowed = input.action === "CANCEL" ? MILESTONE_EDITABLE : ["COMPLETED", ITEM_REMOVED];
+      if (!allowed.includes(milestone.status)) throw new EnterpriseDomainError("MILESTONE_TRANSITION_INVALID", 409);
+      const toStatus = input.action === "CANCEL" ? ITEM_REMOVED : "PLANNED";
+      const updated = await tx.enterpriseProjectMilestone.updateMany({
+        where: { id: milestone.id, organizationId, projectId, status: milestone.status, revision: input.revision },
+        data: { status: toStatus, completedAt: null, approvedAt: null, revision: { increment: 1 } },
+      });
+      if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+      await publishOperationsEvent(tx, {
+        organizationId, entityType: "EnterpriseProjectMilestone", entityId: milestone.id, eventType: input.action === "CANCEL" ? "PROJECT_MILESTONE_CANCELLED" : "PROJECT_MILESTONE_REOPENED",
+        summary: `Jalon ${milestone.reference} ${input.action === "CANCEL" ? "retiré" : "rouvert"}`, actorUserId, fromStatus: milestone.status, toStatus, metadataJson: { comment: input.comment || null },
       });
       return { milestone: await tx.enterpriseProjectMilestone.findUniqueOrThrow({ where: { id: milestone.id } }), approval: null };
     }
@@ -162,6 +193,7 @@ export async function transitionEnterpriseProjectMilestone(
       toStatus: "PENDING",
       metadataJson: { targetEntityType: "EnterpriseProjectMilestone", targetEntityId: milestone.id },
     });
+    await tellFinanceApprover(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseProjectMilestone", targetEntityId: milestone.id, recipientUserId: input.approverUserId });
     return { milestone: await tx.enterpriseProjectMilestone.findUniqueOrThrow({ where: { id: milestone.id } }), approval };
   });
 }
@@ -219,6 +251,10 @@ export async function decideEnterpriseProjectMilestone(
       fromStatus: "SUBMITTED",
       toStatus: targetStatus,
       metadataJson: input.comment ? { comment: input.comment, approvalId: approval.id } : { approvalId: approval.id },
+    });
+    await tellDecision(tx, {
+      organizationId, approvalId: approval.id, targetEntityType: "EnterpriseProjectMilestone", targetEntityId: milestone.id, recipientUserId: approval.requestedByUserId, actorUserId,
+      kind: input.decision === "APPROVE" ? "approved" : "refused", reason: input.comment,
     });
     return tx.enterpriseProjectMilestone.findUniqueOrThrow({ where: { id: milestone.id } });
   });

@@ -9,6 +9,7 @@ import type { MonetaryTotal } from "@/lib/enterprise/common/analytics";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { createEnterpriseProject } from "@/lib/enterprise/projects-assets/projects";
+import { ITEM_REMOVED, MILESTONE_DONE, PROJECT_FINISHED_STATUSES, projectProgress } from "@/lib/enterprise/projects-assets/project-rules";
 import { enterpriseProjectCreateSchema } from "@/lib/enterprise/projects-assets/schemas";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -17,13 +18,28 @@ import { isSameOriginRequest } from "@/lib/request-security";
 type Params = { params: Promise<{ organizationId: string }> };
 const openHighRisk = { status: "OPEN", severity: { in: ["HIGH", "CRITICAL"] } };
 const activeProjects = ["ACTIVE", "IN_PROGRESS"];
-const finishedProjects = ["COMPLETED", "CLOSED", "CANCELLED"];
+
+/** The three views asked for first. A project at risk is one declared so, blocked, or with an open risk rated high. */
+function projectViews(userId: string, today: Date): Record<string, Prisma.EnterpriseProjectWhereInput> {
+  const open = { status: { notIn: PROJECT_FINISHED_STATUSES } };
+  return {
+    LATE: { ...open, targetEndDate: { lt: today } },
+    RISK: { AND: [open, { OR: [{ status: { in: ["AT_RISK", "BLOCKED"] } }, { risks: { some: openHighRisk } }] }] },
+    MINE: { ...open, ownerUserId: userId },
+  };
+}
+
+async function projectOwnerNames(tx: Prisma.TransactionClient, ids: Array<string | null>) {
+  const known = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const users = known.length ? await tx.user.findMany({ where: { id: { in: known } }, select: { id: true, name: true, email: true } }) : [];
+  return new Map(users.map((user) => [user.id, user.name || user.email]));
+}
 
 async function projectMetrics(tx: Prisma.TransactionClient, organizationId: string, where: Prisma.EnterpriseProjectWhereInput, today: Date) {
   const [active, overdue, highRisks] = await Promise.all([
     tx.enterpriseProject.count({ where: { AND: [where, { status: { in: activeProjects } }] } }),
-    tx.enterpriseProject.count({ where: { AND: [where, { targetEndDate: { lt: today }, status: { notIn: finishedProjects } }] } }),
-    tx.enterpriseProjectRisk.count({ where: { organizationId, ...openHighRisk, project: where } }),
+    tx.enterpriseProject.count({ where: { AND: [where, { targetEndDate: { lt: today }, status: { notIn: PROJECT_FINISHED_STATUSES } }] } }),
+    tx.enterpriseProjectRisk.count({ where: { organizationId, ...openHighRisk, project: { AND: [where, { status: { notIn: ["CLOSED", "CANCELLED"] } }] } } }),
   ]);
   return { active, overdue, highRisks };
 }
@@ -58,25 +74,37 @@ export async function GET(req: Request, { params }: Params) {
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
   const projectType = url.searchParams.get("projectType")?.trim() || "";
+  const scope = (url.searchParams.get("scope") || "").toUpperCase();
+  const id = url.searchParams.get("id")?.trim() || "";
   const programId = url.searchParams.get("programId")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const generalWhere = { organizationId, archivedAt: null };
-  const where: Prisma.EnterpriseProjectWhereInput = {
+  const base: Prisma.EnterpriseProjectWhereInput = {
     ...generalWhere,
+    ...(id ? { id } : {}),
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
-    ...(status ? { status } : {}),
     ...(projectType ? { projectType } : {}),
     ...(programId ? { programId } : {}),
     ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}),
   };
-  const filtered = Boolean(dates.from || dates.to || status || search || projectType || programId);
+  const filtered = Boolean(id || scope || dates.from || dates.to || status || search || projectType || programId);
   const result = await prisma.$transaction(async (tx) => {
     const today = new Date(`${await resolveEnterpriseBusinessDate(tx, organizationId)}T00:00:00.000Z`);
+    const views = projectViews(session.userId, today);
+    // An unknown view lists nothing: it must not pass for the whole portfolio.
+    const where: Prisma.EnterpriseProjectWhereInput = { AND: [base, ...(status ? [{ status }] : []), ...(scope ? [views[scope] ?? { id: { in: [] } }] : [])] };
+    // Each filter says how many projects it opens, under the same search and period.
+    const [byStatus, ...viewCounts] = await Promise.all([
+      tx.enterpriseProject.groupBy({ by: ["status"], where: base, _count: { _all: true }, orderBy: { status: "asc" } }),
+      ...Object.values(views).map((view) => tx.enterpriseProject.count({ where: { AND: [base, view] } })),
+    ]);
+    const statusTotals: Record<string, number> = { ...Object.fromEntries(byStatus.map((group) => [group.status, group._count._all])), ...Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]])) };
     const [rawItems, total, metrics, filteredTotals, generalMetrics, generalTotals] = await Promise.all([
       tx.enterpriseProject.findMany({
         where,
-        orderBy: [{ status: "asc" }, { targetEndDate: "asc" }, { updatedAt: "desc" }, { id: "asc" }],
+        // What is still going on first, the nearest end at the top; finished projects after.
+        orderBy: [{ cancelledAt: { sort: "asc", nulls: "first" } }, { closedAt: { sort: "asc", nulls: "first" } }, { completedAt: { sort: "asc", nulls: "first" } }, { targetEndDate: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" }],
         skip: (page - 1) * pageSize,
         take: pageSize,
         include: { program: { select: { id: true, reference: true, name: true } }, _count: { select: { members: true, milestones: true, deliverables: true, risks: true, issues: true } } },
@@ -89,25 +117,28 @@ export async function GET(req: Request, { params }: Params) {
     ]);
     const projectIds = rawItems.map((item) => item.id);
     const pageWhere = { ...generalWhere, id: { in: projectIds } };
-    const [acceptedByProject, pageMetrics, pageTotals] = projectIds.length ? await Promise.all([
-      tx.enterpriseProjectDeliverable.groupBy({
-        by: ["projectId"],
-        where: { organizationId, projectId: { in: projectIds }, status: "ACCEPTED" },
-        _count: { _all: true },
-      }),
+    const [deliverableGroups, milestoneGroups, highRiskGroups, pageMetrics, pageTotals] = projectIds.length ? await Promise.all([
+      tx.enterpriseProjectDeliverable.groupBy({ by: ["projectId", "status"], where: { organizationId, projectId: { in: projectIds }, status: { not: ITEM_REMOVED } }, _count: { _all: true } }),
+      tx.enterpriseProjectMilestone.groupBy({ by: ["projectId", "status"], where: { organizationId, projectId: { in: projectIds }, status: { not: ITEM_REMOVED } }, _count: { _all: true } }),
+      tx.enterpriseProjectRisk.groupBy({ by: ["projectId"], where: { organizationId, projectId: { in: projectIds }, ...openHighRisk }, _count: { _all: true } }),
       projectMetrics(tx, organizationId, pageWhere, today),
       projectBudgetTotals(tx, pageWhere),
-    ]) : [[], { active: 0, overdue: 0, highRisks: 0 }, []] as const;
-    const acceptedMap = new Map(acceptedByProject.map((item) => [item.projectId, item._count._all]));
+    ]) : [[], [], [], { active: 0, overdue: 0, highRisks: 0 }, []] as const;
+    const countOf = (groups: ReadonlyArray<{ projectId: string; status: string; _count: { _all: number } }>, projectId: string, done?: readonly string[]) =>
+      groups.reduce((sum, group) => group.projectId === projectId && (!done || done.includes(group.status)) ? sum + group._count._all : sum, 0);
+    const owners = await projectOwnerNames(tx, rawItems.map((item) => item.ownerUserId));
     const items = rawItems.map((item) => ({
       ...item,
-      progressPercent: item._count.deliverables > 0
-        ? Math.round(((acceptedMap.get(item.id) || 0) / item._count.deliverables) * 100)
-        : item.progressPercent,
+      ownerName: (item.ownerUserId && owners.get(item.ownerUserId)) || null,
+      late: Boolean(item.targetEndDate && item.targetEndDate < today && !PROJECT_FINISHED_STATUSES.includes(item.status)),
+      highRisks: highRiskGroups.find((group) => group.projectId === item.id)?._count._all ?? 0,
+      progressPercent: projectProgress(item,
+        { counted: countOf(deliverableGroups, item.id), accepted: countOf(deliverableGroups, item.id, ["ACCEPTED"]) },
+        { counted: countOf(milestoneGroups, item.id), done: countOf(milestoneGroups, item.id, MILESTONE_DONE) }),
     }));
     return {
       items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
-      metrics, generalMetrics: generalMetrics ?? metrics, pageMetrics,
+      statusTotals, metrics, generalMetrics: generalMetrics ?? metrics, pageMetrics,
       filteredTotals, generalTotals: generalTotals ?? filteredTotals, pageTotals,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });

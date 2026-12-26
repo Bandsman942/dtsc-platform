@@ -24,6 +24,11 @@ const SUBJECTS: Record<string, Subject> = {
   EnterpriseLeaveRequest: { fr: "Congé", en: "Leave", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseLeaveRequest.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseTimesheet: { fr: "Feuille de temps", en: "Timesheet", feminine: true, discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseTimesheet.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterprisePayrollRun: { fr: "Paie", en: "Payroll", feminine: true, discreet: true, number: async (tx, organizationId, id) => (await tx.enterprisePayrollRun.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProject: { fr: "Projet", en: "Project", number: async (tx, organizationId, id) => (await tx.enterpriseProject.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectMilestone: { fr: "Jalon", en: "Milestone", number: async (tx, organizationId, id) => (await tx.enterpriseProjectMilestone.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectDeliverable: { fr: "Livrable", en: "Deliverable", number: async (tx, organizationId, id) => (await tx.enterpriseProjectDeliverable.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectRisk: { fr: "Risque", en: "Risk", number: async (tx, organizationId, id) => (await tx.enterpriseProjectRisk.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectIssue: { fr: "Incident", en: "Issue", number: async (tx, organizationId, id) => (await tx.enterpriseProjectIssue.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseOpeningBalanceApproval: { fr: "Soldes d’ouverture", en: "Opening balances", number: async () => null },
   EnterpriseSalesCreditNoteApproval: { fr: "Avoir client", en: "Customer credit note", number: async (tx, organizationId, id) => (await tx.enterpriseSalesCreditNote.findFirst({ where: { id, organizationId }, select: { number: true } }))?.number },
   EnterpriseSupplierCreditNoteApproval: { fr: "Avoir fournisseur", en: "Supplier credit note", number: async (tx, organizationId, id) => (await tx.enterpriseSupplierCreditNote.findFirst({ where: { id, organizationId }, select: { number: true } }))?.number },
@@ -43,7 +48,7 @@ const OWN_SCREENS: Record<string, (id: string) => string> = {
 };
 
 /** These tell an approval too, to the person who waits for it: Validations does not repeat it. */
-const APPROVAL_TOLD = new Set(["EnterpriseLeaveRequest", "EnterpriseTimesheet", "EnterprisePayrollRun"]);
+const APPROVAL_TOLD = new Set(["EnterpriseLeaveRequest", "EnterpriseTimesheet", "EnterprisePayrollRun", "EnterpriseProjectMilestone"]);
 export const financeDecisionIsTold = (targetEntityType: string, action: string) => (action === "REJECT" && financeRefusalIsTold(targetEntityType)) || (action === "APPROVE" && APPROVAL_TOLD.has(targetEntityType));
 
 /**
@@ -51,7 +56,7 @@ export const financeDecisionIsTold = (targetEntityType: string, action: string) 
  * `targetUrl`: where this person reads it, when it is not the screen of the module. `personal`: told to the person concerned as well as to the author.
  */
 type Notice = { organizationId: string; approvalId: string; targetEntityType: string; targetEntityId: string; recipientUserId: string; targetUrl?: string; personal?: boolean };
-type Kind = "decide" | "refused" | "approved" | "cancelled";
+type Kind = "decide" | "refused" | "approved" | "cancelled" | "changes" | "assigned";
 
 async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, reason?: string | null) {
   const subject = SUBJECTS[notice.targetEntityType];
@@ -64,8 +69,8 @@ async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, re
   const name = [en ? subject.en : subject.fr, number].filter(Boolean).join(" ");
   const ending = subject.feminine ? "e" : "";
   const titles: Record<Kind, string> = en
-    ? { decide: `${name} to approve`, refused: `${name} rejected`, approved: `${name} approved`, cancelled: `${name} cancelled` }
-    : { decide: `${name} à valider`, refused: `${name} : refusé${ending}`, approved: `${name} : approuvé${ending}`, cancelled: `${name} : annulé${ending}` };
+    ? { decide: `${name} to approve`, refused: `${name} rejected`, approved: `${name} approved`, cancelled: `${name} cancelled`, changes: `${name}: changes requested`, assigned: `${name} is yours to lead` }
+    : { decide: `${name} à valider`, refused: `${name} : refusé${ending}`, approved: `${name} : approuvé${ending}`, cancelled: `${name} : annulé${ending}`, changes: `${name} : corrections demandées`, assigned: `${name} vous est confié${ending}` };
   const id = deterministicNotificationId(`finance-${kind}:${notice.approvalId}${notice.personal ? ":personal" : ""}`);
   const notification = await tx.notification.create({
     data: {
@@ -88,6 +93,9 @@ async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, re
 /** The person a decision was given to, told in the transaction that gives it. */
 export const tellFinanceApprover = (tx: Prisma.TransactionClient, notice: Notice) => send(tx, notice, "decide");
 
+/** Someone is put in charge of a record: its name says of what. */
+export const tellAssignment = (tx: Prisma.TransactionClient, notice: Notice & { name: string }) => send(tx, notice, "assigned", notice.name);
+
 /** The author of a refused record, with the reason, wherever the decision was taken from. */
 export async function tellFinanceAuthor(tx: Prisma.TransactionClient, notice: Notice & { actorUserId: string; reason?: string | null }) {
   if (notice.recipientUserId === notice.actorUserId) return null;
@@ -95,7 +103,7 @@ export async function tellFinanceAuthor(tx: Prisma.TransactionClient, notice: No
 }
 
 /** A decision told to someone who waits for it and did not take it. */
-export async function tellDecision(tx: Prisma.TransactionClient, notice: Notice & { actorUserId: string; kind: Exclude<Kind, "decide">; reason?: string | null }) {
+export async function tellDecision(tx: Prisma.TransactionClient, notice: Notice & { actorUserId: string; kind: Exclude<Kind, "decide" | "assigned">; reason?: string | null }) {
   if (notice.recipientUserId === notice.actorUserId) return null;
   return send(tx, notice, notice.kind, notice.reason);
 }

@@ -28,6 +28,6 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, riskId, domain: "project-risks", action: parsed.data.action } });
     return NextResponse.json({ ok: true, risk });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PROJECT_RISK_TRANSITION_FAILED");
+    return enterpriseDomainErrorResponse(error, "PROJECT_RISK_TRANSITION_FAILED", req);
   }
 }
