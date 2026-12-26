@@ -240,7 +240,7 @@ for (const [route, action] of [["attendance/[attendanceId]/correct", "manage"], 
   assert.ok(source.includes("hrMutationSession(req,") && source.includes(`action: "${action}"`) && source.includes("writeAuditLog"), route);
 }
 assert.match(read(`${API}work-clock-sessions/route.ts`), /action: "manage"/);
-assert.match(read(`${API}payroll-periods/[payrollPeriodId]/people/route.ts`), /action: "write"/, "a pay is read by whoever prepares it");
+assert.match(read(`${API}payroll-periods/[payrollPeriodId]/people/handler.ts`), /action: "write"/, "a pay is read by whoever prepares it");
 for (const route of ["leaves", "leaves/[requestId]/cancel", "reports/[timesheetId]/withdraw", "clock/[sessionId]/close"]) {
   const source = read(`${API}my-hr/${route}/handler.ts`);
   assert.ok(source.includes("selfTimeRequest(req,") && /employeeId: employee\.id|employee\.id\)/.test(source), `my-hr/${route}: only their own`);
