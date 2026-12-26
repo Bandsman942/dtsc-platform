@@ -1,4 +1,4 @@
-## 2026-12-26 — v1.75.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
+## 2026-12-26 — v1.76.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
 
 - Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.
 - Un congé approuvé peut être annulé, par la personne avant qu’il commence, par les RH à tout moment. Avant, il ne pouvait plus changer.
@@ -15,6 +15,15 @@
 - Notifications : le validateur, puis la personne concernée, sont prévenus. Jamais de motif de congé ni de montant dans la notification.
 - Le bulletin de paie porte le nom de l’entreprise, et le motif des primes et des retenues.
 - Aucune migration. [Congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#règles-1431), [paie](ERP_PROFESSIONAL_PAYROLL.md#règles-1431).
+
+## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+
+- Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
+- Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
+- « Relancer l’envoi » reprend seulement les e-mails non partis, pendant 7 jours. Ensuite leur contenu est effacé.
+- Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
+- Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
+- La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
 
 ## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
 

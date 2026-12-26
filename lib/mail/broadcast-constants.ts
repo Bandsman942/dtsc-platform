@@ -6,6 +6,9 @@ export const ADMIN_BROADCAST_EMAIL_DELIVERY_EVENT_TYPE = "PLATFORM_ADMIN_BROADCA
 export const ADMIN_BROADCAST_EMAIL_PAYLOAD_ENTITY_TYPE = "AdminBroadcastEmailPayload";
 export const ADMIN_BROADCAST_EMAIL_DELIVERY_ENTITY_TYPE = "AdminBroadcastEmailDelivery";
 
+/** How long a failed e-mail keeps its addresses, so that it can be sent again from the Console. */
+export const FAILED_BROADCAST_CONTENT_DAYS = 7;
+
 export const ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS = {
   workerBatchSize: 50,
   workerConcurrency: 5,

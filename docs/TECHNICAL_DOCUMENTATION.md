@@ -26,6 +26,8 @@
 
 > **Accord des comptes existants · #1411** — `components/auth/legal-update-notice.tsx`, monté par `AppShell`, interroge `/api/account/legal-consent` après l’affichage, une fois par ouverture : aucune requête de plus au rendu. `lib/account-legal-update.ts` écrit toutes les preuves, inscription comprise. `lib/legal/changes.ts` résume chaque version. [Règles](LEGAL_TEXTS.md#comptes-existants-1411).
 
+> **Diffusions par e-mail · #1428** — la file perd les adresses dès l’envoi et le message avec le dernier destinataire (`lib/mail/sent-content.ts`). `lib/mail/broadcast-summary.ts` donne le bilan et relance ce qui n’est pas parti. [Règles](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
+
 > **Conservation des notifications · #1414** — `lib/notification-retention.ts` porte la seule règle de durée : les écrans et compteurs appliquent `keptNotifications()`, le passage nocturne efface le reste. Éteint en Production tant que `NOTIFICATION_RETENTION_CRON_ENABLED` n’est pas `true`. [Règles](NOTIFICATIONS_ACTION_CENTER_2.md#conservation-et-effacement-1414).
 
 > **Conservation de l’IA d’entreprise · #1361** — `lib/enterprise-ai/retention.ts` efface chaque nuit les conversations au-delà de la durée choisie par l’entreprise, et celles supprimées par leur auteur sous 30 jours. Éteint en Production tant que `ENTERPRISE_AI_RETENTION_CRON_ENABLED` n’est pas `true`. [Règles](enterprise-ai-assistant.md#conservation-et-effacement-1361).
