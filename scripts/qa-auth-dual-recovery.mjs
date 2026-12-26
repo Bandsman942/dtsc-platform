@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { payrollScreens } from "./lib/hr-screens.mjs";
 
 const read = p => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const model = read("prisma/auth-mfa-recovery.prisma");
@@ -90,10 +91,14 @@ for (const p of [
 }
 const payrollManager = read("components/admin/payroll-workflow-panel.tsx");
 const cashPanel = read("components/enterprise/professional/enterprise-finance-cash-workspace.tsx");
-const enterprisePayrollPanel = read("components/enterprise/professional/enterprise-payroll-operations-workspace.tsx");
+const enterprisePayrollPanel = payrollScreens();
 assert.ok(payrollManager.includes('fetch("/api/auth/step-up"'), "HR CFO mark-paid UI requires proof");
 assert.ok(cashPanel.includes("performFinanceCriticalStepUp(form, \"APPROVE\")"), "Cash validator UI requires proof");
-assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(form, \"APPROVE\")"), "Payroll run UI requires proof");
+assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(data, \"APPROVE\", locale)"), "Payroll run UI requires proof");
+// #1431: the same decision keeps the same proof when it is taken from Validations.
+const approvalActions = read("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts");
+assert.match(approvalActions, /requiresApprovalStepUp\(current\.targetEntityType, data\.action\) && !\(await hasRecentStepUp\(session\)\)[\s\S]*?status: 428 \}\);\n    \}\n    await decideDomainApproval/, "Validations asks for the proof before it decides");
+assert.ok(read("components/enterprise/core-v2/approval-coordination-panel.tsx").includes("performFinanceCriticalStepUp("), "Validations UI requires proof");
 const manualPaymentRoute = read("app/api/admin/manual-subscription-payments/[id]/route.ts");
 const manualPaymentUi = read("components/admin/manual-subscription-payments-admin.tsx");
 assert.ok(manualPaymentRoute.includes("hasRecentStepUp(session)"), "Manual subscription payment must require recent strong authentication");

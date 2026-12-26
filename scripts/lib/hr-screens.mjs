@@ -10,3 +10,11 @@ export const hrScreens = () => HR_SCREENS.map((path) => readFileSync(path, "utf8
 /** The dialogs these screens open: their full-height form, their footer always in sight, their error said in place. */
 export const hrDialogs = () => readFileSync(`${PRO}finance-register.tsx`, "utf8");
 export const hrTexts = (locale) => JSON.parse(readFileSync(`locales/professional-erp-people.${locale}.json`, "utf8"));
+
+/** #1431: time, payroll and the personal space follow the same split. A rule about one of these screens bears on all its files. */
+const screens = (names) => names.map((name) => `${PRO}${name}.tsx`);
+export const TIME_SCREENS = screens(["enterprise-time-attendance-workspace", "hr-register", "time-parts", "time-views", "time-forms"]);
+export const PAYROLL_SCREENS = screens(["enterprise-payroll-operations-workspace", "hr-register", "payroll-parts", "payroll-forms", "payroll-record"]);
+const joined = (paths) => paths.map((path) => readFileSync(path, "utf8")).join("\n");
+export const timeScreens = () => joined(TIME_SCREENS);
+export const payrollScreens = () => joined(PAYROLL_SCREENS);

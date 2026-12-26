@@ -1,4 +1,5 @@
-import { HR_SCREENS, hrDialogs, hrScreens, hrTexts } from "./lib/hr-screens.mjs";
+import { readFileSync } from "node:fs";
+import { HR_SCREENS, hrDialogs, hrScreens, hrTexts, PAYROLL_SCREENS, payrollScreens, TIME_SCREENS, timeScreens } from "./lib/hr-screens.mjs";
 import { forbidTokens, requirePaths, requireTokens, success } from "./qa-enterprise-common-domain-lib.mjs";
 
 requirePaths([
@@ -159,7 +160,8 @@ requireTokens("app/api/enterprise/[organizationId]/hr-payroll-lookups/route.ts",
   "enterprisePayrollPeriod.findMany",
 ]);
 
-requireTokens("app/api/enterprise/[organizationId]/leave-requests/route.ts", ["canDecide", "canCancel", "item.approverUserId === session.userId", "item.requestedByUserId === session.userId"]);
+requireTokens("app/api/enterprise/[organizationId]/leave-requests/route.ts", ["canDecide", "canCancel", "item.approverUserId === session.userId", "leaveCanBeCancelled(item, actor, today)", "requestedByUserId: session.userId"]);
+requireTokens("lib/enterprise/hr-payroll/leave.ts", ["request.requestedByUserId !== actor.userId", "LEAVE_CANCEL_FORBIDDEN"]);
 requireTokens("app/api/enterprise/[organizationId]/timesheets/route.ts", ["canDecide", "item.approverUserId === session.userId"]);
 requireTokens("app/api/enterprise/[organizationId]/employment-contracts/route.ts", ["canDecide", "approverByContract.get(item.id) === session.userId"]);
 requireTokens("app/api/enterprise/[organizationId]/payroll-runs/route.ts", ["canDecide"]);
@@ -206,13 +208,8 @@ requireTokens("lib/forms/reference-catalog.ts", [
 ]);
 requireTokens("components/ui/toast-provider.tsx", ["z-[1200]", "env(safe-area-inset-top)"]);
 
-for (const path of [
-  "components/enterprise/professional/enterprise-time-attendance-workspace.tsx",
-  "components/enterprise/professional/enterprise-payroll-operations-workspace.tsx",
-]) {
-  requireTokens(path, ['presentation="editor"', "useToastMessage", "ProfessionalError"]);
-  forbidTokens(path, ["window.prompt"]);
-}
+// #1431: their views, forms and records have their own files, and their dialogs are those of the HR module.
+for (const path of [...TIME_SCREENS, ...PAYROLL_SCREENS]) forbidTokens(path, ["window.prompt"]);
 
 // #1416: the HR module is one workspace whose views, forms and records have their own files; its words are in the catalogue.
 function need(content, tokens, where) { for (const token of tokens) if (!content.includes(token)) throw new Error(`${where} is missing required token: ${token}`); }
@@ -247,46 +244,52 @@ for (const path of HR_SCREENS) forbidTokens(path, [
   "Aucun dossier collaborateur RH actif n’est disponible",
 ]);
 
-requireTokens("components/enterprise/professional/enterprise-time-attendance-workspace.tsx", [
-  "disabled={Boolean(busyAction)}",
+need(timeScreens(), [
+  "FinanceFormDialog",
+  "useToastMessage",
+  "ProfessionalError",
+  "busy={saving}",
   '"SCHEDULES"',
   '"ATTENDANCE"',
   "/work-schedules",
-  "/work-schedules/${scheduleEndTarget.id}/end",
+  "${base.schedules}/${act.schedule.id}/end",
   "/attendance",
   "observedStartMinute",
   "observedEndMinute",
-  "formatObservedTime",
-  "site?.timezone",
-  "item.canDecide",
-  "item.canCancel",
-  "/leave-requests/${cancelTarget.id}/cancel",
-  "DEFAULT_REJECTION_AUDIT_COMMENT",
-  "selectScheduleEmployee",
-  "scheduleTimezone",
-  "selectAttendanceEmployee",
-  "attendanceSiteId",
-  'useToastMessage(notice, "success")',
-  "Aucun dossier collaborateur RH actif",
-  "Aucun validateur indépendant",
-]);
-forbidTokens("components/enterprise/professional/enterprise-time-attendance-workspace.tsx", ["useToastMessage(message)"]);
-
-requireTokens("components/enterprise/professional/enterprise-payroll-operations-workspace.tsx", [
-  "disabled={Boolean(busyAction)}",
+  "hourAt(presence.observedStartAt, zone)",
+  "leave.canDecide",
+  "leave.canCancel",
+  "${base.leaves}/${act.leave.id}/cancel",
+  // A refusal cannot be sent without its reason, so no default one is written in its place.
+  'const needsReason = kind !== "APPROVE";',
+  "required={needsReason}",
+  // The site of the person gives the time zone, for a schedule as for a presence.
+  "lookups.employees.find((entry) => entry.id === person)?.siteId)?.timezone",
+  "setSiteId(lookups.employees.find((entry) => entry.id === id)?.siteId",
+  't("tm.noEmployee")',
+  't("tm.noApprover")',
+], "Time screens");
+need(payrollScreens(), [
+  "FinanceFormDialog",
+  "ProfessionalError",
+  "busy={saving}",
   "bonusReason_",
   "deductionReason_",
+  "required={Number(line.bonus) > 0}",
+  "required={Number(line.deduction) > 0}",
   "run.canDecide",
-  "DEFAULT_PAYROLL_REJECTION_AUDIT_COMMENT",
-  "DEFAULT_PAYROLL_APPROVAL_AUDIT_COMMENT",
+  'const needsReason = kind === "REJECT" || kind === "CANCEL";',
+  '"Paie contrôlée"',
   "FINANCE_PAYMENTS?payrollRunId=",
-  'useToastMessage(notice, "success")',
-  "Aucun dossier collaborateur RH actif",
-  "Aucun validateur indépendant",
-  "Aucune période de paie ouverte",
-  "Chaque variable de paie non nulle exige un motif précis.",
-]);
-forbidTokens("components/enterprise/professional/enterprise-payroll-operations-workspace.tsx", ["useToastMessage(message)", 'value="Variable de paie"']);
+  't("pr.noApprover")',
+  't("pr.noOpenPeriod")',
+  "pr.withoutContract",
+], "Payroll screens");
+need(readFileSync("components/enterprise/professional/hr-contracts-view.tsx", "utf8"), ['useToastMessage(notice, "success")', 'useToastMessage(error, "error")', "if (saving) return false;"], "HR saver");
+need(hrTexts("fr")["tm.noEmployee"], ["Ressources humaines"], "tm.noEmployee");
+need(hrTexts("fr")["tm.noApprover"], ["Administration entreprise"], "tm.noApprover");
+need(hrTexts("fr")["pr.noApprover"], ["Administration entreprise"], "pr.noApprover");
+for (const path of [...TIME_SCREENS, ...PAYROLL_SCREENS]) forbidTokens(path, ["useToastMessage(message)", 'value="Variable de paie"']);
 
 requireTokens("app/api/enterprise/[organizationId]/employment-contracts/[contractId]/route.ts", [
   "employmentContractUpdateSchema",

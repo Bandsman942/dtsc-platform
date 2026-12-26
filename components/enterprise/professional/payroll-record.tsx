@@ -20,7 +20,7 @@ export function PayrollRecord({ organizationId, organizationName, organizationLo
 }) {
   const locale = useProfessionalErpLocale();
   const t = hrText(locale);
-  const money = (amount: string | number) => professionalErpMoney(amount, run?.currency || "USD", locale);
+  const money = (amount: string | number) => run ? professionalErpMoney(amount, run.currency, locale) : "";
   return <FinanceRecordDialog open={Boolean(run)} locale={locale} title={run?.payrollPeriod.name || ""} description={run?.reference} actions={actions} next={next} busy={false} error="" onClose={onClose} wide>
     {run ? <>
       <RunStanding run={run} locale={locale} inRecord />

@@ -133,7 +133,7 @@ assert.match(invoices, /const linkedPurchaseId = !isReceivables && canCreate \? 
 assert.match(invoices, /name="supplierId" initialId=\{(?:editing \? undefined : )?linkedSupplierId\}/);
 assert.match(invoices, /name="purchaseId" initialId=\{(?:editing \? undefined : )?linkedPurchaseId\}/);
 const options = read(`${API}finance/reference-options/route.ts`);
-assert.equal(options.match(/where: \{ organizationId, [^\n]*\.\.\.\(id \? \{ id \} : \{\}\)/g).length, 2, "one supplier or one purchase, of this company only");
+assert.equal(options.match(/where: \{ organizationId, [^\n]*\.\.\.\(id \? \{ id \} : \{\}\)/g).length, 3, "one supplier, one purchase or one payroll, of this company only");
 
 // 10. The record says why, in the words of the business: each event the server writes has its own.
 const service = read("lib/enterprise/procurement/purchase-service.ts");

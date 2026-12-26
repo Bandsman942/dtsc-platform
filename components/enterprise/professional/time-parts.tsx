@@ -96,5 +96,5 @@ export function DecisionNote({ status, reason, locale }: { status: string; reaso
 export const approverName = (approvers: HrApprover[], userId: string | null | undefined) => { const found = approvers.find((entry) => entry.userId === userId); return found ? found.name || found.email : ""; };
 export const approverChoices = (approvers: HrApprover[], locale: ProfessionalErpLocale) => [
   { id: "", label: professionalErpT(locale, approvers.length ? "tm.chooseApprover" : "tm.noApproverShort") },
-  ...approvers.map((entry) => ({ id: entry.userId, label: [entry.name || entry.email, entry.positionTitle].filter(Boolean).join(" · ") })),
+  ...approvers.map((entry) => ({ id: entry.userId, label: [entry.name || entry.email, entry.positionTitle || (entry.role ? professionalErpEnumLabel(locale, "role", entry.role) : "")].filter(Boolean).join(" · ") })),
 ];
