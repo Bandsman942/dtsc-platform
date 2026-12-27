@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.2
+## Version du dépôt · v1.78.3
 
-Chaque livraison exige désormais une mise à jour du README. La CI refuse une note absente ou simplement renumérotée. Après le déploiement, la Release renvoie au README du commit déployé. Ce changement concerne les contributeurs et ne modifie aucun parcours client.
+Avant chaque migration de production, le déploiement prend un instantané Neon de la base, gardé 14 jours, et refuse une migration qui supprime une table, une colonne ou des lignes sans autorisation nommée. Une tâche de nuit, éteinte par défaut, masque les adresses IP des journaux d’API après 30 jours et les supprime après 90 jours. L’exploitation gagne un point de retour avant chaque migration ; aucun parcours client ne change.
 
 ### Vérifier la version en service
 
@@ -189,7 +189,7 @@ Avant de modifier le dépôt, lire [AGENTS.md](AGENTS.md), le [guide de contribu
 1. Partir du dernier `main`, ouvrir une issue avec ses labels et créer une branche numérotée. Utiliser Conventional Commits.
 2. Dans la même PR, incrémenter la [version SemVer](docs/RELEASE_VERSIONING.md), **adapter le README** et mettre à jour le changelog, les documents concernés et la recette. Remplacer le premier paragraphe sous « Version du dépôt » par l’évolution et son impact concret. Corriger aussi les rubriques que la modification rend obsolètes.
 3. Exécuter les contrôles locaux et les tests du domaine. Attendre les contrôles GitHub *Delivery governance*, *Quality*, *Migration* et les vérifications spécialisées applicables. Résoudre les remarques de revue et obtenir la validation du propriétaire avant fusion.
-4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
+4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, prend un instantané Neon et refuse les migrations destructives non autorisées s’il y a des migrations en attente, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
 5. **Après chaque déploiement réussi**, vérifier la version et le contenu du README au SHA exact déclaré `READY`. Le [workflow de publication](.github/workflows/production-release.yml) contrôle la note et lie le README à la Release. Comparer la description au résultat livré. Tout écart exige une PR corrective avant de considérer la documentation à jour.
 
 ### Contrôles locaux

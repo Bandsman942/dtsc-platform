@@ -5692,6 +5692,7 @@ model ApiLog {
   @@index([path, createdAt])
   @@index([statusCode, createdAt])
   @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 
