@@ -115,7 +115,10 @@ Utiliser uniquement : `LOCAL_EXECUTED`, `CI_PROVEN`, `OWNER_E2E`, `NOT_EXECUTED`
 
 ## Documentation
 
-...
+- [ ] J’ai adapté `README.md` à cette version, décrit son impact et revu les rubriques concernées.
+- [ ] J’ai actualisé le changelog, la recette et les documents concernés.
+
+Après Production READY, consigner ici la vérification du README au SHA déployé et le lien vers la Release.
 
 ## Release note
 

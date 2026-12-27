@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { validateReleaseReadme } from './github/release-readme.mjs';
 import {
   buildSemanticTag, classifyVersionBump, compareProductionVersions,
   findSemanticTagForSha, parseProductionVersion,
@@ -24,6 +25,22 @@ const sha = '1234567890abcdef1234567890abcdef12345678';
 assert.equal(findSemanticTagForSha([{ ref: 'refs/tags/v1.1.0', object: { sha } }], sha), 'v1.1.0');
 assert.equal(findSemanticTagForSha([{ ref: 'refs/tags/prod-20261105-2216-1234567', object: { sha } }], sha), null);
 assert.equal(findSemanticTagForSha([{ ref: 'refs/tags/v1.1.0', object: { sha: 'different' } }], sha), null);
+
+const readme = fs.readFileSync('README.md', 'utf8');
+validateReleaseReadme(readme, version);
+assert.match(readme, /https:\/\/github\.com\/Bandsman942\/dtsc-platform\/releases\/latest/);
+const heading = '## Version du dépôt · v1.1.1';
+const previous = '## Version du dépôt · v1.1.0\n\nLe [guide](docs/a.md) évolue pour #123.';
+const check = (text) => validateReleaseReadme(text, '1.1.1', previous);
+check(heading + '\r\n\r\nLe guide précise comment migrer en local.');
+for (const invalid of [
+  '', previous, heading, heading + '\n\n## Parcours\n\nUne autre rubrique.',
+  heading + '\n\n<!-- texte caché -->', heading + '\n\n#123 · 2026-12-27',
+  heading + '\n\nLa note.\n\n' + heading,
+  previous.replace('1.1.0', '1.1.1'),
+  heading + '\n\n Le **guide**   évolue pour #456.\n\nUne autre rubrique.',
+  heading + '\n\nLe [guide](docs/b.md) évolue pour #123. <!-- modification -->',
+]) assert.throws(() => check(invalid), /README\.md/);
 
 const release = fs.readFileSync('scripts/github/release-production.mjs', 'utf8');
 assert.match(release, /isProductionDeployment\(event\)/);

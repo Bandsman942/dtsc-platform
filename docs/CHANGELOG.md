@@ -1,3 +1,9 @@
+## 2026-12-27 — v1.78.2 candidate — README et suivi des livraisons (#1442)
+
+- Le [README](../README.md) décrit les parcours actuels, les limites des intégrations et la configuration locale de Prisma.
+- Chaque PR adapte la note à la version du dépôt. Après chaque succès Vercel Production, le workflow contrôle le document au SHA déployé et le lie à la Release. La [revue après livraison](RELEASE_VERSIONING.md#readme-et-production) complète le contrôle automatique.
+- Aucun changement métier, de données ou de configuration de production.
+
 ## 2026-12-26 — v1.78.1 candidate — Sélection de deux notifications (#1372)
 
 - Le test attend les 30 lignes de la page avant de sélectionner deux notifications distinctes. Il vérifie chaque case cochée, le compteur et les deux changements en base.

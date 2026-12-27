@@ -452,6 +452,8 @@ Les listes et agrégats restent paginés/bornés. Ne pas charger plus de donnée
 
 La documentation est modifiée dans la même contribution que le contrat qu'elle décrit.
 
+**Chaque PR vers `main` actualise [le README](../README.md)**, même pour une maintenance. Décrire le changement et son effet dans le premier paragraphe de la version du dépôt. Revoir les rubriques affectées et leurs liens. Suivre le [contrat de versionnement](RELEASE_VERSIONING.md#readme-et-production) et joindre la preuve après Production.
+
 Mettre à jour selon le scope :
 
 - documentation technique ;
@@ -558,6 +560,7 @@ Une limitation d'outil ou de réseau n'autorise pas à déclarer une étape réu
 
 ### Avant merge
 
+- [ ] Le README explique la version de cette PR et reste cohérent avec le code et le changelog.
 - [ ] Delivery governance est verte.
 - [ ] Migration est verte lorsqu'elle est requise.
 - [ ] Type-check est vert.
@@ -573,6 +576,7 @@ Une limitation d'outil ou de réseau n'autorise pas à déclarer une étape réu
 
 - [ ] Le SHA de `main` est le SHA attendu.
 - [ ] Le déploiement Vercel Production du SHA attendu est READY lorsque requis.
+- [ ] J’ai relu le README du SHA déployé, vérifié son lien dans la Release et consigné le résultat dans la PR. Tout écart est suivi par une correction.
 - [ ] Les preuves sont attachées à l'Issue/PR.
 - [ ] La Release est créée lorsque le workflow de livraison l'exige.
 - [ ] L'Issue n'est fermée qu'après satisfaction de ses critères d'acceptation.

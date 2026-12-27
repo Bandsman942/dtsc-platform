@@ -1,20 +1,20 @@
 # DTSC Platform
 
-**Plateforme SaaS multi-entreprises de Data and Tech Solutions Consulting (DTSC)**
+**Data and Tech Solutions Consulting** · [Site public](https://dtsc-platform.com) · [Documentation](https://docs.dtsc-platform.com) · [Dernière Release de production](https://github.com/Bandsman942/dtsc-platform/releases/latest) · [Changelog](docs/CHANGELOG.md)
 
-*Le numérique au service de votre performance.*
+DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y organise le travail de ses équipes, ses ventes, ses achats, ses stocks, ses ressources humaines et ses finances. Les extensions sectorielles utilisent le même ERP. L’équipe de DTSC gère les comptes clients, les abonnements et le support depuis une console distincte.
 
-DTSC Platform réunit, dans une application web Next.js, le site public de DTSC, les comptes utilisateurs, les abonnements, les espaces de travail des entreprises clientes, les modules ERP, les assistants IA, la collaboration et la Console interne DTSC.
+[Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-Ce README est le **point d'entrée du dépôt**, pas le journal chronologique des hotfixes. Il décrit les capacités représentées dans le code de `main` après la PR [#1020](https://github.com/Bandsman942/dtsc-platform/pull/1020), le 3 novembre 2026. Pour le détail métier, les règles opérationnelles et les preuves de recette, consulter les documents spécialisés dans [`docs/`](docs/TECHNICAL_DOCUMENTATION.md).
+## Version du dépôt · v1.78.2
 
-> **Périmètre de la documentation :** un module présent dans le code ou déclaré `ACTIVE` dans un registre n'est pas automatiquement disponible pour toute entreprise, inclus dans tout abonnement, configuré en production ou certifié commercialement. Son accès dépend du contexte, du secteur, du plan, des dépendances, des permissions et de sa maturité réelle.
+Chaque livraison exige désormais une mise à jour du README. La CI refuse une note absente ou simplement renumérotée. Après le déploiement, la Release renvoie au README du commit déployé. Ce changement concerne les contributeurs et ne modifie aucun parcours client.
 
-## Version applicative et release
+### Vérifier la version en service
 
-La version de DTSC Platform est désormais au format [Semantic Versioning (SemVer)](docs/RELEASE_VERSIONING.md) : `MAJOR.MINOR.PATCH` dans `package.json`. Elle s'applique aux six surfaces. Chaque PR incrémente la version selon les changements ; la GitHub Release `vX.Y.Z` est produite seulement après réussite du déploiement Vercel Production depuis `main`. La version sur une branche/PR ne constitue pas une livraison. Les historiques `prod-*` restent conservés.
+La version ci-dessus suit [package.json](package.json). Pour identifier une livraison, ouvrir la [Release publiée](https://github.com/Bandsman942/dtsc-platform/releases/latest) et comparer son SHA au déploiement Vercel Production. En cas de retour arrière, consulter la [Release du SHA restauré](https://github.com/Bandsman942/dtsc-platform/releases). Le dernier numéro publié peut alors différer du code en service.
 
-## 1. Produits et parcours
+## Parcours
 
 Les six surfaces sont hébergées par **un seul projet Next.js/Vercel**, avec routage selon le nom de domaine et session partagée lorsque la configuration l'autorise.
 
@@ -27,24 +27,26 @@ Les six surfaces sont hébergées par **un seul projet Next.js/Vercel**, avec ro
 | Support | [support.dtsc-platform.com](https://support.dtsc-platform.com) | Tickets, échanges et suivi des demandes dans le périmètre autorisé |
 | Documentation | [docs.dtsc-platform.com](https://docs.dtsc-platform.com) | Guides publics vérifiés, parcours développeurs et statut explicite de la future API externe |
 
-Le portail documentaire est aussi accessible **directement depuis le site public via `/documentation`**, sans authentification et depuis sa navigation principale/mobile. Il dispose d'un [programme de publication contrôlée](docs/PUBLIC_DOCUMENTATION_PROGRAM.md) : les documents techniques internes ne sont pas répliqués automatiquement ; les routes API utilisées par l'application ne sont pas des API partenaires publiques.
+Le site public donne aussi accès à [/documentation](https://dtsc-platform.com/documentation) sans connexion. Seuls les [guides validés](docs/PUBLIC_DOCUMENTATION_PROGRAM.md) y sont publiés. Les routes internes de l’application ne sont pas une API partenaire.
 
-Les routes réelles restent dans `app/` et `app/api/`. Le routage et les URL sont centralisés dans `lib/domains.ts` et `middleware.ts` ; voir [Routage et sous-domaines](docs/ROUTING_AND_SUBDOMAINS.md).
+Le routage s’appuie sur [lib/domains.ts](lib/domains.ts) et [middleware.ts](middleware.ts). Voir [Routage et sous-domaines](docs/ROUTING_AND_SUBDOMAINS.md).
 
-## 2. Capacités effectivement codées
+### Espace personnel et travail en équipe
 
-### Compte, SaaS et collaboration
+- **Mon compte** regroupe le profil, les préférences, la sécurité et les invitations. L’utilisateur peut changer d’entreprise. Le tableau de bord et les actions s’adaptent au contexte actif.
+- **Notifications** permet de rechercher, filtrer et traiter plusieurs éléments. Les règles de conservation encadrent leur suppression. Les notifications navigateur dépendent de l’autorisation de l’appareil.
+- **[Activités DTSC](docs/DTSC_ACTIVITIES_2.md)** propose aux équipes internes une vue de la journée et un tableau Kanban. Les tâches, demandes et validations s’articulent avec les workflows de l’entreprise.
+- **Collaboration** réunit annonces, conversations, groupes, agenda, [réunions et comptes rendus](docs/MEETINGS_COLLABORATION_1270.md). L’audio et la vidéo dépendent des droits de participation et de la configuration LiveKit.
 
-- Gestion des comptes, profils, préférences, notifications, invitations, organisations et contexte actif (`GLOBAL_CLIENT`, `ORGANIZATION`, `DTSC_INTERNAL`).
-- Abonnements personnels et organisationnels, catalogue commercial, limites de consommation, facturation SaaS, demande de renouvellement manuel et traitements internes des demandes de paiement.
-- Chatbot général, IA Assistant Entreprise, bases de connaissance et conversations persistées, avec outils conditionnés par les autorisations.
-- Messagerie et groupes de collaborateurs, annonces, commentaires, calendriers, réunions, appels audio/vidéo et partage de contenu selon les fonctionnalités et intégrations configurées.
-- Coordination : tâches, demandes, validations, réunions, workflows, documents et activités des collaborateurs.
-- PWA installable, notifications navigateur et interface responsive avec garde-fous de cache pour les données privées.
+### Console interne DTSC
 
-### ERP commun des entreprises clientes
+La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support**, **Site public**, **Équipe DTSC** et **Plateforme** regroupent les autres opérations.
 
-Le registre ERP déclare notamment les domaines suivants. Les services métier possèdent leurs propres modèles, routes, contrôles d'accès et tests ; les anciens objets génériques ne doivent pas redevenir une seconde source d'écriture.
+Chaque rubrique de la fiche vérifie les droits de lecture ou de gestion. L’historique y retrace les interventions de DTSC. Certaines décisions sensibles peuvent exiger un [second accord](docs/STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md) indépendant lorsque cette option est activée. Les [directions internes](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) sont accessibles selon le rattachement et les permissions internes.
+
+## ERP commun
+
+Une vente peut passer du devis à la facture puis au règlement. La créance, la caisse, la trésorerie et la comptabilité utilisent les documents de l’entreprise. Une extension sectorielle doit réutiliser ces mêmes opérations.
 
 | Domaine | Modules et opérations présents dans le code |
 | --- | --- |
@@ -58,39 +60,37 @@ Le registre ERP déclare notamment les domaines suivants. Les services métier p
 
 La comptabilité ERP s'appuie sur des écritures en partie double, des opérations idempotentes et une correction des écritures comptabilisées par contrepassation. Les factures et paiements sectoriels convergent vers les objets financiers communs, sans dupliquer le grand livre.
 
-### Extensions sectorielles
+### Deux parcours à connaître
 
-| Secteur / profil | Composants codés |
+- **[Temps et congés](docs/ERP_PROFESSIONAL_TIME_AND_LEAVE.md)**. Depuis *Mon espace RH*, une personne pointe, demande un congé et suit la décision. Elle peut corriger une feuille refusée et la renvoyer. Les RH disposent d’un historique des corrections.
+- **[Paie](docs/ERP_PROFESSIONAL_PAYROLL.md)**. Une même période peut comporter plusieurs devises. La fiche suit la préparation, l’approbation, la comptabilisation et le paiement du solde. L’approbation exige une confirmation d’identité.
+
+## Secteurs
+
+| Secteur | Parcours et limites |
 | --- | --- |
-| Santé (`HEALTH_CARE`) | Patients, rendez-vous, consultations, dossiers médicaux, équipe soignante, laboratoire, prescriptions, facturation et documents médicaux |
-| Pharmacie (`PHARMACY`) | Médicaments et produits, lots/péremptions, stock, ordonnances, dispensation, achats, caisse, qualité, pharmacovigilance et rapports |
-| Commerce / Shop | Point de vente `RETAIL_POS`, agence Mobile Money, recharges télécoms, clôture journalière, tarifs, avantages et parcours de vente |
+| Commerce de détail et Shop | [Configuration par boutique](docs/HOTFIX_RETAIL_MULTISTORE_ONBOARDING.md), affectations, point de vente, validation et émission de factures, encaissements, retours, lots et péremptions, clôture journalière. Mobile Money et recharges dépendent du profil. |
+| ONG et ASBL | Suivi des projets et financements, pièces et rapports. L’assistant comptable propose le SYCEBNL. La [qualification du plan RDC](docs/SYCEBNL_CERTIFICATION_DOSSIER.md) précise les six cas testés et les limites restantes. |
+| Santé | Patients, rendez-vous, consultations, dossier médical, laboratoire, prescriptions et facturation avec accès limité à l’équipe autorisée. |
+| Pharmacie | Produits, lots, péremptions, ordonnances, dispensation, achats, caisse et pharmacovigilance. |
 | Gaming | Postes, sessions, réservations, tarification, encaissement, clôture, tournois et rapports |
-| Production et couture | Nomenclatures, ordres de production, exécution, qualité, rebuts ; mensurations, patrons, coupe, essayages, retouches et suivi des vêtements |
+| Production et couture | Nomenclatures, ordres de production, exécution, qualité, rebuts, mensurations, patrons, coupe, essayages, retouches et suivi des vêtements |
 | Éducation | Paramètres, structure et calendrier académiques, admissions, étudiants, parents et tuteurs |
 
-Les capacités sectorielles ne sont ni universelles ni activées par défaut. Par exemple, les modules génériques historiques d'assurance, de missions ou de classes peuvent être `PLANNED` ; plusieurs écrans administratifs historiques Santé sont `HIDDEN` dans le registre effectif.
+### Pourquoi un module peut être absent
 
-### Directions internes DTSC
+Vérifier d’abord le contexte et l’entreprise sélectionnée, puis l’appartenance active, le secteur, le profil de la boutique, les droits de l’abonnement, les dépendances et les permissions sur l’objet concerné. Les autorisations sont contrôlées côté serveur.
 
-La Console et les activités internes couvrent des espaces autorisés pour **CEO, COO, CTO, HR & CFO, MPO, SCO et LA** : supervision, opérations, projets techniques, ressources humaines, finance interne, approvisionnements, coordination et dossiers métier. Ces accès dépendent d'un **membership DTSC actif et des postes/permissions officiels**, pas d'un simple rôle global.
-
-Voir [Tableaux de bord des directions](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) et [Architecture des modules standards](docs/STANDARD_MODULE_DOMAIN_ARCHITECTURE.md).
-
-## 3. Statut des modules : ce que signifie « disponible »
-
-Deux registres servent de sources de vérité :
+Deux registres décrivent le périmètre technique.
 
 - **Modules standards** : [`lib/modules/standard-module-registry.ts`](lib/modules/standard-module-registry.ts) et [`standard-module-registry-data.json`](lib/modules/standard-module-registry-data.json) pour les surfaces personnelles, publiques, Console, Support et collaboratives.
 - **Modules ERP** : [`lib/enterprise/module-registry.ts`](lib/enterprise/module-registry.ts) et les fichiers `module-registry-*.json` pour les domaines communs et sectoriels.
 
 Les statuts d'implémentation distinguent `ACTIVE`, `BETA`, `PLANNED`, `HIDDEN`, `DEPRECATED` et `RETIRED`. Les modules `PLANNED` et `HIDDEN` ne constituent pas des fonctionnalités ouvrables. Le registre standard distingue en plus la **maturité commerciale** (`BACKEND_READY`, `READ_ONLY_UI`, `OPERATIONAL_UI`, `PROFESSIONAL_READY`, `COMMERCIAL_READY`).
 
-En pratique, l'ouverture d'un module exige aussi : organisation et membership actifs, secteur ou sous-profil compatible, abonnement/entitlement, dépendances, permissions serveur et configuration métier. **`ACTIVE` est un statut technique, pas une preuve de validation E2E ou de disponibilité commerciale.**
+Le statut `ACTIVE` seul ne garantit ni l’ouverture du module à un client ni sa validation commerciale. Voir [navigation et accès](docs/ERP_NAVIGATION_AND_ACCESS_CONTRACT.md), [maturité commerciale](docs/STANDARD_MODULE_COMMERCIAL_READINESS.md) et [offres SaaS](docs/SAAS_PLANS_AND_ENTITLEMENTS.md).
 
-Références : [Architecture ERP](docs/ERP_FINAL_ARCHITECTURE.md), [navigation et accès](docs/ERP_NAVIGATION_AND_ACCESS_CONTRACT.md), [maturité commerciale](docs/STANDARD_MODULE_COMMERCIAL_READINESS.md) et [offres SaaS](docs/SAAS_PLANS_AND_ENTITLEMENTS.md).
-
-## 4. Identité, sécurité et isolation
+## Identité, sécurité et isolation
 
 - Authentification côté serveur avec session révocable et cookie signé `HTTP-only`, adaptée aux sous-domaines officiels.
 - MFA par application TOTP : enrôlement local par QR code, validation au login, codes de récupération à usage unique, politiques globales et par entreprise, appareils/sessions révocables et navigateurs reconnus.
@@ -103,15 +103,15 @@ Le chiffrement des secrets TOTP requiert une configuration serveur dédiée. **N
 
 Voir [TOTP](docs/AUTH_TOTP_SECURITY_RUNBOOK.md), [parcours MFA](docs/AUTH_MFA_LOGIN_RUNBOOK.md), [sessions](docs/AUTH_SESSION_REGISTRY_RUNBOOK.md), [politiques MFA](docs/AUTH_MFA_POLICY_RUNBOOK.md) et [sécurité avancée](docs/AUTH_ADVANCED_SECURITY_RUNBOOK.md).
 
-## 5. IA et connaissance
+## IA et connaissance
 
-L'IA est orchestrée côté serveur entre le chatbot général, l'assistant d'entreprise et les surfaces autorisées. Le code comprend un catalogue de fournisseurs/modèles (dont les intégrations compatibles OpenAI et OpenRouter), le routage de requêtes, des limites de plan, la journalisation des coûts et des outils métier gouvernés.
+Le chatbot général et l’assistant d’entreprise conservent des conversations dans leur contexte. L’entreprise peut fixer une durée de conservation pour son assistant. Le serveur sélectionne les modèles autorisés, applique les limites du plan et suit les coûts. Les intégrations OpenAI, OpenRouter et les outils MCP nécessitent une configuration explicite.
 
 Le RAG documentaire filtre les sources et fragments selon l'organisation, la confidentialité et les permissions. Les opérations de l'IA sur l'ERP réutilisent les services canoniques, avec confirmation et audit lorsqu'une action sensible est autorisée. Un modèle présent au catalogue ne garantit ni son activation dans les variables Production, ni la disponibilité de son fournisseur.
 
 Références : [Orchestration IA](docs/STANDARD_AI_ORCHESTRATION_ARCHITECTURE.md), [runtime Agent](docs/STANDARD_AI_AGENT_RUNTIME.md) et [gouvernance MCP](docs/STANDARD_DTSC_AI_MCP_GOVERNANCE.md).
 
-## 6. Abonnements et paiements DTSC
+## Abonnements et paiements DTSC
 
 L'application distingue trois périmètres **à ne pas fusionner dans une même source de vérité** :
 
@@ -119,11 +119,9 @@ L'application distingue trois périmètres **à ne pas fusionner dans une même 
 2. **Trésorerie interne DTSC** : comptes et opérations HR & CFO, distincts de l'ERP de ses clients.
 3. **Paiements ERP clients** : `EnterprisePayment`, allocations, sessions de caisse, trésorerie et comptabilité de chaque entreprise cliente.
 
-Le programme **DTSC Payments** possède une architecture documentée en **PAY-0**, mais les étapes PAY-1 à PAY-9 ne doivent pas être considérées comme livrées sur la seule base de cette documentation. En particulier, certification complète des providers, paiements récurrents et nouveaux parcours de rapprochement restent soumis à leurs livraisons et recettes propres.
+La validation interne d’un justificatif et le règlement par un prestataire suivent des circuits distincts. Pour MaishaPay, vérifier le [compte crédité](docs/HOTFIX_1041_SETTLEMENT_REAL_ACCOUNT_20261114.md) et les [prérequis de rapprochement](docs/HOTFIX_PAY4_PSP_SETTLEMENT_PREFLIGHT_20261114.md) avant tout essai réel. Les objectifs de [DTSC Payments](docs/DTSC_PAYMENTS_ARCHITECTURE.md) ne valent pas certification du prestataire. Les prix proviennent du catalogue administré en base.
 
-Voir [DTSC Payments — état réel et cible](docs/DTSC_PAYMENTS_ARCHITECTURE.md) et [catalogue/entitlements](docs/SAAS_PLANS_AND_ENTITLEMENTS.md). Les tarifs effectifs proviennent du catalogue administré en base : ne pas reproduire une grille chiffrée statique dans ce README.
-
-## 7. Stack et architecture du dépôt
+## Architecture
 
 | Couche | Implémentation |
 | --- | --- |
@@ -148,27 +146,26 @@ Répertoires structurants :
 
 Le Design 2.0 réutilise notamment `ModuleWorkspace`, `ModuleHeader`, `ModuleSection`, `BusinessList`, `BusinessDetail` et les actions contextuelles ; l'affichage est responsive, avec interface FR/EN et contraintes mobile/PWA.
 
-## 8. Démarrage local
+## Démarrage local
 
-### Prérequis
-
-- **Node.js 22.x** (contrat `engines` de `package.json`) et **pnpm** ;
-- une base PostgreSQL de développement compatible Prisma ;
-- les accès et variables nécessaires aux intégrations que vous souhaitez réellement tester.
-
-Depuis la racine du dépôt :
+Prévoir **Node.js 22.x**, **pnpm 10.6.2** (version fixée dans [package.json](package.json)) et une base PostgreSQL de développement isolée. Depuis la racine du dépôt, créer le fichier local s’il n’existe pas encore.
 
 ```bash
-cp env.example .env.local
+cp -n env.example .env.local
+```
+
+1. Renseigner `DATABASE_URL` et un `AUTH_SECRET` local. Vérifier les URL publiques et de connexion de l’exemple avant de tester les redirections. Laisser le domaine de cookie de production désactivé sur localhost.
+2. Pour Prisma, [prisma.config.ts](prisma.config.ts) privilégie `DIRECT_URL`. Indiquer une connexion directe à **la même base de développement** ou supprimer la ligne `DIRECT_URL=` pour utiliser `DATABASE_URL`. Une valeur vide empêche le repli.
+3. Vérifier que le terminal ne contient aucune variable de production. Les variables déjà exportées priment sur celles du fichier. Charger explicitement la configuration locale pour la migration Prisma.
+
+```bash
 pnpm install --frozen-lockfile
 pnpm prisma:generate
-pnpm prisma:deploy
+node --env-file=.env.local --run prisma:deploy
 pnpm dev
 ```
 
-Configurer les variables de `.env.local` **avant** la génération/migration et le démarrage. `pnpm prisma:deploy` applique les migrations à la base pointée par `DATABASE_URL` : utiliser exclusivement une **base de développement**. Ne pas exécuter cette commande contre la Production pour un simple démarrage local.
-
-Ouvrir [http://localhost:3000](http://localhost:3000). Sur localhost, ne pas imposer le domaine de cookie réservé à `*.dtsc-platform.com`.
+Ouvrir [localhost:3000](http://localhost:3000). Si les variables sont déjà fournies au processus Prisma par un environnement de développement isolé, la migration équivalente est `pnpm prisma:deploy`.
 
 ### Configuration par domaine
 
@@ -185,27 +182,33 @@ Le fichier [`env.example`](env.example) décrit les variables prises en charge. 
 
 Les intégrations absentes peuvent limiter des fonctions ou activer leurs états de repli. **N'ajoutez jamais de clé réelle dans un commit, une issue, un README ou un log.** Aucun compte administrateur ni mot de passe par défaut n'est publié ici : le bootstrap d'administration doit être géré comme une procédure sécurisée et désactivé ensuite.
 
-## 9. Qualité, contribution et déploiement
+## Livraison
 
-Principales commandes déclarées dans `package.json` :
+Avant de modifier le dépôt, lire [AGENTS.md](AGENTS.md), le [guide de contribution](docs/CONTRIBUTING.md), le [Design 2.0](docs/DTSC_FRONTEND_DESIGN_SYSTEM.md), la [gouvernance de livraison](docs/DELIVERY_GOVERNANCE.md) et les consignes locales applicables.
+
+1. Partir du dernier `main`, ouvrir une issue avec ses labels et créer une branche numérotée. Utiliser Conventional Commits.
+2. Dans la même PR, incrémenter la [version SemVer](docs/RELEASE_VERSIONING.md), **adapter le README** et mettre à jour le changelog, les documents concernés et la recette. Remplacer le premier paragraphe sous « Version du dépôt » par l’évolution et son impact concret. Corriger aussi les rubriques que la modification rend obsolètes.
+3. Exécuter les contrôles locaux et les tests du domaine. Attendre les contrôles GitHub *Delivery governance*, *Quality*, *Migration* et les vérifications spécialisées applicables. Résoudre les remarques de revue et obtenir la validation du propriétaire avant fusion.
+4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
+5. **Après chaque déploiement réussi**, vérifier la version et le contenu du README au SHA exact déclaré `READY`. Le [workflow de publication](.github/workflows/production-release.yml) contrôle la note et lie le README à la Release. Comparer la description au résultat livré. Tout écart exige une PR corrective avant de considérer la documentation à jour.
+
+### Contrôles locaux
 
 ```bash
+git diff --check
+git diff --cached --check
 pnpm prisma:generate
 pnpm type-check
-pnpm qa:regression
 pnpm lint
+pnpm qa:semver
+pnpm qa:delivery-governance
+pnpm qa:regression
 pnpm build
 ```
 
-Le dépôt possède également des QA ciblées par domaine, par exemple `pnpm qa:dtsc-payments-contract`. Une QA documentaire ne remplace ni un test transactionnel ni un E2E navigateur. La source des commandes et de leur composition reste `package.json`.
+Les preuves locales, la CI, la validation du propriétaire et la preuve de production restent distinctes. Les changements de schéma exigent une migration et une procédure de retour arrière. Ne jamais réécrire une migration déjà appliquée.
 
-**Circuit obligatoire :** Issue → branche numérotée depuis le dernier `main` → commits → Pull Request → Quality Gates/migrations/QA applicables → revue → `OWNER_E2E` lorsque requis → squash/merge → déploiement automatique Vercel **Production depuis `main` uniquement** → vérification du **même SHA** et de l'état `READY`.
-
-Les **Preview Vercel sont désactivées** par la politique du projet. Aucune branche feature ne doit être déployée manuellement en Production. Les migrations historiquement appliquées ne sont pas réécrites ; les changements de schéma exigent leurs migrations et plans de rollback.
-
-Avant toute contribution, lire [`AGENTS.md`](AGENTS.md), [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md), le [contrat de livraison](docs/DELIVERY_GOVERNANCE.md) et les éventuels `AGENTS.md` locaux au domaine modifié.
-
-## 10. Guide de la documentation
+## Références
 
 | Besoin | Référence |
 | --- | --- |
@@ -220,11 +223,5 @@ Avant toute contribution, lire [`AGENTS.md`](AGENTS.md), [`docs/CONTRIBUTING.md`
 | IA et assistants | [Orchestration IA](docs/STANDARD_AI_ORCHESTRATION_ARCHITECTURE.md) |
 | UX, responsive et formulaires | [Design système](docs/DTSC_FRONTEND_DESIGN_SYSTEM.md) · [Contrat responsive](docs/RESPONSIVE_UI_CONTRACT.md) · [Formulaires](docs/FORM_UX_CONTRACT.md) |
 | CI, recette et livraison | [QA de régression](docs/QA_REGRESSION_CHECKLIST.md) · [Politique Vercel](docs/VERCEL_PRODUCTION_ONLY_POLICY.md) · [Gouvernance](docs/DELIVERY_GOVERNANCE.md) |
-
-## 11. Limites de lecture et responsabilité
-
-- Ce README ne constitue ni une certification de Production ni une promesse que tous les modules soient disponibles pour tous les clients.
-- Les routes, schémas, registres, services métier et QA du dépôt font foi sur les fonctionnalités réellement codées. La configuration Production, les paiements réels, les migrations appliquées et les validations E2E doivent être vérifiés séparément.
-- Toute évolution fonctionnelle exige une mise à jour de la documentation du domaine et des tests associés ; le README reste volontairement stable, synthétique et orienté navigation.
 
 **DTSC — Data and Tech Solutions Consulting** · [dtsc-platform.com](https://dtsc-platform.com)
