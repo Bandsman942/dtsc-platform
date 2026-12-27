@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.2
+## Version du dépôt · v1.79.0
 
-Chaque livraison exige désormais une mise à jour du README. La CI refuse une note absente ou simplement renumérotée. Après le déploiement, la Release renvoie au README du commit déployé. Ce changement concerne les contributeurs et ne modifie aucun parcours client.
+Un indépendant peut personnaliser une discussion ou l’Agent avec son profil de compte, sa fiche professionnelle et ses activités. Dans l’espace personnel, ouvrir **IA générale → Sources** et choisir les informations à utiliser. Ces trois choix sont désactivés par défaut et restent propres à la conversation.
 
 ### Vérifier la version en service
 
@@ -104,6 +104,8 @@ Le chiffrement des secrets TOTP requiert une configuration serveur dédiée. **N
 Voir [TOTP](docs/AUTH_TOTP_SECURITY_RUNBOOK.md), [parcours MFA](docs/AUTH_MFA_LOGIN_RUNBOOK.md), [sessions](docs/AUTH_SESSION_REGISTRY_RUNBOOK.md), [politiques MFA](docs/AUTH_MFA_POLICY_RUNBOOK.md) et [sécurité avancée](docs/AUTH_ADVANCED_SECURITY_RUNBOOK.md).
 
 ## IA et connaissance
+
+Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil ou les activités sont activés.
 
 Le chatbot général et l’assistant d’entreprise conservent des conversations dans leur contexte. L’entreprise peut fixer une durée de conservation pour son assistant. Le serveur sélectionne les modèles autorisés, applique les limites du plan et suit les coûts. Les intégrations OpenAI, OpenRouter et les outils MCP nécessitent une configuration explicite.
 

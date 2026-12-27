@@ -49,6 +49,7 @@ type AgentLoopInput = {
   // Unmodified end-user question, provided only by an authenticated route.
   // Used to construct an independent PUBLIC Brave search query without
   // sending private enterprise context or trusting model-supplied arguments.
+  personalTools?: "private" | "no-apps" | "standard";
   explicitPublicUserRequest?: string | null;
   budget: AiAgentBudget;
   currentStep: number;
@@ -81,6 +82,9 @@ async function createAgentLoopStream(input: AgentLoopInput) {
     "DTSC_CONTACT_EMAIL_SEND", "TASK_DRAFT_PREPARE",
     "MCP_TIME_GET_CURRENT_TIME", "MCP_TIME_CONVERT_TIME", "MCP_FETCH_FETCH", "MCP_BRAVE_SEARCH_WEB", "MCP_BRAVE_SEARCH_NEWS",
   ]);
+  // Keep both the provider tool list and the server execution map private.
+  if (input.personalTools === "private") PERSONAL_TOOL_CODES.clear();
+  if (input.personalTools === "no-apps") PERSONAL_TOOL_CODES.delete("CONNECTED_APPS_STATUS_READ");
   const authorizedTools = input.contextCode === "PERSONAL"
     ? authorizedForScope.filter((entry) => PERSONAL_TOOL_CODES.has(entry.definition.code))
     : authorizedForScope;
@@ -355,6 +359,7 @@ export async function createInteractiveAiAgentStream(input: {
   session: SessionPayload; userId: string; organizationId?: string | null; scope: "GLOBAL_CHAT" | "ENTERPRISE_CHAT"; contextCode: AiContextCode; locale: string;
   messages: OpenAIInputMessage[]; instructions: string; taskType: AiTaskType; assistantCode?: string | null; conversationId?: string | null; enterpriseConversationId?: string | null;
   requestedModel?: string | null; dataClassifications: AiDataClassification[]; budgetRequest?: AiAgentBudgetRequest | null; request?: Request | null; signal?: AbortSignal; tags?: string[];
+  personalTools?: "private" | "no-apps" | "standard";
   explicitPublicUserRequest?: string | null;
   sourceMessageId?: string | null;
   reasoningEffort?: AiReasoningEffort | null;
@@ -364,17 +369,18 @@ export async function createInteractiveAiAgentStream(input: {
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.budgetRequest, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
   const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null, ...(input.scope === "GLOBAL_CHAT" && input.sourceMessageId ? { sourceMessageId: input.sourceMessageId } : {}) } });
-  return createAgentLoopStream({ runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
+  return createAgentLoopStream({ personalTools: input.personalTools, runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }
 
 export async function resumeInteractiveAiAgentStream(input: {
   runId: string; session: SessionPayload; userId: string; organizationId?: string | null; sourceConversationId?: string | null; contextCode: AiContextCode; locale: string;
   messages: AiProviderInputMessage[]; instructions: string; taskType: AiTaskType; assistantCode?: string | null; requestedModel?: string | null; dataClassifications: AiDataClassification[];
+  personalTools?: "private" | "no-apps" | "standard";
   persistedBudget: AiAgentBudgetRequest; currentStep: number; toolCallCount: number; usage: AiAgentUsage; activeDurationMs: number; request?: Request | null; signal?: AbortSignal; tags?: string[];
   onFinished?: (result: AiAgentCompletion) => Promise<void> | void;
 }) {
   const planCode = await resolvePlanCode(input.userId, input.organizationId, input.contextCode);
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.persistedBudget, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
-  return createAgentLoopStream({ runId: input.runId, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.sourceConversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, dataClassifications: input.dataClassifications, budget, currentStep: input.currentStep, toolCallCount: input.toolCallCount, usage: input.usage, activeDurationMs: input.activeDurationMs, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
+  return createAgentLoopStream({ personalTools: input.personalTools, runId: input.runId, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.sourceConversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, dataClassifications: input.dataClassifications, budget, currentStep: input.currentStep, toolCallCount: input.toolCallCount, usage: input.usage, activeDurationMs: input.activeDurationMs, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }

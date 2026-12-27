@@ -14,6 +14,11 @@ export type AssistantConversationPreferenceView = {
   responseStyle: string | null;
   responseLength: string | null;
   reasoningEffort: string;
+  useAccountProfile?: boolean;
+  useProfessionalProfile?: boolean;
+  usePersonalActivities?: boolean;
+  useHistory?: boolean;
+  useConnectedApps?: boolean;
   useCompanyContext?: boolean;
   useKnowledge: boolean;
   useTools?: boolean;
@@ -120,6 +125,11 @@ export function chatPreferenceView(preference: Awaited<ReturnType<typeof getChat
     responseLength: preference?.responseLength || null,
     reasoningEffort: preference?.reasoningEffort || "AUTO",
     useCompanyContext: false,
+    useAccountProfile: !preference?.organizationId && preference?.useAccountProfile === true,
+    useProfessionalProfile: !preference?.organizationId && preference?.useProfessionalProfile === true,
+    usePersonalActivities: !preference?.organizationId && preference?.usePersonalActivities === true,
+    useHistory: preference?.useHistory ?? true,
+    useConnectedApps: preference?.useConnectedApps ?? true,
     useKnowledge: preference?.useKnowledge ?? true,
     customInstructions: preference?.customInstructions || null,
   };

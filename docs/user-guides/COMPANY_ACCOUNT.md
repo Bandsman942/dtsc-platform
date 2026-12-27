@@ -11,11 +11,31 @@ Ce guide explique l’utilisation opérationnelle de **Entreprise du compte** da
 
 ## Concepts distincts
 
-Le profil professionnel déclaré contextualise le compte et l’assistant privé. Une organisation cliente est un espace multi-tenant. Un membership autorise l’accès à cet espace. Une relation d’entreprise utilise le moteur d’identité et de consentement. Le contexte actif détermine les données actuellement consultables.
+Votre fiche professionnelle personnelle peut aider l’assistant privé lorsque vous l’autorisez dans une conversation. Une organisation cliente est un espace multi-tenant. Un membership autorise l’accès à cet espace. Une relation d’entreprise utilise le moteur d’identité et de consentement. Le contexte actif détermine les données actuellement consultables.
 
 ## Profil professionnel
 
 L’utilisateur peut renseigner son entreprise déclarée, sa fonction, ses activités et ses documents privés. Ces données ne créent aucune organisation ni permission.
+
+## Personnaliser une conversation
+
+1. Passez dans votre **compte personnel**. Dans **Entreprise → Profil**, vérifiez la mention « Compte personnel ». Si vous voyez un nom d’entreprise à cet endroit, la fiche appartient à votre espace privé dans cette organisation. Il n’y a aucune copie automatique.
+2. Décrivez votre activité et vos objectifs. Vous pouvez travailler seul, sans créer d’organisation. Pour associer aussi votre nom et votre biographie, complétez le profil de votre compte.
+3. Dans **IA générale**, ouvrez une nouvelle conversation et choisissez **Sources** à côté de Discussion et Agent. Cochez uniquement les informations à envoyer au modèle, puis enregistrez.
+4. Demandez par exemple « Prépare ma semaine à partir de mes objectifs et de mes activités. Indique ce qui te manque. » Les informations sont déclaratives. Pour vérifier une vente ou une écriture, utilisez l’IA Entreprise avec les droits nécessaires.
+
+| Source | Effet |
+| --- | --- |
+| Profil du compte | Nom, poste, biographie, entreprise déclarée, localisation et site. |
+| Profil professionnel | Extraits des rubriques de votre fiche personnelle, y compris les renseignements sur vos clients, marchés, contraintes et objectifs. |
+| Mes activités | Extraits des douze activités personnelles modifiées le plus récemment. |
+| Documents personnels | Recherche dans les documents personnels autorisés et indexés. |
+| Historique | Utilisation des messages précédents de cette discussion. Les notes mémorisées s’ajoutent à la main. |
+| État des applications connectées | Indication des connexions disponibles, sans importer leur contenu. Les autorisations se gèrent dans Applications connectées. |
+
+Les trois premières sources sont désactivées par défaut. Les activer suspend les outils de l’Agent pour éviter tout transfert. Pour utiliser des outils, ouvrez une conversation séparée. Les autres choix sont activés par défaut, sauf réglage déjà enregistré.
+
+**Confidentialité.** Chaque nouvelle question relit les sources choisies. Évitez les secrets, dossiers médicaux et données de tiers. Décochez une source et enregistrez pour arrêter sa lecture. Les réponses déjà générées peuvent reprendre ces informations et rester dans l’historique. Désactivez aussi l’historique ou ouvrez une nouvelle conversation pour repartir sans ces messages. Relisez les réponses avant partage.
 
 ## Organisations rejointes
 
