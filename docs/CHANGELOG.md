@@ -1,4 +1,4 @@
-## 2026-12-27 — v1.78.8 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
+## 2026-12-27 — v1.79.1 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.
 - Extension du client Prisma partagé (`lib/health-field-encryption.ts`) : les champs listés sont scellés à l’écriture, y compris dans les écritures imbriquées, et ouverts à la lecture, y compris dans les relations incluses. Les services santé n’ont pas changé.
@@ -9,6 +9,11 @@
 - Le tableau de maturité commerciale (composant client) importait `lib/commercial-maturity-governance.ts`, qui lit la base : ses niveaux et sa règle de transition passent dans `lib/commercial-maturity-levels.ts`, et la QA vérifie qu’aucun composant client n’atteint `lib/prisma.ts`.
 - Tests : `qa-health-field-encryption-1455` (sans base, dans `qa:regression`) et `qa-health-field-encryption-postgres-1455` (Postgres migré, services réels, reprise et rotation).
 - Hors périmètre, PR suivantes : consultations, suppression logique, région des données.
+## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
+
+- Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.
+- Les suggestions s’adaptent aux choix. L’Agent suspend ses outils en présence de ces sources. Les notes de mémoire restent manuelles. L’ancien chat ne charge plus la fiche de l’espace actif.
+- Migration additive de cinq préférences. Aucune ancienne valeur du réglage entreprise ne vaut consentement. [Guide](user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et [recette](QA_REGRESSION_CHECKLIST.md#assistant-professionnel-personnel-1444).
 
 ## 2026-12-27 — v1.78.7 candidate — Stockage : un type précis pour chaque fichier envoyé (#1453)
 

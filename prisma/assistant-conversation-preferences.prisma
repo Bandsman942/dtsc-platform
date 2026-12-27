@@ -9,6 +9,11 @@ model ChatConversationPreference {
   responseStyle      String?
   responseLength     String?
   reasoningEffort    String   @default("AUTO")
+  useAccountProfile        Boolean @default(false)
+  useProfessionalProfile   Boolean @default(false)
+  usePersonalActivities    Boolean @default(false)
+  useHistory               Boolean @default(true)
+  useConnectedApps         Boolean @default(true)
   useCompanyContext Boolean  @default(false)
   useKnowledge       Boolean  @default(true)
   customInstructions String?

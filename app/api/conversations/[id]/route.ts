@@ -1,3 +1,4 @@
+import { isPersonalWorkspace, wantsPrivateProfile } from "@/lib/company-context";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { chatPreferenceView, getChatConversationPreference } from "@/lib/assistant-conversation-preferences";
@@ -54,6 +55,9 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!existing) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
 
   const data = body.data;
+  if (wantsPrivateProfile(data) && (data.action !== "configure" || !isPersonalWorkspace(session))) {
+    return NextResponse.json({ error: "PERSONAL_WORKSPACE_REQUIRED" }, { status: 409 });
+  }
   if (typeof data.modelOverride !== "undefined") {
     const modelOverride = data.modelOverride?.trim() || "";
     const userLocale = await prisma.user.findUnique({ where: { id: session.userId }, select: { locale: true } });
@@ -93,6 +97,13 @@ export async function PATCH(req: Request, { params }: Params) {
 
   if (shouldTouchPreference) {
     const preferenceData = {
+      ...(data.action === "configure" ? {
+        useAccountProfile: data.useAccountProfile,
+        useProfessionalProfile: data.useProfessionalProfile,
+        usePersonalActivities: data.usePersonalActivities,
+        useHistory: data.useHistory,
+        useConnectedApps: data.useConnectedApps,
+      } : {}),
       ...(data.action === "pin" ? { pinnedAt: now } : {}),
       ...(data.action === "unpin" ? { pinnedAt: null } : {}),
       ...(data.action === "archive" ? { archivedAt: now, pinnedAt: null } : {}),

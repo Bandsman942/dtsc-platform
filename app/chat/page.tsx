@@ -1,3 +1,5 @@
+import { chatPreferenceView, getChatConversationPreferences } from "@/lib/assistant-conversation-preferences";
+import { isPersonalWorkspace } from "@/lib/company-context";
 import { AssistantImmersiveWorkspaceShell } from "@/components/chat/assistant-immersive-workspace-shell";
 import { ChatWorkspaceV2 } from "@/components/chat/chat-workspace-v2";
 import { AppShell } from "@/components/layout/app-shell";
@@ -23,6 +25,11 @@ export default async function ChatPage({
     include: { project: { select: { id: true, name: true } }, _count: { select: { messages: true } } },
     take: 200,
   });
+  const preferences = await getChatConversationPreferences({
+    userId: user.id, organizationId: activeOrganizationId,
+    conversationIds: conversations.map(item => item.id),
+  });
+  const byConversation = new Map(preferences.map(item => [item.conversationId, chatPreferenceView(item)]));
   const projects = await prisma.conversationProject.findMany({
     where: { userId: user.id, organizationId: activeOrganizationId },
     orderBy: { updatedAt: "desc" },
@@ -59,7 +66,10 @@ export default async function ChatPage({
     <AppShell user={user} hideContextualBack desktopWorkspaceMode="conversation">
       <AssistantImmersiveWorkspaceShell variant="chatbot">
         <ChatWorkspaceV2
-          initialConversations={JSON.parse(JSON.stringify(conversations))}
+          personalWorkspace={Boolean(session && isPersonalWorkspace(session))}
+          initialConversations={JSON.parse(JSON.stringify(conversations.map(item => ({
+            ...item, preference: byConversation.get(item.id) ?? chatPreferenceView(null),
+          }))))}
           initialProjects={JSON.parse(JSON.stringify(projects))}
           collaborationGroups={JSON.parse(JSON.stringify(collaborationGroups))}
           initialConversationId={conversationId}

@@ -1,3 +1,11 @@
+## Assistant professionnel personnel 1444
+
+- [ ] Dans le compte personnel A sans organisation, enregistrer une fonction et un objectif fictifs. Déclarer une activité distincte. Ouvrir une conversation neuve. Vérifier que les trois nouvelles sources sont décochées.
+- [ ] Activer uniquement la fiche professionnelle. Enregistrer et recharger. Demander « Quels sont mes objectifs déclarés ? ». Vérifier la réponse et l’absence de l’activité. Activer les activités puis essayer la suggestion de plan de semaine dans les deux modes.
+- [ ] Modifier la fiche puis supprimer une activité. Couper l’historique, poser une nouvelle question et vérifier que les anciennes valeurs ne sont plus fournies. Décocher les sources, rouvrir les réglages et contrôler une nouvelle conversation.
+- [ ] Vérifier la séparation avec un compte B et avec une fiche privée d’organisation portant un autre objectif. Tester un changement d’espace entre l’ouverture et la sauvegarde. Aucun accès ERP, aucun outil de l’Agent quand un profil ou les activités sont sélectionnés.
+- [ ] FR/EN, clair/sombre, clavier, saisie longue, largeurs 320 à 1024 px. Vérifier les limites du plan, la lecture documentaire et les permissions des connexions. Valider le README au SHA déployé après Production READY.
+
 ## README et livraison · #1442
 
 - [ ] Relire le rendu GitHub, ouvrir les liens de démarrage, des parcours et de livraison, comparer le texte aux changements de la PR.

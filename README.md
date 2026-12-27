@@ -6,11 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.8
+## Version du dépôt · v1.79.1
 
 Les données cliniques des patients sont chiffrées dans la base : allergies, antécédents, traitements, notes médicales, synthèses du dossier médical, alertes et notes confidentielles sont scellés en AES-256-GCM avec la clé `HEALTH_DATA_ENCRYPTION_KEY` avant d’atteindre Neon, et l’application les lit en clair comme avant. Le build de production s’arrête si la clé manque. Les données déjà enregistrées restent lisibles et sont chiffrées par un traitement quotidien, éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas activé.
-
-Chaque fichier envoyé au stockage porte désormais un type précis : quand le navigateur n’en donne pas, la base de connaissances, l’IA d’entreprise et les documents pharmacie et santé le déduisent de l’extension, au lieu d’un type générique. Un fichier dont ni le type ni l’extension ne sont connus est refusé avant l’envoi. Les fichiers acceptés jusqu’ici le restent ; l’exploitation pourra ensuite limiter les types acceptés par le stockage.
 
 ### Vérifier la version en service
 
@@ -106,6 +104,8 @@ Le chiffrement des secrets TOTP requiert une configuration serveur dédiée. **N
 Voir [TOTP](docs/AUTH_TOTP_SECURITY_RUNBOOK.md), [parcours MFA](docs/AUTH_MFA_LOGIN_RUNBOOK.md), [sessions](docs/AUTH_SESSION_REGISTRY_RUNBOOK.md), [politiques MFA](docs/AUTH_MFA_POLICY_RUNBOOK.md) et [sécurité avancée](docs/AUTH_ADVANCED_SECURITY_RUNBOOK.md).
 
 ## IA et connaissance
+
+Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil ou les activités sont activés.
 
 Le chatbot général et l’assistant d’entreprise conservent des conversations dans leur contexte. L’entreprise peut fixer une durée de conservation pour son assistant. Le serveur sélectionne les modèles autorisés, applique les limites du plan et suit les coûts. Les intégrations OpenAI, OpenRouter et les outils MCP nécessitent une configuration explicite.
 
