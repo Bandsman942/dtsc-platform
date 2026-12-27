@@ -42,6 +42,7 @@
   },
   "pharmacySaleReferences": {
     "search": "Search references...",
+    "searchProduct": "Name, generic name or barcode, then Enter",
     "loading": "Loading options...",
     "unavailable": "Reference unavailable or inactive.",
     "error": "Search unavailable. Try again or check your connection.",

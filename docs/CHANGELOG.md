@@ -1,3 +1,12 @@
+## 2026-12-27 — v1.78.6 candidate — Pharmacie : vente au comptoir plus simple et écrans plus lisibles (#1451)
+
+- **Nouvelle vente** : les champs de taxe de chaque ligne sont repliés sous « Options fiscales », ouverts d’eux-mêmes quand une taxe est renseignée. Le produit s’affiche avec son dosage et sa forme. Un code-barres scanné, ou une recherche qui ne trouve qu’un produit, le sélectionne avec Entrée ; Entrée dans une recherche n’enregistre plus la vente par erreur.
+- **Onglets** : les ventes et les ordonnances gardent 4 ou 5 onglets visibles, les autres vues sont dans le menu « Plus ». Les onglets « Nouvelle vente / dispensation » et « Nouvelle ordonnance », qui doublaient le bouton de création, sont retirés.
+- **Tableaux de bord** : un groupe « À traiter » vient en tête (validations en attente, anomalies, ventes partiellement payées ; ordonnances en validation, lignes non rapprochées ou non servies, sans document), signalé tant qu’il n’est pas à zéro.
+- **Statuts** : la couleur suit l’état (vert validé ou payé, orange en attente, rouge annulé ou rejeté) avec le composant `StatusBadge` du design system.
+- **Montants** : montants et quantités formatés (12,50 USD au lieu de 12.5000). Le détail d’une vente montre le total, le payé, le reste, le paiement, le type, le client, l’ordonnance et la validation pharmacien.
+- Nouveau module partagé `components/enterprise/pharmacy-ui.tsx`. Contrôle `scripts/qa-pharmacy-ux-lot2.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
 ## 2026-12-27 — v1.78.5 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
 
 - **Produits et lots** : la recherche, les filtres, le tri et les pages passent par le serveur. Avant, seules les 100 premières lignes étaient chargées et filtrées dans le navigateur, si bien qu’un produit ou un lot au-delà restait introuvable. Le filtre de statut des lots suit le statut affiché (péremption proche, expiré, épuisé), calculé côté serveur avant la mise en pages.

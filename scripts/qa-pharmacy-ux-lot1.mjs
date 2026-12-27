@@ -30,10 +30,11 @@ assert.match(batchesApi, /\{ organizationId, id: \{ in: effectiveIds/);
 
 // 2. Prescriptions: a fresh form every time, and tabs filtered, searched and paged in the database.
 assert.match(prescriptions, /function openNewPrescription\(\) \{ setForm\(emptyForm\(dataset\)\); setFormOpen\(true\); \}/);
-assert.match(prescriptions, /code === "new" \? openNewPrescription\(\)/);
+assert.equal(prescriptions.split("setFormOpen(true)").length - 1, 1, "The prescription form opens only through openNewPrescription, which empties it first");
 assert.doesNotMatch(prescriptions, /function filterTab\(/);
 assert.match(prescriptions, /view: serverView\(tab\)/);
-assert.match(prescriptions, /aria-current=\{tab === code \? "page" : undefined\}/);
+assert.match(read("components/enterprise/pharmacy-ui.tsx"), /aria-current=\{active === code \? "page" : undefined\}/);
+assert.match(prescriptions, /<PharmacyTabs /);
 assert.match(prescriptionsApi, /view: url\.searchParams\.get\("view"\)/);
 assert.match(prescriptionsService, /PHARMACY_PRESCRIPTION_VIEWS/);
 assert.match(prescriptionsService, /skip: \(page - 1\) \* pageSize/);

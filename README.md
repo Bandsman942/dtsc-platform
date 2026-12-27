@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.5
+## Version du dépôt · v1.78.6
 
-Pharmacie : la recherche des produits, des lots et des ordonnances passe par le serveur, si bien que tout le catalogue et tout l’historique restent trouvables au-delà des 100 premières lignes. Le formulaire d’ordonnance s’ouvre toujours vide, une vente ne peut plus être enregistrée deux fois par un double clic, le panier affiche son total et ses lignes se retirent. Archiver un produit ou une ordonnance, et sortir une vente du stock, demandent une confirmation.
+Pharmacie : la vente au comptoir est plus simple, avec les taxes repliées sous « Options fiscales », le dosage et la forme de chaque produit, et la sélection d’un produit scanné par Entrée sans enregistrer la vente par erreur. Les ventes et les ordonnances gardent quelques onglets visibles et un menu « Plus », leurs tableaux de bord commencent par ce qui est à traiter, les statuts sont colorés selon leur état et les montants sont formatés.
 
 ### Vérifier la version en service
 
