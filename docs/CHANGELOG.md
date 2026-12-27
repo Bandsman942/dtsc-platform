@@ -1,10 +1,17 @@
-## 2026-12-27 — v1.78.4 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
+## 2026-12-27 — v1.78.5 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
 
 - **Produits et lots** : la recherche, les filtres, le tri et les pages passent par le serveur. Avant, seules les 100 premières lignes étaient chargées et filtrées dans le navigateur, si bien qu’un produit ou un lot au-delà restait introuvable. Le filtre de statut des lots suit le statut affiché (péremption proche, expiré, épuisé), calculé côté serveur avant la mise en pages.
 - **Ordonnances** : l’onglet « Nouvelle ordonnance » ouvre un formulaire vide, comme le bouton du haut ; avant, il pouvait garder les données du patient précédent. Chaque onglet (en validation, validées, servies, rejetées, lignes, documents, historique) est filtré, cherché et paginé par la base ; les indicateurs sont des comptages. L’onglet actif est annoncé aux lecteurs d’écran et un onglet vide le dit, sans laisser croire qu’aucune ordonnance n’existe.
 - **Ventes** : « Enregistrer brouillon » se bloque pendant l’envoi, donc un double clic ne crée plus deux ventes. Le panier montre le montant de chaque ligne et un total estimé avant taxes, et une ligne se retire. « Valider et sortir du stock » demande une confirmation.
 - **Archivage** : archiver un produit ou une ordonnance passe par la fenêtre de confirmation commune.
 - Contrôle `scripts/qa-pharmacy-ux-lot1.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-27 — v1.78.4 candidate — Licence propriétaire DTSC (#1446)
+
+- `LICENSE` remplace la licence Apache 2.0 du modèle Vercel par une licence propriétaire DTSC, tous droits réservés, en français et en anglais (la version française prévaut).
+- `NOTICE` garde l’avis Apache 2.0 de Vercel pour les parties reprises du modèle, comme l’exige cette licence.
+- `package.json` déclare `"license": "UNLICENSED"`. Aucun changement de code applicatif, aucune migration.
+- Le code publié avant ce changement reste sous Apache 2.0 pour qui l’a déjà récupéré. Le texte reste à faire relire par un juriste.
 
 ## 2026-12-27 — v1.78.3 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
 

@@ -6,7 +6,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.4
+## Version du dépôt · v1.78.5
 
 Pharmacie : la recherche des produits, des lots et des ordonnances passe par le serveur, si bien que tout le catalogue et tout l’historique restent trouvables au-delà des 100 premières lignes. Le formulaire d’ordonnance s’ouvre toujours vide, une vente ne peut plus être enregistrée deux fois par un double clic, le panier affiche son total et ses lignes se retirent. Archiver un produit ou une ordonnance, et sortir une vente du stock, demandent une confirmation.
 
@@ -223,5 +223,9 @@ Les preuves locales, la CI, la validation du propriétaire et la preuve de produ
 | IA et assistants | [Orchestration IA](docs/STANDARD_AI_ORCHESTRATION_ARCHITECTURE.md) |
 | UX, responsive et formulaires | [Design système](docs/DTSC_FRONTEND_DESIGN_SYSTEM.md) · [Contrat responsive](docs/RESPONSIVE_UI_CONTRACT.md) · [Formulaires](docs/FORM_UX_CONTRACT.md) |
 | CI, recette et livraison | [QA de régression](docs/QA_REGRESSION_CHECKLIST.md) · [Politique Vercel](docs/VERCEL_PRODUCTION_ONLY_POLICY.md) · [Gouvernance](docs/DELIVERY_GOVERNANCE.md) |
+
+## Licence
+
+Code propriétaire, tous droits réservés : voir [LICENSE](LICENSE). Parties de tiers : voir [NOTICE](NOTICE).
 
 **DTSC — Data and Tech Solutions Consulting** · [dtsc-platform.com](https://dtsc-platform.com)

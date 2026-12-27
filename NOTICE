@@ -1,0 +1,27 @@
+Mentions de tiers / Third-party notices
+
+Une partie de ce dépôt provient du modèle d'application publié par Vercel, Inc.
+sous licence Apache 2.0. Ces parties restent soumises à la licence Apache 2.0,
+reproduite ci-dessous. Les modifications et ajouts de DTSC sont soumis au
+fichier LICENSE.
+
+Portions of this repository come from the application template published by
+Vercel, Inc. under the Apache License 2.0. Those portions remain under the
+Apache License 2.0, reproduced below. DTSC's modifications and additions are
+governed by the LICENSE file.
+
+--------------------------------------------------------------------------------
+
+Copyright 2025 Vercel, Inc.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
