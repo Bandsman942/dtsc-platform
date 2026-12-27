@@ -1,12 +1,15 @@
 import fs from 'node:fs';
+import { validateReleaseReadme } from './release-readme.mjs';
 import { execFileSync } from 'node:child_process';
 import { buildSemanticTag, classifyVersionBump, parseProductionVersion } from './release-production-core.mjs';
 
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 parseProductionVersion(version);
 const tag = buildSemanticTag(version);
+const readme = fs.readFileSync('README.md', 'utf8');
 
 if (process.env.GITHUB_EVENT_NAME !== 'pull_request') {
+  validateReleaseReadme(readme, version);
   console.log(`SemVer source verified: ${tag}. PR increment check applies on pull_request.`);
   process.exit(0);
 }
@@ -31,4 +34,6 @@ const expected = breaking ? 'major' : /^feat(?:\([^)]+\))?:/i.test(title) ? 'min
 if (bump !== expected) {
   throw new Error(`PR "${title}" requires a ${expected} bump from ${basePackage.version}; package.json declares ${version} (${bump}).`);
 }
+const baseReadme = execFileSync('git', ['show', `origin/${base}:README.md`], { encoding: 'utf8' });
+validateReleaseReadme(readme, version, baseReadme);
 console.log(`SemVer PR check passed: ${basePackage.version} -> ${version} (${bump}); target ${tag}.`);

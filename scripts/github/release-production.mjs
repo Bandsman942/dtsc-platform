@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { validateReleaseReadme } from './release-readme.mjs';
 import {
   buildSemanticTag,
   compareProductionVersions,
@@ -152,6 +154,18 @@ if (shouldOpenProductionBlocker(state)) {
   process.exit(5);
 }
 
+// Check every successful deployment, including reruns, before any tag or Release write.
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
+if (git('rev-parse', 'HEAD').trim() !== sha) {
+  throw new Error('Production checkout does not match the deployed SHA.');
+}
+const version = JSON.parse(git('show', 'HEAD:package.json')).version;
+parseProductionVersion(version);
+const semanticTag = buildSemanticTag(version);
+validateReleaseReadme(git('show', 'HEAD:README.md'), version, git('show', 'HEAD^1:README.md'));
+const readmeProof = `[README.md · ${semanticTag}](https://github.com/${repo}/blob/${sha}/README.md)`;
+console.log(`Verified ${readmeProof} for deployment ${deploymentId}.`);
+
 const [releases, productionRefs, semanticRefs] = await Promise.all([
   ghAll(`/repos/${owner}/${name}/releases`),
   readProductionTagRefs(gh, owner, name, "prod-"),
@@ -168,10 +182,6 @@ if (!shouldCreateSuccessfulRelease({ state, hasReleaseForSha })) {
   process.exit(0);
 }
 
-// package.json is read from the exact deployed SHA checked out by the workflow.
-const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-parseProductionVersion(version);
-const semanticTag = buildSemanticTag(version);
 const existingVersionRef = semanticRefs.find((ref) => ref.ref === `refs/tags/${semanticTag}`);
 if (existingVersionRef && existingVersionRef.object?.sha !== sha) {
   throw new Error(`Refusing to reuse ${semanticTag}: it already points to ${existingVersionRef.object?.sha}.`);
@@ -241,6 +251,8 @@ const note = [
   `GitHub deployment: #${deploymentId}`,
   `Vercel Production deployment: ${deployUrl || 'URL non fournie'}`,
   `Deployment URL: ${deployUrl || 'URL non fournie'}`,
+  '',
+  readmeProof,
   '',
   '## Changes',
   ...(prLines.length ? prLines : ['- Livraison infrastructure/maintenance']),

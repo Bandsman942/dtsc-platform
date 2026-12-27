@@ -1,3 +1,10 @@
+## README et livraison · #1442
+
+- [ ] Relire le rendu GitHub, ouvrir les liens de démarrage, des parcours et de livraison, comparer le texte aux changements de la PR.
+- [ ] Exécuter `pnpm qa:semver` et `pnpm qa:delivery-governance`. Contrôler le refus d’une note absente, dupliquée, vide, périmée ou seulement renumérotée.
+- [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
+- [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
 ## Congés, pointage, Mon espace RH et paie · #1431
 
 - [ ] [Recette congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#recette-1431) : demander, approuver, annuler ; refuser et renvoyer une feuille ; terminer un pointage oublié.

@@ -41,6 +41,17 @@
 - **Rollback :** restaurer un SHA/Deployment Production sain via la procédure autorisée ; garder sa version historique et les tags `prod-*` éventuels ; publier toute correction supplémentaire avec un numéro supérieur.
 - La QA automatisée ne transforme jamais un E2E en `OWNER_E2E` : le propriétaire confirme explicitement les parcours concernés.
 
+## README et production
+
+[README.md](../README.md) doit rester fidèle au produit après chaque déploiement en production, y compris pour une livraison documentaire ou technique.
+
+1. **Préparer la mise à jour dans la PR.** Reprendre exactement le titre `## Version du dépôt · vX.Y.Z` avec la version de `package.json`. Remplacer le premier paragraphe par le changement et son effet concret pour le client, le contributeur ou l’exploitation. Revoir aussi les parcours, limites, prérequis et liens touchés. Conserver le lien vers la dernière Release publiée. Ne pas annoncer une version en service avant confirmation.
+2. **Avant fusion**, Delivery governance compare cette note au README de la branche cible. Une version incorrecte, une section manquante ou dupliquée, un texte vide ou inchangé bloquent le contrôle. Changer seulement les chiffres, la mise en forme ou la cible d’un lien Markdown ne suffit pas. La revue humaine vérifie le sens, la cohérence avec le code et le changelog.
+3. **Après chaque succès Vercel Production**, le workflow vérifie que le commit extrait est le SHA déployé appartenant à `main`. Il relit le README et la version de ce commit et compare la note à celle de son premier parent. Il consigne le lien permanent dans le journal, puis dans la nouvelle Release. Le lien `releases/latest` du README suit cette publication automatiquement. Un redéploiement du même SHA répète le contrôle et conserve la Release existante.
+4. **Conclure la livraison** en ouvrant le README depuis la Release, en comparant la description au résultat réellement déployé et en inscrivant dans la PR le SHA, le lien et le verdict. En cas de rollback, prendre le README et la Release du SHA restauré. Pour les anciennes versions sans lien, ouvrir `README.md` à ce SHA et faire la revue manuellement.
+
+**Écart après déploiement.** Un contrôle en échec empêche de publier une nouvelle Release. Il ne défait pas un déploiement déjà réussi. Si le texte est inexact, ouvrir une issue et une PR corrective avec le prochain incrément SemVer. Si seule l’exécution a échoué, corriger la cause puis relancer le workflow sur le même événement. Ne jamais déplacer un tag, modifier un ancien SHA ou déclencher un commit automatique sur `main`.
+
 ## Contrôles
 
 - `node scripts/github/validate-semver.mjs` : syntaxe de la version, et dans GitHub Actions PR, classification obligatoire du bump par rapport à `origin/main`.

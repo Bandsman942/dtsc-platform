@@ -1,6 +1,6 @@
 {
   "name": "dtsc-platform",
-  "version": "1.78.2",
+  "version": "1.78.3",
   "private": true,
   "engines": {
     "node": "22.x"
