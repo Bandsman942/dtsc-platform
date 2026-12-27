@@ -143,7 +143,36 @@ for (const file of sources) {
   for (const name of sealedNames) assert.ok(!new RegExp(`\\b${name}\\s*:\\s*\\{\\s*(contains|startsWith|endsWith|in|search)\\b`).test(text), `${file} filters on sealed field ${name}`);
 }
 
-// 9. Build guard.
+// 9. No client component reaches the database client (it now loads node:crypto).
+const importPattern = /^\s*(?:import|export)\s+(?!type\b)([^;]*?)\s+from\s+["'](@\/[^"']+)["']/gm;
+const resolveModule = (spec) => [".ts", ".tsx", "/index.ts", "/index.tsx", ""].map((suffix) => spec.slice(2) + suffix).find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+const graph = new Map();
+const depsOf = (file) => {
+  if (graph.has(file)) return graph.get(file);
+  const list = [];
+  for (const match of fs.readFileSync(file, "utf8").matchAll(importPattern)) {
+    const names = match[1].trim();
+    if (names.startsWith("{") && names.slice(1, -1).split(",").every((part) => !part.trim() || part.trim().startsWith("type "))) continue;
+    const target = resolveModule(match[2]);
+    if (target) list.push(target);
+  }
+  graph.set(file, list);
+  return list;
+};
+const clientFiles = [];
+const collect = (dir) => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = `${dir}/${entry.name}`; if (entry.isDirectory()) { if (entry.name !== "node_modules") collect(full); } else if (/\.tsx?$/.test(entry.name) && /^\s*["']use client["']/.test(fs.readFileSync(full, "utf8").slice(0, 200))) clientFiles.push(full); } };
+for (const dir of ["app", "components", "lib", "hooks"]) if (fs.existsSync(dir)) collect(dir);
+for (const file of clientFiles) {
+  const seen = new Set([file]);
+  const stack = [file];
+  while (stack.length) {
+    const current = stack.pop();
+    assert.notEqual(current, "lib/prisma.ts", `client file ${file} imports the database client`);
+    for (const next of depsOf(current)) if (!seen.has(next)) { seen.add(next); stack.push(next); }
+  }
+}
+
+// 10. Build guard.
 assert.deepEqual(checkHealthEncryptionKey({ HEALTH_DATA_ENCRYPTION_KEY: keyA }), []);
 assert.deepEqual(checkHealthEncryptionKey({ HEALTH_DATA_ENCRYPTION_KEY: keyB, HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS: keyA }), []);
 assert.equal(checkHealthEncryptionKey({}).length, 1);
