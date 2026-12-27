@@ -40,7 +40,7 @@ const subscribeToHydration = () => () => {};
 const clientHydrationSnapshot = () => true;
 const serverHydrationSnapshot = () => false;
 
-const EMPTY_PREFERENCE: Preference = { pinnedAt: null, archivedAt: null, modelOverride: null, responseStyle: null, responseLength: null, reasoningEffort: "AUTO", useCompanyContext: false, useKnowledge: true, customInstructions: null };
+const EMPTY_PREFERENCE: Preference = { pinnedAt: null, archivedAt: null, modelOverride: null, responseStyle: null, responseLength: null, reasoningEffort: "AUTO", useCompanyContext: false, useHistory: true, useConnectedApps: true, useKnowledge: true, customInstructions: null };
 
 function getAssistantRequestError(body: AssistantErrorBody, en: boolean) {
   const reasonCode = body?.reasonCode || body?.error || body?.code || "";
@@ -57,6 +57,7 @@ function getAssistantRequestError(body: AssistantErrorBody, en: boolean) {
 }
 
 export function ChatWorkspaceV2({
+  personalWorkspace,
   initialConversations,
   initialProjects,
   collaborationGroups,
@@ -66,6 +67,7 @@ export function ChatWorkspaceV2({
   models,
   assistantDefaults,
 }: {
+  personalWorkspace: boolean;
   initialConversations: ConversationSummary[];
   initialProjects: ConversationProject[];
   collaborationGroups: Array<{ id: string; name: string }>;
@@ -147,7 +149,9 @@ export function ChatWorkspaceV2({
   const [creating, setCreating] = useState(false);
   const [mode, setMode] = useState<"chat" | "agent">("chat");
   const [agentActive, setAgentActive] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsTarget = useRef("");
   const [settingsDraft, setSettingsDraft] = useState<AssistantPreferenceState>(EMPTY_PREFERENCE);
   const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null);
@@ -264,17 +268,24 @@ export function ChatWorkspaceV2({
     const frame = requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
     return () => cancelAnimationFrame(frame);
   }, [messages, isStreaming]);
-  useEffect(() => {
+  function openSettings() {
+    if (isStreaming || agentActive || savingSettings || creating) return;
+    settingsTarget.current = activeConversationId;
     setSettingsDraft({
       modelOverride: activePreference.modelOverride,
       responseStyle: activePreference.responseStyle || assistantDefaults.responseStyle,
       responseLength: activePreference.responseLength || assistantDefaults.responseLength,
       reasoningEffort: activePreference.reasoningEffort || "AUTO",
-      useCompanyContext: false,
       useKnowledge: activePreference.useKnowledge ?? true,
+      useAccountProfile: personalWorkspace && Boolean(activePreference.useAccountProfile),
+      useProfessionalProfile: personalWorkspace && Boolean(activePreference.useProfessionalProfile),
+      usePersonalActivities: personalWorkspace && Boolean(activePreference.usePersonalActivities),
+      useHistory: activePreference.useHistory ?? true,
+      useConnectedApps: activePreference.useConnectedApps ?? true,
       customInstructions: activePreference.customInstructions,
     });
-  }, [activeConversationId, activePreference.modelOverride, activePreference.responseStyle, activePreference.responseLength, activePreference.reasoningEffort, activePreference.useKnowledge, activePreference.customInstructions, assistantDefaults.responseLength, assistantDefaults.responseStyle]);
+    setSettingsOpen(true);
+  }
 
   async function refreshAgentHistory(id: string) {
     try {
@@ -306,21 +317,56 @@ export function ChatWorkspaceV2({
     if (!targetId) return false;
     const response = await fetch(`/api/conversations/${encodeURIComponent(targetId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const body = await response.json().catch(() => null);
-    if (!response.ok) { toastError(body?.error || (en ? "Action failed." : "Action impossible.")); return false; }
+    if (!response.ok) {
+      toastError(body?.error === "PERSONAL_WORKSPACE_REQUIRED" || response.status === 404
+        ? (en ? "Workspace changed. Reload before saving." : "L’espace a changé. Rechargez avant d’enregistrer.")
+        : (en ? "Action failed." : "Action impossible."));
+      return false;
+    }
+    if (body?.preference) setConversations(current => current.map(item => item.id === targetId ? { ...item, preference: body.preference } : item));
     if (success) toastSuccess(success);
-    await refreshConversations();
+    if (payload.action !== "configure") await refreshConversations();
+    else setHistoryRefreshKey(value => value + 1);
     return true;
   }
 
-  async function saveSettings(next = settingsDraft) {
-    const ok = await patchConversation({ action: "configure", ...next }, en ? "Conversation settings saved." : "Réglages de la conversation enregistrés.");
-    if (ok) setSettingsOpen(false);
+  async function toggleDocuments() {
+    if (!activeConversationId || !activeConversation) { openSettings(); return; }
+    if (savingSettings || isStreaming || agentActive) return;
+    setSavingSettings(true);
+    try {
+      await patchConversation({ action: "configure", useKnowledge: !activePreference.useKnowledge });
+    } catch {
+      toastError(en ? "Check your connection and try again." : "Vérifiez votre connexion puis réessayez.");
+    } finally { setSavingSettings(false); }
   }
 
-  async function toggleContext(key: "useCompanyContext" | "useKnowledge") {
-    const next = { ...settingsDraft, [key]: !settingsDraft[key] };
-    setSettingsDraft(next);
-    await saveSettings(next);
+  async function saveSettings() {
+    if (savingSettings || creating || isStreaming || agentActive) return;
+    if (settingsTarget.current !== activeConversationIdRef.current) {
+      setSettingsOpen(false);
+      toastError(en ? "Open Sources again in this conversation." : "Rouvrez Sources dans cette conversation.");
+      return;
+    }
+    setSavingSettings(true);
+    try {
+      let target = activeConversationId;
+      if (!target) {
+        const response = await fetch("/api/conversations", { method: "POST" });
+        const created = (await response.json()).conversation;
+        if (!response.ok || !created?.id) throw new Error("CREATE_FAILED");
+        target = created.id;
+        settingsTarget.current = target;
+        setConversations(current => [withDefaultPreference(created), ...current]);
+        if (input) setDraftForScope(target, input);
+        setActiveConversationId(target);
+      }
+      const ok = await patchConversation({ action: "configure", ...settingsDraft },
+        en ? "Conversation settings saved." : "Réglages de la conversation enregistrés.", target);
+      if (ok) setSettingsOpen(false);
+    } catch {
+      toastError(en ? "Check your connection and try again." : "Vérifiez votre connexion puis réessayez.");
+    } finally { setSavingSettings(false); }
   }
 
   async function renameConversation(event: FormEvent<HTMLFormElement>) {
@@ -484,7 +530,31 @@ export function ChatWorkspaceV2({
   // model or additional sources, so this is advisory, never a quota or hard block.
   const modelContextNear = !providerContextReached && messages.filter(message => !message.localOnly && message.role === "assistant").at(-1)?.contextWindowNear === true;
   const limitReached = dailyUsage.messagesToday >= dailyUsage.dailyMessageLimit || dailyUsage.tokensToday >= dailyUsage.dailyTokenLimit;
-  const suggestions = en ? ["Summarize my current business priorities", "Help me structure a digital project", "Compare two implementation options", "Draft an actionable plan for this week"] : ["Résume mes priorités d’entreprise actuelles", "Aide-moi à structurer un projet numérique", "Compare deux options de mise en œuvre", "Prépare un plan d’action pour cette semaine"];
+  const usesProfile = personalWorkspace && (activePreference.useProfessionalProfile || activePreference.useAccountProfile);
+  const usesActivities = personalWorkspace && activePreference.usePersonalActivities;
+  const suggestions = [
+    usesProfile ? (en ? "Draft a professional introduction from my profile" : "Rédige ma présentation à partir de mon profil")
+      : (en ? "Help me define my priorities" : "Aide-moi à définir mes priorités"),
+    usesActivities ? (en ? "Plan my week from my recent activities" : "Organise ma semaine selon mes activités récentes")
+      : (en ? "Help me structure a project" : "Aide-moi à structurer un projet"),
+    en ? "Compare two approaches" : "Compare deux approches",
+    en ? "Prepare an action plan" : "Prépare un plan d’action",
+  ];
+  const privateDraft = settingsDraft.useAccountProfile || settingsDraft.useProfessionalProfile || settingsDraft.usePersonalActivities;
+  const sourceOptions: React.ComponentProps<typeof AssistantConversationSettingsDialog>["sourceOptions"] = [
+    { key: "useAccountProfile", disabled: !personalWorkspace, label: en ? "Account profile" : "Profil du compte",
+      description: en ? "Name, position, biography, company, location and website." : "Nom, poste, biographie, entreprise, lieu et site web." },
+    { key: "useProfessionalProfile", disabled: !personalWorkspace, label: en ? "Professional profile" : "Profil professionnel",
+      description: en ? "Your personal Company profile, including clients, challenges, services and goals." : "Votre fiche Entreprise personnelle, y compris clients, défis, services et objectifs." },
+    { key: "usePersonalActivities", disabled: !personalWorkspace, label: en ? "My activities" : "Mes activités",
+      description: en ? "Excerpts from your 12 most recently updated activities." : "Extraits des 12 dernières activités mises à jour dans votre fiche." },
+    { key: "useKnowledge", label: en ? "Personal documents" : "Documents personnels",
+      description: en ? "Relevant excerpts from indexed personal documents." : "Extraits pertinents de vos documents personnels indexés." },
+    { key: "useHistory", label: en ? "Conversation history" : "Historique de la conversation",
+      description: en ? "Include previous messages. Turning this off keeps them saved. Notes are added manually." : "Joindre les échanges précédents. Les désactiver ne les efface pas. Les notes s’ajoutent à la main." },
+    { key: "useConnectedApps", label: en ? "Connection status" : "État des applications connectées",
+      description: en ? "Indicate which apps are connected, without reading their contents." : "Indiquer les applications connectées sans lire leur contenu." },
+  ];
 
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-dtsc-surface pb-[env(safe-area-inset-bottom)] lg:pb-0">
@@ -517,7 +587,7 @@ export function ChatWorkspaceV2({
   );
 
   const menuItems = activeConversation ? [
-    { key: "settings", label: en ? "Conversation settings" : "Configurer la conversation", icon: Settings2, onSelect: () => setSettingsOpen(true) },
+    { key: "settings", label: en ? "Conversation settings" : "Configurer la conversation", icon: Settings2, onSelect: openSettings, disabled: isStreaming || agentActive },
     { key: "pin", label: activePreference.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: activePreference.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({ action: activePreference.pinnedAt ? "unpin" : "pin" }) },
     { key: "archive", label: activePreference.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({ action: activePreference.archivedAt ? "restore" : "archive" }) },
     { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(activeConversation) },
@@ -546,14 +616,22 @@ export function ChatWorkspaceV2({
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
         <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch role="group" aria-label={en ? "Conversation mode" : "Mode de conversation"}>
           {(["chat", "agent"] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className={cn("inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus disabled:cursor-not-allowed dark:focus-visible:outline-dtsc-focus", mode === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")}>{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</button>)}
+          <button type="button" data-personal-sources aria-haspopup="dialog" disabled={!hydrated || isStreaming || agentActive || creating}
+            onClick={openSettings} className="ml-auto inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline disabled:opacity-50">
+            <Settings2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+            <span className="truncate">Sources</span>
+            {usesProfile || usesActivities ? <span className="h-2 w-2 shrink-0 rounded-full bg-dtsc-action" aria-label={en ? "Personalization on" : "Personnalisation active"} /> : null}
+          </button>
         </div>
         <div data-assistant-message-scroll ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
-          {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={en ? "Ask DTSC Assistant to clarify a need, analyze your private business context or work from your authorized documents." : "Demandez à l’Assistant DTSC de cadrer un besoin, d’analyser votre contexte d’entreprise privé ou de travailler à partir de vos documents autorisés."} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700 dark:text-rose-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
+          {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={usesProfile || usesActivities
+            ? (en ? "Your personal sources are enabled. Agent tools are paused for privacy." : "Vos sources personnelles sont activées. Les outils de l’Agent sont suspendus par confidentialité.")
+            : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700 dark:text-rose-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
         </div>
         {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
         {(historyState !== "available" || modelContextNear) && !isStreaming ? <div role="status" data-chat-history-limit className="mx-3 my-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink"><div className="min-w-0 flex-1"><strong className="font-semibold">{providerContextReached ? (en ? "Model context limit reached" : "Limite de contexte du modèle atteinte") : historyState === "full" ? (en ? "Conversation history limit reached" : "Limite d’historique atteinte") : modelContextNear ? translate(locale, "assistantRich.modelContextNear") : (en ? "Approaching the conversation history limit" : "Limite d’historique bientôt atteinte")}</strong><p className="text-xs text-dtsc-muted">{modelContextNear && historyState !== "full" ? translate(locale, "assistantRich.modelContextNearDetail") : (en ? "Start a new conversation to continue. Your old conversation and draft remain available. Review the prepared excerpts before sending." : "Ouvrez une nouvelle conversation pour poursuivre. L’ancienne discussion et son brouillon restent disponibles. Vérifiez les extraits proposés avant de les envoyer.")}</p></div><Button type="button" size="sm" onClick={() => void createConversation(prepareContinuation())} disabled={creating || agentActive || Boolean(historyRecovery) || recoveringHistory}>{en ? "Continue in a new chat" : "Continuer dans un nouveau chat"}</Button></div> : null}
         <div ref={writingAreaRef} data-chat-writing-area className="shrink-0">
-          {mode === "chat" ? <AssistantComposer compact value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "General help only. Use Enterprise AI for authorized ERP data and Agent mode for actions." : "Aide générale uniquement. Utilisez IA Entreprise pour les données ERP autorisées et le mode Agent pour agir.")} /> : null}
+          {mode === "chat" ? <AssistantComposer compact value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={openSettings} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: activePreference.useKnowledge, onClick: () => void toggleDocuments() }]} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "Use Sources to choose personal information. ERP data stays in Enterprise AI." : "Choisissez vos informations personnelles dans Sources. Les données ERP restent dans IA Entreprise.")} /> : null}
           <div hidden={mode !== "agent"}><AiAgentRunDock variant="chatbot" inline selectedConversationId={activeConversationId} disabled={isStreaming || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery)} onRefreshHistory={refreshAgentHistory} onHistoryLimit={(id, prompt) => { setHistoryFullId(id); setAgentContinuation({ id, prompt }); }} onOpenConversation={id => { setActiveConversationId(id); setHistoryOpen(false); }} onActiveChange={setAgentActive} /></div>
         </div>
       </main>
@@ -561,7 +639,16 @@ export function ChatWorkspaceV2({
       {memoryOpen ? <AssistantMemoryDialog scope="personal" locale={locale} onClose={() => setMemoryOpen(false)} canInsert={!input.trim() && !isStreaming && !limitReached && !activePreference.archivedAt && !historyRecovery && !recoveringHistory} onInsert={value => { if (!input.trim() && !requestRef.current && !historyRecovery && !activePreference.archivedAt && !limitReached && !recoveringHistory) { setInput(value); setMemoryOpen(false); } }} /> : null}
       {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId} scope="personal" messageId={artifactSource.messageId} locale={locale} onClose={() => setArtifactSource(null)} /> : null}
 
-      <AssistantConversationSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft} onChange={setSettingsDraft} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={[{ key: "useKnowledge", label: en ? "Personal documents" : "Documents personnels", description: en ? "Uses only your personal authorized documents; enterprise ERP data remains in Enterprise AI." : "Utilise uniquement vos documents personnels autorisés ; les données ERP restent réservées à IA Entreprise." }]} />
+      <AssistantConversationSettingsDialog open={settingsOpen} saving={savingSettings} onClose={() => { if (!savingSettings) setSettingsOpen(false); }}
+        title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft}
+        onChange={setSettingsDraft} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={sourceOptions}
+        sourceHelp={<div className="min-w-0 break-words text-sm leading-5 text-dtsc-muted">
+          {personalWorkspace ? <>
+            {en ? "Selected data is sent to the AI model for this chat and Agent. Changes apply to future messages. " : "Les données choisies sont transmises au modèle IA pour cette discussion et l’Agent. Les changements concernent les prochains messages. "}
+            <a className="font-semibold text-dtsc-ink underline" href="/company?view=profile">{en ? "Review my profile and activities" : "Vérifier ma fiche et mes activités"}</a>
+            {privateDraft && <p role="status" className="mt-2 font-semibold">{en ? "Agent tools are paused while a profile or activity is enabled. Use a separate conversation for tools." : "Les outils de l’Agent sont suspendus si un profil ou les activités sont activés. Utilisez une autre conversation pour les outils."}</p>}
+          </> : (en ? "Switch to your personal account to use your own profiles and activities. Workspace records stay private." : "Passez dans votre compte personnel pour utiliser vos profils et activités. Les fiches de cet espace restent privées.")}
+        </div>} />
       <Dialog open={Boolean(renameTarget)} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameTarget(null)}>{renameTarget ? <form key={renameTarget.id} onSubmit={renameConversation} className="grid gap-3"><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Title" : "Titre"}<Input name="title" defaultValue={renameTarget.title} required /></label><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Project" : "Projet"}<select name="projectId" defaultValue={renameTarget.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>
       <Dialog open={Boolean(deleteTarget)} title={en ? "Delete conversation" : "Supprimer la conversation"} onClose={() => setDeleteTarget(null)} footer={<><Button variant="outline" onClick={() => setDeleteTarget(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteConversation()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "This permanently deletes this private chatbot conversation." : "Cette action supprime définitivement cette conversation chatbot privée."}</p>{deleteTarget ? <p className="mt-2 break-words font-medium text-dtsc-ink">{deleteTarget.title}</p> : null}</Dialog>
       <Dialog open={infoOpen} title={en ? "Conversation info" : "Infos de la conversation"} onClose={() => setInfoOpen(false)}>{activeConversation ? <div className="grid gap-2 text-sm"><InfoLine label={en ? "Title" : "Titre"} value={activeConversation.title} /><InfoLine label={en ? "Project" : "Projet"} value={activeConversation.project?.name || activeConversation.projectName || (en ? "None" : "Aucun")} /><InfoLine label={en ? "Messages" : "Messages"} value={String(activeConversation._count?.messages || messages.length)} /><InfoLine label={en ? "Last activity" : "Dernière activité"} value={formatUserDateTime(activeConversation.updatedAt, userPreferences)} /></div> : null}</Dialog>

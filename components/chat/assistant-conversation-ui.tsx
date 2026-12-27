@@ -15,6 +15,11 @@ export type AssistantPreferenceState = {
   responseStyle: string | null;
   responseLength: string | null;
   reasoningEffort: string;
+  useAccountProfile?: boolean;
+  useProfessionalProfile?: boolean;
+  usePersonalActivities?: boolean;
+  useHistory?: boolean;
+  useConnectedApps?: boolean;
   useCompanyContext?: boolean;
   useKnowledge: boolean;
   useTools?: boolean;
@@ -212,6 +217,8 @@ export function AssistantConversationSettingsDialog({
   onSave,
   models,
   sourceOptions,
+  sourceHelp,
+  saving,
   locale = "fr",
 }: {
   open: boolean;
@@ -221,7 +228,9 @@ export function AssistantConversationSettingsDialog({
   onChange: (next: AssistantPreferenceState) => void;
   onSave: () => void;
   models: Array<{ id: string; label: string; reasoning?: boolean }>;
-  sourceOptions: Array<{ key: "useCompanyContext" | "useKnowledge" | "useTools"; label: string; description: string; disabled?: boolean }>;
+  sourceHelp?: ReactNode;
+  saving?: boolean;
+  sourceOptions: Array<{ key: "useAccountProfile" | "useProfessionalProfile" | "usePersonalActivities" | "useHistory" | "useConnectedApps" | "useCompanyContext" | "useKnowledge" | "useTools"; label: string; description: string; disabled?: boolean }>;
   locale?: string | null;
 }) {
   const en = locale === "en";
@@ -256,9 +265,10 @@ export function AssistantConversationSettingsDialog({
         </div>
         <div className="grid gap-2">
           <p className="text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">{en ? "Context and sources" : "Contexte et sources"}</p>
+          {sourceHelp}
           {sourceOptions.map((option) => {
             const active = Boolean(preference[option.key]);
-            return <button key={option.key} type="button" disabled={option.disabled} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex items-start gap-3 rounded-2xl border p-3 text-left transition", active ? "border-cyan-400/60 bg-cyan-500/8" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-cyan-500 bg-cyan-500 text-white" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{option.description}</span></span></button>;
+            return <button key={option.key} type="button" aria-pressed={active} disabled={option.disabled || saving} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex min-w-0 max-w-full items-start gap-3 rounded-2xl border p-3 text-left transition [overflow-wrap:anywhere]", active ? "border-cyan-400/60 bg-cyan-500/8" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-cyan-500 bg-cyan-500 text-white" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{option.description}</span></span></button>;
           })}
         </div>
         <button type="button" onClick={() => window.location.assign("/ai/apps")} className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-left transition hover:border-cyan-400/60 hover:bg-cyan-500/5">
@@ -269,7 +279,7 @@ export function AssistantConversationSettingsDialog({
           <textarea value={preference.customInstructions || ""} onChange={(event) => onChange({ ...preference, customInstructions: event.target.value })} maxLength={4000} rows={5} placeholder={en ? "Example: Always start with an executive summary…" : "Ex. : commence toujours par une synthèse exécutive…"} className="resize-y rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-medium leading-6 outline-none focus:border-dtsc-focus" />
           <span className="text-xs font-semibold text-dtsc-muted">{en ? "These instructions never bypass DTSC permissions or safety rules." : "Ces instructions ne contournent jamais les permissions ni les règles de sécurité DTSC."}</span>
         </label>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{en ? "Cancel" : "Annuler"}</Button><Button type="button" onClick={onSave}>{en ? "Save" : "Enregistrer"}</Button></div>
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{en ? "Cancel" : "Annuler"}</Button><Button type="button" disabled={saving} onClick={onSave}>{en ? "Save" : "Enregistrer"}</Button></div>
       </div>
     </Dialog>
   );

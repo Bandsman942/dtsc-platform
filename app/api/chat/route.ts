@@ -12,7 +12,7 @@ import {
 import { truncate } from "@/lib/format";
 import { getAppSettings } from "@/lib/settings";
 import { retrieveKnowledgeContext } from "@/lib/rag";
-import { getCompanyContextForUser } from "@/lib/company-context";
+import { getChatConversationPreference } from "@/lib/assistant-conversation-preferences";
 import { performPrivateChatActionFromHistory } from "@/lib/private-chat-actions";
 import { writeApiLog } from "@/lib/audit";
 import { getActiveOrganizationId } from "@/lib/organizations";
@@ -168,7 +168,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
-  await prisma.message.create({
+  const preference = await getChatConversationPreference({ conversationId: conversation.id, userId: session.userId, organizationId });
+  const prompt = await prisma.message.create({
     data: {
       conversationId: conversation.id,
       userId: session.userId,
@@ -180,7 +181,7 @@ export async function POST(req: Request) {
   });
 
   const history = await prisma.message.findMany({
-    where: { conversationId: conversation.id },
+    where: { conversationId: conversation.id, organizationId, ...(preference?.useHistory === false ? { id: prompt.id } : {}) },
     orderBy: { createdAt: "asc" },
     take: 24,
   });
@@ -224,12 +225,8 @@ export async function POST(req: Request) {
     });
   }
 
-  const [companyContext, ragContext, accessibleModules] = await Promise.all([
-    getCompanyContextForUser(session.userId, organizationId).catch((error) => {
-      console.error("Company context retrieval failed", error);
-      return "";
-    }),
-    retrieveKnowledgeContext(session.userId, body.data.content, organizationId).catch((error) => {
+  const [ragContext, accessibleModules] = await Promise.all([
+    preference?.useKnowledge === false ? "" : retrieveKnowledgeContext(session.userId, body.data.content, null).catch((error) => {
       console.error("RAG retrieval failed", error);
       return "";
     }),
@@ -264,20 +261,6 @@ export async function POST(req: Request) {
         buildChatPreferenceContext(user.chatResponseStyle, user.chatResponseLength),
       ].join("\n"),
     },
-    ...(companyContext
-      ? [
-          {
-            role: "user" as const,
-            content: [
-              "Contexte entreprise privé fourni par l'utilisateur.",
-              "Utilise ce contexte pour adapter tes réponses à son entreprise, son poste, ses activités, ses objectifs et ses contraintes.",
-              "Ne divulgue pas ce contexte à des tiers et ne l'utilise que pour aider l'utilisateur dans cette conversation.",
-              "",
-              companyContext,
-            ].join("\n"),
-          },
-        ]
-      : []),
     ...(ragContext
       ? [
           {

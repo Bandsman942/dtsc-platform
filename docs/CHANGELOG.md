@@ -1,3 +1,9 @@
+## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
+
+- Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.
+- Les suggestions s’adaptent aux choix. L’Agent suspend ses outils en présence de ces sources. Les notes de mémoire restent manuelles. L’ancien chat ne charge plus la fiche de l’espace actif.
+- Migration additive de cinq préférences. Aucune ancienne valeur du réglage entreprise ne vaut consentement. [Guide](user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et [recette](QA_REGRESSION_CHECKLIST.md#assistant-professionnel-personnel-1444).
+
 ## 2026-12-27 — v1.78.7 candidate — Stockage : un type précis pour chaque fichier envoyé (#1453)
 
 - Nouveau module `lib/storage-content-type.ts` : extensions acceptées et types autorisés dans le bucket, en un seul endroit.
