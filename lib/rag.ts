@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { resolveStorageContentType } from "@/lib/storage-content-type";
 import { DocumentStatus } from "@prisma/client";
 import {
   createEmbedding as createProviderEmbedding,
@@ -186,7 +187,7 @@ export async function prepareKnowledgeDocument({
       organizationId,
       title: title || file.name,
       fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
+      mimeType: resolveStorageContentType(file.name, file.type),
       sizeBytes: file.size,
       status: DocumentStatus.PROCESSING,
       language: language === "en" ? "en" : "fr",

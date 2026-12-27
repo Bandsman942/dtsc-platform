@@ -4,6 +4,44 @@
 - Les suggestions s’adaptent aux choix. L’Agent suspend ses outils en présence de ces sources. Les notes de mémoire restent manuelles. L’ancien chat ne charge plus la fiche de l’espace actif.
 - Migration additive de cinq préférences. Aucune ancienne valeur du réglage entreprise ne vaut consentement. [Guide](user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et [recette](QA_REGRESSION_CHECKLIST.md#assistant-professionnel-personnel-1444).
 
+## 2026-12-27 — v1.78.7 candidate — Stockage : un type précis pour chaque fichier envoyé (#1453)
+
+- Nouveau module `lib/storage-content-type.ts` : extensions acceptées et types autorisés dans le bucket, en un seul endroit.
+- Les envois de la base de connaissances, de l’IA d’entreprise et des documents pharmacie et santé ne partent plus en `application/octet-stream` : un type connu déclaré par le navigateur est gardé, sinon l’extension décide, sinon le fichier est refusé. La base enregistre ce type.
+- Aucun fichier accepté aujourd’hui n’est refusé : le test `qa-storage-content-type-1453` le vérifie sur les listes de la base de connaissances, de la pharmacie, de la santé, des activités et des échanges.
+- Étape suivante, sur accord : fixer la liste des types autorisés sur le bucket `dtsc-documents`. Aucune migration, aucune nouvelle route.
+
+## 2026-12-27 — v1.78.6 candidate — Pharmacie : vente au comptoir plus simple et écrans plus lisibles (#1451)
+
+- **Nouvelle vente** : les champs de taxe de chaque ligne sont repliés sous « Options fiscales », ouverts d’eux-mêmes quand une taxe est renseignée. Le produit s’affiche avec son dosage et sa forme. Un code-barres scanné, ou une recherche qui ne trouve qu’un produit, le sélectionne avec Entrée ; Entrée dans une recherche n’enregistre plus la vente par erreur.
+- **Onglets** : les ventes et les ordonnances gardent 4 ou 5 onglets visibles, les autres vues sont dans le menu « Plus ». Les onglets « Nouvelle vente / dispensation » et « Nouvelle ordonnance », qui doublaient le bouton de création, sont retirés.
+- **Tableaux de bord** : un groupe « À traiter » vient en tête (validations en attente, anomalies, ventes partiellement payées ; ordonnances en validation, lignes non rapprochées ou non servies, sans document), signalé tant qu’il n’est pas à zéro.
+- **Statuts** : la couleur suit l’état (vert validé ou payé, orange en attente, rouge annulé ou rejeté) avec le composant `StatusBadge` du design system.
+- **Montants** : montants et quantités formatés (12,50 USD au lieu de 12.5000). Le détail d’une vente montre le total, le payé, le reste, le paiement, le type, le client, l’ordonnance et la validation pharmacien.
+- Nouveau module partagé `components/enterprise/pharmacy-ui.tsx`. Contrôle `scripts/qa-pharmacy-ux-lot2.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-27 — v1.78.5 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
+
+- **Produits et lots** : la recherche, les filtres, le tri et les pages passent par le serveur. Avant, seules les 100 premières lignes étaient chargées et filtrées dans le navigateur, si bien qu’un produit ou un lot au-delà restait introuvable. Le filtre de statut des lots suit le statut affiché (péremption proche, expiré, épuisé), calculé côté serveur avant la mise en pages.
+- **Ordonnances** : l’onglet « Nouvelle ordonnance » ouvre un formulaire vide, comme le bouton du haut ; avant, il pouvait garder les données du patient précédent. Chaque onglet (en validation, validées, servies, rejetées, lignes, documents, historique) est filtré, cherché et paginé par la base ; les indicateurs sont des comptages. L’onglet actif est annoncé aux lecteurs d’écran et un onglet vide le dit, sans laisser croire qu’aucune ordonnance n’existe.
+- **Ventes** : « Enregistrer brouillon » se bloque pendant l’envoi, donc un double clic ne crée plus deux ventes. Le panier montre le montant de chaque ligne et un total estimé avant taxes, et une ligne se retire. « Valider et sortir du stock » demande une confirmation.
+- **Archivage** : archiver un produit ou une ordonnance passe par la fenêtre de confirmation commune.
+- Contrôle `scripts/qa-pharmacy-ux-lot1.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-27 — v1.78.4 candidate — Licence propriétaire DTSC (#1446)
+
+- `LICENSE` remplace la licence Apache 2.0 du modèle Vercel par une licence propriétaire DTSC, tous droits réservés, en français et en anglais (la version française prévaut).
+- `NOTICE` garde l’avis Apache 2.0 de Vercel pour les parties reprises du modèle, comme l’exige cette licence.
+- `package.json` déclare `"license": "UNLICENSED"`. Aucun changement de code applicatif, aucune migration.
+- Le code publié avant ce changement reste sous Apache 2.0 pour qui l’a déjà récupéré. Le texte reste à faire relire par un juriste.
+
+## 2026-12-27 — v1.78.3 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
+
+- Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.
+- Nouvelle tâche quotidienne de conservation (`/api/internal/workflows/process?dataRetention=1`, 3 h 40 UTC), inactive tant que `DATA_RETENTION_WORKER_ENABLED` et `DATA_RETENTION_CRON_ENABLED` ne valent pas `true`. Après 30 jours, les journaux d’API ne gardent que les trois premiers octets de l’adresse IPv4 et perdent le navigateur ; après 90 jours, ils sont supprimés. Les jetons de réinitialisation expirés ou utilisés depuis plus de 7 jours sont supprimés. Travail par lots de 5 000, borné à 45 secondes par passage.
+- Migration additive `20261227030000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
+- Le 25 déc. 2026, la première activation supprimerait environ 295 000 journaux de plus de 90 jours et masquerait environ 540 000 adresses IP de 30 à 90 jours. La console d’administration n’affichera plus de journaux d’API de plus de 90 jours.
+
 ## 2026-12-27 — v1.78.2 candidate — README et suivi des livraisons (#1442)
 
 - Le [README](../README.md) décrit les parcours actuels, les limites des intégrations et la configuration locale de Prisma.

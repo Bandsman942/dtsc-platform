@@ -25,9 +25,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { PharmacyMetric, PharmacyMetricGroup, PharmacyStatus, PharmacyTabs } from "@/components/enterprise/pharmacy-ui";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
 type Product = {
   id: string;
   name: string;
@@ -113,6 +114,7 @@ type Dataset = {
   batches: Batch[];
   members: Member[];
   sales: Sale[];
+  pagination?: { page: number; pageSize: number; pageCount: number; total: number; totalUnfiltered: number };
 };
 type FormLine = {
   prescribedProductText: string;
@@ -155,7 +157,6 @@ type FormState = {
 };
 type Tab =
   | "dashboard"
-  | "new"
   | "received"
   | "validation"
   | "validated"
@@ -196,8 +197,9 @@ const HELP: Record<string, string> = {
   prescribedQuantity: "Quantité demandée par le prescripteur.",
   substitutionAllowed: "Autorise une substitution générique traçable après contrôle.",
 };
+const PRIMARY_TABS: Tab[] = ["dashboard", "received", "validation", "validated", "dispensed"];
 const TABS: Array<[Tab, string]> = [
-  ["dashboard", "Tableau de bord ordonnances"], ["new", "Nouvelle ordonnance"], ["received", "Ordonnances reçues"],
+  ["dashboard", "Tableau de bord ordonnances"], ["received", "Ordonnances reçues"],
   ["validation", "Ordonnances en validation"], ["validated", "Ordonnances validées"],
   ["partial", "Ordonnances partiellement servies"], ["dispensed", "Ordonnances servies"],
   ["rejected", "Ordonnances rejetées"], ["lines", "Lignes de prescription"],
@@ -241,18 +243,36 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
   const [message, setMessage] = useState("");
   useToastMessage(message);
   const [saving, setSaving] = useState(false);
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/prescriptions`, { cache: "no-store" });
-    const body = await response.json().catch(() => null) as Dataset | null;
-    if (response.ok && body) setDataset(body);
-    else setMessage("Chargement des ordonnances impossible.");
-  }, [organizationId]);
-  useEffect(() => { void load(); }, [load]);
-  const list = useSmartList({
-    items: dataset?.prescriptions || [],
-    pageSize: 12,
-    getSearchText: useCallback((item: Prescription) => `${item.prescriptionNumber} ${item.patientName} ${item.prescriberName} ${item.prescriberFacility || ""} ${item.status}`, []),
-  });
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => { setPage(1); setDebouncedQuery(query.trim()); }, 250);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Each tab asks the server for its own filtered, searchable and paged list.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ view: serverView(tab), page: String(page), pageSize: "12" });
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    setLoading(true);
+    void fetch(`/api/enterprise/${organizationId}/pharmacy/prescriptions?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => null) as Dataset | null;
+        if (controller.signal.aborted) return;
+        if (response.ok && body) setDataset(body);
+        else setMessage("Chargement des ordonnances impossible.");
+      })
+      .catch(() => { if (!controller.signal.aborted) setMessage("Impossible de charger les ordonnances. Vérifiez votre connexion."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [organizationId, tab, page, debouncedQuery, reloadKey]);
+  const load = useCallback(async () => { setReloadKey((value) => value + 1); }, []);
+  const pagination = dataset?.pagination;
+  function changeTab(next: Tab) { setPage(1); setTab(next); }
+  function openNewPrescription() { setForm(emptyForm(dataset)); setFormOpen(true); }
   const productMap = useMemo(() => new Map((dataset?.products || []).map((product) => [product.id, product])), [dataset]);
   const memberMap = useMemo(() => new Map((dataset?.members || []).map((member) => [member.id, member.name])), [dataset]);
   const saleMap = useMemo(() => new Map((dataset?.sales || []).map((sale) => [sale.id, sale.saleNumber])), [dataset]);
@@ -287,28 +307,25 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
     }
   }
   const prescriptions = dataset?.prescriptions || [];
-  const filtered = filterTab(prescriptions, tab);
+  const controls = <ListControls query={query} onQueryChange={setQuery} page={pagination?.page || page} pageCount={pagination?.pageCount || 1} totalCount={pagination?.totalUnfiltered || 0} filteredCount={pagination?.total || 0} onPageChange={setPage} placeholder="Numéro, patient, prescripteur ou établissement..." />;
   return (
     <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4">
       <div className="flex flex-wrap justify-between gap-3">
         <div className="min-w-0"><h3 className="text-lg font-black text-dtsc-ink">Ordonnances / prescriptions</h3><p className="text-sm text-dtsc-muted">Réception, rapprochement produit, contrôle pharmacien et liaison avec les ventes.</p></div>
-        <Button onClick={() => { setForm(emptyForm(dataset)); setFormOpen(true); }} className="w-full sm:w-auto"><Plus />Nouvelle ordonnance</Button>
+        <Button onClick={openNewPrescription} className="w-full sm:w-auto"><Plus />Nouvelle ordonnance</Button>
       </div>
-      <div className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2">
-        {TABS.map(([code, title]) => <button key={code} type="button" onClick={() => code === "new" ? setFormOpen(true) : setTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
-      </div>
+      <PharmacyTabs label="Vues des ordonnances" tabs={TABS} primary={PRIMARY_TABS} active={tab} onSelect={changeTab} />
       {tab === "dashboard" ? <Metrics metrics={dataset?.metrics || {}} /> : tab === "lines" ? (
-        <Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid></>
       ) : tab === "documents" ? (
-        <Grid>{prescriptions.flatMap((item) => item.documents.map((document) => <a key={document.id} href={document.fileUrl} target="_blank" rel="noreferrer" className="rounded-2xl border bg-dtsc-surface p-4"><FileText className="h-5 w-5 text-emerald-600" /><p className="mt-2 font-black">{document.title}</p><p className="text-xs text-dtsc-muted">{item.prescriptionNumber} · {label(document.documentType)} · {label(document.confidentialityLevel)}</p></a>))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.documents.map((document) => <a key={document.id} href={document.fileUrl} target="_blank" rel="noreferrer" className="rounded-2xl border bg-dtsc-surface p-4"><FileText className="h-5 w-5 text-emerald-600" /><p className="mt-2 font-black">{document.title}</p><p className="text-xs text-dtsc-muted">{item.prescriptionNumber} · {label(document.documentType)} · {label(document.confidentialityLevel)}</p></a>))}</Grid></>
       ) : tab === "audit" ? (
-        <Grid>{prescriptions.flatMap((item) => item.auditEvents.map((event) => <Card key={event.id} title={label(event.action)} text={`${item.prescriptionNumber} · ${date(event.createdAt)}${event.notes ? ` · ${event.notes}` : ""}`} />))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.auditEvents.map((event) => <Card key={event.id} title={label(event.action)} text={`${item.prescriptionNumber} · ${date(event.createdAt)}${event.notes ? ` · ${event.notes}` : ""}`} />))}</Grid></>
       ) : (
         <>
-          <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder="Numéro, patient, prescripteur ou établissement..." />
-          <Grid>{(tab === "received" ? list.paginatedItems : filtered).map((item) => <PrescriptionCard key={item.id} item={item} pharmacist={memberMap.get(item.pharmacistId || "")} linkedSale={saleMap.get(item.linkedSaleId || "")} actions={prescriptionActions(item, setDetail, action)} />)}</Grid>
-          {!filtered.length && tab !== "received" && <Empty />}
-          {!list.filteredCount && tab === "received" && <Empty />}
+          {controls}
+          <Grid>{prescriptions.map((item) => <PrescriptionCard key={item.id} item={item} pharmacist={memberMap.get(item.pharmacistId || "")} linkedSale={saleMap.get(item.linkedSaleId || "")} actions={prescriptionActions(item, setDetail, action)} />)}</Grid>
+          {!loading && !prescriptions.length && <Empty filtered={Boolean(pagination?.totalUnfiltered)} />}
         </>
       )}
 
@@ -320,27 +337,34 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
   );
 }
 
-function filterTab(items: Prescription[], tab: Tab) {
-  if (tab === "validation") return items.filter((item) => item.validationStatus === "PENDING" || item.validationStatus === "MISSING_INFORMATION");
-  if (tab === "validated") return items.filter((item) => item.status === "VALIDATED");
-  if (tab === "partial") return items.filter((item) => item.status === "PARTIALLY_DISPENSED");
-  if (tab === "dispensed") return items.filter((item) => item.status === "DISPENSED");
-  if (tab === "rejected") return items.filter((item) => item.status === "REJECTED");
-  return items;
+function serverView(tab: Tab) {
+  if (["validation", "validated", "partial", "dispensed", "rejected", "lines", "documents", "audit"].includes(tab)) return tab;
+  return "all";
 }
 function Metrics({ metrics }: { metrics: Record<string, number> }) {
-  const rows = [["Reçues aujourd'hui", metrics.receivedToday], ["Reçues ce mois", metrics.receivedMonth], ["En validation", metrics.pendingValidation], ["Validées", metrics.validated], ["Partiellement servies", metrics.partial], ["Servies", metrics.dispensed], ["Rejetées", metrics.rejected], ["Avec document joint", metrics.withDocument], ["Sans document joint", metrics.withoutDocument], ["Liées à une vente", metrics.linkedSale], ["Lignes non rapprochées", metrics.unmatchedLines], ["Lignes non servies", metrics.undispensedLines]];
-  return <Grid>{rows.map(([title, value]) => <Card key={String(title)} title={String(title)} text={String(value ?? 0)} />)}</Grid>;
+  const value = (key: string) => metrics[key] ?? 0;
+  // What asks the pharmacist to act comes first, highlighted while it is not zero.
+  const todo: Array<[string, number]> = [["En validation", value("pendingValidation")], ["Lignes non rapprochées", value("unmatchedLines")], ["Lignes non servies", value("undispensedLines")], ["Sans document joint", value("withoutDocument")]];
+  const activity: Array<[string, number]> = [["Reçues aujourd'hui", value("receivedToday")], ["Reçues ce mois", value("receivedMonth")], ["Validées", value("validated")], ["Partiellement servies", value("partial")], ["Servies", value("dispensed")], ["Rejetées", value("rejected")], ["Avec document joint", value("withDocument")], ["Liées à une vente", value("linkedSale")]];
+  return <>
+    <PharmacyMetricGroup title="À traiter">{todo.map(([title, count]) => <PharmacyMetric key={title} title={title} value={count} attention={count > 0} />)}</PharmacyMetricGroup>
+    <PharmacyMetricGroup title="Activité">{activity.map(([title, count]) => <PharmacyMetric key={title} title={title} value={count} />)}</PharmacyMetricGroup>
+  </>;
 }
 function PrescriptionCard({ item, pharmacist, linkedSale, actions }: { item: Prescription; pharmacist?: string; linkedSale?: string; actions: ActionMenuItem[] }) {
-  return <article className="dtsc-glass-list-item min-w-0 rounded-2xl p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><Badge value={item.status} /><h4 className="mt-2 truncate font-black">{item.prescriptionNumber}</h4><p className="truncate text-xs text-dtsc-muted">{item.patientName} · {item.prescriberName}</p></div><ActionMenu items={actions} /></div><p className="mt-2 text-xs text-dtsc-muted">{date(item.prescriptionDate)} · {item.lines.length} ligne(s) · {label(item.validationStatus)}</p><p className="mt-1 truncate text-xs text-dtsc-muted">{pharmacist || "Pharmacien non assigné"} · {linkedSale ? `Vente ${linkedSale}` : "Aucune vente liée"} · {item.documents.length ? "Document joint" : "Sans document"}</p></article>;
+  return <article className="dtsc-glass-list-item min-w-0 rounded-2xl p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><PharmacyStatus status={item.status}>{label(item.status)}</PharmacyStatus><h4 className="mt-2 truncate font-black">{item.prescriptionNumber}</h4><p className="truncate text-xs text-dtsc-muted">{item.patientName} · {item.prescriberName}</p></div><ActionMenu items={actions} /></div><p className="mt-2 text-xs text-dtsc-muted">{date(item.prescriptionDate)} · {item.lines.length} ligne(s) · {label(item.validationStatus)}</p><p className="mt-1 truncate text-xs text-dtsc-muted">{pharmacist || "Pharmacien non assigné"} · {linkedSale ? `Vente ${linkedSale}` : "Aucune vente liée"} · {item.documents.length ? "Document joint" : "Sans document"}</p></article>;
 }
 function prescriptionActions(item: Prescription, detail: (item: Prescription) => void, action: (item: Prescription, actionName: string, extra?: Record<string, unknown>) => Promise<void>): ActionMenuItem[] {
   const actions: ActionMenuItem[] = [{ key: "view", label: "Voir le détail", icon: Eye, onSelect: () => detail(item) }];
   if (item.status === "DRAFT") actions.push({ key: "submit", label: "Soumettre à validation", icon: Send, onSelect: () => void action(item, "submit") });
   if (item.validationStatus === "PENDING" || item.validationStatus === "MISSING_INFORMATION") actions.push({ key: "validate", label: "Valider l'ordonnance", icon: BadgeCheck, onSelect: () => void action(item, "validate") });
   if (item.validationStatus === "VALIDATED" && !item.linkedSaleId) actions.push({ key: "sale", label: "Générer une vente brouillon", icon: Link2, onSelect: () => void action(item, "create-sale") });
-  if (!["ARCHIVED", "DISPENSED"].includes(item.status)) actions.push({ key: "archive", label: "Archiver", icon: Archive, onSelect: () => void action(item, "archive"), destructive: true });
+  if (!["ARCHIVED", "DISPENSED"].includes(item.status)) actions.push({ key: "archive", label: "Archiver", icon: Archive, onSelect: () => void confirmSensitiveAction({
+    title: `Archiver l’ordonnance ${item.prescriptionNumber} ?`,
+    description: `L’ordonnance de ${item.patientName} sortira des listes de travail. Son historique reste consultable.`,
+    confirmLabel: "Archiver l’ordonnance",
+    tone: "danger",
+  }).then((confirmation) => { if (confirmation.confirmed) void action(item, "archive"); }), destructive: true });
   return actions;
 }
 
@@ -362,7 +386,7 @@ function LineDetail({ item, line, products, productMap, action }: { item: Prescr
   const [substitute, setSubstitute] = useState(line.substituteProductId || "");
   const [reason, setReason] = useState("");
   const stockText = matched ? productMap.get(matched)?.name || "Produit sélectionné" : "Produit non référencé";
-  return <article className="min-w-0 rounded-2xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="font-black">{line.prescribedProductText}</p><p className="text-xs text-dtsc-muted">{line.prescribedQuantity || "Quantité non précisée"} {line.prescribedUnit || ""} · {line.posology || "Posologie non précisée"}</p><p className="text-xs text-dtsc-muted">{stockText} · {label(line.matchingStatus)} · {label(line.dispensingStatus)}</p></div><Badge value={line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus} /></div><div className="mt-3 grid min-w-0 gap-2 md:grid-cols-3"><Choice name="productId" labelText="Produit correspondant" value={matched} setValue={setMatched} options={products.map((product) => [product.id, `${product.name}${product.genericName ? ` · ${product.genericName}` : ""}`])} /><Choice name="substitutionAllowed" labelText="Produit substitut" value={substitute} setValue={setSubstitute} options={products.filter((product) => product.genericSubstitutionAllowed).map((product) => [product.id, product.name])} /><Field name="reason" labelText="Motif / commentaire"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></Field></div><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!matched} onClick={() => void action(item, "match-line", { lineId: line.id, productId: matched })}>Rapprocher le produit</Button><Button type="button" variant="outline" disabled={!substitute || !line.substitutionAllowed} onClick={() => void action(item, "substitute-line", { lineId: line.id, substituteProductId: substitute, reason })}>Appliquer la substitution</Button><Button type="button" variant="outline" onClick={() => void action(item, "mark-line-unavailable", { lineId: line.id, reason })}>Marquer indisponible</Button></div></article>;
+  return <article className="min-w-0 rounded-2xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="font-black">{line.prescribedProductText}</p><p className="text-xs text-dtsc-muted">{line.prescribedQuantity || "Quantité non précisée"} {line.prescribedUnit || ""} · {line.posology || "Posologie non précisée"}</p><p className="text-xs text-dtsc-muted">{stockText} · {label(line.matchingStatus)} · {label(line.dispensingStatus)}</p></div><PharmacyStatus status={line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus}>{label(line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus)}</PharmacyStatus></div><div className="mt-3 grid min-w-0 gap-2 md:grid-cols-3"><Choice name="productId" labelText="Produit correspondant" value={matched} setValue={setMatched} options={products.map((product) => [product.id, `${product.name}${product.genericName ? ` · ${product.genericName}` : ""}`])} /><Choice name="substitutionAllowed" labelText="Produit substitut" value={substitute} setValue={setSubstitute} options={products.filter((product) => product.genericSubstitutionAllowed).map((product) => [product.id, product.name])} /><Field name="reason" labelText="Motif / commentaire"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></Field></div><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!matched} onClick={() => void action(item, "match-line", { lineId: line.id, productId: matched })}>Rapprocher le produit</Button><Button type="button" variant="outline" disabled={!substitute || !line.substitutionAllowed} onClick={() => void action(item, "substitute-line", { lineId: line.id, substituteProductId: substitute, reason })}>Appliquer la substitution</Button><Button type="button" variant="outline" onClick={() => void action(item, "mark-line-unavailable", { lineId: line.id, reason })}>Marquer indisponible</Button></div></article>;
 }
 
 function PrescriptionForm({ open, close, form, setForm, dataset, save, saving }: { open: boolean; close: () => void; form: FormState; setForm: React.Dispatch<React.SetStateAction<FormState>>; dataset: Dataset | null; save: (event: FormEvent<HTMLFormElement>) => Promise<void>; saving: boolean }) {
@@ -378,7 +402,7 @@ function PrescriptionForm({ open, close, form, setForm, dataset, save, saving }:
   </form></Dialog>;
 }
 
-function Empty() { return <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucune ordonnance n&apos;a encore été enregistrée. Ajoutez une ordonnance pour suivre sa validation, sa dispensation et son lien avec les ventes.</p>; }
+function Empty({ filtered }: { filtered: boolean }) { return <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">{filtered ? "Aucune ordonnance ne correspond à cet onglet ou à cette recherche." : "Aucune ordonnance n’a encore été enregistrée. Ajoutez une ordonnance pour suivre sa validation, sa dispensation et son lien avec les ventes."}</p>; }
 function Section({ title, children }: { title: string; children: ReactNode }) { return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-dtsc-border p-3"><h4 className="font-black text-emerald-700 dark:text-emerald-300">{title}</h4>{children}</section>; }
 function Fields({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>; }
 function Grid({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>; }
@@ -386,6 +410,5 @@ function Card({ title, text }: { title: string; text: string }) { return <articl
 function Help({ text }: { text?: string }) { return text ? <span title={text} aria-label={text} className="inline-flex"><CircleHelp className="h-3.5 w-3.5" /></span> : null; }
 function Field({ name, labelText, children }: { name: string; labelText: string; children: ReactNode }) { return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{labelText}<Help text={HELP[name] || `Renseignez ${labelText.toLocaleLowerCase("fr")} pour compléter le suivi de l'ordonnance.`} /></span>{children}</label>; }
 function Choice({ name, labelText, value, setValue, options }: { name: string; labelText: string; value: string; setValue: (value: string) => void; options: string[][] }) { return <Field name={name} labelText={labelText}><select value={value} onChange={(event) => setValue(event.target.value)} className="h-11 w-full min-w-0 truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner...</option>{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select></Field>; }
-function Badge({ value }: { value: string }) { return <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">{label(value)}</span>; }
 function label(value: string) { return LABELS[value] || value.replaceAll("_", " ").toLocaleLowerCase("fr"); }
 function date(value: string) { return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)); }

@@ -18,6 +18,9 @@ echo "Regenerating and validating the canonical Prisma runtime contract..."
 pnpm prisma:generate
 node scripts/qa-prisma-canonical-party-runtime.mjs
 
+echo "Checking pending migrations and taking a Neon snapshot before migrating (#1408)..."
+node scripts/neon-pre-migration-guard.mjs
+
 echo "Applying production Prisma migrations..."
 migration_attempt=1
 migration_max_attempts=4

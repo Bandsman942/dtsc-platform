@@ -191,7 +191,7 @@ Avant de modifier le dépôt, lire [AGENTS.md](AGENTS.md), le [guide de contribu
 1. Partir du dernier `main`, ouvrir une issue avec ses labels et créer une branche numérotée. Utiliser Conventional Commits.
 2. Dans la même PR, incrémenter la [version SemVer](docs/RELEASE_VERSIONING.md), **adapter le README** et mettre à jour le changelog, les documents concernés et la recette. Remplacer le premier paragraphe sous « Version du dépôt » par l’évolution et son impact concret. Corriger aussi les rubriques que la modification rend obsolètes.
 3. Exécuter les contrôles locaux et les tests du domaine. Attendre les contrôles GitHub *Delivery governance*, *Quality*, *Migration* et les vérifications spécialisées applicables. Résoudre les remarques de revue et obtenir la validation du propriétaire avant fusion.
-4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
+4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, prend un instantané Neon et refuse les migrations destructives non autorisées s’il y a des migrations en attente, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
 5. **Après chaque déploiement réussi**, vérifier la version et le contenu du README au SHA exact déclaré `READY`. Le [workflow de publication](.github/workflows/production-release.yml) contrôle la note et lie le README à la Release. Comparer la description au résultat livré. Tout écart exige une PR corrective avant de considérer la documentation à jour.
 
 ### Contrôles locaux
@@ -225,5 +225,9 @@ Les preuves locales, la CI, la validation du propriétaire et la preuve de produ
 | IA et assistants | [Orchestration IA](docs/STANDARD_AI_ORCHESTRATION_ARCHITECTURE.md) |
 | UX, responsive et formulaires | [Design système](docs/DTSC_FRONTEND_DESIGN_SYSTEM.md) · [Contrat responsive](docs/RESPONSIVE_UI_CONTRACT.md) · [Formulaires](docs/FORM_UX_CONTRACT.md) |
 | CI, recette et livraison | [QA de régression](docs/QA_REGRESSION_CHECKLIST.md) · [Politique Vercel](docs/VERCEL_PRODUCTION_ONLY_POLICY.md) · [Gouvernance](docs/DELIVERY_GOVERNANCE.md) |
+
+## Licence
+
+Code propriétaire, tous droits réservés : voir [LICENSE](LICENSE). Parties de tiers : voir [NOTICE](NOTICE).
 
 **DTSC — Data and Tech Solutions Consulting** · [dtsc-platform.com](https://dtsc-platform.com)
