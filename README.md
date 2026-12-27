@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.3
+## Version du dépôt · v1.78.4
 
-Avant chaque migration de production, le déploiement prend un instantané Neon de la base, gardé 14 jours, et refuse une migration qui supprime une table, une colonne ou des lignes sans autorisation nommée. Une tâche de nuit, éteinte par défaut, masque les adresses IP des journaux d’API après 30 jours et les supprime après 90 jours. L’exploitation gagne un point de retour avant chaque migration ; aucun parcours client ne change.
+Le code de DTSC Platform passe sous [licence propriétaire DTSC](LICENSE) : sa consultation publique n’accorde plus le droit de le copier ou de l’exploiter. Les parties reprises du modèle Vercel gardent leur licence Apache 2.0, rappelée dans [NOTICE](NOTICE). Aucun parcours client ni comportement de l’application ne change.
 
 ### Vérifier la version en service
 
@@ -223,5 +223,9 @@ Les preuves locales, la CI, la validation du propriétaire et la preuve de produ
 | IA et assistants | [Orchestration IA](docs/STANDARD_AI_ORCHESTRATION_ARCHITECTURE.md) |
 | UX, responsive et formulaires | [Design système](docs/DTSC_FRONTEND_DESIGN_SYSTEM.md) · [Contrat responsive](docs/RESPONSIVE_UI_CONTRACT.md) · [Formulaires](docs/FORM_UX_CONTRACT.md) |
 | CI, recette et livraison | [QA de régression](docs/QA_REGRESSION_CHECKLIST.md) · [Politique Vercel](docs/VERCEL_PRODUCTION_ONLY_POLICY.md) · [Gouvernance](docs/DELIVERY_GOVERNANCE.md) |
+
+## Licence
+
+Code propriétaire, tous droits réservés : voir [LICENSE](LICENSE). Parties de tiers : voir [NOTICE](NOTICE).
 
 **DTSC — Data and Tech Solutions Consulting** · [dtsc-platform.com](https://dtsc-platform.com)
