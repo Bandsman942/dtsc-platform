@@ -1,7 +1,13 @@
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { oncePerRender } from "@/lib/render-cache";
 import { canAccessAdminBlock, parseAdminRoleAccess, type AdminBlockId, type AdminRoleAccess } from "@/lib/admin-access";
-import { canReadAdminSectionByIndividualGrant } from "@/lib/dtsc-individual-permissions";
+import {
+  adminSectionManagePermission,
+  getIndividualSectionDecision,
+  resolveDtscIndividualPermissionState,
+  type DtscIndividualPermissionState,
+} from "@/lib/dtsc-individual-permissions";
 
 export const businessRoleCodes = {
   CEO: "CEO",
@@ -66,7 +72,8 @@ export async function ensureDefaultPositions() {
   }
 }
 
-export async function getCollaboratorBusinessContext(userId: string) {
+/** Read once per page render, and again on every API call. */
+export const getCollaboratorBusinessContext = oncePerRender(async (userId: string) => {
   const employee = await prisma.hrcfoEmployee.findFirst({
     where: { userId, status: { not: "EXITED" } },
     include: { position: true },
@@ -78,7 +85,7 @@ export async function getCollaboratorBusinessContext(userId: string) {
   const positionCode = normalizePositionCode(employee.position?.code || employee.positionCode || employee.jobTitle);
   const businessRoles = positionCode ? [positionCode] : [];
   return { employee, positionCode, businessRoles };
-}
+});
 
 export async function hasBusinessRole(userId: string, roles: string[]) {
   const context = await getCollaboratorBusinessContext(userId);
@@ -89,8 +96,9 @@ export async function canAccessAdminBlockByPosition(userId: string, role: UserRo
   if (role === UserRole.ADMIN) {
     return true;
   }
-  if (await canReadAdminSectionByIndividualGrant(userId, blockId)) {
-    return true;
+  const individual = getIndividualSectionDecision(await resolveDtscIndividualPermissionState(userId), blockId);
+  if (individual) {
+    return individual === "ALLOW";
   }
   const context = await getCollaboratorBusinessContext(userId);
   return adminBlockMatchesOfficialPosition(blockId, context.positionCode);
@@ -119,7 +127,12 @@ export function isSensitiveAdminBlock(blockId: AdminBlockId) {
   return Boolean(sensitiveAdminBlockPositions[blockId]);
 }
 
-export async function canAccessAdminSection(user: { id: string; role: UserRole }, blockId: AdminBlockId, accessInput?: AdminRoleAccess | unknown) {
+export async function canAccessAdminSection(
+  user: { id: string; role: UserRole },
+  blockId: AdminBlockId,
+  accessInput?: AdminRoleAccess | unknown,
+  permissionState?: DtscIndividualPermissionState,
+) {
   if (user.role === UserRole.ADMIN) {
     return true;
   }
@@ -127,8 +140,12 @@ export async function canAccessAdminSection(user: { id: string; role: UserRole }
     return false;
   }
 
-  if (await canReadAdminSectionByIndividualGrant(user.id, blockId)) {
-    return true;
+  const individual = getIndividualSectionDecision(
+    permissionState || await resolveDtscIndividualPermissionState(user.id),
+    blockId,
+  );
+  if (individual) {
+    return individual === "ALLOW";
   }
 
   const access = accessInput && typeof accessInput === "object" && "MANAGER" in accessInput
@@ -142,6 +159,24 @@ export async function canAccessAdminSection(user: { id: string; role: UserRole }
     return true;
   }
 
+  const context = await getCollaboratorBusinessContext(user.id);
+  return adminBlockMatchesOfficialPosition(blockId, context.positionCode);
+}
+
+/**
+ * Creating, changing or deleting in an area held by a position. Opening the area is not enough:
+ * it takes the official position or the individual "manage" permission.
+ */
+export async function canManageAdminSection(
+  user: { id: string; role: UserRole },
+  blockId: AdminBlockId,
+  accessInput?: AdminRoleAccess | unknown,
+) {
+  if (user.role === UserRole.ADMIN) return true;
+  const individual = await resolveDtscIndividualPermissionState(user.id);
+  const permission = adminSectionManagePermission(blockId);
+  if (individual.denied.has(permission) || !await canAccessAdminSection(user, blockId, accessInput, individual)) return false;
+  if (!isSensitiveAdminBlock(blockId) || individual.allowed.has(permission)) return true;
   const context = await getCollaboratorBusinessContext(user.id);
   return adminBlockMatchesOfficialPosition(blockId, context.positionCode);
 }

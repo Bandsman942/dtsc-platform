@@ -35,20 +35,22 @@ for (const [, sentence, digest] of recorded) assert.equal(digestAccountConsentSt
 const route = read("app/api/auth/sign-up/route.ts");
 const check = route.indexOf("rawBody.legalStatement !== consent.text");
 assert.ok(check > 0 && check < route.indexOf("createPendingRegistration({") && check < route.indexOf("tx.user.create"));
-assert.match(route, /statementDigest: digestAccountConsentStatement\(consent\.text\)/);
-assert.match(route, /metadataJson: \{ statement: consent\.text,/);
+const proof = read("lib/account-legal-update.ts");
+assert.match(proof, /statementDigest: digestAccountConsentStatement\(consent\.text\)/);
+assert.match(proof, /metadataJson: \{ statement: consent\.text,/);
+assert.match(route, /accountConsentRecord\.create\(\{ data: consentProof\(createdUser\.id, locale, "ACCOUNT_SIGN_UP"\) \}\)/);
 assert.doesNotMatch(route, /accept-language/, "The proof follows the language of the screen.");
 assert.doesNotMatch(route, /accountConsentRecord\.(?:update|upsert|delete)/, "A proof is never changed.");
 
 // 4. The four pages use the language that the visitor chose, then the one of the browser.
 for (const page of ["sign-in", "sign-up", "forgot-password", "reset-password"]) assert.match(read(`app/auth/${page}/page.tsx`), /getPreferredPublicLocale\(\)/, page);
-assert.match(read("app/auth/sign-up/page.tsx"), /accountConsentStatement\(uiLocale\)/);
+assert.match(read("app/auth/sign-up/page.tsx"), /consentForScreen\(uiLocale\)/);
 assert.match(read("components/auth/auth-form.tsx"), /legalStatement: consent\?\.text/);
 assert.match(read("components/auth/legal-consent-field.tsx"), /consent\.parts\.map/);
 assert.doesNotMatch(read("components/auth/legal-consent-field.tsx"), /defaultChecked/, "The box is never ticked in advance.");
 
 // 5. Every reason that these APIs give has a message in both languages.
-const reasons = new Set(["app/api/auth/sign-up", "app/api/auth/sign-in", "app/api/auth/mfa/challenge", "app/api/auth/reset-password"]
+const reasons = new Set(["app/api/auth/sign-up", "app/api/auth/sign-in", "app/api/auth/mfa/challenge", "app/api/auth/reset-password", "app/api/account/legal-consent"]
   .flatMap((path) => [...read(`${path}/route.ts`).matchAll(/(?:reason: |refuse\()"([A-Z_]+)"/g)].map(([, reason]) => reason))
   .concat([...read("lib/otp.ts").matchAll(/reason: "([A-Z_]+)"/g)].map(([, reason]) => reason)));
 reasons.delete("PASSWORD_RESET_COMPLETED"); // a success

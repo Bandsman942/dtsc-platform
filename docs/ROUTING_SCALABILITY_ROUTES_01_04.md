@@ -32,6 +32,8 @@
 
 **Deuxième pilote (Gaming)** : 24 routes Gaming et paramètres dynamiques regroupés en un dispatcher statique allowlisté, avec 24 handlers byte-pour-byte immuables, méthodes GET/POST/PATCH/OPTIONS, même contexte `organizationId` et identifiants (`sessionId`, `stationId`, `tournamentId`, etc.).
 
+**Congés, temps, paie et Mon espace RH (#1431)** : 19 adresses dans cinq fichiers de route, avec `dispatchRoutes` (`lib/enterprise/common/route-dispatch.ts`). La liste des adresses et des méthodes est fixe ; chaque `handler.ts` garde ses contrôles d’accès, sa validation et son audit. Adresse inconnue : 404. Méthode refusée : 405. Budget : 873 fichiers pour 875. Toute nouvelle route demande donc d’en regrouper d’autres.
+
 **Étapes suivantes sans extrapolation** : attaquer une famille de 20–50 endpoints RETAIL, puis Pharmacie, Santé et Administration; chaque famille doit disposer de preuves GET/POST/PATCH/DELETE, params dynamiques, multipart, webhooks, E2E navigateur et interdiction des fuites multi-tenant **avant** migration. Ne pas déplacer aveuglément 545 routes API entreprise en une passe, ne pas modifier les contracts HTTP.
 
 ## ROUTES-03 — workspaces dynamiques à UI conservée

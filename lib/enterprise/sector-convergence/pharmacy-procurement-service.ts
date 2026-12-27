@@ -134,7 +134,7 @@ export async function convergePharmacyReceipt(
           receivedAt: source.receivedAt,
           receivedByUserId: actorUserId,
           notes: `Pharmacy receipt ${source.id}`,
-          items: { create: receiptItems.map((item) => ({ organizationId, purchaseItemId: item.purchaseItemId, quantityReceived: item.quantityReceived })) },
+          items: { create: receiptItems.map((item) => ({ purchaseItemId: item.purchaseItemId, quantityReceived: item.quantityReceived } satisfies Prisma.EnterprisePurchaseReceiptItemUncheckedCreateWithoutReceiptInput)) },
         },
         include: { items: true },
       });

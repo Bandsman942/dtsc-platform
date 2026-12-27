@@ -1,6 +1,9 @@
 import type { Prisma, EnterpriseEmploymentContract } from "@prisma/client";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { tellFinanceApprover, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
+import { enterpriseBusinessToday } from "@/lib/enterprise/business-context";
+import { employmentRelationFor, lastDayIsReached } from "@/lib/enterprise/hr-payroll/employment-life";
 import {
   assertActiveCustomerEmployee,
   assertOrganizationApprovalDecision,
@@ -11,13 +14,16 @@ import {
 import type {
   employmentContractCreateSchema,
   employmentContractDecisionSchema,
+  employmentContractEndSchema,
   employmentContractUpdateSchema,
 } from "@/lib/enterprise/hr-payroll/schemas";
+import { recordEmployeeDeparture } from "@/lib/enterprise/hr-payroll/employees";
 import { prisma } from "@/lib/prisma";
 
 type ContractCreateInput = z.infer<typeof employmentContractCreateSchema>;
 type ContractUpdateInput = z.infer<typeof employmentContractUpdateSchema>;
 type ContractDecisionInput = z.infer<typeof employmentContractDecisionSchema>;
+type ContractEndInput = z.infer<typeof employmentContractEndSchema>;
 type ContractReferenceInput = Pick<ContractCreateInput, "jobTitle" | "departmentId" | "siteId">;
 type ContractDateInput = Pick<ContractCreateInput, "startDate" | "endDate" | "probationEndDate">;
 
@@ -48,6 +54,27 @@ function ensureContractDates(input: ContractDateInput) {
   if (input.endDate && input.endDate < input.startDate) throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_DATE_RANGE_INVALID", 409);
   if (input.probationEndDate && input.probationEndDate < input.startDate) throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_PROBATION_INVALID", 409);
   if (input.endDate && input.probationEndDate && input.probationEndDate > input.endDate) throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_PROBATION_INVALID", 409);
+}
+
+/** The terms of a contract as they stood, kept before they change. */
+function contractSnapshot(contract: EnterpriseEmploymentContract) {
+  return {
+    reference: contract.reference,
+    versionNumber: contract.versionNumber,
+    status: contract.status,
+    contractType: contract.contractType,
+    startDate: contract.startDate.toISOString(),
+    endDate: contract.endDate?.toISOString() || null,
+    probationEndDate: contract.probationEndDate?.toISOString() || null,
+    jobTitle: contract.jobTitle,
+    departmentId: contract.departmentId,
+    siteId: contract.siteId,
+    baseCompensation: contract.baseCompensation.toString(),
+    compensationCurrency: contract.compensationCurrency,
+    payFrequency: contract.payFrequency,
+    standardHoursPerWeek: contract.standardHoursPerWeek?.toString() || null,
+    terms: contract.terms,
+  };
 }
 
 function splitMemberDisplayName(name: string, email: string) {
@@ -125,6 +152,13 @@ async function resolveOrInitializeContractEmployee(
   return { employee, initializedFromMembership };
 }
 
+/** The person who decides is told in the transaction that asks for the decision. The notice names the contract, never its amount. */
+async function requestContractApproval(tx: Prisma.TransactionClient, organizationId: string, contractId: string, requestedByUserId: string, approverUserId: string) {
+  const target = { organizationId, targetEntityType: "EnterpriseEmploymentContract", targetEntityId: contractId };
+  const approval = await tx.enterpriseApproval.create({ data: { ...target, requestedByUserId, approverUserId } });
+  await tellFinanceApprover(tx, { ...target, approvalId: approval.id, recipientUserId: approverUserId });
+}
+
 export async function createEnterpriseEmploymentContract(organizationId: string, actorUserId: string, input: ContractCreateInput) {
   ensureContractDates(input);
   return prisma.$transaction(async (tx) => {
@@ -136,8 +170,9 @@ export async function createEnterpriseEmploymentContract(organizationId: string,
       where: { organizationId, employeeId: employee.id, status: "ACTIVE", archivedAt: null },
       orderBy: { versionNumber: "desc" },
     });
+    // An archived contract keeps its number: reading past it would give the same one twice, and refuse the new contract.
     const latest = await tx.enterpriseEmploymentContract.findFirst({
-      where: { organizationId, employeeId: employee.id, archivedAt: null },
+      where: { organizationId, employeeId: employee.id },
       orderBy: { versionNumber: "desc" },
       select: { versionNumber: true },
     });
@@ -166,15 +201,7 @@ export async function createEnterpriseEmploymentContract(organizationId: string,
         createdByUserId: actorUserId,
       },
     });
-    await tx.enterpriseApproval.create({
-      data: {
-        organizationId,
-        targetEntityType: "EnterpriseEmploymentContract",
-        targetEntityId: contract.id,
-        requestedByUserId: actorUserId,
-        approverUserId: input.approverUserId,
-      },
-    });
+    await requestContractApproval(tx, organizationId, contract.id, actorUserId, input.approverUserId);
     await publishHrEvent(tx, {
       organizationId,
       entityType: "EnterpriseEmploymentContract",
@@ -254,23 +281,7 @@ export async function updateEnterpriseEmploymentContract(
         contractId: contract.id,
         revisionNumber: contract.revision,
         savedByUserId: actorUserId,
-        snapshotJson: {
-          reference: contract.reference,
-          versionNumber: contract.versionNumber,
-          status: contract.status,
-          contractType: contract.contractType,
-          startDate: contract.startDate.toISOString(),
-          endDate: contract.endDate?.toISOString() || null,
-          probationEndDate: contract.probationEndDate?.toISOString() || null,
-          jobTitle: contract.jobTitle,
-          departmentId: contract.departmentId,
-          siteId: contract.siteId,
-          baseCompensation: contract.baseCompensation.toString(),
-          compensationCurrency: contract.compensationCurrency,
-          payFrequency: contract.payFrequency,
-          standardHoursPerWeek: contract.standardHoursPerWeek?.toString() || null,
-          terms: contract.terms,
-        },
+        snapshotJson: contractSnapshot(contract),
       },
     });
 
@@ -291,15 +302,7 @@ export async function updateEnterpriseEmploymentContract(
         revision: { increment: 1 },
       },
     });
-    await tx.enterpriseApproval.create({
-      data: {
-        organizationId,
-        targetEntityType: "EnterpriseEmploymentContract",
-        targetEntityId: contract.id,
-        requestedByUserId: actorUserId,
-        approverUserId: input.approverUserId,
-      },
-    });
+    await requestContractApproval(tx, organizationId, contract.id, actorUserId, input.approverUserId);
     await publishHrEvent(tx, {
       organizationId,
       entityType: "EnterpriseEmploymentContract",
@@ -360,9 +363,12 @@ export async function decideEnterpriseEmploymentContract(organizationId: string,
         data: { status: "REJECTED", decidedAt: new Date(), decisionComment: input.comment, revision: { increment: 1 } },
       });
       await publishHrEvent(tx, { organizationId, entityType: "EnterpriseEmploymentContract", entityId: contract.id, eventType: "EMPLOYMENT_CONTRACT_REJECTED", summary: `Contrat ${contract.reference} rejeté`, actorUserId, fromStatus: "PENDING_APPROVAL", toStatus: "DRAFT" });
+      await tellFinanceAuthor(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseEmploymentContract", targetEntityId: contract.id, recipientUserId: approval.requestedByUserId, actorUserId, reason: input.comment });
       return tx.enterpriseEmploymentContract.findUniqueOrThrow({ where: { id: contract.id } });
     }
 
+    // Someone who left meanwhile would come back to work with this signature.
+    const employee = await assertActiveCustomerEmployee(tx, organizationId, contract.employeeId);
     const position = await resolveContractPosition(tx, organizationId, contract);
     if (contract.departmentId) {
       const department = await tx.enterpriseDepartment.findFirst({ where: { id: contract.departmentId, organizationId, isActive: true }, select: { id: true } });
@@ -380,7 +386,10 @@ export async function decideEnterpriseEmploymentContract(organizationId: string,
     if (previousActive) {
       await tx.enterpriseEmploymentContract.update({
         where: { id: previousActive.id },
-        data: { status: "ENDED", endedAt: contract.startDate, endReason: `Remplacé par ${contract.reference}`, revision: { increment: 1 } },
+        // Its last day is the eve of the new one, unless an earlier one was already written.
+        data: previousActive.endDate && previousActive.endDate < contract.startDate
+          ? { status: "ENDED", endedAt: previousActive.endDate, revision: { increment: 1 } }
+          : { status: "ENDED", endedAt: new Date(contract.startDate.getTime() - 24 * 60 * 60 * 1000), endReason: `Remplacé par ${contract.reference}`, revision: { increment: 1 } },
       });
     }
 
@@ -395,7 +404,7 @@ export async function decideEnterpriseEmploymentContract(organizationId: string,
       data: {
         baseCompensation: contract.baseCompensation,
         compensationCurrency: contract.compensationCurrency,
-        employmentType: contract.contractType,
+        employmentType: employmentRelationFor(contract.contractType, employee.employmentType),
         positionId: position?.id || null,
         positionCode: position?.positionCode || null,
         departmentId: contract.departmentId || position?.departmentId || null,
@@ -406,6 +415,43 @@ export async function decideEnterpriseEmploymentContract(organizationId: string,
     await tx.enterpriseApproval.update({ where: { id: approval.id }, data: { status: "APPROVED", decidedAt: new Date(), decisionComment: input.comment || null, revision: { increment: 1 } } });
     await publishHrEvent(tx, { organizationId, entityType: "EnterpriseEmploymentContract", entityId: contract.id, eventType: "EMPLOYMENT_CONTRACT_ACTIVATED", summary: `Contrat ${contract.reference} activé`, actorUserId, fromStatus: "PENDING_APPROVAL", toStatus: "ACTIVE", metadataJson: { positionId: position?.id || null, departmentId: contract.departmentId || position?.departmentId || null, siteId: contract.siteId || null } });
     return tx.enterpriseEmploymentContract.findUniqueOrThrow({ where: { id: contract.id } });
+  });
+}
+
+/**
+ * An active contract ends on its last day, with its reason (#1416). Before that day the contract stays active and only
+ * carries its date: a person confirms the end when it comes. `departure`: the person leaves the company as well.
+ */
+export async function endEnterpriseEmploymentContract(organizationId: string, contractId: string, actorUserId: string, input: ContractEndInput) {
+  return prisma.$transaction(async (tx) => {
+    const contract = await tx.enterpriseEmploymentContract.findFirst({ where: { id: contractId, organizationId, archivedAt: null } });
+    if (!contract) throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_NOT_FOUND", 404);
+    if (contract.status !== "ACTIVE") throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_NOT_ACTIVE", 409);
+    if (contract.revision !== input.revision) throw new EnterpriseDomainConflictError();
+    const today = await enterpriseBusinessToday(tx, organizationId);
+    const ended = lastDayIsReached(input.endDate, today);
+    // A contract that has not begun can be called off: someone leaves, or never comes.
+    const calledOff = ended && !lastDayIsReached(contract.startDate, today);
+    if (input.endDate < contract.startDate && !calledOff) throw new EnterpriseDomainError("EMPLOYMENT_CONTRACT_DATE_RANGE_INVALID", 409);
+    if (input.departure && !ended) throw new EnterpriseDomainError("EMPLOYEE_DEPARTURE_DATE_AHEAD", 409);
+
+    const updated = await tx.enterpriseEmploymentContract.updateMany({
+      where: { id: contract.id, organizationId, status: "ACTIVE", archivedAt: null, revision: input.revision },
+      data: { endDate: input.endDate, endReason: input.reason, ...(ended ? { status: "ENDED", endedAt: input.endDate } : {}), updatedByUserId: actorUserId, revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await tx.enterpriseEmploymentContractRevision.create({
+      data: { organizationId, contractId: contract.id, revisionNumber: contract.revision, savedByUserId: actorUserId, snapshotJson: contractSnapshot(contract) },
+    });
+    await publishHrEvent(tx, {
+      organizationId, entityType: "EnterpriseEmploymentContract", entityId: contract.id,
+      eventType: ended ? "EMPLOYMENT_CONTRACT_ENDED" : "EMPLOYMENT_CONTRACT_END_PLANNED",
+      summary: ended ? `Contrat ${contract.reference} terminé` : `Fin du contrat ${contract.reference} prévue`,
+      actorUserId, fromStatus: "ACTIVE", toStatus: ended ? "ENDED" : "ACTIVE",
+      metadataJson: { endDate: input.endDate.toISOString(), reason: input.reason, departure: input.departure, previousRevision: contract.revision },
+    });
+    if (input.departure) await recordEmployeeDeparture(tx, { organizationId, employeeId: contract.employeeId, actorUserId, date: input.endDate, reason: input.reason });
+    return { contract: await tx.enterpriseEmploymentContract.findUniqueOrThrow({ where: { id: contract.id } }), ended };
   });
 }
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { hrDialogs, hrScreens, payrollScreens, timeScreens } from "./lib/hr-screens.mjs";
 
 const root = process.cwd();
 const domain = (process.argv[2] || "all").toLowerCase();
@@ -90,6 +91,10 @@ const content = Object.fromEntries(Object.entries(files).map(([key, file]) => [k
 // Les façades historiques délèguent désormais vers des workspaces professionnels spécialisés.
 // Les contrôles de l'itération 03 doivent suivre la surface effectivement rendue, sans forcer
 // la duplication de l'implémentation dans les routeurs de compatibilité.
+// #1416: the HR module has one file per view, form and record, and shares the dialogs of the registers.
+content.hr = hrScreens() + hrDialogs();
+content.time = timeScreens() + hrDialogs();
+content.payroll = payrollScreens() + hrDialogs();
 content.projects = [
   content.projects,
   read("components/enterprise/professional/enterprise-projects-services-workspace.tsx"),
@@ -162,7 +167,7 @@ const checks = {
     for (const marker of ["EnterpriseEmployeesIdentityWorkspace", "approverUserId", "baseCompensation"]) need(content.hr, marker, "RH professionnelle — invariants métier");
     for (const localized of [
       ["hr.newContractDialog", "Nouveau contrat de travail", "New employment contract"],
-      ["hr.orgSection", "Organigramme mobile", "Mobile organization chart"],
+      ["hr.orgTab", "Organisation", "Organization"],
     ]) {
       needLocalized({ ui: content.hr, key: localized[0], fr: content.peopleFr, frValue: localized[1], en: content.peopleEn, enValue: localized[2], scope: "RH professionnelle localisée" });
     }
@@ -171,8 +176,8 @@ const checks = {
   time() {
     for (const marker of ["partialDay", "approved", "billable", "approverUserId", "<form"]) need(content.time, marker, "Temps et congés — invariants métier");
     for (const localized of [
-      ["time.newLeave", "Nouvelle demande de congé", "New leave request"],
-      ["time.newTimesheet", "Nouvelle feuille de temps", "New timesheet"],
+      ["time.requestLeave", "Demander un congé", "Request leave"],
+      ["time.declareTime", "Déclarer du temps", "Declare time"],
     ]) {
       needLocalized({ ui: content.time, key: localized[0], fr: content.peopleFr, frValue: localized[1], en: content.peopleEn, enValue: localized[2], scope: "Temps et congés localisés" });
     }
@@ -180,8 +185,8 @@ const checks = {
   payroll() {
     for (const marker of ["employeeIds", "adjustments", "PENDING_APPROVAL", "payroll-runs", "cancel", "<form"]) need(content.payroll, marker, "Paie professionnelle — invariants métier");
     for (const localized of [
-      ["payroll.prepareAssistant", "Assistant de préparation de paie", "Payroll preparation assistant"],
-      ["payroll.runApproved", "La paie est approuvée et les bulletins privés ont été générés.", "Payroll is approved and private payslips have been generated."],
+      ["payroll.prepareRun", "Préparer une paie", "Prepare payroll"],
+      ["pr.act.approved", "Paie approuvée. Les bulletins sont disponibles.", "Payroll approved. Payslips are available."],
     ]) {
       needLocalized({ ui: content.payroll, key: localized[0], fr: content.peopleFr, frValue: localized[1], en: content.peopleEn, enValue: localized[2], scope: "Paie professionnelle localisée" });
     }
@@ -298,10 +303,13 @@ const checks = {
     need(content.nativeSelect, "text-base", "Contrat NativeSelect iOS");
     for (const marker of ["data-dtsc-dialog-scroll", "shrink-0 border-t", "pb-[max(0.75rem,env(safe-area-inset-bottom))]", "window.visualViewport", "--dtsc-dialog-visual-height", "presentation === \"editor\""]) need(content.dialog, marker, "Contrat Dialog editor mobile partagé");
     for (const key of ["sales", "inventory", "hr", "time", "payroll", "projects", "assets"]) {
-      needAny(content[key], ["h-[9", 'presentation="editor"'], `Dialogue mobile ${key}`);
+      needAny(content[key], ["h-[9", 'presentation="editor"', 'presentation={editor ? "editor"'], `Dialogue mobile ${key}`);
       if (key === "sales") {
         need(content[key], 'presentation="editor"', "Actions mobiles sales — présentation editor");
         need(content[key], "footer={<", "Actions mobiles sales — footer persistant");
+      } else if (["hr", "time", "payroll"].includes(key)) {
+        need(content[key], "<FinanceFormDialog", `Formulaires ${key} — dialogue commun`);
+        need(content[key], "footer={<", `Actions mobiles ${key} — footer persistant`);
       } else {
         need(content[key], "sticky bottom-0", `Actions mobiles ${key}`);
       }

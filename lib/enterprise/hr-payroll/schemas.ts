@@ -82,6 +82,11 @@ export const employmentContractDecisionSchema = z.object({
   comment: z.string().trim().max(2000).optional().nullable(),
 }).superRefine(requireRejectionReason);
 
+const endReason = z.string().trim().min(3).max(500);
+export const employmentContractEndSchema = z.object({ revision: z.coerce.number().int().positive(), endDate: z.coerce.date(), reason: endReason, departure: z.boolean().default(false) });
+export const employeeDepartureSchema = z.object({ action: z.literal("DEPART"), revision: z.coerce.number().int().positive(), date: z.coerce.date(), reason: endReason });
+export const employeeReinstateSchema = z.object({ action: z.literal("REINSTATE"), revision: z.coerce.number().int().positive() });
+
 export const leaveRequestCreateSchema = z.object({
   employeeId: z.string().trim().min(1),
   leaveType: z.enum(LEAVE_TYPES),
@@ -141,6 +146,11 @@ export const timesheetCreateSchema = z.object({
   });
 });
 
+export const timesheetWithdrawSchema = z.object({
+  revision: z.coerce.number().int().positive(),
+  reason: z.string().trim().max(2000).optional().nullable(),
+});
+
 export const payrollPeriodCreateSchema = z.object({
   code: z.string().trim().min(2).max(80).transform((value) => value.toUpperCase()),
   name: z.string().trim().min(2).max(240),
@@ -149,7 +159,8 @@ export const payrollPeriodCreateSchema = z.object({
   payDate: z.coerce.date().optional().nullable(),
 }).superRefine((value, ctx) => {
   if (value.periodEnd < value.periodStart) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La fin de période de paie ne peut pas précéder son début.", path: ["periodEnd"] });
-  if (value.payDate && value.payDate < value.periodStart) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La date de paiement prévue ne peut pas précéder le début de la période.", path: ["payDate"] });
+  // Same rule as the service: what was earned until the last day is paid from that day on.
+  if (value.payDate && value.payDate < value.periodEnd) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "La date de paiement prévue ne peut pas précéder la fin de la période.", path: ["payDate"] });
 });
 
 const payrollAdjustmentSchema = z.object({
@@ -184,4 +195,12 @@ export const payrollRunDecisionSchema = z.object({
 export const payrollRunCancelSchema = z.object({
   revision: z.coerce.number().int().positive(),
   reason: z.string().trim().min(3).max(2000),
+});
+export const payrollRunWithdrawSchema = z.object({
+  revision: z.coerce.number().int().positive(),
+});
+
+export const payrollPeriodTransitionSchema = z.object({
+  action: z.enum(["CLOSE", "REOPEN"]),
+  revision: z.coerce.number().int().positive(),
 });

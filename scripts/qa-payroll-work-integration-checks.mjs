@@ -55,9 +55,9 @@ expect("Bonus reason is mandatory", workflow.includes("BONUS_REASON_REQUIRED") &
 expect("Deduction reason is mandatory", workflow.includes("DEDUCTION_REASON_REQUIRED") && migration.includes("sprint5_deduction_reason_check"));
 expect("Coverage does not zero salary automatically", workflow.includes('coverage = entries.length === 0') && !/coverage[^\n]{0,100}grossAmount\s*=\s*0/.test(workflow));
 expect("Incomplete coverage requires an explicit reason before submission", workflow.includes("COVERAGE_REASON_REQUIRED") && migration.includes("Incomplete payroll work coverage requires an explicit reason"));
-expect("HR CFO prepares payroll", hrRoute.includes('requireAdminBlockAccess("hrCfo")') && workflow.includes('assertOfficialPosition(actor, "HR_CFO"'));
-expect("CEO approval route is separated", ceoReview.includes('requireAdminBlockAccess("ceo")') && ceoReview.includes('expectedApproverCode: "CEO"'));
-expect("COO approval route is separated for CEO payroll", cooReview.includes('requireAdminBlockAccess("coo")') && cooReview.includes('expectedApproverCode: "COO"'));
+expect("HR CFO prepares payroll", hrRoute.includes('requireAdminBlockAccess("hrCfo", "manage")') && workflow.includes('assertOfficialPosition(actor, "HR_CFO"'));
+expect("CEO approval route is separated", ceoReview.includes('requireAdminBlockAccess("ceo", "manage")') && ceoReview.includes('expectedApproverCode: "CEO"'));
+expect("COO approval route is separated for CEO payroll", cooReview.includes('requireAdminBlockAccess("coo", "manage")') && cooReview.includes('expectedApproverCode: "COO"'));
 expect("Reviewer policy is CEO except CEO payroll to COO", workflow.includes('=== "CEO" ? "COO" : "CEO"'));
 expect("No self approval is enforced server-side", workflow.includes("SELF_APPROVAL_FORBIDDEN") && workflow.includes("payroll.employeeId === actor.id"));
 expect("Budget account is server-derived and narrowed before finance calls", (workflow.match(/accountId: budget\.accountId \|\| undefined/g) || []).length >= 2);

@@ -33,6 +33,10 @@ Touchez Sélectionner pour choisir des lignes, puis Marquer lu, Archiver ou une 
 
 Les favoris conservent un repère personnel. Archiver masque la notification dans le fil courant et le compteur de non-lues ; la restauration remet l'élément dans le fil, avec son état de lecture et sa marque favorite conservés. Les sélections groupées concernent uniquement les lignes choisies sur la page affichée. Aucun de ces gestes ne change la décision métier.
 
+## Durée de conservation
+
+La phrase sous la liste donne la durée. Une notification plus ancienne est effacée la nuit suivante, lue ou non, archivée ou non. Une notification favorite reste tant que vous gardez l'étoile : retirez l'étoile d'une ancienne notification et elle part la nuit suivante. Quand vous quittez une entreprise, ses anciennes notifications partent aussi. Vos tâches, factures et validations restent.
+
 ## Suppression
 
 Supprimer une notification ne supprime jamais l’objet métier correspondant. « Vider les notifications » se trouve dans le menu « … » de la liste et demande une confirmation.

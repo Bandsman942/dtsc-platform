@@ -1,4 +1,5 @@
 import { expect, test } from "./support/test.mjs";
+import { confirmIdentity } from "./support/identity.mjs";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { designRgb } from "../../scripts/lib/design-contract.mjs";
 
@@ -77,9 +78,9 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
         await page.screenshot({ path: testInfo.outputPath("console-"+width+".png") });
       }
     }
-    const payroll = page.locator('[data-console-decisions] a[href*="payroll-approvals"]');
+    const payroll = page.locator('[data-console-decisions] a[href*="decide-payroll"]');
     await expect(payroll).toBeVisible();
-    for (const link of [payroll, page.locator('[data-console-decisions] a[href*="work-approvals"]')]) {
+    for (const link of [payroll, page.locator('[data-console-decisions] a[href*="decide-work"]')]) {
       expect(Number(await link.locator("span").first().innerText())).toBeGreaterThanOrEqual(13);
     }
     await page.emulateMedia({ colorScheme: "dark" });
@@ -88,11 +89,20 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.screenshot({ path: testInfo.outputPath("console-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveClass(/\blight\b/);
-    await expect(payroll).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(payroll.locator("span").first()).toHaveCSS("background-color", designRgb("warning-soft"));
     await payroll.focus();
     await expect(payroll).toBeFocused();
-    await page.locator('[data-console-domain-card="governance"]').click();
-    await page.locator('[data-console-section-card="overview"]').click();
+    // #1434: the decision opens on the same page, and its list holds what the line counts.
+    const waiting = Number(await payroll.locator("span").first().innerText());
+    await payroll.click();
+    await expect(page.locator('[data-console-decision-view="decide-payroll"]').getByRole("button", { name: new RegExp("À approuver|En attente|Pending", "i") }).first()).toContainText(String(waiting));
+    await page.getByRole("link", { name: /Retour à « À traiter »/ }).click();
+    await expect(payroll).toBeVisible();
+    // #1426: the menu leads to each space and back; an old group address opens the space.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('[data-console-spaces] [data-console-space="clients"]').click();
+    await expect(page.locator('[data-console-section-tab="organizations"]')).toHaveAttribute("aria-current", "page");
+    await visit("/admin?group=governance");
     await expect(page.locator("[data-console-decisions]")).toBeVisible();
     for (const n of [1,2]) {
       await visit("/admin/subscriptions?search="+prefix+"&pageSize=20&page="+n);
@@ -114,6 +124,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const target = base+"/api/admin/client-organizations/"+rows[0].id;
     const transition = { action:"set_status",status:"SUSPENDED",expectedStatus:"ACTIVE" };
     expect((await ctx.request.patch(target,{headers,data:transition})).status()).toBe(400);
+    expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Sans confirmation"}})).status()).toBe(428);
+    await confirmIdentity(ctx);
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Recette locale"}})).status()).toBe(200);
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Double envoi"}})).status()).toBe(409);
     await visit("/admin/visits?period=200");
@@ -158,6 +170,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const newsletter = { subject: "QA " + prefix, content: "Contenu de recette " + prefix };
     const mailing = base + "/api/admin/newsletter-broadcast";
     expect((await ctx.request.post(mailing, { headers: { origin: "https://example.test" }, data: newsletter })).status()).toBe(403);
+    await confirmIdentity(ctx);
     expect((await ctx.request.post(mailing, { headers, data: newsletter })).status()).toBe(200);
     const repeated = await ctx.request.post(mailing, { headers, data: newsletter });
     expect(repeated.status()).toBe(409);
@@ -190,6 +203,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.unroute("**/api/admin/access");
     const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
     const accessBlocks = await page.locator('input[name="MANAGER"]').evaluateAll(inputs => inputs.map(input => input.value));
+    await confirmIdentity(ctx);
     try {
       const updated = await ctx.request.patch(base + "/api/admin/access", { headers, data: { MANAGER: accessBlocks, SUPPORT: [] } });
       expect(updated.ok()).toBeTruthy();
@@ -212,8 +226,11 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect(await profile.text()).toContain('"Source"');
     // #1320: business labels, mobile accounts, browser Back and the main action in dark mode.
     await visit("/admin/users?search=" + email);
-    await expect(page.locator('select[name="role"] option[value="ADMIN"]')).toHaveText("Administrateur");
-    await expect(page.locator('select[name="status"] option[value="SUSPENDED"]')).toHaveText("Suspendu");
+    await page.locator("[data-list-filters]").click();
+    const panel1426 = page.locator("[data-list-filter-panel]");
+    for (const label of ["Administrateur", "Suspendu"]) await expect(panel1426.getByText(label, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel1426).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     const accounts = page.locator("[data-console-users-mobile]");
     const account = page.locator("[data-console-user-detail]");
@@ -255,7 +272,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await expect(panel).toHaveCount(0);
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo");
     await visit("/admin/users?search=" + email);
-    const apply = page.locator("[data-console-smart-filter-bar] button[type=submit]").first();
+    const apply = page.getByRole("button", { name: "Créer un compte", exact: true });
     for (const colorScheme of ["dark", "light"]) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator("html")).toHaveClass(new RegExp("\\b" + colorScheme + "\\b"));
@@ -263,12 +280,12 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await expect(apply).toHaveCSS("color", designRgb("action-text", colorScheme));
     }
     // #1322: registered colours produce their hover and opacity forms, and Console controls reach 44 px.
-    const chip = page.getByRole("link", { name: "Manager", exact: true });
-    await expect(chip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const chip = page.locator("[data-list-tools]").getByRole("button", { name: "Manager", exact: true });
+    await expect(chip).toHaveCSS("background-color", designRgb("surface"));
     await chip.hover();
     await expect(chip).toHaveCSS("background-color", designRgb("soft"));
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit"]) {
+    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit", "/admin/security-audit?focus=security-access"]) {
       await visit(path);
       const small = await page.locator("main").first().evaluate(main => [...main.querySelectorAll("button, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])")]
         .map(element => ({ box: element.getBoundingClientRect(), name: element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("name") }))
@@ -280,13 +297,14 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.setViewportSize({ width: 1440, height: 900 });
     await db.user.update({ where: { id: prefix }, data: { locale: "en" } });
     await visit("/admin");
-    await expect(page.locator("[data-console-decisions]")).toContainText("Needs attention");
+    await expect(page.locator("[data-console-decisions]")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("To do");
     for (const [path, texts] of [
       ["/admin/overview", ["Active client organizations", "Platform health"]],
-      ["/admin/users?search=" + email, ["Users and access rights", "Administrator"]],
+      ["/admin/users?search=" + email, ["Accounts", "Administrator"]],
       ["/admin/subscriptions?search=" + prefix, ["Active"]],
       ["/admin/access", ["Administration access rights", "Site visits"]],
-      ["/admin/platform-settings", ["Global settings"]],
+      ["/admin/platform-settings?focus=platform-preferences", ["Global settings"]],
     ]) {
       await visit(path);
       const main = page.locator("main").first();

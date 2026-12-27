@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmShorterRetention, NotificationRetentionStatus, type NotificationRetentionState } from "@/components/admin/notification-retention";
+import { BroadcastHistory } from "@/components/admin/broadcast-history";
 import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import type { FormEvent, ReactNode, RefObject } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
+import { consoleFetch } from "@/lib/client-console-fetch";
+import type { BroadcastSummary } from "@/lib/mail/broadcast-summary";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
 
@@ -30,9 +34,13 @@ type Settings = {
 
 export function AdminSettingsPanel({
   settings,
+  notificationRetention,
+  broadcasts,
   canEdit = true,
 }: {
   settings: Settings;
+  notificationRetention: NotificationRetentionState;
+  broadcasts: BroadcastSummary[];
   canEdit?: boolean;
 }) {
   const { tr } = useConsoleCopy();
@@ -86,7 +94,16 @@ export function AdminSettingsPanel({
       applyLimitsToExistingUsers: form.get("applyLimitsToExistingUsers") === "on",
       reason: form.get("reason"),
     };
-    const response = await fetch("/api/admin/settings", {
+    const days = Number(payload.notificationRetentionDays);
+    if (days < settings.notificationRetentionDays) {
+      const confirmed = await confirmShorterRetention(days, notificationRetention.active, locale);
+      if (!confirmed) {
+        setSettingsSubmitting(false);
+        if (confirmed === null) toastError(translate(locale, "console.notificationRetention.countFailed"));
+        return;
+      }
+    }
+    const response = await consoleFetch("/api/admin/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -108,7 +125,7 @@ export function AdminSettingsPanel({
     const payload = Object.fromEntries(new FormData(form).entries());
 
     try {
-      const response = await fetch("/api/admin/broadcast", {
+      const response = await consoleFetch("/api/admin/broadcast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -122,6 +139,7 @@ export function AdminSettingsPanel({
             : tr("L'envoi groupé en CCI sera traité en arrière-plan.")]),
         );
         form.reset();
+        router.refresh();
       } else {
         const reference = typeof body?.incidentId === "string" ? ` ${tr("Référence incident : {0}.", [body.incidentId])}` : "";
         setBroadcastMessage(
@@ -143,7 +161,7 @@ export function AdminSettingsPanel({
     setNewsletterSubmitting(true);
     if (!await confirmMassSend("Newsletter")) { setNewsletterSubmitting(false); return; }
     const payload = Object.fromEntries(new FormData(form).entries());
-    const response = await fetch("/api/admin/newsletter-broadcast", {
+    const response = await consoleFetch("/api/admin/newsletter-broadcast", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -182,9 +200,12 @@ export function AdminSettingsPanel({
           <Field label={tr("Modification commentaires (minutes)")}>
             <Input name="commentEditWindowMinutes" type="number" defaultValue={settings.commentEditWindowMinutes} min={1} max={1440} />
           </Field>
-          <Field label={tr("Rétention notifications (jours)")}>
-            <Input name="notificationRetentionDays" type="number" defaultValue={settings.notificationRetentionDays} min={7} max={365} />
-          </Field>
+          <div className="md:col-span-2">
+            <Field label={translate(locale, "console.notificationRetention.label")}>
+              <Input name="notificationRetentionDays" type="number" required aria-describedby="notification-retention-status" defaultValue={settings.notificationRetentionDays} min={7} max={365} className="sm:max-w-48" />
+            </Field>
+            <NotificationRetentionStatus id="notification-retention-status" state={notificationRetention} />
+          </div>
           <Field label={tr("Expiration OTP inscription (minutes)")}>
             <Input name="signUpOtpExpirationMinutes" type="number" defaultValue={settings.signUpOtpExpirationMinutes} min={2} max={60} />
           </Field>
@@ -213,7 +234,7 @@ export function AdminSettingsPanel({
             <input name="signUpOtpEnabled" type="checkbox" defaultChecked={settings.signUpOtpEnabled} className="h-4 w-4 accent-cyan-500" />
           </label>
           <Field label={tr("Motif du changement")}>
-            <Input name="reason" required minLength={3} maxLength={500} placeholder={tr("Motif administratif et impact attendu")} />
+            <Input name="reason" aria-label={tr("Motif du changement")} required minLength={3} maxLength={500} placeholder={tr("Motif administratif et impact attendu")} />
           </Field>
           <label className="md:col-span-2 flex items-center justify-between rounded-xl border border-dtsc-border bg-dtsc-page px-4 py-3 text-sm font-bold text-dtsc-ink">
             {tr("Appliquer les limites à tous les utilisateurs existants")}
@@ -256,6 +277,7 @@ export function AdminSettingsPanel({
           </p>
           <Button disabled={!canEdit || broadcastSubmitting} title={canEdit ? tr("Créer une notification et mettre l'email en file pour les utilisateurs actifs.") : tr("Modification réservée au rôle Administrateur.")} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">{broadcastSubmitting ? tr("Mise en file en cours...") : tr("Notifier et mettre en file")}</Button>
         </form>
+        <BroadcastHistory broadcasts={broadcasts} canEdit={canEdit} />
       </div>
 
       <div className="dtsc-card p-6 xl:col-span-2">

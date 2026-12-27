@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import {
@@ -149,12 +150,11 @@ export async function createTailoringMeasurementProfile(organizationId: string, 
         createdByUserId: actorUserId,
         values: {
           create: input.values.map((value) => ({
-            organizationId,
             measurementCode: value.measurementCode,
             value: tailoringDecimal(value.value, 2),
             unit: value.unit,
             notes: tailoringNullable(value.notes),
-          })),
+          } satisfies Prisma.EnterpriseTailoringMeasurementValueUncheckedCreateWithoutProfileInput)),
         },
       },
       include: { values: true },
@@ -255,11 +255,10 @@ export async function createTailoringSizeGrade(organizationId: string, actorUser
         createdByUserId: actorUserId,
         rules: {
           create: input.rules.map((rule) => ({
-            organizationId,
             measurementCode: rule.measurementCode,
             deltaValue: tailoringDecimal(rule.deltaValue, 2),
             unit: rule.unit,
-          })),
+          } satisfies Prisma.EnterpriseTailoringSizeGradeRuleUncheckedCreateWithoutSizeGradeInput)),
         },
       },
       include: { rules: true },

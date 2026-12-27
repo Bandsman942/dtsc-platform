@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { DESIGN } from './lib/design-contract.mjs';
+import { hrScreens, timeScreens } from './lib/hr-screens.mjs';
 
 const dossier = fs.readFileSync('components/enterprise/professional/enterprise-employee-dossier-dialog.tsx', 'utf8');
-const hr = fs.readFileSync('components/enterprise/professional/enterprise-human-resources-workspace.tsx', 'utf8');
+const hr = hrScreens();
 const self = fs.readFileSync('components/enterprise/professional/enterprise-my-hr-self-service.tsx', 'utf8');
 const workspace = fs.readFileSync('components/enterprise/professional/enterprise-time-attendance-workspace.tsx', 'utf8');
+const time = timeScreens();
 const route = fs.readFileSync('app/api/enterprise/[organizationId]/my-hr/route.ts', 'utf8');
 const moduleHub = fs.readFileSync('app/enterprise-modules/page.tsx', 'utf8');
-const moduleRoute = fs.readFileSync('app/enterprise-modules/[moduleCode]/page.tsx', 'utf8');
 const personalRoute = fs.readFileSync('app/enterprise-modules/my-hr/page.tsx', 'utf8');
 const payrollWorkspace = fs.readFileSync('components/enterprise/professional/enterprise-payroll-operations-workspace.tsx', 'utf8');
 
@@ -19,41 +19,35 @@ assert.doesNotMatch(dossier, /<Section[^>]*\bcolor=/);
 assert.doesNotMatch(dossier, /border-(sky|violet|fuchsia|amber|emerald)-500\//);
 assert.match(dossier, /<StatusBadge tone=\{employee\.archivedAt/);
 
-assert.match(hr, /grouped\.map\(\(\[departmentId, employees\], index\) => <details/);
-assert.match(hr, /border-dtsc-border bg-dtsc-surface p-3 sm:p-4/);
+assert.match(hr, /grouped\.map\(\(\[departmentId, employees\]\) => <details/);
+assert.match(hr, /divide-dtsc-border border-y border-dtsc-border/);
 for (const name of ['sky', 'violet', 'emerald', 'amber']) {
-  assert.doesNotMatch(hr, new RegExp('group min-w-0 rounded-xl border border-' + name + '-500'));
+  assert.doesNotMatch(hr, new RegExp('(?:bg|border|text)-' + name + '-\\d'));
 }
-assert.match(hr, /<StatusBadge tone=\{detail\.status/);
-assert.match(hr, /border-rose-400\/30 bg-rose-500\/10/); // archived warning is semantic
+assert.match(hr, /<StatusBadge tone=\{contract\.status === \"ACTIVE\" \? \"success\"/);
+assert.match(hr, /if \(contract\.archivedAt\) return [^\n]+hr\.archived/); // an archived contract says so before anything else
 
-for (const section of ['pays', 'time', 'report']) {
-  assert.match(self, new RegExp('className="grid min-w-0 gap-[34] ' + DESIGN.panel + ' p-4"[\\s\\S]*?\\{c\\.' + section + '\\}'));
-}
-assert.doesNotMatch(self, /rounded-2xl border border-(sky|emerald|violet)-200/);
-assert.match(self, /<StatusBadge tone=\{sheet\.status === "APPROVED"/);
-assert.match(self, /professionalErpEnumLabel\(locale, "timeStatus", sheet\.status\)/);
-assert.match(self, /bg-amber-200 text-amber-950/); // active clock status
-assert.match(self, /copy\[locale === "en" \? "en" : "fr"\]/);
+// #1431: the personal space is a page of its own, on the shared surfaces and badges, without a colour of its own.
+for (const section of ['my-hr-clock', 'my-hr-leaves', 'my-hr-reports', 'my-hr-payslips']) assert.ok(self.includes(`id="${section}"`), section);
+assert.doesNotMatch(self + time, /(?:bg|border|text)-(?:sky|emerald|violet|amber|slate|red)-\d/);
+assert.match(self, /<RequestStanding record=\{item\} locale=\{locale\} \/>/);
+assert.match(time, /professionalErpEnumLabel\(locale, "timeStatus", record\.status\)/);
+assert.match(self, /<StatusBadge tone="info">\{t\("tm\.clockRunning"\)\}/); // active clock status
+assert.match(self, /const t = hrText\(locale\);/);
 
-// Personal HR is a lazy, full-module tab within the same horizontal rail.
-assert.match(workspace, /type TimeTab = .*"SELF_SERVICE"/);
-assert.match(workspace, /id: "SELF_SERVICE" as const, label: copy\.selfService/);
-assert.match(workspace, /tab === "SELF_SERVICE" \? <EnterpriseMyHrSelfService/);
-// Design 2.0 replaces the old select with status rails for each professional register.
-// Personal HR stays a distinct branch and never renders the operational status controls.
-assert.match(workspace, /<HrDesign2Tools kind=\{tab === "SCHEDULES" \? "schedules"/);
-assert.match(workspace, /statuses=\{tab === "SCHEDULES" \?/);
-assert.doesNotMatch(workspace, /<EnterpriseMyHrSelfService organizationId=\{organizationId\} \/>\s*<ModuleMetrics/);
+// It was a tab of the Time module: its address still opens it, and the module no longer draws it twice.
+assert.match(workspace, /if \(asked === "SELF_SERVICE"\) router\.replace\(MY_HR\)/);
+assert.doesNotMatch(workspace, /<EnterpriseMyHrSelfService/);
+// Each professional register keeps the shared filters; the personal space never renders the operational ones.
+assert.match(time, /<HrDesign2Tools kind=\{kind\}/);
+assert.doesNotMatch(self, /<HrDesign2Tools|<HrRegister/);
 
 // Each private history is paginated independently on the server, including an
 // active clock record that stays visible while history pages change.
-for (const key of ['page', 'reportPage', 'clockPage']) {
-  assert.ok(self.includes(key + '=${' + key + '}'), `Missing private page parameter ${key}`);
+for (const key of ['page', 'reportPage', 'clockPage', 'leavePage']) {
+  assert.ok(self.includes(`turn("${key}")`) && route.includes(`boundedPage("${key}")`), `Missing private page parameter ${key}`);
 }
-assert.match(self, /<HrPager pagination=\{data\.payslipsPagination\}/);
-assert.match(self, /<HrPager pagination=\{data\.reportsPagination\}/);
-assert.match(self, /<HrPager pagination=\{data\.clockSessionsPagination\}/);
+for (const pagination of ['payslipsPagination', 'reportsPagination', 'clockSessionsPagination', 'leavesPagination']) assert.ok(self.includes(`pagination={data.${pagination}}`), pagination);
 assert.doesNotMatch(self, /clockSessions\.slice\(|timesheets\.slice\(/);
 assert.match(route, /getActiveEnterpriseSelfEmployee\(session, organizationId\)/);
 assert.match(route, /hasEnterpriseSelfHrModule\(session, organizationId, "TIME_ATTENDANCE"\)/);
@@ -66,20 +60,15 @@ assert.match(route, /Cache-Control": "private, no-store/);
 
 // Navigation never implies management permissions; links are resolved from the
 // canonical module registry and the owner-only fallback route stays available.
-assert.match(self, /relatedModules\.filter\(\(module\) => module\.code !== "TIME_ATTENDANCE"\)/);
-assert.match(self, /href=\{module\.href\}/);
-assert.match(self, /onOpenTimeTab\(item\.tab\)/);
-assert.match(self, /href="#my-hr-payslips"/);
-assert.match(self, /href="#my-hr-clock"/);
-assert.match(self, /href="#my-hr-reports"/);
-assert.match(workspace, /relatedModules=\{relatedModules\}/);
-assert.match(workspace, /new URL\(window\.location\.href\)\.searchParams\.get\("tab"\)/);
+assert.match(self, /relatedModules\.map\(\(module\) => <Link key=\{module\.code\} href=\{module\.href\}/);
+assert.match(workspace, /<Link href=\{MY_HR\}/);
+assert.match(workspace, /address\.get\("tab"\)/);
 assert.match(moduleHub, /\?tab=SELF_SERVICE/);
 assert.match(moduleHub, /hasEnterpriseSelfHrModule\(session, organizationId/);
 assert.doesNotMatch(moduleHub, /<EnterpriseMyHrSelfService/);
 assert.doesNotMatch(payrollWorkspace, /<EnterpriseMyHrSelfService/);
 assert.match(payrollWorkspace, /href="\/enterprise-modules\/my-hr"/);
-assert.match(moduleRoute, /getEnterpriseNavigationModules\(organizationId, user\.id, user\.locale\)/);
+assert.match(personalRoute, /getEnterpriseNavigationModules\(organizationId, user\.id, user\.locale\)/);
 assert.match(personalRoute, /hasEnterpriseSelfHrModule\(session, organizationId/);
 assert.match(personalRoute, /<EnterpriseMyHrSelfService organizationId=\{organizationId\} relatedModules=\{relatedModules\}/);
 

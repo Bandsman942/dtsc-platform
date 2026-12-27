@@ -1,6 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { getCollaboratorBusinessContext } from "@/lib/business-roles";
+import { getIndividualSectionDecision, resolveDtscIndividualPermissionState } from "@/lib/dtsc-individual-permissions";
 import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { prisma } from "@/lib/prisma";
 
@@ -34,7 +35,8 @@ export async function GET(_req: Request, { params }: Params) {
     return new Response("Not found", { status: 404 });
   }
   const businessContext = await getCollaboratorBusinessContext(user.id);
-  const isHrCfo = businessContext.positionCode === "HR_CFO";
+  const isHrCfo = businessContext.positionCode === "HR_CFO"
+    && getIndividualSectionDecision(await resolveDtscIndividualPermissionState(user.id), "hrCfo") !== "DENY";
   const isOwner = payroll.employee.userId === user.id;
   const canReadPayroll = user.role === UserRole.ADMIN || isHrCfo || isOwner;
   if (!canReadPayroll || (isOwner && !["VALIDATED", "PAID"].includes(payroll.status))) {

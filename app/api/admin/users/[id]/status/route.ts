@@ -1,41 +1,36 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { userStatusSchema } from "@/lib/validators";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
-import { getProtectedUserMutation } from "@/lib/console/console-user-protection";
+import { applyProtectedUserMutation } from "@/lib/console/console-user-protection";
 import { writeAuditLog } from "@/lib/audit";
-import { hasRecentStepUp } from "@/lib/auth/step-up";
+import { holdForSecondApproval, tellAccessCut } from "@/lib/console/approvals/service";
+import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Origine non autorisée.", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE, { identity: "USER_STATUS_CHANGE" });
   if (access.response) return access.response;
-  if (!(await hasRecentStepUp(access.session))) {
-    await writeAuditLog({
-      userId: access.session.userId, action: "AUTH_CRITICAL_MUTATION_STEPUP_DENIED",
-      entity: "User", request: req, result: "DENIED", reasonCode: "STEP_UP_REQUIRED", riskLevel: "HIGH",
-      metadata: { operation: "STATUS_CHANGE" },
-    });
-    return NextResponse.json({
-      error: "Cette opération exige une vérification récente de votre identité.",
-      reasonCode: "STEP_UP_REQUIRED",
-    }, { status: 428 });
-  }
   const body = userStatusSchema.safeParse(await req.json());
   if (!body.success) return NextResponse.json({ error: "Invalid status", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
 
   const { id } = await params;
-  const protection = await getProtectedUserMutation({ actorUserId: access.session.userId, targetUserId: id, nextStatus: body.data.status });
+  const account = await prisma.user.findUnique({ where: { id }, select: { name: true, role: true, status: true } });
+  if (account?.role === "ADMIN" && account.status !== "ACTIVE" && body.data.status === "ACTIVE" && access.session.role === "ADMIN") {
+    const held = await holdForSecondApproval(req, access.session, { action: "ADMIN_RESTORE", targetId: id, targetLabel: account.name, subjectUserId: id, payload: { status: "ACTIVE" }, changes: [{ field: "accountStatus", before: account.status, after: "ACTIVE" }] });
+    if (held) return held;
+  }
+  const protection = await applyProtectedUserMutation({ actorUserId: access.session.userId, actorRole: access.session.role, targetUserId: id, nextStatus: body.data.status });
   if (!protection.allowed) {
     await writeAuditLog({ userId: access.session.userId, action: "CONSOLE_USER_STATUS_CHANGE_DENIED", entity: "User", entityId: id, result: "DENIED", reasonCode: protection.reasonCode, riskLevel: "HIGH", request: req });
-    return NextResponse.json({ error: "Protected user mutation", reasonCode: protection.reasonCode }, { status: protection.reasonCode === "NOT_FOUND" ? 404 : 409 });
+    return NextResponse.json({ error: "Protected user mutation", reasonCode: protection.reasonCode }, { status: protection.reasonCode === "NOT_FOUND" ? 404 : protection.reasonCode === "ADMIN_ROLE_RESERVED" ? 403 : 409 });
   }
 
-  const updated = await prisma.user.update({ where: { id }, data: { status: body.data.status }, select: { id: true, role: true, status: true } });
+  const updated = protection.user;
+  if (updated.status !== "ACTIVE" && protection.target.status === "ACTIVE" && updated.role !== "CLIENT") await tellAccessCut(access.session, account?.name || protection.target.email, "accountSuspended");
   await writeAuditLog({ userId: access.session.userId, action: "CONSOLE_USER_STATUS_UPDATED", entity: "User", entityId: id, before: { status: protection.target.status }, after: { status: updated.status }, reasonCode: access.reasonCode, riskLevel: "HIGH", request: req });
   return NextResponse.json({ ok: true, user: updated, reasonCode: access.reasonCode });
 }

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 
  type PermissionCatalogItem = {
   code: string;
@@ -122,7 +123,7 @@ export function DtscIndividualPermissionsPanel() {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const expiresOn = String(form.get("expiresOn") || "");
-    const response = await fetch("/api/admin/individual-permissions", {
+    const response = await consoleFetch("/api/admin/individual-permissions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -135,7 +136,7 @@ export function DtscIndividualPermissionsPanel() {
       }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response?.ok ? tr("Permission individuelle enregistrée.") : body?.message || tr("Enregistrement impossible."));
+    if (!awaitsApproval(response)) setMessage(response?.ok ? tr("Permission individuelle enregistrée.") : body?.message || tr("Enregistrement impossible."));
     if (response?.ok) {
       formElement.reset();
       await load();
@@ -151,13 +152,13 @@ export function DtscIndividualPermissionsPanel() {
     const reason = answer.reason;
     if (!answer.confirmed || !reason) return;
     setSaving(true);
-    const response = await fetch("/api/admin/individual-permissions", {
+    const response = await consoleFetch("/api/admin/individual-permissions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ grantId, reason }),
     }).catch(() => null);
     const body = (await response?.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response?.ok ? tr("Permission révoquée.") : body?.message || tr("Révocation impossible."));
+    if (!awaitsApproval(response)) setMessage(response?.ok ? tr("Permission révoquée.") : body?.message || tr("Révocation impossible."));
     if (response?.ok) await load();
     setSaving(false);
   }
@@ -173,7 +174,7 @@ export function DtscIndividualPermissionsPanel() {
             <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300">{tr("Permissions individuelles DTSC")}</p>
             <h2 className="mt-1 break-words text-2xl font-black text-dtsc-ink">{tr("Accorder un acte précis sans changer le rôle global")}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">
-              {tr("Chaque dérogation est nominative, limitée au catalogue autorisé, justifiée, révocable et journalisée. Un refus individuel prévaut sur une autorisation du même acte.")}
+              {tr("Chaque dérogation est nominative, limitée au catalogue autorisé, justifiée, révocable et journalisée. Un refus individuel prévaut sur les droits du rôle et du poste. Il ne s’applique pas à un administrateur.")}
             </p>
           </div>
         </div>

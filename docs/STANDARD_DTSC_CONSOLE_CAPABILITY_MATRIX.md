@@ -11,8 +11,11 @@
 | Sécurité | `CONSOLE_SECURITY_READ` | `CONSOLE_SECURITY_MANAGE` |
 | Paramètres | `CONSOLE_SETTINGS_READ` | `CONSOLE_SETTINGS_MANAGE` |
 | Maturité | `CONSOLE_MODULE_MATURITY_READ` | `CONSOLE_MODULE_MATURITY_MANAGE` |
+| Espaces de poste | `admin.section.<bloc>.read` | poste officiel ou `admin.section.<bloc>.manage` |
 | Exports | — | `CONSOLE_AUDIT_EXPORT` |
 | Réconciliation | — | `CONSOLE_RECONCILE_BILLING` |
 | Webhook | — | `CONSOLE_WEBHOOK_RETRY` |
+
+Les abonnements des entreprises (`/api/admin/organization-subscriptions`) relèvent de `CONSOLE_SUBSCRIPTIONS_MANAGE`. Les modèles sectoriels (`/api/admin/sector-templates`, `/api/admin/business-sectors`) relèvent de `CONSOLE_ORGANIZATIONS_READ`.
 
 Les capacités sont exposées dans le catalogue de permissions individuelles et vérifiées côté serveur.

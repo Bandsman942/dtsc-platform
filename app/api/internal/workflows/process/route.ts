@@ -7,6 +7,8 @@ import { reconcileMeetingMedia, meetingMediaAvailable } from "@/lib/enterprise/c
 import { announcementSchedulingAvailable, processAnnouncementSchedules } from "@/lib/announcement-scheduling";
 import { processCalendarReminders } from "@/lib/calendar-reminders";
 import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
+import { eraseUsedMailContent } from "@/lib/mail/sent-content";
+import { applyNotificationRetention } from "@/lib/notification-retention";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
@@ -72,6 +74,16 @@ async function handle(request: NextRequest) {
     const retention = await applyEnterpriseAiRetention();
     console.info("enterprise_ai_retention", retention);
     return NextResponse.json({ ok: true, retention }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  // Notifications past the duration of the platform settings (#1414), and what sent e-mails left behind (#1428).
+  if (request.nextUrl.searchParams.get("notificationRetention") === "1") {
+    const auth = authorize(request);
+    if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
+    if (isSharedCronDispatchPaused(request, "NOTIFICATION_RETENTION_CRON_ENABLED")) return NextResponse.json({ error: "CRON_DISPATCH_DISABLED" }, { status: 503 });
+    const mail = await eraseUsedMailContent();
+    const retention = await applyNotificationRetention();
+    console.info("notification_retention", { ...retention, mail });
+    return NextResponse.json({ ok: true, retention, mail }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // Reminder dispatch is independent of workflow and media activation.
   if(request.nextUrl.searchParams.get("meetingReminders")==="1"){

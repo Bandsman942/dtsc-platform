@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "payroll_prepare_origin_denied" } });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const access = await requireAdminBlockAccess("hrCfo");
+  const access = await requireAdminBlockAccess("hrCfo", "manage");
   if (access.response) {
     await writeApiLog({ request: req, statusCode: access.response.status, startedAt });
     return access.response;

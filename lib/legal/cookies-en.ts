@@ -40,6 +40,7 @@ export const cookiesEn: LegalDocument = {
           ["Shortcuts and filters", "Find your modules and lists again", "Until you clear it"],
           ["Last activity", "Sign out all tabs at the same time", "Until you clear it"],
           ["Position in a page and current call", "Return to the right place, change page during a call", "Until the tab is closed"],
+          ["Notice about new legal texts already seen", "Not show it again while you work", "Until the tab is closed"],
           ["Cash desk or bank import in progress", "Avoid losing an entry in progress", "Until the tab is closed"],
           ["Offline cash desk, if your company turns it on", "Continue without a connection, with encrypted drafts", "Until the drafts are sent or cleared"],
         ] },

@@ -72,9 +72,8 @@ async function validatePeriodicReferences(
   return { journal, configuration };
 }
 
-function templateLineData(organizationId: string, lines: PeriodicTemplateInput["lines"]) {
+function templateLineData(lines: PeriodicTemplateInput["lines"]) {
   return lines.map((line, index) => ({
-    organizationId,
     position: index + 1,
     ledgerAccountId: line.ledgerAccountId,
     side: line.side,
@@ -87,7 +86,7 @@ function templateLineData(organizationId: string, lines: PeriodicTemplateInput["
     assetId: line.assetId || null,
     inventoryItemId: line.inventoryItemId || null,
     analyticReference: line.analyticReference || null,
-  }));
+  } satisfies Prisma.EnterprisePeriodicAccountingTemplateLineUncheckedCreateWithoutTemplateInput));
 }
 
 async function activateTemplateTx(
@@ -155,7 +154,7 @@ export async function createPeriodicAccountingTemplate(
         status: "DRAFT",
         requiresApproval: journal.requiresApproval,
         createdByUserId: actorUserId,
-        lines: { create: templateLineData(organizationId, input.lines) },
+        lines: { create: templateLineData(input.lines) },
       },
       include: { lines: { orderBy: { position: "asc" } }, executions: true },
     });
@@ -206,7 +205,7 @@ export async function createPeriodicAccountingTemplateVersion(
         status: "DRAFT",
         requiresApproval: journal.requiresApproval,
         createdByUserId: actorUserId,
-        lines: { create: templateLineData(organizationId, input.lines) },
+        lines: { create: templateLineData(input.lines) },
       },
       include: { lines: { orderBy: { position: "asc" } }, executions: true },
     });
@@ -441,7 +440,6 @@ export async function executePeriodicAccountingTemplate(
           create: template.lines.map((line) => {
             const lineAmount = allocated.get(line.id) || new Prisma.Decimal(0);
             return {
-              organizationId,
               ledgerAccountId: line.ledgerAccountId,
               businessPartyId: line.businessPartyId,
               projectId: line.projectId,
@@ -457,7 +455,7 @@ export async function executePeriodicAccountingTemplate(
               exchangeRate: new Prisma.Decimal(1),
               functionalAmount: lineAmount,
               analyticReference: line.analyticReference,
-            };
+            } satisfies Prisma.EnterpriseJournalLineUncheckedCreateWithoutJournalEntryInput;
           }),
         },
       },

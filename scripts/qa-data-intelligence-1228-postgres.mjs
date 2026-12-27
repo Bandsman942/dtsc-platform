@@ -232,10 +232,12 @@ const { GET: getExpenses } = workflowTestLoader({
 })("@/app/api/enterprise/[organizationId]/expenses/route");
 let payrollWrite = true;
 const { GET: getPayrollRuns } = workflowTestLoader({
-  "@/lib/prisma": { prisma: { $transaction: async (callback, options) => {
+  // What follows an approval (#1431), its entry and its payments, is read on the same connection as the page itself.
+  "@/lib/prisma": { prisma: new Proxy({ $transaction: async (callback, options) => {
     assert.equal(options.isolationLevel, "RepeatableRead");
     return callback(treasuryFixture.reader);
-  } } },
+  } }, { get: (target, key) => key in target ? target[key] : treasuryFixture.reader[key] }) },
+  "@/lib/enterprise/accounting/access": { getEnterpriseAccountingAccess: async () => null },
   "@/lib/auth": { getSession: async () => ({ userId: treasuryFixture.actor }) },
   "@/lib/audit": { writeApiLog: async () => {} },
   "@/lib/enterprise/accounting/http": { financeBusinessDateRange: () => ({ ok: true, from: null, to: null }) },
@@ -2261,6 +2263,8 @@ try {
       assert.equal(payrollPage.pagination.total, 56);
       assert.equal(payrollPage.items.length, 6);
       assert.deepEqual(payrollPage.metrics, { pendingApproval: 0, approved: 56 });
+      assert.deepEqual(payrollPage.statusTotals, { APPROVED: 56, CANCELLED: 1, TO_DECIDE: 0, TO_POST: 0 }, "every view counts its own list, within the rights");
+      assert.ok(payrollPage.items.every((item) => item.journalEntryNumber === null && Number(item.paidAmount) === 0 && !item.canPost && !item.canPay), "neither booked, nor paid, nor open to someone without the right in Finance");
       assert.equal(payrollPage.filteredTotals.find((item) => item.metric === "payrollGross").amount, money(56));
       assert.equal(payrollPage.filteredTotals.find((item) => item.metric === "payrollBonuses").amount, "0.56");
       assert.equal(payrollPage.filteredTotals.find((item) => item.metric === "payrollDeductions").amount, "0.56");

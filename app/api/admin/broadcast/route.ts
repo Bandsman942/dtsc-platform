@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { UserRole, UserStatus } from "@prisma/client";
-import { getSession } from "@/lib/auth";
-import { writeApiLog } from "@/lib/audit";
+import { z } from "zod";
+import { requireConsoleWrite } from "@/lib/admin-api";
+import { UserStatus } from "@prisma/client";
+import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enqueueAdminBroadcast } from "@/lib/mail/admin-broadcast-queue";
+import { BROADCAST_QUEUED_ACTION, retryFailedBroadcast } from "@/lib/mail/broadcast-summary";
 import { prisma } from "@/lib/prisma";
 import { broadcastSchema } from "@/lib/validators";
 
@@ -12,11 +14,11 @@ export async function POST(req: Request) {
   let sessionUserId: string | null = null;
 
   try {
-    const session = await getSession();
+    const { session, response } = await requireConsoleWrite(req, "ADMINISTRATOR", { identity: "BROADCAST" });
     sessionUserId = session?.userId || null;
-    if (!session || session.role !== UserRole.ADMIN) {
-      await writeApiLog({ request: req, statusCode: 403, userId: sessionUserId, startedAt });
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!session) {
+      await writeApiLog({ request: req, statusCode: response.status, userId: sessionUserId, startedAt });
+      return response;
     }
 
     const body = broadcastSchema.safeParse(await req.json());
@@ -49,6 +51,11 @@ export async function POST(req: Request) {
       bodyHtml: body.data.bodyHtml || undefined,
       type: body.data.type,
     });
+
+    await writeAuditLog({
+      userId: session.userId, action: BROADCAST_QUEUED_ACTION, entity: "Broadcast", entityId: queued.broadcastId,
+      riskLevel: "HIGH", request: req, metadata: { title: body.data.title, type: body.data.type, recipients: queued.recipients },
+    }).catch((logError) => console.error("Admin broadcast accepted but audit failed", { broadcastId: queued.broadcastId, logError }));
 
     // The outbox transaction has committed. An audit transport failure must not
     // turn an accepted broadcast into HTTP 500 and invite duplicate retries.
@@ -103,4 +110,21 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
+}
+
+const retrySchema = z.object({ broadcastId: z.string().regex(/^broadcast_[a-f0-9]{32}$/) }).strict();
+
+/** Sends again the e-mails of a broadcast that never left (#1428). */
+export async function PATCH(req: Request) {
+  const { session, response } = await requireConsoleWrite(req, "ADMINISTRATOR", { identity: "BROADCAST" });
+  if (!session) return response;
+  const body = retrySchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) return NextResponse.json({ error: "Invalid broadcast", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
+  const { broadcastId } = body.data;
+  const queued = await retryFailedBroadcast(broadcastId);
+  if (!queued) return NextResponse.json({ error: "Nothing to send", reasonCode: "BROADCAST_NOTHING_TO_RETRY" }, { status: 409 });
+  await writeAuditLog({
+    userId: session.userId, action: "CONSOLE_BROADCAST_RETRIED", entity: "Broadcast", entityId: broadcastId, riskLevel: "HIGH", request: req, metadata: { emails: queued },
+  }).catch((logError) => console.error("Broadcast retry accepted but audit failed", { broadcastId, logError }));
+  return NextResponse.json({ ok: true, queued }, { status: 202 });
 }

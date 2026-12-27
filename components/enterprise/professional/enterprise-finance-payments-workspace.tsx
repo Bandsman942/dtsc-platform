@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, CircleDollarSign, Coins, Eye, Plus, Printer, Send, ShieldCheck, Undo2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEnterpriseBusinessContext } from "@/components/enterprise/use-enterprise-business-context";
@@ -101,7 +101,7 @@ const viewLabels: Record<string, EnterpriseFinanceKey> = { TO_DECIDE: "toApprove
 const paymentStatuses = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "CONFIRMED", "RECONCILED", "CANCELLED", "REVERSED"];
 /** The next step of a payment, for the person who can take it: the only main action of its record. */
 const nextSteps = ["SUBMIT", "APPROVE", "CONFIRM", "allocate", "RECONCILE"];
-const LINK_PARAMS = ["paymentId", "payment", "recordId", "entityType"];
+const LINK_PARAMS = ["paymentId", "payment", "recordId", "entityType", "payrollRunId"];
 const isMoneyMoved = (payment: Payment) => ["CONFIRMED", "RECONCILED"].includes(String(payment.status));
 
 const financeT = (locale: FinanceLocale, key: EnterpriseFinanceKey) => translateEnterpriseFinance(locale, key);
@@ -193,6 +193,16 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
     return () => { active = false; };
   }, [organizationId, linkedId, locale, recordUnavailable]);
 
+  // An approved payroll opens its payment from its own record: the kind, the payroll, the currency and what is left of it are filled in.
+  const payrollRunId = searchParams.get("payrollRunId") || "";
+  const amountInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!payrollRunId || !canCreate) return;
+    setPaymentType("PAYROLL_PAYMENT");
+    setDirection("OUTBOUND");
+    setCreateOpen(true);
+  }, [canCreate, payrollRunId]);
+
   /** Closing a payment named by the address clears it, so that a refresh does not open it again. */
   function closeRecord() {
     setDetail(null);
@@ -230,6 +240,7 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
   }
 
   function resetCreate() {
+    if (payrollRunId) replaceAddress((params) => params.delete("payrollRunId"));
     setPaymentType("CUSTOMER_PAYMENT");
     setDirection("INBOUND");
     setBusinessPartyId("");
@@ -395,10 +406,10 @@ export function EnterpriseFinancePaymentsWorkspace(props: Props) {
           {paymentType === "CUSTOMER_PAYMENT" ? <Field label={t("customer")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" kind="customer" name="customerReference" label={t("customer")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => setBusinessPartyId(option?.businessPartyId || option?.id || "")} /></Field> : null}
           {paymentType === "SUPPLIER_PAYMENT" ? <Field label={t("supplier")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" kind="supplier" name="supplierReference" label={t("supplier")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => setBusinessPartyId(option?.businessPartyId || "")} /></Field> : null}
           {paymentType === "EXPENSE_REIMBURSEMENT" ? <Field label={t("employee")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" kind="employee" name="employeeId" label={t("employee")} locale={rawLocale} required disabled={busy} /></Field> : null}
-          {paymentType === "PAYROLL_PAYMENT" ? <Field label={t("payroll")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" kind="payroll-run" name="payrollRunId" label={t("payroll")} locale={rawLocale} required disabled={busy} onOptionChange={(option) => { if (option?.currency) setCurrencyCode(option.currency); }} /></Field> : null}
+          {paymentType === "PAYROLL_PAYMENT" ? <Field label={t("payroll")}><FinanceReferenceSelect organizationId={organizationId} moduleCode="FINANCE_PAYMENTS" kind="payroll-run" name="payrollRunId" label={t("payroll")} locale={rawLocale} required disabled={busy} initialId={payrollRunId || undefined} onOptionChange={(option) => { if (option?.currency) setCurrencyCode(option.currency); if (option && amountInput.current) amountInput.current.value = option.amount == null ? "" : String(option.amount); }} /></Field> : null}
         </ProfessionalFormSection> : null}
         <ProfessionalFormSection title={t("amountAndReferences")}>
-          <Field label={t("amount")}><Input name="amount" type="number" min="0.01" step="0.01" required disabled={busy} /></Field>
+          <Field label={t("amount")}><Input ref={amountInput} name="amount" type="number" min="0.01" step="0.01" required disabled={busy} /></Field>
           <Field label={t("currency")}><Input name="currencyCode" value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} maxLength={3} required disabled={busy} /></Field>
           <Field label={t("date")}><Input name="paymentDate" type="date" defaultValue={businessContext?.businessDate || ""} required disabled={busy} /></Field>
           <Field label={t("reference")}><Input name="reference" disabled={busy} /></Field>

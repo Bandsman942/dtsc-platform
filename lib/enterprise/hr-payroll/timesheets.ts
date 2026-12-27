@@ -1,19 +1,22 @@
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { tellFinanceApprover } from "@/lib/enterprise/accounting/finance-notices";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { tellHrDecision } from "@/lib/enterprise/hr-payroll/decision-notices";
 import {
   assertActiveCustomerEmployee,
   assertOrganizationApprovalDecision,
   assertOrganizationApprover,
+  assertSelfServiceApprover,
   hrReference,
   publishHrEvent,
 } from "@/lib/enterprise/hr-payroll/helpers";
-import type { approvalDecisionSchema, timesheetCreateSchema } from "@/lib/enterprise/hr-payroll/schemas";
+import type { approvalDecisionSchema, timesheetCreateSchema, timesheetWithdrawSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { prisma } from "@/lib/prisma";
-import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 
 type TimesheetCreateInput = z.infer<typeof timesheetCreateSchema>;
 type ApprovalDecisionInput = z.infer<typeof approvalDecisionSchema>;
+type TimesheetWithdrawInput = z.infer<typeof timesheetWithdrawSchema>;
 type TimesheetEntryInput = TimesheetCreateInput["entries"][number];
 
 function unique(values: Array<string | null | undefined>) {
@@ -76,9 +79,7 @@ export async function createEnterpriseTimesheet(organizationId: string, actorUse
       // The ownership route already checked the subject and active plan. The requester
       // needs no company-wide submit permission, but the approver must still have
       // an active explicit TIME_ATTENDANCE:approve capability.
-      if (input.approverUserId === actorUserId) throw new EnterpriseDomainError("SELF_APPROVAL_FORBIDDEN", 409);
-      const candidate = await resolveEnterpriseModuleAccess({ userId: input.approverUserId, organizationId, moduleCode: "TIME_ATTENDANCE", action: "approve" });
-      if (!candidate.allowed) throw new EnterpriseDomainError("APPROVER_PERMISSION_DENIED", 403);
+      await assertSelfServiceApprover(organizationId, input.approverUserId, actorUserId);
     } else {
       await assertOrganizationApprover(tx, organizationId, input.approverUserId, actorUserId, "TIME_ATTENDANCE");
     }
@@ -103,42 +104,61 @@ export async function createEnterpriseTimesheet(organizationId: string, actorUse
     });
     const totalDeclaredMinutes = entries.reduce((sum, entry) => sum + entry.declaredMinutes, 0);
 
-    const timesheet = await tx.enterpriseTimesheet.create({
-      data: {
-        organizationId,
-        reference: hrReference("TS"),
-        employeeId: employee.id,
-        periodStart: input.periodStart,
-        periodEnd: input.periodEnd,
-        status: "SUBMITTED",
-        totalDeclaredMinutes,
-        submittedAt: new Date(),
-        approverUserId: input.approverUserId,
-        entries: {
-          create: entries.map((entry) => ({
-            organizationId,
-            workDate: entry.workDate,
-            startAt: entry.startAt || null,
-            endAt: entry.endAt || null,
-            breakMinutes: entry.breakMinutes,
-            declaredMinutes: entry.declaredMinutes,
-            projectId: entry.projectId || null,
-            milestoneId: entry.milestoneId || null,
-            deliverableId: entry.deliverableId || null,
-            taskId: entry.taskId || null,
-            contractId: entry.contractId || null,
-            businessPartyId: entry.businessPartyId || null,
-            catalogItemId: entry.catalogItemId || null,
-            serviceDescription: entry.serviceDescription || null,
-            billable: entry.billable,
-            notes: entry.notes || null,
-          })),
-        },
-      },
-      include: { entries: { orderBy: [{ workDate: "asc" }, { createdAt: "asc" }] } },
+    const lines = entries.map((entry) => ({
+      workDate: entry.workDate,
+      startAt: entry.startAt || null,
+      endAt: entry.endAt || null,
+      breakMinutes: entry.breakMinutes,
+      declaredMinutes: entry.declaredMinutes,
+      projectId: entry.projectId || null,
+      milestoneId: entry.milestoneId || null,
+      deliverableId: entry.deliverableId || null,
+      taskId: entry.taskId || null,
+      contractId: entry.contractId || null,
+      businessPartyId: entry.businessPartyId || null,
+      catalogItemId: entry.catalogItemId || null,
+      serviceDescription: entry.serviceDescription || null,
+      billable: entry.billable,
+      notes: entry.notes || null,
+    } satisfies Prisma.EnterpriseTimesheetEntryUncheckedCreateWithoutTimesheetInput));
+    const include = { entries: { orderBy: [{ workDate: "asc" as const }, { createdAt: "asc" as const }] } };
+    // One sheet a period, says the database: a refused or withdrawn one is corrected in its own record, which keeps its history.
+    const former = await tx.enterpriseTimesheet.findFirst({
+      where: { organizationId, employeeId: employee.id, periodStart: input.periodStart, periodEnd: input.periodEnd, status: { in: ["REJECTED", "CANCELLED"] } },
+      select: { id: true, status: true, revision: true, rejectionComment: true, totalDeclaredMinutes: true },
     });
-    await tx.enterpriseApproval.create({ data: { organizationId, targetEntityType: "EnterpriseTimesheet", targetEntityId: timesheet.id, requestedByUserId: actorUserId, approverUserId: input.approverUserId } });
-    await publishHrEvent(tx, { organizationId, entityType: "EnterpriseTimesheet", entityId: timesheet.id, eventType: "TIMESHEET_SUBMITTED", summary: `Timesheet ${timesheet.reference} soumis`, actorUserId, toStatus: "SUBMITTED", metadataJson: { totalDeclaredMinutes } });
+    if (former) {
+      const reopened = await tx.enterpriseTimesheet.updateMany({
+        where: { id: former.id, organizationId, status: former.status, revision: former.revision },
+        data: {
+          status: "SUBMITTED", totalDeclaredMinutes, totalApprovedMinutes: 0, submittedAt: new Date(), approverUserId: input.approverUserId,
+          approvedAt: null, rejectedAt: null, rejectionComment: null, correctionComment: null, archivedAt: null, revision: { increment: 1 },
+        },
+      });
+      if (reopened.count !== 1) throw new EnterpriseDomainConflictError();
+      await tx.enterpriseTimesheetEntry.deleteMany({ where: { organizationId, timesheetId: former.id } });
+    }
+    const timesheet = former
+      ? await tx.enterpriseTimesheet.update({ where: { id: former.id }, data: { entries: { create: lines } }, include })
+      : await tx.enterpriseTimesheet.create({
+        data: {
+          organizationId,
+          reference: hrReference("TS"),
+          employeeId: employee.id,
+          periodStart: input.periodStart,
+          periodEnd: input.periodEnd,
+          status: "SUBMITTED",
+          totalDeclaredMinutes,
+          submittedAt: new Date(),
+          approverUserId: input.approverUserId,
+          entries: { create: lines },
+        },
+        include,
+      });
+    const target = { organizationId, targetEntityType: "EnterpriseTimesheet", targetEntityId: timesheet.id };
+    const approval = await tx.enterpriseApproval.create({ data: { ...target, requestedByUserId: actorUserId, approverUserId: input.approverUserId } });
+    await tellFinanceApprover(tx, { ...target, approvalId: approval.id, recipientUserId: input.approverUserId });
+    await publishHrEvent(tx, { organizationId, entityType: "EnterpriseTimesheet", entityId: timesheet.id, eventType: "TIMESHEET_SUBMITTED", summary: former ? `Feuille de temps ${timesheet.reference} corrigée et renvoyée` : `Feuille de temps ${timesheet.reference} envoyée`, actorUserId, ...(former ? { fromStatus: former.status } : {}), toStatus: "SUBMITTED", metadataJson: { totalDeclaredMinutes, ...(former ? { previous: { status: former.status, refusal: former.rejectionComment, totalDeclaredMinutes: former.totalDeclaredMinutes } } : {}) } });
     return timesheet;
   });
 }
@@ -183,7 +203,29 @@ export async function decideEnterpriseTimesheet(organizationId: string, timeshee
     });
     if (updated.count !== 1) throw new EnterpriseDomainConflictError();
     await tx.enterpriseApproval.update({ where: { id: approval.id }, data: { status: targetStatus, decidedAt: new Date(), decisionComment: input.comment || null, revision: { increment: 1 } } });
-    await publishHrEvent(tx, { organizationId, entityType: "EnterpriseTimesheet", entityId: timesheet.id, eventType: `TIMESHEET_${targetStatus}`, summary: `Timesheet ${timesheet.reference} ${targetStatus.toLowerCase()}`, actorUserId, fromStatus: "SUBMITTED", toStatus: targetStatus, metadataJson: { totalApprovedMinutes } });
+    await publishHrEvent(tx, { organizationId, entityType: "EnterpriseTimesheet", entityId: timesheet.id, eventType: `TIMESHEET_${targetStatus}`, summary: `Feuille de temps ${timesheet.reference} ${input.decision === "APPROVE" ? "approuvée" : "refusée"}`, actorUserId, fromStatus: "SUBMITTED", toStatus: targetStatus, metadataJson: { totalApprovedMinutes } });
+    await tellHrDecision(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseTimesheet", targetEntityId: timesheet.id, requestedByUserId: approval.requestedByUserId, employeeId: timesheet.employeeId, actorUserId, kind: input.decision === "APPROVE" ? "approved" : "refused" });
     return tx.enterpriseTimesheet.findUniqueOrThrow({ where: { id: timesheet.id }, include: { entries: true } });
+  });
+}
+
+/** Taken back before the decision, by whoever sent it, the person it is about, or HR. It can then be corrected and sent again. */
+export async function withdrawEnterpriseTimesheet(organizationId: string, timesheetId: string, actorUserId: string, input: TimesheetWithdrawInput, actor: { employeeId?: string | null; canManage?: boolean } = {}) {
+  return prisma.$transaction(async (tx) => {
+    const timesheet = await tx.enterpriseTimesheet.findFirst({ where: { id: timesheetId, organizationId, archivedAt: null } });
+    if (!timesheet) throw new EnterpriseDomainError("TIMESHEET_NOT_FOUND", 404);
+    if (timesheet.status !== "SUBMITTED") throw new EnterpriseDomainError("TIMESHEET_NOT_WITHDRAWABLE", 409);
+    const pending = { organizationId, targetEntityType: "EnterpriseTimesheet", targetEntityId: timesheet.id, status: "PENDING", archivedAt: null };
+    const approval = await tx.enterpriseApproval.findFirst({ where: pending, select: { requestedByUserId: true } });
+    const isTheirs = approval?.requestedByUserId === actorUserId || Boolean(actor.employeeId && actor.employeeId === timesheet.employeeId);
+    if (!actor.canManage && !isTheirs) throw new EnterpriseDomainError("TIMESHEET_WITHDRAW_FORBIDDEN", 403);
+    const updated = await tx.enterpriseTimesheet.updateMany({
+      where: { id: timesheet.id, organizationId, status: "SUBMITTED", revision: input.revision },
+      data: { status: "CANCELLED", revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await tx.enterpriseApproval.updateMany({ where: pending, data: { status: "CANCELLED", decidedAt: new Date(), decisionComment: input.reason || null, archivedAt: new Date(), revision: { increment: 1 } } });
+    await publishHrEvent(tx, { organizationId, entityType: "EnterpriseTimesheet", entityId: timesheet.id, eventType: "TIMESHEET_WITHDRAWN", summary: `Feuille de temps ${timesheet.reference} reprise avant décision`, actorUserId, fromStatus: "SUBMITTED", toStatus: "CANCELLED", metadataJson: { reason: input.reason || null } });
+    return tx.enterpriseTimesheet.findUniqueOrThrow({ where: { id: timesheet.id } });
   });
 }

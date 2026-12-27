@@ -61,3 +61,37 @@ Densité de la liste : grille stable, aperçu borné, métadonnées courtes, men
 
 ## Composition au nouveau design #1359
 Remplace la composition décrite plus haut ; les périmètres, droits, API, bornes et cibles des tranches 1 à 9 restent en vigueur. En-tête compact commun aux deux vues, `ViewSwitch`, recherche et panneau Filtres sur une ligne, puces Toutes / Non lues / Favoris / Archives, puis le fil groupé par jour local. Les indicateurs sont retirés : leurs totaux figurent dans les puces, la durée de conservation en bas de liste. Sélection à la demande, 30 lignes de la page au plus, même API atomique. `notificationTypeLabel` remplace le code technique ; un type inconnu se lit « Notification ». Dans À traiter, une échéance et une catégorie se combinent, sauf pour les validations, qui n'ont pas d'échéance propre.
+
+## Conservation et effacement (#1414)
+
+La durée vient de `AppSetting.notificationRetentionDays` (Console, Paramètres globaux, 7 à 365 jours, 60 par défaut). `lib/notification-retention.ts` porte la seule règle :
+
+| Notification | Après la durée |
+| --- | --- |
+| Lue ou non, archivée ou non | Effacée la nuit suivante |
+| Favorite | Gardée tant que l'étoile reste |
+| Favorite, venue d'une entreprise quittée | Effacée : la personne n'y a plus accès |
+
+- **Lecture.** `keptNotifications()` s'ajoute au périmètre de `getVisibleNotificationWhereForSession()` : liste, pastille, alertes, tableau de bord, profil. Un nouvel écran qui compte ou liste des notifications doit l'appliquer : `scripts/qa-notification-retention-1414.mjs` échoue sinon. Les actions (lire, archiver, supprimer, vider) gardent le périmètre complet.
+- **Effacement.** `applyNotificationRetention()` est appelé chaque nuit à 01:41 UTC par `/api/internal/workflows/process?notificationRetention=1`, par lots de 2 000 dans une transaction, 40 secondes au plus. Le reste attend la nuit suivante. Une durée hors limites arrête le passage.
+- **Rappels.** Un envoi Web Push garde sa ligne `EnterpriseDomainEvent`, dont la clé `platform:web-push:<id>` est unique. Un identifiant déterministe déjà utilisé ne peut donc pas être remis en file, même après l'effacement. Ne jamais supprimer ces lignes.
+- **Preuve.** `NOTIFICATION_RETENTION_APPLIED` dans `AuditLog`, une ligne par lot, avec le nombre et la durée. Jamais de titre, de texte ni de personne.
+
+### Activation en Production
+
+Le traitement répond `503` tant que `NOTIFICATION_RETENTION_CRON_ENABLED` n'est pas `true`. Les écrans disent alors « n'est plus affichée » et la Console indique que l'effacement n'est pas activé. Un effacement ne se rattrape pas : activer seulement après l'accord du propriétaire. Pour arrêter, remettre `false` et redéployer.
+
+### Recette propriétaire (#1414)
+
+- [ ] Notifications : la phrase sous la liste est claire, et la pastille correspond au nombre de non-lues affichées.
+- [ ] Console, Paramètres globaux : le nombre au-delà de la durée et le dernier effacement sont clairs.
+- [ ] Raccourcir la durée : le nombre est annoncé avant l'enregistrement. Annuler ne change rien.
+- [ ] Le lendemain de l'activation : « Dernier effacement » porte la date de la nuit.
+
+## Sélection de deux notifications en CI (#1372)
+
+Dans les traces des exécutions [51574651988](https://github.com/Bandsman942/dtsc-platform/actions/runs/51574651988) et [51783477167](https://github.com/Bandsman942/dtsc-platform/actions/runs/51783477167), `evaluateAll` renvoyait une liste vide juste après la navigation. La boucle ne cliquait sur aucune ligne. Les 30 cases apparaissaient ensuite, trop tard pour remplir la liste déjà lue.
+
+Dans `tests/e2e/issue-1288-notifications.spec.mjs`, `verifySelection` attend les 30 lignes de la première page. Après la sélection globale, Échap et la réouverture du mode de sélection, il attend les 30 cases avant de lire deux identifiants distincts et non vides. Chaque clic sur un titre doit cocher la case de sa ligne. Le compteur doit annoncer « 2 sélectionnées ». Le test marque ces deux notifications comme non lues, vérifie leurs identifiants en base, puis marque la page comme lue et vérifie le retour à zéro.
+
+Exécuter le scénario dans la base jetable du job `Authenticated browser acceptance`, étape `Notifications 2.0 authenticated filtering and mutation acceptance`. Conserver les contrôles du focus, de la barre de sélection, de l’accessibilité et des droits. Aucun délai fixe ni relance automatique.

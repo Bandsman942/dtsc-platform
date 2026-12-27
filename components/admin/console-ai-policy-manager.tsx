@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { consoleFetch } from "@/lib/client-console-fetch";
 import type { AiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 
 type CeilingKey = "maxSteps" | "maxToolCalls" | "maxTokens" | "maxEstimatedCost" | "maxDurationMs";
@@ -83,7 +84,7 @@ export function ConsoleAiPolicyManager({
     setMessage("");
     setSaved(false);
     try {
-      const response = await fetch("/api/admin/ai/policy", {
+      const response = await consoleFetch("/api/admin/ai/policy", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { ceoSchemas } from "@/lib/validators";
@@ -13,7 +13,7 @@ function isCeoEntity(value: string): value is CeoEntity {
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("ceo");
+  const { session, response } = await requireConsoleWrite(req, { block: "ceo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès CEO refusé." }, { status: 403 });
   }

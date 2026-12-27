@@ -12,15 +12,15 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { StatusBadge } from "@/components/workspace/status-badge";
 
 /** Below 768 px the accounts read as a list; the same actions as the table open in a full-screen detail. */
-export function AdminUsersMobileList({ users, canManage, formatDate }: { users: ManagedUser[]; canManage: boolean; formatDate: (value: string) => string }) {
+export function AdminUsersMobileList({ users, canManage, canManageAdmins, formatDate }: { users: ManagedUser[]; canManage: boolean; canManageAdmins: boolean; formatDate: (value: string) => string }) {
   const { tr, trStatus } = useConsoleCopy();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [close] = useState(() => () => setSelectedId(null));
   const selected = users.find((user) => user.id === selectedId);
   const block = "min-w-0 space-y-2 border-b border-dtsc-border pb-4";
-  const heading = "text-xs font-bold uppercase text-dtsc-muted";
+  const heading = "text-meta font-medium text-dtsc-muted";
   return (
-    <div data-console-users-mobile className="mt-4 md:hidden">
+    <div data-console-users-mobile className="md:hidden">
       <BusinessList ariaLabel={tr("Utilisateurs")}>
         {users.map((user) => (
           <BusinessListItem
@@ -36,8 +36,8 @@ export function AdminUsersMobileList({ users, canManage, formatDate }: { users: 
       <InternalFullScreenSurface open={Boolean(selected)} title={selected?.name || tr("Utilisateur")} subtitle={selected?.email} onClose={close} level={2}>
         {selected ? (
           <div key={selected.id} data-console-user-detail className="min-w-0 space-y-4">
-            <section className={block}><h3 className={heading}>{tr("Rôle")}</h3>{canManage ? <UserRoleSelect userId={selected.id} role={selected.role} /> : <p>{trStatus(selected.role)}</p>}</section>
-            <section className={block}><h3 className={heading}>{tr("Statut")}</h3>{canManage ? <UserStatusSelect userId={selected.id} status={selected.status} /> : <p>{trStatus(selected.status)}</p>}</section>
+            <section className={block}><h3 className={heading}>{tr("Rôle")}</h3>{canManage && (canManageAdmins || selected.role !== "ADMIN") ? <UserRoleSelect userId={selected.id} role={selected.role} canAssignAdmin={canManageAdmins} /> : <p>{trStatus(selected.role)}</p>}</section>
+            <section className={block}><h3 className={heading}>{tr("Statut")}</h3>{canManage && (canManageAdmins || selected.role !== "ADMIN") ? <UserStatusSelect userId={selected.id} status={selected.status} /> : <p>{trStatus(selected.status)}</p>}</section>
             <section className={block}>
               <h3 className={heading}>{tr("Limites quotidiennes")}</h3>
               {canManage
@@ -45,8 +45,8 @@ export function AdminUsersMobileList({ users, canManage, formatDate }: { users: 
                 : <p>{tr("{0} messages · {1} tokens", [selected.dailyMessageLimit, selected.dailyTokenLimit])}</p>}
             </section>
             <dl className="grid grid-cols-2 gap-3">
-              <div><dt className={heading}>{tr("Conversations")}</dt><dd className="font-black text-dtsc-ink">{selected._count.conversations}</dd></div>
-              <div><dt className={heading}>{tr("Créé le")}</dt><dd className="font-black text-dtsc-ink">{formatDate(selected.createdAt)}</dd></div>
+              <div><dt className={heading}>{tr("Conversations")}</dt><dd className="font-semibold text-dtsc-ink">{selected._count.conversations}</dd></div>
+              <div><dt className={heading}>{tr("Créé le")}</dt><dd className="font-semibold text-dtsc-ink">{formatDate(selected.createdAt)}</dd></div>
             </dl>
           </div>
         ) : null}

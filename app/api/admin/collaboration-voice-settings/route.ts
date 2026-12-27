@@ -1,6 +1,5 @@
-import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { requireConsoleAdministrator } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { collaborationVoiceSettingsSchema } from "@/lib/collaboration-experience-validators";
 import { getCollaborationVoiceSettings } from "@/lib/collaboration-voice-settings";
@@ -10,10 +9,10 @@ import { isSameOriginRequest } from "@/lib/request-security";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
-  const session = await getSession();
-  if (!session || session.role !== UserRole.ADMIN) {
-    await writeApiLog({ request: req, statusCode: 403, userId: session?.userId, startedAt });
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { session, response } = await requireConsoleAdministrator();
+  if (!session) {
+    await writeApiLog({ request: req, statusCode: response.status, startedAt });
+    return response;
   }
   const settings = await getCollaborationVoiceSettings();
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { domain: "collaboration-voice-settings-admin" } });
@@ -26,10 +25,10 @@ export async function PATCH(req: Request) {
     await writeApiLog({ request: req, statusCode: 403, startedAt });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const session = await getSession();
-  if (!session || session.role !== UserRole.ADMIN) {
-    await writeApiLog({ request: req, statusCode: 403, userId: session?.userId, startedAt });
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { session, response } = await requireConsoleAdministrator();
+  if (!session) {
+    await writeApiLog({ request: req, statusCode: response.status, startedAt });
+    return response;
   }
   const limited = await rateLimit(getRateLimitKey(req, `admin-collaboration-voice-settings:${session.userId}`), 30, 60 * 60 * 1000);
   if (!limited.ok) {

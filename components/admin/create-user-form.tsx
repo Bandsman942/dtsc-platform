@@ -1,16 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type InvalidEvent } from "react";
+import { useEffect, useState, type FormEvent, type InvalidEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { adminCreateUserT, type AdminCreateUserCopyKey } from "@/components/admin/create-user-i18n";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
+import { HeaderActionLabel } from "@/components/workspace/header-action-label";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import type { ToastTone } from "@/lib/client-toast";
 
 type UserField =
@@ -27,6 +30,7 @@ type FieldErrors = Partial<Record<UserField, string>>;
 type AdminCreateUserResponse = {
   ok?: boolean;
   reasonCode?: string;
+  message?: string;
   fieldErrors?: Partial<Record<UserField, string>>;
 };
 
@@ -41,7 +45,8 @@ const fieldErrorCopy: Record<UserField, AdminCreateUserCopyKey> = {
   dailyTokenLimit: "tokenLimitError",
 };
 
-export function CreateUserForm() {
+/** The main action of the accounts, in the header. `startOpen`: the address asked for the form. `canAssignAdmin`: only an administrator is offered the administrator role; the server checks it again. */
+export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssignAdmin: boolean; startOpen?: boolean }) {
   const router = useRouter();
   const locale = useAppLocale();
   const t = (key: AdminCreateUserCopyKey) => adminCreateUserT(locale, key);
@@ -50,13 +55,39 @@ export function CreateUserForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [role, setRole] = useState("CLIENT");
+  const [identityPassword, setIdentityPassword] = useState("");
+  const [identityCode, setIdentityCode] = useState("");
+  const [identityError, setIdentityError] = useState("");
+  const needsIdentityCheck = role === "ADMIN";
   useToastMessage(message, messageTone);
+  // After hydration: the dialog lives outside the page the server sends.
+  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
 
   function closeDialog() {
     if (busy) return;
     setOpen(false);
     setFieldErrors({});
     setMessage("");
+    resetIdentity();
+  }
+
+  function resetIdentity() {
+    setRole("CLIENT");
+    setIdentityPassword("");
+    setIdentityCode("");
+    setIdentityError("");
+  }
+
+  async function confirmIdentity() {
+    const response = await fetch("/api/auth/step-up", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: identityPassword, ...(identityCode.trim() ? { code: identityCode.trim() } : {}) }),
+    });
+    if (response.ok) return true;
+    setIdentityError(t(response.status === 429 ? "identityTooManyAttempts" : "identityError"));
+    return false;
   }
 
   function clearFieldError(field: UserField) {
@@ -92,11 +123,13 @@ export function CreateUserForm() {
     const form = event.currentTarget;
     setMessage("");
     setFieldErrors({});
+    setIdentityError("");
     setBusy(true);
 
     try {
+      if (needsIdentityCheck && !(await confirmIdentity())) return;
       const payload = Object.fromEntries(new FormData(form).entries());
-      const response = await fetch("/api/admin/users", {
+      const response = await consoleFetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -111,15 +144,19 @@ export function CreateUserForm() {
 
         if (body?.reasonCode === "VALIDATION_ERROR") setMessage(t("validationError"));
         else if (body?.reasonCode === "EMAIL_ALREADY_EXISTS") setMessage(t("emailExists"));
+        else if (body?.reasonCode === "ADMIN_ROLE_RESERVED") setMessage(t("adminRoleReserved"));
+        else if (body?.reasonCode === "STEP_UP_REQUIRED") setMessage(t("identityError"));
+        else if (body?.reasonCode === "RATE_LIMITED") setMessage(t("rateLimited"));
         else if (response.status === 401 || response.status === 403) setMessage(t("accessDenied"));
         else if (body?.reasonCode === "PROVISIONING_UNAVAILABLE") setMessage(t("provisioningUnavailable"));
-        else setMessage(t("unexpectedError"));
+        else setMessage(body?.message || t("unexpectedError"));
         return;
       }
 
       setMessageTone("success");
-      setMessage(t("success"));
+      if (!awaitsApproval(response)) setMessage(t("success"));
       form.reset();
+      resetIdentity();
       setOpen(false);
       router.refresh();
     } catch {
@@ -131,14 +168,10 @@ export function CreateUserForm() {
   }
 
   return (
-    <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm font-semibold text-dtsc-muted">{t("description")}</p>
-        <Button type="button" onClick={() => setOpen(true)} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
-          <UserPlus className="h-4 w-4" />
-          {t("openButton")}
-        </Button>
-      </div>
+    <>
+      <ConsolePrimaryAction>
+        <Button type="button" aria-label={t("openButton")} onClick={() => setOpen(true)}><UserPlus aria-hidden="true" /><HeaderActionLabel label={t("openButton")} /></Button>
+      </ConsolePrimaryAction>
       <Dialog
         open={open}
         title={t("dialogTitle")}
@@ -170,13 +203,14 @@ export function CreateUserForm() {
             <select
               name="role"
               required
-              onChange={() => clearFieldError("role")}
+              value={role}
+              onChange={(event) => { setRole(event.target.value); setIdentityError(""); clearFieldError("role"); }}
               className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink"
             >
               <option value="CLIENT">{t("roleClient")}</option>
               <option value="SUPPORT">{t("roleSupport")}</option>
               <option value="MANAGER">{t("roleManager")}</option>
-              <option value="ADMIN">{t("roleAdmin")}</option>
+              {canAssignAdmin ? <option value="ADMIN">{t("roleAdmin")}</option> : null}
             </select>
           </FormField>
           <FormField label={t("companyLabel")} hint={t("companyHint")} error={fieldErrors.companyName}>
@@ -191,6 +225,28 @@ export function CreateUserForm() {
           <FormField label={t("tokenLimitLabel")} hint={t("tokenLimitHint")} error={fieldErrors.dailyTokenLimit} required>
             <Input name="dailyTokenLimit" type="number" defaultValue={100000} min={1000} max={2000000} step={1} required onInput={() => clearFieldError("dailyTokenLimit")} />
           </FormField>
+          {needsIdentityCheck ? (
+            <fieldset data-create-admin-identity className="grid min-w-0 gap-4 border-t border-dtsc-border pt-4 md:col-span-2 md:grid-cols-2">
+              <legend className="sr-only">{t("identityTitle")}</legend>
+              <div className="md:col-span-2">
+                <p aria-hidden="true" className="text-sm font-bold text-dtsc-ink">{t("identityTitle")}</p>
+                <p className="text-sm text-dtsc-muted">{t("identityHint")}</p>
+              </div>
+              <FormField label={t("identityPasswordLabel")} error={identityError} required>
+                <PasswordInput
+                  value={identityPassword}
+                  onChange={(event) => setIdentityPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                  showPasswordLabel={t("showPassword")}
+                  hidePasswordLabel={t("hidePassword")}
+                />
+              </FormField>
+              <FormField label={t("identityCodeLabel")} hint={t("identityCodeHint")}>
+                <Input value={identityCode} onChange={(event) => setIdentityCode(event.target.value.slice(0, 30))} autoComplete="one-time-code" />
+              </FormField>
+            </fieldset>
+          ) : null}
           <div className="md:col-span-2">
             <Button type="submit" disabled={busy} aria-busy={busy} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
               <UserPlus className="h-4 w-4" />
@@ -199,6 +255,6 @@ export function CreateUserForm() {
           </div>
         </form>
       </Dialog>
-    </div>
+    </>
   );
 }

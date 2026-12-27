@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { requireConsoleCapability } from "@/lib/admin-api";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
+import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { listBusinessSectors } from "@/lib/enterprise-sector-templates";
-import { canManageClientOrganizations } from "@/lib/organizations";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -11,9 +12,10 @@ export async function GET(req: Request) {
     await writeApiLog({ request: req, statusCode: 401, startedAt });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!canManageClientOrganizations(session.role)) {
+  const capability = await requireConsoleCapability(CONSOLE_CAPABILITIES.ORGANIZATIONS_READ);
+  if (capability.response) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return capability.response;
   }
 
   const sectors = await listBusinessSectors();

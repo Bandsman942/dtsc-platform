@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { scoSchemas } from "@/lib/validators";
@@ -13,7 +13,7 @@ function isScoEntity(value: string): value is ScoEntity {
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("sco");
+  const { session, response } = await requireConsoleWrite(req, { block: "sco" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

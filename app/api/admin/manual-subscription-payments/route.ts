@@ -41,6 +41,8 @@ const listSchema = z.object({
   from: isoDateSchema.optional(),
   to: isoDateSchema.optional(),
   focusId: z.string().cuid().optional(),
+  /** Only what this person was named to validate. */
+  mine: z.literal("1").optional(),
 }).strict().refine((value) => !value.from || !value.to || value.from <= value.to, { message: "Période invalide." });
 
 const requestInclude = {
@@ -67,10 +69,10 @@ export async function GET(req: Request) {
   if (!limited.ok) return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
   const filters = listSchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!filters.success) return NextResponse.json({ error: "INVALID_FILTERS" }, { status: 400 });
-  const { search, status, from, to, focusId, pageSize } = filters.data;
+  const { search, status, from, to, focusId, pageSize, mine } = filters.data;
   const period = from || to ? { ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}), ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}) } : undefined;
   const baseWhere: Prisma.ManualSubscriptionPaymentWhereInput = {
-    ...(assignedOnly ? { validatorUserId: session.userId } : {}),
+    ...(assignedOnly || mine ? { validatorUserId: session.userId } : {}),
     ...(period ? { requestedAt: period } : {}),
     ...(search ? { OR: [
       { user: { name: { contains: search, mode: "insensitive" } } },
@@ -161,7 +163,7 @@ export async function POST(req: Request) {
     if (error instanceof Error && (error.message === "DUPLICATE_PAYMENT_REFERENCE" || error.message === "IDEMPOTENCY_PAYLOAD_CONFLICT")) return NextResponse.json({ error: error.message, message: error.message === "DUPLICATE_PAYMENT_REFERENCE" ? "Cette référence est déjà associée à une autre demande." : "Cet identifiant de demande a déjà été utilisé avec d'autres informations." }, { status: 409 });
     throw error;
   }
-  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
+  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, organizationId: manualPayment.organizationId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
   try {
     await notifyUser({ userId: manualPayment.validatorUserId, title: "Paiement d'abonnement à vérifier", body: "Une demande de paiement manuel attend votre décision dans l'espace Abonnement.", type: "SUBSCRIPTION_PAYMENT_APPROVAL", targetUrl: manualSubscriptionApprovalNotificationTarget(manualPayment.id), idempotencyKey: `manual-subscription:${manualPayment.id}:assigned:${manualPayment.validatorUserId}` });
   } catch {

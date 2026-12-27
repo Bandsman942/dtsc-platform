@@ -1,13 +1,17 @@
 import { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
+import { CLOCK_LONGEST_SESSION_MS } from "@/lib/enterprise/hr-payroll/work-clock";
 import { assertActiveCustomerEmployee, publishHrEvent } from "@/lib/enterprise/hr-payroll/helpers";
-import type { attendanceCreateSchema, workScheduleCreateSchema, workScheduleEndSchema } from "@/lib/enterprise/hr-payroll/time-schemas";
+import type { attendanceCorrectSchema, attendanceCreateSchema, clockSessionCloseSchema, workScheduleCreateSchema, workScheduleEndSchema } from "@/lib/enterprise/hr-payroll/time-schemas";
 import { prisma } from "@/lib/prisma";
 
 type WorkScheduleInput = z.infer<typeof workScheduleCreateSchema>;
 type WorkScheduleEndInput = z.infer<typeof workScheduleEndSchema>;
 type AttendanceInput = z.infer<typeof attendanceCreateSchema>;
+type AttendanceCorrectInput = z.infer<typeof attendanceCorrectSchema>;
+type ClockSessionCloseInput = z.infer<typeof clockSessionCloseSchema>;
 
 export async function createEnterpriseWorkSchedule(organizationId: string, actorUserId: string, input: WorkScheduleInput) {
   return prisma.$transaction(async (tx) => {
@@ -85,31 +89,55 @@ export async function endEnterpriseWorkSchedule(organizationId: string, schedule
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
+type ObservedInput = Pick<AttendanceInput, "siteId" | "status" | "observedStartAt" | "observedEndAt" | "observedStartMinute" | "observedEndMinute">;
+
+/** Where the person was seen, and when: a time of the day is read on the clock of the site. */
+async function observedDay(tx: Prisma.TransactionClient, organizationId: string, employee: { siteId: string | null }, attendanceDate: Date, input: ObservedInput) {
+  const resolvedSiteId = input.siteId || employee.siteId || null;
+  const site = resolvedSiteId
+    ? await tx.enterpriseSite.findFirst({ where: { id: resolvedSiteId, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true, timezone: true } })
+    : null;
+  if (resolvedSiteId && !site) throw new EnterpriseDomainError("SITE_NOT_FOUND", 404);
+
+  const hasLocalObservedTime = input.observedStartMinute != null && input.observedEndMinute != null;
+  if (hasLocalObservedTime && !site?.timezone) throw new EnterpriseDomainError("ATTENDANCE_SITE_TIMEZONE_REQUIRED", 409);
+  if (input.status === "ABSENT" && (input.observedStartAt || input.observedEndAt || hasLocalObservedTime)) throw new EnterpriseDomainError("ATTENDANCE_ABSENT_WITH_OBSERVED_TIME", 409);
+
+  let observedStartAt = input.observedStartAt || null;
+  let observedEndAt = input.observedEndAt || null;
+  if (hasLocalObservedTime && site?.timezone) {
+    // The day is a calendar date, kept at midnight UTC.
+    const dateKey = formatEnterpriseBusinessDate(attendanceDate, "UTC");
+    try {
+      observedStartAt = zonedMinuteToUtc(dateKey, Number(input.observedStartMinute), site.timezone);
+      observedEndAt = zonedMinuteToUtc(dateKey, Number(input.observedEndMinute), site.timezone);
+    } catch (error) {
+      if (error instanceof RangeError) throw new EnterpriseDomainError("ATTENDANCE_SITE_TIMEZONE_INVALID", 409);
+      throw error;
+    }
+  }
+  return { siteId: resolvedSiteId, site, observedStartAt, observedEndAt };
+}
+
+async function assertNoApprovedLeave(tx: Prisma.TransactionClient, organizationId: string, employeeId: string, attendanceDate: Date) {
+  const approvedLeave = await tx.enterpriseLeaveRequest.findFirst({
+    where: {
+      organizationId,
+      employeeId,
+      status: "APPROVED",
+      archivedAt: null,
+      startDate: { lte: attendanceDate },
+      endDate: { gte: attendanceDate },
+    },
+    select: { id: true, partialDay: true },
+  });
+  if (approvedLeave && !approvedLeave.partialDay) throw new EnterpriseDomainError("ATTENDANCE_APPROVED_LEAVE_CONFLICT", 409);
+}
+
 export async function createEnterpriseAttendance(organizationId: string, actorUserId: string, input: AttendanceInput) {
   return prisma.$transaction(async (tx) => {
     const employee = await assertActiveCustomerEmployee(tx, organizationId, input.employeeId);
-    const resolvedSiteId = input.siteId || employee.siteId || null;
-    const site = resolvedSiteId
-      ? await tx.enterpriseSite.findFirst({ where: { id: resolvedSiteId, organizationId, status: "ACTIVE", archivedAt: null }, select: { id: true, timezone: true } })
-      : null;
-    if (resolvedSiteId && !site) throw new EnterpriseDomainError("SITE_NOT_FOUND", 404);
-
-    const hasLocalObservedTime = input.observedStartMinute != null && input.observedEndMinute != null;
-    if (hasLocalObservedTime && !site?.timezone) throw new EnterpriseDomainError("ATTENDANCE_SITE_TIMEZONE_REQUIRED", 409);
-    if (input.status === "ABSENT" && (input.observedStartAt || input.observedEndAt || hasLocalObservedTime)) throw new EnterpriseDomainError("ATTENDANCE_ABSENT_WITH_OBSERVED_TIME", 409);
-
-    let observedStartAt = input.observedStartAt || null;
-    let observedEndAt = input.observedEndAt || null;
-    if (hasLocalObservedTime && site?.timezone) {
-      const dateKey = input.attendanceDate.toISOString().slice(0, 10);
-      try {
-        observedStartAt = zonedMinuteToUtc(dateKey, Number(input.observedStartMinute), site.timezone);
-        observedEndAt = zonedMinuteToUtc(dateKey, Number(input.observedEndMinute), site.timezone);
-      } catch (error) {
-        if (error instanceof RangeError) throw new EnterpriseDomainError("ATTENDANCE_SITE_TIMEZONE_INVALID", 409);
-        throw error;
-      }
-    }
+    const { siteId: resolvedSiteId, site, observedStartAt, observedEndAt } = await observedDay(tx, organizationId, employee, input.attendanceDate, input);
 
     const existing = await tx.enterpriseAttendance.findFirst({
       where: { organizationId, employeeId: input.employeeId, attendanceDate: input.attendanceDate },
@@ -117,20 +145,7 @@ export async function createEnterpriseAttendance(organizationId: string, actorUs
     });
     if (existing) throw new EnterpriseDomainError("ATTENDANCE_ALREADY_RECORDED", 409);
 
-    if (input.status !== "ABSENT") {
-      const approvedLeave = await tx.enterpriseLeaveRequest.findFirst({
-        where: {
-          organizationId,
-          employeeId: input.employeeId,
-          status: "APPROVED",
-          archivedAt: null,
-          startDate: { lte: input.attendanceDate },
-          endDate: { gte: input.attendanceDate },
-        },
-        select: { id: true, partialDay: true },
-      });
-      if (approvedLeave && !approvedLeave.partialDay) throw new EnterpriseDomainError("ATTENDANCE_APPROVED_LEAVE_CONFLICT", 409);
-    }
+    if (input.status !== "ABSENT") await assertNoApprovedLeave(tx, organizationId, input.employeeId, input.attendanceDate);
 
     const attendance = await tx.enterpriseAttendance.create({
       data: {
@@ -157,6 +172,64 @@ export async function createEnterpriseAttendance(organizationId: string, actorUs
       metadataJson: { employeeId: attendance.employeeId, attendanceDate: attendance.attendanceDate.toISOString(), source: attendance.source, siteId: resolvedSiteId, timezone: site?.timezone || null },
     });
     return attendance;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+/** A mistake is corrected where it was written. What was there before stays in the history, with the reason. */
+export async function correctEnterpriseAttendance(organizationId: string, attendanceId: string, actorUserId: string, input: AttendanceCorrectInput) {
+  return prisma.$transaction(async (tx) => {
+    const attendance = await tx.enterpriseAttendance.findFirst({ where: { id: attendanceId, organizationId }, include: { employee: { select: { siteId: true } } } });
+    if (!attendance) throw new EnterpriseDomainError("ATTENDANCE_NOT_FOUND", 404);
+    const { siteId, observedStartAt, observedEndAt } = await observedDay(tx, organizationId, attendance.employee, attendance.attendanceDate, input);
+    if (input.status !== "ABSENT") await assertNoApprovedLeave(tx, organizationId, attendance.employeeId, attendance.attendanceDate);
+    const updated = await tx.enterpriseAttendance.updateMany({
+      where: { id: attendance.id, organizationId, revision: input.revision },
+      data: { status: input.status, siteId, observedStartAt, observedEndAt, notes: input.notes || null, revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await publishHrEvent(tx, {
+      organizationId,
+      entityType: "EnterpriseAttendance",
+      entityId: attendance.id,
+      eventType: "ATTENDANCE_CORRECTED",
+      summary: "Présence observée corrigée",
+      actorUserId,
+      fromStatus: attendance.status,
+      toStatus: input.status,
+      metadataJson: {
+        reason: input.reason,
+        before: { status: attendance.status, observedStartAt: attendance.observedStartAt?.toISOString() || null, observedEndAt: attendance.observedEndAt?.toISOString() || null, siteId: attendance.siteId, notes: attendance.notes },
+      },
+    });
+    return tx.enterpriseAttendance.findUniqueOrThrow({ where: { id: attendance.id } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+}
+
+/** A clock that nobody stopped is ended at the time the person really left, by HR or by the person. */
+export async function closeForgottenClockSession(organizationId: string, sessionId: string, actorUserId: string, input: ClockSessionCloseInput, ownerEmployeeId?: string) {
+  return prisma.$transaction(async (tx) => {
+    const clock = await tx.enterpriseWorkClockSession.findFirst({ where: { id: sessionId, organizationId, ...(ownerEmployeeId ? { employeeId: ownerEmployeeId } : {}) } });
+    if (!clock) throw new EnterpriseDomainError("CLOCK_SESSION_NOT_FOUND", 404);
+    if (clock.stoppedAt) throw new EnterpriseDomainError("CLOCK_SESSION_ALREADY_STOPPED", 409);
+    if (input.stoppedAt <= clock.startedAt || input.stoppedAt.getTime() > Date.now()) throw new EnterpriseDomainError("CLOCK_SESSION_END_INVALID", 409);
+    if (input.stoppedAt.getTime() - clock.startedAt.getTime() > CLOCK_LONGEST_SESSION_MS) throw new EnterpriseDomainError("CLOCK_SESSION_TOO_LONG", 409);
+    const updated = await tx.enterpriseWorkClockSession.updateMany({
+      where: { id: clock.id, organizationId, stoppedAt: null, revision: input.revision },
+      data: { stoppedAt: input.stoppedAt, stoppedByUserId: actorUserId, revision: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw new EnterpriseDomainConflictError();
+    await publishHrEvent(tx, {
+      organizationId,
+      entityType: "EnterpriseWorkClockSession",
+      entityId: clock.id,
+      eventType: "WORK_CLOCK_CORRECTED",
+      summary: "Pointage oublié terminé",
+      actorUserId,
+      fromStatus: "RUNNING",
+      toStatus: "STOPPED",
+      metadataJson: { employeeId: clock.employeeId, stoppedAt: input.stoppedAt.toISOString(), reason: input.reason, byOwner: Boolean(ownerEmployeeId) },
+    });
+    return tx.enterpriseWorkClockSession.findUniqueOrThrow({ where: { id: clock.id }, select: { id: true, startedAt: true, stoppedAt: true, revision: true } });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 

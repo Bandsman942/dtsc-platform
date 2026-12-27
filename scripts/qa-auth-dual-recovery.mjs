@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
+import { payrollScreens } from "./lib/hr-screens.mjs";
 
 const read = p => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const model = read("prisma/auth-mfa-recovery.prisma");
@@ -16,7 +18,7 @@ const auth = read("lib/auth.ts");
 const signIn = read("app/api/auth/sign-in/route.ts");
 const confirmation = read("app/api/account/security/totp/confirm/route.ts");
 const consoleUI = read("components/admin/console-mfa-recovery-panel.tsx");
-const consolePage = read("app/admin/console-page.tsx");
+const consolePage = readConsolePages();
 
 assert.ok(model.includes("model AuthMfaRecoveryRequest"));
 assert.ok(migration.includes('CREATE TABLE "AuthMfaRecoveryRequest"'));
@@ -47,8 +49,8 @@ assert.ok(decide.includes("await prisma.$transaction"), "Recovery commits atomic
 assert.ok(consoleUI.includes('fetch("/api/auth/step-up"'), "Console requires step-up before recovery");
 assert.ok(consolePage.includes("<ConsoleMfaRecoveryPanel"), "Recovery must have real Console UI");
 for (const endpoint of [role, status]) {
-  assert.ok(endpoint.includes('reasonCode: "STEP_UP_REQUIRED"'), "Role/status mutations must reject without step-up");
-  assert.ok(endpoint.includes("hasRecentStepUp(access.session)"));
+  // The 428 answer and its trace come from the shared guard; qa-console-write-guards-1424 runs both routes.
+  assert.match(endpoint, /requireConsoleWrite\(req, CONSOLE_CAPABILITIES\.USERS_MANAGE, \{ identity: "USER_(ROLE|STATUS)_CHANGE" \}\)/, "Role/status mutations must reject without step-up");
 }
 assert.ok(changed.includes('fetch("/api/auth/step-up"'));
 assert.ok(roleSelect.includes("CriticalChangeSelect") && statusSelect.includes("CriticalChangeSelect"));
@@ -82,7 +84,7 @@ assert.ok(treasuryUi.includes("<FinanceCriticalStepUpFields"), "Treasury payment
 for (const p of [
   "app/api/admin/hr-cfo/payrolls/[id]/mark-paid/route.ts",
   "app/api/enterprise/[organizationId]/cash-sessions/[sessionId]/validate/route.ts",
-  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/route.ts",
+  "app/api/enterprise/[organizationId]/payroll-runs/[payrollRunId]/decision/handler.ts",
 ]) {
   const securedRoute = read(p);
   assert.ok(securedRoute.includes("hasRecentStepUp("), p + " requires server reauthentication");
@@ -90,10 +92,14 @@ for (const p of [
 }
 const payrollManager = read("components/admin/payroll-workflow-panel.tsx");
 const cashPanel = read("components/enterprise/professional/enterprise-finance-cash-workspace.tsx");
-const enterprisePayrollPanel = read("components/enterprise/professional/enterprise-payroll-operations-workspace.tsx");
+const enterprisePayrollPanel = payrollScreens();
 assert.ok(payrollManager.includes('fetch("/api/auth/step-up"'), "HR CFO mark-paid UI requires proof");
 assert.ok(cashPanel.includes("performFinanceCriticalStepUp(form, \"APPROVE\")"), "Cash validator UI requires proof");
-assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(form, \"APPROVE\")"), "Payroll run UI requires proof");
+assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(data, \"APPROVE\", locale)"), "Payroll run UI requires proof");
+// #1431: the same decision keeps the same proof when it is taken from Validations.
+const approvalActions = read("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts");
+assert.match(approvalActions, /requiresApprovalStepUp\(current\.targetEntityType, data\.action\) && !\(await hasRecentStepUp\(session\)\)[\s\S]*?status: 428 \}\);\n    \}\n    await decideDomainApproval/, "Validations asks for the proof before it decides");
+assert.ok(read("components/enterprise/core-v2/approval-coordination-panel.tsx").includes("performFinanceCriticalStepUp("), "Validations UI requires proof");
 const manualPaymentRoute = read("app/api/admin/manual-subscription-payments/[id]/route.ts");
 const manualPaymentUi = read("components/admin/manual-subscription-payments-admin.tsx");
 assert.ok(manualPaymentRoute.includes("hasRecentStepUp(session)"), "Manual subscription payment must require recent strong authentication");

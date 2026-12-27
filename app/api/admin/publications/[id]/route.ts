@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +11,7 @@ import { publicPublicationEditorSchema } from "@/lib/publication-editor-schema";
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: Request, { params }: Params) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_READ);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.CONTENT_READ);
   if (access.response) return access.response;
   const { id } = await params;
   const body = publicPublicationEditorSchema.safeParse(await req.json());
@@ -65,7 +65,7 @@ export async function PATCH(req: Request, { params }: Params) {
 }
 
 export async function DELETE(req: Request, { params }: Params) {
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.CONTENT_MANAGE);
   if (access.response) return access.response;
   const { id } = await params;
   const existing = await prisma.publicPublication.findUnique({ where: { id } });

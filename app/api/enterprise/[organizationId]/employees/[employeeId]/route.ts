@@ -4,14 +4,15 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
-import { archiveEnterpriseEmployee, updateEnterpriseEmployee } from "@/lib/enterprise/hr-payroll/employees";
-import { employeeUpdateSchema } from "@/lib/enterprise/hr-payroll/schemas";
+import { archiveEnterpriseEmployee, departEnterpriseEmployee, reinstateEnterpriseEmployee, updateEnterpriseEmployee } from "@/lib/enterprise/hr-payroll/employees";
+import { employeeDepartureSchema, employeeReinstateSchema, employeeUpdateSchema } from "@/lib/enterprise/hr-payroll/schemas";
 import { buildEnterpriseObjectDeepLink } from "@/lib/enterprise/cross-module/deep-links";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ organizationId: string; employeeId: string }> };
+const lifeSchema = z.discriminatedUnion("action", [employeeDepartureSchema, employeeReinstateSchema]);
 const archiveSchema = z.object({ revision: z.number().int().positive() });
 
 export async function GET(req: Request, { params }: Params) {
@@ -34,12 +35,15 @@ export async function GET(req: Request, { params }: Params) {
       manager: { select: { id: true, displayName: true, employeeNumber: true } },
       site: { select: { id: true, name: true, timezone: true } },
       contracts: { where: { archivedAt: null }, orderBy: { versionNumber: "desc" }, take: 5,
-        select: { id: true, reference: true, status: true, contractType: true, versionNumber: true, startDate: true, endDate: true } },
+        select: { id: true, reference: true, status: true, contractType: true, versionNumber: true, startDate: true, endDate: true, endedAt: true } },
       _count: { select: { directReports: true, contracts: true, assignments: true, workSchedules: true, attendanceRecords: true,
         leaveRequests: true, timesheets: true, payrollItems: true, projectMemberships: true, assetAssignments: true } },
     },
   });
   if (!employee || (employee.archivedAt && !access.canAdminister)) return NextResponse.json({ error: "EMPLOYEE_NOT_FOUND" }, { status: 404 });
+
+  const reference = await prisma.enterprisePersonBusinessReference.findFirst({ where: { organizationId, employeeId }, select: { personIdentityId: true } });
+  const identityLink = reference ? await prisma.enterpriseIdentityLink.findFirst({ where: { organizationId, personIdentityId: reference.personIdentityId }, orderBy: { updatedAt: "desc" }, select: { status: true } }) : null;
 
   // Build exact object links only for modules independently authorized for this session.
   const [timesheets, leaves, payrollItems, projectMembers, assetAssignments] = await Promise.all([
@@ -109,6 +113,7 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({
     employee: {
       ...employee,
+      identityLink,
       baseCompensation: access.canAdminister ? employee.baseCompensation : null,
       compensationCurrency: access.canAdminister ? employee.compensationCurrency : null,
       professionalInfoJson: access.canAdminister ? employee.professionalInfoJson : null,
@@ -144,6 +149,30 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "employees", action: "update" } });
     return NextResponse.json({ ok: true, employee });
   } catch (error) { return enterpriseDomainErrorResponse(error, "EMPLOYEE_UPDATE_FAILED", req); }
+}
+
+/** A departure without a contract to end, and the return of someone who had left. The other departures come with the end of the contract. */
+export async function POST(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = await rateLimit(getRateLimitKey(req, `enterprise-employee-life:${session.userId}`), 30, 60 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  const { organizationId, employeeId } = await params;
+  const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "HUMAN_RESOURCES", action: "manage" });
+  if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const parsed = lifeSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "EMPLOYEE_LIFE_INPUT_INVALID", req);
+  try {
+    const departure = parsed.data.action === "DEPART";
+    const result = parsed.data.action === "DEPART"
+      ? await departEnterpriseEmployee(organizationId, employeeId, session.userId, parsed.data)
+      : await reinstateEnterpriseEmployee(organizationId, employeeId, session.userId, parsed.data.revision);
+    await writeAuditLog({ userId: session.userId, action: departure ? "ENTERPRISE_EMPLOYEE_DEPARTED" : "ENTERPRISE_EMPLOYEE_REINSTATED", entity: "EnterpriseEmployee", entityId: employeeId, request: req, metadata: { organizationId } });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "employees", action: departure ? "depart" : "reinstate" } });
+    return NextResponse.json({ ok: true, ...result });
+  } catch (error) { return enterpriseDomainErrorResponse(error, "EMPLOYEE_LIFE_FAILED", req); }
 }
 
 export async function DELETE(req: Request, { params }: Params) {

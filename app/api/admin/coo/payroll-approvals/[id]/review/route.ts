@@ -10,7 +10,7 @@ import { hasRecentStepUp } from "@/lib/auth/step-up";
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const access = await requireAdminBlockAccess("coo");
+  const access = await requireAdminBlockAccess("coo", "manage");
   if (access.response) return access.response;
   const session = access.session;
   if (!isDtscInternalSession(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

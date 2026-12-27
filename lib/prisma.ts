@@ -20,10 +20,13 @@ if (
   );
 }
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
+function createPrismaClient() {
+  const client = new PrismaClient({
     ...(runtimeDatabaseUrl ? { datasourceUrl: runtimeDatabaseUrl } : {}),
+    // Authentication is the only reader of this column and asks for it by name,
+    // with `select: { passwordHash: true }` or `omit: { passwordHash: false }`.
+    // Every other read, relations included, comes back without it.
+    omit: { user: { passwordHash: true } },
     // Keep Prisma's v6 transaction defaults explicit as a capacity contract.
     // Domain-specific transactions may override these values only when justified.
     transactionOptions: {
@@ -35,6 +38,11 @@ export const prisma =
         ? ["query", "error", "warn"]
         : ["error"],
   });
+  // Shared services take the stock client and transaction types.
+  return client as unknown as PrismaClient;
+}
+
+export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

@@ -17,6 +17,7 @@ import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { awaitsApproval, consoleFetch } from "@/lib/client-console-fetch";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 import type { OperationDataset, OperationField, OperationRecord } from "@/lib/admin-operations-types";
 import { useAppLocale } from "@/components/i18n/locale-provider";
@@ -165,14 +166,14 @@ export function OperationsAdminPanel({
       setMessage(error instanceof Error ? error.message : t("uploadError"));
       return false;
     }
-    const response = await fetch(dataset.endpoint, {
+    const response = await consoleFetch(dataset.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
+    if (!awaitsApproval(response)) setMessage(response.ok ? `${dataset.label}: ${t("saved")}` : body?.message || `${dataset.label}: ${t("saveError")}`);
     if (response.ok) form.reset();
     if (response.ok) refreshRegister(dataset.id);
     return response.ok;
@@ -186,20 +187,20 @@ export function OperationsAdminPanel({
       setMessage(error instanceof Error ? error.message : t("uploadError"));
       return false;
     }
-    const response = await fetch(`${dataset.endpoint}/${record.id}`, {
+    const response = await consoleFetch(`${dataset.endpoint}/${record.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }).catch(() => null);
     if (!response) { setMessage(t("saveError")); return false; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
+    if (!awaitsApproval(response)) setMessage(response.ok ? t("updated") : body?.message || t("updateError"));
     if (response.ok) refreshRegister(dataset.id);
     return response.ok;
   }
 
   async function removeRecord(dataset: OperationDataset, record: OperationRecord) {
-    const response = await fetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" }).catch(() => null);
+    const response = await consoleFetch(`${dataset.endpoint}/${record.id}`, { method: "DELETE" }).catch(() => null);
     if (!response) { setMessage(t("deleteError")); return; }
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
     setMessage(response.ok ? t("deleted") : body?.message || t("deleteError"));
@@ -224,7 +225,7 @@ export function OperationsAdminPanel({
         <span className="basis-full text-dtsc-muted">{t("totalsScope")}</span>
       </div>
       {finance ? <details data-register-finance className="border-b border-dtsc-border pb-2 text-xs"><summary className="min-h-11 cursor-pointer py-3 font-black text-dtsc-blue">{t("financialDetails")}</summary><dl className="grid min-w-0 gap-x-5 gap-y-2 pb-3 sm:grid-cols-2 lg:grid-cols-3">{financialDetails.map(([label, value]) => <div key={label} className="min-w-0 border-b border-dtsc-border/50 py-2"><dt className="text-dtsc-muted">{label}</dt><dd className="break-words font-black tabular-nums text-dtsc-ink">{value}</dd></div>)}</dl></details> : null}
-      <ol className="flex max-w-full gap-1 overflow-x-auto py-2 [scrollbar-width:none]" aria-label={`${t("recommendedFlow")} ${title}`}>
+      <ol tabIndex={0} className="flex max-w-full gap-1 overflow-x-auto py-2 [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" aria-label={`${t("recommendedFlow")} ${title}`}>
         {playbook.map((step, index) => <li key={step} className="shrink-0 border-r border-dtsc-border px-2 text-[0.7rem] font-bold text-dtsc-muted last:border-0"><span className="mr-1 text-cyan-700 dark:text-cyan-300">{index + 1}.</span>{step}</li>)}
       </ol>
       <ListControls query={datasetList.query} onQueryChange={datasetList.setQuery} page={datasetList.page} pageCount={datasetList.pageCount} totalCount={datasetList.totalCount} filteredCount={datasetList.filteredCount} onPageChange={datasetList.setPage} placeholder={t("searchRegister")} />

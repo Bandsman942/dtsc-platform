@@ -1,4 +1,5 @@
 import "./qa-console-ai-run-summary-1252.mjs";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 
@@ -6,15 +7,15 @@ const read = (path) => fs.readFileSync(path, "utf8");
 const routes = read("lib/console/console-routes.ts");
 const capabilities = read("lib/console/console-capability-catalog.ts");
 const access = read("lib/console/console-capabilities.ts");
-const consolePage = read("app/admin/console-page.tsx");
-const navigation = read("components/admin/admin-floating-nav.tsx");
+const consolePage = readConsolePages();
+const navigation = read("components/admin/console-section-header.tsx");
 const data = read("lib/console/console-ai.ts");
 const ui = read("components/admin/console-ai-overview.tsx");
 const guide = read("lib/user-guides/iteration07-guides.ts");
 const fr = JSON.parse(read("locales/fr.json"));
 const en = JSON.parse(read("locales/en.json"));
 
-assert(routes.includes('"ai-control-center"') && routes.includes('"ai-control-center": "platform"'), "AI center must be a canonical Console section in Platform settings");
+assert(routes.includes('"ai-control-center"') && /platform: \[[^\]]*"ai-control-center"/.test(routes), "AI center must be a canonical Console section in Platform settings");
 assert(routes.includes('"ai-control-center": null'), "AI must not inherit platform-settings block access");
 assert(routes.includes('"ai-control-center": "CONSOLE_PLATFORM_SETTINGS"'), "AI is a Console sub-section, not a duplicate ERP module");
 assert(capabilities.includes('AI_READ: "CONSOLE_AI_READ"') && capabilities.includes('AI_MANAGE: "CONSOLE_AI_MANAGE"'), "AI read/manage permissions must be distinct");
@@ -22,7 +23,7 @@ assert(capabilities.includes('CONSOLE_AI_READ: "ai-control-center"') && capabili
 assert(access.includes("CAPABILITY_REQUIRED") && access.includes("getConsoleAccessDecision"), "Console AI must use canonical permissions");
 assert(consolePage.includes('!isDtscInternalSession(session)'), "Console must reject non-internal context");
 assert(consolePage.includes('"ai-control-center": CONSOLE_CAPABILITIES.AI_READ') && consolePage.includes('"ai-control-center": CONSOLE_CAPABILITIES.AI_MANAGE'), "Navigation must be capability gated, not a new role bypass");
-assert(consolePage.includes('activeSection === "ai-control-center"') && consolePage.includes("getConsoleAiDataset"), "AI view must use the server-side canonical dataset after authorization");
+assert(consolePage.includes('"ai-control-center": () => import("@/app/admin/sections/ai-control-center")') && consolePage.includes("getConsoleAiDataset"), "AI view must use the server-side canonical dataset after authorization");
 assert(navigation.includes('"ai-control-center": "CONSOLE_AI_CONTROL"'), "AI control center must have a contextual user guide");
 assert(guide.includes("CONSOLE_AI_CONTROL:") && guide.includes("AiAgentRun") === false, "User guide must use business labels and not expose model codes");
 for (const dictionary of [fr, en]) {
@@ -64,7 +65,7 @@ const schema = read("prisma/schema.prisma");
 const migration = read("prisma/migrations/20261013143000_ai_platform_runtime_policy/migration.sql");
 assert(schema.includes("model AiPlatformRuntimePolicy") && migration.includes('CREATE TABLE "AiPlatformRuntimePolicy"'), "Global AI policy must have additive persisted versioning");
 assert(runtimePolicy.includes("revision: row.revision") && runtimePolicy.includes("agentCeilingsSchema.parse") && runtimePolicy.includes("disabledProviderCodes: codes.parse"), "Policy runtime must validate persisted restrictions");
-assert(policyApi.includes("isSameOriginRequest") && policyApi.includes("requireConsoleCapability(CONSOLE_CAPABILITIES.AI_MANAGE)"), "Writing policies requires same-origin and dedicated AI_MANAGE");
+assert(policyApi.includes("isSameOriginRequest") && policyApi.includes('requireConsoleWrite(req, CONSOLE_CAPABILITIES.AI_MANAGE, { identity: "AI_POLICY" })'), "Writing policies requires same-origin and dedicated AI_MANAGE");
 assert(policyApi.includes("revision: expectedRevision") && policyApi.includes("REVISION_CONFLICT"), "Optimistic concurrency must prevent stale policy writes");
 assert(policyApi.includes("tx.platformSettingHistory.create") && policyApi.includes("writeAuditLog") && policyApi.includes("reason"), "Policy changes must be versioned and audited with a reason");
 assert(policyApi.includes("AI_POLICY_SERVER_LIMIT_EXCEEDED") && policyApi.includes("getAiProviderCatalog") && policyApi.includes("getAiModelCatalog"), "Unknown codes and Agent limit increases must be refused");

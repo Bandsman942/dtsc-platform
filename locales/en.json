@@ -1143,6 +1143,151 @@
     "exportApprovalRequired": "Approval is required for this sensitive export."
   },
   "console": {
+    "approvals": {
+      "noApprover": "Nobody can give the second approval. The CEO or the COO needs an active account, and cannot decide for themselves.",
+      "reasonRequired": "Give the reason for this request.",
+      "recordChanged": "This record has changed. Refresh the page before trying again.",
+      "alreadyPending": "A request is already waiting for this change. Find it in “To do”.",
+      "requested": "Request sent to the {post}. Nothing changes until they approve.",
+      "askedBody": "{author} asks for your approval for {target}. Nothing changes until you answer.",
+      "cutBody": "{author} has just done it for {target}. It takes effect immediately.",
+      "reasonTitle": "This action needs a second approval",
+      "reasonDescription": "The {post} must approve it. Nothing changes until they answer. They will read your reason.",
+      "reasonLabel": "Reason for the request",
+      "reasonConfirm": "Send the request",
+      "reasonCancelled": "Request cancelled: no reason was sent.",
+      "cancel": "Cancel",
+      "toDecide": "Your approval is needed",
+      "asked": "Your pending requests",
+      "closed": "Recent answers",
+      "askedBy": "Asked by {author}",
+      "waitingFor": "Waiting for the {post}",
+      "nobody": "No approver available",
+      "before": "Before",
+      "after": "After",
+      "none": "None",
+      "notSet": "Not set",
+      "author": "Asked by",
+      "reason": "Reason",
+      "askedOn": "Asked on",
+      "expiresOn": "Expires on",
+      "decidedBy": "Answered by",
+      "decidedOn": "Answered on",
+      "note": "Reason for the answer",
+      "nothingYet": "Nothing is applied yet. The change happens as soon as you approve.",
+      "approve": "Approve",
+      "reject": "Decline",
+      "takeBack": "Withdraw the request",
+      "approveTitle": "Approve this change?",
+      "approveText": "It applies right away. Your name stays in the log.",
+      "rejectTitle": "Decline this request?",
+      "rejectText": "Nothing changes. {author} will read your reason.",
+      "rejectReason": "Reason for declining",
+      "takeBackTitle": "Withdraw this request?",
+      "takeBackText": "The {post} will no longer need to answer.",
+      "ruleTitle": "Second approval",
+      "ruleText": "A sensitive decision waits for a second person. The CEO approves access rights, pay and posts. The COO approves suspending a client and stopping a subscription. Each replaces the other when they are the author or the person concerned.",
+      "ruleCuts": "Suspending an internal account or taking a right away stays immediate.",
+      "ruleOn": "On",
+      "ruleOff": "Off",
+      "ruleStart": "Turn on second approval",
+      "ruleStop": "Ask to turn it off",
+      "ruleStartTitle": "Turn on second approval?",
+      "ruleStartText": "{ceo} and {coo} will have to approve sensitive decisions, including those of administrators. Turning it off later will also need their approval.",
+      "ruleStarted": "Second approval is on.",
+      "ruleMissing": "This needs a CEO and a COO, two different people with an active account. Assign these posts in “HR and finance”.",
+      "holderCeo": "CEO",
+      "holderCoo": "COO",
+      "holderNone": "Vacant post or inactive account",
+      "back": "Back to “To do”",
+      "queue": {
+        "payments": "Manual payments to approve",
+        "paymentsText": "You are the assigned approver.",
+        "recovery": "Account recoveries",
+        "recoveryText": "A second person must answer within the hour."
+      },
+      "actions": {
+        "ADMIN_ROLE": "Give the Administrator role",
+        "ADMIN_RESTORE": "Restore an administrator",
+        "PERMISSION_ALLOW": "Give a permission",
+        "PERMISSION_RESTORE": "Lift an access refusal",
+        "ACCESS_MATRIX": "Open sections to a role",
+        "EMPLOYEE_CREATE": "Add a staff member",
+        "EMPLOYEE_CHANGE": "Change post or pay",
+        "POSITION_CODE": "Change the code of a post",
+        "CLIENT_STATUS": "Suspend a client company",
+        "CLIENT_ARCHIVE": "Archive a client company",
+        "SUBSCRIPTION_STEP": "Stop a subscription",
+        "SUBSCRIPTION_TERMS": "Stop a subscription",
+        "APPROVAL_RULE_OFF": "Turn off second approval"
+      },
+      "fields": {
+        "role": "Role",
+        "accountStatus": "Account status",
+        "permission": "Permission",
+        "permissionEffect": "Decision",
+        "validUntil": "Valid until",
+        "managerBlocks": "Sections opened to the Manager role",
+        "supportBlocks": "Sections opened to the Support role",
+        "salary": "Monthly pay (USD)",
+        "position": "Post",
+        "positionCode": "Post code",
+        "employeeStatus": "Staff member status",
+        "clientStatus": "Company status",
+        "subscriptionStatus": "Subscription status",
+        "plan": "Plan",
+        "endDate": "End of subscription",
+        "rule": "Second approval"
+      },
+      "statuses": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "REJECTED": "Declined",
+        "CANCELED": "Withdrawn",
+        "EXPIRED": "Expired",
+        "OBSOLETE": "Out of date"
+      },
+      "results": {
+        "APPROVED": "Request approved and applied",
+        "REJECTED": "Request declined",
+        "OBSOLETE": "Request out of date: the record has changed"
+      },
+      "outcomes": {
+        "APPROVED": "Change approved and applied.",
+        "REJECTED": "Request declined. The author is informed.",
+        "CANCELED": "Request withdrawn.",
+        "OBSOLETE": "The record has changed since the request. It is out of date and nothing was applied.",
+        "EXPIRED": "This request has expired. Nothing was applied.",
+        "CLOSED": "Someone has already answered this request.",
+        "DENIED": "You cannot answer this request.",
+        "NOT_FOUND": "This request no longer exists.",
+        "PENDING": "This change is not possible right now. Nothing was applied.",
+        "LAST_ADMIN_PROTECTED": "This is the last active administrator. Nothing was applied.",
+        "ERROR": "Your answer was not sent. Try again."
+      },
+      "cuts": {
+        "accountSuspended": "Internal account suspended",
+        "adminRemoved": "Administrator role removed",
+        "permissionRefused": "Access refused to a staff member",
+        "permissionRevoked": "Permission taken away",
+        "matrixReduced": "Sections closed for a role"
+      }
+    },
+    "notificationRetention": {
+      "label": "How long notifications are kept (days)",
+      "rule": "An older notification is erased the next night. A favorite stays as long as its star is kept.",
+      "off": "Erasure is not turned on yet: an older notification is only hidden. A favorite stays on screen as long as its star is kept.",
+      "expired": "Notifications past the saved duration",
+      "last": "Last erasure",
+      "never": "None yet",
+      "confirmTitle": "Keep notifications for {days} days?",
+      "confirmTonight": "Notifications erased tonight, for all accounts: {count}.",
+      "confirmLater": "Notifications past this duration, for all accounts: {count}. They will be erased once erasure is turned on.",
+      "confirmWarning": "This erasure is permanent. The related tasks, invoices and approvals stay.",
+      "confirmNoLoss": "No notification is lost today.",
+      "confirm": "Shorten the duration",
+      "countFailed": "The number of notifications concerned could not be read. Nothing was saved. Try again."
+    },
     "reliability": {
       "paymentPeriod": "Payment period",
       "auditPeriod": "Log period",
@@ -1176,15 +1321,15 @@
       "legalOperations": "Cases, contracts and compliance"
     },
     "detailSections": {
-      "jumpNav": "Jump to a subsection",
+      "jumpNav": "Views of the section",
       "supportIndicators": "Support indicators",
       "supportOpen": "Open tickets",
       "supportUrgent": "Urgent tickets",
       "supportOverdue": "Overdue SLA",
       "supportResolution": "Average resolution",
       "platformIndicators": "Detailed platform indicators",
-      "aiModels": "Models, providers and budgets",
-      "aiConnectors": "MCP servers and assistants",
+      "aiModels": "Models",
+      "aiConnectors": "Connectors",
       "aiSafety": "Knowledge and safety",
       "siteRegisters": "Moving registers",
       "siteRegistersText": "The sample notebooks at the top of the home page.",
@@ -1207,27 +1352,30 @@
       "siteShown": "{0} shown",
       "siteShownOne": "1 shown",
       "siteHidden": "Section hidden",
-      "createUser": "Create a user account",
-      "newsletter": "Newsletter subscribers",
-      "userList": "User directory",
-      "platformIdentity": "DTSC identity",
+      "createUser": "Create an account",
+      "newsletter": "Newsletter",
+      "userList": "Accounts",
+      "platformIdentity": "Identity",
       "platformIdentityText": "Name, contacts, head office and legal details shown on the public site, in the legal texts and in emails.",
-      "platformPreferences": "General preferences",
-      "platformFlags": "Configurable features",
-      "billingPlans": "Offers and plans",
+      "platformPreferences": "Limits and mailings",
+      "platformFlags": "Features",
+      "billingPlans": "Offers",
       "billingManual": "Manual payments",
-      "billingSubscriptions": "Subscriptions and invoices",
-      "incidents": "Platform incidents",
-      "auditLogs": "Audit logs and traceability"
+      "billingSubscriptions": "Subscriptions",
+      "incidents": "Incidents",
+      "auditLogs": "Log",
+      "aiUsage": "Usage",
+      "billingPayments": "Payments",
+      "securityAccess": "Sign-ins"
     },
     "workspace": {
-      "tabs": "Related work areas",
-      "allSections": "All work areas",
-      "closeSections": "Close work areas",
-      "resources": "Workspace resources",
+      "tabs": "Sections of {space}",
+      "spaces": "Console spaces",
+      "location": "Breadcrumb",
+      "resources": "Resources",
       "guide": "User guide",
       "support": "Contact support",
-      "access": "Permissions and configuration"
+      "access": "Access rights"
     },
     "title": "DTSC Platform control center",
     "eyebrow": "DTSC SaaS Console",
@@ -1239,96 +1387,111 @@
       "source": "Source",
       "priority": "Priority",
       "pageSize": "Per page",
-      "apply": "Apply"
+      "apply": "Apply",
+      "result": "Result",
+      "resultSecurity": "Security",
+      "resultFailed": "Failed",
+      "plan": "Offer",
+      "sector": "Industry",
+      "modules": "Modules",
+      "modulesEnabled": "With active modules",
+      "company": "Company",
+      "searchUsers": "Name, email or company",
+      "searchOrganizations": "Name, email or industry",
+      "searchSubscriptions": "Company name",
+      "searchPayments": "Reference, company or email",
+      "searchContent": "Title or excerpt",
+      "searchFlags": "Code or description",
+      "searchLog": "Action, object or code"
     },
     "sections": {
       "overview": {
-        "label": "Overview",
-        "description": "KPIs, health and pending actions"
+        "label": "To do",
+        "description": "Decisions, alerts and platform health"
       },
       "module-maturity": {
-        "label": "Commercial maturity",
-        "description": "Modules, evidence and Kanban"
+        "label": "Maturity",
+        "description": "Modules ready to sell and their evidence"
       },
       "access": {
-        "label": "RBAC access",
-        "description": "Capabilities and individual permissions"
+        "label": "Access rights",
+        "description": "Sections opened by role and permissions of each person"
       },
       "ai-control-center": {
-        "label": "AI & integrations",
-        "description": "Usage, costs and operational signals"
+        "label": "Artificial intelligence",
+        "description": "Usage, costs, models and connectors"
       },
       "platform-settings": {
-        "label": "Platform settings",
-        "description": "Global configuration and feature flags"
+        "label": "Settings",
+        "description": "DTSC identity, limits and mailings"
       },
       "promotions": {
-        "label": "Promotional banners",
-        "description": "Targeted messages and statistics"
+        "label": "Banners",
+        "description": "Messages shown to users"
       },
       "content": {
-        "label": "Publications & content",
-        "description": "Versioned public content"
+        "label": "Publications",
+        "description": "Articles and pages published on the site"
       },
       "public-site": {
-        "label": "Public site",
+        "label": "Site pages",
         "description": "Home page, clients, projects, team and photos"
       },
       "users": {
-        "label": "Users & access",
-        "description": "Accounts, roles, status and limits"
+        "label": "Accounts",
+        "description": "People, roles, status and limits"
       },
       "organizations": {
-        "label": "Client organizations",
-        "description": "Lifecycle and isolation"
+        "label": "Companies",
+        "description": "Client companies and their administrator"
       },
       "subscriptions": {
-        "label": "Subscriptions & billing",
-        "description": "Plans, payments and revenue"
+        "label": "Subscriptions",
+        "description": "Subscriptions, payments and offers"
       },
       "site-messages": {
         "label": "Site messages",
         "description": "Requests sent from the Contact page"
       },
       "support": {
-        "label": "Client support",
-        "description": "Tickets, SLA and escalations"
+        "label": "Support",
+        "description": "Tickets, deadlines and follow-up"
       },
       "visits": {
         "label": "Visits",
-        "description": "Collected audience and acquisition"
+        "description": "Traffic of the public site"
       },
       "security-audit": {
-        "label": "Security & audit",
-        "description": "Audit, API and webhooks"
+        "label": "Security and log",
+        "description": "Log, incidents and sign-ins"
       },
       "hr-cfo": {
-        "label": "HR & CFO",
-        "description": "HR, finance and control"
+        "label": "HR and finance",
+        "description": "HR & CFO · Team, payroll, expenses and treasury"
       },
       "sco": {
-        "label": "SCO",
-        "description": "Procurement, inventory and logistics"
+        "label": "Procurement and logistics",
+        "description": "SCO · Suppliers, purchases, inventory and assets"
       },
       "coo": {
-        "label": "COO",
-        "description": "Operations and coordination"
+        "label": "Operations",
+        "description": "COO · Tasks, requests, meetings and approvals"
       },
       "ceo": {
-        "label": "CEO",
-        "description": "Executive control"
+        "label": "Management",
+        "description": "CEO · Summary, decisions and approvals"
       },
       "mpo": {
-        "label": "MPO",
-        "description": "Projects and deliverables"
+        "label": "Projects",
+        "description": "MPO · Projects, deliverables, risks and milestones"
       },
       "cto": {
-        "label": "CTO",
-        "description": "Technology and quality"
+        "label": "Technology",
+        "description": "CTO · Technical projects, quality and incidents"
       },
       "legal": {
-        "label": "Legal Advisor",
-        "description": "Legal and compliance"
+        "label": "Legal",
+        "description": "Legal Advisor · Cases, contracts, disputes and deadlines"
       }
     },
     "errors": {

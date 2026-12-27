@@ -21,6 +21,13 @@ export const adminBlocks = [
 ] as const;
 
 export type AdminBlockId = (typeof adminBlocks)[number]["id"];
+
+/** Work areas held by an official DTSC position. Reading and managing are two separate permissions there. */
+export const positionAdminBlocks = ["hrCfo", "sco", "coo", "ceo", "mpo", "cto", "la"] as const satisfies readonly AdminBlockId[];
+
+export function isPositionAdminBlock(blockId: AdminBlockId) {
+  return (positionAdminBlocks as readonly AdminBlockId[]).includes(blockId);
+}
 export type AdminRoleAccess = Record<Exclude<UserRole, "CLIENT">, AdminBlockId[]>;
 
 const defaultAccess: AdminRoleAccess = {

@@ -25,18 +25,18 @@ export const workScheduleEndSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
 });
 
-export const attendanceCreateSchema = z.object({
-  employeeId: z.string().trim().min(1),
-  attendanceDate: z.coerce.date(),
+const observedTime = {
   observedStartAt: z.coerce.date().optional().nullable(),
   observedEndAt: z.coerce.date().optional().nullable(),
   observedStartMinute: z.coerce.number().int().min(0).max(1439).optional().nullable(),
   observedEndMinute: z.coerce.number().int().min(1).max(1440).optional().nullable(),
   status: z.enum(["PRESENT", "ABSENT", "LATE", "PARTIAL", "REMOTE"]).default("PRESENT"),
-  source: z.enum(["MANUAL", "IMPORT", "SYSTEM"]).default("MANUAL"),
   siteId: z.string().trim().min(1).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
-}).superRefine((value, ctx) => {
+};
+type ObservedTime = { observedStartAt?: Date | null; observedEndAt?: Date | null; observedStartMinute?: number | null; observedEndMinute?: number | null };
+
+function checkObservedTime(value: ObservedTime, ctx: z.RefinementCtx) {
   const hasStartInstant = value.observedStartAt != null;
   const hasEndInstant = value.observedEndAt != null;
   const hasStartMinute = value.observedStartMinute != null;
@@ -46,6 +46,26 @@ export const attendanceCreateSchema = z.object({
   if ((hasStartInstant || hasEndInstant) && (hasStartMinute || hasEndMinute)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Utilisez soit des instants absolus, soit des heures locales du site, pas les deux.", path: ["observedStartMinute"] });
   if (value.observedStartAt && value.observedEndAt && value.observedEndAt <= value.observedStartAt) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "L’heure de départ doit être postérieure à l’heure d’arrivée.", path: ["observedEndAt"] });
   if (hasStartMinute && hasEndMinute && Number(value.observedEndMinute) <= Number(value.observedStartMinute)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "L’heure de départ doit être postérieure à l’heure d’arrivée.", path: ["observedEndMinute"] });
+}
+
+export const attendanceCreateSchema = z.object({
+  employeeId: z.string().trim().min(1),
+  attendanceDate: z.coerce.date(),
+  source: z.enum(["MANUAL", "IMPORT", "SYSTEM"]).default("MANUAL"),
+  ...observedTime,
+}).superRefine(checkObservedTime);
+
+/** The person and the day do not change: a presence written for someone else is corrected as an absence of theirs. */
+export const attendanceCorrectSchema = z.object({
+  revision: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(3).max(1000),
+  ...observedTime,
+}).superRefine(checkObservedTime);
+
+export const clockSessionCloseSchema = z.object({
+  revision: z.coerce.number().int().positive(),
+  stoppedAt: z.coerce.date(),
+  reason: z.string().trim().min(3).max(1000),
 });
 
 export const leaveRequestCancelSchema = z.object({

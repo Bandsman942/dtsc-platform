@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizePositionCode } from "@/lib/business-roles";
-import { syncDtscInternalMembershipForEmployee } from "@/lib/dtsc-internal-membership";
+import { holdStaffChange } from "@/lib/console/approvals/staff";
+import { createDtscEmployee } from "@/lib/console/mutations/dtsc-staff";
 import { createHrcfoBudget, createValidatedTransaction } from "@/lib/hr-cfo-finance";
 import { prisma } from "@/lib/prisma";
 import { hrcfoReferenceSchemas, hrcfoSchemas } from "@/lib/validators";
@@ -11,13 +11,16 @@ import { hrcfoReferenceSchemas, hrcfoSchemas } from "@/lib/validators";
 type Params = { params: Promise<{ entity: string }> };
 type HrcfoEntity = "employees" | "budgets" | "transactions" | "departments" | "accounts" | "positions";
 
+/** Salary, official position and money accounts: the person confirms their identity first. */
+const identityEntities = new Set<HrcfoEntity>(["employees", "positions", "accounts"]);
+
 function isHrcfoEntity(value: string): value is HrcfoEntity {
   return value === "employees" || value === "budgets" || value === "transactions" || value === "departments" || value === "accounts" || value === "positions";
 }
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("hrCfo");
+  const { session, response } = await requireConsoleWrite(req, { block: "hrCfo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }
@@ -28,12 +31,20 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown HR & CFO entity", message: "Module HR & CFO introuvable." }, { status: 404 });
   }
 
+  if (identityEntities.has(entity)) {
+    const identity = await requireRecentIdentity(req, session, `HR_CFO_${entity.toUpperCase()}`);
+    if (identity) return identity;
+  }
+
   const rawBody = await req.json();
   const parsed = parseEntity(entity, rawBody);
   if (!parsed.success) {
     await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
     return NextResponse.json({ error: "Invalid HR & CFO payload", message: "Les données envoyées sont invalides ou incomplètes." }, { status: 400 });
   }
+
+  const held = await holdStaffChange(req, session, entity, null, parsed.data as Record<string, unknown>);
+  if (held) return held;
 
   try {
     const record = await createRecord(entity, parsed.data as Record<string, unknown>, session.userId);
@@ -102,58 +113,7 @@ async function createRecord(entity: HrcfoEntity, data: Record<string, unknown>, 
       },
     });
   }
-  if (entity === "employees") {
-    const userId = String(data.userId);
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user || user.role === UserRole.CLIENT) {
-      throw new Error("Le collaborateur doit être un membre interne non-client.");
-    }
-    const department = await prisma.department.findUnique({ where: { id: String(data.departmentId) } });
-    if (!department || department.status !== "ACTIVE") {
-      throw new Error("Le département sélectionné est inactif ou introuvable.");
-    }
-    const position = await prisma.dtscPosition.findUnique({ where: { id: String(data.positionId) } });
-    if (!position || position.status !== "ACTIVE") {
-      throw new Error("Le poste sélectionné est inactif ou introuvable.");
-    }
-    const managerUserId = data.managerUserId ? String(data.managerUserId) : undefined;
-    const managerEmployee = managerUserId
-      ? await prisma.hrcfoEmployee.findFirst({
-          where: { userId: managerUserId, status: { not: "EXITED" } },
-          include: { user: true },
-        })
-      : null;
-    if (managerUserId && (!managerEmployee || !managerEmployee.user || managerEmployee.user.role === UserRole.CLIENT)) {
-      throw new Error("Le responsable doit être un collaborateur DTSC déjà enregistré et actif.");
-    }
-
-    const employee = await prisma.hrcfoEmployee.create({
-      data: {
-        userId,
-        fullName: user.name,
-        email: user.email,
-        department: department.name,
-        departmentId: department.id,
-        jobTitle: position.title,
-        positionId: position.id,
-        positionCode: position.code,
-        positionTitle: position.title,
-        contractType: String(data.contractType || "PERMANENT"),
-        status: String(data.status || "ACTIVE"),
-        startDate: data.startDate as Date | undefined,
-        monthlyCompensation: data.monthlyCompensation as number | undefined,
-        managerName: managerEmployee?.fullName,
-        managerUserId: managerEmployee?.userId,
-        skills: data.skills ? String(data.skills) : null,
-        kpis: data.kpis ? String(data.kpis) : null,
-        complianceStatus: String(data.complianceStatus || "TO_REVIEW"),
-        notes: data.notes ? String(data.notes) : null,
-        createdById,
-      },
-    });
-    await syncDtscInternalMembershipForEmployee(userId, employee.status);
-    return employee;
-  }
+  if (entity === "employees") return createDtscEmployee(data, createdById);
   if (entity === "budgets") {
     return createHrcfoBudget({ ...(data as Parameters<typeof createHrcfoBudget>[0]), createdById });
   }

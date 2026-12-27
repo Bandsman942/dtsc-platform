@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
@@ -33,7 +33,7 @@ function parseScoPatch(entity: ScoEntity, body: unknown) {
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("sco");
+  const { session, response } = await requireConsoleWrite(req, { block: "sco" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -80,7 +80,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("sco");
+  const { session, response } = await requireConsoleWrite(req, { block: "sco" }, { identity: "RECORD_DELETION" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

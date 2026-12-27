@@ -142,7 +142,7 @@ export async function getConsoleSupportDataset(input: SupportFilters, scope: Sco
             satisfactionComment: true,
             escalationReason: scope.canManage,
             assignedToDtscUserId: true,
-            organization: scope.staff ? { select: { name: true } } : false,
+            organization: scope.staff ? { select: { id: true, name: true, deletedAt: true } } : false,
             attachments: {
               select: { id: true, originalName: true, sizeBytes: true, mimeType: true },
               orderBy: { createdAt: "asc" },
@@ -163,7 +163,7 @@ export async function getConsoleSupportDataset(input: SupportFilters, scope: Sco
   const [tickets, assignees, assigned, anchor] = await Promise.all([
     prisma.supportTicket.findMany({
       where,
-      select: listFields,
+      select: { ...listFields, organization: scope.staff ? { select: { name: true } } : false },
       orderBy: scope.staff
         ? [{ priority: "desc" }, { updatedAt: "desc" }, { id: "desc" }]
         : [{ updatedAt: "desc" }, { id: "desc" }],

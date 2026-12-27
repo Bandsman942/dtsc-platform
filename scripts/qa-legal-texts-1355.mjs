@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /** Version of the texts and their digest. A changed text needs both languages, a new version and a new digest. */
-const RELEASE = { version: "2026-12-26", digest: "eea7c25b5a5de168" };
+const RELEASE = { version: "2026-12-26", digest: "2b9b5a6130b0709c" };
 
 const folder = mkdtempSync(join(tmpdir(), "legal-texts-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));

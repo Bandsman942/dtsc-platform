@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { getAiModelCatalog, getAiProviderCatalog, listAvailableAiModels } from "@/lib/ai/catalog";
 import { SERVER_LIMITS } from "@/lib/ai/agent/policy";
@@ -33,7 +33,7 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Origine non autorisée", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.AI_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.AI_MANAGE, { identity: "AI_POLICY" });
   if (access.response) return access.response;
 
   const parsed = aiPlatformPolicyInputSchema.safeParse(await req.json().catch(() => null));

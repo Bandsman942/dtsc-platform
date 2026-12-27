@@ -1,3 +1,30 @@
+## Congés, pointage, Mon espace RH et paie · #1431
+
+- [ ] [Recette congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#recette-1431) : demander, approuver, annuler ; refuser et renvoyer une feuille ; terminer un pointage oublié.
+- [ ] [Recette paie](ERP_PROFESSIONAL_PAYROLL.md#recette-1431) : deux devises dans la même période, reprise, approbation avec mot de passe, clôture, comptabilisation, paiement.
+- [ ] Validations : approuver une paie, une session de caisse ou un transfert demande le mot de passe ; annuler une demande libère sa fiche.
+- [ ] Un collègue sans droit de gestion ne lit aucun congé, aucun pointage, aucune paie d’une autre personne.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+
+## Ressources humaines · #1416
+
+- [ ] [Recette](ERP_PROFESSIONAL_HR.md#recette-1416) : ajouter une personne, préparer son contrat, le refuser avec un motif, le corriger, l’approuver, le terminer avec un départ, réintégrer.
+- [ ] Paie : le mois d’un départ se prépare ; le mois suivant ne propose plus la personne.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
+- [ ] #1423 : envoyer une feuille de temps, préparer une paie, créer un projet avec son équipe, réviser un budget, créer une facture médicale. Aucun message d’erreur.
+
+## Accord des comptes existants · #1411
+
+- [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.
+
+## Diffusions par e-mail · #1428
+
+- [ ] [Recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#recette-propriétaire-1428) : bilan des diffusions, relance d’un échec, nom dans l’objet.
+
+## Conservation des notifications · #1414
+
+- [ ] [Recette](NOTIFICATIONS_ACTION_CENTER_2.md#recette-propriétaire-1414) : pastille et liste, durée raccourcie, premier passage après activation.
+
 ## Conservation de l’IA d’entreprise · #1361
 
 - [ ] [Recette](enterprise-ai-assistant.md#recette-propriétaire-1361) : durée raccourcie, date d’effacement, politique de confidentialité, premier passage après activation.
@@ -1075,3 +1102,65 @@ Documenter dans le ticket ou la PR:
 ## #1312 · Entreprise
 
 - [ ] Exécuter qa:company-1312, issue-1312-company.spec.mjs et la [recette propriétaire](COMPANY_2.md).
+
+## #1420 · Console · Règle d’accès
+
+- [ ] `pnpm qa:console-access-model` et `tests/e2e/issue-1420-console-access.spec.mjs`.
+- [ ] Administrateur : créer un compte Client sans confirmation, puis un compte Administrateur avec mot de passe (et code si la double authentification est active). Un mauvais mot de passe garde la saisie et affiche l’erreur.
+- [ ] Manager avec « Administrer les utilisateurs globaux » : le rôle Administrateur n’est pas proposé ; le rôle et le statut d’un administrateur s’affichent sans sélecteur.
+- [ ] Manager : refuser une rubrique dans Permissions individuelles ; elle quitte la navigation et son adresse directe renvoie vers une rubrique autorisée. Révoquer le refus la rend.
+- [ ] Manager sans « Administrer abonnements et facturation » : les abonnements se consultent, aucune action n’est proposée. Avec la permission, les actions reviennent.
+- [ ] Connexion, changement et réinitialisation du mot de passe, double authentification : inchangés.
+- [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur le formulaire de création.
+
+## #1424 · Console · Consulter, gérer, confirmer
+
+- [ ] `pnpm qa:console-write-guards` et `tests/e2e/issue-1420-console-access.spec.mjs`.
+- [ ] Permissions individuelles : donner « Consulter l’espace SCO » à une personne sans le poste. Elle voit les fournisseurs, sans Nouveau, Modifier ni Supprimer. Donner « Gérer l’espace SCO » : les boutons arrivent.
+- [ ] Titulaire d’un poste : créer et modifier un dossier de son espace, sans changement.
+- [ ] Supprimer un dossier : la fenêtre « Confirmez votre identité » s’ouvre. Un mauvais mot de passe affiche l’erreur ; Annuler ne supprime rien ; le bon mot de passe supprime.
+- [ ] Une seconde action sensible dans les cinq minutes ne redemande pas le mot de passe.
+- [ ] Avec la double authentification active : le code de sécurité est demandé et accepté.
+- [ ] Suspendre une entreprise, changer un abonnement, enregistrer les réglages, publier l’identité, envoyer une diffusion : une confirmation, puis le résultat habituel.
+- [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
+- [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.
+
+## #1438 · Console · Page d’une entreprise et paiements par devise
+
+- [ ] `pnpm qa:console-client-page` et `tests/e2e/issue-1438-console-client-page.spec.mjs`.
+- [ ] Clients, ouvrir une entreprise : jusqu’à quand elle est abonnée, son dernier paiement et sa facture, ses tickets, qui l’administre. Sans changer de rubrique.
+- [ ] Copier le lien, l’envoyer à un collègue : il voit seulement les blocs de ses rubriques.
+- [ ] Une personne du support, avec la lecture des entreprises, ne voit ni abonnement ni paiement.
+- [ ] L’activité ne montre aucun acte de l’entreprise dans son espace.
+- [ ] Paiements : chercher une entreprise, comparer les totaux par devise avec la somme de l’export.
+- [ ] Un ticket, un paiement, un abonnement et la recherche ouvrent la même page. « Toutes les entreprises » ramène à la liste filtrée.
+- [ ] Modifier la note interne. Dans un second onglet ouvert avant, modifier la ville : le changement est refusé et la page demande d’actualiser.
+- [ ] Archiver garde l’entreprise dans la liste. Supprimer la retire, arrête son abonnement et garde sa note.
+- [ ] Créer une entreprise avec son nom seul.
+
+## #1434 · Console · Second accord et file de décisions
+
+- [ ] `pnpm qa:console-approvals` et `tests/e2e/issue-1434-console-approvals.spec.mjs`.
+- [ ] Avant l’activation : un changement de rôle, de salaire ou d’abonnement s’applique directement, comme avant.
+- [ ] Plateforme, Droits d’accès : le CEO et le COO affichés sont les bons. Activer.
+- [ ] Un administrateur donne le rôle Administrateur : motif demandé, message « Demande envoyée au CEO », rôle inchangé.
+- [ ] Le CEO reçoit la notification, l’ouvre sur son téléphone, lit l’avant, l’après et le motif, puis approuve. Le rôle change une seule fois.
+- [ ] L’auteur ne voit pas de bouton « Approuver » sur sa demande et peut la retirer.
+- [ ] Le salaire du CEO part au COO.
+- [ ] Suspendre un client part au COO. Le réactiver est direct.
+- [ ] Suspendre un compte interne est immédiat ; le CEO et le COO sont avertis.
+- [ ] À traiter : un paiement manuel, une paie et une prestation se décident sans quitter la page. Le nombre affiché égale la liste ouverte.
+- [ ] Demander la désactivation : elle attend l’accord du CEO.
+
+## #1426 · Console · Six espaces, recherche et listes
+
+- [ ] `pnpm qa:console-spaces` et `tests/e2e/issue-1426-console-spaces.spec.mjs`.
+- [ ] Téléphone : la barre du bas montre les espaces ouverts à la personne. Chaque espace ouvre sa première rubrique ; les autres sont en onglets.
+- [ ] Ordinateur : les mêmes espaces restent dans le menu de gauche, ouvert ou réduit.
+- [ ] Clients, Abonnements, Comptes, Support, Journal : la première ligne se lit sans défiler sur téléphone.
+- [ ] Rechercher une entreprise depuis la loupe ou Ctrl K, l’ouvrir. Une personne du support ne trouve ni entreprise ni compte.
+- [ ] Une liste : écrire dans la recherche, choisir un filtre, le retirer par sa puce, enregistrer une vue, exporter.
+- [ ] Ouvrir une entreprise ou un abonnement : la fiche se ferme avec le retour du téléphone, et la liste reste en place.
+- [ ] Une ancienne notification de paie ou de blocage ouvre la bonne rubrique.
+- [ ] À traiter : une file à zéro ne prend pas de ligne.
+- [ ] 320, 390, 1024 et 1440 px, français et anglais, clair et sombre.

@@ -59,3 +59,22 @@ CHECK empêche d'attacher des jobs e-mail globaux à un tenant client.
 La FK et l'unique composite Prisma restent inchangées. Erreur publique expurgée
 avec référence d'incident ; pas de promesse de livraison avant le worker.
 Voir `docs/HOTFIX_GLOBAL_OUTBOX_SCOPE_20261113.md`.
+
+## Contenu après l’envoi (#1428)
+
+| Donnée de la file | Tant que l’e-mail peut partir | Envoyé | En échec (`DEAD`) |
+| --- | --- | --- | --- |
+| Adresse et nom | Gardés | Effacés dans l’écriture qui passe la ligne à `PROCESSED` | Gardés 7 jours, puis effacés |
+| Message | Gardé | Effacé après le dernier destinataire | Gardé avec l’échec |
+| Objet et nombre de destinataires | Gardés | Gardés pour le bilan | Gardés pour le bilan |
+
+- La ligne et sa clé `platform:admin-broadcast-email:…` restent. Une ligne `PROCESSED` n’est jamais reprise : vider un contenu ne peut pas provoquer un second envoi. Ne jamais supprimer ces lignes.
+- `lib/mail/sent-content.ts` vide les diffusions terminées après chaque lot, puis chaque nuit avec `?notificationRetention=1` : diffusions antérieures, échecs de plus de `FAILED_BROADCAST_CONTENT_DAYS` jours, et `PendingRegistration` dont le code a expiré depuis plus d’un jour. Preuve : `MAIL_CONTENT_ERASED` dans `AuditLog`, avec les nombres seulement.
+- `lib/mail/broadcast-summary.ts` donne le bilan à la Console sans lire d’adresse. `PATCH /api/admin/broadcast` relance seulement les lignes `DEAD` qui ont encore leur contenu : administrateur, identité confirmée, trace `CONSOLE_BROADCAST_RETRIED`.
+- Limite inchangée : si le fournisseur accepte un e-mail et que la réponse se perd, l’essai suivant peut l’envoyer deux fois.
+
+### Recette propriétaire (#1428)
+
+- [ ] Console, Paramètres globaux, « Dernières diffusions » : objet, date, auteur et résultat sont clairs.
+- [ ] Après une vraie diffusion : « Envoi en cours », puis « E-mails envoyés » avec le bon nombre après Actualiser.
+- [ ] Avec `{user}` dans l’objet : le nom apparaît dans l’e-mail reçu.

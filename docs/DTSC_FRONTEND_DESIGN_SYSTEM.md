@@ -187,13 +187,15 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384, #1389 et #1392, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque, Rapprochements, Comptabilité, Taxes, Clôture, États financiers, Immobilisations et Valorisation du stock.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384, #1389, #1392, #1416 et #1431, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque, Rapprochements, Comptabilité, Taxes, Clôture, États financiers, Immobilisations, Valorisation du stock, Ressources humaines, Congés, présence et feuilles de temps, Paie et Mon espace RH.
 
 - **Changer de vue** : `ViewSwitch`, deux à quatre vues d'un même module, chacune avec son adresse.
 - **Filtrer** : `FilterRail` et `FilterChip` pour les choix fréquents, quatre au plus. Les autres vont dans un panneau « Filtres », avec son action « Appliquer ». Un filtre appliqué s'affiche en puce et se retire d'un geste.
 - **Onglets de l'ERP** : `ProfessionalTabs`, cinq vues ou plus sur un rail. Même couleur de sélection, 44 px. `attention` signale par un point ce qui attend dans un autre onglet, avec son texte pour le lecteur d'écran. L'onglet ouvert reste dans l'adresse (`?tab=`).
 - **Deux volets d'une même vue** : `ViewSwitch` avec `onSelect`.
 - **Outils d'une liste** : `ListTools`, une ligne juste au-dessus de la liste : puces, « Filtres », puis « … » pour les exports et les totaux. Dans une liste ERP, un choix du panneau agit tout de suite et le bouton annonce « Afficher 12 résultats ». Un registre `ErpDesign2RegisterTools` l'adopte avec `folded`.
+- **Liste avec recherche** : `ListTools` avec `search`. La recherche, « Filtres » et « … » tiennent sur une ligne ; les puces passent dessous, seulement s’il y en a. La Console l’utilise par `ConsoleListTools` : la première donnée d’une liste arrive à moins de 400 points du haut sur un téléphone de 390 points.
+- **Rubriques d’un espace de la Console** : `ConsoleSectionTabs`, une ligne d’onglets soulignés. Les vues d’une rubrique : `ConsoleViews`, des puces à adresse. Un onglet n’a jamais la couleur de l’action principale.
 - **Portée d'un filtre** : la vue ouverte. Les totaux des autres onglets ne bougent pas. Un total qui n'a pas été lu ne s'affiche pas : jamais de faux zéro.
 - **Recherche commune à plusieurs vues** : quand les onglets filtrent une même liste, le serveur compte chaque vue avec la recherche et les filtres en cours. Le total est toujours celui de la liste qui s'ouvre. Jamais un compte des seules fiches actives devant une liste qui montre tout.
 - **Pipeline** : les étapes ouvertes avec leurs fiches, de haut en bas sur téléphone, en colonnes sur grand écran, jamais de défilement de côté. Nombre et valeur viennent du serveur, par devise. Les étapes terminées sont un résumé.

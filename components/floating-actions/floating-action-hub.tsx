@@ -18,10 +18,13 @@ export type FloatingActionDefinition = {
 
 type FloatingActionRegistry = {
   register: (action: FloatingActionDefinition) => () => void;
+  dock: () => () => void;
 };
 
 const FloatingActionContext = createContext<FloatingActionRegistry | null>(null);
+const DockedActionsContext = createContext<FloatingActionDefinition[]>([]);
 const SCROLL_DIRECTION_THRESHOLD = 8;
+const NO_ACTIONS: FloatingActionDefinition[] = [];
 
 function isFloatingActionHostEnabled(hostType: HostType | null) {
   return hostType === "app" || hostType === "console" || hostType === "support" || hostType === "local";
@@ -49,6 +52,7 @@ function isRelevantWorkspaceScroll(target: EventTarget) {
 
 export function FloatingActionHubProvider({ children }: { children: ReactNode }) {
   const [actions, setActions] = useState<Record<string, FloatingActionDefinition>>({});
+  const [docks, setDocks] = useState(0);
   const [open, setOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const [hostType, setHostType] = useState<HostType | null>(null);
@@ -73,7 +77,11 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
   // The context value must remain referentially stable. An inline object here
   // makes every registered action unsubscribe and subscribe again after each
   // state update, which creates a render loop and can freeze the application.
-  const registry = useMemo<FloatingActionRegistry>(() => ({ register }), [register]);
+  const dock = useCallback(() => {
+    setDocks((count) => count + 1);
+    return () => setDocks((count) => count - 1);
+  }, []);
+  const registry = useMemo<FloatingActionRegistry>(() => ({ register, dock }), [dock, register]);
 
   const sortedActions = useMemo(
     () => Object.values(actions).sort((left, right) => (left.order || 100) - (right.order || 100) || left.label.localeCompare(right.label)),
@@ -149,8 +157,8 @@ export function FloatingActionHubProvider({ children }: { children: ReactNode })
 
   return (
     <FloatingActionContext.Provider value={registry}>
-      {children}
-      {hubEnabled && sortedActions.length ? (
+      <DockedActionsContext.Provider value={docks ? sortedActions : NO_ACTIONS}>{children}</DockedActionsContext.Provider>
+      {hubEnabled && !docks && sortedActions.length ? (
         <div
           ref={rootRef}
           className={cn(
@@ -227,4 +235,34 @@ export function useFloatingAction(action: FloatingActionDefinition | null) {
     if (!registry || !id || !label || !icon) return;
     return registry.register({ id, label, icon, order, mobileOnly, onSelect: () => actionRef.current?.onSelect() });
   }, [icon, id, label, mobileOnly, order, registry]);
+}
+
+/**
+ * Puts the shared actions in the header of the page that mounts it, in place of the floating button.
+ * For a screen made of lines with their own actions, which the button would cover.
+ */
+export function DockedFloatingActions() {
+  const registry = useContext(FloatingActionContext);
+  const actions = useContext(DockedActionsContext);
+  useEffect(() => registry?.dock(), [registry]);
+  return (
+    <>
+      {actions.map((action) => {
+        const Icon = action.icon;
+        return (
+          <button
+            key={action.id}
+            type="button"
+            data-docked-floating-action={action.id}
+            title={action.label}
+            aria-label={action.label}
+            onClick={action.onSelect}
+            className={cn("inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm font-medium text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus", action.mobileOnly && "lg:hidden")}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden="true" /><span className="sm:sr-only">{action.label}</span>
+          </button>
+        );
+      })}
+    </>
+  );
 }

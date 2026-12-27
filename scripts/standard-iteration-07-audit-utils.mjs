@@ -28,7 +28,7 @@ const profiles = {
     }
   },
   renderSideEffects() {
-    const files = ["app/admin/page.tsx", "app/admin/console-page.tsx", ...fs.readdirSync(path.join(root, "lib/console")).filter((name) => name.endsWith(".ts") && name !== "console-webhooks.ts").map((name) => `lib/console/${name}`)];
+    const files = ["app/admin/page.tsx", "app/admin/console-page.tsx", ...fs.readdirSync(path.join(root, "app/admin/sections")).map((name) => `app/admin/sections/${name}`), ...fs.readdirSync(path.join(root, "lib/console")).filter((name) => name.endsWith(".ts") && name !== "console-webhooks.ts").map((name) => `lib/console/${name}`)];
     const forbidden = /(syncPaidSubscriptionIncomeTransactions|reconcileFinancialState|ensureDefaultPositions|prisma\.[A-Za-z0-9_]+\.(create|update|delete|upsert)\s*\()/;
     for (const file of files) noMatch(file, forbidden, "mutation métier interdite pendant une lecture Console");
     has("lib/settings.ts", "bootstrapAppSettings");
@@ -45,7 +45,7 @@ const profiles = {
   users() {
     has("lib/console/console-users.ts", "parseConsolePagination");
     has("lib/console/console-user-protection.ts", "LAST_ADMIN_PROTECTED");
-    for (const file of ["role", "status", "limits"]) has(`app/api/admin/users/[id]/${file}/route.ts`, "requireConsoleCapability");
+    for (const file of ["role", "status", "limits"]) has(`app/api/admin/users/[id]/${file}/route.ts`, "requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE");
     has("app/api/admin/exports/users/handler.ts", "CONSOLE_USERS_EXPORTED");
   },
   organizations() {
@@ -85,7 +85,7 @@ const profiles = {
     has("prisma/schema.prisma", "model FeatureFlag");
     has("prisma/schema.prisma", "model PlatformSettingHistory");
     has("app/api/admin/settings/route.ts", "platformSettingHistory");
-    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleCapability");
+    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
     noMatch("components/admin/admin-settings-panel.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
   },
   security() {
@@ -116,8 +116,8 @@ const profiles = {
     const content = read("lib/user-guides/iteration07-guides.ts");
     for (const code of iteration07Codes) if (!content.includes(`\"${code}\"`) && code !== "CONSOLE_MODULE_MATURITY") throw new Error(`Guide itération 7 absent: ${code}`);
     has("app/admin/console-page.tsx", "ConsoleWorkspaceShell");
-    has("components/admin/console-workspace-shell.tsx", "AdminFloatingNav");
-    has("components/admin/admin-floating-nav.tsx", "ContextualUserGuide");
+    has("components/admin/console-workspace-shell.tsx", "ConsoleSectionHeader");
+    has("components/admin/console-section-header.tsx", "ContextualUserGuide");
     has("app/admin/module-maturity/page.tsx", "COMMERCIAL_MATURITY_KANBAN");
   },
   internalDashboards() {

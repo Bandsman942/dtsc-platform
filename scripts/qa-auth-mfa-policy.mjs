@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
 
 const read = p => readFileSync(new URL("../"+p, import.meta.url), "utf8");
@@ -14,7 +15,7 @@ const org=read("app/api/enterprise/[organizationId]/administration/security/rout
 const form=read("components/auth/auth-form.tsx");
 const ui=read("components/auth/mandatory-mfa-enrollment.tsx");
 const consoleUi=read("components/admin/console-mfa-policy-panel.tsx");
-const consolePage=read("app/admin/console-page.tsx");
+const consolePage=readConsolePages();
 const schema=read("prisma/schema.prisma");
 const migration=read("prisma/migrations/20261102193000_auth_mfa_policies/migration.sql");
 

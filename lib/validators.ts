@@ -132,6 +132,7 @@ export const enterpriseOrganizationCreateSchema = z.object({
 
 export const enterpriseOrganizationUpdateSchema = z.object({
   expectedStatus: z.string().optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
   expectedSubscriptionId: z.string().optional(),
   action: z.enum(["update", "set_status", "grant_admin", "revoke_admin", "apply_sector_template", "update_subscription", "soft_delete"]),
   name: z.string().trim().min(2).max(160).optional(),
@@ -160,6 +161,9 @@ export const enterpriseOrganizationUpdateSchema = z.object({
   }
   if (["set_status", "grant_admin", "revoke_admin", "soft_delete"].includes(value.action) && !value.reason?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reason"], message: "Un motif est obligatoire pour cette action sensible." });
+  }
+  if (value.action === "update_subscription" && (value.reason?.trim().length || 0) < 3) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reason"], message: "Indiquez le motif de ce changement d’abonnement." });
   }
 });
 

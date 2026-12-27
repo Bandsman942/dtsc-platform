@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { getMcpServerDefinition } from "@/lib/ai/mcp/registry";
 import { prisma } from "@/lib/prisma";
@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({
     error: "Origine non autorisée", reasonCode: "ORIGIN_FORBIDDEN",
   }, { status: 403 });
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.MCP_MANAGE);
+  const access = await requireConsoleWrite(request, CONSOLE_CAPABILITIES.MCP_MANAGE, { identity: "MCP_CONTROL" });
   if (access.response) return access.response;
 
   const parsed = schema.safeParse(await request.json().catch(() => null));

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import type { OperationalObjectType } from "@/lib/operational-access";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
@@ -47,7 +47,7 @@ function parseCooPatch(entity: CooEntity, body: unknown) {
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("coo");
+  const { session, response } = await requireConsoleWrite(req, { block: "coo" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }
@@ -86,7 +86,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("coo");
+  const { session, response } = await requireConsoleWrite(req, { block: "coo" }, { identity: "RECORD_DELETION" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
   }

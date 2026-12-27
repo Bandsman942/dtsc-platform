@@ -1143,6 +1143,151 @@
     "exportApprovalRequired": "Une approbation est requise pour cet export sensible."
   },
   "console": {
+    "approvals": {
+      "noApprover": "Personne ne peut donner le second accord. Le CEO ou le COO doit avoir un compte actif, et ne peut pas décider pour lui-même.",
+      "reasonRequired": "Indiquez le motif de cette demande.",
+      "recordChanged": "Ce dossier a changé entre-temps. Actualisez la page avant de recommencer.",
+      "alreadyPending": "Une demande attend déjà une réponse pour ce changement. Retrouvez-la dans « À traiter ».",
+      "requested": "Demande envoyée au {post}. Rien ne change avant son accord.",
+      "askedBody": "{author} demande votre accord pour {target}. Rien ne change avant votre réponse.",
+      "cutBody": "{author} vient de le faire pour {target}. L’effet est immédiat.",
+      "reasonTitle": "Cette action demande un second accord",
+      "reasonDescription": "Le {post} doit l’approuver. Rien ne change avant sa réponse. Il lira votre motif.",
+      "reasonLabel": "Motif de la demande",
+      "reasonConfirm": "Envoyer la demande",
+      "reasonCancelled": "Demande annulée : aucun motif n’a été envoyé.",
+      "cancel": "Annuler",
+      "toDecide": "Votre accord est demandé",
+      "asked": "Vos demandes en attente",
+      "closed": "Réponses récentes",
+      "askedBy": "Demandé par {author}",
+      "waitingFor": "En attente du {post}",
+      "nobody": "Aucun approbateur disponible",
+      "before": "Avant",
+      "after": "Après",
+      "none": "Aucun",
+      "notSet": "Non renseigné",
+      "author": "Demandé par",
+      "reason": "Motif",
+      "askedOn": "Demandé le",
+      "expiresOn": "Expire le",
+      "decidedBy": "Réponse de",
+      "decidedOn": "Répondu le",
+      "note": "Motif de la réponse",
+      "nothingYet": "Rien n’est encore appliqué. Le changement se fait dès votre accord.",
+      "approve": "Approuver",
+      "reject": "Refuser",
+      "takeBack": "Retirer la demande",
+      "approveTitle": "Approuver ce changement ?",
+      "approveText": "Il s’applique tout de suite. Votre nom reste dans le journal.",
+      "rejectTitle": "Refuser cette demande ?",
+      "rejectText": "Rien ne change. {author} lira votre motif.",
+      "rejectReason": "Motif du refus",
+      "takeBackTitle": "Retirer cette demande ?",
+      "takeBackText": "Le {post} n’aura plus à répondre.",
+      "ruleTitle": "Second accord",
+      "ruleText": "Une décision sensible attend l’accord d’une seconde personne. Le CEO approuve les accès, les salaires et les postes. Le COO approuve la suspension d’un client et l’arrêt d’un abonnement. Chacun remplace l’autre quand il est l’auteur ou la personne concernée.",
+      "ruleCuts": "Suspendre un compte interne ou retirer un droit reste immédiat.",
+      "ruleOn": "Activé",
+      "ruleOff": "Désactivé",
+      "ruleStart": "Activer le second accord",
+      "ruleStop": "Demander la désactivation",
+      "ruleStartTitle": "Activer le second accord ?",
+      "ruleStartText": "{ceo} et {coo} devront approuver les décisions sensibles, celles des administrateurs comprises. Pour le désactiver ensuite, il faudra aussi leur accord.",
+      "ruleStarted": "Second accord activé.",
+      "ruleMissing": "Il faut un CEO et un COO, deux personnes différentes avec un compte actif. Attribuez ces postes dans « RH et finances ».",
+      "holderCeo": "CEO",
+      "holderCoo": "COO",
+      "holderNone": "Poste vacant ou compte inactif",
+      "back": "Retour à « À traiter »",
+      "queue": {
+        "payments": "Paiements manuels à valider",
+        "paymentsText": "Vous êtes le validateur désigné.",
+        "recovery": "Récupérations de compte",
+        "recoveryText": "Une seconde personne doit répondre dans l’heure."
+      },
+      "actions": {
+        "ADMIN_ROLE": "Donner le rôle Administrateur",
+        "ADMIN_RESTORE": "Rétablir un administrateur",
+        "PERMISSION_ALLOW": "Donner une permission",
+        "PERMISSION_RESTORE": "Lever un refus d’accès",
+        "ACCESS_MATRIX": "Ouvrir des rubriques à un rôle",
+        "EMPLOYEE_CREATE": "Ajouter un collaborateur",
+        "EMPLOYEE_CHANGE": "Changer le poste ou le salaire",
+        "POSITION_CODE": "Changer le code d’un poste",
+        "CLIENT_STATUS": "Suspendre une entreprise cliente",
+        "CLIENT_ARCHIVE": "Archiver une entreprise cliente",
+        "SUBSCRIPTION_STEP": "Arrêter un abonnement",
+        "SUBSCRIPTION_TERMS": "Arrêter un abonnement",
+        "APPROVAL_RULE_OFF": "Désactiver le second accord"
+      },
+      "fields": {
+        "role": "Rôle",
+        "accountStatus": "Statut du compte",
+        "permission": "Permission",
+        "permissionEffect": "Décision",
+        "validUntil": "Valable jusqu’au",
+        "managerBlocks": "Rubriques ouvertes au rôle Manager",
+        "supportBlocks": "Rubriques ouvertes au rôle Support",
+        "salary": "Salaire mensuel (USD)",
+        "position": "Poste",
+        "positionCode": "Code du poste",
+        "employeeStatus": "Statut du collaborateur",
+        "clientStatus": "Statut de l’entreprise",
+        "subscriptionStatus": "Statut de l’abonnement",
+        "plan": "Offre",
+        "endDate": "Fin de l’abonnement",
+        "rule": "Second accord"
+      },
+      "statuses": {
+        "PENDING": "En attente",
+        "APPROVED": "Approuvée",
+        "REJECTED": "Refusée",
+        "CANCELED": "Retirée",
+        "EXPIRED": "Expirée",
+        "OBSOLETE": "Caduque"
+      },
+      "results": {
+        "APPROVED": "Demande approuvée et appliquée",
+        "REJECTED": "Demande refusée",
+        "OBSOLETE": "Demande caduque : le dossier a changé"
+      },
+      "outcomes": {
+        "APPROVED": "Changement approuvé et appliqué.",
+        "REJECTED": "Demande refusée. L’auteur est prévenu.",
+        "CANCELED": "Demande retirée.",
+        "OBSOLETE": "Le dossier a changé depuis la demande. Elle est caduque et rien n’a été appliqué.",
+        "EXPIRED": "Cette demande a expiré. Rien n’a été appliqué.",
+        "CLOSED": "Quelqu’un a déjà répondu à cette demande.",
+        "DENIED": "Vous ne pouvez pas répondre à cette demande.",
+        "NOT_FOUND": "Cette demande n’existe plus.",
+        "PENDING": "Ce changement n’est pas possible pour le moment. Rien n’a été appliqué.",
+        "LAST_ADMIN_PROTECTED": "C’est le dernier administrateur actif. Rien n’a été appliqué.",
+        "ERROR": "Votre réponse n’est pas partie. Réessayez."
+      },
+      "cuts": {
+        "accountSuspended": "Compte interne suspendu",
+        "adminRemoved": "Rôle Administrateur retiré",
+        "permissionRefused": "Accès refusé à un collaborateur",
+        "permissionRevoked": "Permission retirée",
+        "matrixReduced": "Rubriques fermées pour un rôle"
+      }
+    },
+    "notificationRetention": {
+      "label": "Durée de conservation des notifications (jours)",
+      "rule": "Une notification plus ancienne est effacée la nuit suivante. Un favori reste tant que l’étoile est gardée.",
+      "off": "L’effacement n’est pas encore activé : une notification plus ancienne est seulement masquée. Un favori reste affiché tant que l’étoile est gardée.",
+      "expired": "Notifications au-delà de la durée enregistrée",
+      "last": "Dernier effacement",
+      "never": "Aucun pour le moment",
+      "confirmTitle": "Garder les notifications {days} jours ?",
+      "confirmTonight": "Notifications effacées la nuit prochaine, pour tous les comptes : {count}.",
+      "confirmLater": "Notifications au-delà de cette durée, pour tous les comptes : {count}. Elles seront effacées dès l’activation.",
+      "confirmWarning": "Cet effacement est définitif. Les tâches, factures et validations liées restent.",
+      "confirmNoLoss": "Aucune notification n’est perdue aujourd’hui.",
+      "confirm": "Raccourcir la durée",
+      "countFailed": "Le nombre de notifications concernées n’a pas pu être lu. Rien n’a été enregistré. Réessayez."
+    },
     "reliability": {
       "paymentPeriod": "Période des paiements",
       "auditPeriod": "Période des journaux",
@@ -1176,15 +1321,15 @@
       "legalOperations": "Dossiers, contrats et conformité"
     },
     "detailSections": {
-      "jumpNav": "Accéder à une sous-section",
+      "jumpNav": "Vues de la rubrique",
       "supportIndicators": "Indicateurs du support",
       "supportOpen": "Tickets ouverts",
       "supportUrgent": "Tickets urgents",
       "supportOverdue": "SLA dépassé",
       "supportResolution": "Résolution moyenne",
       "platformIndicators": "Indicateurs détaillés de la plateforme",
-      "aiModels": "Modèles, fournisseurs et budgets",
-      "aiConnectors": "Serveurs MCP et assistants",
+      "aiModels": "Modèles",
+      "aiConnectors": "Connecteurs",
       "aiSafety": "Connaissances et sécurité",
       "siteRegisters": "Registres défilants",
       "siteRegistersText": "Les cahiers d’exemple en haut de la page d’accueil.",
@@ -1207,27 +1352,30 @@
       "siteShown": "{0} affichés",
       "siteShownOne": "1 affiché",
       "siteHidden": "Section masquée",
-      "createUser": "Créer un compte utilisateur",
-      "newsletter": "Abonnés à la newsletter",
-      "userList": "Liste des utilisateurs",
-      "platformIdentity": "Identité de DTSC",
+      "createUser": "Créer un compte",
+      "newsletter": "Newsletter",
+      "userList": "Comptes",
+      "platformIdentity": "Identité",
       "platformIdentityText": "Nom, contacts, siège et mentions légales affichés sur le site public, dans les textes légaux et les e-mails.",
-      "platformPreferences": "Préférences générales",
-      "platformFlags": "Fonctionnalités configurables",
-      "billingPlans": "Offres et plans",
+      "platformPreferences": "Limites et envois",
+      "platformFlags": "Fonctionnalités",
+      "billingPlans": "Offres",
       "billingManual": "Paiements manuels",
-      "billingSubscriptions": "Abonnements et factures",
-      "incidents": "Incidents de plateforme",
-      "auditLogs": "Journaux et traçabilité"
+      "billingSubscriptions": "Abonnements",
+      "incidents": "Incidents",
+      "auditLogs": "Journal",
+      "aiUsage": "Consommation",
+      "billingPayments": "Paiements",
+      "securityAccess": "Connexions"
     },
     "workspace": {
-      "tabs": "Espaces de travail associés",
-      "allSections": "Tous les espaces de travail",
-      "closeSections": "Fermer les espaces de travail",
-      "resources": "Ressources du workspace",
+      "tabs": "Rubriques de {space}",
+      "spaces": "Espaces de la Console",
+      "location": "Fil d’Ariane",
+      "resources": "Ressources",
       "guide": "Guide utilisateur",
       "support": "Contacter le support",
-      "access": "Permissions et configuration"
+      "access": "Droits d’accès"
     },
     "title": "Centre de pilotage DTSC Platform",
     "eyebrow": "Console DTSC SaaS",
@@ -1239,96 +1387,111 @@
       "source": "Source",
       "priority": "Priorité",
       "pageSize": "Par page",
-      "apply": "Appliquer"
+      "apply": "Appliquer",
+      "result": "Résultat",
+      "resultSecurity": "Sécurité",
+      "resultFailed": "En échec",
+      "plan": "Offre",
+      "sector": "Secteur",
+      "modules": "Modules",
+      "modulesEnabled": "Avec modules actifs",
+      "company": "Entreprise",
+      "searchUsers": "Nom, e-mail ou entreprise",
+      "searchOrganizations": "Nom, e-mail ou secteur",
+      "searchSubscriptions": "Nom de l’entreprise",
+      "searchPayments": "Référence, entreprise ou e-mail",
+      "searchContent": "Titre ou extrait",
+      "searchFlags": "Code ou description",
+      "searchLog": "Action, objet ou code"
     },
     "sections": {
       "overview": {
-        "label": "Vue générale",
-        "description": "KPIs, santé et actions attendues"
+        "label": "À traiter",
+        "description": "Décisions, alertes et état de la plateforme"
       },
       "module-maturity": {
-        "label": "Maturité commerciale",
-        "description": "Modules, preuves et Kanban"
+        "label": "Maturité",
+        "description": "Modules vendables et preuves"
       },
       "access": {
-        "label": "Accès RBAC",
-        "description": "Capacités et permissions individuelles"
+        "label": "Droits d’accès",
+        "description": "Rubriques ouvertes par rôle et permissions de chaque personne"
       },
       "ai-control-center": {
-        "label": "Centre IA & intégrations",
-        "description": "Consommation, coûts et supervision"
+        "label": "Intelligence artificielle",
+        "description": "Consommation, coûts, modèles et connecteurs"
       },
       "platform-settings": {
-        "label": "Paramètres plateforme",
-        "description": "Configuration globale et feature flags"
+        "label": "Réglages",
+        "description": "Identité de DTSC, limites et envois"
       },
       "promotions": {
-        "label": "Bannières promo",
-        "description": "Messages ciblés et statistiques"
+        "label": "Bannières",
+        "description": "Messages affichés aux utilisateurs"
       },
       "content": {
-        "label": "Publications & contenus",
-        "description": "Contenus publics versionnés"
+        "label": "Publications",
+        "description": "Articles et pages publiés sur le site"
       },
       "public-site": {
-        "label": "Site public",
+        "label": "Pages du site",
         "description": "Accueil, clients, réalisations, équipe et photos"
       },
       "users": {
-        "label": "Utilisateurs & accès",
-        "description": "Comptes, rôles, statuts et limites"
+        "label": "Comptes",
+        "description": "Personnes, rôles, statuts et limites"
       },
       "organizations": {
-        "label": "Entreprises clientes",
-        "description": "Cycle de vie et isolation"
+        "label": "Entreprises",
+        "description": "Entreprises clientes et leur administrateur"
       },
       "subscriptions": {
-        "label": "Abonnements & facturation",
-        "description": "Plans, paiements et revenus"
+        "label": "Abonnements",
+        "description": "Abonnements, paiements et offres"
       },
       "site-messages": {
         "label": "Messages du site",
         "description": "Demandes envoyées depuis la page Contact"
       },
       "support": {
-        "label": "Support client",
-        "description": "Tickets, SLA et escalades"
+        "label": "Support",
+        "description": "Tickets, délais et suivi"
       },
       "visits": {
         "label": "Visites",
-        "description": "Audience et acquisition collectées"
+        "description": "Fréquentation du site public"
       },
       "security-audit": {
-        "label": "Sécurité & audit",
-        "description": "Audit, API et webhooks"
+        "label": "Sécurité et journal",
+        "description": "Journal, incidents et connexions"
       },
       "hr-cfo": {
-        "label": "HR & CFO",
-        "description": "RH, finances et contrôle"
+        "label": "RH et finances",
+        "description": "HR & CFO · Équipe, paie, dépenses et trésorerie"
       },
       "sco": {
-        "label": "SCO",
-        "description": "Achats, stocks et logistique"
+        "label": "Achats et logistique",
+        "description": "SCO · Fournisseurs, achats, stocks et actifs"
       },
       "coo": {
-        "label": "COO",
-        "description": "Opérations et coordination"
+        "label": "Opérations",
+        "description": "COO · Tâches, demandes, réunions et validations"
       },
       "ceo": {
-        "label": "CEO",
-        "description": "Pilotage exécutif"
+        "label": "Direction",
+        "description": "CEO · Synthèse, décisions et validations"
       },
       "mpo": {
-        "label": "MPO",
-        "description": "Projets et livrables"
+        "label": "Projets",
+        "description": "MPO · Projets, livrables, risques et jalons"
       },
       "cto": {
-        "label": "CTO",
-        "description": "Technologie et qualité"
+        "label": "Technique",
+        "description": "CTO · Projets techniques, qualité et incidents"
       },
       "legal": {
-        "label": "Legal Advisor",
-        "description": "Juridique et conformité"
+        "label": "Juridique",
+        "description": "Legal Advisor · Dossiers, contrats, litiges et échéances"
       }
     },
     "errors": {

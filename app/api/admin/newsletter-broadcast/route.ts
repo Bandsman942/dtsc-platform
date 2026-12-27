@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { UserRole } from "@prisma/client";
-import { getSession } from "@/lib/auth";
-import { writeApiLog } from "@/lib/audit";
+import { requireConsoleWrite } from "@/lib/admin-api";
+import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { NEWSLETTER_REPEAT_WINDOW_MS, newsletterAttemptKey } from "@/lib/mail/newsletter-guard";
 import { rateLimit } from "@/lib/rate-limit";
@@ -14,11 +13,15 @@ export async function POST(req: Request) {
   let sessionUserId: string | null = null;
 
   try {
-    const session = await getSession();
+    if (!isSameOriginRequest(req)) {
+      await writeApiLog({ request: req, statusCode: 403, startedAt });
+      return NextResponse.json({ error: "Forbidden", reasonCode: "ORIGIN_FORBIDDEN" }, { status: 403 });
+    }
+    const { session, response } = await requireConsoleWrite(req, "ADMINISTRATOR", { identity: "NEWSLETTER" });
     sessionUserId = session?.userId || null;
-    if (!session || session.role !== UserRole.ADMIN || !isSameOriginRequest(req)) {
-      await writeApiLog({ request: req, statusCode: 403, userId: sessionUserId, startedAt });
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!session) {
+      await writeApiLog({ request: req, statusCode: response.status, userId: sessionUserId, startedAt });
+      return response;
     }
 
     const body = massMailSchema.safeParse(await req.json());
@@ -81,6 +84,11 @@ export async function POST(req: Request) {
     const zoho = outbound.sent
       ? outbound
       : await sendZohoMailWebhook(mailPayload).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "Zoho webhook failed" }));
+
+    await writeAuditLog({
+      userId: session.userId, action: "CONSOLE_NEWSLETTER_SENT", entity: "Newsletter", riskLevel: "HIGH", request: req,
+      result: zoho.sent ? "SUCCESS" : "FAILED", metadata: { subject: body.data.subject, recipients: emails.length },
+    }).catch((logError) => console.error("Newsletter audit failed", { logError }));
 
     await writeApiLog({
       request: req,

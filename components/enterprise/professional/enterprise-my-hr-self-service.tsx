@@ -1,266 +1,170 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Clock3, Download, FileText, Play, RefreshCw, Send, Square, Wallet } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Ban, CalendarPlus, ChevronRight, Download, Pencil, Play, Plus, Square, Undo2 } from "lucide-react";
+import { useHrSaver } from "@/components/enterprise/professional/hr-contracts-view";
+import { hrText, type HrApprover } from "@/components/enterprise/professional/hr-parts";
+import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { ProfessionalError, ProfessionalLoading, professionalMutation, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
+import { ClockCloseForm, LeaveForm, SheetForm, TimeActDialog, type TimeAct } from "@/components/enterprise/professional/time-forms";
+import { clockLength, dayAndHour, dayRange, leaveLength, minutesText, NO_TIME_LOOKUPS, RequestStanding, type Clock, type Leave, type Sheet } from "@/components/enterprise/professional/time-parts";
+import { TimeRecordDialog } from "@/components/enterprise/professional/time-views";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToastMessage } from "@/components/ui/use-toast-message";
-import { professionalErpEnumLabel, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import type { BusinessContextAction } from "@/components/workspace/context-actions";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { clockIsForgotten } from "@/lib/enterprise/hr-payroll/work-clock";
 
 type Payslip = {
-  id: string; payslipNumber: string; generatedAt: string | null; currency: string;
-  grossAmount: string; deductionAmount: string; netAmount: string;
-  payrollItem: { payrollRun: { reference: string; approvedAt: string | null; payrollPeriod: { name: string; periodStart: string; periodEnd: string; payDate: string | null } } };
+  id: string; payslipNumber: string; generatedAt: string | null; currency: string; netAmount: string;
+  payrollItem: { payrollRun: { payrollPeriod: { name: string; periodStart: string; periodEnd: string; payDate: string | null } } };
 };
-type Clock = { id: string; startedAt: string; stoppedAt: string | null; workSummary: string | null; revision: number };
-type Sheet = { id: string; reference: string; status: string; periodStart: string; periodEnd: string; totalDeclaredMinutes: number; totalApprovedMinutes: number; correctionComment: string | null; rejectionComment: string | null };
-type SelfData = {
-  linked: boolean; payrollEnabled: boolean; timeEnabled: boolean; canClock: boolean; canSubmitReport: boolean;
-  employee?: { id: string; employeeNumber: string; displayName: string };
-  payslips: Payslip[]; timesheets: Sheet[]; clockSessions: Clock[]; activeClockSession?: Clock | null;
-  payslipsPagination?: Pagination; reportsPagination?: Pagination; clockSessionsPagination?: Pagination;
-};
-type Approver = { userId: string; name?: string | null; label?: string; email?: string };
+type Session = Omit<Clock, "employee">;
 type Pagination = { page: number; pages: number; total: number };
+type SelfData = {
+  linked: boolean; payrollEnabled: boolean; timeEnabled: boolean; canClock: boolean; canSubmitReport: boolean; canRequestLeave: boolean;
+  payslips: Payslip[]; timesheets: Sheet[]; clockSessions: Session[]; leaves: Leave[]; activeClockSession?: Session | null; namedLeave?: Leave | null; namedReport?: Sheet | null;
+  payslipsPagination?: Pagination; reportsPagination?: Pagination; clockSessionsPagination?: Pagination; leavesPagination?: Pagination;
+};
 export type SelfHrRelatedModule = { code: "TIME_ATTENDANCE" | "HUMAN_RESOURCES" | "PAYROLL_OPERATIONS"; href: string; label: string };
-export type SelfHrTimeTab = "SCHEDULES" | "ATTENDANCE" | "LEAVE" | "TIMESHEETS";
+type Pages = { page: number; reportPage: number; clockPage: number; leavePage: number };
+type Named = { leave: string; report: string };
 
-const copy = {
-  fr: {
-    title: "Mon espace RH", description: "Vos bulletins privés, votre pointage et vos rapports de travail.",
-    linking: "Votre compte n'est pas encore lié à un dossier salarié actif. Contactez votre responsable RH pour activer cet espace personnel.",
-    loading: "Chargement de votre espace RH…", refresh: "Actualiser",
-    pays: "Mes bulletins de paie", noPays: "Aucun bulletin approuvé pour le moment.",
-    pdf: "Télécharger le PDF", net: "Net à payer", approved: "Paie approuvée, décaissement non présumé",
-    time: "Mon temps de travail", start: "Débuter le pointage", stop: "Terminer le pointage",
-    running: "Pointage en cours", idle: "Aucun pointage en cours", past: "Dernières sessions", noPast: "Aucune session enregistrée.",
-    summary: "Résumé de la session (facultatif)", report: "Soumettre un rapport de travail",
-    day: "Date de travail", hours: "Heures travaillées", desc: "Travail réalisé", approver: "Validateur indépendant",
-    selectApprover: "Choisir un validateur", submit: "Soumettre le rapport", history: "Rapports précédents",
-    noHistory: "Aucun rapport soumis.", declared: "Déclaré", accepted: "Approuvé",
-    page: "Page", previous: "Précédente", next: "Suivante",
-    related: "Accès rapides et modules associés", schedules: "Horaires planifiés", attendance: "Présences", leaves: "Congés", sheets: "Feuilles de temps",
-    sent: "Votre rapport de travail a été soumis au validateur sélectionné.",
-    started: "Votre pointage a commencé, à l'heure du serveur.",
-    stopped: "Votre pointage a été terminé et conservé dans l'historique.",
-    emptyDescription: "Décrivez les tâches réalisées avant de soumettre le rapport.",
-    noApprover: "Choisissez un validateur indépendant habilité.",
-    failed: "Cette opération n'a pas abouti. Vérifiez vos données et réessayez.",
-    unavailable: "L'espace RH personnel est indisponible pour le moment.",
-    already: "Un pointage est déjà en cours. Terminez-le d'abord.",
-    notRunning: "Aucun pointage actif à terminer.",
-  },
-  en: {
-    title: "My HR space", description: "Your private payslips, work clock and work reports.",
-    linking: "Your account is not yet linked to an active employee record. Contact HR to activate this personal space.",
-    loading: "Loading your HR space…", refresh: "Refresh",
-    pays: "My payslips", noPays: "No approved payslips yet.",
-    pdf: "Download PDF", net: "Net payable", approved: "Payroll approved; payment not presumed",
-    time: "My working time", start: "Clock in", stop: "Clock out",
-    running: "Clock running", idle: "No active clock", past: "Recent sessions", noPast: "No work sessions recorded.",
-    summary: "Session summary (optional)", report: "Submit a work report",
-    day: "Work date", hours: "Hours worked", desc: "Work performed", approver: "Independent approver",
-    selectApprover: "Choose an approver", submit: "Submit work report", history: "Previous reports",
-    noHistory: "No reports submitted.", declared: "Declared", accepted: "Approved",
-    page: "Page", previous: "Previous", next: "Next",
-    related: "Quick access and related modules", schedules: "Planned schedules", attendance: "Attendance", leaves: "Leave", sheets: "Timesheets",
-    sent: "Your work report was submitted to the selected approver.",
-    started: "Clock-in recorded using server time.",
-    stopped: "Clock-out recorded and preserved in history.",
-    emptyDescription: "Describe the work performed before submitting.",
-    noApprover: "Choose an authorized independent approver.",
-    failed: "The operation failed. Check your details and try again.",
-    unavailable: "Your personal HR space is temporarily unavailable.",
-    already: "A clock-in is already running. Stop it first.",
-    notRunning: "There is no running work session to stop.",
-  },
-} as const;
-
-function todayLocalDateInput() {
-  const value = new Date();
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-}
-
-function HrPager({ pagination, onChange, label, copy: c }: {
-  pagination?: Pagination; onChange: (page: number) => void; label: string;
-  copy: (typeof copy)["fr"] | (typeof copy)["en"];
-}) {
-  if (!pagination || pagination.pages <= 1) return null;
-  return <nav aria-label={label} className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-dtsc-border pt-3">
-    <span className="text-xs text-dtsc-muted">{c.page} {pagination.page}/{pagination.pages}</span>
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" size="sm" variant="outline" disabled={pagination.page <= 1} onClick={() => onChange(pagination.page - 1)}>{c.previous}</Button>
-      <Button type="button" size="sm" variant="outline" disabled={pagination.page >= pagination.pages} onClick={() => onChange(pagination.page + 1)}>{c.next}</Button>
-    </div>
-  </nav>;
-}
-
-export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [], onOpenTimeTab }: { organizationId: string; relatedModules?: SelfHrRelatedModule[]; onOpenTimeTab?: (tab: SelfHrTimeTab) => void }) {
+/** What a person does for themselves: clock in, ask for leave, declare a day, read a payslip. In that order: the first is done every day. */
+export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [] }: { organizationId: string; relatedModules?: SelfHrRelatedModule[] }) {
   const locale = useProfessionalErpLocale();
-  const c = copy[locale === "en" ? "en" : "fr"];
+  const t = hrText(locale);
   const [data, setData] = useState<SelfData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState(1);
-  const [reportPage, setReportPage] = useState(1);
-  const [clockPage, setClockPage] = useState(1);
-  const [refresh, setRefresh] = useState(0);
-  const [approvers, setApprovers] = useState<Approver[]>([]);
-  const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
-  const [workSummary, setWorkSummary] = useState("");
-  useToastMessage(success, "success");
-  useToastMessage(error, "error");
+  const [pages, setPages] = useState<Pages>({ page: 1, reportPage: 1, clockPage: 1, leavePage: 1 });
+  const [named] = useState<Named>(() => { const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search); return { leave: params.get("leave") || "", report: params.get("report") || "" }; });
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [approvers, setApprovers] = useState<HrApprover[]>([]);
+  const [leave, setLeave] = useState<Leave | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [form, setForm] = useState<{ kind: "leave" } | { kind: "sheet"; resend?: Sheet } | { kind: "clock"; clock: Session } | null>(null);
+  const [act, setAct] = useState<TimeAct | null>(null);
+  const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
+  const base = `/api/enterprise/${organizationId}/my-hr`;
+  const routes = { leaves: `${base}/leaves`, sheets: `${base}/reports` };
 
   useEffect(() => {
     let active = true;
-    setData(null); setLoading(true);
-    void fetch(`/api/enterprise/${organizationId}/my-hr?page=${page}&reportPage=${reportPage}&clockPage=${clockPage}&pageSize=10`, { cache: "no-store" })
-      .then(async (response) => {
-        const payload = await response.json().catch(() => null) as (SelfData & { message?: string }) | null;
-        if (response.status === 403) { if (active) { setData(null); setError(""); } return; }
-        if (!response.ok || !payload) throw new Error(payload?.message || c.unavailable);
-        if (active) { setData(payload); setError(""); }
-      }).catch((err) => { if (active) setError(err instanceof Error ? err.message : c.unavailable); })
-      .finally(() => { if (active) setLoading(false); });
+    const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(pages).map(([key, value]) => [key, String(value)])), pageSize: "10", ...(named.leave ? { leave: named.leave } : {}), ...(named.report ? { report: named.report } : {}) });
+    void professionalRequest<SelfData>(`${base}?${query}`)
+      .then((body) => { if (active) { setData(body); setError(""); } })
+      .catch((issue) => { if (active) setError(issue instanceof Error ? issue.message : hrText(locale)("my.unavailable")); });
     return () => { active = false; };
-  }, [organizationId, page, reportPage, clockPage, refresh, c.unavailable]);
-
+  }, [base, locale, named, pages, refreshKey]);
+  // The record a notice names opens once; closing it clears the address.
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
-    let active = true;
-    if (!data?.canSubmitReport) return;
-    void fetch(`/api/enterprise/${organizationId}/my-hr/approvers`, { cache: "no-store" })
-      .then((response) => response.json())
-      .then((payload: { approvers?: Approver[] }) => { if (active) setApprovers(payload.approvers || []); })
-      .catch(() => { if (active) setApprovers([]); });
-    return () => { active = false; };
-  }, [data?.canSubmitReport, organizationId]);
+    if (opened || !data) return;
+    if (data.namedLeave) setLeave(data.namedLeave); else if (data.namedReport) setSheet(data.namedReport);
+    setOpened(true);
+  }, [data, opened]);
+  const closeRecord = () => { setLeave(null); setSheet(null); replaceAddress((params) => { params.delete("leave"); params.delete("report"); }); };
 
-  const date = (value: string | null) => value
-    ? new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value))
-    : "—";
-  const time = (value: string | null) => value
-    ? new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
-    : "—";
-  const money = (amount: string, currency: string) =>
-    new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: 2, minimumFractionDigits: 2 }).format(Number(amount)) + " " + currency;
-  const activeClock = data?.activeClockSession || data?.clockSessions.find((clock) => !clock.stoppedAt);
-  const timeModule = relatedModules.find((module) => module.code === "TIME_ATTENDANCE");
-  const timeLinks: Array<{ tab: SelfHrTimeTab; label: string }> = [
-    { tab: "SCHEDULES", label: c.schedules }, { tab: "ATTENDANCE", label: c.attendance },
-    { tab: "LEAVE", label: c.leaves }, { tab: "TIMESHEETS", label: c.sheets },
+  const asks = Boolean(data?.canRequestLeave || data?.canSubmitReport);
+  useEffect(() => {
+    if (!asks) return;
+    let active = true;
+    void professionalRequest<{ approvers?: HrApprover[] }>(`${base}/approvers`).then((body) => { if (active) setApprovers(body.approvers || []); }).catch(() => { if (active) setApprovers([]); });
+    return () => { active = false; };
+  }, [asks, base]);
+
+  if (!data) return error ? <ProfessionalError message={error} /> : <ProfessionalLoading />;
+  if (!data.linked) return <p className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-warning">{t("my.notLinked")}</p>;
+
+  const turn = (key: keyof Pages) => (next: number) => setPages((current) => ({ ...current, [key]: next }));
+  const leaveActions = (item: Leave): BusinessContextAction[] => item.canCancel ? [{ id: "cancel", label: t("tm.act.cancelLeave"), icon: Ban, destructive: true, onSelect: () => setAct({ kind: "CANCEL", leave: item }) }] : [];
+  const sheetActions = (item: Sheet): BusinessContextAction[] => [
+    ...(["REJECTED", "CANCELLED"].includes(item.status) ? [{ id: "resend", label: t("tm.sheet.correct"), icon: Pencil, onSelect: () => setForm({ kind: "sheet", resend: item }) }] : []),
+    ...(item.status === "SUBMITTED" ? [{ id: "withdraw", label: t("tm.act.withdraw"), icon: Undo2, onSelect: () => setAct({ kind: "WITHDRAW", sheet: item }) }] : []),
   ];
-  const errorMessage = (body: { error?: string; message?: string } | null) => {
-    if (body?.error === "EMPLOYEE_CLOCK_ALREADY_RUNNING") return c.already;
-    if (body?.error === "EMPLOYEE_CLOCK_NOT_RUNNING") return c.notRunning;
-    return body?.message || c.failed;
-  };
+  const lookups = { ...NO_TIME_LOOKUPS, approvers, canSubmit: true };
+  const record = leave ? { kind: "leave" as const, item: { ...leave, employee: selfNamed(t("tm.myLeave")) } } : sheet ? { kind: "sheet" as const, item: { ...sheet, employee: selfNamed(t("tm.myDay")) } } : null;
+  const recordActions = leave ? leaveActions(leave) : sheet ? sheetActions(sheet) : [];
+  return <div className="grid min-w-0 gap-8">
+    {error ? <ProfessionalError message={error} /> : null}
+    {data.canClock ? <ClockPanel key={data.activeClockSession?.id || "idle"} endpoint={`${base}/clock`} clock={data.activeClockSession || null} onForgotten={(clock) => setForm({ kind: "clock", clock })} onChanged={refresh}>
+      <SelfClocks sessions={data.clockSessions} pagination={data.clockSessionsPagination} onPage={turn("clockPage")} />
+    </ClockPanel> : null}
 
-  async function post(url: string, payload: unknown) {
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = await response.json().catch(() => null) as { error?: string; message?: string } | null;
-    if (!response.ok) throw new Error(errorMessage(body));
-    return body;
-  }
+    {data.canRequestLeave ? <SelfSection id="my-hr-leaves" title={t("my.leaves")} action={<Button variant="outline" onClick={() => setForm({ kind: "leave" })}><CalendarPlus aria-hidden="true" />{t("time.requestLeave")}</Button>} pagination={data.leavesPagination} onPage={turn("leavePage")} empty={data.leaves.length ? "" : t("my.noLeave")}>
+      <BusinessList ariaLabel={t("my.leaves")}>{data.leaves.map((item) => <BusinessListItem key={item.id} title={dayRange(locale, item.startDate, item.endDate)} status={<RequestStanding record={item} locale={locale} />} meta={`${professionalErpEnumLabel(locale, "leaveType", item.leaveType)} · ${leaveLength(item, locale)}`}
+        description={item.status === "REJECTED" ? t("tm.refusedShort", { reason: item.decisionComment || t("hr.noReasonGiven") }) : undefined} onOpen={() => setLeave(item)} openLabel={t("my.openLeave", { date: professionalErpDate(item.startDate, locale) })} />)}</BusinessList>
+    </SelfSection> : null}
 
-  async function clock(action: "START" | "STOP") {
-    if (busy) return;
-    setBusy(true); setError(""); setSuccess("");
-    try {
-      await post(`/api/enterprise/${organizationId}/my-hr/clock`, { action, workSummary: action === "STOP" ? workSummary.trim() : null });
-      setWorkSummary("");
-      setClockPage(1);
-      setSuccess(action === "START" ? c.started : c.stopped);
-      setRefresh((v) => v + 1);
-    } catch (err) { setError(err instanceof Error ? err.message : c.failed); }
-    finally { setBusy(false); }
-  }
+    {data.canSubmitReport ? <SelfSection id="my-hr-reports" title={t("my.days")} action={<Button variant="outline" onClick={() => setForm({ kind: "sheet" })}><Plus aria-hidden="true" />{t("my.declareDay")}</Button>} pagination={data.reportsPagination} onPage={turn("reportPage")} empty={data.timesheets.length ? "" : t("my.noDay")}>
+      <BusinessList ariaLabel={t("my.days")}>{data.timesheets.map((item) => <BusinessListItem key={item.id} title={dayRange(locale, item.periodStart, item.periodEnd)} status={<RegisterStanding amount={minutesText(locale, item.totalDeclaredMinutes)}><RequestStanding record={item} locale={locale} /></RegisterStanding>} meta={item.entries[0]?.serviceDescription || item.reference}
+        description={item.status === "REJECTED" ? t("tm.refusedShort", { reason: item.rejectionComment || t("hr.noReasonGiven") }) : undefined} onOpen={() => setSheet(item)} openLabel={t("my.openDay", { date: professionalErpDate(item.periodStart, locale) })} />)}</BusinessList>
+    </SelfSection> : null}
 
-  async function submitReport(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    const description = String(values.get("description") || "").trim();
-    const approverUserId = String(values.get("approverUserId") || "");
-    const day = String(values.get("day") || "");
-    const declaredMinutes = Math.round(Number(values.get("hours") || 0) * 60);
-    if (!description) return setError(c.emptyDescription);
-    if (!approverUserId) return setError(c.noApprover);
-    if (!day || declaredMinutes <= 0 || declaredMinutes > 1440) return setError(c.failed);
-    const workDate = day;
-    setBusy(true); setError(""); setSuccess("");
-    try {
-      await post(`/api/enterprise/${organizationId}/my-hr/reports`, {
-        periodStart: workDate, periodEnd: workDate, approverUserId,
-        entries: [{ workDate, declaredMinutes, breakMinutes: 0, serviceDescription: description, billable: false }],
-      });
-      form.reset(); setReportPage(1); setSuccess(c.sent); setRefresh((v) => v + 1);
-    } catch (err) { setError(err instanceof Error ? err.message : c.failed); }
-    finally { setBusy(false); }
-  }
+    {data.payrollEnabled ? <SelfSection id="my-hr-payslips" title={t("my.payslips")} pagination={data.payslipsPagination} onPage={turn("page")} empty={data.payslips.length ? "" : t("my.noPayslip")}>
+      <ul className="divide-y divide-dtsc-border border-y border-dtsc-border">{data.payslips.map((payslip) => { const period = payslip.payrollItem.payrollRun.payrollPeriod; return <li key={payslip.id} className="flex min-w-0 items-center justify-between gap-x-3 py-2">
+        <div className="min-w-0"><p className="text-body font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{period.name}</p><p className="text-meta text-dtsc-muted [overflow-wrap:anywhere]">{[payslip.payslipNumber, period.payDate ? t("pr.payOn", { date: professionalErpDate(period.payDate, locale) }) : ""].filter(Boolean).join(" · ")}</p></div>
+        <span className="ml-auto flex shrink-0 items-center gap-1"><span className="text-body font-semibold tabular-nums text-dtsc-ink">{professionalErpMoney(payslip.netAmount, payslip.currency, locale)}</span>
+          <a href={`${base}/payslips/${payslip.id}/pdf?lang=${locale}`} aria-label={t("my.download", { name: period.name })} title={t("my.download", { name: period.name })} className="grid size-11 place-items-center rounded-control text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><Download className="size-5" aria-hidden="true" /></a></span>
+      </li>; })}</ul>
+      <p className="mt-2 text-meta text-dtsc-muted">{t("my.payslipHelp")}</p>
+    </SelfSection> : null}
 
-  if (!data && loading) return <div className="rounded-2xl border border-dtsc-border p-4 text-sm text-dtsc-muted">{c.loading}</div>;
-  if (!data) return null;
-  return <section aria-label={c.title} className="grid gap-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 shadow-sm sm:p-5">
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-black text-dtsc-ink">{c.title}</h2><p className="text-sm text-dtsc-muted">{c.description}</p></div>
-      <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => setRefresh((v) => v + 1)}><RefreshCw className="mr-1 h-4 w-4" />{c.refresh}</Button>
-    </header>
-    {!data.linked ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">{c.linking}</div> : <>
-      <nav aria-label={c.related} className="grid min-w-0 gap-3 rounded-xl border border-dtsc-border bg-dtsc-soft/30 p-3 sm:p-4">
-        <h3 className="text-sm font-bold text-dtsc-ink">{c.related}</h3>
-        <div className="flex min-w-0 flex-wrap gap-2">
-          {data.payrollEnabled ? <a href="#my-hr-payslips" className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue">{c.pays}</a> : null}
-          {data.timeEnabled ? <a href="#my-hr-clock" className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue">{c.time}</a> : null}
-          {data.canSubmitReport ? <a href="#my-hr-reports" className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue">{c.report}</a> : null}
-          {timeModule ? timeLinks.map((item) => onOpenTimeTab ? <button key={item.tab} type="button" onClick={() => onOpenTimeTab(item.tab)} className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">{item.label}</button> : <Link key={item.tab} href={`${timeModule.href}?tab=${item.tab}`} className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">{item.label}</Link>) : null}
-          {relatedModules.filter((module) => module.code !== "TIME_ATTENDANCE").map((module) => <Link key={module.code} href={module.href} className="inline-flex min-h-10 items-center rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">{module.label}</Link>)}
-        </div>
-      </nav>
-      {data.payrollEnabled ? <article id="my-hr-payslips" className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-        <h3 className="flex items-center gap-2 font-bold text-dtsc-ink [&>svg]:text-dtsc-blue"><Wallet className="h-5 w-5" />{c.pays}</h3>
-        {!data.payslips.length ? <p className="text-sm text-dtsc-muted">{c.noPays}</p> : data.payslips.map((payslip) => <div key={payslip.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-soft/30 p-3">
-          <div><p className="font-semibold">{payslip.payrollItem.payrollRun.payrollPeriod.name} · {payslip.payslipNumber}</p>
-            <p className="text-xs text-dtsc-muted">{date(payslip.generatedAt)} · {c.approved}</p>
-            <p className="mt-1 text-sm font-bold text-dtsc-ink">{c.net}: {money(payslip.netAmount, payslip.currency)}</p></div>
-          <a className="inline-flex items-center gap-2 rounded-lg border border-dtsc-border bg-dtsc-soft px-3 py-2 text-sm font-semibold text-dtsc-blue hover:border-dtsc-blue hover:bg-dtsc-soft/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus" href={`/api/enterprise/${organizationId}/my-hr/payslips/${payslip.id}/pdf?lang=${locale === "en" ? "en" : "fr"}`}><Download className="h-4 w-4" />{c.pdf}</a>
-        </div>)}
-        <HrPager pagination={data.payslipsPagination} onChange={setPage} label={c.pays} copy={c} />
-      </article> : null}
-      {data.timeEnabled || data.canClock ? <article id="my-hr-clock" className="grid min-w-0 gap-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-        <h3 className="flex items-center gap-2 font-bold text-dtsc-ink [&>svg]:text-dtsc-blue"><Clock3 className="h-5 w-5" />{c.time}</h3>
-        {data.canClock ? <div className="flex flex-wrap items-center gap-3">
-          <span className={`rounded-full px-3 py-1 text-xs font-bold ${activeClock ? "bg-amber-200 text-amber-950 dark:bg-amber-900 dark:text-amber-100" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"}`}>{activeClock ? `${c.running} · ${time(activeClock.startedAt)}` : c.idle}</span>
-          {activeClock ? <div className="flex flex-wrap items-center gap-2">
-            <Input value={workSummary} onChange={(event) => setWorkSummary(event.target.value)} placeholder={c.summary} maxLength={2000} />
-            <Button disabled={busy} onClick={() => void clock("STOP")}><Square className="mr-2 h-4 w-4" />{c.stop}</Button>
-          </div> : <Button disabled={busy} onClick={() => void clock("START")}><Play className="mr-2 h-4 w-4" />{c.start}</Button>}
-        </div> : null}
-        <div className="grid gap-2">
-          <h4 className="text-sm font-semibold text-dtsc-ink">{c.past}</h4>
-          {!data.clockSessions.length ? <p className="text-sm text-dtsc-muted">{c.noPast}</p> : data.clockSessions.map((entry) => <div key={entry.id} className="flex min-w-0 flex-wrap justify-between gap-2 rounded-lg border border-dtsc-border/60 bg-dtsc-soft/30 p-2 text-xs"><span>{time(entry.startedAt)} → {entry.stoppedAt ? time(entry.stoppedAt) : c.running}</span><span className="text-dtsc-muted">{entry.workSummary || "—"}</span></div>)}
-        </div>
-        <HrPager pagination={data.clockSessionsPagination} onChange={setClockPage} label={c.past} copy={c} />
-      </article> : null}
-      {data.canSubmitReport ? <article id="my-hr-reports" className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4">
-        <h3 className="flex items-center gap-2 font-bold text-dtsc-ink [&>svg]:text-dtsc-blue"><FileText className="h-5 w-5" />{c.report}</h3>
-        <form onSubmit={(event) => void submitReport(event)} className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold">{c.day}<Input name="day" type="date" required defaultValue={todayLocalDateInput()} /></label>
-          <label className="grid gap-1 text-sm font-semibold">{c.hours}<Input name="hours" type="number" min="0.25" max="24" step="0.25" required defaultValue="8" /></label>
-          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">{c.desc}<textarea name="description" minLength={3} maxLength={1000} required className="min-h-24 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" /></label>
-          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">{c.approver}<select name="approverUserId" required defaultValue="" className="w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm">
-            <option value="">{c.selectApprover}</option>{approvers.map((candidate) => <option key={candidate.userId} value={candidate.userId}>{candidate.name || candidate.label || candidate.email || candidate.userId}</option>)}
-          </select></label>
-          <div className="sm:col-span-2"><Button type="submit" disabled={busy || !approvers.length}><Send className="mr-2 h-4 w-4" />{c.submit}</Button></div>
-        </form>
-        <div className="grid gap-2"><h4 className="text-sm font-semibold text-dtsc-ink">{c.history}</h4>
-          {!data.timesheets.length ? <p className="text-sm text-dtsc-muted">{c.noHistory}</p> : data.timesheets.map((sheet) => <div key={sheet.id} className="flex min-w-0 flex-wrap justify-between gap-2 rounded-lg border border-dtsc-border/60 bg-dtsc-soft/30 p-2 text-xs"><span className="flex min-w-0 flex-wrap items-center gap-2">{sheet.reference} · {date(sheet.periodStart)} <StatusBadge tone={sheet.status === "APPROVED" ? "success" : sheet.status === "REJECTED" || sheet.status === "CANCELLED" ? "danger" : sheet.status === "SUBMITTED" || sheet.status === "PENDING_APPROVAL" ? "warning" : "neutral"}>{professionalErpEnumLabel(locale, "timeStatus", sheet.status)}</StatusBadge></span><span>{c.declared}: {(sheet.totalDeclaredMinutes / 60).toFixed(1)} h · {c.accepted}: {(sheet.totalApprovedMinutes / 60).toFixed(1)} h</span></div>)}
-        </div>
-        <HrPager pagination={data.reportsPagination} onChange={setReportPage} label={c.history} copy={c} />
-      </article> : null}
-    </>}
+    {relatedModules.length ? <nav aria-label={t("my.related")} className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-meta text-dtsc-muted"><span>{t("my.related")}</span>{relatedModules.map((module) => <Link key={module.code} href={module.href} className="inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline-offset-4 hover:underline">{module.label}</Link>)}</nav> : null}
+
+    <TimeRecordDialog record={record} lookups={lookups} actions={recordActions} next={recordActions.some((action) => action.id === "resend") ? "resend" : undefined} onClose={closeRecord} />
+    <TimeActDialog base={routes} act={act} personal onClose={() => setAct(null)} onChanged={refresh} />
+    {form?.kind === "leave" ? <LeaveForm self endpoint={routes.leaves} lookups={lookups} onClose={() => setForm(null)} onChanged={refresh} /> : null}
+    {form?.kind === "sheet" ? <SheetForm self endpoint={routes.sheets} lookups={lookups} resend={form.resend} onClose={() => setForm(null)} onChanged={refresh} /> : null}
+    {form?.kind === "clock" ? <ClockCloseForm endpoint={`${base}/clock/${form.clock.id}/close`} clock={form.clock} onClose={() => setForm(null)} onChanged={refresh} /> : null}
+  </div>;
+}
+/** The dialog names a person; here it is always the same one, so it names the record instead. */
+const selfNamed = (displayName: string) => ({ id: "", employeeNumber: "", displayName });
+
+function SelfSection({ id, title, action, pagination, onPage, empty, children }: { id: string; title: string; action?: ReactNode; pagination?: Pagination; onPage: (page: number) => void; empty: string; children: ReactNode }) {
+  return <section id={id} aria-label={title} className="grid min-w-0 scroll-mt-24 gap-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h2 className="text-heading text-dtsc-ink">{title}</h2>{action}</div>
+    {empty ? <p className="text-body text-dtsc-muted">{empty}</p> : children}
+    <RegisterPager page={pagination?.page || 1} pageCount={pagination?.pages || 1} onPage={onPage} />
   </section>;
+}
+
+/** The clock of the day: one state and one button. A clock left running since yesterday says so, and asks when the person left. */
+function ClockPanel({ endpoint, clock, onForgotten, onChanged, children }: { endpoint: string; clock: Session | null; onForgotten: (clock: Session) => void; onChanged: () => void; children: ReactNode }) {
+  const locale = useProfessionalErpLocale();
+  const t = hrText(locale);
+  const { saving, save } = useHrSaver(onChanged);
+  const [now] = useState(() => Date.now());
+  const [workSummary, setWorkSummary] = useState("");
+  const forgotten = clock ? clockIsForgotten(clock, now) : false;
+  const send = (action: "START" | "STOP") => void save(() => professionalMutation(endpoint, { action, workSummary: action === "STOP" ? workSummary.trim() || null : null }), t(action === "START" ? "my.clockStarted" : "my.clockStopped"), () => setWorkSummary(""));
+  return <section id="my-hr-clock" aria-label={t("my.clock")} className="grid min-w-0 scroll-mt-24 gap-3 rounded-group border border-dtsc-border bg-dtsc-surface p-4">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0"><h2 className="text-heading text-dtsc-ink">{t("my.clock")}</h2><p className="text-meta text-dtsc-muted">{clock ? t("tm.clock.startedAt", { value: dayAndHour(locale, clock.startedAt) }) : t("my.clockIdle")}</p></div>
+      {!clock ? <Button disabled={saving} onClick={() => send("START")}><Play aria-hidden="true" />{t("my.clockStart")}</Button>
+        : forgotten ? <Button disabled={saving} onClick={() => onForgotten(clock)}><Pencil aria-hidden="true" />{t("my.clockForgot")}</Button>
+          : <Button disabled={saving} onClick={() => send("STOP")}><Square aria-hidden="true" />{t("my.clockStop")}</Button>}
+    </div>
+    {forgotten ? <p className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-warning">{t("my.clockForgottenHelp")}</p>
+      : clock ? <Input value={workSummary} onChange={(event) => setWorkSummary(event.target.value)} aria-label={t("my.clockSummary")} placeholder={t("my.clockSummary")} maxLength={2000} /> : null}
+    {children}
+  </section>;
+}
+
+function SelfClocks({ sessions, pagination, onPage }: { sessions: Session[]; pagination?: Pagination; onPage: (page: number) => void }) {
+  const locale = useProfessionalErpLocale();
+  const t = hrText(locale);
+  if (!sessions.length) return null;
+  return <details className="group min-w-0">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-body font-semibold text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden"><ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />{t("my.clockHistory")}</summary>
+    <ul className="divide-y divide-dtsc-border">{sessions.map((entry) => <li key={entry.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+      <div className="min-w-0"><p className="text-body text-dtsc-ink">{dayAndHour(locale, entry.startedAt)}{entry.stoppedAt ? ` → ${dayAndHour(locale, entry.stoppedAt)}` : ""}</p>{entry.workSummary ? <p className="text-meta text-dtsc-muted [overflow-wrap:anywhere]">{entry.workSummary}</p> : null}</div>
+      {entry.stoppedAt ? <span className="text-body tabular-nums text-dtsc-ink">{clockLength(locale, entry)}</span> : <StatusBadge tone="info">{t("tm.clockRunning")}</StatusBadge>}
+    </li>)}</ul>
+    <RegisterPager page={pagination?.page || 1} pageCount={pagination?.pages || 1} onPage={onPage} />
+  </details>;
 }

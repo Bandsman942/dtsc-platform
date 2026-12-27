@@ -12,7 +12,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await writeApiLog({ request: req, statusCode: 403, startedAt, metadata: { action: "coo_work_review_origin_denied" } });
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const access = await requireAdminBlockAccess("coo");
+  const access = await requireAdminBlockAccess("coo", "manage");
   if (access.response) {
     await writeApiLog({ request: req, statusCode: access.response.status, startedAt });
     return access.response;

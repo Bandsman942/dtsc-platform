@@ -4,11 +4,12 @@ import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { enterpriseDomainErrorResponse } from "@/lib/enterprise/common/http";
+import { enterpriseDomainErrorResponse, enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { createEnterpriseAttendance } from "@/lib/enterprise/hr-payroll/time-attendance";
 import { attendanceCreateSchema } from "@/lib/enterprise/hr-payroll/time-schemas";
 import { enterpriseAttendanceReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
+import { hrListRequest, PRIVATE_HEADERS, statusCounts } from "@/lib/enterprise/hr-payroll/route-tools";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -22,31 +23,32 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const url = new URL(req.url);
+  const list = hrListRequest(req);
+  if (list.tooLong) return list.tooLong;
   const businessPeriod = financeBusinessDateRange(req);
   if (!businessPeriod.ok) return businessPeriod.response;
   const businessDateFilter = businessPeriod.from || businessPeriod.to
     ? { attendanceDate: { gte: businessPeriod.from || undefined, lte: businessPeriod.to || undefined } }
     : {};
-
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
-  const employeeId = url.searchParams.get("employeeId")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
   const [manageAccess, selfEmployee] = await Promise.all([
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "manage" }),
     getActiveEnterpriseSelfEmployee(session, organizationId),
   ]);
   const actorScope = enterpriseAttendanceReadScope(Boolean(manageAccess), selfEmployee?.id);
-  const where: Prisma.EnterpriseAttendanceWhereInput = { organizationId, ...businessDateFilter, ...(employeeId ? { employeeId } : {}), ...(status ? { status } : {}), ...actorScope };
-  const [items, total, present, absent] = await Promise.all([
-    prisma.enterpriseAttendance.findMany({ where, orderBy: [{ attendanceDate: "desc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { employee: { select: { id: true, employeeNumber: true, displayName: true, siteId: true } } } }),
+  const searched: Prisma.EnterpriseAttendanceWhereInput = { AND: [
+    { organizationId, ...businessDateFilter }, actorScope,
+    list.id ? { id: list.id } : {}, list.employeeId ? { employeeId: list.employeeId } : {},
+    list.search ? { employee: { displayName: { contains: list.search, mode: "insensitive" } } } : {},
+  ] };
+  const where: Prisma.EnterpriseAttendanceWhereInput = { AND: [searched, list.status ? { status: list.status } : {}] };
+  const [rawItems, total, groups] = await Promise.all([
+    prisma.enterpriseAttendance.findMany({ where, orderBy: [{ attendanceDate: "desc" }, { createdAt: "desc" }], ...list.window, include: { employee: { select: { id: true, employeeNumber: true, displayName: true, siteId: true } } } }),
     prisma.enterpriseAttendance.count({ where }),
-    prisma.enterpriseAttendance.count({ where: { organizationId, ...actorScope, status: { in: ["PRESENT", "LATE", "PARTIAL", "REMOTE"] } } }),
-    prisma.enterpriseAttendance.count({ where: { organizationId, ...actorScope, status: "ABSENT" } }),
+    prisma.enterpriseAttendance.groupBy({ by: ["status"], where: searched, _count: { _all: true } }),
   ]);
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "attendance", page } });
-  return NextResponse.json({ items, metrics: { present, absent }, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage });
+  const items = rawItems.map((item) => ({ ...item, canCorrect: Boolean(manageAccess) }));
+  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "attendance", page: list.page } });
+  return NextResponse.json({ items, statusTotals: statusCounts(groups), pagination: list.pagination(total), canManage: access.canManage, canAdminister: Boolean(manageAccess) }, { headers: PRIVATE_HEADERS });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -60,7 +62,7 @@ export async function POST(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_ATTENDANCE", action: "write" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = attendanceCreateSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: parsed.error.issues[0]?.message || "Présence invalide." }, { status: 400 });
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "ATTENDANCE_INPUT_INVALID", req);
   try {
     const attendance = await createEnterpriseAttendance(organizationId, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_ATTENDANCE_RECORDED", entity: "EnterpriseAttendance", entityId: attendance.id, request: req, metadata: { organizationId } });

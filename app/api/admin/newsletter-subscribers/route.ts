@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { type Prisma, UserRole } from "@prisma/client";
-import { requireConsoleCapability } from "@/lib/admin-api";
+import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   const startedAt = Date.now();
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE);
   if (access.response) return access.response;
   const user = { id: access.session.userId, role: access.session.role };
   if (user.role !== UserRole.ADMIN) {
@@ -103,7 +103,7 @@ export async function PATCH(req: Request) {
 /** Messages of the public site: same people, same rights. The list itself is read by the page. */
 export async function POST(req: Request) {
   const startedAt = Date.now();
-  const access = await requireConsoleCapability(CONSOLE_CAPABILITIES.USERS_MANAGE);
+  const access = await requireConsoleWrite(req, CONSOLE_CAPABILITIES.USERS_MANAGE);
   if (access.response) return access.response;
   const { userId, role } = access.session;
   const answer = async (body: Record<string, unknown>, status = 200) => {

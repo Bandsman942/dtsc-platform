@@ -234,12 +234,13 @@ const billingDefaults = read("lib/billing.ts");
 const billingEntitlements = read("lib/billing/entitlements.ts");
 const billingModuleEntitlements = read("lib/billing/module-entitlements.ts");
 const consoleBilling = read("lib/console/console-billing.ts");
-const adminBillingSubscriptions = read("components/admin/admin-billing-subscriptions.tsx");
+const adminBillingSubscriptions = read("components/admin/admin-billing-subscriptions.tsx") + read("components/admin/client-subscription-actions.tsx");
 const billingPlanManager = read("components/admin/billing-plan-manager.tsx");
 const clientOrganizationCreateRoute = read("app/api/admin/client-organizations/route.ts");
 const clientOrganizationUpdateRoute = read("app/api/admin/client-organizations/[id]/route.ts");
 const organizationSubscriptionCreateRoute = read("app/api/admin/organization-subscriptions/route.ts");
 const organizationSubscriptionUpdateRoute = read("app/api/admin/organization-subscriptions/[id]/route.ts");
+const clientContracts = read("lib/console/mutations/client-contracts.ts");
 const billingPlanUpdateRoute = read("app/api/admin/billing-plans/[id]/route.ts");
 const billingCheckoutRoute = read("app/api/billing/checkout/route.ts");
 const enterpriseModuleToggleRoute = read("app/api/enterprise/[organizationId]/modules/[moduleId]/route.ts");
@@ -1031,7 +1032,7 @@ check(
   containsAll(consoleBilling, ["organizationSubscriptionItems", "billingPlanOptions", "billingSummary", "getPlanUsageLimits", "resolveSaasPlanCode", "enabledModules", "latestBillingRecord"])
     && consoleBilling.includes("plans.filter((plan) => plan.isActive)")
     && !consoleBilling.includes('getPlanUsageLimits("FREE")')
-    && containsAll(adminBillingSubscriptions, ["Centre de contrôle SaaS", "Créer un abonnement", "Renouveler avec historique", "Annuler l'abonnement", "maxActiveModules"])
+    && containsAll(adminBillingSubscriptions, ["Totaux de tous les abonnements", "Créer un abonnement", "Renouveler avec historique", "Annuler l'abonnement", "maxActiveModules"])
     && adminPage.includes("AdminBillingSubscriptions")
 );
 
@@ -1039,7 +1040,7 @@ check(
   "SaaS: CRUD abonnements admin protégé, validé, rate limité et audité",
   containsAll(organizationSubscriptionCreateRoute, [
     "isDtscInternalSession",
-    "canManageClientOrganizations",
+    "requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE)",
     "isSameOriginRequest",
     "await rateLimit",
     "organizationSubscriptionCreateSchema.safeParse",
@@ -1047,14 +1048,14 @@ check(
   ])
     && containsAll(organizationSubscriptionUpdateRoute, [
       "isDtscInternalSession",
-      "canManageClientOrganizations",
+      "requireConsoleCapability(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE)",
       "isSameOriginRequest",
       "await rateLimit",
       "organizationSubscriptionUpdateSchema.safeParse",
-      "ORGANIZATION_SUBSCRIPTION_RENEWED",
-      '"CANCELED"',
-      '"EXPIRED"',
+      "changeClientSubscription(",
     ])
+    // The steps of a contract are shared with the second approval (#1434).
+    && containsAll(clientContracts, ["ORGANIZATION_SUBSCRIPTION_RENEWED", '"CANCELED"', '"EXPIRED"'])
 );
 
 check(

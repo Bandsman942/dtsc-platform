@@ -1,9 +1,134 @@
-## 2026-12-26 — v1.70.1 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
+## 2026-12-27 — v1.78.2 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
 
 - Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.
 - Nouvelle tâche quotidienne de conservation (`/api/internal/workflows/process?dataRetention=1`, 3 h 40 UTC), inactive tant que `DATA_RETENTION_WORKER_ENABLED` et `DATA_RETENTION_CRON_ENABLED` ne valent pas `true`. Après 30 jours, les journaux d’API ne gardent que les trois premiers octets de l’adresse IPv4 et perdent le navigateur ; après 90 jours, ils sont supprimés. Les jetons de réinitialisation expirés ou utilisés depuis plus de 7 jours sont supprimés. Travail par lots de 5 000, borné à 45 secondes par passage.
-- Migration additive `20261226030000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
+- Migration additive `20261227030000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
 - Le 25 déc. 2026, la première activation supprimerait environ 295 000 journaux de plus de 90 jours et masquerait environ 540 000 adresses IP de 30 à 90 jours. La console d’administration n’affichera plus de journaux d’API de plus de 90 jours.
+
+## 2026-12-26 — v1.78.1 candidate — Sélection de deux notifications (#1372)
+
+- Le test attend les 30 lignes de la page avant de sélectionner deux notifications distinctes. Il vérifie chaque case cochée, le compteur et les deux changements en base.
+- Le comportement de l’application et les délais de test restent inchangés.
+
+## 2026-12-26 — v1.78.0 candidate — Console : une page par entreprise cliente (#1438)
+
+- **Une page par entreprise**, avec son adresse : abonnement et périodes passées, paiements et factures, tickets, accès, note interne et activité de DTSC. On l’ouvre depuis la liste, un ticket, un paiement, un abonnement ou la recherche.
+- Chaque bloc suit le droit de sa rubrique. Sans ce droit, le serveur ne lit pas les données. L’activité ne montre que les actes de DTSC, jamais ceux de l’entreprise dans son espace.
+- Paiements : l’entreprise et son offre sont affichées, cherchées et exportées. Les totaux sont donnés par devise et par état ; leur somme est celle de l’export. Avant, l’offre d’une entreprise restait vide.
+- Paiements, tickets et comptes se filtrent sur une entreprise. Le filtre est nommé et se retire.
+- Correction : le nombre de membres était faux au-delà de 20 et un administrateur pouvait être déclaré absent.
+- Correction : le filtre par offre retenait les entreprises qui avaient quitté cette offre.
+- Correction : supprimer une entreprise remplaçait sa note interne par le motif. Le motif va au journal, la note reste.
+- Correction : une fiche modifiée par quelqu’un d’autre entre-temps n’est plus écrasée.
+- Un abonnement se modifie par un seul formulaire, toujours avec un motif.
+- Création d’une entreprise au nouveau design : le nom suffit, le reste est repliable.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#page-dune-entreprise-1438), [recette](QA_REGRESSION_CHECKLIST.md#1438--console--page-dune-entreprise-et-paiements-par-devise).
+## 2026-12-26 — v1.77.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
+
+- Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.
+- Un congé approuvé peut être annulé, par la personne avant qu’il commence, par les RH à tout moment. Avant, il ne pouvait plus changer.
+- Correction : une feuille de temps refusée ne pouvait pas être renvoyée. Elle se corrige maintenant dans la même fiche, avec le motif du refus sous les yeux. Son auteur peut aussi la reprendre avant la décision.
+- Correction : un pointage oublié bloquait la personne. Elle indique son heure de départ, ou les RH le font ; 24 heures au plus. Les RH voient enfin les pointages.
+- Une présence mal notée se corrige sur place. L’ancienne valeur reste dans l’historique.
+- Paie : une paie par devise dans la même période, sans jamais payer une personne deux fois. Avant, la première paie fermait la période pour les autres.
+- Paie : la période se clôture seule quand chaque personne sous contrat a une paie approuvée ; elle peut être clôturée ou rouverte à la main. Une paie envoyée peut être reprise avant sa décision.
+- Paie : préparée, envoyée, approuvée, comptabilisée, payée se lisent sur une seule fiche. « Payer » ouvre le paiement déjà rempli avec le reste à payer.
+- Sécurité : approuver une paie depuis Validations ne demandait pas de confirmer son identité. C’est maintenant la même règle qu’en Paie ; elle vaut aussi pour les sessions de caisse et les transferts entre comptes.
+- Confidentialité : le motif d’un congé était lisible par toute personne ayant accès au module. Il se limite à la personne, à son validateur et aux responsables RH.
+- Correction : annuler une demande depuis Validations laissait le congé, la feuille ou la paie en attente pour toujours.
+- Correction : Validations affichait un code technique à la place d’un message. 64 messages sont ajoutés, en français et en anglais.
+- Notifications : le validateur, puis la personne concernée, sont prévenus. Jamais de motif de congé ni de montant dans la notification.
+- Le bulletin de paie porte le nom de l’entreprise, et le motif des primes et des retenues.
+- Aucune migration. [Congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#règles-1431), [paie](ERP_PROFESSIONAL_PAYROLL.md#règles-1431).
+
+## 2026-12-26 — v1.76.0 candidate — Console : second accord et décisions depuis « À traiter » (#1434)
+
+- **Second accord** : donner le rôle Administrateur ou une permission, changer un salaire ou un poste, suspendre un client ou arrêter son abonnement peut attendre une seconde personne. Rien ne change avant sa réponse.
+- Le CEO approuve les accès, les salaires et les postes. Le COO approuve la suspension d’un client et l’arrêt d’un abonnement. Chacun remplace l’autre quand il est l’auteur ou la personne concernée, ou quand le poste est vacant.
+- L’auteur et la personne concernée n’approuvent jamais, même administrateurs. Une demande expire après 14 jours et devient caduque si le dossier a changé.
+- Suspendre un compte interne ou retirer un droit reste immédiat. Le CEO et le COO en sont avertis.
+- **Désactivé à la livraison.** Un administrateur l’active dans Plateforme, Droits d’accès, quand le CEO et le COO sont deux personnes avec un compte actif. Le désactiver demande aussi un second accord.
+- À traiter : les demandes d’accord, les paies, les prestations, les paiements manuels et les récupérations de compte s’ouvrent et se décident sur place.
+- Correction : les paiements manuels à valider et les récupérations de compte manquaient dans « À traiter ».
+- Correction : « Preuves de maturité en attente » comptait des preuves alors que la liste montre des modules.
+- Migration additive : une table et un réglage. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#second-accord-1434), [recette](QA_REGRESSION_CHECKLIST.md#1434--console--second-accord-et-file-de-décisions).
+
+## 2026-12-26 — v1.75.0 candidate — Diffusions : bilan, relance et contenu effacé après l’envoi (#1428)
+
+- Dès qu’un e-mail de diffusion est parti, l’adresse et le nom du destinataire sont effacés de la file. Le message part avec le dernier envoi. Avant, tout restait sans limite.
+- Console, Paramètres globaux : « Dernières diffusions » donne la date, l’auteur, le nombre de destinataires et le résultat. Avant, un échec ne se voyait nulle part.
+- « Relancer l’envoi » reprend seulement les e-mails non partis, pendant 7 jours. Ensuite leur contenu est effacé.
+- Correction : `{user}` est remplacé par le nom dans l’objet de l’e-mail, comme dans le message.
+- Chaque nuit, avec les notifications : anciennes diffusions vidées, et inscriptions jamais confirmées effacées un jour après la fin de leur code.
+- La trace d’audit garde les nombres, jamais une adresse. Aucune migration, aucun nouveau réglage. [Règles et recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#contenu-après-lenvoi-1428).
+
+## 2026-12-26 — v1.74.0 candidate — Console : six espaces, une recherche commune et des listes lisibles (#1426)
+
+- Six espaces remplacent les 22 rubriques en six groupes : À traiter, Clients, Messages et support, Site public, Équipe DTSC, Plateforme. Le menu reste visible sur ordinateur et devient la barre du bas sur téléphone.
+- Une recherche commune (loupe, ou Ctrl K) trouve une entreprise, un compte, un ticket, un message, une publication ou une rubrique. Chacun ne voit que ce qu’il peut ouvrir.
+- Sur téléphone, la première ligne des listes se lit sans défiler. Recherche, « Filtres » et « … » tiennent sur une ligne.
+- Une entreprise et un abonnement ont leur fiche. Le retour du téléphone la ferme.
+- À traiter : paies, prestations, tickets, paiements et incidents dans une seule liste. Une file à zéro disparaît.
+- Les espaces de poste portent un nom de métier : « RH et finances », « Achats et logistique », « Juridique »… Le poste reste indiqué, et les droits ne changent pas.
+- Les anciennes adresses mènent au bon endroit, liens des notifications compris.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#espaces-recherche-et-rubriques-1426), [recette](QA_REGRESSION_CHECKLIST.md#1426--console--six-espaces-recherche-et-listes).
+
+## 2026-12-26 — v1.73.0 candidate — Ressources humaines au nouveau design : contrats, départs et paie du bon mois (#1416)
+
+- Un contrat actif se termine enfin : dernier jour, motif, et départ de la personne si elle quitte l’entreprise. Une date à venir s’inscrit sans arrêter le contrat.
+- Une personne partie va dans « Partis ». Son dossier et ses contrats restent, elle peut être réintégrée, et son dossier peut alors être archivé.
+- Un contrat proche de son dernier jour, ou qui l’a dépassé, est signalé. « Contrat suivant » reprend ses conditions.
+- Correction : approuver un contrat à venir empêchait de payer le mois en cours. La paie prend maintenant le contrat en vigueur pendant la période, et le mois d’un départ se paie encore.
+- Correction : le motif d’un refus n’était montré nulle part, et personne n’était averti. Le validateur est prévenu d’un contrat à décider, l’auteur d’un refus avec son motif.
+- Correction : un lien ou une notification vers un contrat ou une personne ouvrait la page sans la fiche.
+- Correction : approuver un contrat écrivait son type à la place de la relation de travail de la personne.
+- Correction : après l’archivage d’un contrat, le suivant de la même personne était refusé comme doublon.
+- Correction : si l’invitation échouait, un second essai créait la personne deux fois. Seule l’invitation est renvoyée.
+- Correction : dans les listes de validateurs, un propriétaire, un administrateur ou un membre s’appelait « Autre catégorie ».
+- Correction : « Bimensuelle » voulait dire deux fois par mois ; la fréquence s’appelle « Toutes les deux semaines ».
+- Correction : préparer une paie et envoyer une feuille de temps échouaient toujours. Même défaut corrigé pour les projets avec équipe, les soldes d’ouverture, les écritures périodiques, la nouvelle version d’un budget, la production, la réception de pharmacie, la couture et la facture médicale (#1423).
+- Correction : la nouvelle version d’un budget perdait le compte de financement de ses lignes (#1423).
+- Un seul écran, trois vues : Collaborateurs, Contrats, Organisation. La liste vient d’abord. Aucun salaire dans une liste ni dans son export.
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_HR.md#fin-de-contrat-départ-et-retour-1416).
+
+## 2026-12-26 — v1.72.1 candidate — Notifications : effacer à l’échéance (#1414)
+
+- Une notification plus ancienne que la durée réglée dans la Console est effacée chaque nuit. Avant, elle était seulement masquée dans deux écrans.
+- Un favori reste tant que l’étoile est gardée. Avant, il disparaissait comme les autres.
+- Correction : la pastille, le tableau de bord et les alertes à l’ouverture comptaient des notifications que la liste ne montrait plus. Tous suivent maintenant la même règle.
+- Les anciennes notifications d’une entreprise quittée partent, même favorites.
+- Un rappel déjà envoyé ne repart pas : sa trace d’envoi reste, sans contenu.
+- Console, Paramètres globaux : notifications au-delà de la durée et dernier effacement. Raccourcir la durée annonce d’abord le nombre effacé.
+- Chaque passage laisse une trace d’audit, avec le nombre et la durée seulement.
+- Éteint en Production jusqu’à l’accord du propriétaire (`NOTIFICATION_RETENTION_CRON_ENABLED`). Aucune migration. [Règles et recette](NOTIFICATIONS_ACTION_CENTER_2.md#conservation-et-effacement-1414).
+
+## 2026-12-26 — v1.72.0 candidate — Console : consulter ou gérer, et une confirmation pour les actions sensibles (#1424)
+
+- HR & CFO, SCO, COO, CEO, MPO, CTO et LA : deux permissions individuelles, « Consulter l’espace » et « Gérer l’espace ». Le titulaire du poste garde tous ses gestes.
+- **À vérifier après la mise en production** : une permission « Accéder à » déjà donnée à une personne sans le poste devient une simple consultation. Pour lui rendre l’écriture, donnez-lui « Gérer l’espace ».
+- Les actions sensibles demandent votre mot de passe dans une même fenêtre : droits, réglages, abonnement ou suspension d’un client, envoi à tous, suppression d’un dossier. La confirmation vaut cinq minutes et votre saisie reste en place.
+- Les diffusions et les newsletters sont écrites dans le journal d’audit, avec leur auteur.
+- Le dernier administrateur reste protégé quand deux retraits arrivent en même temps.
+- La Console lit vos permissions une seule fois par page.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#consulter-et-gérer-un-espace-de-poste-1424), [recette](QA_REGRESSION_CHECKLIST.md#1424--console--consulter-gérer-confirmer).
+
+## 2026-12-26 — v1.71.0 candidate — Nouveaux textes légaux : informer les comptes existants (#1411)
+
+- Quand un texte légal change, chaque personne qui a déjà un compte voit à l’ouverture de DTSC ce qui change, et peut accepter. Avant, seule l’inscription recueillait un accord.
+- Un compte créé par un administrateur reçoit la même demande à sa première ouverture.
+- « Plus tard » laisse travailler. La fenêtre revient à la prochaine ouverture.
+- Chaque accord ajoute une preuve avec la phrase affichée, la langue, la version et la date. Les anciennes preuves restent.
+- Paramètres, Compte : la version acceptée, sa date et les deux textes.
+- Aucune migration. [Règles et recette](LEGAL_TEXTS.md#comptes-existants-1411).
+
+## 2026-12-26 — v1.70.1 candidate — Console : une seule règle d’accès partout (#1420)
+
+- Un refus individuel prévaut maintenant sur les droits du rôle et du poste, dans toutes les rubriques. Il ne s’applique pas à un administrateur.
+- Comptes : seul un administrateur donne, modifie ou suspend un accès administrateur. Créer un compte administrateur demande votre mot de passe et, si elle est active, la double authentification. Personne ne change son propre rôle.
+- Les abonnements des entreprises se gèrent avec la permission « Administrer abonnements et facturation ». Un manager sans cette permission les consulte.
+- Chaque refus explique sa raison, en français et en anglais.
+- La liste des comptes charge seulement les colonnes affichées.
+- Aucune migration. [Règles d’accès](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#ordre-de-décision-1420), [recette](QA_REGRESSION_CHECKLIST.md#1420--console--règle-daccès).
 
 ## 2026-12-26 — v1.70.0 candidate — IA d’entreprise : effacer à l’échéance choisie (#1361)
 

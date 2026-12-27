@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import process from "node:process";
+import { hrScreens, payrollScreens, timeScreens } from "./lib/hr-screens.mjs";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 const parse = (path) => JSON.parse(read(path));
@@ -61,19 +62,20 @@ const targets = [
 ];
 for (const path of targets) {
   const source = read(path);
-  assert(source.includes("professionalErpT") || source.includes("translateProfessionalErp"), `${path}: source canonique People absente`);
+  assert(source.includes("professionalErpT") || source.includes("hrText(locale)") || source.includes("translateProfessionalErp"), `${path}: source canonique People absente`);
   assert(!source.includes('toLocaleDateString("fr-FR")'), `${path}: date fr-FR hardcodée`);
   assert(!source.includes('toLocaleString("fr-FR")'), `${path}: date+heure fr-FR hardcodée`);
 }
 
-const hr = read(targets[0]);
+// #1416: views, forms and records have their own files.
+const hr = hrScreens();
 assert(hr.includes('professionalErpEnumLabel(locale, "employmentContractStatus"'), "RH: statuts contrat non projetés");
 assert(hr.includes('professionalErpEnumLabel(locale, "employmentContractType"'), "RH: types contrat non projetés");
 assert(hr.includes('professionalErpEnumLabel(locale, "payFrequency"'), "RH: fréquence non projetée");
 assert(hr.includes('labelEn?: string | null') || hr.includes('labelEn: string | null'), "RH: départements EN absents du contrat UI");
 assert(!hr.includes("positionTitle || member.role"), "RH: rôle brut encore utilisé en fallback membre");
 assert(hr.includes('professionalErpEnumLabel(locale, "role", approver.role)'), "RH: fallback rôle approbateur non humanisé");
-assert(hr.includes('"Contrat rejeté"') && hr.includes('"Contrat contrôlé"'), "RH: commentaires d’audit persistés modifiés");
+assert(hr.includes('"Contrat contrôlé"') && hr.includes('required={kind !== "APPROVE"} minLength={kind === "APPROVE" ? undefined : 3}'), "RH: commentaire d’audit d’approbation modifié, ou refus possible sans motif");
 assert(hr.includes("useToastMessage("), "RH: retours transitoires non remontés par toast");
 assert(!hr.includes('{message ? <div role="status"'), "RH: message transitoire encore persisté dans le corps du module");
 assert(hr.includes("hr-payroll-lookups?module=HUMAN_RESOURCES") && hr.includes("lookups.approvers"), "RH: approbateurs préfiltrés par capacité absents");
@@ -81,38 +83,38 @@ assert(hr.includes('"PATCH"'), "RH: modification du contrat par le créateur abs
 assert(hr.includes("contract.canEdit"), "RH: action Modifier non conditionnée à la capacité créateur");
 for (const id of ["EMPLOYMENT", "FIXED_TERM", "INDEFINITE", "CONSULTING", "INTERNSHIP"]) assert(hr.includes(`\"${id}\"`), `RH: type contrat canonique absent du formulaire: ${id}`);
 assert(hr.includes("applyCollaboratorSelection") && hr.includes("selectedPositionCode") && hr.includes("selectedDepartmentId") && hr.includes("selectedSiteId"), "RH: préremplissage de l’affectation depuis le collaborateur absent");
-assert(hr.includes("selectedOrganizationMemberId") && hr.includes("contractCandidateItems") && hr.includes("Administration entreprise"), "RH: membres actifs Administration entreprise absents du parcours contrat");
+assert(hr.includes("selectedOrganizationMemberId") && hr.includes("contractCandidateItems") && fr["hr.form.withoutRecord"].includes("Administration entreprise"), "RH: membres actifs Administration entreprise absents du parcours contrat");
 assert(hr.includes("membersWithoutHrRecord"), "RH: distinction membre entreprise / dossier RH absent");
 assert(!hr.includes("Employés et collaborateurs"), "RH: ancienne remédiation vers un module inexistant encore visible");
 assert(!hr.includes('contractType: String(data.get("contractType") || "EMPLOYEE")'), "RH: ancienne catégorie contrat non canonique encore utilisée à la création");
 
-const identity = read(targets[1]);
+const identity = `${read(targets[1])}\n${read("components/enterprise/professional/enterprise-employee-dossier-dialog.tsx")}\n${read("components/enterprise/professional/hr-parts.tsx")}`;
 assert(identity.includes('professionalErpEnumLabel(locale, "employmentStatus"'), "Identité: statut emploi non projeté");
 assert(identity.includes('professionalErpEnumLabel(locale, "identityStatus"'), "Identité: statut de liaison non projeté");
 assert(identity.includes("labelEn?: string | null"), "Identité: labels EN des référentiels absents");
 assert(!identity.includes("positionTitle || member.role"), "Identité: rôle brut encore utilisé en fallback membre");
-assert(identity.includes('professionalErpEnumLabel(locale, "role", member.role)'), "Identité: fallback rôle membre non humanisé");
+assert(identity.includes('professionalErpEnumLabel(locale, "role", item.role)'), "Identité: fallback rôle membre non humanisé");
 assert(identity.includes("purpose: `Permettre à cette personne"), "Identité: purpose persisté d’invitation modifié silencieusement");
 
-const time = read(targets[2]);
+const time = timeScreens();
 assert(time.includes('professionalErpEnumLabel(locale, "timeStatus"'), "Temps: statuts non projetés");
 assert(time.includes('professionalErpEnumLabel(locale, "leaveType"'), "Temps: types de congé non projetés");
 assert(!time.includes("positionTitle || member.role"), "Temps: rôle brut encore utilisé en fallback approbateur");
-assert(time.includes('professionalErpEnumLabel(locale, "role", member.role)'), "Temps: fallback rôle approbateur non humanisé");
-assert(time.includes('"Retour motivé depuis le workspace professionnel"'), "Temps: commentaire d’audit existant modifié");
+assert(time.includes('professionalErpEnumLabel(locale, "role", entry.role)'), "Temps: fallback rôle approbateur non humanisé");
+assert(time.includes('const needsReason = kind !== "APPROVE";') && time.includes("required={needsReason}"), "Temps: refus possible sans motif");
 assert(time.includes('"SCHEDULES"') && time.includes('"ATTENDANCE"'), "Temps: séparation planning / présence absente de l’interface");
-assert(time.includes("selectScheduleEmployee") && time.includes("scheduleTimezone") && time.includes("selectAttendanceEmployee") && time.includes("attendanceSiteId"), "Temps: préremplissage site/fuseau depuis le dossier RH absent");
-assert(time.includes('useToastMessage(notice, "success")') && !time.includes("useToastMessage(message)"), "Temps: succès et erreurs encore confondus dans le toast");
+assert(time.includes("lookups.employees.find((entry) => entry.id === person)?.siteId)?.timezone") && time.includes("setSiteId(lookups.employees.find((entry) => entry.id === id)?.siteId"), "Temps: préremplissage site/fuseau depuis le dossier RH absent");
+assert(hr.includes('useToastMessage(notice, "success")') && time.includes("useHrSaver(onChanged)") && !time.includes("useToastMessage(message)"), "Temps: succès et erreurs encore confondus dans le toast");
 
-const payroll = read(targets[3]);
+const payroll = payrollScreens();
 assert(payroll.includes('professionalErpEnumLabel(locale, "payrollStatus"'), "Paie: statuts non projetés");
 assert(payroll.includes('name="approverUserId"'), "Paie: sélecteur d’approbateur absent");
 assert(!payroll.includes("Identifiant de l’approbateur sélectionné"), "Paie: saisie d’identifiant brut encore visible");
-assert(payroll.includes('"Paie rejetée"') && payroll.includes('"Paie contrôlée"'), "Paie: commentaires d’audit persistés modifiés");
+assert(payroll.includes('"Paie contrôlée"') && payroll.includes('const needsReason = kind === "REJECT" || kind === "CANCEL";'), "Paie: commentaire d’audit d’approbation modifié, ou refus possible sans motif");
 assert(payroll.includes("bonusReason_") && payroll.includes("deductionReason_"), "Paie: motifs distincts des variables absents");
 assert(!payroll.includes('value="Variable de paie"'), "Paie: raison générique cachée encore utilisée dans le formulaire");
-assert(payroll.includes('useToastMessage(notice, "success")') && !payroll.includes("useToastMessage(message)"), "Paie: succès et erreurs encore confondus dans le toast");
-assert(payroll.includes("noEmployee") && payroll.includes("noApprover") && payroll.includes("noOpenPeriod"), "Paie: états vides guidés absents");
+assert(payroll.includes("useHrSaver(onChanged)") && !payroll.includes("useToastMessage(message)"), "Paie: succès et erreurs encore confondus dans le toast");
+assert(payroll.includes("pr.nobody") && payroll.includes("pr.noApprover") && payroll.includes("pr.noOpenPeriod"), "Paie: états vides guidés absents");
 
 const comments = read(targets[4]);
 assert(comments.includes("professionalErpDateTime"), "Workflow comments: date+heure locale-aware absente");

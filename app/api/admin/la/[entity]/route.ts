@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminBlockAccess } from "@/lib/admin-api";
+import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { laSchemas } from "@/lib/validators";
@@ -13,7 +13,7 @@ function isLaEntity(value: string): value is LaEntity {
 
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
-  const { session, response } = await requireAdminBlockAccess("la");
+  const { session, response } = await requireConsoleWrite(req, { block: "la" });
   if (!session) {
     return response || NextResponse.json({ error: "Forbidden", message: "Accès LA refusé." }, { status: 403 });
   }
