@@ -3,6 +3,7 @@ import {
   buildPrismaRuntimeDatabaseUrl,
   getDatabaseConnectionPolicy,
 } from "@/lib/database-connection-policy";
+import { healthFieldEncryption } from "@/lib/health-field-encryption";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -38,8 +39,9 @@ function createPrismaClient() {
         ? ["query", "error", "warn"]
         : ["error"],
   });
-  // Shared services take the stock client and transaction types.
-  return client as unknown as PrismaClient;
+  // Clinical fields are sealed on write and opened on read (#1455). Shared
+  // services take the stock client and transaction types.
+  return client.$extends(healthFieldEncryption) as unknown as PrismaClient;
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
