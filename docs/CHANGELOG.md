@@ -1,3 +1,10 @@
+## 2026-12-27 — v1.78.4 candidate — Licence propriétaire DTSC (#1446)
+
+- `LICENSE` remplace la licence Apache 2.0 du modèle Vercel par une licence propriétaire DTSC, tous droits réservés, en français et en anglais (la version française prévaut).
+- `NOTICE` garde l’avis Apache 2.0 de Vercel pour les parties reprises du modèle, comme l’exige cette licence.
+- `package.json` déclare `"license": "UNLICENSED"`. Aucun changement de code applicatif, aucune migration.
+- Le code publié avant ce changement reste sous Apache 2.0 pour qui l’a déjà récupéré. Le texte reste à faire relire par un juriste.
+
 ## 2026-12-27 — v1.78.3 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
 
 - Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.

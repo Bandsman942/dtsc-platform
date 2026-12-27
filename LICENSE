@@ -1,13 +1,41 @@
-Copyright 2025 Vercel, Inc.
+Licence propriétaire DTSC
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+Copyright (c) 2025-2026 DTSC — Data and Tech Solutions Consulting.
+Tous droits réservés.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+Ce dépôt et tout son contenu (code source, schémas et migrations de base de
+données, scripts, documentation, textes, ressources graphiques) sont la
+propriété exclusive de DTSC, à l'exception des parties de tiers indiquées dans
+le fichier NOTICE, qui restent soumises à leur propre licence.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+Le fait que ce dépôt soit consultable publiquement n'accorde aucun droit.
+Sans l'accord écrit préalable de DTSC, il est interdit de copier, reproduire,
+modifier, adapter, publier, distribuer, sous-licencier, vendre, héberger ou
+exploiter tout ou partie de ce contenu, y compris pour entraîner ou alimenter
+un système d'intelligence artificielle.
+
+Le contenu est fourni « en l'état », sans garantie d'aucune sorte, expresse ou
+implicite. DTSC ne pourra être tenue responsable d'aucun dommage résultant de
+son utilisation non autorisée.
+
+--------------------------------------------------------------------------------
+
+DTSC Proprietary License
+
+Copyright (c) 2025-2026 DTSC — Data and Tech Solutions Consulting.
+All rights reserved.
+
+This repository and all of its contents (source code, database schemas and
+migrations, scripts, documentation, text, graphic assets) are the exclusive
+property of DTSC, except for the third-party portions listed in the NOTICE
+file, which remain under their own license.
+
+Public visibility of this repository grants no rights. Without DTSC's prior
+written consent, no one may copy, reproduce, modify, adapt, publish,
+distribute, sublicense, sell, host or exploit any part of these contents,
+including to train or feed an artificial intelligence system.
+
+The contents are provided "as is", without warranty of any kind, express or
+implied. DTSC shall not be liable for any damage arising from unauthorized use.
+
+In case of difference between the two versions, the French version prevails.
