@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Archive, Ban, CircleHelp, Eye, LockKeyhole, Pencil, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 import { PHARMACY_BATCH_LABELS, PHARMACY_BATCH_MANUAL_STATUSES, PHARMACY_BATCH_STATUSES, PHARMACY_BATCH_STORAGE_CONDITIONS } from "@/lib/pharmacy-batch-options";
 import { PHARMACY_CURRENCIES, PHARMACY_PRODUCT_LABELS, PHARMACY_PRODUCT_UNITS } from "@/lib/pharmacy-products";
 
@@ -42,6 +41,8 @@ const emptyForm = {
 };
 type BatchForm = typeof emptyForm;
 
+const BATCH_PAGE_SIZE = 24;
+
 export function PharmacyBatchesWorkspace({ organizationId }: { organizationId: string }) {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -63,23 +64,47 @@ export function PharmacyBatchesWorkspace({ organizationId }: { organizationId: s
   const [actionRequest, setActionRequest] = useState<{ batch: Batch; name: ActionName } | null>(null);
   const [actionReason, setActionReason] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/batches?pageSize=100`);
-    const body = (await response.json().catch(() => null)) as { batches?: Batch[]; products?: Product[]; members?: Member[]; suppliers?: Supplier[]; purchaseOrders?: Supplier[]; receipts?: Supplier[]; message?: string } | null;
-    setBatches(body?.batches || []); setProducts(body?.products || []); setMembers(body?.members || []); setSuppliers(body?.suppliers || []); setPurchaseOrders(body?.purchaseOrders || []); setReceipts(body?.receipts || []);
-    if (!response.ok) setMessage(body?.message || "Chargement des lots impossible.");
-    setLoading(false);
-  }, [organizationId]);
-  useEffect(() => { void load(); }, [load]);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [debouncedLocation, setDebouncedLocation] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalUnfiltered, setTotalUnfiltered] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const filtered = useMemo(() => batches.filter((batch) =>
-    (!status || batch.effectiveStatus === status)
-    && (!productId || batch.productId === productId)
-    && (!location || String(batch.location || "").toLocaleLowerCase("fr").includes(location.toLocaleLowerCase("fr")))
-    && (!expiry || (expiry === "expired" ? batch.effectiveStatus === "EXPIRED" : batch.effectiveStatus === "NEAR_EXPIRY"))
-  ), [batches, expiry, location, productId, status]);
-  const list = useSmartList({ items: filtered, pageSize: 12, getSearchText: useCallback((batch: Batch) => `${batch.product.name} ${batch.product.genericName || ""} ${batch.product.internalCode} ${batch.batchNumber} ${batch.location || ""}`, []) });
+  useEffect(() => {
+    const timeout = setTimeout(() => { setPage(1); setDebouncedQuery(query.trim()); setDebouncedLocation(location.trim()); }, 250);
+    return () => clearTimeout(timeout);
+  }, [query, location]);
+  useEffect(() => { setPage(1); }, [status, productId, expiry]);
+
+  // Search, filters and pages run on the server, so every batch stays reachable whatever the size of the stock.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page), pageSize: String(BATCH_PAGE_SIZE) });
+    const expiryStatus = expiry === "expired" ? "EXPIRED" : expiry ? "NEAR_EXPIRY" : "";
+    const effectiveStatus = status && expiryStatus && status !== expiryStatus ? "NO_MATCH" : status || expiryStatus;
+    if (debouncedQuery) params.set("query", debouncedQuery);
+    if (productId) params.set("productId", productId);
+    if (debouncedLocation) params.set("location", debouncedLocation);
+    if (effectiveStatus) params.set("effectiveStatus", effectiveStatus);
+    setLoading(true);
+    void fetch(`/api/enterprise/${organizationId}/pharmacy/batches?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as { batches?: Batch[]; products?: Product[]; members?: Member[]; suppliers?: Supplier[]; purchaseOrders?: Supplier[]; receipts?: Supplier[]; totalCount?: number; totalUnfiltered?: number; pageCount?: number; message?: string } | null;
+        if (controller.signal.aborted) return;
+        if (!response.ok) { setMessage(body?.message || "Chargement des lots impossible."); return; }
+        setBatches(body?.batches || []); setProducts(body?.products || []); setMembers(body?.members || []); setSuppliers(body?.suppliers || []); setPurchaseOrders(body?.purchaseOrders || []); setReceipts(body?.receipts || []);
+        setTotalCount(body?.totalCount || 0);
+        setTotalUnfiltered(body?.totalUnfiltered ?? body?.totalCount ?? 0);
+        setPageCount(Math.max(1, body?.pageCount || 1));
+      })
+      .catch(() => { if (!controller.signal.aborted) setMessage("Impossible de charger les lots. Vérifiez votre connexion."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [organizationId, page, debouncedQuery, debouncedLocation, productId, status, expiry, reloadKey]);
+  const load = useCallback(async () => { setReloadKey((value) => value + 1); }, []);
 
   function change(key: keyof BatchForm, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
   function selectProduct(id: string) {
@@ -115,10 +140,10 @@ export function PharmacyBatchesWorkspace({ organizationId }: { organizationId: s
   return <section className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-black text-dtsc-ink">Lots & péremptions</h3><p className="text-sm text-dtsc-muted">Traçabilité réelle des quantités, péremptions, quarantaines, rappels et mouvements.</p></div><Button type="button" onClick={openCreate}><Plus className="h-4 w-4" />Nouveau lot</Button></div>
     <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-4"><Filter value={productId} onChange={setProductId} label="Tous les produits" options={products.map((product) => [product.id, product.name])} /><Filter value={status} onChange={setStatus} label="Tous les statuts" options={PHARMACY_BATCH_STATUSES.map((item) => [item, label(item)])} /><Filter value={expiry} onChange={setExpiry} label="Toutes les péremptions" options={[["near", "Péremption proche"], ["expired", "Lots expirés"]]} /><Input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Filtrer par emplacement..." /></div>
-    <div className="mt-3"><ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} placeholder="Produit, code, numéro de lot..." onPageChange={list.setPage} /></div>
+    <div className="mt-3"><ListControls query={query} onQueryChange={setQuery} page={page} pageCount={pageCount} totalCount={totalUnfiltered} filteredCount={totalCount} placeholder="Produit, code, numéro de lot..." onPageChange={setPage} /></div>
     <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {list.paginatedItems.map((batch) => <BatchCard key={batch.id} batch={batch} actions={batchActions(batch, setDetail, openEdit, setActionRequest)} />)}
-      {!loading && !list.filteredCount && <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucun lot n&apos;est encore enregistré. Les lots seront utilisés pour suivre les quantités, les péremptions et la traçabilité des produits.</p>}
+      {batches.map((batch) => <BatchCard key={batch.id} batch={batch} actions={batchActions(batch, setDetail, openEdit, setActionRequest)} />)}
+      {!loading && !batches.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">{totalUnfiltered ? "Aucun lot ne correspond à ces critères. Ajustez la recherche ou les filtres." : <>Aucun lot n&apos;est encore enregistré. Les lots seront utilisés pour suivre les quantités, les péremptions et la traçabilité des produits.</>}</p>}
       {loading && <p className="text-sm font-bold text-dtsc-muted">Chargement des lots...</p>}
     </div>
 

@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.4
+## Version du dépôt · v1.78.5
 
-Le code de DTSC Platform passe sous [licence propriétaire DTSC](LICENSE) : sa consultation publique n’accorde plus le droit de le copier ou de l’exploiter. Les parties reprises du modèle Vercel gardent leur licence Apache 2.0, rappelée dans [NOTICE](NOTICE). Aucun parcours client ni comportement de l’application ne change.
+Pharmacie : la recherche des produits, des lots et des ordonnances passe par le serveur, si bien que tout le catalogue et tout l’historique restent trouvables au-delà des 100 premières lignes. Le formulaire d’ordonnance s’ouvre toujours vide, une vente ne peut plus être enregistrée deux fois par un double clic, le panier affiche son total et ses lignes se retirent. Archiver un produit ou une ordonnance, et sortir une vente du stock, demandent une confirmation.
 
 ### Vérifier la version en service
 

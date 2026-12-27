@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type * as React from "react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { BadgeCheck, CircleHelp, Eye, Plus, Send, Undo2 } from "lucide-react";
+import { BadgeCheck, CircleHelp, Eye, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { actionFeedback } from "@/lib/client-action-feedback";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { translate } from "@/lib/i18n";
 import type { ToastNotice } from "@/lib/client-toast";
 
@@ -123,6 +124,8 @@ export function PharmacySalesWorkspace({ organizationId }: { organizationId: str
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [pendingAction, setPendingAction] = useState(false);
   useToastMessage(notice);
 
   useEffect(() => {
@@ -156,27 +159,56 @@ export function PharmacySalesWorkspace({ organizationId }: { organizationId: str
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/sales`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    const body = await response.json().catch(() => null) as { message?: string } | null;
-    setNotice(actionFeedback(response.ok, body, { success: "Vente enregistrée.", failure: "Enregistrement impossible." }));
-    if (response.ok) {
-      setOpen(false);
-      await load();
+    // One click, one sale: the form stays locked until the server has answered.
+    if (saving) return;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/sales`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const body = await response.json().catch(() => null) as { message?: string } | null;
+      setNotice(actionFeedback(response.ok, body, { success: "Vente enregistrée.", failure: "Enregistrement impossible." }));
+      if (response.ok) {
+        setOpen(false);
+        await load();
+      }
+    } catch {
+      setNotice({ description: "Enregistrement impossible. Vérifiez votre connexion puis réessayez.", tone: "error" });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function action(sale: Sale, actionName: string, extra: Record<string, unknown> = {}) {
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/sales/${sale.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: actionName, ...extra }) });
-    const body = await response.json().catch(() => null) as { message?: string } | null;
-    setNotice(actionFeedback(response.ok, body, { success: "Action de vente enregistrée.", failure: "Action impossible." }));
-    if (response.ok) {
-      setDetail(null);
-      await load();
+    if (pendingAction) return;
+    if (actionName === "confirm") {
+      const confirmation = await confirmSensitiveAction({
+        title: `Sortir du stock la vente ${sale.saleNumber} ?`,
+        description: `${sale.lines.length} ligne(s) pour ${formatAmount(sale.totalAmount, sale.currency)} seront retirées des lots. Pour revenir en arrière, il faudra annuler la vente avec un motif.`,
+        confirmLabel: "Valider et sortir du stock",
+        tone: "warning",
+      });
+      if (!confirmation.confirmed) return;
+    }
+    setPendingAction(true);
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/sales/${sale.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: actionName, ...extra }) });
+      const body = await response.json().catch(() => null) as { message?: string } | null;
+      setNotice(actionFeedback(response.ok, body, { success: "Action de vente enregistrée.", failure: "Action impossible." }));
+      if (response.ok) {
+        setDetail(null);
+        await load();
+      }
+    } catch {
+      setNotice({ description: "Action impossible. Vérifiez votre connexion puis réessayez.", tone: "error" });
+    } finally {
+      setPendingAction(false);
     }
   }
 
   function updateLine(index: number, key: keyof FLine, value: string | string[]) {
     setForm((current) => ({ ...current, lines: current.lines.map((line, lineIndex) => lineIndex === index ? { ...line, [key]: value } : line) }));
+  }
+  function removeLine(index: number) {
+    setForm((current) => current.lines.length <= 1 ? current : ({ ...current, lines: current.lines.filter((_, lineIndex) => lineIndex !== index) }));
   }
 
   const sales = data?.sales || [];
@@ -231,7 +263,7 @@ export function PharmacySalesWorkspace({ organizationId }: { organizationId: str
           <Grid>{sales.map((sale) => <SaleCard key={sale.id} sale={sale} actions={actions(sale, setDetail, action)} />)}</Grid>}
         {!loading && !sales.length && <p className="py-6 text-center text-sm text-dtsc-muted">Aucune vente pour ces critères.</p>}
       </>}
-    <SaleForm organizationId={organizationId} open={open} close={() => setOpen(false)} form={form} setForm={setForm} data={data} updateLine={updateLine} save={save} />
+    <SaleForm organizationId={organizationId} open={open} close={() => setOpen(false)} form={form} setForm={setForm} data={data} updateLine={updateLine} removeLine={removeLine} save={save} saving={saving} />
     <Dialog open={Boolean(detail)} title={detail?.saleNumber || "Détail vente"} description="Traçabilité de la vente et actions contrôlées." onClose={() => setDetail(null)} className="h-[94dvh] max-w-5xl">
       {detail && <Detail sale={detail} products={productMap} action={action} />}
     </Dialog>
@@ -290,7 +322,9 @@ function Detail({ sale, products, action }: { sale: Sale; products: Map<string, 
   </div>;
 }
 
-function SaleForm({ organizationId, open, close, form, setForm, data, updateLine, save }: { organizationId: string; open: boolean; close: () => void; form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; data: Data | null; updateLine: (index: number, key: keyof FLine, value: string | string[]) => void; save: (event: FormEvent) => Promise<void> }) {
+function SaleForm({ organizationId, open, close, form, setForm, data, updateLine, removeLine, save, saving }: { organizationId: string; open: boolean; close: () => void; form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; data: Data | null; updateLine: (index: number, key: keyof FLine, value: string | string[]) => void; removeLine: (index: number) => void; save: (event: FormEvent) => Promise<void>; saving: boolean }) {
+  const lineTotals = form.lines.map((line) => Math.max(0, toNumber(line.quantity) * toNumber(line.unitPrice) - toNumber(line.lineDiscount)));
+  const cartTotal = lineTotals.reduce((sum, value) => sum + value, 0);
   return <Dialog open={open} title="Nouvelle vente / dispensation" description="Formulaire plein écran avec lots vendables FEFO." onClose={close} className="h-[96dvh] max-w-6xl">
     <form onSubmit={save} className="grid min-w-0 gap-4 overflow-x-hidden">
       <Section title="Informations vente">
@@ -316,14 +350,23 @@ function SaleForm({ organizationId, open, close, form, setForm, data, updateLine
           <Field name="additionalTaxCodeIds" labelText="Taxe complémentaire"><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-2" value={line.additionalTaxCodeIds[0] || ""} onChange={(event) => updateLine(index, "additionalTaxCodeIds", event.target.value ? [event.target.value] : [])}><option value="">Aucune</option>{(data?.taxCodes || []).filter(tax=>tax.id!==line.taxCodeId).map(tax => <option key={tax.id} value={tax.id}>{tax.code} · {tax.nameFr}</option>)}</select></Field>
           <Field name="taxCalculationMode" labelText="Assiette fiscale"><select className="h-10 w-full rounded-lg border border-dtsc-border bg-dtsc-surface px-2" value={line.taxCalculationMode} onChange={(event) => updateLine(index, "taxCalculationMode", event.target.value)}><option value="NET">Même assiette nette</option><option value="SEQUENTIAL">Cumul séquentiel (règle approuvée)</option></select></Field>
           <Field name="taxEvidenceReference" labelText="Justificatif de taxe"><Input value={line.taxEvidenceReference} placeholder="Référence légale / document" onChange={(event) => updateLine(index, "taxEvidenceReference", event.target.value)} /></Field>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 md:col-span-2 xl:col-span-3">
+            <p className="text-sm font-bold text-dtsc-ink">Ligne {index + 1} · {formatAmount(lineTotals[index], form.currency)}</p>
+            {form.lines.length > 1 ? <Button type="button" variant="outline" size="sm" onClick={() => removeLine(index)} aria-label={`Retirer la ligne ${index + 1} du panier`}><Trash2 />Retirer la ligne</Button> : null}
+          </div>
         </div>)}
         <Button type="button" variant="outline" onClick={() => setForm((current) => ({ ...current, lines: [...current.lines, emptyLine()] }))}><Plus />Ajouter un produit</Button>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 rounded-xl border border-dtsc-border bg-dtsc-soft p-3" aria-live="polite">
+          <span className="text-sm font-bold text-dtsc-ink">Total estimé du panier · {form.lines.length} ligne(s)</span>
+          <span className="text-lg font-bold text-dtsc-ink">{formatAmount(cartTotal, form.currency)}</span>
+          <span className="w-full text-xs text-dtsc-muted">Avant taxes. Le montant final est calculé à l’enregistrement.</span>
+        </div>
       </Section>
       <Section title="Encaissement">
         <p className="text-sm text-dtsc-muted">La vente est créée non payée. Enregistrez ensuite chaque encaissement dans le module Caisse, factures & paiements afin de conserver la session, le mode et l&apos;audit.</p>
       </Section>
       <div className="grid gap-2 sm:flex">
-        <Button>Enregistrer brouillon</Button>
+        <Button disabled={saving} aria-busy={saving}>{saving ? "Enregistrement…" : "Enregistrer brouillon"}</Button>
         <Button type="button" variant="outline" onClick={close}>Retour</Button>
       </div>
     </form>
@@ -426,6 +469,13 @@ function Badge({ value }: { value: string }) {
 }
 function label(value: string) {
   return LABELS[value] || value.replaceAll("_", " ").toLocaleLowerCase("fr");
+}
+function toNumber(value: string | number | null | undefined) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+function formatAmount(value: string | number | null | undefined, currency: string) {
+  return `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toNumber(value))} ${currency || "—"}`.trim();
 }
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value));

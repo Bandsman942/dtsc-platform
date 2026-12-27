@@ -25,9 +25,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
 type Product = {
   id: string;
   name: string;
@@ -113,6 +113,7 @@ type Dataset = {
   batches: Batch[];
   members: Member[];
   sales: Sale[];
+  pagination?: { page: number; pageSize: number; pageCount: number; total: number; totalUnfiltered: number };
 };
 type FormLine = {
   prescribedProductText: string;
@@ -241,18 +242,36 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
   const [message, setMessage] = useState("");
   useToastMessage(message);
   const [saving, setSaving] = useState(false);
-  const load = useCallback(async () => {
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/prescriptions`, { cache: "no-store" });
-    const body = await response.json().catch(() => null) as Dataset | null;
-    if (response.ok && body) setDataset(body);
-    else setMessage("Chargement des ordonnances impossible.");
-  }, [organizationId]);
-  useEffect(() => { void load(); }, [load]);
-  const list = useSmartList({
-    items: dataset?.prescriptions || [],
-    pageSize: 12,
-    getSearchText: useCallback((item: Prescription) => `${item.prescriptionNumber} ${item.patientName} ${item.prescriberName} ${item.prescriberFacility || ""} ${item.status}`, []),
-  });
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => { setPage(1); setDebouncedQuery(query.trim()); }, 250);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  const [reloadKey, setReloadKey] = useState(0);
+  // Each tab asks the server for its own filtered, searchable and paged list.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ view: serverView(tab), page: String(page), pageSize: "12" });
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    setLoading(true);
+    void fetch(`/api/enterprise/${organizationId}/pharmacy/prescriptions?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = await response.json().catch(() => null) as Dataset | null;
+        if (controller.signal.aborted) return;
+        if (response.ok && body) setDataset(body);
+        else setMessage("Chargement des ordonnances impossible.");
+      })
+      .catch(() => { if (!controller.signal.aborted) setMessage("Impossible de charger les ordonnances. Vérifiez votre connexion."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [organizationId, tab, page, debouncedQuery, reloadKey]);
+  const load = useCallback(async () => { setReloadKey((value) => value + 1); }, []);
+  const pagination = dataset?.pagination;
+  function changeTab(next: Tab) { setPage(1); setTab(next); }
+  function openNewPrescription() { setForm(emptyForm(dataset)); setFormOpen(true); }
   const productMap = useMemo(() => new Map((dataset?.products || []).map((product) => [product.id, product])), [dataset]);
   const memberMap = useMemo(() => new Map((dataset?.members || []).map((member) => [member.id, member.name])), [dataset]);
   const saleMap = useMemo(() => new Map((dataset?.sales || []).map((sale) => [sale.id, sale.saleNumber])), [dataset]);
@@ -287,28 +306,27 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
     }
   }
   const prescriptions = dataset?.prescriptions || [];
-  const filtered = filterTab(prescriptions, tab);
+  const controls = <ListControls query={query} onQueryChange={setQuery} page={pagination?.page || page} pageCount={pagination?.pageCount || 1} totalCount={pagination?.totalUnfiltered || 0} filteredCount={pagination?.total || 0} onPageChange={setPage} placeholder="Numéro, patient, prescripteur ou établissement..." />;
   return (
     <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4">
       <div className="flex flex-wrap justify-between gap-3">
         <div className="min-w-0"><h3 className="text-lg font-black text-dtsc-ink">Ordonnances / prescriptions</h3><p className="text-sm text-dtsc-muted">Réception, rapprochement produit, contrôle pharmacien et liaison avec les ventes.</p></div>
-        <Button onClick={() => { setForm(emptyForm(dataset)); setFormOpen(true); }} className="w-full sm:w-auto"><Plus />Nouvelle ordonnance</Button>
+        <Button onClick={openNewPrescription} className="w-full sm:w-auto"><Plus />Nouvelle ordonnance</Button>
       </div>
       <div className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2">
-        {TABS.map(([code, title]) => <button key={code} type="button" onClick={() => code === "new" ? setFormOpen(true) : setTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
+        {TABS.map(([code, title]) => <button key={code} type="button" aria-current={tab === code ? "page" : undefined} onClick={() => code === "new" ? openNewPrescription() : changeTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
       </div>
       {tab === "dashboard" ? <Metrics metrics={dataset?.metrics || {}} /> : tab === "lines" ? (
-        <Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid></>
       ) : tab === "documents" ? (
-        <Grid>{prescriptions.flatMap((item) => item.documents.map((document) => <a key={document.id} href={document.fileUrl} target="_blank" rel="noreferrer" className="rounded-2xl border bg-dtsc-surface p-4"><FileText className="h-5 w-5 text-emerald-600" /><p className="mt-2 font-black">{document.title}</p><p className="text-xs text-dtsc-muted">{item.prescriptionNumber} · {label(document.documentType)} · {label(document.confidentialityLevel)}</p></a>))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.documents.map((document) => <a key={document.id} href={document.fileUrl} target="_blank" rel="noreferrer" className="rounded-2xl border bg-dtsc-surface p-4"><FileText className="h-5 w-5 text-emerald-600" /><p className="mt-2 font-black">{document.title}</p><p className="text-xs text-dtsc-muted">{item.prescriptionNumber} · {label(document.documentType)} · {label(document.confidentialityLevel)}</p></a>))}</Grid></>
       ) : tab === "audit" ? (
-        <Grid>{prescriptions.flatMap((item) => item.auditEvents.map((event) => <Card key={event.id} title={label(event.action)} text={`${item.prescriptionNumber} · ${date(event.createdAt)}${event.notes ? ` · ${event.notes}` : ""}`} />))}</Grid>
+        <>{controls}<Grid>{prescriptions.flatMap((item) => item.auditEvents.map((event) => <Card key={event.id} title={label(event.action)} text={`${item.prescriptionNumber} · ${date(event.createdAt)}${event.notes ? ` · ${event.notes}` : ""}`} />))}</Grid></>
       ) : (
         <>
-          <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder="Numéro, patient, prescripteur ou établissement..." />
-          <Grid>{(tab === "received" ? list.paginatedItems : filtered).map((item) => <PrescriptionCard key={item.id} item={item} pharmacist={memberMap.get(item.pharmacistId || "")} linkedSale={saleMap.get(item.linkedSaleId || "")} actions={prescriptionActions(item, setDetail, action)} />)}</Grid>
-          {!filtered.length && tab !== "received" && <Empty />}
-          {!list.filteredCount && tab === "received" && <Empty />}
+          {controls}
+          <Grid>{prescriptions.map((item) => <PrescriptionCard key={item.id} item={item} pharmacist={memberMap.get(item.pharmacistId || "")} linkedSale={saleMap.get(item.linkedSaleId || "")} actions={prescriptionActions(item, setDetail, action)} />)}</Grid>
+          {!loading && !prescriptions.length && <Empty filtered={Boolean(pagination?.totalUnfiltered)} />}
         </>
       )}
 
@@ -320,13 +338,9 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
   );
 }
 
-function filterTab(items: Prescription[], tab: Tab) {
-  if (tab === "validation") return items.filter((item) => item.validationStatus === "PENDING" || item.validationStatus === "MISSING_INFORMATION");
-  if (tab === "validated") return items.filter((item) => item.status === "VALIDATED");
-  if (tab === "partial") return items.filter((item) => item.status === "PARTIALLY_DISPENSED");
-  if (tab === "dispensed") return items.filter((item) => item.status === "DISPENSED");
-  if (tab === "rejected") return items.filter((item) => item.status === "REJECTED");
-  return items;
+function serverView(tab: Tab) {
+  if (["validation", "validated", "partial", "dispensed", "rejected", "lines", "documents", "audit"].includes(tab)) return tab;
+  return "all";
 }
 function Metrics({ metrics }: { metrics: Record<string, number> }) {
   const rows = [["Reçues aujourd'hui", metrics.receivedToday], ["Reçues ce mois", metrics.receivedMonth], ["En validation", metrics.pendingValidation], ["Validées", metrics.validated], ["Partiellement servies", metrics.partial], ["Servies", metrics.dispensed], ["Rejetées", metrics.rejected], ["Avec document joint", metrics.withDocument], ["Sans document joint", metrics.withoutDocument], ["Liées à une vente", metrics.linkedSale], ["Lignes non rapprochées", metrics.unmatchedLines], ["Lignes non servies", metrics.undispensedLines]];
@@ -340,7 +354,12 @@ function prescriptionActions(item: Prescription, detail: (item: Prescription) =>
   if (item.status === "DRAFT") actions.push({ key: "submit", label: "Soumettre à validation", icon: Send, onSelect: () => void action(item, "submit") });
   if (item.validationStatus === "PENDING" || item.validationStatus === "MISSING_INFORMATION") actions.push({ key: "validate", label: "Valider l'ordonnance", icon: BadgeCheck, onSelect: () => void action(item, "validate") });
   if (item.validationStatus === "VALIDATED" && !item.linkedSaleId) actions.push({ key: "sale", label: "Générer une vente brouillon", icon: Link2, onSelect: () => void action(item, "create-sale") });
-  if (!["ARCHIVED", "DISPENSED"].includes(item.status)) actions.push({ key: "archive", label: "Archiver", icon: Archive, onSelect: () => void action(item, "archive"), destructive: true });
+  if (!["ARCHIVED", "DISPENSED"].includes(item.status)) actions.push({ key: "archive", label: "Archiver", icon: Archive, onSelect: () => void confirmSensitiveAction({
+    title: `Archiver l’ordonnance ${item.prescriptionNumber} ?`,
+    description: `L’ordonnance de ${item.patientName} sortira des listes de travail. Son historique reste consultable.`,
+    confirmLabel: "Archiver l’ordonnance",
+    tone: "danger",
+  }).then((confirmation) => { if (confirmation.confirmed) void action(item, "archive"); }), destructive: true });
   return actions;
 }
 
@@ -378,7 +397,7 @@ function PrescriptionForm({ open, close, form, setForm, dataset, save, saving }:
   </form></Dialog>;
 }
 
-function Empty() { return <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucune ordonnance n&apos;a encore été enregistrée. Ajoutez une ordonnance pour suivre sa validation, sa dispensation et son lien avec les ventes.</p>; }
+function Empty({ filtered }: { filtered: boolean }) { return <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">{filtered ? "Aucune ordonnance ne correspond à cet onglet ou à cette recherche." : "Aucune ordonnance n’a encore été enregistrée. Ajoutez une ordonnance pour suivre sa validation, sa dispensation et son lien avec les ventes."}</p>; }
 function Section({ title, children }: { title: string; children: ReactNode }) { return <section className="min-w-0 space-y-3 overflow-hidden rounded-2xl border border-dtsc-border p-3"><h4 className="font-black text-emerald-700 dark:text-emerald-300">{title}</h4>{children}</section>; }
 function Fields({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>; }
 function Grid({ children }: { children: ReactNode }) { return <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>; }
