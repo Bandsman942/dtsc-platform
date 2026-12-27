@@ -1,3 +1,10 @@
+## 2026-12-27 — v1.78.7 candidate — Stockage : un type précis pour chaque fichier envoyé (#1453)
+
+- Nouveau module `lib/storage-content-type.ts` : extensions acceptées et types autorisés dans le bucket, en un seul endroit.
+- Les envois de la base de connaissances, de l’IA d’entreprise et des documents pharmacie et santé ne partent plus en `application/octet-stream` : un type connu déclaré par le navigateur est gardé, sinon l’extension décide, sinon le fichier est refusé. La base enregistre ce type.
+- Aucun fichier accepté aujourd’hui n’est refusé : le test `qa-storage-content-type-1453` le vérifie sur les listes de la base de connaissances, de la pharmacie, de la santé, des activités et des échanges.
+- Étape suivante, sur accord : fixer la liste des types autorisés sur le bucket `dtsc-documents`. Aucune migration, aucune nouvelle route.
+
 ## 2026-12-27 — v1.78.6 candidate — Pharmacie : vente au comptoir plus simple et écrans plus lisibles (#1451)
 
 - **Nouvelle vente** : les champs de taxe de chaque ligne sont repliés sous « Options fiscales », ouverts d’eux-mêmes quand une taxe est renseignée. Le produit s’affiche avec son dosage et sa forme. Un code-barres scanné, ou une recherche qui ne trouve qu’un produit, le sélectionne avec Entrée ; Entrée dans une recherche n’enregistre plus la vente par erreur.
