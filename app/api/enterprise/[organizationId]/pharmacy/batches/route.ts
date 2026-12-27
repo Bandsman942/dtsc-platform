@@ -64,6 +64,7 @@ export async function GET(req: Request, { params }: Params) {
   const productId = url.searchParams.get("productId") || "";
   const supplierId = url.searchParams.get("supplierId") || "";
   const status = url.searchParams.get("status") || "";
+  const effectiveStatus = url.searchParams.get("effectiveStatus") || "";
   const location = url.searchParams.get("location") || "";
   const expiry = url.searchParams.get("expiry") || "";
   const available = url.searchParams.get("available") === "true";
@@ -87,21 +88,31 @@ export async function GET(req: Request, { params }: Params) {
       { product: { internalCode: { contains: query, mode: "insensitive" } } },
     ] } : {}),
   };
-  const [rawBatches, totalCount, products, members, supplierRecords, purchaseOrderRecords, receiptRecords] = await Promise.all([
-    prisma.pharmacyBatch.findMany({ where, orderBy: [{ expiryDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize, include: { product: true, createdBy: { select: { name: true, email: true } }, stockMovements: { orderBy: { createdAt: "desc" }, take: 20 } } }),
-    prisma.pharmacyBatch.count({ where }),
+  const orderBy: Prisma.PharmacyBatchOrderByWithRelationInput[] = [{ expiryDate: "asc" }, { createdAt: "desc" }];
+  // The displayed status is derived (expiry date, alert threshold, quantity), so it is filtered on light rows before paging.
+  const effectiveIds = effectiveStatus
+    ? (await prisma.pharmacyBatch.findMany({ where, orderBy, select: { id: true, status: true, recall: true, quarantine: true, expiryDate: true, availableQuantity: true, expiryAlertDays: true } }))
+      .filter((batch) => effectivePharmacyBatchStatus(batch, now) === effectiveStatus)
+      .map((batch) => batch.id)
+    : null;
+  const pageWhere: Prisma.PharmacyBatchWhereInput = effectiveIds ? { organizationId, id: { in: effectiveIds.slice((page - 1) * pageSize, page * pageSize) } } : where;
+  const [rawBatches, countedTotal, totalUnfiltered, products, members, supplierRecords, purchaseOrderRecords, receiptRecords] = await Promise.all([
+    prisma.pharmacyBatch.findMany({ where: pageWhere, orderBy, ...(effectiveIds ? {} : { skip: (page - 1) * pageSize, take: pageSize }), include: { product: true, createdBy: { select: { name: true, email: true } }, stockMovements: { orderBy: { createdAt: "desc" }, take: 20 } } }),
+    effectiveIds ? Promise.resolve(effectiveIds.length) : prisma.pharmacyBatch.count({ where }),
+    prisma.pharmacyBatch.count({ where: { organizationId } }),
     prisma.pharmacyProduct.findMany({ where: { organizationId, status: { not: "ARCHIVED" } }, orderBy: { name: "asc" }, select: { id: true, name: true, genericName: true, internalCode: true, category: true, pharmaceuticalForm: true, dosage: true, stockUnit: true, defaultLocation: true, shelf: true, storageType: true, tempMin: true, tempMax: true, refrigerated: true, currency: true } }),
     prisma.organizationMember.findMany({ where: { organizationId, status: "ACTIVE", removedAt: null }, orderBy: { user: { name: "asc" } }, select: { user: { select: { id: true, name: true, email: true } } } }),
     prisma.pharmacySupplier.findMany({ where: { organizationId, status: { not: "ARCHIVED" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.pharmacyPurchaseOrder.findMany({ where: { organizationId, status: { notIn: ["REJECTED", "CANCELLED", "ARCHIVED"] } }, orderBy: { orderDate: "desc" }, select: { id: true, orderNumber: true } }),
     prisma.pharmacyReceipt.findMany({ where: { organizationId }, orderBy: { receivedAt: "desc" }, select: { id: true, receiptNumber: true } }),
   ]);
-  const batches = rawBatches.map((batch) => ({ ...batch, effectiveStatus: effectivePharmacyBatchStatus(batch) }));
+  const totalCount = countedTotal;
+  const batches = rawBatches.map((batch) => ({ ...batch, effectiveStatus: effectivePharmacyBatchStatus(batch, now) }));
   const suppliers = supplierRecords.map(({ id, name }) => ({ id, title: name }));
   const purchaseOrders = purchaseOrderRecords.map(({ id, orderNumber }) => ({ id, title: orderNumber }));
   const receipts = receiptRecords.map(({ id, receiptNumber }) => ({ id, title: receiptNumber }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ batches, products, members: members.map((member) => member.user), suppliers, purchaseOrders, receipts, totalCount, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
+  return NextResponse.json({ batches, products, members: members.map((member) => member.user), suppliers, purchaseOrders, receipts, totalCount, totalUnfiltered, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
 }
 
 export async function POST(req: Request, { params }: Params) {

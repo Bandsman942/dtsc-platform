@@ -1,3 +1,11 @@
+## 2026-12-27 — v1.78.4 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
+
+- **Produits et lots** : la recherche, les filtres, le tri et les pages passent par le serveur. Avant, seules les 100 premières lignes étaient chargées et filtrées dans le navigateur, si bien qu’un produit ou un lot au-delà restait introuvable. Le filtre de statut des lots suit le statut affiché (péremption proche, expiré, épuisé), calculé côté serveur avant la mise en pages.
+- **Ordonnances** : l’onglet « Nouvelle ordonnance » ouvre un formulaire vide, comme le bouton du haut ; avant, il pouvait garder les données du patient précédent. Chaque onglet (en validation, validées, servies, rejetées, lignes, documents, historique) est filtré, cherché et paginé par la base ; les indicateurs sont des comptages. L’onglet actif est annoncé aux lecteurs d’écran et un onglet vide le dit, sans laisser croire qu’aucune ordonnance n’existe.
+- **Ventes** : « Enregistrer brouillon » se bloque pendant l’envoi, donc un double clic ne crée plus deux ventes. Le panier montre le montant de chaque ligne et un total estimé avant taxes, et une ligne se retire. « Valider et sortir du stock » demande une confirmation.
+- **Archivage** : archiver un produit ou une ordonnance passe par la fenêtre de confirmation commune.
+- Contrôle `scripts/qa-pharmacy-ux-lot1.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
 ## 2026-12-27 — v1.78.3 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
 
 - Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.

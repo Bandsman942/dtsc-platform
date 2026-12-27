@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.3
+## Version du dépôt · v1.78.4
 
-Avant chaque migration de production, le déploiement prend un instantané Neon de la base, gardé 14 jours, et refuse une migration qui supprime une table, une colonne ou des lignes sans autorisation nommée. Une tâche de nuit, éteinte par défaut, masque les adresses IP des journaux d’API après 30 jours et les supprime après 90 jours. L’exploitation gagne un point de retour avant chaque migration ; aucun parcours client ne change.
+Pharmacie : la recherche des produits, des lots et des ordonnances passe par le serveur, si bien que tout le catalogue et tout l’historique restent trouvables au-delà des 100 premières lignes. Le formulaire d’ordonnance s’ouvre toujours vide, une vente ne peut plus être enregistrée deux fois par un double clic, le panier affiche son total et ses lignes se retirent. Archiver un produit ou une ordonnance, et sortir une vente du stock, demandent une confirmation.
 
 ### Vérifier la version en service
 
