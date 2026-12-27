@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolveStorageContentType } from "@/lib/storage-content-type";
 import type { AiDataClassification } from "@/lib/ai/types";
 import {
   createEmbedding as createProviderEmbedding,
@@ -201,7 +202,7 @@ export async function prepareEnterpriseAiKnowledgeSource({
       confidentiality,
       language: language === "en" ? "en" : "fr",
       fileName: file.name,
-      mimeType: file.type || "application/octet-stream",
+      mimeType: resolveStorageContentType(file.name, file.type),
       sizeBytes: file.size,
       createdById: userId,
     },

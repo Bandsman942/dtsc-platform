@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.78.6
+## Version du dépôt · v1.78.7
 
-Pharmacie : la vente au comptoir est plus simple, avec les taxes repliées sous « Options fiscales », le dosage et la forme de chaque produit, et la sélection d’un produit scanné par Entrée sans enregistrer la vente par erreur. Les ventes et les ordonnances gardent quelques onglets visibles et un menu « Plus », leurs tableaux de bord commencent par ce qui est à traiter, les statuts sont colorés selon leur état et les montants sont formatés.
+Chaque fichier envoyé au stockage porte désormais un type précis : quand le navigateur n’en donne pas, la base de connaissances, l’IA d’entreprise et les documents pharmacie et santé le déduisent de l’extension, au lieu d’un type générique. Un fichier dont ni le type ni l’extension ne sont connus est refusé avant l’envoi. Les fichiers acceptés jusqu’ici le restent ; l’exploitation pourra ensuite limiter les types acceptés par le stockage.
 
 ### Vérifier la version en service
 

@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "crypto";
 import { env } from "@/lib/env";
 import { isSafeOperationFilePath } from "@/lib/operation-file-policy";
+import { resolveStorageContentType } from "@/lib/storage-content-type";
 
 function createSupabaseStorageClient() {
   return createClient(env.SUPABASE_STORAGE_URL!, env.SUPABASE_STORAGE_SERVICE_ROLE_KEY!, {
@@ -34,7 +35,7 @@ export async function uploadKnowledgeFileToSupabase({
   const storagePath = `${userId}/${documentId}/${safeFileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType: resolveStorageContentType(file.name, file.type),
     upsert: false,
   });
 
@@ -190,7 +191,7 @@ export async function uploadPharmacyDocumentToSupabase({
   const storagePath = `pharmacy/${organizationId}/${documentId}/${randomUUID()}-${safeFileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType: resolveStorageContentType(file.name, file.type),
     upsert: false,
   });
   if (error) throw new Error(`Supabase Storage pharmacy document upload failed: ${error.message}`);
@@ -214,7 +215,7 @@ export async function uploadEnterpriseAiKnowledgeFileToSupabase({
   const storagePath = `enterprise-ai/${organizationId}/${sourceId}/${randomUUID()}-${safeFileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, {
-    contentType: file.type || "application/octet-stream",
+    contentType: resolveStorageContentType(file.name, file.type),
     upsert: false,
   });
   if (error) throw new Error(`Supabase Storage enterprise AI upload failed: ${error.message}`);
@@ -236,7 +237,7 @@ export async function uploadHealthDocumentToSupabase({ organizationId, documentI
   const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120);
   const storagePath = `health/${organizationId}/${documentId}/${randomUUID()}-${safeFileName}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, { contentType: file.type || "application/octet-stream", upsert: false });
+  const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, buffer, { contentType: resolveStorageContentType(file.name, file.type), upsert: false });
   if (error) throw new Error(`Supabase Storage health document upload failed: ${error.message}`);
   return { path: data.path };
 }
