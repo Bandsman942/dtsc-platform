@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { PharmacyMetric, PharmacyMetricGroup, PharmacyStatus, PharmacyTabs } from "@/components/enterprise/pharmacy-ui";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 type Product = {
   id: string;
@@ -156,7 +157,6 @@ type FormState = {
 };
 type Tab =
   | "dashboard"
-  | "new"
   | "received"
   | "validation"
   | "validated"
@@ -197,8 +197,9 @@ const HELP: Record<string, string> = {
   prescribedQuantity: "Quantité demandée par le prescripteur.",
   substitutionAllowed: "Autorise une substitution générique traçable après contrôle.",
 };
+const PRIMARY_TABS: Tab[] = ["dashboard", "received", "validation", "validated", "dispensed"];
 const TABS: Array<[Tab, string]> = [
-  ["dashboard", "Tableau de bord ordonnances"], ["new", "Nouvelle ordonnance"], ["received", "Ordonnances reçues"],
+  ["dashboard", "Tableau de bord ordonnances"], ["received", "Ordonnances reçues"],
   ["validation", "Ordonnances en validation"], ["validated", "Ordonnances validées"],
   ["partial", "Ordonnances partiellement servies"], ["dispensed", "Ordonnances servies"],
   ["rejected", "Ordonnances rejetées"], ["lines", "Lignes de prescription"],
@@ -313,9 +314,7 @@ export function PharmacyPrescriptionsWorkspace({ organizationId }: { organizatio
         <div className="min-w-0"><h3 className="text-lg font-black text-dtsc-ink">Ordonnances / prescriptions</h3><p className="text-sm text-dtsc-muted">Réception, rapprochement produit, contrôle pharmacien et liaison avec les ventes.</p></div>
         <Button onClick={openNewPrescription} className="w-full sm:w-auto"><Plus />Nouvelle ordonnance</Button>
       </div>
-      <div className="mt-4 flex max-w-full gap-2 overflow-x-auto pb-2">
-        {TABS.map(([code, title]) => <button key={code} type="button" aria-current={tab === code ? "page" : undefined} onClick={() => code === "new" ? openNewPrescription() : changeTab(code)} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-black ${tab === code ? "border-emerald-400 text-emerald-700 dark:text-emerald-300" : "border-dtsc-border text-dtsc-muted"}`}>{title}</button>)}
-      </div>
+      <PharmacyTabs label="Vues des ordonnances" tabs={TABS} primary={PRIMARY_TABS} active={tab} onSelect={changeTab} />
       {tab === "dashboard" ? <Metrics metrics={dataset?.metrics || {}} /> : tab === "lines" ? (
         <>{controls}<Grid>{prescriptions.flatMap((item) => item.lines.map((line) => <Card key={line.id} title={line.prescribedProductText} text={`${item.prescriptionNumber} · ${label(line.matchingStatus)} · ${label(line.dispensingStatus)}`} />))}</Grid></>
       ) : tab === "documents" ? (
@@ -343,11 +342,17 @@ function serverView(tab: Tab) {
   return "all";
 }
 function Metrics({ metrics }: { metrics: Record<string, number> }) {
-  const rows = [["Reçues aujourd'hui", metrics.receivedToday], ["Reçues ce mois", metrics.receivedMonth], ["En validation", metrics.pendingValidation], ["Validées", metrics.validated], ["Partiellement servies", metrics.partial], ["Servies", metrics.dispensed], ["Rejetées", metrics.rejected], ["Avec document joint", metrics.withDocument], ["Sans document joint", metrics.withoutDocument], ["Liées à une vente", metrics.linkedSale], ["Lignes non rapprochées", metrics.unmatchedLines], ["Lignes non servies", metrics.undispensedLines]];
-  return <Grid>{rows.map(([title, value]) => <Card key={String(title)} title={String(title)} text={String(value ?? 0)} />)}</Grid>;
+  const value = (key: string) => metrics[key] ?? 0;
+  // What asks the pharmacist to act comes first, highlighted while it is not zero.
+  const todo: Array<[string, number]> = [["En validation", value("pendingValidation")], ["Lignes non rapprochées", value("unmatchedLines")], ["Lignes non servies", value("undispensedLines")], ["Sans document joint", value("withoutDocument")]];
+  const activity: Array<[string, number]> = [["Reçues aujourd'hui", value("receivedToday")], ["Reçues ce mois", value("receivedMonth")], ["Validées", value("validated")], ["Partiellement servies", value("partial")], ["Servies", value("dispensed")], ["Rejetées", value("rejected")], ["Avec document joint", value("withDocument")], ["Liées à une vente", value("linkedSale")]];
+  return <>
+    <PharmacyMetricGroup title="À traiter">{todo.map(([title, count]) => <PharmacyMetric key={title} title={title} value={count} attention={count > 0} />)}</PharmacyMetricGroup>
+    <PharmacyMetricGroup title="Activité">{activity.map(([title, count]) => <PharmacyMetric key={title} title={title} value={count} />)}</PharmacyMetricGroup>
+  </>;
 }
 function PrescriptionCard({ item, pharmacist, linkedSale, actions }: { item: Prescription; pharmacist?: string; linkedSale?: string; actions: ActionMenuItem[] }) {
-  return <article className="dtsc-glass-list-item min-w-0 rounded-2xl p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><Badge value={item.status} /><h4 className="mt-2 truncate font-black">{item.prescriptionNumber}</h4><p className="truncate text-xs text-dtsc-muted">{item.patientName} · {item.prescriberName}</p></div><ActionMenu items={actions} /></div><p className="mt-2 text-xs text-dtsc-muted">{date(item.prescriptionDate)} · {item.lines.length} ligne(s) · {label(item.validationStatus)}</p><p className="mt-1 truncate text-xs text-dtsc-muted">{pharmacist || "Pharmacien non assigné"} · {linkedSale ? `Vente ${linkedSale}` : "Aucune vente liée"} · {item.documents.length ? "Document joint" : "Sans document"}</p></article>;
+  return <article className="dtsc-glass-list-item min-w-0 rounded-2xl p-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><PharmacyStatus status={item.status}>{label(item.status)}</PharmacyStatus><h4 className="mt-2 truncate font-black">{item.prescriptionNumber}</h4><p className="truncate text-xs text-dtsc-muted">{item.patientName} · {item.prescriberName}</p></div><ActionMenu items={actions} /></div><p className="mt-2 text-xs text-dtsc-muted">{date(item.prescriptionDate)} · {item.lines.length} ligne(s) · {label(item.validationStatus)}</p><p className="mt-1 truncate text-xs text-dtsc-muted">{pharmacist || "Pharmacien non assigné"} · {linkedSale ? `Vente ${linkedSale}` : "Aucune vente liée"} · {item.documents.length ? "Document joint" : "Sans document"}</p></article>;
 }
 function prescriptionActions(item: Prescription, detail: (item: Prescription) => void, action: (item: Prescription, actionName: string, extra?: Record<string, unknown>) => Promise<void>): ActionMenuItem[] {
   const actions: ActionMenuItem[] = [{ key: "view", label: "Voir le détail", icon: Eye, onSelect: () => detail(item) }];
@@ -381,7 +386,7 @@ function LineDetail({ item, line, products, productMap, action }: { item: Prescr
   const [substitute, setSubstitute] = useState(line.substituteProductId || "");
   const [reason, setReason] = useState("");
   const stockText = matched ? productMap.get(matched)?.name || "Produit sélectionné" : "Produit non référencé";
-  return <article className="min-w-0 rounded-2xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="font-black">{line.prescribedProductText}</p><p className="text-xs text-dtsc-muted">{line.prescribedQuantity || "Quantité non précisée"} {line.prescribedUnit || ""} · {line.posology || "Posologie non précisée"}</p><p className="text-xs text-dtsc-muted">{stockText} · {label(line.matchingStatus)} · {label(line.dispensingStatus)}</p></div><Badge value={line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus} /></div><div className="mt-3 grid min-w-0 gap-2 md:grid-cols-3"><Choice name="productId" labelText="Produit correspondant" value={matched} setValue={setMatched} options={products.map((product) => [product.id, `${product.name}${product.genericName ? ` · ${product.genericName}` : ""}`])} /><Choice name="substitutionAllowed" labelText="Produit substitut" value={substitute} setValue={setSubstitute} options={products.filter((product) => product.genericSubstitutionAllowed).map((product) => [product.id, product.name])} /><Field name="reason" labelText="Motif / commentaire"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></Field></div><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!matched} onClick={() => void action(item, "match-line", { lineId: line.id, productId: matched })}>Rapprocher le produit</Button><Button type="button" variant="outline" disabled={!substitute || !line.substitutionAllowed} onClick={() => void action(item, "substitute-line", { lineId: line.id, substituteProductId: substitute, reason })}>Appliquer la substitution</Button><Button type="button" variant="outline" onClick={() => void action(item, "mark-line-unavailable", { lineId: line.id, reason })}>Marquer indisponible</Button></div></article>;
+  return <article className="min-w-0 rounded-2xl border border-dtsc-border p-3"><div className="flex flex-wrap justify-between gap-2"><div className="min-w-0"><p className="font-black">{line.prescribedProductText}</p><p className="text-xs text-dtsc-muted">{line.prescribedQuantity || "Quantité non précisée"} {line.prescribedUnit || ""} · {line.posology || "Posologie non précisée"}</p><p className="text-xs text-dtsc-muted">{stockText} · {label(line.matchingStatus)} · {label(line.dispensingStatus)}</p></div><PharmacyStatus status={line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus}>{label(line.substitutionApplied ? "SUBSTITUTION_ACCEPTED" : line.matchingStatus)}</PharmacyStatus></div><div className="mt-3 grid min-w-0 gap-2 md:grid-cols-3"><Choice name="productId" labelText="Produit correspondant" value={matched} setValue={setMatched} options={products.map((product) => [product.id, `${product.name}${product.genericName ? ` · ${product.genericName}` : ""}`])} /><Choice name="substitutionAllowed" labelText="Produit substitut" value={substitute} setValue={setSubstitute} options={products.filter((product) => product.genericSubstitutionAllowed).map((product) => [product.id, product.name])} /><Field name="reason" labelText="Motif / commentaire"><Input value={reason} onChange={(event) => setReason(event.target.value)} /></Field></div><div className="mt-3 flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={!matched} onClick={() => void action(item, "match-line", { lineId: line.id, productId: matched })}>Rapprocher le produit</Button><Button type="button" variant="outline" disabled={!substitute || !line.substitutionAllowed} onClick={() => void action(item, "substitute-line", { lineId: line.id, substituteProductId: substitute, reason })}>Appliquer la substitution</Button><Button type="button" variant="outline" onClick={() => void action(item, "mark-line-unavailable", { lineId: line.id, reason })}>Marquer indisponible</Button></div></article>;
 }
 
 function PrescriptionForm({ open, close, form, setForm, dataset, save, saving }: { open: boolean; close: () => void; form: FormState; setForm: React.Dispatch<React.SetStateAction<FormState>>; dataset: Dataset | null; save: (event: FormEvent<HTMLFormElement>) => Promise<void>; saving: boolean }) {
@@ -405,6 +410,5 @@ function Card({ title, text }: { title: string; text: string }) { return <articl
 function Help({ text }: { text?: string }) { return text ? <span title={text} aria-label={text} className="inline-flex"><CircleHelp className="h-3.5 w-3.5" /></span> : null; }
 function Field({ name, labelText, children }: { name: string; labelText: string; children: ReactNode }) { return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{labelText}<Help text={HELP[name] || `Renseignez ${labelText.toLocaleLowerCase("fr")} pour compléter le suivi de l'ordonnance.`} /></span>{children}</label>; }
 function Choice({ name, labelText, value, setValue, options }: { name: string; labelText: string; value: string; setValue: (value: string) => void; options: string[][] }) { return <Field name={name} labelText={labelText}><select value={value} onChange={(event) => setValue(event.target.value)} className="h-11 w-full min-w-0 truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3"><option value="">Sélectionner...</option>{options.map(([optionValue, optionLabel]) => <option key={optionValue} value={optionValue}>{optionLabel}</option>)}</select></Field>; }
-function Badge({ value }: { value: string }) { return <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">{label(value)}</span>; }
 function label(value: string) { return LABELS[value] || value.replaceAll("_", " ").toLocaleLowerCase("fr"); }
 function date(value: string) { return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)); }

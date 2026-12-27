@@ -42,6 +42,7 @@
   },
   "pharmacySaleReferences": {
     "search": "Rechercher dans les références...",
+    "searchProduct": "Nom, DCI ou code-barres, puis Entrée",
     "loading": "Chargement des options...",
     "unavailable": "Référence indisponible ou inactive.",
     "error": "Recherche indisponible. Réessayez ou vérifiez la connexion.",
