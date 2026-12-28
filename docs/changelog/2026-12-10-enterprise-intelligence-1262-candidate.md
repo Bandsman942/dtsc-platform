@@ -24,3 +24,8 @@ Base main `3654d07f98cc7042a4c220df39a0d7fc2edf8fd4` (v1.81.0). Portage ciblé d
 ### 2026-12-28 — Régression historique #1246
 
 Le contrôle de lecture des créances vérifie maintenant le site explicitement sélectionné, l'appartenance à l'organisation active et le filtre de même organisation sur la facture et le checkout. Contrôle local des quatre assertions et des autres assertions directes sur `finance.ts` : réussi. CI complète et preuve PostgreSQL sur le nouveau SHA : à exécuter. Aucun changement de logique de production dans ce commit ; aucune validation E2E utilisateur.
+
+
+### 28/12/2026 — Isolation des recettes authentifiées
+
+SHA `f54cbd1ddab99afcb3c54debab5d589d645f57c1` : neuf workflows réussis sur dix. Le job 161961568012 du run 52354571595 réussit les trois scénarios #1252 (y compris nouveaux acteurs synthétiques des créances), puis échoue au premier contrôle de connexion de #1270, sans statut HTTP dans l’ancien diagnostic. Le code du test #1252 effectue sept connexions avec le même réseau de test, puis #1270 en demande deux, alors que le quota sign-in est huit par 15 min. Le compteur hérité est l’hypothèse causale vérifiable ; l’ancien log ne donne pas le code HTTP. La CI effectue désormais le même reset isolé de Redis avant #1270, avec garde CI=true et URL localhost exacte, et le test affiche le statut HTTP de l’acteur synthétique en cas de refus. Aucune modification d’authentification, quota, assertion, session, données métier ou déploiement ; nouvelle CI exacte requise.

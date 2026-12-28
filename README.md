@@ -8,7 +8,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.82.0
 
-Créances ouvertes par boutique dans la recherche privée Enterprise Intelligence : attribution par facture et checkout canoniques du même tenant, vérification site actif et droit VIEW_SALES, totaux par devise séparés, sans persistance historique pour un filtre explicite. Incrément L1/L3 uniquement ; autres lots de #1262 restent ouverts.
+Créances ouvertes par boutique dans la recherche privée Enterprise Intelligence : attribution par facture et checkout canoniques du même tenant, vérification site actif et droit VIEW_SALES, totaux par devise séparés, sans persistance historique pour un filtre explicite. Incrément L1/L3 uniquement ; autres lots de #1262 restent ouverts. Les suites de recette isolées préservent le quota de connexion réel sans partager un compteur épuisé entre Assistant et Réunions.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 

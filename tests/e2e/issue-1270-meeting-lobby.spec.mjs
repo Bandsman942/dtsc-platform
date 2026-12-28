@@ -21,7 +21,8 @@ test("ERP #1270 shared lobby and canonical meeting admission", async ({ browser 
     for (const [context,email,password,org] of [[owner,process.env.E2E_ADMIN_EMAIL,process.env.E2E_ADMIN_PASSWORD,organizationId],[outside,process.env.E2E_USER_EMAIL,process.env.E2E_USER_PASSWORD,""]]) {
       if (!email?.endsWith("@example.test")) throw Error("Synthetic account required");
       const login = await context.request.post(base + "/api/auth/sign-in", { headers, data: { email,password,organizationId:org,next:"/dashboard" } });
-      expect(login.ok()).toBeTruthy();
+      // Preserve the HTTP failure in diagnostics without printing credentials or cookies.
+      expect(login.ok(), `Synthetic meeting sign-in (${org ? "owner" : "outside"}) HTTP ${login.status()}`).toBeTruthy();
     }
     const endpoint = base + "/api/enterprise/" + organizationId + "/meetings";
     const availability = await owner.request.get(endpoint+"?conferenceAvailability=1");
