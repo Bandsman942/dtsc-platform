@@ -269,6 +269,8 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     CHART_TEMPLATE_UPGRADE_REQUIRES_CONTROLLED_MIGRATION: "Cette nouvelle version nécessite une revue avant application. Consultez l’analyse d’impact puis validez la migration.",
     ACCOUNTING_SETUP_INPUT_INVALID: "Vérifiez les informations de configuration comptable puis réessayez.",
     FINANCE_DUPLICATE: "Une donnée identique existe déjà dans cette entreprise.",
+    FINANCE_READ_NETWORK_UNAVAILABLE: "La connexion a été interrompue. Impossible de lire ces informations ; actualisez la liste.",
+    FINANCE_RESPONSE_INVALID: "La réponse du service financier est illisible. Actualisez les informations.",
     FINANCE_NETWORK_UNAVAILABLE: "La connexion a été interrompue. Votre opération n'est pas confirmée ; vérifiez son statut avant de réessayer."
   },
   en: {
@@ -460,6 +462,8 @@ export const FINANCE_ERROR_MESSAGES: Record<FinanceLocale, Record<string, string
     CHART_TEMPLATE_UPGRADE_REQUIRES_CONTROLLED_MIGRATION: "This new version requires review before it can be applied. Review the impact analysis, then approve the migration.",
     ACCOUNTING_SETUP_INPUT_INVALID: "Review the accounting setup information and try again.",
     FINANCE_DUPLICATE: "An identical record already exists in this company.",
+    FINANCE_READ_NETWORK_UNAVAILABLE: "The connection was interrupted. The information could not be read; refresh the list.",
+    FINANCE_RESPONSE_INVALID: "The finance service response could not be read. Refresh the information.",
     FINANCE_NETWORK_UNAVAILABLE: "The connection was interrupted. Your action was not confirmed; check its status before retrying."
   }
 };

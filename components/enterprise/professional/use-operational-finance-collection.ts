@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { financeClientLocale, safeFinanceError } from "@/components/enterprise/professional/finance-professional-ui";
+import { financeClientLocale, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
 import { FinanceApiError, type FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 import type { MonetaryScopes } from "@/lib/enterprise/common/analytics";
@@ -14,9 +14,37 @@ const NO_TOTALS: Record<string, number> = {};
 /** A name is typed in one go: the server is asked once, not at each letter. */
 const SEARCH_DELAY_MS = 300;
 
-/** The code and the status of the answer stay with the error, so that the person reads what really happened. */
-function readFailure(body: { error?: string; message?: string; details?: unknown }, status: number, fallbackCode: string) {
-  return new FinanceApiError({ code: body.error || fallbackCode, message: body.message, details: body.details, status });
+type FinanceReadPayload = {
+  error?: string;
+  items?: unknown;
+  pagination?: Pagination;
+  metrics?: Record<string, unknown>;
+  statusTotals?: Record<string, number>;
+  filteredTotals?: MonetaryScopes["filteredTotals"];
+  generalTotals?: MonetaryScopes["generalTotals"];
+  pageTotals?: MonetaryScopes["pageTotals"];
+  [key: string]: unknown;
+};
+
+/** Reads retain the authoritative status and code, never arbitrary backend text. */
+export async function fetchOperationalFinanceJson(endpoint: string, options: { signal?: AbortSignal; fallbackCode?: string } = {}): Promise<FinanceReadPayload> {
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { cache: "no-store", signal: options.signal });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw new FinanceApiError({ code: "FINANCE_READ_NETWORK_UNAVAILABLE", status: 0 });
+  }
+  const value: unknown = await response.json().catch(() => null);
+  const body = value && typeof value === "object" && !Array.isArray(value) ? value as FinanceReadPayload : null;
+  if (!response.ok) {
+    throw new FinanceApiError({
+      code: typeof body?.error === "string" ? body.error : options.fallbackCode || "FINANCE_COLLECTION_READ_FAILED",
+      status: response.status,
+    });
+  }
+  if (!body) throw new FinanceApiError({ code: "FINANCE_RESPONSE_INVALID", status: response.status });
+  return body;
 }
 
 export function useOperationalFinanceCollection<T extends FinanceRecord>({
@@ -26,6 +54,7 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
   status,
   filters,
   refreshKey,
+  locale: preferredLocale,
 }: {
   endpoint: string;
   page: number;
@@ -33,7 +62,9 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
   status?: string;
   filters?: Record<string, string | boolean | undefined>;
   refreshKey: number;
+  locale?: FinanceLocale;
 }) {
+  const locale = financeClientLocale(preferredLocale);
   const [items, setItems] = useState<T[]>([]);
   const [pagination, setPagination] = useState<Pagination>(EMPTY_PAGINATION);
   const [metrics, setMetrics] = useState<Record<string, unknown>>({});
@@ -76,10 +107,8 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
     if (status) params.set("status", status);
     setLoading(true);
     setError("");
-    fetch(`${endpoint}?${params.toString()}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw readFailure(body, response.status, "FINANCE_COLLECTION_READ_FAILED");
+    fetchOperationalFinanceJson(`${endpoint}?${params.toString()}`, { signal: controller.signal })
+      .then((body) => {
         if (controller.signal.aborted) return;
         setAmountTotals({
           filteredTotals: Array.isArray(body.filteredTotals) ? body.filteredTotals : [],
@@ -100,11 +129,11 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
         setPagination(EMPTY_PAGINATION);
         setMetrics({});
         setStatusTotals({});
-        setError(safeFinanceError(requestError, financeClientLocale() === "en" ? "This Finance view could not be loaded." : "Impossible de charger cette vue Finance."));
+        setError(safeFinanceError(requestError, locale === "en" ? "This Finance view could not be loaded." : "Impossible de charger cette vue Finance.", locale));
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [endpoint, page, refreshKey, refreshed, term, status, filterQuery]);
+  }, [endpoint, page, refreshKey, refreshed, term, status, filterQuery, locale]);
 
   if (source !== endpoint) return { items: NO_ITEMS as T[], pagination: EMPTY_PAGINATION, metrics: NO_TOTALS as Record<string, unknown>, statusTotals: NO_TOTALS, ...EMPTY_TOTALS, loading: true, error: "" };
   return { items, pagination, metrics, statusTotals, ...amountTotals, loading, error };
@@ -112,8 +141,6 @@ export function useOperationalFinanceCollection<T extends FinanceRecord>({
 
 export async function fetchOperationalFinanceRecord<T extends FinanceRecord>(endpoint: string, recordId: string): Promise<T | null> {
   const params = new URLSearchParams({ page: "1", pageSize: "5", recordId });
-  const response = await fetch(`${endpoint}?${params.toString()}`, { cache: "no-store" });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw readFailure(body, response.status, "FINANCE_RECORD_READ_FAILED");
+  const body = await fetchOperationalFinanceJson(`${endpoint}?${params.toString()}`, { fallbackCode: "FINANCE_RECORD_READ_FAILED" });
   return Array.isArray(body.items) ? (body.items[0] as T | undefined) || null : null;
 }

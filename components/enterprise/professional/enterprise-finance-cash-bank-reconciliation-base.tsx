@@ -8,13 +8,13 @@ import { FinanceReferenceSelect, type FinanceReferenceOption } from "@/component
 import { performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
 import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
 import { financeDate, financeMoney, financeStatusLabel, financeStatusTone, safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
-import { financeMutation, type FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
+import { FinanceApiError, financeMutation, type FinanceRecord } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { FinanceDecisionDialog, FinanceFormDialog, FinanceRecordDialog, FinanceRefusalNote, FinanceRegister, useFinanceLink, useFinanceRegister, type FinanceDecision } from "@/components/enterprise/professional/finance-register";
 import { professionalErpT } from "@/components/enterprise/professional/professional-erp-i18n";
 import { ProfessionalError, ProfessionalFormSection, ProfessionalHelp, ProfessionalLoading } from "@/components/enterprise/professional/professional-erp-ui";
 import { ReconciliationPhysicalCount } from "@/components/enterprise/professional/reconciliation-physical-count";
 import { RecordFacts, RegisterPager, RegisterStanding, replaceAddress } from "@/components/enterprise/professional/register-parts";
-import { useOperationalFinanceCollection } from "@/components/enterprise/professional/use-operational-finance-collection";
+import { fetchOperationalFinanceJson, useOperationalFinanceCollection } from "@/components/enterprise/professional/use-operational-finance-collection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToastMessage } from "@/components/ui/use-toast-message";
@@ -22,6 +22,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import type { BusinessContextAction } from "@/components/workspace/context-actions";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { confirmedFinanceWrite } from "@/lib/enterprise/accounting/confirmed-finance-write";
 import { parseBankCsv, type ParsedBankLine } from "@/lib/enterprise/accounting/bank-statement-csv";
 import { physicalCountTotal } from "@/lib/enterprise/accounting/physical-count";
 import type { EnterpriseModuleDefinition } from "@/lib/enterprise/module-registry";
@@ -130,25 +131,36 @@ function useFinanceScreen(rawLocale?: string | null) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [refreshWarning, setRefreshWarning] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const errorNotice = useMemo(() => errorMessage ? { description: errorMessage, tone: "error" as const, id: String(attempt) } : "", [attempt, errorMessage]);
   useToastMessage(message, "success");
-  useToastMessage(errorMessage, "error");
+  useToastMessage(errorNotice, "error");
+  useToastMessage(refreshWarning, "warning");
   /** Every write ends the same way: what was done, or why it could not be. */
-  async function save(write: () => Promise<unknown>, success: string, failure: EnterpriseFinanceKey) {
+  async function save(write: () => Promise<unknown>, success: string, failure: EnterpriseFinanceKey, refresh?: () => Promise<unknown>) {
     if (busy) return false;
-    setBusy(true); setMessage(""); setErrorMessage("");
-    try { await write(); setMessage(success); return true; }
+    setBusy(true); setMessage(""); setErrorMessage(""); setRefreshWarning(""); setAttempt((value) => value + 1);
+    try {
+      const { refreshFailed } = await confirmedFinanceWrite(write, refresh);
+      setMessage(success);
+      if (refreshFailed) setRefreshWarning(tFinance(locale, "confirmedWriteRefreshFailed"));
+      return true;
+    }
     catch (error) { setErrorMessage(safeFinanceError(error, tFinance(locale, failure), locale)); return false; }
     finally { setBusy(false); }
   }
-  return { locale, busy, setBusy, setMessage, errorMessage, setErrorMessage, save };
+  return { locale, busy, setBusy, setMessage, errorMessage, setErrorMessage, refreshWarning, save };
 }
 
 async function readRecord<T>(url: string, key: "statement" | "reconciliation"): Promise<T | null> {
-  const response = await fetch(url, { cache: "no-store" });
-  const body = await response.json().catch(() => null) as ({ message?: string; error?: string } & Record<string, unknown>) | null;
-  if (response.status === 404) return null;
-  if (!response.ok || !body) throw new Error(body?.message || body?.error || "FINANCE_RECORD_READ_FAILED");
-  return (body[key] as T | undefined) || null;
+  try {
+    const body = await fetchOperationalFinanceJson(url, { fallbackCode: "FINANCE_RECORD_READ_FAILED" });
+    return (body[key] as T | undefined) || null;
+  } catch (error) {
+    if (error instanceof FinanceApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 const PERIOD_COLUMNS: FinanceExportColumn[] = [
@@ -171,7 +183,7 @@ function BankStatements({ organizationId, organizationName, definition, locale: 
 
   const endpoint = `/api/enterprise/${organizationId}/bank-statements`;
   const filters = useMemo(() => ({ dateFrom: register.from, dateTo: register.to }), [register.from, register.to]);
-  const collection = useOperationalFinanceCollection<BankStatement>({ endpoint, page: register.page, search: register.search, status: view, filters, refreshKey: register.refreshKey });
+  const collection = useOperationalFinanceCollection<BankStatement>({ endpoint, page: register.page, search: register.search, status: view, filters, refreshKey: register.refreshKey, locale });
   const columns: FinanceExportColumn[] = [
     { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
     { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => viewName(String(row.status || "")) },
@@ -330,7 +342,7 @@ function BankStatements({ organizationId, organizationName, definition, locale: 
 const VIEW_OF_TAB: Record<string, string> = { open: "OPEN", pending: "PENDING_VALIDATION", closed: "COMPLETED" };
 
 function Reconciliations({ organizationId, organizationName, definition, locale: rawLocale, canCreate, canApprove }: Props) {
-  const { locale, busy, errorMessage, setErrorMessage, setMessage, save } = useFinanceScreen(rawLocale);
+  const { locale, busy, errorMessage, setErrorMessage, setMessage, refreshWarning, save } = useFinanceScreen(rawLocale);
   const t = useCallback((key: EnterpriseFinanceKey) => tFinance(locale, key), [locale]);
   const searchParams = useSearchParams();
   const asked = { statementId: searchParams.get("statementId") || "", accountId: searchParams.get("accountId") || "" };
@@ -350,7 +362,7 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
   const scope = ["TO_DECIDE", "OPEN"].includes(view) ? view : "";
   const status = scope ? "" : view;
   const filters = useMemo(() => ({ scope, dateFrom: register.from, dateTo: register.to }), [register.from, register.to, scope]);
-  const collection = useOperationalFinanceCollection<Reconciliation>({ endpoint, page: register.page, search: register.search, status, filters, refreshKey: register.refreshKey });
+  const collection = useOperationalFinanceCollection<Reconciliation>({ endpoint, page: register.page, search: register.search, status, filters, refreshKey: register.refreshKey, locale });
   const currencyOf = (record: Reconciliation) => record.financialAccount?.currencyCode || "";
   const money = (value: unknown, record: Reconciliation) => value == null ? "—" : financeMoney(value as string | number, currencyOf(record), locale);
   const columns: FinanceExportColumn[] = [
@@ -387,6 +399,7 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
   async function createReconciliation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    let createdId: string | undefined;
     const saved = await save(async () => {
       const physicalCounts = physicalMode ? JSON.parse(String(form.get("physicalCounts") || "null")) : undefined;
       if (physicalMode && (!physicalCounts || physicalCountTotal(physicalCounts) !== String(form.get("physicalCount") || ""))) throw new Error("RECONCILIATION_COUNT_ROWS_INVALID");
@@ -399,10 +412,11 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
         periodEnd: physicalMode ? now : statement?.periodEnd || "",
         ...(physicalMode ? { physicalCounts, physicalCount: String(form.get("physicalCount") || ""), evidenceReference: String(form.get("evidenceReference") || ""), attest: form.get("attest") === "on" } : {}),
       }) as { session?: { id?: string } } | null;
-      const exact = created?.session?.id ? await load(created.session.id).catch(() => null) : null;
-      if (exact) setDetail(exact);
-    }, t("reconciliationPrepared"), "creationFailed");
-    if (saved) { closeCreate(); register.refresh(); }
+      createdId = created?.session?.id;
+    }, t("reconciliationPrepared"), "creationFailed", async () => {
+      if (createdId) await refreshWrittenRecord(createdId);
+    });
+    if (saved) { closeCreate(); if (!createdId) register.refresh(); }
   }
 
   /** The amount is proposed: what is left on the line of the bank, up to the amount of the operation. */
@@ -417,11 +431,22 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
     setErrorMessage(""); setMatchTarget(record); setMatchLine(lineId); setMatchTransaction(null);
     const left = leftOn(record, lineId); setMatchAmount(left ? String(Number(left)) : "");
   }
+  /** Never leave actionable stale details after a confirmed write. */
+  async function refreshWrittenRecord(recordId: string) {
+    try {
+      const exact = await load(recordId);
+      if (!exact) throw new Error("FINANCE_RECORD_READ_FAILED");
+      setDetail(exact);
+    } catch (error) {
+      closeDetail();
+      throw error;
+    } finally { register.refresh(); }
+  }
   async function writeMatch(record: Reconciliation, payload: Record<string, unknown>) {
-    return save(async () => {
-      await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}/matches`, payload);
-      setDetail(await load(record.id)); register.refresh();
-    }, t("matchRecorded"), "matchingFailed");
+    return save(
+      () => financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}/matches`, payload),
+      t("matchRecorded"), "matchingFailed", () => refreshWrittenRecord(record.id),
+    );
   }
   async function matchReconciliation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -464,10 +489,11 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
       title: matchId ? t("releaseMatch") : `${t("cancelReconciliation")} · ${record.number}`, description: accountName(record.financialAccount), consequence: t(matchId ? "releaseMatchHelp" : "cancelReconciliationHelp"),
       confirmLabel: t(matchId ? "releaseMatch" : "cancelReconciliation"), destructive: true, reason: "required", reasonMax: 500,
       submit: async (form) => {
-        if (await save(async () => {
-          await financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}`, { revision: record.revision, reason: String(form.get("reason") || ""), matchId }, "PATCH");
-          if (matchId) setDetail(await load(record.id));
-        }, t(matchId ? "matchReleased" : "reconciliationCancelled"), "cancellationFailed")) { setDecision(null); register.refresh(); }
+        if (await save(
+          () => financeMutation(`/api/enterprise/${organizationId}/reconciliations/${record.id}`, { revision: record.revision, reason: String(form.get("reason") || ""), matchId }, "PATCH"),
+          t(matchId ? "matchReleased" : "reconciliationCancelled"), "cancellationFailed",
+          matchId ? () => refreshWrittenRecord(record.id) : undefined,
+        )) { setDecision(null); if (!matchId) { closeDetail(); register.refresh(); } }
       },
     });
   }
@@ -502,6 +528,7 @@ function Reconciliations({ organizationId, organizationName, definition, locale:
   return <ModuleWorkspace density="compact">
     <ModuleHeader compact title={t("reconciliationsTitle")}
       primaryAction={canCreate ? <Button className="min-w-11" aria-label={t("newReconciliation")} onClick={() => { setErrorMessage(""); setMessage(""); setCreateOpen(true); }}><Plus aria-hidden="true" /><span className="max-[374px]:sr-only">{t("newShort")}</span></Button> : undefined} />
+    {refreshWarning ? <p role="status" className="rounded-lg bg-dtsc-warning-soft p-3 text-meta text-dtsc-warning">{refreshWarning}</p> : null}
     {errorMessage && !(detail || createOpen || matchTarget || decision) ? <ProfessionalError message={errorMessage} notify={false} /> : null}
 
     <FinanceRegister<Reconciliation> id="finance-reconciliation-register" locale={locale} organizationName={organizationName} title={t("reconciliationsTitle")} searchLabel={t("reconciliationSearchPlaceholder")}

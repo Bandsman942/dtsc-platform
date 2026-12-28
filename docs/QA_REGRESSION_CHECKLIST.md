@@ -1193,3 +1193,8 @@ Documenter dans le ticket ou la PR:
 - [ ] Une ancienne notification de paie ou de blocage ouvre la bonne rubrique.
 - [ ] À traiter : une file à zéro ne prend pas de ligne.
 - [ ] 320, 390, 1024 et 1440 px, français et anglais, clair et sombre.
+
+
+## Banque / Rapprochements #989 (Design 3.0)
+
+- [ ] [Recette propriétaire](UX_FINANCE_BANK_FEEDBACK_989.md) : refus HTTP, lecture réseau hors service, écriture confirmée puis GET échoué, maintien de la saisie, FR/EN, clair/sombre, deux organisations et droits différents. Aucun POST répété.
