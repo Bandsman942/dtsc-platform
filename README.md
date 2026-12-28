@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.79.0
+## Version du dépôt · v1.80.0
 
-Un indépendant peut personnaliser une discussion ou l’Agent avec son profil de compte, sa fiche professionnelle et ses activités. Dans l’espace personnel, ouvrir **IA générale → Sources** et choisir les informations à utiliser. Ces trois choix sont désactivés par défaut et restent propres à la conversation.
+Dans l’IA générale du compte personnel, **Mon travail** permet de préparer des documents, de transformer les priorités en créneaux et d’exporter les rendez-vous confirmés au format iCalendar. Dans **Sources**, vous pouvez limiter la recherche à un document et autoriser séparément la mémoire professionnelle ou l’agenda. Ces deux lectures sont désactivées par défaut.
 
 ### Vérifier la version en service
 
@@ -105,7 +105,9 @@ Voir [TOTP](docs/AUTH_TOTP_SECURITY_RUNBOOK.md), [parcours MFA](docs/AUTH_MFA_LO
 
 ## IA et connaissance
 
-Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil ou les activités sont activés.
+Dans **Mon travail → Rédiger**, choisissez un rapport, un devis, un courrier ou un plan d’action et complétez le brouillon avant envoi. L’agenda personnel tient compte de son propre planning. Il ne synchronise ni le calendrier d’une organisation ni les copies exportées. Chaque ajout ou retrait demande une confirmation dans l’interface.
+
+Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil, les activités, la mémoire, l’agenda ou une pièce ciblée sont activés.
 
 Le chatbot général et l’assistant d’entreprise conservent des conversations dans leur contexte. L’entreprise peut fixer une durée de conservation pour son assistant. Le serveur sélectionne les modèles autorisés, applique les limites du plan et suit les coûts. Les intégrations OpenAI, OpenRouter et les outils MCP nécessitent une configuration explicite.
 

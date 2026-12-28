@@ -18,6 +18,9 @@ export type AssistantPreferenceState = {
   useAccountProfile?: boolean;
   useProfessionalProfile?: boolean;
   usePersonalActivities?: boolean;
+  usePersonalMemory?: boolean;
+  usePersonalAgenda?: boolean;
+  focusDocumentId?: string | null;
   useHistory?: boolean;
   useConnectedApps?: boolean;
   useCompanyContext?: boolean;
@@ -230,7 +233,7 @@ export function AssistantConversationSettingsDialog({
   models: Array<{ id: string; label: string; reasoning?: boolean }>;
   sourceHelp?: ReactNode;
   saving?: boolean;
-  sourceOptions: Array<{ key: "useAccountProfile" | "useProfessionalProfile" | "usePersonalActivities" | "useHistory" | "useConnectedApps" | "useCompanyContext" | "useKnowledge" | "useTools"; label: string; description: string; disabled?: boolean }>;
+  sourceOptions: Array<{ key: "useAccountProfile" | "useProfessionalProfile" | "usePersonalActivities" | "usePersonalMemory" | "usePersonalAgenda" | "useHistory" | "useConnectedApps" | "useCompanyContext" | "useKnowledge" | "useTools"; label: string; description: string; disabled?: boolean }>;
   locale?: string | null;
 }) {
   const en = locale === "en";

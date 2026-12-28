@@ -16,9 +16,10 @@ const fr: Record<Iteration05GuideCode, ContextualUserGuide> = {
     title: "Guide du Chatbot global DTSC",
     summary: "Créer, organiser, interrompre, régénérer, exporter et supprimer des conversations IA dans le contexte autorisé de votre compte.",
     audience: "Utilisateurs authentifiés de DTSC Platform",
-    updatedAt: "2026-12-27",
+    updatedAt: "2026-12-28",
     capabilities: ["Conversations et projets", "Streaming avec arrêt", "Fiche personnelle, activités et documents choisis", "Choix de modèle autorisé", "Feedback et export Markdown", "Quotas quotidiens et historique"],
     steps: [
+      { title: "Mon travail", description: "Dans le compte personnel, préparez un rapport, un devis, un courrier ou un plan. Enregistrez votre note, consultez les priorités et confirmez chaque créneau avant export iCalendar. Dans Sources, autorisez la mémoire et l’agenda séparément ou ciblez un document." },
       { title: "Choisir mes sources", description: "Depuis votre compte personnel, complétez Entreprise → Profil. Dans la conversation, ouvrez Sources et enregistrez vos choix.", actions: ["Sélectionner le profil du compte, la fiche professionnelle ou les activités", "Demander un plan adapté à ses objectifs"], cautions: ["Ces choix suspendent les outils de l’Agent. Les désactiver ne supprime pas les anciennes réponses."] },
       { title: "Contrôler la génération", description: "Le contenu arrive progressivement. Utilisez l’arrêt lorsqu’il est disponible et relancez uniquement si nécessaire.", cautions: ["Une réponse IA peut contenir une erreur : vérifiez toute information importante."] },
       { title: "Organiser et exporter", description: "Renommez, épinglez, archivez, restaurez, partagez de manière contrôlée ou exportez la conversation." },
@@ -131,9 +132,10 @@ const en: Record<Iteration05GuideCode, ContextualUserGuide> = {
     title: "Global DTSC Chatbot guide",
     summary: "Create, organize, stop, regenerate, export and delete AI conversations in the authorized context of your account.",
     audience: "Authenticated DTSC Platform users",
-    updatedAt: "2026-12-27",
+    updatedAt: "2026-12-28",
     capabilities: ["Conversations and projects", "Streaming with stop", "Selected personal profile, activities and documents", "Authorized model selection", "Feedback and Markdown export", "Daily quotas and history"],
     steps: [
+      { title: "My work", description: "In your personal account, draft a report, quote, letter or plan. Save your note, review priorities and confirm each appointment before iCalendar export. In Sources, allow memory and agenda individually or select one document." },
       { title: "Choose my sources", description: "In your personal account, complete Company → Profile. Open Sources in a conversation and save your choices.", actions: ["Select your account profile, professional profile or activities", "Ask for a plan based on your goals"], cautions: ["These choices pause Agent tools. Turning them off does not delete earlier replies."] },
       { title: "Control generation", description: "Content arrives progressively. Stop generation when needed and retry only when useful.", cautions: ["AI output can be wrong; verify important information."] },
       { title: "Organize and export", description: "Rename, pin, archive, restore, share in a controlled way or export the conversation." },

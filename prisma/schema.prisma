@@ -278,6 +278,7 @@ model User {
   updatedPharmacyStockLocations         PharmacyStockLocation[]           @relation("PharmacyStockLocationUpdatedBy")
   pharmacyStockLocationResponsibilities PharmacyStockLocation[]           @relation("PharmacyStockLocationResponsible")
 
+  personalAgendaEntries PersonalAgendaEntry[]
   assistantMemoryNotes AssistantMemoryNote[]
 
   @@index([role])
