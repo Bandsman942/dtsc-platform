@@ -305,10 +305,23 @@ function clientInvoiceWhere(target: PaymentTarget): Prisma.InvoiceWhereInput {
     : { category: "PERSONAL_SUBSCRIPTION", userId: target.userId, organizationId: null, organizationSubscriptionId: null, subscription: { is: { userId: target.userId } } };
 }
 
+/** Read client access and protected records in the same PostgreSQL snapshot.
+ * READ COMMITTED would permit a membership change between separate statements.
+ * Internal capability resolution remains a separate Console authorization gate. */
+async function withPaymentReadAccess<T>(
+  session: PaymentContext["session"],
+  target: PaymentTarget | { scope: "DTSC_INTERNAL" },
+  read: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  if (target.scope === "DTSC_INTERNAL") await assertInternalPaymentAccess(session, "READ");
+  return prisma.$transaction(async (tx) => {
+    if (target.scope !== "DTSC_INTERNAL") await assertPaymentTargetAccess(session, target, "READ", tx);
+    return read(tx);
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+}
+
 /** Private, paginated tenant read; no global-admin bypass of another tenant. */
 export async function getTenantPayments(session: PaymentContext["session"], target: PaymentTarget | { scope: "DTSC_INTERNAL" }, options: PaymentPageInput = {}) {
-  if (target.scope === "DTSC_INTERNAL") await assertInternalPaymentAccess(session, "READ");
-  else await assertPaymentTargetAccess(session, target, "READ");
   const page = Math.min(Math.max(Number.isInteger(options.page) ? options.page! : 1, 1), 10_000);
   const pageSize = Math.min(Math.max(Number.isInteger(options.pageSize) ? options.pageSize! : 25, 1), 100);
   const where: Prisma.PaymentWhereInput = {
@@ -316,48 +329,49 @@ export async function getTenantPayments(session: PaymentContext["session"], targ
     ...(options.status ? { status: options.status } : {}),
     ...(options.from || options.to ? { createdAt: { ...(options.from ? { gte: options.from } : {}), ...(options.to ? { lte: options.to } : {}) } } : {}),
   };
-  const [items, total] = await prisma.$transaction([
-    prisma.payment.findMany({ where, select: {
-      id: true, reference: true, status: true, provider: true, amount: true, currency: true,
-      paidAt: true, createdAt: true, organizationId: true, subscriptionId: true, organizationSubscriptionId: true,
-    }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
-    prisma.payment.count({ where }),
-  ]);
-  return { items, total, page, pageSize, pages: Math.ceil(total / pageSize) };
+  return withPaymentReadAccess(session, target, async (tx) => {
+    const [items, total] = await Promise.all([
+      tx.payment.findMany({ where, select: {
+        id: true, reference: true, status: true, provider: true, amount: true, currency: true,
+        paidAt: true, createdAt: true, organizationId: true, subscriptionId: true, organizationSubscriptionId: true,
+      }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+      tx.payment.count({ where }),
+    ]);
+    return { items, total, page, pageSize, pages: Math.ceil(total / pageSize) };
+  });
 }
 
 export async function getInvoicePaymentState(session: PaymentContext["session"], rawInvoiceId: unknown) {
   const invoiceId = parseInput(paymentIdSchema, rawInvoiceId);
   const target = clientPaymentTarget(session);
   if (!target) paymentError("PAYMENT_ACCESS_DENIED");
-  await assertPaymentTargetAccess(session, target, "READ");
-  const invoice = await prisma.invoice.findFirst({
-    where: { id: invoiceId, ...clientInvoiceWhere(target) },
-    include: { payment: { select: { id: true, userId: true, organizationId: true, subscriptionId: true, organizationSubscriptionId: true, reference: true, status: true, paidAt: true, amount: true, currency: true } } },
+  return withPaymentReadAccess(session, target, async (tx) => {
+    const invoice = await tx.invoice.findFirst({
+      where: { id: invoiceId, ...clientInvoiceWhere(target) },
+      select: { id: true, number: true, userId: true, organizationId: true, subscriptionId: true, organizationSubscriptionId: true, amount: true, currency: true, status: true, paidAt: true, payment: { select: { id: true, userId: true, organizationId: true, subscriptionId: true, organizationSubscriptionId: true, reference: true, status: true, paidAt: true, amount: true, currency: true } } },
+    });
+    if (!invoice) paymentError("PAYMENT_NOT_FOUND");
+    if (invoice.payment) {
+      // Never leak a corrupt cross-tenant payment relation, even when the invoice itself is visible.
+      if (invoice.payment.organizationId !== invoice.organizationId ||
+        (!invoice.organizationId && invoice.payment.userId !== invoice.userId) ||
+        invoice.payment.subscriptionId !== invoice.subscriptionId ||
+        invoice.payment.organizationSubscriptionId !== invoice.organizationSubscriptionId) paymentError("PAYMENT_INVOICE_CONFLICT");
+      assertExactPaymentAmount(invoice, invoice.payment);
+    }
+    const payment = invoice.payment ? {
+      id: invoice.payment.id, reference: invoice.payment.reference, status: invoice.payment.status,
+      paidAt: invoice.payment.paidAt, amount: invoice.payment.amount, currency: invoice.payment.currency,
+    } : null;
+    return { invoice: { id: invoice.id, number: invoice.number, amount: invoice.amount, currency: invoice.currency, status: invoice.status, paidAt: invoice.paidAt }, payment };
   });
-  if (!invoice) paymentError("PAYMENT_NOT_FOUND");
-  if (invoice.payment) {
-    // Never leak a corrupt cross-tenant payment relation, even when the invoice itself is visible.
-    if (invoice.payment.organizationId !== invoice.organizationId ||
-      (!invoice.organizationId && invoice.payment.userId !== invoice.userId) ||
-      invoice.payment.subscriptionId !== invoice.subscriptionId ||
-      invoice.payment.organizationSubscriptionId !== invoice.organizationSubscriptionId) paymentError("PAYMENT_INVOICE_CONFLICT");
-    assertExactPaymentAmount(invoice, invoice.payment);
-  }
-  const payment = invoice.payment ? {
-    id: invoice.payment.id, reference: invoice.payment.reference, status: invoice.payment.status,
-    paidAt: invoice.payment.paidAt, amount: invoice.payment.amount, currency: invoice.payment.currency,
-  } : null;
-  return { invoice: { id: invoice.id, number: invoice.number, amount: invoice.amount, currency: invoice.currency, status: invoice.status, paidAt: invoice.paidAt }, payment };
 }
 
 /** Report money by currency and state, never aggregate across monetary units. */
 export async function getPaymentFinanceSummary(session: PaymentContext["session"], target: PaymentTarget | { scope: "DTSC_INTERNAL" }, options: Pick<PaymentPageInput, "from" | "to"> = {}) {
-  if (target.scope === "DTSC_INTERNAL") await assertInternalPaymentAccess(session, "READ");
-  else await assertPaymentTargetAccess(session, target, "READ");
   const where: Prisma.PaymentWhereInput = {
     ...(target.scope === "DTSC_INTERNAL" ? {} : clientPaymentWhere(target)),
     ...(options.from || options.to ? { createdAt: { ...(options.from ? { gte: options.from } : {}), ...(options.to ? { lte: options.to } : {}) } } : {}),
   };
-  return prisma.payment.groupBy({ by: ["currency", "status"], where, _count: { _all: true }, _sum: { amount: true } });
+  return withPaymentReadAccess(session, target, (tx) => tx.payment.groupBy({ by: ["currency", "status"], where, _count: { _all: true }, _sum: { amount: true } }));
 }

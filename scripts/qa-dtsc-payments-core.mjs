@@ -133,6 +133,120 @@ await assert.rejects(() => assertInternalPaymentAccess(internalSession, "READ"),
 memberEnabled = true;
 await assert.rejects(() => assertInternalPaymentAccess({ ...internalSession, activeContext: "GLOBAL_CLIENT" }, "MANAGE"), conflict("PAYMENT_ACCESS_DENIED"));
 
+// Exercise the real read service, not the route service stand-ins. The transaction
+// fixture fails if a client access check or protected query escapes its snapshot.
+const readTrace = [];
+let snapshotMembership = "OWNER";
+let invoiceRecord = null;
+let expectedScope = "ORGANIZATION";
+let transactionCount = 0;
+const normalized = (value) => JSON.parse(JSON.stringify(value));
+function assertScope(where) {
+  if (expectedScope === "ORGANIZATION") {
+    assert.equal(where.organizationId, "org-1");
+    assert.equal(where.subscriptionId, null);
+    assert.equal(where.organizationSubscription.is.organizationId, "org-1");
+  } else {
+    assert.equal(where.organizationId, null);
+    assert.equal(where.userId, "u1");
+    assert.equal(where.organizationSubscriptionId, null);
+    assert.equal(where.subscription.is.userId, "u1");
+  }
+}
+mockPrisma.$transaction = async (callback, options) => {
+  assert.equal(options.isolationLevel, Prisma.TransactionIsolationLevel.RepeatableRead);
+  assert.equal(typeof callback, "function");
+  transactionCount++;
+  const membershipAtSnapshot = snapshotMembership;
+  const tx = {
+    user: { findFirst: async ({ where }) => {
+      readTrace.push("actor"); assert.equal(where.id, "u1"); assert.equal(where.status, "ACTIVE"); return { id: "u1" };
+    } },
+    organizationMember: { findFirst: async ({ where }) => {
+      readTrace.push("membership");
+      assert.equal(where.organizationId, "org-1");
+      assert.equal(where.status, "ACTIVE"); assert.equal(where.removedAt, null);
+      return membershipAtSnapshot ? { role: membershipAtSnapshot } : null;
+    } },
+    payment: {
+      findMany: async ({ where, select }) => {
+        readTrace.push("history"); assertScope(where);
+        assert.equal(select.callbackPayload, undefined);
+        assert.equal(select.checkoutPayload, undefined);
+        return [{ id: "p1" }];
+      },
+      count: async ({ where }) => { readTrace.push("count"); assertScope(where); return 1; },
+      groupBy: async ({ where, by }) => {
+        readTrace.push("summary"); assertScope(where); assert.deepEqual(normalized(by), ["currency", "status"]); return [];
+      },
+    },
+    invoice: { findFirst: async ({ where, select }) => {
+      readTrace.push("invoice"); assertScope(where);
+      assert.equal(where.category, expectedScope === "ORGANIZATION" ? "ORGANIZATION_SUBSCRIPTION" : "PERSONAL_SUBSCRIPTION");
+      assert.equal(select.payment.select.callbackPayload, undefined);
+      return invoiceRecord;
+    } },
+  };
+  return callback(tx);
+};
+const serviceJs = ts.transpileModule(readFileSync(resolve(root, "payment-service.ts"), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const serviceModule = { exports: {} };
+runInNewContext(`(function(exports, require, module) { ${serviceJs}\n})`, { Buffer, URL })(
+  serviceModule.exports, (specifier) => specifier === "./payment-access" ? accessModule.exports
+    : specifier === "@/lib/subscription-payments" ? { finalizeManualSubscriptionPayment: () => { throw Error("read must not mutate"); } }
+    : aliases[specifier] || (specifier.startsWith("./") ? loadTs(resolve(root, `${specifier.slice(2)}.ts`)) : require(specifier)),
+  serviceModule,
+);
+const { getTenantPayments: readPayments, getInvoicePaymentState: readInvoice, getPaymentFinanceSummary: readSummary } = serviceModule.exports;
+const orgTarget = { scope: "ORGANIZATION", organizationId: "org-1" };
+const testInvoiceId = "caaaaaaaaaaaaaaaaaaaaaaaa";
+const baseInvoice = {
+  id: testInvoiceId, number: "INV-TEST", userId: "u1", organizationId: "org-1", subscriptionId: null,
+  organizationSubscriptionId: "sub-1", amount: new Prisma.Decimal("30.00"), currency: "USD", status: "ISSUED", paidAt: null,
+  payment: null,
+};
+activeSession = organizationSession;
+const list = await readPayments(organizationSession, orgTarget);
+assert.equal(list.total, 1);
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "history", "count"]);
+invoiceRecord = baseInvoice;
+assert.equal((await readInvoice(organizationSession, testInvoiceId)).invoice.id, testInvoiceId);
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "invoice"]);
+await readSummary(organizationSession, orgTarget);
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "summary"]);
+invoiceRecord = { ...baseInvoice, payment: { ...baseInvoice, organizationId: "org-2" } };
+await assert.rejects(() => readInvoice(organizationSession, testInvoiceId), conflict("PAYMENT_INVOICE_CONFLICT"));
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "invoice"]);
+const matchingPayment = { ...baseInvoice, id: "p1", reference: "FAKE-PAYMENT", amount: new Prisma.Decimal("30"), status: "PENDING" };
+invoiceRecord = { ...baseInvoice, payment: matchingPayment };
+assert.equal((await readInvoice(organizationSession, testInvoiceId)).payment.id, "p1");
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "invoice"]);
+invoiceRecord = { ...baseInvoice, payment: { ...matchingPayment, currency: "CDF" } };
+await assert.rejects(() => readInvoice(organizationSession, testInvoiceId), conflict("PAYMENT_AMOUNT_MISMATCH"));
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "invoice"]);
+invoiceRecord = null;
+await assert.rejects(() => readInvoice(organizationSession, testInvoiceId), conflict("PAYMENT_NOT_FOUND"));
+assert.deepEqual(readTrace.splice(0), ["actor", "membership", "invoice"]);
+for (const role of [null, "MEMBER"]) {
+  snapshotMembership = role;
+  await assert.rejects(() => readPayments(organizationSession, orgTarget), conflict("PAYMENT_ACCESS_DENIED"));
+  assert.deepEqual(readTrace.splice(0), ["actor", "membership"]);
+  await assert.rejects(() => readInvoice(organizationSession, testInvoiceId), conflict("PAYMENT_ACCESS_DENIED"));
+  assert.deepEqual(readTrace.splice(0), ["actor", "membership"]);
+}
+snapshotMembership = "OWNER";
+expectedScope = "PERSONAL";
+const personalSession = { ...organizationSession, activeOrganizationId: null, activeContext: "GLOBAL_CLIENT" };
+await readPayments(personalSession, { scope: "PERSONAL", userId: "u1" });
+assert.deepEqual(readTrace.splice(0), ["actor", "history", "count"]);
+await assert.rejects(() => readPayments(personalSession, { scope: "PERSONAL", userId: "u2" }), conflict("PAYMENT_ACCESS_DENIED"));
+assert.deepEqual(readTrace.splice(0), ["actor"]);
+assert.equal(transactionCount, 13);
+delete mockPrisma.$transaction;
+console.log("PASS PAY-1 read-service snapshot fixture: tenant predicates and access checks before data, denied membership, corrupt invoice link");
+
 // Route integration tests: signed-session fixture and service stand-ins keep
 // actual GET response/error contracts observable without a database.
 let observedTarget;

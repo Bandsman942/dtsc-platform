@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { SessionPayload } from "@/lib/session";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -11,8 +12,10 @@ import { paymentError } from "./payment-errors";
 import { clientPaymentTarget } from "./payment-client-scope";
 import type { PaymentAction, PaymentContext, PaymentTarget } from "./payment-types";
 
-async function assertActiveActor(session: SessionPayload) {
-  const user = await prisma.user.findFirst({ where: { id: session.userId, status: "ACTIVE" }, select: { id: true } });
+type PaymentAccessReadDb = Pick<Prisma.TransactionClient, "user" | "organizationMember">;
+
+async function assertActiveActor(session: SessionPayload, db: PaymentAccessReadDb = prisma) {
+  const user = await db.user.findFirst({ where: { id: session.userId, status: "ACTIVE" }, select: { id: true } });
   if (!user) paymentError("PAYMENT_ACCESS_DENIED");
 }
 
@@ -37,8 +40,8 @@ export async function assertPaymentMutationBoundary(context: PaymentContext, ope
  * would prevent lapsed organizations from renewing it. Business ERP entitlements
  * continue to be enforced by their independent EnterprisePayment service.
  */
-export async function assertPaymentTargetAccess(session: SessionPayload, target: PaymentTarget, action: PaymentAction) {
-  await assertActiveActor(session);
+export async function assertPaymentTargetAccess(session: SessionPayload, target: PaymentTarget, action: PaymentAction, db: PaymentAccessReadDb = prisma) {
+  await assertActiveActor(session, db);
   if (action === "DECIDE" || action === "FINALIZE") paymentError("PAYMENT_ACCESS_DENIED");
   if (target.scope === "PERSONAL") {
     const activeTarget = clientPaymentTarget(session);
@@ -48,7 +51,7 @@ export async function assertPaymentTargetAccess(session: SessionPayload, target:
   if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== target.organizationId) {
     paymentError("PAYMENT_ACCESS_DENIED");
   }
-  const member = await prisma.organizationMember.findFirst({
+  const member = await db.organizationMember.findFirst({
     where: {
       userId: session.userId, organizationId: target.organizationId, status: "ACTIVE", removedAt: null,
       organization: { organizationType: "CLIENT", status: "ACTIVE", deletedAt: null },

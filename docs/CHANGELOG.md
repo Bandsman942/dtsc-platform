@@ -2,6 +2,7 @@
 
 - DTSC Payments PAY-1 : candidat de consolidation des lectures des paiements d’abonnement SaaS, explicitement limité au contexte personnel GLOBAL_CLIENT ou entreprise CLIENT autorisée. Références d’abonnement canoniques et cohérence facture/paiement ; aucun nouveau checkout ni activation PSP, aucune mutation HTTP ajoutée. La qualification et la preuve PostgreSQL restent obligatoires.
 - Les GET clients refusent DTSC_INTERNAL, COMMUNITY, contexte absent et incohérent. Aucun fallback implicite vers le compte personnel. Les factures sont recherchées par tenant et catégorie avant restitution, les paiements orphelins sans abonnement canonique sont exclus.
+- Les lectures client `Payment`/`Invoice` et leurs contrôles d’accès utilisent le même instantané PostgreSQL `RepeatableRead` ; sélections minimales, pagination cohérente et contrôle de liaison avant restitution. Tests du vrai service avec dépôt transactionnel simulé (preuve PostgreSQL réelle encore requise).
 - Le wrapper manuel historique transmet les paramètres de compte de règlement et attestation de fonds au finaliseur existant. Annulation/retry locaux MAISHAPAY refusés tant que l’initiation externe ne peut pas être exclue.
 - Contrôle syntaxique local des 11 TS/MJS et 7 cas du résolveur pur ; QA historique renforcée, CI et recette réelle à terminer. Aucun déploiement candidat.
 
