@@ -9,6 +9,17 @@ const id=z.string().trim().min(1).max(191);
 const civilDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v=>{const d=new Date(v+"T00:00:00.000Z");return Number.isFinite(d.getTime())&&v>="1900-01-01"&&v<="9999-12-31"&&formatEnterpriseBusinessDate(d,"UTC")===v;});
 const money=/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/;
 export const membershipDueCreateSchema=z.object({action:z.literal("PLAN_MEMBERSHIP_DUE"),affiliationId:id,idempotencyKey:z.string().uuid(),periodStart:civilDate,periodEnd:civilDate,dueDate:civilDate,currencyCode:z.enum(["CDF","USD"]),amount:z.string().regex(money).refine(v=>money.test(v)&&new Prisma.Decimal(v).gt(0))}).strict().refine(v=>v.periodEnd>=v.periodStart&&v.dueDate>=v.periodStart);
+export const membershipDueScheduleSchema=z.object({
+ action:z.literal("PLAN_MEMBERSHIP_DUE_SCHEDULE"),affiliationId:id,
+ currencyCode:z.enum(["CDF","USD"]),amount:z.string().regex(money).refine(v=>money.test(v)&&new Prisma.Decimal(v).gt(0)),
+ periods:z.array(z.object({idempotencyKey:z.string().uuid(),periodStart:civilDate,periodEnd:civilDate,dueDate:civilDate}).strict()).min(1).max(12),
+}).strict().superRefine((v,ctx)=>{
+ const keys=new Set<string>();let previousEnd="";
+ for(const [i,p] of v.periods.entries()){
+  if(keys.has(p.idempotencyKey)||p.periodStart<=previousEnd||p.periodEnd<p.periodStart||p.dueDate<p.periodStart||p.dueDate>p.periodEnd)ctx.addIssue({code:z.ZodIssueCode.custom,path:["periods",i],message:"NGO_MEMBERSHIP_DUE_OVERLAP"});
+  keys.add(p.idempotencyKey);previousEnd=p.periodEnd;
+ }
+});
 export const membershipDueCancelSchema=z.object({action:z.literal("CANCEL_MEMBERSHIP_DUE"),dueId:id,revision:z.number().int().positive(),reason:z.string().trim().min(3).max(1000)}).strict();
 export const membershipDueFilterSchema=z.object({affiliationId:id.optional(),status:z.enum(["","PLANNED","CANCELLED"]),currency:z.enum(["","CDF","USD"])}).strict();
 type Filter=z.infer<typeof membershipDueFilterSchema>;
@@ -71,4 +82,16 @@ export async function cancelMembershipDue(tx:Prisma.TransactionClient,organizati
  if(changed.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_MEMBERSHIP_DUE_CANCELLED",entity:"EnterpriseNgoMembershipDue",entityId:row.id,beforeJson:{status:row.status,revision:row.revision},afterJson:{status:"CANCELLED",revision:input.revision+1,reason:input.reason}}});
  return {revision:input.revision+1};
+}
+
+// The HTTP caller runs this bounded batch in one Serializable transaction.
+// Each item retains the canonical single-due replay and overlap semantics.
+export async function planMembershipDueSchedule(tx:Prisma.TransactionClient,organizationId:string,userId:string,raw:z.infer<typeof membershipDueScheduleSchema>){
+ const input=membershipDueScheduleSchema.parse(raw);
+ await assertMembershipDueAccess(tx,organizationId,userId,true);
+ const items=[];
+ for(const period of input.periods){
+  items.push(await planMembershipDue(tx,organizationId,userId,{action:"PLAN_MEMBERSHIP_DUE",affiliationId:input.affiliationId,amount:input.amount,currencyCode:input.currencyCode,...period}));
+ }
+ return {items,created:items.filter(item=>!item.idempotent).length,replayed:items.filter(item=>item.idempotent).length};
 }

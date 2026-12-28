@@ -1,3 +1,10 @@
+## 2026-12-28 — v1.82.0 candidate — ONG/ASBL, réconciliation du chantier #1277
+
+- ONG/ASBL : réconciliation des incréments de qualification SYCEBNL, rapprochement bancaire, cotisations, dossiers de travail, distributions et suivi-évaluation. Les preuves documentaires restent séparées des encaissements et le plan publié n’est pas remplacé ; aucune nouvelle qualification réglementaire ni comptabilisation automatique.
+- Portage ciblé des incréments historiques : contrôles de preuves bancaires, cotisations groupées, reçu intègre, distribution physique, dossiers/export et contrôle de capacité des règlements documentés.
+- UI : préservation des améliorations d’accessibilité de la fiche associative, couleurs sémantiques DTSC, planification uniquement avec une adhésion sélectionnée, devise explicite via le sélecteur partagé.
+- La certification complète du programme #1277 et les preuves comptables/visuelles restent à terminer ; aucun déploiement candidat.
+
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 
 - Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.

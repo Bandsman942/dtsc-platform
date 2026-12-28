@@ -78,20 +78,37 @@ async function periodReview(tx:Prisma.TransactionClient,org:string,user:string,r
  return {preview,reviewId,sourceFingerprint:dossier.sourceFingerprint,dateFrom:dossier.dateFrom,dateTo:dossier.dateTo,reviewStatus:dossier.status,reference:dossier.reference,referenceRevision:dossier.referenceRevision,
   fiscalYear:fiscalYear?{code:fiscalYear.code,status:fiscalYear.status,start:civil(fiscalYear.startDate),end:civil(fiscalYear.endDate)}:null,checks,balance,result,notes,cash};
 }
+// Keep rows from both periods. An absent row is not an established zero.
+// Reject ambiguous duplicate codes rather than dropping a historical value.
+export function compareSycebnlStatementRows<T extends {code:string;fr:string;en:string}>(current:readonly T[]|undefined,prior:readonly T[]|undefined,amount:(row:T)=>string|null){
+ const collect=(rows:readonly T[]|undefined)=>{
+  const map=new Map<string,T>();
+  for(const row of rows??[]){
+   if(map.has(row.code))throw new EnterpriseAccountingError("SYCEBNL_MIGRATION_REVIEW_INCOMPLETE",409);
+   map.set(row.code,row);
+  }
+  return map;
+ };
+ const a=collect(current),b=collect(prior);
+ return [...new Set([...a.keys(),...b.keys()])].map(code=>{
+  const c=a.get(code),p=b.get(code),label=c??p!;
+  return {code,fr:label.fr,en:label.en,current:c?amount(c):null,previous:p?amount(p):null};
+ });
+}
 export async function getSycebnlAssociationDossier(tx:Prisma.TransactionClient,org:string,user:string,reviewId:string,priorReviewId:string|null){
  const current=await periodReview(tx,org,user,reviewId);
  const previous=priorReviewId?await periodReview(tx,org,user,priorReviewId):null;
  if(previous&&(previous.reviewId===current.reviewId||previous.dateTo>=current.dateFrom||new Date(previous.dateTo+"T00:00:00.000Z").getTime()+86400000!==new Date(current.dateFrom+"T00:00:00.000Z").getTime()||previous.reference!==current.reference||previous.referenceRevision!==current.referenceRevision))throw new EnterpriseAccountingError("FINANCE_DATE_RANGE_INVALID",400);
  const comparison=previous?compareSycebnlPeriods(current.preview,previous.preview):null;
- const currencies=Array.from(new Set([...current.balance.currencies.map(x=>x.currency),...(previous?.balance.currencies.map(x=>x.currency)??[])])).sort();
+ const currencies=Array.from(new Set([...current.balance.currencies.map(x=>x.currency),...(previous?.balance.currencies.map(x=>x.currency)??[]),...current.result.currencies.map(x=>x.currency),...(previous?.result.currencies.map(x=>x.currency)??[]),...(current.cash?.report.currencies.map(x=>x.currency)??[]),...(previous?.cash?.report.currencies.map(x=>x.currency)??[])])).sort();
  const statements=currencies.map(currency=>{
   const c=current.balance.currencies.find(x=>x.currency===currency)?.closing,p=previous?.balance.currencies.find(x=>x.currency===currency)?.closing;
   const cr=current.result.currencies.find(x=>x.currency===currency),pr=previous?.result.currencies.find(x=>x.currency===currency);
   const cc=current.cash?.report.currencies.find(x=>x.currency===currency),pc=previous?.cash?.report.currencies.find(x=>x.currency===currency);
   // Never substitute opening for the prior-year closing or zero for an absent currency.
-  return {currency,balance:(c?.rows??p?.rows??[]).map(row=>({code:row.code,fr:row.fr,en:row.en,current:c?.rows.find(x=>x.code===row.code)?.net??null,previous:p?.rows.find(x=>x.code===row.code)?.net??null})),
-   result:(cr?.rows??pr?.rows??[]).map(row=>({code:row.code,fr:row.fr,en:row.en,current:cr?.rows.find(x=>x.code===row.code)?.amount??null,previous:pr?.rows.find(x=>x.code===row.code)?.amount??null})),
-   cash:(cc?.rows??pc?.rows??[]).map(row=>({code:row.code,fr:row.fr,en:row.en,current:cc?.rows.find(x=>x.code===row.code)?.amount??null,previous:pc?.rows.find(x=>x.code===row.code)?.amount??null}))};
+  return {currency,balance:compareSycebnlStatementRows(c?.rows,p?.rows,row=>row.net??null),
+   result:compareSycebnlStatementRows(cr?.rows,pr?.rows,row=>row.amount??null),
+   cash:compareSycebnlStatementRows(cc?.rows,pc?.rows,row=>row.amount??null)};
  });
  const template=listSectorChartTemplates("NGO_ASBL").find(t=>t.frameworkCode==="OHADA_SYCEBNL");
  const publicationBlockers=sycebnlPublicationBlockers(manifest,template?chartTemplateReference(template):"OHADA_SYCEBNL@UNPUBLISHED");
