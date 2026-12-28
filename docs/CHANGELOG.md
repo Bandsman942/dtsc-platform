@@ -1,4 +1,4 @@
-## 2026-12-28 — v1.80.3 candidate — registres commerciaux Retail (#1112)
+## 2026-12-28 — v1.81.0 candidate — registres commerciaux Retail (#1112)
 
 - Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre.
 - Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.

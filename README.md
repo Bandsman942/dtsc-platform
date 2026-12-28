@@ -6,7 +6,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.80.3 candidate
+## Version du dépôt · v1.81.0
 
 Commerce Retail : les listes règles tarifaires, offres et retours annulent les recherches dépassées ; les exports filtrés détectent les pages incomplètes ou dupliquées, et traduisent les libellés FR/EN. Aucun changement de règles de paiement ou stock. La certification des cinq lots reste ouverte (#1112).
 
