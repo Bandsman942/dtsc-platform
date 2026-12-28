@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.82.0 candidate — convergence navigation Santé (#1147)
+
+- Le sélecteur utilise les décisions canoniques de lecture du shell, pas les seuls modules activés ; la Pharmacie indépendante garde son contrat.
+- Contrôles secondaires, sélection neutre, recherche bilingue insensible aux accents, fermeture Échap et restauration de focus ; réinitialisation au changement de tenant/module.
+- Aucun changement de données, chiffrement, routes API, règles cliniques ou permissions. QA navigation étendue. Refonte des onze registres et E2E propriétaire à poursuivre.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.

@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.0
+## Version du dépôt · v1.82.0
+
+Santé : le sélecteur des onze modules n’affiche que les modules autorisés par le modèle d’accès du compte courant, avec recherche bilingue, choix neutre Design 3.0 et retour de focus. Les règles cliniques, le chiffrement et les écritures restent inchangés ; la refonte complète reste suivie par #1147.
 
 Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
 
