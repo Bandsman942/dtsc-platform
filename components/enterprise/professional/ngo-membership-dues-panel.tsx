@@ -8,9 +8,10 @@ import {ProfessionalError,ProfessionalLoading,professionalMutation,useProfession
 import {NgoMembershipDueCreditsPanel} from "@/components/enterprise/professional/ngo-membership-due-credits-panel";
 import {ProfessionalPager} from "@/components/enterprise/professional/professional-pager";
 import {toastError,toastSuccess} from "@/lib/client-toast";
+const MEMBERSHIP_CURRENCIES = new Set(["CDF","USD"]);
 function MembershipCurrencySelect({locale}:{locale:"fr"|"en"}){
  const label=locale==="en"?"Currency":"Devise";
- const options=currencyChoices(locale).filter(choice=>choice.id==="CDF"||choice.id==="USD");
+ const options=currencyChoices(locale).filter(choice=>MEMBERSHIP_CURRENCIES.has(choice.id));
  return <div className="grid min-w-0 gap-1 text-sm"><span>{label}</span><Select name="currencyCode" required defaultValue=""><SelectTrigger aria-label={label} className="min-h-11 w-full"><SelectValue placeholder={locale==="en"?"Select currency":"Sélectionner la devise"}/></SelectTrigger><SelectContent>{options.map(choice=><SelectItem key={choice.id} value={choice.id}>{choice.label}</SelectItem>)}</SelectContent></Select></div>;
 }
 type Due={id:string;reference:string;periodStart:string;periodEnd:string;dueDate:string;amount:string;currencyCode:string;status:"PLANNED"|"CANCELLED";revision:number;cancellationReason:string|null;affiliation:{reference:string}};
@@ -27,7 +28,7 @@ export function NgoMembershipDuesPanel({organizationId,affiliationId,locale}:{or
  async function save(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(!affiliationId||!result.canWrite||guard.current)return;
   const form=new FormData(event.currentTarget),payload={action:"PLAN_MEMBERSHIP_DUE",affiliationId,periodStart:String(form.get("periodStart")||""),periodEnd:String(form.get("periodEnd")||""),dueDate:String(form.get("dueDate")||""),currencyCode:String(form.get("currencyCode")||""),amount:String(form.get("amount")||"")};
-  if(payload.currencyCode!=="CDF"&&payload.currencyCode!=="USD"){toastError(tr("Choisissez une devise.","Choose a currency."));return;}
+  if(!MEMBERSHIP_CURRENCIES.has(payload.currencyCode)){toastError(tr("Choisissez une devise.","Choose a currency."));return;}
   if(payload.periodEnd<payload.periodStart||payload.dueDate<payload.periodStart){toastError(tr("Dates invalides.","Invalid dates."));return;}
   const fingerprint=JSON.stringify(payload);if(attempt.current?.fingerprint!==fingerprint)attempt.current={fingerprint,key:crypto.randomUUID()};
   guard.current=true;setBusy(true);
@@ -48,7 +49,7 @@ export function NgoMembershipDuesPanel({organizationId,affiliationId,locale}:{or
   });
   if(periods.some(p=>!/^\d{4}-\d{2}-\d{2}$/.test(p.periodEnd))||periods[0].periodStart<(result.extra.firstDate??"")){toastError(tr("Périodes hors limites de l’adhésion.","Periods outside membership bounds."));return;}
   const currencyCode=String(form.get("currencyCode")||"");
-  if(currencyCode!=="CDF"&&currencyCode!=="USD"){toastError(tr("Choisissez une devise.","Choose a currency."));return;}
+  if(!MEMBERSHIP_CURRENCIES.has(currencyCode)){toastError(tr("Choisissez une devise.","Choose a currency."));return;}
   const payload={action:"PLAN_MEMBERSHIP_DUE_SCHEDULE",affiliationId,currencyCode,amount:String(form.get("amount")||"")};
   const fingerprint=JSON.stringify([payload,periods]);if(scheduleAttempt.current?.fingerprint!==fingerprint)scheduleAttempt.current={fingerprint,keys:periods.map(()=>crypto.randomUUID())};
   const keys=scheduleAttempt.current.keys;

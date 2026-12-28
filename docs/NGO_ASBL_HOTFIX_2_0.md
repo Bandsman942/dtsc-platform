@@ -102,3 +102,5 @@ Le premier run du nouveau candidat a bloqué sur le garde-fou Design 3.0 (`nativ
 Après la fusion #990 (main v1.81.1), la CI `52351680489` a rejeté le radio natif via le contrat des références contrôlées. Les deux formulaires utilisent donc le composant Select partagé et le référentiel canonique `currencyChoices` limité aux deux devises déjà supportées CDF/USD, sans défaut, libellés FR/EN et validation avant mutation. Le nombre de sélecteurs natifs de ce fichier diminue par rapport à main ; aucun seuil ou contrôle QA modifié. Recette réelle à rejouer.
 
 QA contrôlée locale sur un sous-ensemble de 5 fichiers TSX/JSX et les documents/sources normatifs réels : PASS (aucune exécution navigateur ni régression globale locale).
+
+La gate #670 du run `52354558919` a ensuite interprété `|| choice.id === "USD"` comme un fallback, bien que la sélection fût explicite. Les options et les deux contrôles avant mutation utilisent désormais la même allowlist `MEMBERSHIP_CURRENCIES` et `Set.has`, sans valeur par défaut. Le contrôle lexical officiel est satisfait pour le delta local, aucun seuil/test modifié. CI complète à rejouer.
