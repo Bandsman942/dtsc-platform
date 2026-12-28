@@ -16,6 +16,11 @@ Date : 2026-11-13 · Branche : `fix/1147-health-design-2-0` · non fusionnée.
 - Instantané PostgreSQL cohérent pour page et compteurs, tri stable date/id, GET de liste et fiche `no-store`. Aucune migration.
 - QA ciblée du garde de lecture et des invariants ; recette navigateur et PostgreSQL avec deux tenants/rôles et fixtures synthétiques encore requise. Les dix autres workspaces et les exports ne sont pas déclarés terminés.
 
+## Tranche Rendez-vous — pagination et fiabilité des lectures (28/12/2026)
+- GET liste : pages explicites, recherche/filtres, comptes et page sur même instantané PostgreSQL Repeatable Read, tri stable et maintien du défaut historique 500 pour consommateurs non paginés. Registre et planning parcourent la même page de 12 ; planning annonce la page.
+- Recherche sensible limitée au droit clinique, GET no-store. Lectures liste/détail annulables, état isolé par tenant, références et droits retirés après erreur ou baisse de droits ; relance et état vide contextuel FR/EN. Fiche bornée par les capacités actuelles listées et celles du détail. Édition administrative ne transmet plus motif/description/notes masqués ; aucun nouveau droit ni changement des transitions serveur.
+- QA ciblées de recherche sensible, états, pagination et conflit existant ; recette PostgreSQL et navigateur avec fixtures synthétiques restante. Les neuf autres registres, exports, UI complète et OWNER_E2E restent ouverts.
+
 ## Restant obligatoire avant clôture #1147
 - [ ] Harmoniser les 11 en-têtes, formes et registres avec le contrat Design 2.0 POS, tout en gardant la spécificité médicale.
 - [ ] Généraliser recherche/date précise/intervalle/rails/tri/pagination serveur sur les onze API/workspaces.

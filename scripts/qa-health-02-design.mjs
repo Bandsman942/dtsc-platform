@@ -77,3 +77,21 @@ for(const path of ["app/api/enterprise/[organizationId]/healthcare/patients/rout
   assert.match(route,/maskHealthPatientSensitive/);
 }
 console.log("PASS HEALTH-02 patient read state: stale response cancellation, independent gates, deny-by-default permissions, tenant remount, transactional counts and no-store.");
+
+// Appointment register uses server pagination and does not search concealed clinical reasons.
+const appointmentState=stripTypeScriptTypes(read("lib/health-appointment-read-state.ts"),{mode:"strip"});
+const {healthAppointmentSearchFields,normalizeHealthAppointmentPermissions,healthAppointmentPermissionDowngraded,NO_APPOINTMENT_PERMISSIONS}=await import("data:text/javascript;base64,"+Buffer.from(appointmentState).toString("base64"));
+const restrictedSearch=healthAppointmentSearchFields("synthetic-needle",false),clinicalSearch=healthAppointmentSearchFields("synthetic-needle",true);
+assert.equal(restrictedSearch.length,2);
+assert.ok(restrictedSearch.every(where=>!("reason" in where)));
+assert.deepEqual(clinicalSearch[1],{reason:{contains:"synthetic-needle",mode:"insensitive"}});
+assert.equal(healthAppointmentPermissionDowngraded(normalizeHealthAppointmentPermissions({canCreate:true,canViewSensitive:true}),NO_APPOINTMENT_PERMISSIONS),true);
+assert.equal(normalizeHealthAppointmentPermissions({canUpdate:"true",canTransition:1}).canUpdate,false);
+assert.equal(normalizeHealthAppointmentPermissions({canUpdate:"true",canTransition:1}).canTransition,false);
+const appointmentWorkspace=read("components/enterprise/health-appointments-workspace.tsx");
+for(const fragment of ['key={props.organizationId}','listRequest.begin()','detailRequest.begin()','listRequest.current(controller)','detailRequest.current(controller)','setTotal(0)','setTotalUnfiltered(0)','clearForms();','body?.appointment?.id === item.id','permissions={detailPermissions}','healthAppointmentPermissionDowngraded(prior, fromDetail)','totalUnfiltered === 0 ?','role="alert"','pageSize: "12"','params.set("q", settledQuery)','params.set("dateFrom", dateFrom)','params.set("professionalId", professionalId)','totalCount={totalUnfiltered}','filteredCount={total}','appointment.planningPage','!editing || permissions.canViewSensitive ?','!loading && !loadError && permissions.canCreate']) assert.ok(appointmentWorkspace.includes(fragment),"Appointment read contract missing: "+fragment);
+assert.doesNotMatch(appointmentWorkspace,/useSmartList|appointments\.filter\(/);
+const appointmentApi=read("app/api/enterprise/[organizationId]/healthcare/appointments/route.ts");
+for(const fragment of ['prisma.$transaction([','isolationLevel: "RepeatableRead"','{ id: "desc" }','skip: (page - 1) * pageSize','take: pageSize','healthAppointmentSearchFields(q, access.canViewSensitive)','"Cache-Control": "no-store"','getHealthAppointmentAccess','organizationId, action: "read"']) assert.ok(appointmentApi.includes(fragment),"Appointment read API missing: "+fragment);
+assert.ok(read("app/api/enterprise/[organizationId]/healthcare/appointments/[appointmentId]/route.ts").includes('"Cache-Control": "no-store"'));
+console.log("PASS HEALTH-02 appointment paging and read state: strict capabilities, hidden reason excluded from search, server filters/snapshot, local stale-state invalidation and no-store.");

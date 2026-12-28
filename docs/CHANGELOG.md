@@ -1,5 +1,7 @@
 ## 2026-12-28 — v1.82.0 candidate — convergence navigation Santé (#1147)
 
+- Rendez-vous : pages serveur 12 dans le registre et planning, filtres, compteurs transactionnels et tri date/création/id ; anciens consommateurs conservent le défaut 500. Le planning annonce la page affichée.
+- Pas de recherche dans un motif clinique masqué ; GET registre et fiche no-store. Lectures annulables, droits de détail bornés par ceux de la liste, effacement des références/formulaires en cas d'échec ou baisse de droits ; réessai et états FR/EN. Lors d'une modification administrative, les champs cliniques masqués ne sont pas envoyés au PATCH. Les règles de transition et conflits de calendrier restent inchangées.
 - Patients : distinction erreur / recherche sans résultat / registre vide, réessai FR/EN, effacement des compteurs, autorisations, formulaires et fiches après une lecture en échec.
 - Les lectures liste/détail annulent les requêtes précédentes ; le tenant et le module délimitent les états locaux Santé. Les droits de la fiche ne peuvent excéder ceux de la liste ; une baisse de droits invalide le registre.
 - GET Patients : comptes et page sur un même instantané PostgreSQL Repeatable Read, ordre stable date/id et Cache-Control no-store pour liste et fiche ; règles médicales, masquage et autorisations serveur inchangés.
