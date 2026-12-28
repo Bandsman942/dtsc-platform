@@ -8,7 +8,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.82.0
 
-DTSC Payments PAY-1 : candidat de consolidation des lectures des paiements d’abonnement SaaS, explicitement limité au contexte personnel GLOBAL_CLIENT ou entreprise CLIENT autorisée. Références d’abonnement canoniques et cohérence facture/paiement ; aucun nouveau checkout ni activation PSP, aucune mutation HTTP ajoutée. La lecture client contrôle le compte et le membership dans le même instantané transactionnel PostgreSQL que les données, sans confondre le résumé Console avec les lectures client. La qualification et la preuve PostgreSQL restent obligatoires.
+DTSC Payments PAY-1 : candidat de consolidation des lectures des paiements d’abonnement SaaS, explicitement limité au contexte personnel GLOBAL_CLIENT ou entreprise CLIENT autorisée. Références d’abonnement canoniques et cohérence facture/paiement ; aucun nouveau checkout ni activation PSP, aucune mutation HTTP ajoutée. La lecture client contrôle le compte et le membership dans le même instantané transactionnel PostgreSQL que les données, sans confondre le résumé Console avec les lectures client. Les deux lectures HTTP client conservent leurs URL via un seul registre de routes, distinct du résumé interne Console. La qualification et la preuve PostgreSQL restent obligatoires.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 

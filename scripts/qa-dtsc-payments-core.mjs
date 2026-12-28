@@ -252,9 +252,11 @@ console.log("PASS PAY-1 read-service snapshot fixture: tenant predicates and acc
 let observedTarget;
 let observedFilters;
 let invoiceLookupError = null;
+let observedInvoiceId;
+let readDelegations = 0;
 const { PaymentDomainError } = loadTs(resolve(root, "payment-errors.ts"));
 const routeAliases = {
-  "next/server": { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
+  "next/server": { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200, headers: options.headers ?? {} }) } },
   zod: require("zod"),
   "@/lib/auth": { getSession: async () => activeSession },
   "@/lib/audit": { writeApiLog: async () => {} },
@@ -262,12 +264,15 @@ const routeAliases = {
   "@/lib/payments/payment-client-scope": { clientPaymentTarget },
   "@/lib/payments/payment-service": {
     getTenantPayments: async (session, target, options) => {
+      readDelegations++;
       observedTarget = target;
       observedFilters = options;
       await assertPaymentTargetAccess(session, target, "READ");
       return { items: [{ id: "p1", status: "PAID" }], total: 1, page: options.page, pageSize: options.pageSize, pages: 1 };
     },
-    getInvoicePaymentState: async () => {
+    getInvoicePaymentState: async (_session, id) => {
+      readDelegations++;
+      observedInvoiceId = id;
       if (invoiceLookupError) throw invoiceLookupError;
       return { invoice: { id: "invoice-1", status: "ISSUED" }, payment: null };
     },
@@ -294,8 +299,20 @@ function loadRoute(path) {
   );
   return mod.exports;
 }
-const { GET: getPaymentHistory } = loadRoute(resolve("app/api/billing/payments/route.ts"));
-const { GET: getInvoiceStatus } = loadRoute(resolve("app/api/billing/invoices/[id]/payment/route.ts"));
+// Both real handlers are loaded through the actual dispatcher; neither service
+// stand-in is selected for an unknown GET or an unrelated literal billing URL.
+routeAliases["@/lib/payments/http/client-payment-history"] = loadRoute(resolve("lib/payments/http/client-payment-history.ts"));
+routeAliases["@/lib/payments/http/invoice-payment-state"] = loadRoute(resolve("lib/payments/http/invoice-payment-state.ts"));
+const clientDispatcher = loadRoute(resolve("app/api/billing/[...paymentPath]/route.ts"));
+const dispatchClientRead = (request, paymentPath) => clientDispatcher.GET(request, { params: Promise.resolve({ paymentPath }) });
+const getPaymentHistory = (request) => dispatchClientRead(request, ["payments"]);
+const getInvoiceStatus = async (request, { params }) => {
+  const { id } = await params;
+  return dispatchClientRead({ ...request, url: `https://app.dtsc-platform.com/api/billing/invoices/${encodeURIComponent(id)}/payment` }, ["invoices", id, "payment"]);
+};
+assert.equal(clientDispatcher.POST, undefined);
+assert.equal(clientDispatcher.PATCH, undefined);
+assert.equal(clientDispatcher.DELETE, undefined);
 const { GET: getInternalFinanceSummary } = loadRoute(resolve("app/api/admin/dtsc-payments/summary/route.ts"));
 const req = (query = "") => ({ url: `https://app.dtsc-platform.com/api/billing/payments${query}`, method: "GET" });
 const summaryReq = (query = "") => ({ url: `https://app.dtsc-platform.com/api/admin/dtsc-payments/summary${query}`, method: "GET" });
@@ -309,6 +326,7 @@ assert.equal((await getPaymentHistory(req("?pageSize=500"))).status, 400);
 assert.equal((await getPaymentHistory(req("?from=2026-11-01T00%3A00%3A00Z&to=2026-10-01T00%3A00%3A00Z"))).status, 400);
 const listResponse = await getPaymentHistory(req("?page=2&pageSize=10&status=PAID&from=2026-10-01T00%3A00%3A00Z"));
 assert.equal(listResponse.status, 200);
+assert.equal(listResponse.headers["Cache-Control"], "no-store");
 assert.deepEqual(JSON.parse(JSON.stringify(observedTarget)), { scope: "ORGANIZATION", organizationId: "org-1" });
 assert.equal(observedFilters.page, 2);
 assert.equal(observedFilters.pageSize, 10);
@@ -336,7 +354,17 @@ activeSession = organizationSession;
 invoiceLookupError = new PaymentDomainError("PAYMENT_ACCESS_DENIED");
 assert.equal((await getInvoiceStatus(req(), { params: Promise.resolve({ id: "invoice-1" }) })).status, 404);
 invoiceLookupError = null;
-assert.equal((await getInvoiceStatus(req(), { params: Promise.resolve({ id: "invoice-1" }) })).status, 200);
+const invoiceResponse = await getInvoiceStatus(req(), { params: Promise.resolve({ id: "invoice-1" }) });
+assert.equal(invoiceResponse.status, 200);
+assert.equal(invoiceResponse.headers["Cache-Control"], "no-store");
+assert.equal(observedInvoiceId, "invoice-1");
+const beforeUnknown = readDelegations;
+for (const segments of [[], ["payments", "extra"], ["invoices", "", "payment"], ["invoices", "id", "payment", "extra"], ["invoices", "id"], ["catalog"], ["maishapay", "callback"], ["checkout"]]) {
+  const missing = await dispatchClientRead(req(), segments);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers["Cache-Control"], "no-store");
+}
+assert.equal(readDelegations, beforeUnknown, "unmatched paths must not select a payment service");
 
 const fiscalPeriod = "?from=2026-01-01T00%3A00%3A00Z&to=2026-03-31T23%3A59%3A59Z";
 assert.equal((await getInternalFinanceSummary(summaryReq(fiscalPeriod))).status, 403);
