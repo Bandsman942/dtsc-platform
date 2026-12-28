@@ -1,3 +1,13 @@
+## IA generale 2.2 1458
+
+- [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.
+- [ ] Indexer deux documents tests contenant des valeurs distinctes. Choisir une seule pièce et demander la valeur et sa référence. Vérifier la page si connue. Retirer la pièce et vérifier que la seconde ne prend pas sa place.
+- [ ] Renseigner une priorité et deux activités fictives dans Entreprise. Activer ces sources et Mon agenda puis demander la planification de la semaine. Vérifier les suggestions, modifier une heure et revenir en arrière sans créer de créneau.
+- [ ] Confirmer deux fois le même aperçu, confronter deux propositions qui se chevauchent. Contrôler un seul événement et un seul audit de création. Télécharger le .ics, le relire dans un agenda de test et confirmer le retrait. Contrôler la non-réactivation par rejeu.
+- [ ] Vérifier les quatre trames métier, la préservation du brouillon, l’éditeur et les exports. Vérifier les limites du plan, la langue, le clavier et les sept largeurs 320 à 1024 px.
+- [ ] Compte B et organisation de A. Aucun accès à la note, aux pièces ni aux créneaux de A. Tester aussi un changement d’espace entre aperçu et confirmation.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Assistant professionnel personnel 1444
 
 - [ ] Dans le compte personnel A sans organisation, enregistrer une fonction et un objectif fictifs. Déclarer une activité distincte. Ouvrir une conversation neuve. Vérifier que les trois nouvelles sources sont décochées.

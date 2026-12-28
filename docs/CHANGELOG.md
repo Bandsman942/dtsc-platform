@@ -1,3 +1,10 @@
+## 2026-12-28 — v1.80.0 candidate — IA générale 2.2 (#1458)
+
+- Mémoire volontaire et agenda autorisables par conversation, recherche ciblée sur une pièce indexée et références enrichies.
+- Mon travail regroupe six trames, les priorités issues de la fiche et des activités, un agenda individuel et son export iCalendar. Les trames utilisent la génération et l’éditeur existants.
+- Les créneaux suggérés restent des propositions. Aperçu valable cinq minutes, confirmation explicite, contrôle de conflit et journal d’audit sans intitulé.
+- Migration additive des préférences et de l’agenda. Aucun passage vers les données d’organisation. [Guide](user-guides/COMPANY_ACCOUNT.md#mon-travail) et [recette](QA_REGRESSION_CHECKLIST.md#ia-generale-22-1458).
+
 ## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
 
 - Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.

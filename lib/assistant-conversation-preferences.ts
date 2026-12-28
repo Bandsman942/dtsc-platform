@@ -17,6 +17,9 @@ export type AssistantConversationPreferenceView = {
   useAccountProfile?: boolean;
   useProfessionalProfile?: boolean;
   usePersonalActivities?: boolean;
+  usePersonalMemory?: boolean;
+  usePersonalAgenda?: boolean;
+  focusDocumentId?: string | null;
   useHistory?: boolean;
   useConnectedApps?: boolean;
   useCompanyContext?: boolean;
@@ -128,6 +131,9 @@ export function chatPreferenceView(preference: Awaited<ReturnType<typeof getChat
     useAccountProfile: !preference?.organizationId && preference?.useAccountProfile === true,
     useProfessionalProfile: !preference?.organizationId && preference?.useProfessionalProfile === true,
     usePersonalActivities: !preference?.organizationId && preference?.usePersonalActivities === true,
+    usePersonalMemory: !preference?.organizationId && preference?.usePersonalMemory === true,
+    usePersonalAgenda: !preference?.organizationId && preference?.usePersonalAgenda === true,
+    focusDocumentId: !preference?.organizationId ? preference?.focusDocumentId ?? null : null,
     useHistory: preference?.useHistory ?? true,
     useConnectedApps: preference?.useConnectedApps ?? true,
     useKnowledge: preference?.useKnowledge ?? true,

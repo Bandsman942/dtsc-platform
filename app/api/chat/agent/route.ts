@@ -142,7 +142,9 @@ export async function POST(req: Request) {
 
   const personal = await personalTurnSources(prisma, session, preference, preparedTurn.routePolicy.dataClassifications);
   const ragContext = useKnowledge
-    ? await retrieveKnowledgeContext(session.userId, data.content, null).catch(() => "")
+    ? await (preference?.focusDocumentId
+      ? retrieveKnowledgeContext(session.userId, data.content, null, preference.focusDocumentId)
+      : retrieveKnowledgeContext(session.userId, data.content, null)).catch(() => preference?.focusDocumentId ? "Lecture impossible. Ne cite pas ce document." : "")
     : "";
 
   const responsePreferencePrompt = buildAssistantResponsePreferencePrompt({
