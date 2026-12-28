@@ -22,3 +22,18 @@ assert.ok(parsePrivateReportEvidence(step));
 const csv=privateEvidenceCsv([step],false,"CDF");assert.match(csv,/9007199254740992\.000001/);assert.doesNotMatch(csv,/"0\.000001"|hidden|secret/);
 for(const invalid of [{...data,scope:"ORGANIZATION"},{...data,periodStart:periodEnd,periodEnd:periodStart},{...data,sessionAnalytics:{...data.sessionAnalytics,metrics:{total:1,open:1,pending:1}}},{...data,sessionAnalytics:{...data.sessionAnalytics,totals:[...data.sessionAnalytics.totals,data.sessionAnalytics.totals[0]]}},{...data,provenance:{...data.provenance,dateField:"paymentDate"}}])assert.equal(privateResearchEvidence(toolCode,{...result,data:invalid}),null);
 console.log("QA #1258 cash BI: schema, exact decimal, null, site filter, fresh-only, provenance, aggregate-only CSV and invalid proofs PASS");
+
+// #1262: an explicit receivables site selection is fresh-only, with legacy unfiltered reports preserved.
+const receivablesPlan={scope:"enterprise",messageId:"abc",privateOnly:true,steps:[{toolCode:"FINANCE_RECEIVABLES_READ",filters:{siteId:"shop-a"}}]};
+assert.ok(privateResearchInput.safeParse(receivablesPlan).success);
+assert.equal(privateResearchInput.safeParse({...receivablesPlan,persist:true}).success,false);
+assert.ok(privateResearchInput.safeParse({...receivablesPlan,persist:true,steps:[{toolCode:"FINANCE_RECEIVABLES_READ",filters:{}}]}).success);
+for(const invalid of ["../a","","a b"])assert.equal(privateResearchInput.safeParse({...receivablesPlan,steps:[{toolCode:"FINANCE_RECEIVABLES_READ",filters:{siteId:invalid}}]}).success,false);
+assert.equal(privateResearchInput.safeParse({...receivablesPlan,steps:[{toolCode:"FINANCE_RECEIVABLES_READ",filters:{siteId:"shop-a",periodDays:30}}]}).success,false);
+assert.ok(FINANCE_AI_TOOL_INPUT_SCHEMAS.FINANCE_RECEIVABLES_READ.safeParse({siteId:"shop-a",limit:1}).success);
+console.log("QA #1262 receivables site contract and checkpoint compatibility PASS");
+const recvResult={toolName:"FINANCE_RECEIVABLES_READ",status:"AVAILABLE",asOf:periodEnd,data:{scope:"AUTHORIZED_CHECKOUT_SITES_ONLY",siteId:"shop-a",totals:[{currencyCode:"CDF",_sum:{outstandingAmount:"0.300003"},_count:{_all:2}},{currencyCode:"USD",_sum:{outstandingAmount:"2.000003"},_count:{_all:1}}],provenance:{source:"EnterpriseReceivable",aggregateScope:"ALL_FILTERED_ROWS",status:"OPEN",positiveOutstandingOnly:true},items:[{privateInvoice:"PRIVATE-REF"}]}};
+const recvEvidence=privateResearchEvidence("FINANCE_RECEIVABLES_READ",recvResult);assert.ok(recvEvidence);assert.equal(recvEvidence.data.siteId,"shop-a");assert.equal("items" in recvEvidence.data,false);
+const recvCsv=privateEvidenceCsv([{status:"success",auditId:"recv-audit",evidence:recvEvidence}],false,"CDF");assert.match(recvCsv,/shop-a/);assert.match(recvCsv,/0\.300003/);assert.doesNotMatch(recvCsv,/2\.000003|PRIVATE-REF/);
+assert.equal(privateResearchEvidence("FINANCE_RECEIVABLES_READ",{...recvResult,data:{...recvResult.data,scope:"ORGANIZATION"}}),null);
+console.log("QA #1262 exact receivables evidence and CSV site provenance PASS");

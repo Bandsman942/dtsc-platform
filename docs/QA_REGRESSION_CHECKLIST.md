@@ -1,3 +1,9 @@
+## Enterprise Intelligence #1262 — Créances par boutique
+
+- [ ] Deux sites du même tenant, un autre tenant et une créance non attribuée : pour une boutique sélectionnée, vérifier les seules créances OPEN positives de son checkout canonique, les totaux par devise indépendants de la limite de détails et l’export CSV.
+- [ ] Vérifier utilisateur limité au site A, refus site B/inconnu/archivé, révocation avant restitution, administrateur site A puis B, refus de sauvegarde du rapport explicitement filtré ; vérifier les libellés FR/EN, l’absence de fuite de détails clients et la non-régression sans filtre.
+- [ ] Rejouer QA contractuelle, PostgreSQL isolé et Playwright authentifié ainsi que la QA offres #1339 sur le SHA candidat. Validation propriétaire avant fusion.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

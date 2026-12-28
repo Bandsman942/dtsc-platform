@@ -68,7 +68,7 @@ export const FINANCE_AI_TOOL_DEFINITIONS: AiToolDefinition[] = FINANCE_AI_TOOL_S
   code: spec.code,
   labelKey: `ai.tools.finance.${spec.code}.label`,
   descriptionKey: spec.description,
-  inputSchema: spec.code==="FINANCE_CASH_READ"?cashReadInputJsonSchema:FINANCE_READ_INPUT_JSON_SCHEMA,
+  inputSchema: spec.code==="FINANCE_CASH_READ"||spec.code==="FINANCE_RECEIVABLES_READ"?cashReadInputJsonSchema:FINANCE_READ_INPUT_JSON_SCHEMA,
   outputSchema: FINANCE_READ_OUTPUT_JSON_SCHEMA,
   contexts: ["ORGANIZATION"],
   requiredModuleCodes: [spec.moduleCode],
@@ -80,7 +80,7 @@ export const FINANCE_AI_TOOL_DEFINITIONS: AiToolDefinition[] = FINANCE_AI_TOOL_S
 }));
 
 export const FINANCE_AI_TOOL_INPUT_SCHEMAS = Object.fromEntries(
-  FINANCE_AI_TOOL_CODES.map((code) => [code, code==="FINANCE_CASH_READ"?cashReadInputSchema:financeReadInputSchema]),
+  FINANCE_AI_TOOL_CODES.map((code) => [code, code==="FINANCE_CASH_READ"||code==="FINANCE_RECEIVABLES_READ"?cashReadInputSchema:financeReadInputSchema]),
 ) as Record<FinanceAiToolCode, typeof financeReadInputSchema | typeof cashReadInputSchema>;
 
 export const FINANCE_AI_TOOL_OUTPUT_SCHEMAS = Object.fromEntries(
