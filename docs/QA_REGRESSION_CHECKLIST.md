@@ -1,3 +1,7 @@
+## IA CX1 #1239 — actualités publiques
+
+- [ ] Question exacte RDC FR/EN, économie/social/santé : argument borné et sources réelles via Gateway autorisé. Refus suffixe ou intention implicite privée, opt-out et absence de fournisseur. Préserver heure Kinshasa, recherche explicite et isolement des contextes ; aucun appel fournisseur pendant tests purement locaux.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

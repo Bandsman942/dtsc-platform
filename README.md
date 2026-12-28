@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.1
+## Version du dépôt · v1.81.2
+
+L’IA traite les demandes d’actualités publiques de la RDC en français et en anglais à partir d’une catégorie et du pays, sans transférer un texte ajouté à la question. Les demandes implicites portant sur des informations privées sont exclues du routage de recherche. La disponibilité du fournisseur reste soumise au Tool Gateway.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 

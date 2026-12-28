@@ -1,3 +1,8 @@
+## 2026-12-28 — v1.81.2 candidate — IA CX1 : requêtes publiques bornées (#1239)
+
+- Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
+- Tests de régression #1102 étendus ; aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 
 - Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.

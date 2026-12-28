@@ -47,7 +47,24 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
     }
   }
 
+  // CX1: a bounded country-news request uses canonical public arguments.
+  // Refuse an appended suffix rather than letting it fall through to the broader
+  // explicit-news parser, since the suffix could contain private information.
+  const countryFr = /^(?:quelles?\s+sont\s+les\s+|donne(?:z)?(?:-moi)?\s+les\s+)(?:derni[eè]res?\s+)?actualit[eé]s?\s+(politiques?|[eé]conomiques?|sociales?|sanitaires?)\s+(?:de\s+la|en|du|de)\s+(?:r[eé]publique\s+d[eé]mocratique\s+du\s+congo|rdc)\b/iu.exec(text);
+  const countryEn = /^(?:what\s+(?:is|are)\s+the\s+|give\s+me\s+(?:the\s+)?)(?:(?:latest|recent)\s+)?(political|economic|social|health)\s+news\s+(?:in|about|of|from)\s+(?:the\s+)?(?:democratic\s+republic\s+of\s+(?:the\s+)?congo|drc)\b/iu.exec(text);
+  const country = countryFr ?? countryEn;
+  if (country) {
+    if (!/^\s*[?!.]?\s*$/u.test(text.slice(country[0].length))) return null;
+    const topic = country[1].toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    const frTopic = topic.startsWith("politi") ? "politiques" : topic.startsWith("econom") ? "économiques" : topic.startsWith("social") ? "sociales" : "sanitaires";
+    return {
+      toolCode: "MCP_BRAVE_SEARCH_NEWS",
+      args: { query: countryFr ? `actualités ${frTopic} République démocratique du Congo` : `${topic} news Democratic Republic of the Congo`, count: 5 },
+    };
+  }
+
   const directNewsQuestion = /^(?:quelles?\s+sont\s+les\s+actualit[eé]s?|what\s+(?:is|are)\s+the\s+news)\s+(?:[\p{L}\p{N}’'-]+\s+){0,4}(?:de|du|des|sur|en|about|in|of)\s+\S/iu.test(text);
+  if (directNewsQuestion && privateEnterpriseSearch.test(text)) return null;
   const news = directNewsQuestion || /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
     /(?:\b(?:derni[eè]res?|r[eé]centes?|aujourd['’]hui|latest|breaking)\b|\b(?:sur|concernant|about|of)\b)/i.test(text);
   const explicitWeb = /\b(?:cherche|recherche|rechercher|chercher|trouve|trouver|search|look\s+up|find)\b.{0,70}\b(?:web|internet|en ligne|online|brave)\b/i.test(text) ||
