@@ -578,7 +578,9 @@ async function checkPersonalAgenda(db, personal, team) {
     expect(await db.personalAgendaEntry.count({ where: { title } })).toBe(1);
     const page = await personal.newPage();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(base + "/chat");
+    // On mobile /chat opens the history drawer. Enter the personal thread created above.
+    await page.goto(base + "/chat?conversationId=" + encodeURIComponent(conversationId));
+    await expect(page.getByRole("dialog", { name: "Conversations", exact: true })).toHaveCount(0);
     const open = page.locator("[data-chat-mode-switch]").getByRole("button", { name: /^(Mon travail|My work)$/i });
     await open.click();
     const dialog = page.getByRole("dialog", { name: /^(Mon travail|My work)$/i });
