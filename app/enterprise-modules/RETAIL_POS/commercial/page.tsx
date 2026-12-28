@@ -26,7 +26,7 @@ export default async function RetailCommercialControlPage() {
   if (!member || !RETAIL_OWNER_ROLES.has(member.role)) notFound();
   return (
     <AppShell user={user} hideContextualBack>
-      <RetailCommercialWorkspace organizationId={organizationId} />
+      <RetailCommercialWorkspace key={`${user.id}:${organizationId}`} organizationId={organizationId} />
     </AppShell>
   );
 }
