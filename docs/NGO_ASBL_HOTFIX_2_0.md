@@ -104,3 +104,8 @@ Après la fusion #990 (main v1.81.1), la CI `52351680489` a rejeté le radio nat
 QA contrôlée locale sur un sous-ensemble de 5 fichiers TSX/JSX et les documents/sources normatifs réels : PASS (aucune exécution navigateur ni régression globale locale).
 
 La gate #670 du run `52354558919` a ensuite interprété `|| choice.id === "USD"` comme un fallback, bien que la sélection fût explicite. Les options et les deux contrôles avant mutation utilisent désormais la même allowlist `MEMBERSHIP_CURRENCIES` et `Set.has`, sans valeur par défaut. Le contrôle lexical officiel est satisfait pour le delta local, aucun seuil/test modifié. CI complète à rejouer.
+
+
+### 28/12/2026 — L10, obsolescence du décompte statutaire
+
+Sur le SHA précédent `8d113c1d2972e7d5408016a102da0b62eb87d24f`, 14/14 workflows GitHub Actions réussis. Ces preuves ne sont pas transférables au candidat modifié. Les décomptes devenus périmés après retrait, changement de classement, réunion non terminée ou modification de décision ne renvoient plus un seuil positif comme résultat actuel : `REVIEW_REQUIRED` sépare le résultat historique et les motifs de réexamen. Les nombres et pièces déclarés restent inchangés, les droits et révisions existants gouvernent la rectification ; aucune certification légale, aucun scrutin électronique, aucune mutation du PV. Assertions PostgreSQL ajoutées aux fixtures existantes : état courant, décision modifiée, correction de classement annulée, retrait et restauration du résultat après rectification autorisée. Le nouveau SHA doit repasser la CI et la recette rendue FR/EN. Aucun lot complet ni jalon supplémentaire comptabilisé.

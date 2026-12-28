@@ -8,7 +8,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.82.0
 
-ONG/ASBL : réconciliation des incréments de qualification SYCEBNL, rapprochement bancaire, cotisations, dossiers de travail, distributions et suivi-évaluation. Les preuves documentaires restent séparées des encaissements et le plan publié n’est pas remplacé ; aucune nouvelle qualification réglementaire ni comptabilisation automatique.
+ONG/ASBL : réconciliation des incréments de qualification SYCEBNL, rapprochement bancaire, cotisations, dossiers de travail, distributions et suivi-évaluation. Les preuves documentaires restent séparées des encaissements et le plan publié n’est pas remplacé ; aucune nouvelle qualification réglementaire ni comptabilisation automatique. Les décomptes statutaires périmés sont signalés comme historiques, sans résultat actuel positif.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 

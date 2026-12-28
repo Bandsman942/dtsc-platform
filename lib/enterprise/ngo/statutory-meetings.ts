@@ -117,7 +117,20 @@ export async function listStatutoryMeetingDecisions(tx:Prisma.TransactionClient,
   tx.enterpriseMeetingDecision.findMany({where,select:{id:true,title:true,decidedAt:true,updatedAt:true,ngoVoteTally:{select:voteFields}},orderBy:[{decidedAt:"desc"},{id:"asc"}],skip:(page-1)*pageSize,take:pageSize}),
   tx.enterpriseMeetingDecision.count({where}),
  ]);
- return {items:items.map(({ngoVoteTally,...decision})=>({...decision,tally:ngoVoteTally?{...ngoVoteTally,result:voteResult(ngoVoteTally),coverage:tallyCoverage(ngoVoteTally),stale:row.status!=="RECORDED"||row.meeting.status!=="COMPLETED"||ngoVoteTally.registrationRevision!==row.revision||ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime()}:null})),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
+ return {items:items.map(({ngoVoteTally,...decision})=>{
+  if(!ngoVoteTally)return {...decision,tally:null};
+  // A recorded tally refers to a specific registration and decision revision.
+  // Preserve the historic counts, but never advertise their thresholds as current
+  // once the source is no longer valid. No decision or meeting is mutated.
+  const reviewReasons:("REGISTRATION_WITHDRAWN"|"MEETING_NOT_COMPLETED"|"REGISTRATION_CHANGED"|"DECISION_CHANGED")[]=[];
+  if(row.status!=="RECORDED")reviewReasons.push("REGISTRATION_WITHDRAWN");
+  if(row.meeting.status!=="COMPLETED")reviewReasons.push("MEETING_NOT_COMPLETED");
+  if(ngoVoteTally.registrationRevision!==row.revision)reviewReasons.push("REGISTRATION_CHANGED");
+  if(ngoVoteTally.decisionUpdatedAt.getTime()!==decision.updatedAt.getTime())reviewReasons.push("DECISION_CHANGED");
+  const stale=reviewReasons.length>0;
+  const historicalResult=voteResult(ngoVoteTally);
+  return {...decision,tally:{...ngoVoteTally,result:stale?"REVIEW_REQUIRED":historicalResult,historicalResult,reviewReasons,coverage:tallyCoverage(ngoVoteTally),stale}};
+ }),pagination:pagination(page,total),registrationStatus:row.status,registrationRevision:row.revision,canWrite:ctx.canManage&&row.status==="RECORDED"&&row.meeting.status==="COMPLETED",canManage:false};
 }
 
 /** Documentary aggregate, not a ballot or legal certification. */
