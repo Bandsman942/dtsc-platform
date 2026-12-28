@@ -1,3 +1,10 @@
+## Retail #1112 — convergence registres commerciaux
+
+- [ ] Entreprise A : ralentir un GET et modifier deux fois le filtre ; seul le dernier résultat doit être visible, sans erreur tardive.
+- [ ] Enregistrer une règle/offre ou décider un retour en changeant les filtres pendant la mutation : relire la liste courante, sans rejouer le POST.
+- [ ] Exporter les trois listes FR/EN, CSV/XLSX/PDF, vérifier tous les filtres, montants et devises, pages complètes, aucun doublon ; provoquer une modification du total entre pages, aucun fichier ne doit être généré. Limite 5 000, changer d’entreprise pendant export : annulation.
+- [ ] Vérifier clair/sombre, mobile, clavier, deux entreprises et rôle non autorisé. Les critères matériels/offline/OMS #1112 restent distincts.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

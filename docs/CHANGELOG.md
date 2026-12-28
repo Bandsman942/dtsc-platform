@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.80.3 candidate — registres commerciaux Retail (#1112)
+
+- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre.
+- Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.
+- QA ciblée `qa:retail-register-1112`. Les cinq lots et certifications matérielles restent ouverts. Aucun changement Prisma ou de déploiement.
+
 ## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.
