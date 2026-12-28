@@ -18,6 +18,9 @@ echo "Regenerating and validating the canonical Prisma runtime contract..."
 pnpm prisma:generate
 node scripts/qa-prisma-canonical-party-runtime.mjs
 
+echo "Checking the health data encryption key (#1455)..."
+node scripts/check-health-encryption-key.mjs
+
 echo "Checking pending migrations and taking a Neon snapshot before migrating (#1408)..."
 node scripts/neon-pre-migration-guard.mjs
 

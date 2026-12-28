@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.80.1
+## Version du dépôt · v1.80.2
 
-Pharmacie : l’aide des champs s’ouvre au toucher et au clavier, la date du jour proposée suit le jour local au lieu de l’heure universelle, la vente propose les devises actives de la pharmacie et un nouveau produit part de sa devise principale. Une demande d’information sur une ordonnance exige un motif.
+Les données cliniques des patients sont chiffrées dans la base : allergies, antécédents, traitements, notes médicales, synthèses du dossier médical, alertes et notes confidentielles sont scellés en AES-256-GCM avec la clé `HEALTH_DATA_ENCRYPTION_KEY` avant d’atteindre Neon, et l’application les lit en clair comme avant. Le build de production s’arrête si la clé manque. Les données déjà enregistrées restent lisibles et sont chiffrées par un traitement quotidien, éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas activé.
 
 ### Vérifier la version en service
 
@@ -193,7 +193,7 @@ Avant de modifier le dépôt, lire [AGENTS.md](AGENTS.md), le [guide de contribu
 1. Partir du dernier `main`, ouvrir une issue avec ses labels et créer une branche numérotée. Utiliser Conventional Commits.
 2. Dans la même PR, incrémenter la [version SemVer](docs/RELEASE_VERSIONING.md), **adapter le README** et mettre à jour le changelog, les documents concernés et la recette. Remplacer le premier paragraphe sous « Version du dépôt » par l’évolution et son impact concret. Corriger aussi les rubriques que la modification rend obsolètes.
 3. Exécuter les contrôles locaux et les tests du domaine. Attendre les contrôles GitHub *Delivery governance*, *Quality*, *Migration* et les vérifications spécialisées applicables. Résoudre les remarques de revue et obtenir la validation du propriétaire avant fusion.
-4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma, prend un instantané Neon et refuse les migrations destructives non autorisées s’il y a des migrations en attente, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
+4. Après fusion, Vercel déploie uniquement depuis `main`. [Le script de production](vercel.sh) vérifie Prisma et la clé de chiffrement des données de santé, prend un instantané Neon et refuse les migrations destructives non autorisées s’il y a des migrations en attente, applique les migrations puis lance le build. Les previews sont désactivées. Aucun déploiement manuel depuis une branche.
 5. **Après chaque déploiement réussi**, vérifier la version et le contenu du README au SHA exact déclaré `READY`. Le [workflow de publication](.github/workflows/production-release.yml) contrôle la note et lie le README à la Release. Comparer la description au résultat livré. Tout écart exige une PR corrective avant de considérer la documentation à jour.
 
 ### Contrôles locaux

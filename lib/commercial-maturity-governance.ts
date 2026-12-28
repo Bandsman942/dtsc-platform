@@ -1,9 +1,9 @@
 import { listEnterpriseModuleCommercialAssessments, type EnterpriseModuleCommercialMaturity } from "@/lib/enterprise/module-commercial-readiness";
 import { listStandardModuleDefinitions, type StandardModuleMaturity } from "@/lib/modules/standard-module-registry";
+import { COMMERCIAL_MATURITY_LEVELS, type CommercialMaturity } from "@/lib/commercial-maturity-levels";
 import { prisma } from "@/lib/prisma";
 
-export const COMMERCIAL_MATURITY_LEVELS = ["BACKEND_READY", "READ_ONLY_UI", "OPERATIONAL_UI", "PROFESSIONAL_READY", "COMMERCIAL_READY"] as const;
-export type CommercialMaturity = (typeof COMMERCIAL_MATURITY_LEVELS)[number];
+export { COMMERCIAL_MATURITY_LEVELS, canTransitionCommercialMaturity, type CommercialMaturity } from "@/lib/commercial-maturity-levels";
 export type CommercialModuleType = "STANDARD" | "ERP";
 
 export type CommercialMaturityHistoryItem = {
@@ -245,13 +245,6 @@ export async function listCommercialMaturityCards(): Promise<CommercialMaturityC
 
 export async function getCommercialMaturityCard(moduleType: CommercialModuleType, moduleCode: string) {
   return (await listCommercialMaturityCards()).find((card) => card.moduleType === moduleType && card.moduleCode === moduleCode) || null;
-}
-
-export function canTransitionCommercialMaturity(from: CommercialMaturity, to: CommercialMaturity) {
-  const fromIndex = COMMERCIAL_MATURITY_LEVELS.indexOf(from);
-  const toIndex = COMMERCIAL_MATURITY_LEVELS.indexOf(to);
-  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return false;
-  return toIndex < fromIndex || toIndex === fromIndex + 1;
 }
 
 export function asCommercialMaturity(value: StandardModuleMaturity | EnterpriseModuleCommercialMaturity | string): CommercialMaturity {

@@ -1,3 +1,14 @@
+## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
+
+- Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.
+- Extension du client Prisma partagé (`lib/health-field-encryption.ts`) : les champs listés sont scellés à l’écriture, y compris dans les écritures imbriquées, et ouverts à la lecture, y compris dans les relations incluses. Les services santé n’ont pas changé.
+- Champs chiffrés : `HealthPatient` (allergies, antécédents, traitements chroniques, notes médicales), `HealthMedicalRecord` (8 synthèses), antécédents, allergies, traitements en cours, alertes et notes confidentielles du dossier.
+- Une recherche, un tri ou un regroupement sur un champ chiffré est refusé (`HEALTH_DATA_ENCRYPTED_FIELD_NOT_QUERYABLE`) ; le contrôle d’absence de valeur reste permis. Aucun code actuel ne filtre sur ces champs.
+- En production, écrire sans clé est refusé, et `vercel.sh` arrête le build si `HEALTH_DATA_ENCRYPTION_KEY` manque ou n’a pas 32 octets (`scripts/check-health-encryption-key.mjs`).
+- Les valeurs en clair écrites avant restent lisibles. `?healthEncryption=1` sur `workflows/process` les scelle par lots (cron 03:50 UTC), éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas `true` ; `dryRun=1` compte sans écrire. Aucune migration, aucune nouvelle route.
+- Le tableau de maturité commerciale (composant client) importait `lib/commercial-maturity-governance.ts`, qui lit la base : ses niveaux et sa règle de transition passent dans `lib/commercial-maturity-levels.ts`, et la QA vérifie qu’aucun composant client n’atteint `lib/prisma.ts`.
+- Tests : `qa-health-field-encryption-1455` (sans base, dans `qa:regression`) et `qa-health-field-encryption-postgres-1455` (Postgres migré, services réels, reprise et rotation).
+- Hors périmètre, PR suivantes : consultations, suppression logique, région des données.
 ## 2026-12-28 — v1.80.1 candidate — Pharmacie : finitions (aide, devises, date locale) (#1460)
 
 - **Aide des champs** : le point d’interrogation est un bouton, qui s’ouvre au toucher, au clic ou au clavier, placé hors du libellé pour que toucher le libellé place toujours le curseur dans le champ. Les ordonnances n’affichent plus d’aide générique sur chaque champ, seulement là où un texte existe ; l’aide de la substitution générique est écrite sous la case.
