@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.1
+## Version du dépôt · v1.82.0
+
+Santé : le sélecteur des onze modules n’affiche que les modules autorisés par le modèle d’accès du compte courant, avec recherche bilingue, choix neutre Design 3.0 et retour de focus. Les règles cliniques, le chiffrement et les écritures restent inchangés ; la refonte complète reste suivie par #1147.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 
