@@ -303,6 +303,7 @@
   "importFailed": "Import impossible.",
   "reconciliationPrepared": "La session de rapprochement a été préparée.",
   "matchRecorded": "La correspondance a été enregistrée.",
+  "confirmedWriteRefreshFailed": "L’action a bien été enregistrée, mais le détail n’a pas pu être actualisé. Consultez la liste avant toute nouvelle action.",
   "matchingFailed": "Rapprochement impossible.",
   "reconciliationCompleted": "Le rapprochement est clôturé et devient contrôlé.",
   "completionFailed": "Finalisation impossible.",

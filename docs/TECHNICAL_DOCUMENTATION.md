@@ -1385,3 +1385,8 @@ Tranche 10 : `AssistantThinkingIndicator` réutilise les états de requête Disc
 ## Entreprise 2.0 (#1312)
 
 [Répertoire, contexte, consentement et confidentialité](COMPANY_2.md).
+
+
+### Banque et Rapprochements — feedback Design 3.0 (#989)
+
+Les lectures GET des collections et des fiches utilisent `fetchOperationalFinanceJson` (statut/code HTTP conservés, pas de texte serveur arbitraire). Les listes conservent les agrégats, le debounce et les protections d'annulation et de changement de source. Le circuit `confirmedFinanceWrite` ne confond pas une écriture confirmée et un rafraîchissement impossible : le message FR/EN distingue les résultats et la liste est relue. Aucune API ou permission modifiée. Voir [recette #989](UX_FINANCE_BANK_FEEDBACK_989.md).
