@@ -248,6 +248,10 @@ export function ModuleSection({
   const locale = useAppLocale();
   const copy = getExperienceCopy(locale).workspace;
   const titleId = useId();
+  // For plain localized titles, the accessible name must survive SSR/hydration and
+  // the switch between the collapsed span and the dialog heading (#1413).
+  // Rich ReactNode titles retain the heading-based name.
+  const textTitle = typeof title === "string" && title.trim() ? title : undefined;
   const [open, setOpen] = useState(defaultOpen);
   const sectionRef = useRef<HTMLElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -323,7 +327,8 @@ export function ModuleSection({
         data-workspace-section
         data-workspace-density={density}
         data-workspace-section-inline
-        aria-labelledby={titleId}
+        aria-label={textTitle}
+        aria-labelledby={textTitle === undefined ? titleId : undefined}
         className={cn("w-full min-w-0 max-w-full scroll-mt-24 rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-4", className)}
       >
         <div data-workspace-section-header className={cn("mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2", hideHeading && "sr-only")}>
@@ -349,7 +354,8 @@ export function ModuleSection({
         data-workspace-section-open="true"
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-label={textTitle}
+        aria-labelledby={textTitle === undefined ? titleId : undefined}
         tabIndex={-1}
         className={cn("fixed inset-0 z-[80] flex min-w-0 max-w-full flex-col overflow-y-auto bg-dtsc-page", className)}
       >
@@ -382,7 +388,8 @@ export function ModuleSection({
       data-workspace-section
       data-workspace-density={density}
       data-workspace-section-open="false"
-      aria-labelledby={titleId}
+      aria-label={textTitle}
+        aria-labelledby={textTitle === undefined ? titleId : undefined}
       className={cn("w-full min-w-0 max-w-full scroll-mt-24 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface", className)}
     >
       <button
