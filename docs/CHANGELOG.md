@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1112)
+
+- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre.
+- Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.
+- QA ciblée `qa:retail-register-1112`. Les cinq lots et certifications matérielles restent ouverts. Aucun changement Prisma ou de déploiement.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
