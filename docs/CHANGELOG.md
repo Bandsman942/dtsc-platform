@@ -1,3 +1,8 @@
+## 2026-12-28 — v1.81.1 candidate — IA CX1 : requêtes publiques bornées (#1239)
+
+- Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
+- Tests de régression #1102 étendus ; aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.

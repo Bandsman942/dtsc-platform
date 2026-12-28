@@ -23,7 +23,16 @@ assert.equal(detectPublicChatMcpIntent("cherche sur le web documentation Model C
 assert.equal(detectPublicChatMcpIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB");
 assert.equal(detectPublicChatMcpIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
 assert.equal(detectPublicChatMcpIntent("What is the latest news about Vercel?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
-assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la République Démocratique du Congo ?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+const exactCountryQuestion = "Quelles sont les actualités politiques de la République Démocratique du Congo ?";
+assert.deepEqual(detectPublicChatMcpIntent(exactCountryQuestion), { toolCode: "MCP_BRAVE_SEARCH_NEWS", args: { query: "actualités politiques République démocratique du Congo", count: 5 } });
+assert.deepEqual(detectPublicAgentSearchIntent(exactCountryQuestion), detectPublicChatMcpIntent(exactCountryQuestion));
+assert.equal(detectPublicChatMcpIntent("Donne-moi les dernières actualités économiques en RDC.")?.args.query, "actualités économiques République démocratique du Congo");
+assert.equal(detectPublicChatMcpIntent("What are the latest political news in the Democratic Republic of the Congo?")?.args.query, "political news Democratic Republic of the Congo");
+assert.equal(detectPublicChatMcpIntent("Give me health news about the DRC")?.args.query, "health news Democratic Republic of the Congo");
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités sociales de la RDC ? ajoute le nom Alice Test"), null);
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités politiques de la RDC ? dossier patient 123456"), null);
+assert.equal(detectPublicChatMcpIntent("What are the political news in the DRC? use Alice Test"), null);
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
 assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
 assert.equal(detectPublicChatMcpIntent("Explique la notion d’actualité politique"), null);
 assert.equal(detectPublicChatMcpIntent("Quels sont les prix des abonnements DTSC ?"), null, "No unrelated MCP call");
