@@ -1,7 +1,15 @@
-## 2026-12-28 — v1.81.3 candidate — IA CX1 : requêtes publiques bornées (#1239)
+## 2026-12-28 — v1.81.4 candidate — IA CX1 : requêtes publiques bornées (#1239)
 
 - Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
 - Tests de régression #1102 étendus ; aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+
+## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
+
+- Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.
+- Le formulaire reste ouvert et les saisies restent disponibles sur refus ; un nouveau retour peut être annoncé à chaque tentative.
+- Une écriture confirmée ne devient pas un échec à cause du rafraîchissement : la fiche périmée est fermée et un avertissement distinct invite à consulter la liste avant de recommencer.
+- Reprise des rôles de couleur et de typographie Design 3.0 pour les retours d'encaissement ; aucun changement de droits, de transaction ni de schéma.
+- QA #985 dans la régression ; recette Gaming/Finance avec deux tenants requise.
 
 ## 2026-12-28 — v1.81.2 candidate — fiabilité accessible des sections (#1413)
 
