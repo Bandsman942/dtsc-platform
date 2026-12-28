@@ -1,3 +1,12 @@
+## 2026-12-28 — v1.79.1 candidate — Pharmacie : finitions (aide, devises, date locale) (#1460)
+
+- **Aide des champs** : le point d’interrogation est un bouton, qui s’ouvre au toucher, au clic ou au clavier, placé hors du libellé pour que toucher le libellé place toujours le curseur dans le champ. Les ordonnances n’affichent plus d’aide générique sur chaque champ, seulement là où un texte existe ; l’aide de la substitution générique est écrite sous la case.
+- **Date du jour** : la vente part du jour ouvré de l’organisation (fuseau de l’organisation), les ordonnances, la caisse, les achats, les réceptions et les inventaires de l’horloge locale. Avant, entre minuit et 1 h à Kinshasa, la veille était proposée.
+- **Devises** : la vente propose les devises actives de la pharmacie, devise principale en tête ; un nouveau produit part de la devise de la pharmacie au lieu de USD.
+- **Ordonnances** : « Demander une information » exige un motif.
+- Le menu « Plus » et le bouton d’aide sont traduits en anglais. Le reste des libellés codés en dur reste suivi dans #399.
+- Contrôle `scripts/qa-pharmacy-ux-lot3.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
 ## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
 
 - Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.

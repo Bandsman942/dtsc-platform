@@ -15,7 +15,7 @@ import { actionFeedback } from "@/lib/client-action-feedback";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { translate } from "@/lib/i18n";
 import { PHARMACY_PRODUCT_LABELS } from "@/lib/pharmacy-products";
-import { PharmacyMetric, PharmacyMetricGroup, PharmacyStatus, PharmacyTabs, formatPharmacyAmount, formatPharmacyQuantity } from "@/components/enterprise/pharmacy-ui";
+import { PharmacyFieldHelp, PharmacyMetric, PharmacyMetricGroup, PharmacyStatus, PharmacyTabs, formatPharmacyAmount, formatPharmacyQuantity, pharmacyLocalDate } from "@/components/enterprise/pharmacy-ui";
 import type { ToastNotice } from "@/lib/client-toast";
 
 type Opt = {
@@ -38,7 +38,7 @@ type SaleReferenceResult = { items: SaleReference[]; selected: SaleReference | n
 type Line = { id: string; productId: string; batchId: string; quantity: string; unit: string; unitPrice: string; totalLine: string; requiresPrescription: boolean; requiresPharmacistValidation: boolean };
 type Sale = { id: string; saleNumber: string; saleType: string; customerName: string | null; prescriptionId: string | null; cashierId: string; saleDate: string; currency: string; totalAmount: string; paidAmount: string; remainingAmount: string; paymentMethod: string | null; paymentStatus: string; pharmacistValidationStatus: string; status: string; stockImpactApplied: boolean; lines: Line[]; refunds: unknown[]; anomalies: unknown[] };
 type TaxChoice = { id: string; code: string; nameFr: string; nameEn: string };
-type Data = { taxCodes?: TaxChoice[]; metrics: Record<string, number | null>; financialKpiReliable: { today: boolean; month: boolean }; currency: string; sales: Sale[]; pagination: { page: number; pageSize: number; total: number; totalUnfiltered: number; pageCount: number }; products: Opt[]; members: Opt[]; departments: Opt[]; movements: Array<{ id: string; movementType: string; quantity: string; createdAt: string }> };
+type Data = { businessDate?: string; currencies?: Array<{ code: string; label: string }>; taxCodes?: TaxChoice[]; metrics: Record<string, number | null>; financialKpiReliable: { today: boolean; month: boolean }; currency: string; sales: Sale[]; pagination: { page: number; pageSize: number; total: number; totalUnfiltered: number; pageCount: number }; products: Opt[]; members: Opt[]; departments: Opt[]; movements: Array<{ id: string; movementType: string; quantity: string; createdAt: string }> };
 type FLine = { taxCodeId: string; additionalTaxCodeIds: string[]; taxCalculationMode: "NET" | "SEQUENTIAL"; taxEvidenceReference: string; productId: string; batchId: string; quantity: string; unit: string; unitPrice: string; lineDiscount: string; notes: string };
 type Form = { saleNumber: string; saleType: string; customerName: string; customerPhone: string; customerType: string; prescriptionId: string; prescriberName: string; cashierId: string; departmentId: string; saleDate: string; currency: string; globalDiscount: string; taxAmount: string; paidAmount: string; paymentMethod: string; paymentReference: string; notes: string; lines: FLine[] };
 type Tab = "dashboard" | "today" | "history" | "lines" | "validation" | "refunds" | "exceptional" | "receipts" | "anomalies" | "movements";
@@ -117,7 +117,7 @@ const emptyForm = (data: Data | null): Form => ({
   prescriberName: "",
   cashierId: data?.members[0]?.id || "",
   departmentId: "",
-  saleDate: new Date().toISOString().slice(0, 10),
+  saleDate: data?.businessDate || pharmacyLocalDate(),
   currency: data?.currency || "",
   globalDiscount: "0",
   taxAmount: "0",
@@ -359,7 +359,7 @@ function SaleForm({ organizationId, open, close, form, setForm, data, updateLine
       <Section title="Informations vente">
         <GridFields>
           <Choice name="saleType" labelText="Type de vente" value={form.saleType} onChange={(value) => setForm((current) => ({ ...current, saleType: value }))} options={["COUNTER", "PRESCRIPTION", "INSURANCE", "CREDIT", "INTERNAL_EXIT", "EXCEPTIONAL_EXIT", "OTHER"].map((value) => [value, label(value)])} />
-          <Choice name="currency" labelText="Devise de vente" value={form.currency} onChange={(value) => setForm((current) => ({ ...current, currency: value }))} options={[["USD", "Dollar américain (USD)"], ["CDF", "Franc congolais (CDF)"], ["EUR", "Euro (EUR)"]]} />
+          <Choice name="currency" labelText="Devise de vente" value={form.currency} onChange={(value) => setForm((current) => ({ ...current, currency: value }))} options={saleCurrencyOptions(data)} />
           <Choice name="cashierId" labelText="Caissier" value={form.cashierId} onChange={(value) => setForm((current) => ({ ...current, cashierId: value }))} options={(data?.members || []).map((member) => [member.id, member.name || "Collaborateur"])} />
           <ReferenceChoice organizationId={organizationId} open={open} kind="prescriptions" labelText="Ordonnance liée" value={form.prescriptionId} onChange={(value) => setForm((current) => ({ ...current, prescriptionId: value }))} />
           <Field name="customerName" labelText="Client ou patient"><Input value={form.customerName} onChange={(event) => setForm((current) => ({ ...current, customerName: event.target.value }))} /></Field>
@@ -485,6 +485,11 @@ function ReferenceChoice({ organizationId, open, kind, labelText, value, onChang
 }
 
 // Name, strength and form tell apart products that share a name (500 mg tablet vs 1 g tablet).
+// The pharmacy's active currencies, base first; the three defaults only while none is configured.
+function saleCurrencyOptions(data: Data | null) {
+  const configured = data?.currencies?.length ? data.currencies : [{ code: "USD", label: "Dollar américain" }, { code: "CDF", label: "Franc congolais" }, { code: "EUR", label: "Euro" }];
+  return configured.map((currency) => [currency.code, `${currency.label} (${currency.code})`]);
+}
 function referenceTitle(item: SaleReference) {
   const form = item.pharmaceuticalForm ? PHARMACY_PRODUCT_LABELS[item.pharmaceuticalForm] || item.pharmaceuticalForm.replaceAll("_", " ").toLocaleLowerCase("fr") : "";
   return [item.title, item.dosage, form].filter(Boolean).join(" · ");
@@ -502,10 +507,7 @@ function Card({ title, text }: { title: string; text: string }) {
   return <article className="rounded-2xl border bg-dtsc-surface p-4"><p className="font-black text-dtsc-ink">{title}</p><p className="mt-1 text-sm text-dtsc-muted">{text}</p></article>;
 }
 function Field({ name, labelText, children }: { name: string; labelText: string; children: ReactNode }) {
-  return <label className="grid min-w-0 gap-1">
-    <span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{labelText}{HELP[name] && <span title={HELP[name]} aria-label={HELP[name]}><CircleHelp className="h-3.5 w-3.5" /></span>}</span>
-    {children}
-  </label>;
+  return <PharmacyFieldHelp labelText={labelText} help={HELP[name]} icon={<CircleHelp className="h-4 w-4" aria-hidden="true" />}>{children}</PharmacyFieldHelp>;
 }
 function Choice({ name, labelText, value, onChange, options, disabled = false }: { name: string; labelText: string; value: string; onChange: (value: string) => void; options: string[][]; disabled?: boolean }) {
   return <Field name={name} labelText={labelText}><select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="h-11 w-full min-w-0 truncate rounded-xl border bg-dtsc-surface px-3 disabled:opacity-60"><option value="">Sélectionner...</option>{options.map(([id, optionLabel]) => <option key={id} value={id}>{optionLabel}</option>)}</select></Field>;

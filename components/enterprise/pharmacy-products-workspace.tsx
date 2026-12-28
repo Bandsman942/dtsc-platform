@@ -72,14 +72,14 @@ const FIELD_HELP: Record<string, { label: string; hint: string }> = {
   updatedAt: { label: "Dernière modification", hint: "Date de la dernière mise à jour de la fiche produit." },
 };
 
-function emptyForm(): ProductForm {
+function emptyForm(currency = "USD"): ProductForm {
   return {
     name: "", genericName: "", internalCode: "", barcode: "", manufacturer: "", brand: "", shortDescription: "", category: "MEDICINE",
     subcategory: "", pharmaceuticalForm: "TABLET", dosage: "", saleUnit: "UNIT", stockUnit: "UNIT", packaging: "", administrationRoute: "ORAL",
     prescriptionRequired: false, pharmacistValidationRequired: false, controlledProduct: false, otcAllowed: true, maxQuantityPerSale: "",
     genericSubstitutionAllowed: false, saleWarningMessage: "", stockTrackingEnabled: true, minStock: "0", maxStock: "", safetyStock: "",
     defaultLocation: "", shelf: "", unitsPerPackage: "", storageType: "AMBIENT", tempMin: "", tempMax: "", lightSensitive: false,
-    humiditySensitive: false, refrigerated: false, storageNotes: "", referencePurchasePrice: "", referenceSalePrice: "", currency: "USD",
+    humiditySensitive: false, refrigerated: false, storageNotes: "", referencePurchasePrice: "", referenceSalePrice: "", currency,
     targetMargin: "", taxRate: "", priceEditableAtSale: false, discountAllowed: true, maxDiscountRate: "", status: "ACTIVE",
     deactivationReason: "", notes: "",
   };
@@ -105,7 +105,8 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
-  const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [form, setForm] = useState<ProductForm>(() => emptyForm());
+  const [defaultCurrency, setDefaultCurrency] = useState("USD");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [productFormFilter, setProductFormFilter] = useState("");
@@ -138,10 +139,11 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
     setLoading(true);
     void fetch(`/api/enterprise/${organizationId}/pharmacy/products?${params.toString()}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        const body = (await response.json().catch(() => null)) as { products?: Product[]; totalCount?: number; totalUnfiltered?: number; pageCount?: number; message?: string } | null;
+        const body = (await response.json().catch(() => null)) as { products?: Product[]; totalCount?: number; totalUnfiltered?: number; pageCount?: number; defaultCurrency?: string | null; message?: string } | null;
         if (controller.signal.aborted) return;
         if (!response.ok) { setMessage(body?.message || "Chargement des produits impossible."); return; }
         setProducts(body?.products || []);
+        if (body?.defaultCurrency) setDefaultCurrency(body.defaultCurrency);
         setTotalCount(body?.totalCount || 0);
         setTotalUnfiltered(body?.totalUnfiltered ?? body?.totalCount ?? 0);
         setPageCount(Math.max(1, body?.pageCount || 1));
@@ -152,7 +154,7 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
   }, [organizationId, page, debouncedQuery, category, status, productFormFilter, flag, sort, reloadKey]);
   const load = useCallback(async () => { setReloadKey((value) => value + 1); }, []);
   function change(key: string, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
-  function openCreate() { setEditing(null); setForm(emptyForm()); setFormOpen(true); setMessage(""); }
+  function openCreate() { setEditing(null); setForm(emptyForm(defaultCurrency)); setFormOpen(true); setMessage(""); }
   function openEdit(product: Product) { setEditing(product); setForm(productForm(product)); setFormOpen(true); setMessage(""); }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

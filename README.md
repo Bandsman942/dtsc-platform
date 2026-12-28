@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.79.0
+## Version du dépôt · v1.79.1
 
-Un indépendant peut personnaliser une discussion ou l’Agent avec son profil de compte, sa fiche professionnelle et ses activités. Dans l’espace personnel, ouvrir **IA générale → Sources** et choisir les informations à utiliser. Ces trois choix sont désactivés par défaut et restent propres à la conversation.
+Pharmacie : l’aide des champs s’ouvre au toucher et au clavier, la date du jour proposée suit le jour local au lieu de l’heure universelle, la vente propose les devises actives de la pharmacie et un nouveau produit part de sa devise principale. Une demande d’information sur une ordonnance exige un motif.
 
 ### Vérifier la version en service
 
