@@ -740,6 +740,7 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
           const supportTitle=locale==="fr"?"Besoin d’accompagnement":"Get help";
           const openHelp=page.getByRole("region",{name:supportTitle,exact:true}).getByRole("button");
           await expect(openHelp).toHaveAttribute("aria-expanded","false");
+          await expect(page.getByRole("region",{name:supportTitle,exact:true})).toHaveAttribute("aria-label",supportTitle);
           const support=page.getByRole("dialog",{name:supportTitle,exact:true});
           // The server shows the button before React holds it: a key pressed in between is lost.
           await expect(async()=>{
@@ -756,6 +757,14 @@ test.describe.serial("Hotfix #1226 financial integrity (isolated browser and Pos
             }).join("\n")).catch(cause=>String(cause));
             throw new Error([error.message,"#1413 · "+page.url(),...trail,seen,"lang "+await page.locator("html").getAttribute("lang"),shown.slice(0,1500)].join("\n"));
           });
+          await expect(support).toHaveAttribute("aria-label",supportTitle);
+          await expect(support.getByRole("heading",{level:2,name:supportTitle,exact:true})).toBeVisible();
+          // A second open after keyboard dismissal keeps the same accessible name.
+          await page.keyboard.press("Escape");
+          await expect(support).not.toBeVisible();
+          await expect(openHelp).toBeFocused();
+          await openHelp.press("Enter");
+          await expect(support).toBeVisible();
           const back=support.getByRole("link",{name:locale==="fr"?"Revenir au module":"Return to the module",exact:true});
           await expect(back).toHaveAttribute("href","/enterprise-modules/"+module);
           await back.click();
