@@ -19,3 +19,8 @@ Base v1.28.0 officiellement publiée, main 2db57585d4f0b7d3083fdcb9cf5f3ccdffa6d
 ## 2026-12-28 — Réconciliation v1.82.0 candidate
 
 Base main `3654d07f98cc7042a4c220df39a0d7fc2edf8fd4` (v1.81.0). Portage ciblé des neuf fichiers métier/tests en conservant les évolutions courantes de l’interface, contrat, exécuteurs et traductions. Vérification de l’empreinte de périmètre et du service actuels : site actif dans l’organisation, droit VIEW_SALES, recontrôles avant/après lecture et restitution. JSON FR/EN valide ; trois scripts MJS passent `node --check`. Les anciens résultats de recette ne valent pas preuve de ce nouveau SHA. CI complète, PostgreSQL, contrat et E2E propriétaire non exécutés localement faute de dépendances ; déclenchés à la publication. L2 et les autres travaux du programme non couverts par cet incrément restent ouverts. Pas de fusion ou déploiement automatique de branche.
+
+
+### 2026-12-28 — Régression historique #1246
+
+Le contrôle de lecture des créances vérifie maintenant le site explicitement sélectionné, l'appartenance à l'organisation active et le filtre de même organisation sur la facture et le checkout. Contrôle local des quatre assertions et des autres assertions directes sur `finance.ts` : réussi. CI complète et preuve PostgreSQL sur le nouveau SHA : à exécuter. Aucun changement de logique de production dans ce commit ; aucune validation E2E utilisateur.
