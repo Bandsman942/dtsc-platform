@@ -23,7 +23,7 @@ import { EnterpriseSectorModuleWorkspace } from "@/components/enterprise/enterpr
 import { AppShell } from "@/components/layout/app-shell";
 import { getSession, requireUser } from "@/lib/auth";
 import { MANUFACTURING_MODULE_CODES, type ManufacturingModuleCode } from "@/lib/enterprise/manufacturing/constants";
-import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { resolveEnterpriseModuleCapabilities, resolveEnterpriseShellModuleAccess } from "@/lib/enterprise/module-access";
 import {
   getEnterpriseAdminLegacyRedirect,
   getEnterpriseModuleDescription,
@@ -124,8 +124,13 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
   }
 
   if (definition.routeKind === "SECTOR_HEALTH" || definition.routeKind === "SECTOR_PHARMACY") {
-    const [enabledModules, betaRecords] = await Promise.all([
-      prisma.enterpriseModule.findMany({ where: { organizationId, isEnabled: true }, select: { moduleCode: true } }),
+    const [visibleModuleCodes, betaRecords] = await Promise.all([
+      definition.routeKind === "SECTOR_HEALTH"
+        ? resolveEnterpriseShellModuleAccess({ userId: user.id, organizationId }).then(({ navigationDecisions }) =>
+            navigationDecisions.flatMap(decision =>
+              decision.allowed && decision.definition?.routeKind === "SECTOR_HEALTH" ? [decision.definition.code] : []))
+        : prisma.enterpriseModule.findMany({ where: { organizationId, isEnabled: true }, select: { moduleCode: true } })
+            .then(items => items.map(item => normalizeEnterpriseModuleCode(item.moduleCode))),
       definition.implementationStatus === "BETA"
         ? prisma.enterpriseSectorRecord.findMany({
             where: { organizationId, moduleCode: definition.code, sectorCode: organization.sectorCode || undefined, deletedAt: null },
@@ -143,7 +148,8 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
           organizationLogoUrl={organization.logoUrl}
           locale={user.locale}
           definition={definition}
-          enabledModuleCodes={enabledModules.map((item) => normalizeEnterpriseModuleCode(item.moduleCode))}
+          key={`${user.id}:${organizationId}:${definition.code}`}
+          enabledModuleCodes={visibleModuleCodes}
           records={JSON.parse(JSON.stringify(organization.sectorCode === "HEALTH_CARE" ? betaRecords.map(safeHealthLegacyProjection) : betaRecords))}
         />
       </AppShell>

@@ -25,3 +25,8 @@ L'interface ne confère jamais de permissions supplémentaires. Les données de 
 `pnpm qa:health-02`, QA régression, TypeScript, lint, build, navigateur FR/EN mobile, E2E propriétaire. Les contrôles n'ont pas encore été certifiés pour ce SHA.
 ### Correction structurelle : navigation sur les véritables routes des onze modules
 La version initiale améliorait `HealthcareAdminWorkspace`, qui n'est pas le point d'entrée effectif des pages /enterprise-modules/:moduleCode. Cette tranche étend `EnterpriseSectorModuleWorkspace`, chemin réellement rendu pour chacun des onze modules. En tête de module : retour au catalogue, titre, menu compact accessible, recherche FR/EN de sous-modules activés et navigation sans changement de droits. Le composant reste désactivé pour le secteur PHARMACY. Le contrat QA doit échouer si l'amélioration ne touche pas le routeur réel.
+
+
+### Convergence du 28/12/2026 — Design 3.0
+
+Le code de main comporte déjà la navigation des onze modules et les garde-fous de confidentialité. Ce candidat réconcilie la branche historique sur main 7aa69060, sans restaurer une ancienne branche de sécurité. Le sélecteur utilise les décisions de lecture canoniques du shell par utilisateur/tenant (pas la seule activation), conserve les contrôles des routes, utilise Button secondaire, état neutre, recherche bilingue et Échap avec restitution du focus. La Pharmacie indépendante et le chiffrement clinique restent inchangés. QA ciblée locale puis CI et E2E sur données synthétiques ; #1147 demeure ouvert, les scénarios de navigation/confidentialité historiques doivent être recertifiés sans fixture clinique réelle.

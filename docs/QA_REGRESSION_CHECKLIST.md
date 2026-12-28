@@ -1,3 +1,9 @@
+## HEALTH-02 #1147 — navigation Design 3.0
+
+- [ ] Deux rôles, deux tenants : un module Santé actif mais non lisible ne figure pas dans le sélecteur ; l'accès direct à la route reste refusé. Un module permis reste accessible ; changer de tenant réinitialise la navigation.
+- [ ] FR/EN, recherche sans accent, Échap, retour de focus et 44 px, clavier et lecteur d’écran, navigation mobile/desktop clair/sombre. Aucun retour flottant, accès catalogue distinct du retour shell.
+- [ ] Aucune donnée médicale réelle en CI ; Pharmacie indépendante et chiffrement clinique intacts. Les exports PHI et les onze workspaces internes restent à certifier séparément.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.81.0 candidate — convergence navigation Santé (#1147)
+
+- Le sélecteur utilise les décisions canoniques de lecture du shell, pas les seuls modules activés ; la Pharmacie indépendante garde son contrat.
+- Contrôles secondaires, sélection neutre, recherche bilingue insensible aux accents, fermeture Échap et restauration de focus ; réinitialisation au changement de tenant/module.
+- Aucun changement de données, chiffrement, routes API, règles cliniques ou permissions. QA navigation étendue. Refonte des onze registres et E2E propriétaire à poursuivre.
+
 ## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.

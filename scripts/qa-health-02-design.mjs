@@ -26,3 +26,15 @@ assert.match(sectorRouter,/aria-current=\{module\.code===moduleCode/,"Accessible
 assert.match(sectorRouter,/role="status"/,"Search empty-state feedback required");
 for(const code of modules)assert.ok(sectorRouter.includes('{code:"'+code+'"'),"Healthcare section missing from real routes: "+code);
 console.log("✅ HEALTH-02 navigation : 11 modules, cartes compactes, recherche, clavier et accès responsive");
+
+const modulePage=read("app/enterprise-modules/[moduleCode]/page.tsx");
+assert.match(modulePage,/resolveEnterpriseShellModuleAccess\(\{ userId: user\.id, organizationId \}\)/,"Sector navigation must use canonical per-user access");
+assert.match(modulePage,/decision\.allowed && decision\.definition\?\.routeKind === "SECTOR_HEALTH"/);
+assert.match(modulePage,/enabledModuleCodes=\{visibleModuleCodes\}/);
+assert.match(sectorRouter,/variant="outline" aria-expanded=\{expanded\}/);
+assert.match(sectorRouter,/event\.key==="Escape"/);
+assert.match(sectorRouter,/toggleRef\.current\?\.focus\(\)/);
+assert.match(sectorRouter,/disabled:bg-dtsc-selected/);
+assert.doesNotMatch(sectorRouter,/bg-cyan-600|disabled:text-cyan-700/);
+assert.match(sectorRouter,/definition\.routeKind === "SECTOR_PHARMACY"/);
+console.log("OK: Health navigation follows per-user shell access, neutral controls, focus return and accessible disclosure.");
