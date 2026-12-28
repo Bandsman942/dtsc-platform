@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.82.0 candidate — Contrôle de publication SYSCOHADA (#1230)
+
+- Renforcement du contrôle SYSCOHADA v2 avant publication : provenance, empreinte et compteurs du dataset, traductions, autorisation et chronologie. Le référentiel courant reste inchangé ; aucun template ni politique de posting v2 activé.
+- QA du pipeline locale réussie uniquement avec des fixtures synthétiques. La source est déclarée vérifiée dans le manifeste réel mais le statut légal reste REVIEW_REQUIRED et le dataset canonique reste absent; #161 demeure un prérequis.
+- Contrôles CI et E2E à rejouer. Préservation de v1.81.0 et du référentiel officiel courant.
+
 ## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
 
 - Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.
