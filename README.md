@@ -10,6 +10,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 Créances ouvertes par boutique dans la recherche privée Enterprise Intelligence : attribution par facture et checkout canoniques du même tenant, vérification site actif et droit VIEW_SALES, totaux par devise séparés, sans persistance historique pour un filtre explicite. Incrément L1/L3 uniquement ; autres lots de #1262 restent ouverts. Les suites de recette isolées préservent le quota de connexion réel sans partager un compteur épuisé entre Assistant et Réunions.
 
+Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
+
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 
 Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
