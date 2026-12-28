@@ -48,10 +48,16 @@ export async function listDistributions(tx:Prisma.TransactionClient,organization
  }
  const scope={organizationId,enrollmentId},where={...scope,...(search?{reference:{contains:search,mode:"insensitive" as const}}:{})};
  const [rows,total,requested,distributed,rejected]=await Promise.all([
-  tx.enterpriseNgoDistribution.findMany({where,select:{id:true,reference:true,status:true,revision:true,quantity:true,createdAt:true,decidedAt:true,createdByUserId:true,decisionReason:true,stockMovementId:true,inventoryItem:{select:{catalogItem:{select:{code:true,name:true,unitOfMeasure:{select:{name:true}}}}}},warehouse:{select:{code:true,name:true}},stockLot:{select:{lotNumber:true}}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),
+  tx.enterpriseNgoDistribution.findMany({where,select:{id:true,reference:true,status:true,revision:true,quantity:true,createdAt:true,decidedAt:true,createdByUserId:true,decisionReason:true,stockMovementId:true,decidedByUserId:true,inventoryItemId:true,warehouseId:true,storageLocationId:true,stockLotId:true,inventoryItem:{select:{catalogItem:{select:{code:true,name:true,unitOfMeasure:{select:{name:true}}}}}},warehouse:{select:{code:true,name:true}},stockLot:{select:{lotNumber:true}}},orderBy:[{createdAt:"desc"},{id:"asc"}],skip:(page-1)*20,take:20}),
   tx.enterpriseNgoDistribution.count({where}),tx.enterpriseNgoDistribution.count({where:{...scope,status:"REQUESTED"}}),tx.enterpriseNgoDistribution.count({where:{...scope,status:"DISTRIBUTED"}}),tx.enterpriseNgoDistribution.count({where:{...scope,status:"REJECTED"}}),
  ]);
- return {items:rows.map(({createdByUserId,...row})=>({...row,canDecide:rights.canManage&&createdByUserId!==userId&&row.status==="REQUESTED",canDistribute:rights.canManage&&active&&createdByUserId!==userId&&row.status==="REQUESTED"})),pagination:pagination(page,total),metrics:{requested,distributed,rejected},canWrite:rights.canWrite&&active,canManage:rights.canManage};
+ const movementIds=rows.flatMap(row=>row.stockMovementId?[row.stockMovementId]:[]);
+ const movements=movementIds.length?await tx.enterpriseStockMovement.findMany({where:{organizationId,id:{in:movementIds}},select:{id:true,movementType:true,direction:true,sourceEntityType:true,sourceEntityId:true,idempotencyKey:true,inventoryItemId:true,warehouseId:true,storageLocationId:true,stockLotId:true,quantity:true,createdByUserId:true}}):[];
+ const byId=new Map(movements.map(row=>[row.id,row]));
+ return {items:rows.map(({createdByUserId,decidedByUserId,inventoryItemId,warehouseId,storageLocationId,stockLotId,...row})=>{
+  const m=row.stockMovementId?byId.get(row.stockMovementId):undefined;
+  const physicalProof=row.status!=="DISTRIBUTED"?"NOT_APPLICABLE":m&&m.movementType==="NGO_DISTRIBUTION_OUT"&&m.direction==="OUT"&&m.sourceEntityType==="EnterpriseNgoDistribution"&&m.sourceEntityId===row.id&&m.idempotencyKey==="ngo-distribution:"+row.id&&m.inventoryItemId===inventoryItemId&&m.warehouseId===warehouseId&&m.storageLocationId===storageLocationId&&m.stockLotId===stockLotId&&m.quantity.eq(row.quantity)&&m.createdByUserId===decidedByUserId?"CONSISTENT":"DISPUTED";
+  return {...row,physicalProof,canDecide:rights.canManage&&createdByUserId!==userId&&row.status==="REQUESTED",canDistribute:rights.canManage&&active&&createdByUserId!==userId&&row.status==="REQUESTED"};}),pagination:pagination(page,total),metrics:{requested,distributed,rejected},canWrite:rights.canWrite&&active,canManage:rights.canManage};
 }
 export async function requestDistribution(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof distributionCreateSchema>){
  await access(tx,organizationId,userId,"write");
@@ -83,7 +89,10 @@ export async function prepareDistributionDecision(tx:Prisma.TransactionClient,or
 export async function finalizeDistributionDecision(tx:Prisma.TransactionClient,organizationId:string,userId:string,input:z.infer<typeof distributionDecisionSchema>,movementId:string|null){
  const status=input.decision==="DISTRIBUTE"?"DISTRIBUTED":"REJECTED";
  if((status==="DISTRIBUTED")!==!!movementId)throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
- if(movementId&&!await tx.enterpriseStockMovement.findFirst({where:{organizationId,id:movementId,movementType:"NGO_DISTRIBUTION_OUT",direction:"OUT",sourceEntityType:"EnterpriseNgoDistribution",sourceEntityId:input.distributionId}}))throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
+ if(movementId){
+  const request=await tx.enterpriseNgoDistribution.findFirst({where:{organizationId,id:input.distributionId,status:"REQUESTED",revision:input.revision}});
+  if(!request||!await tx.enterpriseStockMovement.findFirst({where:{organizationId,id:movementId,movementType:"NGO_DISTRIBUTION_OUT",direction:"OUT",sourceEntityType:"EnterpriseNgoDistribution",sourceEntityId:request.id,idempotencyKey:"ngo-distribution:"+request.id,inventoryItemId:request.inventoryItemId,warehouseId:request.warehouseId,stockLotId:request.stockLotId,storageLocationId:request.storageLocationId,quantity:request.quantity,createdByUserId:userId}}))throw new EnterpriseDomainError("NGO_DISTRIBUTION_STOCK_INVALID",409);
+ }
  const updated=await tx.enterpriseNgoDistribution.updateMany({where:{organizationId,id:input.distributionId,status:"REQUESTED",revision:input.revision,createdByUserId:{not:userId}},data:{status,stockMovementId:movementId,decidedAt:new Date(),decidedByUserId:userId,decisionReason:input.reason,revision:{increment:1}}});
  if(updated.count!==1)throw new EnterpriseDomainError("REVISION_CONFLICT",409);
  await tx.auditLog.create({data:{organizationId,userId,action:"ENTERPRISE_NGO_DISTRIBUTION_DECIDED",entity:"EnterpriseNgoDistribution",entityId:input.distributionId,beforeJson:{status:"REQUESTED"},afterJson:{status,movementId,revision:input.revision+1}}});

@@ -1,3 +1,5 @@
+> **Candidat ONG/ASBL #1277** — Rejouer `qa-ngo-funding-postgres-1273.mjs`, `qa-sycebnl-qualified-posting-postgres.mjs`, `qa-sycebnl-reference.mjs` ; vérifier actions de planification seulement avec adhésion sélectionnée et droits, devise explicite, FR/EN, 320–1440 px, aria-controls et couleurs sémantiques. Les 12 lots et 20 scénarios restent à certifier avant E2E final. Aucune validation propriétaire acquise.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.
