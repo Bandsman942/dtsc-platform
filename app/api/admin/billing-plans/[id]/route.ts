@@ -71,20 +71,24 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   const effectiveAt = new Date();
+  const english = {
+    nameEn: parsed.data.nameEn === undefined ? current.nameEn : parsed.data.nameEn || null,
+    descriptionEn: parsed.data.descriptionEn === undefined ? current.descriptionEn : parsed.data.descriptionEn || null,
+  };
   const updated = await prisma.$transaction(async (tx) => {
     let latestVersion = current.versions[0]?.version || 0;
     if (!latestVersion) {
-      await tx.billingPlanVersion.create({ data: { planId: current.id, version: 1, name: current.name, description: current.description, audience: current.audience, priceUsd: current.priceUsd, dailyMessageLimit: current.dailyMessageLimit, dailyTokenLimit: current.dailyTokenLimit, maxDocuments: current.maxDocuments, effectiveAt: current.createdAt, retiredAt: effectiveAt, createdByUserId: access.session.userId, reason: "Initial historical snapshot created before iteration 07 update" } });
+      await tx.billingPlanVersion.create({ data: { planId: current.id, version: 1, name: current.name, nameEn: current.nameEn, description: current.description, descriptionEn: current.descriptionEn, audience: current.audience, priceUsd: current.priceUsd, dailyMessageLimit: current.dailyMessageLimit, dailyTokenLimit: current.dailyTokenLimit, maxDocuments: current.maxDocuments, effectiveAt: current.createdAt, retiredAt: effectiveAt, createdByUserId: access.session.userId, reason: "Initial historical snapshot created before iteration 07 update" } });
       latestVersion = 1;
     } else {
       await tx.billingPlanVersion.updateMany({ where: { planId: current.id, version: latestVersion, retiredAt: null }, data: { retiredAt: effectiveAt } });
     }
-    const next = await tx.billingPlan.update({ where: { id }, data: { name: parsed.data.name, description: parsed.data.description, audience: parsed.data.audience, priceUsd: parsed.data.priceUsd, dailyMessageLimit: parsed.data.dailyMessageLimit, dailyTokenLimit: parsed.data.dailyTokenLimit, maxDocuments: parsed.data.maxDocuments, sortOrder: parsed.data.sortOrder, isActive: parsed.data.isActive } });
-    await tx.billingPlanVersion.create({ data: { planId: next.id, version: latestVersion + 1, name: next.name, description: next.description, audience: next.audience, priceUsd: next.priceUsd, dailyMessageLimit: next.dailyMessageLimit, dailyTokenLimit: next.dailyTokenLimit, maxDocuments: next.maxDocuments, effectiveAt, createdByUserId: access.session.userId, reason: parsed.data.reason } });
+    const next = await tx.billingPlan.update({ where: { id }, data: { name: parsed.data.name, description: parsed.data.description, ...english, audience: parsed.data.audience, priceUsd: parsed.data.priceUsd, dailyMessageLimit: parsed.data.dailyMessageLimit, dailyTokenLimit: parsed.data.dailyTokenLimit, maxDocuments: parsed.data.maxDocuments, sortOrder: parsed.data.sortOrder, isActive: parsed.data.isActive } });
+    await tx.billingPlanVersion.create({ data: { planId: next.id, version: latestVersion + 1, name: next.name, nameEn: next.nameEn, description: next.description, descriptionEn: next.descriptionEn, audience: next.audience, priceUsd: next.priceUsd, dailyMessageLimit: next.dailyMessageLimit, dailyTokenLimit: next.dailyTokenLimit, maxDocuments: next.maxDocuments, effectiveAt, createdByUserId: access.session.userId, reason: parsed.data.reason } });
     return next;
   });
 
-  await writeAuditLog({ userId: access.session.userId, action: "BILLING_PLAN_UPDATED", entity: "BillingPlan", entityId: updated.id, before: { name: current.name, audience: current.audience, priceUsd: Number(current.priceUsd), dailyMessageLimit: current.dailyMessageLimit, dailyTokenLimit: current.dailyTokenLimit, maxDocuments: current.maxDocuments, sortOrder: current.sortOrder, isActive: current.isActive }, after: { name: updated.name, audience: updated.audience, priceUsd: Number(updated.priceUsd), dailyMessageLimit: updated.dailyMessageLimit, dailyTokenLimit: updated.dailyTokenLimit, maxDocuments: updated.maxDocuments, sortOrder: updated.sortOrder, isActive: updated.isActive }, reasonCode: access.reasonCode, riskLevel: "HIGH", metadata: { reason: parsed.data.reason, slug: current.slug, effectiveAt: effectiveAt.toISOString(), versioned: true, capabilityDerivedFromImmutableSlug: true }, request: req });
+  await writeAuditLog({ userId: access.session.userId, action: "BILLING_PLAN_UPDATED", entity: "BillingPlan", entityId: updated.id, before: { name: current.name, nameEn: current.nameEn, description: current.description, descriptionEn: current.descriptionEn, audience: current.audience, priceUsd: Number(current.priceUsd), dailyMessageLimit: current.dailyMessageLimit, dailyTokenLimit: current.dailyTokenLimit, maxDocuments: current.maxDocuments, sortOrder: current.sortOrder, isActive: current.isActive }, after: { name: updated.name, nameEn: updated.nameEn, description: updated.description, descriptionEn: updated.descriptionEn, audience: updated.audience, priceUsd: Number(updated.priceUsd), dailyMessageLimit: updated.dailyMessageLimit, dailyTokenLimit: updated.dailyTokenLimit, maxDocuments: updated.maxDocuments, sortOrder: updated.sortOrder, isActive: updated.isActive }, reasonCode: access.reasonCode, riskLevel: "HIGH", metadata: { reason: parsed.data.reason, slug: current.slug, effectiveAt: effectiveAt.toISOString(), versioned: true, capabilityDerivedFromImmutableSlug: true }, request: req });
   await writeApiLog({ request: req, statusCode: 200, userId: access.session.userId, startedAt, metadata: { planId: updated.id } });
   return NextResponse.json({ ok: true, planId: updated.id, reasonCode: access.reasonCode });
 }

@@ -13,9 +13,9 @@ function requireToken(file, token, label) {
 
 // Contrat anti-ambiguïté Billing : la Console doit présenter l'offre commerciale,
 // l'abonnement et le niveau de capacité comme trois notions distinctes.
-requireToken("lib/console/console-billing.ts", "name: plan.name", "le nom commercial configuré doit rester l'identité de l'offre");
+requireToken("lib/console/console-billing.ts", "configuredName: plan.name", "le nom commercial configuré doit rester l'identité de l'offre");
 requireToken("lib/console/console-billing.ts", "capabilityLabel: getSaasPlanLabel", "le niveau de capacité doit être exposé séparément");
-requireToken("lib/console/console-billing.ts", "planName: subscription.plan.name", "l'abonnement doit afficher l'offre réellement liée");
+requireToken("lib/console/console-billing.ts", "planName: offerText(subscription.plan, locale).name", "l'abonnement doit afficher l'offre réellement liée");
 requireToken("components/admin/billing-plan-manager.tsx", "Offres et niveaux de capacité", "le catalogue doit distinguer offre et capacité");
 requireToken("components/admin/billing-plan-manager.tsx", "Audience de l’offre", "l'audience doit être qualifiée comme propriété de l'offre");
 requireToken("components/admin/admin-billing-subscriptions.tsx", "Offre commerciale", "la sélection d'abonnement doit nommer l'offre commerciale");

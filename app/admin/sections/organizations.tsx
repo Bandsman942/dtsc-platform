@@ -42,7 +42,7 @@ async function Company({ user, locale, params, canManage, can, allowedMap, organ
 async function Companies({ user, locale, t, params, pathname, pageSize, canManage, can }: ConsoleSectionContext) {
   const filters = { modules: params.modules, search: params.search, status: params.status, sectorId: params.sectorId, planId: params.planId };
   const [dataset, canExport] = await Promise.all([
-    getConsoleClientOrganizationsDataset({ ...filters, page: params.page, pageSize }),
+    getConsoleClientOrganizationsDataset({ ...filters, locale, page: params.page, pageSize }),
     can(CONSOLE_CAPABILITIES.AUDIT_EXPORT),
   ]);
   return (

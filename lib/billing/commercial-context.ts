@@ -8,6 +8,7 @@ export type CommercialAudience = "PERSONAL" | "ORGANIZATION" | "BOTH";
 export type CommercialOfferSnapshot = {
   id: string;
   name: string;
+  nameEn: string | null;
   slug: string;
   audience: CommercialAudience;
   dailyMessageLimit: number;
@@ -59,6 +60,7 @@ function normalizeAudience(value: string | null | undefined): CommercialAudience
 function snapshotOffer(plan: {
   id: string;
   name: string;
+  nameEn: string | null;
   slug: string;
   audience: string;
   dailyMessageLimit: number;
@@ -70,6 +72,7 @@ function snapshotOffer(plan: {
   return {
     id: plan.id,
     name: plan.name,
+    nameEn: plan.nameEn,
     slug: plan.slug,
     audience,
     dailyMessageLimit: plan.dailyMessageLimit,

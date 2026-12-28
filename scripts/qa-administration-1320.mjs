@@ -38,7 +38,7 @@ const SAME_IN_BOTH = {
   "admin-audit-tables.tsx": ["Webhook"],
   "admin-data-tables.tsx": ["Nom", "Email", "Rôle", "Statut", "Limites / jour", "Conversations", "Créé le"],
   "admin-settings-panel.tsx": ["{user}"],
-  "billing-plan-manager.tsx": ["Audience :"],
+  "billing-plan-manager.tsx": ["Audience :", "Version", "FR", "EN"],
   "client-organization-actions.tsx": ["error", "success"],
   "client-organizations-panel.tsx": ["error", "warning", "success"],
   "console-ai-configuration-panel.tsx": [": getAiModelCatalog() ·", "Tokens", ": SERVER_LIMITS / resolveAiAgentBudget() ·", ": BillingPlan ·"],

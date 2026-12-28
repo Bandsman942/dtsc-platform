@@ -1,4 +1,5 @@
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
+import { offerText } from "@/lib/billing/offer-text";
 import { getSaasPlanLabel, resolveSaasPlanCode } from "@/lib/billing/plans";
 import { CLIENT_ACTIVITY, type ClientActivityAction } from "@/lib/console/client-activity";
 import { contractEnd } from "@/lib/console/client-roles";
@@ -23,7 +24,7 @@ async function billing(organizationId: string, locale: "fr" | "en") {
     prisma.billingPlan.findMany({
       where: { isActive: true, audience: { in: ["ORGANIZATION", "BOTH"] } },
       orderBy: [{ sortOrder: "asc" }, { priceUsd: "asc" }],
-      select: { id: true, name: true, slug: true, priceUsd: true },
+      select: { id: true, name: true, nameEn: true, slug: true, priceUsd: true },
     }),
     prisma.organizationSubscription.count({ where: { organizationId } }),
   ]);
@@ -33,13 +34,13 @@ async function billing(organizationId: string, locale: "fr" | "en") {
     contract,
     ended: Boolean(end && new Date(end) <= new Date()),
     terms,
-    payments: payments.map(consolePaymentItem),
+    payments: payments.map((payment) => consolePaymentItem(payment, locale)),
     totals,
     awaitingValidation,
     plans: plans.map((plan) => {
       const offer = catalog.offers.find((item) => item.id === plan.id);
       const planCode = offer?.capabilityCode || resolveSaasPlanCode(plan);
-      return { id: plan.id, name: plan.name, priceUsd: offer?.priceUsd ?? Number(plan.priceUsd), planCode, capabilityLabel: getSaasPlanLabel(planCode, locale) };
+      return { id: plan.id, name: offerText(plan, locale).name, priceUsd: offer?.priceUsd ?? Number(plan.priceUsd), planCode, capabilityLabel: getSaasPlanLabel(planCode, locale) };
     }),
   };
 }

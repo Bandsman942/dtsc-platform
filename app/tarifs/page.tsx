@@ -6,6 +6,7 @@ import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
 import { OfferTabs } from "@/components/public/site/offer-tabs";
 import { PublicQuestions } from "@/components/public/site/public-questions";
 import { getPublishedBillingCatalog, type PublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
+import { offerText } from "@/lib/billing/offer-text";
 import { buildUrlForHostType, getSignInUrl } from "@/lib/domains";
 import { getSiteContent } from "@/lib/public-content/get-site-content";
 import { formatPublicNumber, formatStorage, pricingCopy } from "@/lib/public-i18n/pricing";
@@ -17,17 +18,8 @@ export const dynamic = "force-dynamic";
 
 type Offer = PublishedBillingCatalog["offers"][number];
 
-/** An offer renamed in the Console keeps its French text, declared as French, instead of an outdated translation. */
 function offerWording(offer: Offer, locale: PublicLocale) {
-  if (locale === "fr") return { name: offer.name, description: offer.positioningFr, highlights: offer.highlightsFr, aiMode: offer.aiModeFr };
-  return {
-    name: offer.nameEn ?? offer.name,
-    nameLang: offer.nameEn ? undefined : "fr",
-    description: offer.descriptionEn ?? offer.positioningFr,
-    descriptionLang: offer.descriptionEn ? undefined : "fr",
-    highlights: offer.highlightsEn,
-    aiMode: offer.aiModeEn,
-  };
+  return { ...offerText(offer, locale), highlights: locale === "en" ? offer.highlightsEn : offer.highlightsFr, aiMode: locale === "en" ? offer.aiModeEn : offer.aiModeFr };
 }
 
 /** The limits really applied to the account, in the words of the client. */

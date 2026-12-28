@@ -1,18 +1,21 @@
 import { PaymentStatus, Prisma } from "@prisma/client";
+import { offerText } from "@/lib/billing/offer-text";
 import { prisma } from "@/lib/prisma";
 
 /** A payment belongs to a company directly, or through the contract it settles. */
 export const paymentInclude = {
   user: { select: { id: true, name: true, email: true } },
-  subscription: { select: { plan: { select: { name: true } } } },
+  subscription: { select: { plan: { select: { name: true, nameEn: true } } } },
   organization: { select: { id: true, name: true, deletedAt: true } },
-  organizationSubscription: { select: { plan: { select: { name: true } }, organization: { select: { id: true, name: true, deletedAt: true } } } },
+  organizationSubscription: { select: { plan: { select: { name: true, nameEn: true } }, organization: { select: { id: true, name: true, deletedAt: true } } } },
   invoice: { select: { number: true, status: true } },
 } satisfies Prisma.PaymentInclude;
 
 type PaymentRow = Prisma.PaymentGetPayload<{ include: typeof paymentInclude }>;
 
-export function consolePaymentItem(payment: PaymentRow) {
+/** Without a language, as in an export, the offer keeps its French name. */
+export function consolePaymentItem(payment: PaymentRow, locale?: "fr" | "en") {
+  const plan = payment.organizationSubscription?.plan || payment.subscription?.plan || null;
   const organization = payment.organization || payment.organizationSubscription?.organization || null;
   return {
     id: payment.id,
@@ -22,7 +25,7 @@ export function consolePaymentItem(payment: PaymentRow) {
     status: payment.status as string,
     amount: payment.amount.toFixed(2),
     currency: payment.currency,
-    planName: payment.organizationSubscription?.plan.name || payment.subscription?.plan.name || null,
+    planName: plan && offerText(plan, locale).name,
     payerName: payment.user.name,
     payerEmail: payment.user.email,
     organization: organization ? { id: organization.id, name: organization.name, open: !organization.deletedAt } : null,

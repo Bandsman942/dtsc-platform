@@ -347,8 +347,10 @@ model ProfessionalToolNote {
 model BillingPlan {
   id                        String                     @id
   name                      String
+  nameEn                    String?
   slug                      String                     @unique
   description               String
+  descriptionEn             String?
   audience                  String                     @default("BOTH")
   priceUsd                  Decimal                    @db.Decimal(10, 2)
   dailyMessageLimit         Int
@@ -5702,7 +5704,9 @@ model BillingPlanVersion {
   planId               String
   version              Int
   name                 String
+  nameEn               String?
   description          String
+  descriptionEn        String?
   audience             String      @default("BOTH")
   priceUsd             Decimal     @db.Decimal(10, 2)
   dailyMessageLimit    Int

@@ -42,6 +42,10 @@
 
 - [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.
 
+## Offres en français et en anglais · #1339
+
+- [ ] [Recette](SAAS_PLANS_AND_ENTITLEMENTS.md#recette-propriétaire-1339) : saisie dans les deux langues, rappel, historique, Tarifs et Abonnement en anglais.
+
 ## Diffusions par e-mail · #1428
 
 - [ ] [Recette](SCALABILITY_SCALE4D_ADMIN_BROADCAST_EMAIL.md#recette-propriétaire-1428) : bilan des diffusions, relance d’un échec, nom dans l’objet.

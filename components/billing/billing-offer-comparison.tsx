@@ -7,7 +7,7 @@ import { translate } from "@/lib/i18n";
 
 type Audience = "PERSONAL" | "ORGANIZATION";
 type Offer = {
-  id: string; name: string; audience: Audience; priceUsd: number;
+  id: string; name: string; nameLang?: "fr"; audience: Audience; priceUsd: number;
   dailyMessageLimit: number; dailyTokenLimit: number; maxKnowledgeSources: number;
   maxUsers: number | null; maxDocuments: number | null; maxStorageMb: number | null;
 };
@@ -48,7 +48,7 @@ export function BillingOfferComparison({ offers, initialAudience, personalPlanId
                 {index === 0 ? t("firstOffer") : t("secondOffer")}
                 <select value={offer.id} onChange={event => index === 0 ? setLeftId(event.target.value) : setRightId(event.target.value)}
                   className="min-h-11 w-full min-w-0 rounded-lg border border-dtsc-border bg-dtsc-surface px-2 text-sm text-dtsc-ink focus-visible:ring-2 focus-visible:ring-dtsc-focus">
-                  {available.filter(candidate => index === 0 || candidate.id !== left.id).map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+                  {available.filter(candidate => index === 0 || candidate.id !== left.id).map(candidate => <option key={candidate.id} value={candidate.id} lang={candidate.nameLang}>{candidate.name}</option>)}
                 </select>
               </label>
               <p className="break-words text-base font-semibold tabular-nums text-dtsc-ink [overflow-wrap:anywhere]">{price(offer)}</p>
