@@ -5,6 +5,7 @@ import { SERVER_LIMITS } from "@/lib/ai/agent/policy";
 import { intelligenceProfileInventory } from "@/lib/ai/agent/intelligence-profiles";
 import { AI_TOOL_REGISTRY } from "@/lib/ai/tool-registry";
 import { SAAS_PLAN_CODES, getSaasPlanLabel } from "@/lib/billing/plans";
+import { offerText } from "@/lib/billing/offer-text";
 import { prisma } from "@/lib/prisma";
 
 export type ConsoleAiConfiguration = {
@@ -22,7 +23,7 @@ export type ConsoleAiConfiguration = {
  * plan limits. No secrets, customer identity or private tenant records.
  * This is a read projection, NOT an alternate source of AI entitlements.
  */
-export async function getConsoleAiConfiguration(): Promise<ConsoleAiConfiguration> {
+export async function getConsoleAiConfiguration(locale: "fr" | "en"): Promise<ConsoleAiConfiguration> {
   const providers = getAiProviderCatalog();
   const models = getAiModelCatalog();
   const configured = new Set(providers.filter((p) => Boolean(process.env[p.apiKeyEnv]?.trim())).map((p) => p.code));
@@ -30,7 +31,7 @@ export async function getConsoleAiConfiguration(): Promise<ConsoleAiConfiguratio
   const plans = await prisma.billingPlan.findMany({
     where: { isActive: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { name: true, audience: true, dailyMessageLimit: true, dailyTokenLimit: true, maxDocuments: true },
+    select: { name: true, nameEn: true, audience: true, dailyMessageLimit: true, dailyTokenLimit: true, maxDocuments: true },
     take: 100,
   }).catch(() => null);
 
@@ -65,7 +66,7 @@ export async function getConsoleAiConfiguration(): Promise<ConsoleAiConfiguratio
       allowedToolModes: SERVER_LIMITS[code].allowedToolModes,
     })),
     intelligenceProfiles: intelligenceProfileInventory(AI_TOOL_REGISTRY),
-    commercialOffers: plans,
+    commercialOffers: plans?.map(({ nameEn, ...plan }) => ({ ...plan, name: offerText({ name: plan.name, nameEn }, locale).name })) ?? null,
     source: { models: "AI_MODEL_CATALOG", agent: "SERVER_LIMITS", offers: "BillingPlan" },
   };
 }

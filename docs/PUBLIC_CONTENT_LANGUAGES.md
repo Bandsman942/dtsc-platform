@@ -25,7 +25,7 @@ Une page publique est entièrement dans une langue, et son adresse décide de la
 | Toutes les pages, un fichier par page, français et anglais côte à côte | `lib/public-i18n/*.ts` |
 | Contenu saisi dans la Console | [Site public](STANDARD_DTSC_CONTENT_CONSOLE.md#site-public-1379) |
 | Pages légales | `lib/legal`, voir [Textes légaux](LEGAL_TEXTS.md) |
-| Nom et description des offres | Console, traduits par `lib/billing/offer-texts-en.ts` |
+| Nom et description des offres | Console, « Offres » : un texte français et un texte anglais, voir [Deux langues](SAAS_PLANS_AND_ENTITLEMENTS.md#deux-langues-1339) |
 
 - Le français et l'anglais ont les mêmes clés, le même nombre d'éléments et les mêmes liens.
 - Aucun texte visible dans les pages ni dans les composants.

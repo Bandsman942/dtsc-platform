@@ -5,6 +5,7 @@ import { getDashboardCopy } from "@/lib/dashboard/i18n";
 import { enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
 import { listUserIdentityLinksForWorkspace } from "@/lib/enterprise/identity-links/service";
 import { fillExperienceTemplate } from "@/lib/experience-i18n";
+import { offerText } from "@/lib/billing/offer-text";
 import { buildVisibleNotificationWhereForSession } from "@/lib/notification-access";
 import { keptNotifications } from "@/lib/notification-retention";
 import { getActiveOrganizationId } from "@/lib/organizations";
@@ -93,6 +94,7 @@ type WorkspaceBillingUsageRow = {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean | null;
   planName: string | null;
+  planNameEn: string | null;
   planDailyMessageLimit: number | null;
   planDailyTokenLimit: number | null;
   planMaxDocuments: number | null;
@@ -119,6 +121,7 @@ async function getWorkspaceBillingUsageSnapshot(
       latest."currentPeriodEnd",
       latest."cancelAtPeriodEnd",
       latest."planName",
+      latest."planNameEn",
       latest."planDailyMessageLimit",
       latest."planDailyTokenLimit",
       latest."planMaxDocuments"
@@ -140,6 +143,7 @@ async function getWorkspaceBillingUsageSnapshot(
         subscription."currentPeriodEnd",
         subscription."cancelAtPeriodEnd",
         plan."name" AS "planName",
+        plan."nameEn" AS "planNameEn",
         plan."dailyMessageLimit" AS "planDailyMessageLimit",
         plan."dailyTokenLimit" AS "planDailyTokenLimit",
         plan."maxDocuments" AS "planMaxDocuments"
@@ -161,6 +165,7 @@ async function getWorkspaceBillingUsageSnapshot(
     currentPeriodEnd: null,
     cancelAtPeriodEnd: null,
     planName: null,
+    planNameEn: null,
     planDailyMessageLimit: null,
     planDailyTokenLimit: null,
     planMaxDocuments: null,
@@ -303,7 +308,7 @@ export async function getPersonalWorkspaceSummary({
         currentPeriodEnd: billingUsage.currentPeriodEnd,
         cancelAtPeriodEnd: billingUsage.cancelAtPeriodEnd || false,
         plan: {
-          name: billingUsage.planName || copy.workspaceFreePlan,
+          name: billingUsage.planName ? offerText({ name: billingUsage.planName, nameEn: billingUsage.planNameEn }, user.locale).name : copy.workspaceFreePlan,
           dailyMessageLimit: billingUsage.planDailyMessageLimit ?? user.dailyMessageLimit,
           dailyTokenLimit: billingUsage.planDailyTokenLimit ?? user.dailyTokenLimit,
           maxDocuments: billingUsage.planMaxDocuments ?? 0,

@@ -20,9 +20,14 @@ import { translate } from "@/lib/i18n";
 export type ManagedBillingPlan = {
   id: string;
   name: string;
-  configuredName?: string;
+  nameLang?: "fr";
+  configuredName: string;
+  nameEn: string | null;
   slug: string;
   description: string;
+  descriptionLang?: "fr";
+  configuredDescription: string;
+  descriptionEn: string | null;
   audience?: string;
   audienceCode: "PERSONAL" | "ORGANIZATION" | "BOTH";
   priceUsd: number;
@@ -38,7 +43,9 @@ export type ManagedBillingPlan = {
   capabilityCode?: string;
   capabilityLabel?: string;
   catalogReleaseId?: string | null;
-  aiModeFr?: string | null;
+  aiMode?: string | null;
+  versionCount: number;
+  versions: Array<{ id: string; version: number; name: string; nameEn: string | null; description: string; descriptionEn: string | null; priceUsd: number; effectiveAt: string; reason: string | null }>;
   limits: {
     maxUsers: number;
     maxStorageMb: number;
@@ -59,6 +66,15 @@ export type ManagedBillingPlan = {
   };
 };
 
+/** Written by the server for the state found before the first change: nobody gave a reason. */
+const FIRST_VERSION_REASON = "Initial historical snapshot created before iteration 07 update";
+
+type OfferTexts = Pick<ManagedBillingPlan, "name" | "description"> & { nameEn: string; descriptionEn: string };
+
+function savedTexts(plan: ManagedBillingPlan): OfferTexts {
+  return { name: plan.configuredName, description: plan.configuredDescription, nameEn: plan.nameEn ?? "", descriptionEn: plan.descriptionEn ?? "" };
+}
+
 const PERSONAL_CANONICAL_OFFER_IDS = new Set(["freemium", "starter", "growth", "premium"]);
 
 function isCanonicalAudienceLocked(plan: ManagedBillingPlan) {
@@ -68,6 +84,7 @@ function isCanonicalAudienceLocked(plan: ManagedBillingPlan) {
 export function BillingPlanManager({ plans, canManage, locale }: { plans: ManagedBillingPlan[]; canManage: boolean; locale: string }) {
   const router = useRouter();
   const [editingPlan, setEditingPlan] = useState<ManagedBillingPlan | null>(null);
+  const [texts, setTexts] = useState<OfferTexts>({ name: "", description: "", nameEn: "", descriptionEn: "" });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const t = (key: string) => translate(locale, `adminBillingControl.${key}`);
@@ -75,14 +92,26 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
   const english = locale === "en";
   useToastMessage(message);
 
+  function openPlan(plan: ManagedBillingPlan) {
+    setTexts(savedTexts(plan));
+    setEditingPlan(plan);
+  }
+
+  const saved = editingPlan ? savedTexts(editingPlan) : null;
+  // The French text changed and its translation did not: the two may no longer say the same thing.
+  const translationToCheck = Boolean(saved) && (["name", "description"] as const).some((field) => {
+    const translation = `${field}En` as const;
+    return texts[field].trim() !== saved![field] && texts[translation].trim() !== "" && texts[translation].trim() === saved![translation];
+  });
+  const translationMissing = !texts.nameEn.trim() || !texts.descriptionEn.trim();
+
   async function updatePlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingPlan) return;
     const formData = new FormData(event.currentTarget);
     const payload = {
       audience: String(formData.get("audience") || editingPlan.audienceCode),
-      name: String(formData.get("name") || ""),
-      description: String(formData.get("description") || ""),
+      ...texts,
       priceUsd: String(formData.get("priceUsd") || ""),
       dailyMessageLimit: String(formData.get("dailyMessageLimit") || ""),
       dailyTokenLimit: String(formData.get("dailyTokenLimit") || ""),
@@ -148,19 +177,20 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="w-full min-w-0 sm:flex-1">
                       <p className="text-xs font-black uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-300">{english ? "Commercial offer" : "Offre commerciale"}</p>
-                      <h3 className="mt-1 break-normal text-xl font-black text-dtsc-ink">{plan.name}</h3>
+                      <h3 className="mt-1 break-normal text-xl font-black text-dtsc-ink" lang={plan.nameLang}>{plan.name}</h3>
                       {plan.audience && <p className="mt-2 text-xs font-bold leading-5 text-dtsc-ink">Audience : {plan.audience}</p>}
                       {plan.catalogReleaseId ? <p className="mt-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">{english ? "Published catalog" : "Catalogue publié"} : {plan.catalogReleaseId.split("-")[0]}</p> : null}
-                      <p className="mt-2 text-sm font-medium leading-6 text-dtsc-ink">{plan.description}</p>
+                      <p className="mt-2 text-sm font-medium leading-6 text-dtsc-ink" lang={plan.descriptionLang}>{plan.description}</p>
                     </div>
                     <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end">
+                      {!plan.nameEn || !plan.descriptionEn ? <StatusBadge tone="warning" className="shrink-0 whitespace-nowrap rounded-full">{english ? "English missing" : "Anglais manquant"}</StatusBadge> : null}
                       <StatusBadge tone={plan.isActive ? "success" : "neutral"} className="shrink-0 whitespace-nowrap rounded-full">
                         {plan.isActive ? (english ? "Available" : "Commercialisée") : (english ? "Unavailable" : "Non commercialisée")}
                       </StatusBadge>
                       {canManage && (
                         <ActionMenu
                           label={`${english ? "Offer actions" : "Actions de l’offre"} ${plan.name}`}
-                          items={[{ key: "edit", label: english ? "Edit commercial offer" : "Modifier l’offre commerciale", icon: Edit3, onSelect: () => setEditingPlan(plan) }]}
+                          items={[{ key: "edit", label: english ? "Edit commercial offer" : "Modifier l’offre commerciale", icon: Edit3, onSelect: () => openPlan(plan) }]}
                         />
                       )}
                     </div>
@@ -187,7 +217,7 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                       <span>{plan.dailyTokenLimit.toLocaleString(dateLocale)} {english ? "tokens/day" : "tokens/jour"}</span>
                       <span>{plan.maxDocuments.toLocaleString(dateLocale)} {english ? "AI knowledge sources" : "sources de connaissance IA"}</span>
                     </div>
-                    {plan.aiModeFr && plan.audienceCode === "ORGANIZATION" ? <p className="mt-2 text-xs font-medium leading-5 text-dtsc-ink">{locale === "en" ? "AI" : "IA"} : {plan.aiModeFr}</p> : null}
+                    {plan.aiMode && plan.audienceCode === "ORGANIZATION" ? <p className="mt-2 text-xs font-medium leading-5 text-dtsc-ink">{locale === "en" ? "AI" : "IA"} : {plan.aiMode}</p> : null}
                   </div>
 
                   {plan.audienceCode === "ORGANIZATION" || plan.audienceCode === "BOTH" ? (
@@ -223,6 +253,21 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                   <p className="mt-3 text-xs font-semibold text-dtsc-ink">
                     {plan.audienceCode === "PERSONAL" ? (english ? "Individual subscriptions" : "Abonnements individuels") : (english ? "Organization subscriptions" : "Abonnements d’organisation")} : {plan.audienceCode === "PERSONAL" ? plan.userSubscriptionCount : plan.organizationSubscriptionCount}
                   </p>
+                  {plan.versions.length ? (
+                    <details className="mt-3 rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2">
+                      <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-dtsc-ink">{english ? "Version history" : "Historique des versions"} · {plan.versionCount}</summary>
+                      <ol className="divide-y divide-dtsc-border text-xs leading-5 text-dtsc-ink">
+                        {plan.versions.map((version) => (
+                          <li key={version.id} className="min-w-0 space-y-1 break-words py-3">
+                            <p className="font-semibold">Version {version.version} · {new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium" }).format(new Date(version.effectiveAt))} · {version.priceUsd.toFixed(2)} USD</p>
+                            <p lang="fr"><strong>FR</strong> {version.name} : {version.description}</p>
+                            <p lang={version.nameEn || version.descriptionEn ? "en" : undefined}><strong>EN</strong> {version.nameEn || version.descriptionEn ? [version.nameEn, version.descriptionEn].filter(Boolean).join(": ") : english ? "No English text" : "Aucun texte anglais"}</p>
+                            {version.reason && version.reason !== FIRST_VERSION_REASON ? <p className="text-dtsc-muted">{english ? "Reason" : "Motif"} : {version.reason}</p> : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  ) : null}
                 </article>
               ))}
             </div>
@@ -235,8 +280,8 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
           <form onSubmit={updatePlan} className="grid gap-4 md:grid-cols-2">
             <p className="rounded-lg border border-cyan-300/40 bg-cyan-400/10 p-4 text-sm font-semibold leading-6 text-dtsc-ink md:col-span-2">
               {english
-                ? "You are editing the commercial offer. Once saved, its name, description, price, quotas, display order and availability are published through the canonical resolver to the site, Billing workspace, Console and DTSC AI contexts. Plan-version history keeps the previous commercial state auditable."
-                : "Vous modifiez l’offre commerciale. Après enregistrement, son nom, sa description, son prix, ses quotas, son ordre d’affichage et sa disponibilité sont publiés par le resolver canonique vers le site, l’espace Abonnement, la Console et les contextes IA DTSC. L’historique des versions conserve l’état commercial précédent pour l’audit."}
+                ? "Once saved, the site, Subscription, the Console and the assistant show these texts, this price and these limits. The previous version stays in the history."
+                : "Après enregistrement, le site, l’espace Abonnement, la Console et l’assistant affichent ces textes, ce prix et ces limites. La version précédente reste dans l’historique."}
             </p>
             <FormField label={english ? "Offer audience" : "Audience de l’offre"} hint={isCanonicalAudienceLocked(editingPlan) ? (english ? "Canonical offer: audience is locked." : "Offre canonique : l’audience est verrouillée.") : undefined}>
               {isCanonicalAudienceLocked(editingPlan) ? <input type="hidden" name="audience" value={editingPlan.audienceCode} /> : null}
@@ -246,15 +291,34 @@ export function BillingPlanManager({ plans, canManage, locale }: { plans: Manage
                 <option value="BOTH">{english ? "Individual and organization" : "Individuel et organisation"}</option>
               </select>
             </FormField>
-            <FormField label={english ? "Commercial offer name" : "Nom de l’offre commerciale"} hint={english ? "Published everywhere this offer is displayed." : "Publié partout où cette offre est affichée."}>
-              <Input name="name" defaultValue={editingPlan.configuredName || editingPlan.name} minLength={2} maxLength={120} required />
-            </FormField>
-            <FormField label={english ? "Monthly price in USD" : "Prix mensuel en USD"}>
+            <FormField label={english ? "Monthly price in USD" : "Prix mensuel en USD"} className="content-start">
               <Input name="priceUsd" type="number" min="0" max="1000000" step="0.01" defaultValue={editingPlan.priceUsd} readOnly={editingPlan.id === "freemium"} required />
             </FormField>
-            <FormField label={english ? "Commercial description" : "Description commerciale"} hint={english ? "This becomes the primary offer description on Billing and public pricing cards." : "Cette description devient le texte principal des cartes Abonnement et Tarifs."} className="md:col-span-2">
-              <textarea name="description" defaultValue={editingPlan.description} minLength={10} maxLength={1000} required className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm font-semibold text-dtsc-ink" />
-            </FormField>
+            {([
+              { title: english ? "French texts" : "Textes en français", lang: "fr", nameField: "name", descriptionField: "description", required: true,
+                nameLabel: english ? "Commercial offer name" : "Nom de l’offre commerciale", nameHint: english ? "Published everywhere this offer is displayed." : "Publié partout où cette offre est affichée.",
+                descriptionLabel: english ? "Commercial description" : "Description commerciale", descriptionHint: english ? "This becomes the primary offer description on Billing and public pricing cards." : "Cette description devient le texte principal des cartes Abonnement et Tarifs." },
+              { title: english ? "English texts" : "Textes en anglais", lang: "en", nameField: "nameEn", descriptionField: "descriptionEn", required: false,
+                nameLabel: english ? "Offer name in English" : "Nom de l’offre en anglais", nameHint: english ? "Shown to people who read the platform in English." : "Affiché aux personnes qui lisent la plateforme en anglais.",
+                descriptionLabel: english ? "Description in English" : "Description en anglais", descriptionHint: english ? "Same places as the French description." : "Aux mêmes endroits que la description en français." },
+            ] as const).map((group) => (
+              <fieldset key={group.lang} className="grid min-w-0 content-start gap-4 rounded-xl border border-dtsc-border p-4">
+                <legend className="px-1 text-sm font-semibold text-dtsc-ink">{group.title}</legend>
+                <FormField label={group.nameLabel} hint={group.nameHint} required={group.required}>
+                  <Input name={group.nameField} lang={group.lang} value={texts[group.nameField]} onChange={(event) => setTexts((current) => ({ ...current, [group.nameField]: event.target.value }))} minLength={2} maxLength={120} required={group.required} />
+                </FormField>
+                <FormField label={group.descriptionLabel} hint={group.descriptionHint} required={group.required}>
+                  <textarea name={group.descriptionField} lang={group.lang} value={texts[group.descriptionField]} onChange={(event) => setTexts((current) => ({ ...current, [group.descriptionField]: event.target.value }))} minLength={10} maxLength={1000} required={group.required} className="min-h-32 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-sm leading-6 text-dtsc-ink" />
+                </FormField>
+              </fieldset>
+            ))}
+            <div role="status" className="md:col-span-2">
+              {translationToCheck ? (
+                <p className="rounded-lg bg-dtsc-warning-soft p-3 text-sm font-semibold leading-6 text-dtsc-warning">{english ? "You changed the French text. Check that the English text still says the same thing." : "Vous avez changé le texte français. Vérifiez que le texte anglais dit toujours la même chose."}</p>
+              ) : translationMissing ? (
+                <p className="rounded-lg bg-dtsc-warning-soft p-3 text-sm font-semibold leading-6 text-dtsc-warning">{english ? "An English text is missing: the French one is shown to English readers." : "Il manque un texte anglais : le texte français s’affiche à la place pour les lecteurs anglophones."}</p>
+              ) : null}
+            </div>
             <FormField label={t("dailyMessages")}><Input name="dailyMessageLimit" type="number" min="1" max="1000000" defaultValue={editingPlan.dailyMessageLimit} required /></FormField>
             <FormField label={t("dailyTokens")}><Input name="dailyTokenLimit" type="number" min="1000" max="1000000000" defaultValue={editingPlan.dailyTokenLimit} required /></FormField>
             <FormField label={english ? "Maximum AI knowledge sources" : "Sources de connaissance IA maximum"}><Input name="maxDocuments" type="number" min="0" max="1000000" defaultValue={editingPlan.maxDocuments} required /></FormField>

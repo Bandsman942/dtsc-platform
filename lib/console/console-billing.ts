@@ -3,16 +3,18 @@ import { currentSubscriptions } from "./current-subscriptions";
 import { consolePaymentItem, paymentInclude, paymentTotals } from "./console-payments";
 import { type PaymentStatus, Prisma } from "@prisma/client";
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
+import { offerText } from "@/lib/billing/offer-text";
 import { getPlanUsageLimits } from "@/lib/billing/plan-limits";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
 import { getSaasPlanLabel, resolveSaasPlanCode } from "@/lib/billing/plans";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { prisma } from "@/lib/prisma";
 
-function audienceLabel(audience: string) {
-  if (audience === "PERSONAL") return "Compte personnel";
-  if (audience === "ORGANIZATION") return "Organisation cliente";
-  return "Personnel et organisation";
+function audienceLabel(audience: string, locale?: string) {
+  const english = locale === "en";
+  if (audience === "PERSONAL") return english ? "Personal account" : "Compte personnel";
+  if (audience === "ORGANIZATION") return english ? "Client organization" : "Organisation cliente";
+  return english ? "Personal and organization" : "Personnel et organisation";
 }
 
 type PublishedCatalog = Awaited<ReturnType<typeof getPublishedBillingCatalog>>;
@@ -24,7 +26,7 @@ export const organizationBillingInclude = {
   billingRecords: { orderBy: { createdAt: "desc" }, take: 1 },
   subscriptions: {
     orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-    include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: { plan: { select: { id: true, name: true, nameEn: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
     take: 1,
   },
 } satisfies Prisma.OrganizationInclude;
@@ -47,7 +49,7 @@ export function organizationBillingItem(organization: Prisma.OrganizationGetPayl
     subscription: subscription ? {
       id: subscription.id,
       planId: subscription.planId,
-      planName: subscription.plan.name,
+      planName: offerText(subscription.plan, locale).name,
       planCode: planCode || "STARTER",
       capabilityLabel: getSaasPlanLabel(planCode || "STARTER", locale),
       priceUsd: publishedOffer?.priceUsd ?? Number(subscription.plan.priceUsd),
@@ -79,7 +81,7 @@ export async function getConsoleBillingDataset(input: {
   const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const paymentPaging = parseConsolePagination({ page: input.paymentPage, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const search = normalizeConsoleSearch(input.search);
-  const publishedCatalog = await getPublishedBillingCatalog({ includeInactive: true });
+  const publishedCatalog = await getPublishedBillingCatalog({ includeInactive: true, locale: input.locale });
   const totals = await currentSubscriptions({ ...paging, search, status: input.status, planId: input.planId,
     prices: Object.fromEntries(publishedCatalog.offers.map(offer => [offer.id, Number(offer.priceUsd)])) });
   const organizationWhere = { id: { in: totals.ids } };
@@ -104,7 +106,7 @@ export async function getConsoleBillingDataset(input: {
     prisma.billingPlan.findMany({
       orderBy: [{ sortOrder: "asc" }, { priceUsd: "asc" }],
       select: {
-        id: true, name: true, slug: true, description: true, audience: true, priceUsd: true, dailyMessageLimit: true, dailyTokenLimit: true,
+        id: true, name: true, nameEn: true, slug: true, description: true, descriptionEn: true, audience: true, priceUsd: true, dailyMessageLimit: true, dailyTokenLimit: true,
         maxDocuments: true, isActive: true, sortOrder: true, updatedAt: true,
         _count: { select: { subscriptions: true, organizationSubscriptions: true, versions: true } },
         versions: { orderBy: { version: "desc" }, take: 5 },
@@ -120,11 +122,13 @@ export async function getConsoleBillingDataset(input: {
     const planCode = publishedOffer?.capabilityCode || resolveSaasPlanCode(plan);
     return {
       id: plan.id,
-      name: plan.name,
+      ...offerText(plan, input.locale),
       configuredName: plan.name,
+      configuredDescription: publishedOffer?.positioningFr || plan.description,
+      nameEn: plan.nameEn,
+      descriptionEn: plan.descriptionEn,
       slug: plan.slug,
-      description: publishedOffer?.positioningFr || plan.description,
-      audience: audienceLabel(plan.audience),
+      audience: audienceLabel(plan.audience, input.locale),
       audienceCode: (plan.audience === "PERSONAL" || plan.audience === "ORGANIZATION" ? plan.audience : "BOTH") as "PERSONAL" | "ORGANIZATION" | "BOTH",
       priceUsd: publishedOffer?.priceUsd ?? Number(plan.priceUsd),
       dailyMessageLimit: publishedOffer?.dailyMessageLimit ?? plan.dailyMessageLimit,
@@ -141,16 +145,16 @@ export async function getConsoleBillingDataset(input: {
       capabilityCode: planCode,
       capabilityLabel: getSaasPlanLabel(planCode, input.locale),
       limits: publishedOffer?.organizationLimits || getPlanUsageLimits(planCode),
-      moduleCatalog: publishedOffer?.moduleCatalog || getPlanModuleCatalog(planCode),
+      moduleCatalog: publishedOffer?.moduleCatalog || getPlanModuleCatalog(planCode, input.locale),
       catalogReleaseId: publishedOffer ? publishedCatalog.releaseId : null,
-      aiModeFr: publishedOffer?.aiModeFr || null,
+      aiMode: (input.locale === "en" ? publishedOffer?.aiModeEn : publishedOffer?.aiModeFr) || null,
     };
   });
 
   const organizationSubscriptionItems = organizations.map((organization) => organizationBillingItem(organization, publishedCatalog, input.locale));
 
   return {
-    payments: payments.map(consolePaymentItem),
+    payments: payments.map((payment) => consolePaymentItem(payment, input.locale)),
     paymentTotals: totalsByCurrency,
     billingPlans,
     billingCatalog: {

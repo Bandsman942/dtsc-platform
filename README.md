@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.80.2
+## Version du dépôt · v1.81.0
 
-Les données cliniques des patients sont chiffrées dans la base : allergies, antécédents, traitements, notes médicales, synthèses du dossier médical, alertes et notes confidentielles sont scellés en AES-256-GCM avec la clé `HEALTH_DATA_ENCRYPTION_KEY` avant d’atteindre Neon, et l’application les lit en clair comme avant. Le build de production s’arrête si la clé manque. Les données déjà enregistrées restent lisibles et sont chiffrées par un traitement quotidien, éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas activé.
+Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
 
 ### Vérifier la version en service
 

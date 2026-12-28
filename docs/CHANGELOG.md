@@ -1,3 +1,13 @@
+## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
+
+- « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
+- Tarifs, Abonnement, espace personnel, Console et assistant lisent les mêmes textes. Avant, une offre reformulée repassait en français sur la page anglaise, et Abonnement restait en français.
+- Sans texte anglais, le français s’affiche et reste déclaré comme français. La carte de l’offre porte « Anglais manquant ».
+- « Historique des versions » montre les dernières versions dans les deux langues, avec le prix et le motif.
+- Correction : le journal d’audit garde aussi la description modifiée.
+- Correction : en anglais, la Console traduit le public visé, le rôle de l’assistant et les modules de chaque offre.
+- Migration additive : quatre colonnes facultatives, remplies avec les traductions déjà affichées. [Règles et recette](SAAS_PLANS_AND_ENTITLEMENTS.md#deux-langues-1339).
+
 ## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.

@@ -48,7 +48,7 @@ const listSchema = z.object({
 const requestInclude = {
   user: { select: { id: true, name: true, email: true } },
   organization: { select: { id: true, name: true, email: true } },
-  plan: { select: { id: true, name: true, audience: true } },
+  plan: { select: { id: true, name: true, nameEn: true, audience: true } },
   requestedBy: { select: { id: true, name: true } },
   validator: { select: { id: true, name: true } },
   invoice: { select: { id: true, number: true, status: true, emailSentAt: true } },
@@ -98,7 +98,7 @@ export async function GET(req: Request) {
     assignedOnly ? Promise.resolve([]) : prisma.user.findMany({ where: { status: "ACTIVE", hrcfoEmployee: { is: { status: "ACTIVE" } } }, select: { id: true, name: true, email: true, jobTitle: true }, orderBy: { name: "asc" }, take: 200 }),
     assignedOnly ? Promise.resolve([]) : prisma.user.findMany({ where: { status: "ACTIVE" }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }),
     assignedOnly ? Promise.resolve([]) : prisma.organization.findMany({ where: { organizationType: "CLIENT", deletedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }),
-    assignedOnly ? Promise.resolve([]) : prisma.billingPlan.findMany({ where: { isActive: true }, select: { id: true, name: true, audience: true, priceUsd: true }, orderBy: { sortOrder: "asc" } }),
+    assignedOnly ? Promise.resolve([]) : prisma.billingPlan.findMany({ where: { isActive: true }, select: { id: true, name: true, nameEn: true, audience: true, priceUsd: true }, orderBy: { sortOrder: "asc" } }),
   ]);
   // Notification deep links may pin an assigned item on initial load; once the user
   // filters or paginates, the displayed rows must honor the selected criteria.
