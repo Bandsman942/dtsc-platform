@@ -97,6 +97,29 @@ export function validateReviewedDataset(dataset, manifest) {
   if (!Array.isArray(dataset.groups)) issue(issues, "GROUPS_REQUIRED", "groups", "groups must be an array");
   if (!Array.isArray(dataset.accounts) || dataset.accounts.length === 0) issue(issues, "ACCOUNTS_REQUIRED", "accounts", "accounts must be a non-empty array");
   if (issues.length) return { valid: false, issues };
+  // Validate record shapes before inspecting hierarchy or calling trim().
+  for (const [collection, rows] of [["groups", dataset.groups], ["accounts", dataset.accounts]]) {
+    for (const [index, row] of rows.entries()) {
+      const path = `${collection}.${index}`;
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        issue(issues, "DATASET_ROW_INVALID", path, "Expected an object");
+        continue;
+      }
+      for (const key of ["code", "parentCode", "parentGroupCode", "groupCode"]) {
+        const value = row[key];
+        if (key !== "code" && value === undefined) continue;
+        if (typeof value !== "string" || !value.trim() || value !== value.trim()) {
+          issue(issues, "DATASET_CODE_NOT_CANONICAL", `${path}.${key}`, "Codes and references must be nonempty strings without surrounding whitespace");
+        }
+      }
+    }
+  }
+  for (const key of ["countryScope", "entityTypes", "languages"]) {
+    if (dataset.scope[key].some(value => typeof value !== "string" || !value.trim() || value !== value.trim())) {
+      issue(issues, "SCOPE_VALUE_INVALID", `scope.${key}`, "Scope entries must be canonical nonempty strings");
+    }
+  }
+  if (issues.length) return { valid: false, issues };
 
   const groupCodes = new Set();
   for (const [index, group] of dataset.groups.entries()) {
@@ -105,7 +128,7 @@ export function validateReviewedDataset(dataset, manifest) {
     requireString(group.nameFrOfficial, issues, "GROUP_NAME_FR_REQUIRED", `${path}.nameFrOfficial`);
     if (typeof group.nameEnDtsc !== "string") issue(issues, "GROUP_NAME_EN_INVALID", `${path}.nameEnDtsc`, "nameEnDtsc must be a string");
     if (!TRANSLATION_STATUSES.has(group.translationStatus)) issue(issues, "GROUP_TRANSLATION_STATUS_INVALID", `${path}.translationStatus`, "Unknown translation status");
-    if (group.translationStatus === "REVIEWED" && !group.nameEnDtsc.trim()) issue(issues, "GROUP_TRANSLATION_REVIEWED_EMPTY", `${path}.nameEnDtsc`, "Reviewed translation cannot be empty");
+    if (group.translationStatus === "REVIEWED" && (typeof group.nameEnDtsc !== "string" || !group.nameEnDtsc.trim())) issue(issues, "GROUP_TRANSLATION_REVIEWED_EMPTY", `${path}.nameEnDtsc`, "Reviewed translation cannot be empty");
     if (!ACCOUNT_TYPES.has(group.accountType)) issue(issues, "GROUP_ACCOUNT_TYPE_INVALID", `${path}.accountType`, `Invalid account type ${group.accountType}`);
     if (!Number.isInteger(group.sortOrder) || group.sortOrder < 0) issue(issues, "GROUP_SORT_ORDER_INVALID", `${path}.sortOrder`, "sortOrder must be a non-negative integer");
     requireString(group.sourceLocator, issues, "GROUP_SOURCE_LOCATOR_REQUIRED", `${path}.sourceLocator`);
@@ -125,7 +148,7 @@ export function validateReviewedDataset(dataset, manifest) {
     requireString(account.nameFrOfficial, issues, "ACCOUNT_NAME_FR_REQUIRED", `${path}.nameFrOfficial`);
     if (typeof account.nameEnDtsc !== "string") issue(issues, "ACCOUNT_NAME_EN_INVALID", `${path}.nameEnDtsc`, "nameEnDtsc must be a string");
     if (!TRANSLATION_STATUSES.has(account.translationStatus)) issue(issues, "ACCOUNT_TRANSLATION_STATUS_INVALID", `${path}.translationStatus`, "Unknown translation status");
-    if (account.translationStatus === "REVIEWED" && !account.nameEnDtsc.trim()) issue(issues, "ACCOUNT_TRANSLATION_REVIEWED_EMPTY", `${path}.nameEnDtsc`, "Reviewed translation cannot be empty");
+    if (account.translationStatus === "REVIEWED" && (typeof account.nameEnDtsc !== "string" || !account.nameEnDtsc.trim())) issue(issues, "ACCOUNT_TRANSLATION_REVIEWED_EMPTY", `${path}.nameEnDtsc`, "Reviewed translation cannot be empty");
     if (!ACCOUNT_TYPES.has(account.accountType)) issue(issues, "ACCOUNT_TYPE_INVALID", `${path}.accountType`, `Invalid account type ${account.accountType}`);
     if (account.accountSubtype && !ACCOUNT_SUBTYPES.has(account.accountSubtype)) issue(issues, "ACCOUNT_SUBTYPE_INVALID", `${path}.accountSubtype`, `Invalid account subtype ${account.accountSubtype}`);
     if (!Number.isInteger(account.level) || account.level < 1) issue(issues, "ACCOUNT_LEVEL_INVALID", `${path}.level`, "level must be a positive integer");
@@ -281,4 +304,26 @@ export function datasetIntegrityReport(dataset, manifest) {
     pendingTranslations: [...normalized.groups, ...normalized.accounts].filter((item) => item.translationStatus !== "REVIEWED").length,
     sourceLocators: new Set([...normalized.groups, ...normalized.accounts].map((item) => item.sourceLocator)).size,
   };
+}
+
+/** Publication evidence is stricter than draft generation. Never set the
+ * manifest flags or publish a template here: those are separate reviewed
+ * actions. Compare the reviewed canonical data itself, not just metadata. */
+export function datasetPublicationReport(dataset, manifest) {
+  const integrity = datasetIntegrityReport(dataset, manifest);
+  const issues = [...integrity.issues];
+  const canonical = manifest?.canonicalDataset;
+  if (manifest?.verificationStatus !== "DATASET_VERIFIED") issue(issues, "DATASET_REVIEW_REQUIRED", "manifest.verificationStatus", "Reviewed dataset approval required");
+  if (!dataset?.source?.fileName || dataset.source.fileName !== manifest?.verifiedSourceFile?.fileName) issue(issues, "CANONICAL_SOURCE_NAME_MISMATCH", "dataset.source.fileName", "Reviewed source must identify the verified source file");
+  const verifiedAt = Date.parse(manifest?.verifiedSourceFile?.verifiedAt);
+  const reviewedAt = Date.parse(dataset?.source?.reviewedAt);
+  const generatedAt = Date.parse(canonical?.generatedAt);
+  if (![verifiedAt, reviewedAt, generatedAt].every(Number.isFinite) || verifiedAt > reviewedAt || reviewedAt > generatedAt) issue(issues, "CANONICAL_REVIEW_CHRONOLOGY_INVALID", "manifest.canonicalDataset.generatedAt", "Source verification, dataset review and canonical generation must occur in that order");
+  if (manifest?.legalUseStatus !== "AUTHORIZED_FOR_DTSC_IMPLEMENTATION") issue(issues, "LEGAL_USE_AUTHORIZATION_REQUIRED", "manifest.legalUseStatus", "DTSC implementation authorization required");
+  if (!canonical?.path || canonical.path !== manifest?.datasetPipeline?.normalizedDatasetPath) issue(issues, "CANONICAL_DATASET_PATH_INVALID", "manifest.canonicalDataset.path", "Canonical dataset must use the declared normalized dataset path");
+  if (!integrity.valid || !canonical?.sha256 || canonical.sha256 !== integrity.datasetSha256) issue(issues, "CANONICAL_DATASET_FINGERPRINT_MISMATCH", "manifest.canonicalDataset.sha256", "Canonical dataset fingerprint must match actual normalized data");
+  if (integrity.accountCount < 1 || integrity.groupCount < 1 || canonical?.accountCount !== integrity.accountCount || canonical?.groupCount !== integrity.groupCount) issue(issues, "CANONICAL_DATASET_COUNT_MISMATCH", "manifest.canonicalDataset", "Verified account and group counts must match");
+  if (!canonical?.generatedAt || !Number.isFinite(Date.parse(canonical.generatedAt))) issue(issues, "CANONICAL_DATASET_GENERATED_AT_REQUIRED", "manifest.canonicalDataset.generatedAt", "Generation date required");
+  if (integrity.valid && integrity.pendingTranslations !== 0) issue(issues, "CANONICAL_DATASET_TRANSLATIONS_PENDING", "dataset", "All translations must be reviewed before publication");
+  return { ...integrity, valid: issues.length === 0, issues, publicationEvidenceComplete: issues.length === 0, templatePublished: false };
 }
