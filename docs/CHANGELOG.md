@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.81.1 candidate — fiabilité accessible des sections (#1413)
+
+- Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
+- Les titres ReactNode riches conservent la relation au titre visible. Aucun changement de navigation, style, données ou droit serveur.
+- Régression #1226 : nom accessible sur la section et le dialogue, retour clavier Escape/focus, réouverture puis retour au module exact, en FR/EN. Le test historique par rôle reste obligatoire ; preuve CI à acquérir.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
