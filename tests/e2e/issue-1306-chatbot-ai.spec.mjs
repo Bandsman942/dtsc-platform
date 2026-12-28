@@ -122,6 +122,11 @@ test("QA1306 unified chat and Agent, history filters, isolation, persisted conte
       expect((await rejection.json()).reasonCode).toBe("CONVERSATION_HISTORY_FULL");
       expect(await db.message.count({ where: { conversationId: full.id } })).toBe(256);
     }
+
+    // These are already separate, authenticated contexts. Keep the real sign-in budget for the whole suite.
+    await test.step("QA1458 personal agenda, confirmation, concurrency and account boundaries", async () => {
+      await checkPersonalAgenda(db, outsider, owner);
+    });
   } finally {
     if (ids.length) await db.conversation.deleteMany({ where: { id: { in: ids } } });
     await Promise.all([owner.close(), outsider.close(), db.$disconnect()]);
@@ -518,12 +523,8 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
   }
 });
 
-test("QA1458 personal agenda, explicit confirmation, concurrent conflict and account boundaries", async ({ browser }) => {
+async function checkPersonalAgenda(db, personal, team) {
   assertIsolated();
-  test.setTimeout(120_000);
-  const db = new PrismaClient();
-  const personal = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const team = await browser.newContext();
   const title = "QA1458-" + crypto.randomUUID();
   const endpoint = base + "/api/chat/v2?operation=personal-agenda";
   const send = data => personal.request.post(endpoint, { headers, data });
@@ -532,8 +533,6 @@ test("QA1458 personal agenda, explicit confirmation, concurrent conflict and acc
   const docId = crypto.randomUUID();
   const foreignId = crypto.randomUUID();
   try {
-    await login(personal, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "");
-    await login(team, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
     expect((await team.request.post(endpoint, { headers, data: week })).status()).toBe(403);
     const user = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_USER_EMAIL }, select: { id: true } });
     const admin = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL }, select: { id: true } });
@@ -578,8 +577,9 @@ test("QA1458 personal agenda, explicit confirmation, concurrent conflict and acc
     expect((await send(confirm(winner))).status()).toBe(200);
     expect(await db.personalAgendaEntry.count({ where: { title } })).toBe(1);
     const page = await personal.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(base + "/chat");
-    const open = page.getByRole("button", { name: /^(Mon travail|My work)$/i });
+    const open = page.locator("[data-chat-mode-switch]").getByRole("button", { name: /^(Mon travail|My work)$/i });
     await open.click();
     const dialog = page.getByRole("dialog", { name: /^(Mon travail|My work)$/i });
     await expect(dialog.getByText(title, { exact: true })).toBeVisible();
@@ -600,6 +600,7 @@ test("QA1458 personal agenda, explicit confirmation, concurrent conflict and acc
     const events = await db.auditLog.findMany({ where: { entity: "PersonalAgendaEntry", entityId: entryId } });
     expect(events).toHaveLength(2);
     expect(JSON.stringify(events)).not.toContain(title);
+    console.log("QA1458 PASS personal settings, agenda, conflict, replay, iCalendar and cancellation");
   } finally {
     if (conversationId) {
       await db.chatConversationPreference.deleteMany({ where: { conversationId } });
@@ -608,6 +609,5 @@ test("QA1458 personal agenda, explicit confirmation, concurrent conflict and acc
     await db.knowledgeDocument.deleteMany({ where: { id: { in: [docId, foreignId] } } });
     if (entryId) await db.personalAgendaEntry.deleteMany({ where: { id: entryId } });
     await db.personalAgendaEntry.deleteMany({ where: { title } });
-    await Promise.all([db.$disconnect(), personal.close(), team.close()]);
   }
-});
+}
