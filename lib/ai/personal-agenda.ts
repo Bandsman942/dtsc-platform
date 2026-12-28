@@ -1,3 +1,5 @@
+import { addCalendarDays, calendarCivilKey, calendarWeekday } from "../calendar-period.ts";
+
 export const plannerPath = "/api/chat/v2?operation=personal-agenda";
 export const durations = [15, 30, 45, 60, 90, 120] as const;
 export type Slot = { id: string; title: string; startsAt: string; endsAt: string };
@@ -34,13 +36,13 @@ export function resolveLocal(local: string, zone: string) {
 }
 
 export function suggestWeek(now: Date, zone: string, entries: Slot[], titles: string[]) {
-  const day = Date.parse(localTime(now, zone).slice(0, 10) + "T00:00:00Z");
+  const day = calendarCivilKey(now, zone);
   const result: DraftSlot[] = [];
   for (let i = 0; i < 7 && result.length < Math.min(5, titles.length); i++) {
-    const date = new Date(day + i * 86400000);
-    if ([0, 6].includes(date.getUTCDay())) continue;
+    const date = addCalendarDays(day, i);
+    if (calendarWeekday(date) >= 5) continue;
     for (const time of ["09:00", "10:30", "14:00", "15:30"]) {
-      const local = date.toISOString().slice(0, 10) + "T" + time;
+      const local = date + "T" + time;
       const start = resolveLocal(local, zone)?.getTime();
       if (!start || start <= now.getTime() || entries.some(e =>
         Date.parse(e.startsAt) < start + 3600000 && Date.parse(e.endsAt) > start)) continue;

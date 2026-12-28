@@ -11,6 +11,9 @@ assert.equal(resolveLocal("2026-12-28T12:45", "Asia/Kathmandu").getTime(), date.
 for (const invalid of ["2026-03-08T02:30", "2026-11-01T01:30", "2026-02-30T12:00", "invalid"]) {
   assert.equal(resolveLocal(invalid, "America/New_York"), null);
 }
+// It is already Monday for the account while the UTC date is still Sunday.
+assert.equal(suggestWeek(new Date("2026-12-27T23:45:00Z"), zone, [], ["Monday"])[0].local, "2026-12-28T09:00");
+assert.equal(suggestWeek(new Date("2026-03-06T23:30:00Z"), "America/New_York", [], ["After DST"])[0].local, "2026-03-09T09:00");
 const entries = [{ id: "demo", title: "Réunion, client;\\\nEND:VEVENT" + "é".repeat(60),
   startsAt: "2026-12-28T08:00Z", endsAt: "2026-12-28T09:30Z" }];
 const results = suggestWeek(date, zone, entries, ["Audit", "Devis"]);
