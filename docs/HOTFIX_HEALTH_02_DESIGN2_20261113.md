@@ -10,6 +10,12 @@ Date : 2026-11-13 · Branche : `fix/1147-health-design-2-0` · non fusionnée.
 - Suppression du compteur legacy trompeur calculé depuis les 300 premières projections historiques.
 - Réutilisation des workspaces existants; aucune donnée clinique copiée dans des composants génériques.
 
+## Tranche Patients — fiabilité des lectures (28/12/2026)
+- Liste et détail : annulation et invalidation des réponses obsolètes, réinitialisation par tenant/module ; échec de lecture distinct d'un registre vide ou d'une recherche vide, relance explicite FR/EN.
+- Après refus/échec liste ou révocation constatée, retrait des compteurs, autorisations, formulaire, détail et données liées ; droits de détail bornés par la liste et la fiche. Les contrôles d'accès, masquage et écritures serveur restent inchangés.
+- Instantané PostgreSQL cohérent pour page et compteurs, tri stable date/id, GET de liste et fiche `no-store`. Aucune migration.
+- QA ciblée du garde de lecture et des invariants ; recette navigateur et PostgreSQL avec deux tenants/rôles et fixtures synthétiques encore requise. Les dix autres workspaces et les exports ne sont pas déclarés terminés.
+
 ## Restant obligatoire avant clôture #1147
 - [ ] Harmoniser les 11 en-têtes, formes et registres avec le contrat Design 2.0 POS, tout en gardant la spécificité médicale.
 - [ ] Généraliser recherche/date précise/intervalle/rails/tri/pagination serveur sur les onze API/workspaces.

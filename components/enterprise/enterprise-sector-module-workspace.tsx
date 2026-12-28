@@ -127,7 +127,7 @@ export function EnterpriseSectorModuleWorkspace(props: {
 
   function withHelp(workspace: ReactNode) {
     return (
-      <div className="min-w-0 space-y-4">
+      <div key={definition.routeKind === "SECTOR_HEALTH" ? `${organizationId}:${definition.code}` : undefined} className="min-w-0 space-y-4">
         {definition.routeKind === "SECTOR_HEALTH" && <HealthSectorNavigation
           key={`${organizationId}:${definition.code}`}
           moduleCode={definition.code}

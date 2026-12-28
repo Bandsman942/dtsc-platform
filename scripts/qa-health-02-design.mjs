@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {stripTypeScriptTypes} from "node:module";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const admin=read("components/enterprise/healthcare-admin-workspace.tsx");
 const modules=["PATIENTS","APPOINTMENTS","CONSULTATIONS","MEDICAL_RECORDS","CARE_TEAM","LABORATORY","INTERNAL_PHARMACY","MEDICAL_BILLING","INSURANCE_COVERAGE","QUALITY_INCIDENTS","MEDICAL_DOCUMENTS"];
@@ -38,3 +39,41 @@ assert.match(sectorRouter,/disabled:bg-dtsc-selected/);
 assert.doesNotMatch(sectorRouter,/bg-cyan-600|disabled:text-cyan-700/);
 assert.match(sectorRouter,/definition\.routeKind === "SECTOR_PHARMACY"/);
 console.log("OK: Health navigation follows per-user shell access, neutral controls, focus return and accessible disclosure.");
+
+// Execute the same pure state helper used by the patient workspace, without a browser or PHI.
+const readState=stripTypeScriptTypes(read("lib/health-patient-read-state.ts"),{mode:"strip"});
+const {createHealthPatientReadGate,normalizeHealthPatientPermissions,healthPatientPermissionDowngraded,NO_PATIENT_PERMISSIONS}=await import("data:text/javascript;base64,"+Buffer.from(readState).toString("base64"));
+const list=createHealthPatientReadGate(), detail=createHealthPatientReadGate();
+const a=list.begin(), d=detail.begin(), b=list.begin();
+assert.equal(a.signal.aborted,true);
+assert.equal(list.current(a),false);
+assert.equal(list.current(b),true);
+assert.equal(detail.current(d),true);
+list.cancel();
+assert.equal(b.signal.aborted,true);
+assert.equal(list.current(b),false);
+assert.equal(detail.current(d),true);
+const d2=detail.begin();
+assert.equal(detail.current(d),false);
+assert.equal(detail.current(d2),true);
+detail.cancel();
+assert.equal(detail.current(d2),false);
+const strict=normalizeHealthPatientPermissions({canCreate:1,canUpdate:true,canArchive:"true",canViewSensitive:null});
+assert.deepEqual(strict,{canCreate:false,canUpdate:true,canArchive:false,canViewSensitive:false});
+assert.equal(healthPatientPermissionDowngraded(strict,NO_PATIENT_PERMISSIONS),true);
+assert.equal(healthPatientPermissionDowngraded(NO_PATIENT_PERMISSIONS,strict),false);
+assert.equal(healthPatientPermissionDowngraded(strict,strict),false);
+const patients=read("components/enterprise/health-patients-workspace.tsx");
+for(const fragment of ['key={props.organizationId}','listRequest.begin()','detailRequest.begin()','listRequest.current(controller)','detailRequest.current(controller)','setTotalPatients(0)','setTotalUnfiltered(0)','clearDetail();','clearForm();','loadError ?','permissions={detailPermissions}','body.patient.id === patient.id','healthPatientPermissionDowngraded(prior, fromDetail)','totalUnfiltered === 0 ?','role="alert"']) assert.ok(patients.includes(fragment),"Patient read contract missing: "+fragment);
+assert.ok(sectorRouter.includes('key={definition.routeKind === "SECTOR_HEALTH" ?'),"Health workspace state must be scoped to tenant and module");
+const api=read("app/api/enterprise/[organizationId]/healthcare/patients/route.ts");
+assert.match(api,/prisma\.\$transaction\(\[/);
+assert.match(api,/isolationLevel: "RepeatableRead"/);
+assert.ok(api.includes('orderBy: [{ createdAt: "desc" }, { id: "desc" }]'));
+for(const path of ["app/api/enterprise/[organizationId]/healthcare/patients/route.ts","app/api/enterprise/[organizationId]/healthcare/patients/[patientId]/route.ts"]) {
+  const route=read(path);
+  assert.ok(route.includes('"Cache-Control": "no-store"'));
+  assert.match(route,/getHealthPatientAccess/);
+  assert.match(route,/maskHealthPatientSensitive/);
+}
+console.log("PASS HEALTH-02 patient read state: stale response cancellation, independent gates, deny-by-default permissions, tenant remount, transactional counts and no-store.");

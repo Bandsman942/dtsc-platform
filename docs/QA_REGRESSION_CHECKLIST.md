@@ -1,5 +1,7 @@
 ## HEALTH-02 #1147 — navigation Design 3.0
 
+- [ ] Patients synthétiques : filtrage sans résultat ≠ registre vide ; provoquer un échec GET (réseau/401/403/500), confirmer disparition des chiffres, droits, fiche et formulaire précédents, puis Réessayer / Try again.
+- [ ] Retarder deux lectures de liste ou fiche, naviguer vers un autre tenant/module pendant la réponse ; une réponse obsolète ne restaure pas les données. Vérifier changement de droits et refus de lecture directe. Contrôler ordre et comptes sur plusieurs pages, sans données patients réelles. QA pure du garde de lecture via `qa-health-02-design.mjs` ; recette UI/API complète restant à effectuer.
 - [ ] Deux rôles, deux tenants : un module Santé actif mais non lisible ne figure pas dans le sélecteur ; l'accès direct à la route reste refusé. Un module permis reste accessible ; changer de tenant réinitialise la navigation.
 - [ ] FR/EN, recherche sans accent, Échap, retour de focus et 44 px, clavier et lecteur d’écran, navigation mobile/desktop clair/sombre. Aucun retour flottant, accès catalogue distinct du retour shell.
 - [ ] Aucune donnée médicale réelle en CI ; Pharmacie indépendante et chiffrement clinique intacts. Les exports PHI et les onze workspaces internes restent à certifier séparément.

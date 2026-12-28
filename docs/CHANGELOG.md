@@ -1,8 +1,11 @@
 ## 2026-12-28 — v1.82.0 candidate — convergence navigation Santé (#1147)
 
+- Patients : distinction erreur / recherche sans résultat / registre vide, réessai FR/EN, effacement des compteurs, autorisations, formulaires et fiches après une lecture en échec.
+- Les lectures liste/détail annulent les requêtes précédentes ; le tenant et le module délimitent les états locaux Santé. Les droits de la fiche ne peuvent excéder ceux de la liste ; une baisse de droits invalide le registre.
+- GET Patients : comptes et page sur un même instantané PostgreSQL Repeatable Read, ordre stable date/id et Cache-Control no-store pour liste et fiche ; règles médicales, masquage et autorisations serveur inchangés.
 - Le sélecteur utilise les décisions canoniques de lecture du shell, pas les seuls modules activés ; la Pharmacie indépendante garde son contrat.
 - Contrôles secondaires, sélection neutre, recherche bilingue insensible aux accents, fermeture Échap et restauration de focus ; réinitialisation au changement de tenant/module.
-- Aucun changement de données, chiffrement, routes API, règles cliniques ou permissions. QA navigation étendue. Refonte des onze registres et E2E propriétaire à poursuivre.
+- Aucun changement des données, du chiffrement, des règles cliniques ou des autorisations serveur. QA navigation et lecture Patients étendues. Refonte des onze registres et E2E propriétaire à poursuivre.
 
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 

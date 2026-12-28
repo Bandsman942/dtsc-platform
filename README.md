@@ -8,6 +8,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.82.0
 
+Registre Patients : une lecture en échec n'est plus présentée comme un registre vide ; les compteurs, les autorisations et les fiches de cet état sont retirés, avec une relance explicite bilingue. Les réponses obsolètes sont ignorées, le changement de contexte réinitialise les espaces Santé, et la pagination retourne un instantané cohérent. La recette clinique complète reste à valider.
+
 Santé : le sélecteur des onze modules n’affiche que les modules autorisés par le modèle d’accès du compte courant, avec recherche bilingue, choix neutre Design 3.0 et retour de focus. Les règles cliniques, le chiffrement et les écritures restent inchangés ; la refonte complète reste suivie par #1147.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
