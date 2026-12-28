@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.82.0 candidate — Enterprise Intelligence : créances par boutique (#1262)
+
+- Créances ouvertes par boutique dans la recherche privée Enterprise Intelligence : attribution par facture et checkout canoniques du même tenant, vérification site actif et droit VIEW_SALES, totaux par devise séparés, sans persistance historique pour un filtre explicite. Incrément L1/L3 uniquement ; autres lots de #1262 restent ouverts.
+- CI, PostgreSQL et E2E propriétaire à rejouer sur le nouveau SHA ; aucun déploiement candidat.
+- Les offres bilingues de v1.81.0 restent intégrées.
+
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 
 - Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.
