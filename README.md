@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.0
+## Version du dépôt · v1.81.1
+
+Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
 
 Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
 

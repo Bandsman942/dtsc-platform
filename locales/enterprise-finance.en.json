@@ -303,6 +303,7 @@
   "importFailed": "Import failed.",
   "reconciliationPrepared": "The reconciliation session was prepared.",
   "matchRecorded": "The match was recorded.",
+  "confirmedWriteRefreshFailed": "The action was saved, but its details could not be refreshed. Check the list before taking another action.",
   "matchingFailed": "Matching failed.",
   "reconciliationCompleted": "The reconciliation is closed and controlled.",
   "completionFailed": "Completion failed.",

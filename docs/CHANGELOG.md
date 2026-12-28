@@ -1,3 +1,10 @@
+## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
+
+- Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.
+- Les lectures Banque et Rapprochement conservent les codes et statuts HTTP, sans message technique du serveur ; l'erreur réseau de lecture est distinguée d'une écriture incertaine.
+- Préservation du debounce, des totaux, de la pagination, de l'actualisation et de l'isolation des sources de Design 3.0 ; messages FR/EN avec locale explicite.
+- QA #989 intégrée à la régression ; pas de migration, de changement d'API ni de droits.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
