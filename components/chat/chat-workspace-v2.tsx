@@ -4,6 +4,7 @@ import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, P
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
+import { PersonalDocumentPicker, PersonalWork } from "@/components/chat/personal-work";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
@@ -280,6 +281,9 @@ export function ChatWorkspaceV2({
       useAccountProfile: personalWorkspace && Boolean(activePreference.useAccountProfile),
       useProfessionalProfile: personalWorkspace && Boolean(activePreference.useProfessionalProfile),
       usePersonalActivities: personalWorkspace && Boolean(activePreference.usePersonalActivities),
+      usePersonalMemory: personalWorkspace && Boolean(activePreference.usePersonalMemory),
+      usePersonalAgenda: personalWorkspace && Boolean(activePreference.usePersonalAgenda),
+      focusDocumentId: personalWorkspace ? activePreference.focusDocumentId ?? null : null,
       useHistory: activePreference.useHistory ?? true,
       useConnectedApps: activePreference.useConnectedApps ?? true,
       customInstructions: activePreference.customInstructions,
@@ -318,7 +322,8 @@ export function ChatWorkspaceV2({
     const response = await fetch(`/api/conversations/${encodeURIComponent(targetId)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const body = await response.json().catch(() => null);
     if (!response.ok) {
-      toastError(body?.error === "PERSONAL_WORKSPACE_REQUIRED" || response.status === 404
+      toastError(body?.error === "DOCUMENT_UNAVAILABLE" ? translate(locale, "personalWork.missingDocument")
+        : body?.error === "PERSONAL_WORKSPACE_REQUIRED" || response.status === 404
         ? (en ? "Workspace changed. Reload before saving." : "L’espace a changé. Rechargez avant d’enregistrer.")
         : (en ? "Action failed." : "Action impossible."));
       return false;
@@ -540,7 +545,8 @@ export function ChatWorkspaceV2({
     en ? "Compare two approaches" : "Compare deux approches",
     en ? "Prepare an action plan" : "Prépare un plan d’action",
   ];
-  const privateDraft = settingsDraft.useAccountProfile || settingsDraft.useProfessionalProfile || settingsDraft.usePersonalActivities;
+  const privateDraft = settingsDraft.useAccountProfile || settingsDraft.useProfessionalProfile || settingsDraft.usePersonalActivities ||
+    settingsDraft.usePersonalMemory || settingsDraft.usePersonalAgenda || settingsDraft.focusDocumentId;
   const sourceOptions: React.ComponentProps<typeof AssistantConversationSettingsDialog>["sourceOptions"] = [
     { key: "useAccountProfile", disabled: !personalWorkspace, label: en ? "Account profile" : "Profil du compte",
       description: en ? "Name, position, biography, company, location and website." : "Nom, poste, biographie, entreprise, lieu et site web." },
@@ -548,10 +554,14 @@ export function ChatWorkspaceV2({
       description: en ? "Your personal Company profile, including clients, challenges, services and goals." : "Votre fiche Entreprise personnelle, y compris clients, défis, services et objectifs." },
     { key: "usePersonalActivities", disabled: !personalWorkspace, label: en ? "My activities" : "Mes activités",
       description: en ? "Excerpts from your 12 most recently updated activities." : "Extraits des 12 dernières activités mises à jour dans votre fiche." },
+    { key: "usePersonalMemory", disabled: !personalWorkspace, label: translate(locale, "personalWork.memory"),
+      description: translate(locale, "personalWork.memoryDescription") },
+    { key: "usePersonalAgenda", disabled: !personalWorkspace, label: translate(locale, "personalWork.agenda"),
+      description: translate(locale, "personalWork.agendaDescription") },
     { key: "useKnowledge", label: en ? "Personal documents" : "Documents personnels",
       description: en ? "Relevant excerpts from indexed personal documents." : "Extraits pertinents de vos documents personnels indexés." },
     { key: "useHistory", label: en ? "Conversation history" : "Historique de la conversation",
-      description: en ? "Include previous messages. Turning this off keeps them saved. Notes are added manually." : "Joindre les échanges précédents. Les désactiver ne les efface pas. Les notes s’ajoutent à la main." },
+      description: en ? "Include previous messages. Turning this off keeps them saved. The memory setting is separate." : "Joindre les échanges précédents. Les désactiver ne les efface pas. Le réglage de la mémoire est indépendant." },
     { key: "useConnectedApps", label: en ? "Connection status" : "État des applications connectées",
       description: en ? "Indicate which apps are connected, without reading their contents." : "Indiquer les applications connectées sans lire leur contenu." },
   ];
@@ -614,13 +624,19 @@ export function ChatWorkspaceV2({
       ) : null}
       <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
-        <div className="flex shrink-0 items-center gap-1 border-b border-dtsc-border px-3 py-1" data-chat-mode-switch role="group" aria-label={en ? "Conversation mode" : "Mode de conversation"}>
-          {(["chat", "agent"] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className={cn("inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus disabled:cursor-not-allowed dark:focus-visible:outline-dtsc-focus", mode === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")}>{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</button>)}
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-dtsc-border px-1 py-1 sm:px-3" data-chat-mode-switch role="group" aria-label={en ? "Conversation mode" : "Mode de conversation"}>
+          {(["chat", "agent"] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className={cn("inline-flex min-h-11 items-center rounded-lg px-1.5 text-sm sm:px-3 font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus disabled:cursor-not-allowed dark:focus-visible:outline-dtsc-focus", mode === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")}>{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</button>)}
+          {personalWorkspace && <PersonalWork key={activeConversationId} locale={locale}
+            conversationId={activeConversationId} showIdeas={Boolean(activePreference.useProfessionalProfile || usesActivities)}
+            answer={activePreference.useHistory === false ? "" : messages.filter(m => m.role === "assistant" && !m.localOnly).at(-1)?.content || ""}
+            canDraft={!input.trim() && !isStreaming && !agentActive && !limitReached && !historyRecovery && historyState !== "full" && !activePreference.archivedAt}
+            onPrompt={prompt => { setMode("chat"); setInput(prompt); }}
+            onMemory={() => setMemoryOpen(true)} />}
           <button type="button" data-personal-sources aria-haspopup="dialog" disabled={!hydrated || isStreaming || agentActive || creating}
             onClick={openSettings} className="ml-auto inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline disabled:opacity-50">
             <Settings2 aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span className="truncate">Sources</span>
-            {usesProfile || usesActivities ? <span className="h-2 w-2 shrink-0 rounded-full bg-dtsc-action" aria-label={en ? "Personalization on" : "Personnalisation active"} /> : null}
+            {usesProfile || usesActivities || activePreference.usePersonalMemory || activePreference.usePersonalAgenda || activePreference.focusDocumentId ? <span className="h-2 w-2 shrink-0 rounded-full bg-dtsc-action" aria-label={en ? "Personalization on" : "Personnalisation active"} /> : null}
           </button>
         </div>
         <div data-assistant-message-scroll ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
@@ -641,12 +657,14 @@ export function ChatWorkspaceV2({
 
       <AssistantConversationSettingsDialog open={settingsOpen} saving={savingSettings} onClose={() => { if (!savingSettings) setSettingsOpen(false); }}
         title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft}
-        onChange={setSettingsDraft} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={sourceOptions}
+        onChange={value => setSettingsDraft(value.useKnowledge ? value : { ...value, focusDocumentId: null })} onSave={() => void saveSettings()} models={models} locale={locale} sourceOptions={sourceOptions}
         sourceHelp={<div className="min-w-0 break-words text-sm leading-5 text-dtsc-muted">
           {personalWorkspace ? <>
+            {settingsOpen && settingsDraft.useKnowledge && <PersonalDocumentPicker locale={locale} value={settingsDraft.focusDocumentId ?? null}
+              disabled={savingSettings} onChange={focusDocumentId => setSettingsDraft(current => ({ ...current, focusDocumentId }))} />}
             {en ? "Selected data is sent to the AI model for this chat and Agent. Changes apply to future messages. " : "Les données choisies sont transmises au modèle IA pour cette discussion et l’Agent. Les changements concernent les prochains messages. "}
             <a className="font-semibold text-dtsc-ink underline" href="/company?view=profile">{en ? "Review my profile and activities" : "Vérifier ma fiche et mes activités"}</a>
-            {privateDraft && <p role="status" className="mt-2 font-semibold">{en ? "Agent tools are paused while a profile or activity is enabled. Use a separate conversation for tools." : "Les outils de l’Agent sont suspendus si un profil ou les activités sont activés. Utilisez une autre conversation pour les outils."}</p>}
+            {privateDraft && <p role="status" className="mt-2 font-semibold">{translate(locale, "personalWork.tools")}</p>}
           </> : (en ? "Switch to your personal account to use your own profiles and activities. Workspace records stay private." : "Passez dans votre compte personnel pour utiliser vos profils et activités. Les fiches de cet espace restent privées.")}
         </div>} />
       <Dialog open={Boolean(renameTarget)} title={en ? "Rename and organize" : "Renommer et classer"} onClose={() => setRenameTarget(null)}>{renameTarget ? <form key={renameTarget.id} onSubmit={renameConversation} className="grid gap-3"><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Title" : "Titre"}<Input name="title" defaultValue={renameTarget.title} required /></label><label className="grid gap-1 text-sm text-dtsc-ink">{en ? "Project" : "Projet"}<select name="projectId" defaultValue={renameTarget.projectId || ""} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "No project" : "Sans projet"}</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form> : null}</Dialog>

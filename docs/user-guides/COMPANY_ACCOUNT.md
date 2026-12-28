@@ -30,10 +30,26 @@ L’utilisateur peut renseigner son entreprise déclarée, sa fonction, ses acti
 | Profil professionnel | Extraits des rubriques de votre fiche personnelle, y compris les renseignements sur vos clients, marchés, contraintes et objectifs. |
 | Mes activités | Extraits des douze activités personnelles modifiées le plus récemment. |
 | Documents personnels | Recherche dans les documents personnels autorisés et indexés. |
-| Historique | Utilisation des messages précédents de cette discussion. Les notes mémorisées s’ajoutent à la main. |
+| Historique | Utilisation des messages précédents de cette discussion. Les messages restent enregistrés même si cette source est désactivée. |
+| Mémoire professionnelle | Note privée actuelle du compte personnel, modifiable et supprimable dans Mon travail. |
+| Mon agenda | Jusqu’à 40 créneaux des sept prochains jours et fuseau du compte. |
 | État des applications connectées | Indication des connexions disponibles, sans importer leur contenu. Les autorisations se gèrent dans Applications connectées. |
 
-Les trois premières sources sont désactivées par défaut. Les activer suspend les outils de l’Agent pour éviter tout transfert. Pour utiliser des outils, ouvrez une conversation séparée. Les autres choix sont activés par défaut, sauf réglage déjà enregistré.
+Les trois premières sources, la mémoire et l’agenda sont désactivés par défaut. Les activer ou cibler une pièce suspend les outils de l’Agent pour éviter tout transfert. Pour utiliser des outils, ouvrez une conversation séparée. La recherche documentaire générale, l’historique et l’état des connexions restent activés sauf réglage contraire.
+
+Pour analyser une pièce, activez Documents personnels, recherchez son titre et choisissez sa version dans la liste. Les extraits sont partiels. Demandez la référence puis vérifiez la pièce originale. Si elle est retirée, choisissez explicitement une autre pièce.
+
+## Mon travail
+
+Ouvrez **IA générale → Mon travail** (icône calendrier sur mobile). **Gérer ma note** permet d’enregistrer des préférences. L’enregistrement seul ne les transmet pas. Pour les réutiliser automatiquement à chaque question, autorisez Mémoire professionnelle dans Sources pour chaque conversation concernée.
+
+Dans **Rédiger**, choisissez une trame, complétez les éléments entre crochets et envoyez le message dans Discussion. Vous pouvez retravailler la réponse dans l’éditeur de documents. Vérifiez les faits, les prix et les devises avant de diffuser un document. Un devis préparé ici ne crée aucune vente.
+
+Dans **Mon agenda**, consultez les sept prochains jours. La première ligne de l’objectif et les activités récentes autorisées alimentent les propositions, avec priorité aux activités importantes. Pour obtenir aussi les propositions de l’IA, activez Mon agenda et l’historique, puis utilisez **Rédiger → Organiser ma semaine**. Les lignes datées compatibles de la dernière réponse apparaissent dans Mon agenda.
+
+Choisissez une proposition ou **Nouveau créneau**. Vérifiez le titre, la date, l’heure du compte et la durée. **Vérifier le créneau** ouvre un aperçu valable cinq minutes. Seul **Confirmer l’ajout** réserve le créneau. **Retirer** demande aussi une confirmation. Un simple « oui » dans le fil n’exécute rien.
+
+Le fichier .ics contient les créneaux affichés. Son import est manuel et une modification ultérieure ne met pas à jour la copie. Les conflits sont vérifiés dans cet agenda individuel uniquement. Aucun rendez-vous d’organisation ni invitation externe n’est créé.
 
 **Confidentialité.** Chaque nouvelle question relit les sources choisies. Évitez les secrets, dossiers médicaux et données de tiers. Décochez une source et enregistrez pour arrêter sa lecture. Les réponses déjà générées peuvent reprendre ces informations et rester dans l’historique. Désactivez aussi l’historique ou ouvrez une nouvelle conversation pour repartir sans ces messages. Relisez les réponses avant partage.
 

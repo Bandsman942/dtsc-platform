@@ -23,7 +23,7 @@ for (const [name, source] of [["sales", sales], ["prescriptions", prescriptions]
   assert.match(source, /PharmacyMetricGroup title="À traiter"/, `${name}: action items lead the dashboard`);
   assert.doesNotMatch(source, /function Badge\(/, `${name}: status badges are coloured by state`);
 }
-assert.match(ui, /moreLabel = "Plus"/);
+assert.match(ui, /english \? "More" : "Plus"/);
 
 // 5. Counter sale: taxes folded away, products told apart, a scan never submits the sale.
 assert.match(sales, /<summary[^>]*>Options fiscales/);

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { money } from "@/lib/enterprise/accounting/helpers";
 import { calculateSectorSourceTax } from "@/lib/enterprise/sector-convergence/sector-line-fiscal";
-import { enterpriseBusinessCalendarWindows, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
+import { enterpriseBusinessCalendarWindows, formatEnterpriseBusinessDate, getEnterpriseBusinessContext } from "@/lib/enterprise/business-context";
 import { effectivePharmacyBatchStatus } from "@/lib/pharmacy-batches";
 import { convertPharmacyMoneyToBase } from "@/lib/pharmacy-currencies";
 import { resolvePharmacyAmountKpi } from "@/lib/pharmacy-kpi-currency";
@@ -70,6 +70,9 @@ export async function getSalesDataset(organizationId: string, params: PharmacySa
   ]);
   const currency = String(settings.sections.general.currency || "");
   const businessCalendar = enterpriseBusinessCalendarWindows(new Date(), businessContext.timezone);
+  // Today in the organization's timezone, so a sale entered after midnight in Kinshasa is not dated the day before.
+  const businessDate = formatEnterpriseBusinessDate(new Date(), businessContext.timezone);
+  const currencyRates = await prisma.pharmacyCurrencyRate.findMany({ where: { organizationId, active: true }, orderBy: [{ isBase: "desc" }, { code: "asc" }], select: { code: true, label: true } });
   const todayFilter = businessCalendar.day;
   const monthFilter = businessCalendar.month;
   const viewFilter: Prisma.PharmacySaleWhereInput =
@@ -131,7 +134,8 @@ export async function getSalesDataset(organizationId: string, params: PharmacySa
   };
   const cashierMembers = members.filter((member) => `${member.positionCode || ""} ${member.positionTitle || ""}`.toLocaleLowerCase("fr").includes("caiss"));
   return {
-    metrics, currency, sales,
+    metrics, currency, sales, businessDate,
+    currencies: currencyRates.map((rate) => ({ code: rate.code, label: rate.label })),
     financialKpiReliable: { today: todayKpi.reliable, month: monthKpi.reliable },
     pagination: { page: params.page, pageSize: params.pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / params.pageSize)) },
     products, members: cashierMembers.map((m) => m.user), departments,

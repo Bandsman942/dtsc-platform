@@ -1,4 +1,4 @@
-## 2026-12-27 — v1.79.1 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
+## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.
 - Extension du client Prisma partagé (`lib/health-field-encryption.ts`) : les champs listés sont scellés à l’écriture, y compris dans les écritures imbriquées, et ouverts à la lecture, y compris dans les relations incluses. Les services santé n’ont pas changé.
@@ -9,6 +9,22 @@
 - Le tableau de maturité commerciale (composant client) importait `lib/commercial-maturity-governance.ts`, qui lit la base : ses niveaux et sa règle de transition passent dans `lib/commercial-maturity-levels.ts`, et la QA vérifie qu’aucun composant client n’atteint `lib/prisma.ts`.
 - Tests : `qa-health-field-encryption-1455` (sans base, dans `qa:regression`) et `qa-health-field-encryption-postgres-1455` (Postgres migré, services réels, reprise et rotation).
 - Hors périmètre, PR suivantes : consultations, suppression logique, région des données.
+## 2026-12-28 — v1.80.1 candidate — Pharmacie : finitions (aide, devises, date locale) (#1460)
+
+- **Aide des champs** : le point d’interrogation est un bouton, qui s’ouvre au toucher, au clic ou au clavier, placé hors du libellé pour que toucher le libellé place toujours le curseur dans le champ. Les ordonnances n’affichent plus d’aide générique sur chaque champ, seulement là où un texte existe ; l’aide de la substitution générique est écrite sous la case.
+- **Date du jour** : la vente part du jour ouvré de l’organisation (fuseau de l’organisation), les ordonnances, la caisse, les achats, les réceptions et les inventaires de l’horloge locale. Avant, entre minuit et 1 h à Kinshasa, la veille était proposée.
+- **Devises** : la vente propose les devises actives de la pharmacie, devise principale en tête ; un nouveau produit part de la devise de la pharmacie au lieu de USD.
+- **Ordonnances** : « Demander une information » exige un motif.
+- Le menu « Plus » et le bouton d’aide sont traduits en anglais. Le reste des libellés codés en dur reste suivi dans #399.
+- Contrôle `scripts/qa-pharmacy-ux-lot3.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-28 — v1.80.0 candidate — IA générale 2.2 (#1458)
+
+- Mémoire volontaire et agenda autorisables par conversation, recherche ciblée sur une pièce indexée et références enrichies.
+- Mon travail regroupe six trames, les priorités issues de la fiche et des activités, un agenda individuel et son export iCalendar. Les trames utilisent la génération et l’éditeur existants.
+- Les créneaux suggérés restent des propositions. Aperçu valable cinq minutes, confirmation explicite, contrôle de conflit et journal d’audit sans intitulé.
+- Migration additive des préférences et de l’agenda. Aucun passage vers les données d’organisation. [Guide](user-guides/COMPANY_ACCOUNT.md#mon-travail) et [recette](QA_REGRESSION_CHECKLIST.md#ia-generale-22-1458).
+
 ## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
 
 - Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.

@@ -11,6 +11,7 @@ import { ListControls } from "@/components/ui/list-controls";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { pharmacyLocalDate } from "@/components/enterprise/pharmacy-ui";
 type Option = { id: string; name?: string; labelFr?: string };
 type CashSession = { id: string; cashSessionNumber: string; cashPointName: string | null; cashPointType: string | null; cashierId: string; openedAt: string; closedAt: string | null; openingAmount: string; currency: string; theoreticalCashAmount: string | null; countedCashAmount: string | null; totalPayments: string | null; totalRefunds: string | null; varianceAmount: string | null; varianceCriticity: string | null; varianceJustification: string | null; status: string; discrepancies: Discrepancy[] };
 type Payment = { id: string; paymentNumber: string; saleId: string | null; invoiceId: string | null; cashSessionId: string | null; cashierId: string; paymentMethod: string; amount: string; currency: string; paymentReference: string | null; paymentDate: string; status: string };
@@ -29,7 +30,7 @@ const HELP: Record<string, string> = { cashierId: "Collaborateur actif responsab
 const TABS: Array<[Tab, string]> = [["dashboard", "Tableau de bord caisse"], ["sessions", "Sessions de caisse"], ["open", "Ouverture de caisse"], ["collections", "Encaissements"], ["payments", "Paiements"], ["invoices", "Factures"], ["receipts", "Reçus"], ["refunds", "Remboursements"], ["close", "Clôture de caisse"], ["discrepancies", "Écarts de caisse"], ["validation", "Validation de clôture"], ["history", "Historique caisse"], ["reports", "Rapports caisse"]];
 
 function initialForm(kind: FormKind, data: Dataset | null): CashForm {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = pharmacyLocalDate();
   return { entityType: kind, cashSessionNumber: "", cashPointName: "", cashPointType: "MAIN_COUNTER", cashierId: data?.members[0]?.id || "", departmentId: "", financialAccountId: "", openedAt: today, openingAmount: "0", currency: "USD", notes: "", saleId: "", invoiceId: "", cashSessionId: data?.sessions.find((item) => item.status === "OPEN")?.id || "", paymentMethod: "CASH", amount: "", paymentReference: "", payerName: "", payerPhone: "", paymentDate: today, paymentId: "", refundType: "PARTIAL", reason: "", restockItems: false };
 }
 

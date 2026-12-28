@@ -6,7 +6,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.79.1
+## Version du dépôt · v1.80.2
 
 Les données cliniques des patients sont chiffrées dans la base : allergies, antécédents, traitements, notes médicales, synthèses du dossier médical, alertes et notes confidentielles sont scellés en AES-256-GCM avec la clé `HEALTH_DATA_ENCRYPTION_KEY` avant d’atteindre Neon, et l’application les lit en clair comme avant. Le build de production s’arrête si la clé manque. Les données déjà enregistrées restent lisibles et sont chiffrées par un traitement quotidien, éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas activé.
 
@@ -105,7 +105,9 @@ Voir [TOTP](docs/AUTH_TOTP_SECURITY_RUNBOOK.md), [parcours MFA](docs/AUTH_MFA_LO
 
 ## IA et connaissance
 
-Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil ou les activités sont activés.
+Dans **Mon travail → Rédiger**, choisissez un rapport, un devis, un courrier ou un plan d’action et complétez le brouillon avant envoi. L’agenda personnel tient compte de son propre planning. Il ne synchronise ni le calendrier d’une organisation ni les copies exportées. Chaque ajout ou retrait demande une confirmation dans l’interface.
+
+Depuis **Compte personnel → Entreprise → Profil**, renseigner sa propre fiche sans créer d’organisation. Le chat et l’Agent utilisent les [sources choisies](docs/user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et les quotas du plan personnel. Les fiches privées des autres espaces restent séparées. Les outils de l’Agent sont suspendus lorsqu’un profil, les activités, la mémoire, l’agenda ou une pièce ciblée sont activés.
 
 Le chatbot général et l’assistant d’entreprise conservent des conversations dans leur contexte. L’entreprise peut fixer une durée de conservation pour son assistant. Le serveur sélectionne les modèles autorisés, applique les limites du plan et suit les coûts. Les intégrations OpenAI, OpenRouter et les outils MCP nécessitent une configuration explicite.
 

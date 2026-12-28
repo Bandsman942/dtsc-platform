@@ -179,7 +179,9 @@ export async function resumeAiAgentRun(input: {
     const personal = await personalTurnSources(prisma, input.session, preference, preparedTurn.routePolicy.dataClassifications);
     const useKnowledge = preference?.useKnowledge ?? true;
     const ragContext = useKnowledge
-      ? await retrieveKnowledgeContext(input.session.userId, latestUserContent, null).catch(() => "")
+      ? await (preference?.focusDocumentId
+      ? retrieveKnowledgeContext(input.session.userId, latestUserContent, null, preference.focusDocumentId)
+      : retrieveKnowledgeContext(input.session.userId, latestUserContent, null)).catch(() => preference?.focusDocumentId ? "Lecture impossible. Ne cite pas ce document." : "")
       : "";
 
     const responsePreferencePrompt = buildAssistantResponsePreferencePrompt({
