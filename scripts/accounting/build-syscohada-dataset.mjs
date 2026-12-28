@@ -4,6 +4,7 @@ import {
   buildDraftTemplate,
   canonicalDatasetJson,
   datasetIntegrityReport,
+  datasetPublicationReport,
   normalizeReviewedDataset,
 } from "./syscohada-dataset-lib.mjs";
 
@@ -22,9 +23,10 @@ const outputPath = arg("--out");
 const reportPath = arg("--report");
 const templatePath = arg("--template-out");
 const dryRun = hasFlag("--dry-run");
+const checkPublication = hasFlag("--check-publication");
 
 if (!inputPath) {
-  console.error("Usage: node scripts/accounting/build-syscohada-dataset.mjs --input <reviewed-dataset.json> [--manifest <manifest.json>] [--out <normalized.json>] [--template-out <draft-template.json>] [--report <report.json>] [--dry-run]");
+  console.error("Usage: node scripts/accounting/build-syscohada-dataset.mjs --input <reviewed-dataset.json> [--manifest <manifest.json>] [--out <normalized.json>] [--template-out <draft-template.json>] [--report <report.json>] [--dry-run] [--check-publication]");
   process.exit(2);
 }
 
@@ -44,7 +46,11 @@ try {
   process.exit(2);
 }
 
-const report = datasetIntegrityReport(input, manifest);
+if (checkPublication && !dryRun) {
+  console.error("--check-publication requires --dry-run; publication checks never write artifacts");
+  process.exit(2);
+}
+const report = checkPublication ? datasetPublicationReport(input, manifest) : datasetIntegrityReport(input, manifest);
 const renderedReport = `${JSON.stringify({
   ...report,
   frameworkCode: input.frameworkCode || null,

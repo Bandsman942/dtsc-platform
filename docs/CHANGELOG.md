@@ -1,3 +1,9 @@
+## 2026-12-28 — v1.82.0 candidate — Contrôle de publication SYSCOHADA (#1230)
+
+- Renforcement du contrôle SYSCOHADA v2 avant publication : provenance, empreinte et compteurs du dataset, traductions, autorisation et chronologie. Le référentiel courant reste inchangé ; aucun template ni politique de posting v2 activé.
+- QA du pipeline locale réussie uniquement avec des fixtures synthétiques. La source est déclarée vérifiée dans le manifeste réel mais le statut légal reste REVIEW_REQUIRED et le dataset canonique reste absent; #161 demeure un prérequis.
+- Contrôles CI et E2E à rejouer. Préservation de v1.81.0 et du référentiel officiel courant.
+
 ## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
 
 - « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
