@@ -4,6 +4,8 @@
 - [ ] Vérifier `--check-publication` refuse sans `--dry-run` et ne publie aucun template en mode vérification. Le manifeste réel doit rester non publiable tant que #161 n'a pas les preuves d'autorisation, revue et dataset canonique.
 - [ ] Vérifier non-régression du posting v1 et absence de bascule v2 ; CI complète et OWNER_E2E avant intégration.
 
+> **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

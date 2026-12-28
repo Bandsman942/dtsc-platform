@@ -4,6 +4,12 @@
 - QA du pipeline locale réussie uniquement avec des fixtures synthétiques. La source est déclarée vérifiée dans le manifeste réel mais le statut légal reste REVIEW_REQUIRED et le dataset canonique reste absent; #161 demeure un prérequis.
 - Contrôles CI et E2E à rejouer. Préservation de v1.81.0 et du référentiel officiel courant.
 
+## 2026-12-28 — v1.81.2 candidate — fiabilité accessible des sections (#1413)
+
+- Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
+- Les titres ReactNode riches conservent la relation au titre visible. Aucun changement de navigation, style, données ou droit serveur.
+- Régression #1226 : nom accessible sur la section et le dialogue, retour clavier Escape/focus, réouverture puis retour au module exact, en FR/EN. Le test historique par rôle reste obligatoire ; preuve CI à acquérir.
+
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 
 - Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.
