@@ -1,7 +1,8 @@
 ## 2026-12-28 — v1.81.4 candidate — IA CX1 : requêtes publiques bornées (#1239)
 
 - Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
-- Tests de régression #1102 étendus ; aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+- Routage Time FR/EN : question actuelle complète, alias de lieu exact, variantes de formulation et refus des villes inconnues, comparaisons, questions historiques ou consignes ajoutées ; défaut Kinshasa conservé uniquement en l’absence de lieu.
+- Tests de régression #1102 étendus ; script ciblé exécuté localement sur les sources du candidat, sans appel externe. Aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
 
 ## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
 

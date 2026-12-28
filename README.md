@@ -8,7 +8,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.81.4
 
-L’IA traite les demandes d’actualités publiques de la RDC en français et en anglais à partir d’une catégorie et du pays, sans transférer un texte ajouté à la question. Les demandes implicites portant sur des informations privées sont exclues du routage de recherche. La disponibilité du fournisseur reste soumise au Tool Gateway.
+L’IA traite les demandes d’actualités publiques de la RDC en français et en anglais à partir d’une catégorie et du pays, sans transférer un texte ajouté à la question. Les demandes implicites portant sur des informations privées sont exclues du routage de recherche. Les questions simples d’heure et de date actuelles reconnaissent le fuseau demandé parmi les zones prises en charge ; une ville inconnue ou une comparaison ne déclenche plus automatiquement l’outil Time. Sans lieu précisé, le défaut historique Kinshasa est conservé. La disponibilité des outils reste soumise au Tool Gateway.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 

@@ -24,3 +24,7 @@ Ces pourcentages ne sont pas des mesures d'avancement. Les quatre issues portent
 
 ## Réconciliation du 28/12/2026
 Main `3654d07f` v1.81.0 reconnaît déjà les questions directes FR/EN. Candidat v1.81.1 : contrat borné RDC, catégories publiques FR/EN et arguments reconstruits ; suffixes refusés, demande implicite privée refusée. Aucune donnée RAG/ERP ajoutée, aucun appel externe réalisé durant la QA locale. Mécanismes de temps, recherche explicite, opt-out et Gateway conservés. Le chantier CX1 demeure ouvert jusqu'aux preuves complètes.
+
+## Incrément du 29/12/2026 — intentions Time FR/EN
+
+Candidat PATCH v1.81.4, base main `792b5df3`. Correction de la sélection de fuseau : question actuelle explicite et complète, alias de lieu exact ; les demandes avec lieu inconnu, plusieurs lieux, question historique ou consigne ajoutée ne prennent plus automatiquement une heure arbitraire. Le défaut existant Kinshasa demeure seulement sans lieu précisé. Les demandes non reconnues gardent le flux conversationnel ; aucune nouvelle capacité déclarée. Pas de changement UI, API, RBAC, quota, dépendance ni migration. Le script complet `qa:hotfix-1102` est passé localement sur les fichiers exacts nécessaires (Node 24, sans appel externe) ; CI complète, recette authentifiée Time/Brave, lectures ERP, messagerie riche et OWNER_E2E de CX1 restent à obtenir.

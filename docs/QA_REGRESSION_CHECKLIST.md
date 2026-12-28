@@ -1,6 +1,7 @@
 ## IA CX1 #1239 — actualités publiques
 
 - [ ] Question exacte RDC FR/EN, économie/social/santé : argument borné et sources réelles via Gateway autorisé. Refus suffixe ou intention implicite privée, opt-out et absence de fournisseur. Préserver heure Kinshasa, recherche explicite et isolement des contextes ; aucun appel fournisseur pendant tests purement locaux.
+- [ ] Time FR/EN : date du jour, heure Kinshasa/Lubumbashi/Paris/Londres/Tokyo/New York/UTC ; lieu inconnu avec ponctuation ou marqueur temporel, plusieurs villes, « chez moi », demande historique ou suffixe libre ne déclenchent pas Time. Défaut Kinshasa uniquement sans lieu. Vérifier l’heure réelle via Gateway certifié et le refus/panne sans valeur inventée.
 
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
