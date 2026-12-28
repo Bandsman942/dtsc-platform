@@ -14,6 +14,8 @@ Registre Patients : une lecture en échec n'est plus présentée comme un regist
 
 Santé : le sélecteur des onze modules n’affiche que les modules autorisés par le modèle d’accès du compte courant, avec recherche bilingue, choix neutre Design 3.0 et retour de focus. Les règles cliniques, le chiffrement et les écritures restent inchangés ; la refonte complète reste suivie par #1147.
 
+Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
+
 Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
 
 Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.

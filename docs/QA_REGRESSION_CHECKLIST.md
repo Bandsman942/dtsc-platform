@@ -1209,3 +1209,8 @@ Documenter dans le ticket ou la PR:
 ## Banque / Rapprochements #989 (Design 3.0)
 
 - [ ] [Recette propriétaire](UX_FINANCE_BANK_FEEDBACK_989.md) : refus HTTP, lecture réseau hors service, écriture confirmée puis GET échoué, maintien de la saisie, FR/EN, clair/sombre, deux organisations et droits différents. Aucun POST répété.
+
+
+## Gaming — feedback encaissement #985
+
+- [ ] [Recette](UX_GAMING_CHECKOUT_FEEDBACK_985.md) : refus de mutation, saisie maintenue, FR/EN, répétition de notification, écriture confirmée/GET échoué, contrôle de deux tenants et droits Finance/Gaming.
