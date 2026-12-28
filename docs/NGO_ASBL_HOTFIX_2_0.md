@@ -96,3 +96,5 @@ L3: compare the union of both periods' statement codes and all statement currenc
 Socle main `3654d07f98cc7042a4c220df39a0d7fc2edf8fd4` ; reprise stricte des hunks serveur et tests. Dix conflits UI résolus : neuf différences de contraste et un panneau de compte associatif recevant les champs de preuve sans perdre les améliorations d’accessibilité actuelles. Les actions de cotisation exigent une adhésion sélectionnée et une devise explicite. Preuves CI et PostgreSQL sur le nouveau SHA à exécuter ; recette visuelle et validation propriétaire non acquises. Ce portage n’équivaut pas à la clôture des 12 lots de #1277.
 
 Contrôle syntaxique local Node 24 : 23 fichiers TS/MJS analysés sans exécution ; pas de typecheck TSX, build, navigateur ou PostgreSQL local.
+
+Le premier run du nouveau candidat a bloqué sur le garde-fou Design 3.0 (`nativeSelects: 530, limit 529`). L’échéancier mensuel utilise désormais deux choix radio natifs explicites CDF/USD, avec validation avant mutation et cibles de 44 px ; aucune modification des seuils ni des règles QA. Le nombre de sélecteurs natifs du fichier correspond à celui de main. Recette navigateur à rejouer.
