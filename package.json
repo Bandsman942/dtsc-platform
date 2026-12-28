@@ -1,12 +1,13 @@
 {
   "name": "dtsc-platform",
-  "version": "1.81.1",
+  "version": "1.82.0",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
     "node": "22.x"
   },
   "scripts": {
+    "qa:dtsc-payments-core": "node scripts/qa-dtsc-payments-core.mjs",
     "qa:data-intelligence-1228": "node scripts/qa-data-intelligence-1228.mjs",
     "qa:data-intelligence-1228:postgres": "node scripts/qa-data-intelligence-1228-postgres.mjs",
     "qa:financial-integrity-1226": "node --experimental-strip-types scripts/qa-financial-integrity-1226.mjs",

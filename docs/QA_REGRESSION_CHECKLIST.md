@@ -1,3 +1,5 @@
+> **PAY-1 #372 — candidat.** Rejouer `qa:dtsc-payments-core`, accès GLOBAL_CLIENT/ORGANIZATION, refus COMMUNITY/DTSC_INTERNAL/contexte absent pour GET client, rôle MEMBER et tenant étranger, facture/paiement mal reliés et orphelins, Decimal/devise, no-store, pagination et filtrage ; vérifier PostgreSQL avec 2 tenants et révoquer le membership ; prouver le finaliseur canonique, séparation des rôles, paiement en vol, concurrence et absence de nouveaux appels PSP. OWNER_E2E non acquis.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.
