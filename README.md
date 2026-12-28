@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.3
+## Version du dépôt · v1.82.0
+
+DTSC Payments PAY-1 : candidat de consolidation des lectures des paiements d’abonnement SaaS, explicitement limité au contexte personnel GLOBAL_CLIENT ou entreprise CLIENT autorisée. Références d’abonnement canoniques et cohérence facture/paiement ; aucun nouveau checkout ni activation PSP, aucune mutation HTTP ajoutée. La lecture client contrôle le compte et le membership dans le même instantané transactionnel PostgreSQL que les données, sans confondre le résumé Console avec les lectures client. Les deux lectures HTTP client conservent leurs URL via un seul registre de routes, distinct du résumé interne Console. La qualification et la preuve PostgreSQL restent obligatoires.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 
