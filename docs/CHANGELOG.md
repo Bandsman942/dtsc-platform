@@ -1,3 +1,11 @@
+## 2026-12-28 — v1.80.3 candidate — Gaming : feedback fiable des encaissements (#985)
+
+- Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.
+- Le formulaire reste ouvert et les saisies restent disponibles sur refus ; un nouveau retour peut être annoncé à chaque tentative.
+- Une écriture confirmée ne devient pas un échec à cause du rafraîchissement : la fiche périmée est fermée et un avertissement distinct invite à consulter la liste avant de recommencer.
+- Reprise des rôles de couleur et de typographie Design 3.0 pour les retours d'encaissement ; aucun changement de droits, de transaction ni de schéma.
+- QA #985 dans la régression ; recette Gaming/Finance avec deux tenants requise.
+
 ## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
 
 - Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.

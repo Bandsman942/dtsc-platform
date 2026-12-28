@@ -1385,3 +1385,8 @@ Tranche 10 : `AssistantThinkingIndicator` réutilise les états de requête Disc
 ## Entreprise 2.0 (#1312)
 
 [Répertoire, contexte, consentement et confidentialité](COMPANY_2.md).
+
+
+### Gaming — encaissement et feedback HTTP #985
+
+Le workspace d'encaissement utilise `professionalRequest`/ `professionalMutation`. L'erreur est classée par statut HTTP et code de domaine via `gamingCheckoutFailureFeedback`; aucune chaîne arbitraire ni détail Zod brut n'est affiché. Les champs sont bornés par une liste autorisée. Une mutation réussie reste confirmée si le GET du détail échoue. Pas de changement d'API, de permissions ou d'écriture comptable. Voir [recette #985](UX_GAMING_CHECKOUT_FEEDBACK_985.md).

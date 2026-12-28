@@ -1189,3 +1189,8 @@ Documenter dans le ticket ou la PR:
 - [ ] Une ancienne notification de paie ou de blocage ouvre la bonne rubrique.
 - [ ] À traiter : une file à zéro ne prend pas de ligne.
 - [ ] 320, 390, 1024 et 1440 px, français et anglais, clair et sombre.
+
+
+## Gaming — feedback encaissement #985
+
+- [ ] [Recette](UX_GAMING_CHECKOUT_FEEDBACK_985.md) : refus de mutation, saisie maintenue, FR/EN, répétition de notification, écriture confirmée/GET échoué, contrôle de deux tenants et droits Finance/Gaming.
