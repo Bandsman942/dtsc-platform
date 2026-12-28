@@ -1,3 +1,10 @@
+## 2026-12-28 — v1.82.0 candidate — Enterprise Intelligence : créances par boutique (#1262)
+
+- Créances ouvertes par boutique dans la recherche privée Enterprise Intelligence : attribution par facture et checkout canoniques du même tenant, vérification site actif et droit VIEW_SALES, totaux par devise séparés, sans persistance historique pour un filtre explicite. Incrément L1/L3 uniquement ; autres lots de #1262 restent ouverts.
+- CI : réinitialisation du Redis jetable avant la recette indépendante Réunions #1270, en conservant le quota de connexion, le contrôle de connexion et toutes les assertions ; diagnostic HTTP sans identifiants.
+- CI, PostgreSQL et E2E propriétaire à rejouer sur le nouveau SHA ; aucun déploiement candidat.
+- Les offres bilingues de v1.81.0 restent intégrées.
+
 ## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
 
 - Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.

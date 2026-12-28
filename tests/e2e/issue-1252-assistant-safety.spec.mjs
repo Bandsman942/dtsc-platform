@@ -295,8 +295,10 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
  const db=new PrismaClient(),owner=await browser.newContext(),operator=await browser.newContext();
  const headers={origin:base,referer:base+"/dashboard"};
  const prefix="QA1258-RETAIL-"+Date.now();
- const modules=["INVENTORY_LOGISTICS","RETAIL_POS","MOBILE_MONEY_AGENCY","TELCO_TOPUPS","RETAIL_DAILY_CLOSE"];
- const previousModules=new Map(),sites=[],warehouses=[],accounts=[],ledgers=[],closes=[];
+ const modules=["INVENTORY_LOGISTICS","RETAIL_POS","MOBILE_MONEY_AGENCY","TELCO_TOPUPS","RETAIL_DAILY_CLOSE","FINANCE_RECEIVABLES"];
+ const previousModules=new Map(),sites=[],warehouses=[],accounts=[],ledgers=[],closes=[],invoiceIds=[];
+ let receivableParty,recvPosition,recvAssignment;
+ const recvActors=[];
  let previousSector,chart,conversation,message,operatorUser,operatorPosition,operatorConversation,operatorMessage,assignment;
  try{
   const organization=await db.organization.findUniqueOrThrow({where:{id:org},select:{sectorCode:true}});
@@ -341,6 +343,44 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
     await db.enterpriseRetailDailyCloseLine.create({data:{organizationId:org,dailyCloseId:close.id,financialAccountId:row.account.id,accountType:"CASH",currencyCode:row.currencyCode,systemClosingBalance:amount,declaredBalance:0,differenceAmount:"-"+amount}});
    }
   }
+  receivableParty=await db.enterpriseBusinessParty.create({data:{organizationId:org,partyType:"PERSON",legalName:"QA PRIVATE RECEIVABLE PARTY "+prefix,normalizedName:prefix.toLowerCase(),code:prefix+"-PARTY",createdByUserId:actor.id}});
+  async function seedOpenReceivable(suffix,currencyCode,amount,location){
+   const number=prefix+"-INVOICE-"+suffix;
+   const invoice=await db.enterpriseSalesInvoice.create({data:{organizationId:org,number,businessPartyId:receivableParty.id,status:"ISSUED",invoiceDate:at,issuedAt:at,dueDate:at,currencyCode,subtotal:amount,grandTotal:amount,outstandingAmount:amount,createdByUserId:actor.id}});invoiceIds.push(invoice.id);
+   await db.enterpriseReceivable.create({data:{organizationId:org,salesInvoiceId:invoice.id,businessPartyId:receivableParty.id,currencyCode,originalAmount:amount,outstandingAmount:amount,dueDate:at,status:"OPEN"}});
+   if(location)await db.enterpriseRetailInvoiceCheckout.create({data:{organizationId:org,salesInvoiceId:invoice.id,siteId:location.siteId,warehouseId:location.id,idempotencyKey:number,requestFingerprint:number,preparedByUserId:actor.id}});
+  }
+  await seedOpenReceivable("A1","CDF","0.100001",warehouses[0]);await seedOpenReceivable("A2","CDF","0.200002",warehouses[0]);await seedOpenReceivable("A3","USD","2.000003",warehouses[0]);await seedOpenReceivable("B1","CDF","99",warehouses[1]);await seedOpenReceivable("UNASSIGNED","CDF","44",null);
+  const recvRequest=(client,msg,siteId,persist=false)=>client.request.post(base+"/api/chat/v2?operation=research-private",{headers,data:{scope:"enterprise",messageId:msg.id,privateOnly:true,persist,steps:[{toolCode:"FINANCE_RECEIVABLES_READ",filters:{siteId}}]}});
+  const recvData=async(client,msg,siteId)=>{const response=await recvRequest(client,msg,siteId);expect(response.status(),await response.text()).toBe(200);const report=await response.json();expect(report.status).toBe("completed");const step=report.steps[0];expect(step.auditId).toBeTruthy();expect(step.evidence.data.siteId).toBe(siteId);expect(step.evidence.data.scope).toBe("AUTHORIZED_CHECKOUT_SITES_ONLY");expect(step.evidence.data).not.toHaveProperty("items");expect(JSON.stringify(report)).not.toMatch(/QA PRIVATE RECEIVABLE PARTY|QA1258-RETAIL-.*-INVOICE-/);return step.evidence.data.totals.sort((a,b)=>a.currencyCode.localeCompare(b.currencyCode));};
+  const expectedA=[{currencyCode:"CDF",_sum:{outstandingAmount:"0.300003"},_count:{_all:2}},{currencyCode:"USD",_sum:{outstandingAmount:"2.000003"},_count:{_all:1}}];
+  const {pbkdf2Sync,randomBytes}=await import("node:crypto");
+  const recvPermissions=["enterprise.ai.chat","enterprise.finance.receivables.read"];
+  recvPosition=await db.enterprisePosition.create({data:{organizationId:org,positionCode:prefix+"-RECV",labelFr:"QA créances boutique",labelEn:"QA shop receivables",permissionsJson:recvPermissions,isActive:true}});
+  async function createRecvActor(suffix,role,position){
+   const client=await browser.newContext();const entry={client,user:null,conversation:null,message:null};recvActors.push(entry);
+   const pwd=randomBytes(24).toString("base64url"),salt=randomBytes(16).toString("base64url");
+   const passwordHash=["pbkdf2","210000",salt,pbkdf2Sync(pwd,salt,210000,32,"sha256").toString("base64url")].join(":");
+   entry.user=await db.user.create({data:{email:(prefix+"-"+suffix).toLowerCase()+"@example.test",name:"QA receivables "+suffix,passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr"}});
+   await db.organizationMember.create({data:{organizationId:org,userId:entry.user.id,role,status:"ACTIVE",...(position?{positionId:position.id,positionCode:position.positionCode}:{}),joinedAt:new Date()}});
+   if(position)recvAssignment=await db.enterpriseRetailSiteAssignment.create({data:{organizationId:org,userId:entry.user.id,siteId:sites[0].id,roleCode:"MANAGER",permissionsJson:["VIEW_SALES"],isActive:true,createdByUserId:actor.id}});
+   const login=await client.request.post(base+"/api/auth/sign-in",{headers,data:{email:entry.user.email,password:pwd,organizationId:org,next:"/dashboard"}});expect(login.ok(),await login.text()).toBeTruthy();
+   const created=await client.request.post(base+"/api/enterprise/ai/conversations",{headers,data:{organizationId:org,title:prefix+" "+suffix}});expect(created.status(),await created.text()).toBe(201);entry.conversation=(await created.json()).conversation;
+   entry.message=await db.enterpriseAiMessage.create({data:{organizationId:org,conversationId:entry.conversation.id,role:"assistant",content:"QA private receivables"}});return entry;
+  }
+  const recvAdmin=await createRecvActor("RECV-ADMIN","OWNER",null),recvOperator=await createRecvActor("RECV-MEMBER","MEMBER",recvPosition);
+  expect(await recvData(recvAdmin.client,recvAdmin.message,sites[0].id)).toEqual(expectedA);
+  expect(await recvData(recvAdmin.client,recvAdmin.message,sites[1].id)).toEqual([{currencyCode:"CDF",_sum:{outstandingAmount:"99"},_count:{_all:1}}]);
+  expect((await recvRequest(recvAdmin.client,recvAdmin.message,sites[0].id,true)).status()).toBe(400);
+  expect(await recvData(recvOperator.client,recvOperator.message,sites[0].id)).toEqual(expectedA);
+  expect((await recvRequest(recvOperator.client,recvOperator.message,sites[1].id)).status()).toBe(403);
+  expect((await recvRequest(recvOperator.client,recvOperator.message,prefix+"-UNKNOWN")).status()).toBe(403);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:recvAssignment.id},data:{isActive:false}});
+  expect((await recvRequest(recvOperator.client,recvOperator.message,sites[0].id)).status()).toBe(403);
+  await db.enterpriseRetailSiteAssignment.update({where:{id:recvAssignment.id},data:{isActive:true}});
+  await db.enterprisePosition.update({where:{id:recvPosition.id},data:{permissionsJson:["enterprise.ai.chat"]}});
+  expect((await recvRequest(recvOperator.client,recvOperator.message,sites[0].id)).status()).toBe(403);
+  console.log("QA1262 receivables HTTP: owner A/B, restricted A, B/unknown denied, revoked assignment/right, exact currencies, checkpoint refused PASS");
   const codes=["ERP_RETAIL_POS_READ","ERP_MOBILE_MONEY_READ","ERP_TELCO_READ"];
   const read=async(siteId,toolCodes,currencyCode="CDF")=>{
    const reply=await owner.request.post(base+"/api/chat/v2?operation=research-private",{headers,data:{scope:"enterprise",messageId:message.id,privateOnly:true,steps:toolCodes.map(toolCode=>({toolCode,filters:{siteId,periodDays:7,currencyCode}}))}});
@@ -367,7 +407,6 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
   expect(closeB.approvedDiscrepancies[0].amount).toBe("99");
   const usd=await read(sites[0].id,codes,"USD");expect(usd[0].totalsByCurrency[0]._sum.grandTotal).toBe("2.000003");expect(usd[1].totalsByCurrency[0]._sum.principalAmount).toBe("2.000003");expect(usd[2].totalsByCurrency[0]._sum.saleAmount).toBe("2.000003");
   console.log("QA1258 RETAIL HTTP PASS: four canonical readers, selected A/B, CDF/USD, exact totals, reversed exclusions, private aggregates");
-  const {pbkdf2Sync,randomBytes}=await import("node:crypto");
   const password=randomBytes(24).toString("base64url"),salt=randomBytes(16).toString("base64url");
   const passwordHash=["pbkdf2","210000",salt,pbkdf2Sync(password,salt,210000,32,"sha256").toString("base64url")].join(":");
   operatorUser=await db.user.create({data:{email:prefix.toLowerCase()+"@example.test",name:"QA restricted shop operator",passwordHash,role:"CLIENT",status:"ACTIVE",locale:"fr"}});
@@ -402,6 +441,17 @@ test("QA1258 authenticated four Retail readers with explicit shop filters",async
   await deny(sites[0].id,["ERP_RETAIL_POS_READ"]);
   console.log("QA1258 RETAIL restricted HTTP: A success, B denied per reader, unknown site denied, revoked assignment denied per reader, module grant revoked, no private fields.");
  }finally{
+  if(recvAssignment)await db.enterpriseRetailSiteAssignment.deleteMany({where:{id:recvAssignment.id,organizationId:org}});
+  for(const entry of recvActors){
+   if(entry.conversation){await db.aiToolExecution.deleteMany({where:{conversationId:entry.conversation.id,organizationId:org}});await db.enterpriseAiConversation.deleteMany({where:{id:entry.conversation.id,organizationId:org}});}
+   if(entry.user){await db.organizationMember.deleteMany({where:{organizationId:org,userId:entry.user.id}});await db.user.update({where:{id:entry.user.id},data:{status:"SUSPENDED"}});}
+   await entry.client.close();
+  }
+  if(recvPosition)await db.enterprisePosition.deleteMany({where:{id:recvPosition.id,organizationId:org}});
+  await db.enterpriseRetailInvoiceCheckout.deleteMany({where:{organizationId:org,salesInvoiceId:{in:invoiceIds}}});
+  await db.enterpriseReceivable.deleteMany({where:{organizationId:org,salesInvoiceId:{in:invoiceIds}}});
+  await db.enterpriseSalesInvoice.deleteMany({where:{organizationId:org,id:{in:invoiceIds}}});
+  if(receivableParty)await db.enterpriseBusinessParty.deleteMany({where:{organizationId:org,id:receivableParty.id}});
   await db.enterpriseRetailDailyCloseLine.deleteMany({where:{organizationId:org,dailyCloseId:{in:closes.map(row=>row.id)}}});
   await db.enterpriseRetailDailyClose.deleteMany({where:{organizationId:org,id:{in:closes.map(row=>row.id)}}});
   for(const model of [db.enterpriseRetailSale,db.enterpriseMobileMoneyTransaction,db.enterpriseTelcoTopup])await model.deleteMany({where:{organizationId:org,number:{startsWith:prefix+"-"}}});

@@ -1,3 +1,10 @@
+## Enterprise Intelligence #1262 — Créances par boutique
+
+- [ ] Deux sites du même tenant, un autre tenant et une créance non attribuée : pour une boutique sélectionnée, vérifier les seules créances OPEN positives de son checkout canonique, les totaux par devise indépendants de la limite de détails et l’export CSV.
+- [ ] Vérifier utilisateur limité au site A, refus site B/inconnu/archivé, révocation avant restitution, administrateur site A puis B, refus de sauvegarde du rapport explicitement filtré ; vérifier les libellés FR/EN, l’absence de fuite de détails clients et la non-régression sans filtre.
+- [ ] Vérifier la séparation du compteur Redis jetable entre suites #1252 et #1270, sur CI synthétique exclusivement ; 8 connexions/15 min inchangées, échecs de connexion toujours bloquants et statut HTTP dans le diagnostic.
+- [ ] Rejouer QA contractuelle, PostgreSQL isolé et Playwright authentifié ainsi que la QA offres #1339 sur le SHA candidat. Validation propriétaire avant fusion.
+
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
 ## IA generale 2.2 1458
