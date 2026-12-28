@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.0
+## Version du dépôt · v1.81.1
+
+Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 
 Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
 
