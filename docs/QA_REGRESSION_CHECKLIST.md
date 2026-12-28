@@ -6,6 +6,8 @@
 - [ ] FR/EN, recherche sans accent, Échap, retour de focus et 44 px, clavier et lecteur d’écran, navigation mobile/desktop clair/sombre. Aucun retour flottant, accès catalogue distinct du retour shell.
 - [ ] Aucune donnée médicale réelle en CI ; Pharmacie indépendante et chiffrement clinique intacts. Les exports PHI et les onze workspaces internes restent à certifier séparément.
 
+> **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.
