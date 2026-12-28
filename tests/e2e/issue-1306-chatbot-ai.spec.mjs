@@ -517,3 +517,97 @@ test("QA1306 mobile history, delayed responses, motion preference and scoped Axe
     await Promise.all([owner.close(), db.$disconnect()]);
   }
 });
+
+test("QA1458 personal agenda, explicit confirmation, concurrent conflict and account boundaries", async ({ browser }) => {
+  assertIsolated();
+  test.setTimeout(120_000);
+  const db = new PrismaClient();
+  const personal = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const team = await browser.newContext();
+  const title = "QA1458-" + crypto.randomUUID();
+  const endpoint = base + "/api/chat/v2?operation=personal-agenda";
+  const send = data => personal.request.post(endpoint, { headers, data });
+  const week = { action: "week", conversationId: null, offset: 0 };
+  let entryId, conversationId;
+  const docId = crypto.randomUUID();
+  const foreignId = crypto.randomUUID();
+  try {
+    await login(personal, process.env.E2E_USER_EMAIL, process.env.E2E_USER_PASSWORD, "");
+    await login(team, process.env.E2E_ADMIN_EMAIL, process.env.E2E_ADMIN_PASSWORD, org);
+    expect((await team.request.post(endpoint, { headers, data: week })).status()).toBe(403);
+    const user = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_USER_EMAIL }, select: { id: true } });
+    const admin = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL }, select: { id: true } });
+    const document = { title, status: "READY", fileName: "sample.txt", mimeType: "text/plain", sizeBytes: 12 };
+    await db.knowledgeDocument.createMany({ data: [
+      { ...document, id: docId, userId: user.id },
+      { ...document, id: foreignId, userId: admin.id },
+    ] });
+    const list = await send({ action: "documents", query: title, current: foreignId });
+    expect((await list.json()).documents.map(doc => doc.id)).toEqual([docId]);
+    const created = await personal.request.post(base + "/api/conversations", { headers });
+    const { conversation } = await created.json();
+    conversationId = conversation.id;
+    expect(conversation.preference.usePersonalMemory).toBe(false);
+    expect(conversation.preference.usePersonalAgenda).toBe(false);
+    const configure = (data) => personal.request.patch(base + "/api/conversations/" + conversationId, {
+      headers, data: { action: "configure", ...data },
+    });
+    expect((await configure({ focusDocumentId: foreignId })).status()).toBe(404);
+    const settings = await configure({ focusDocumentId: docId, usePersonalMemory: true, usePersonalAgenda: true });
+    expect((await settings.json()).preference).toMatchObject({ focusDocumentId: docId, usePersonalMemory: true, usePersonalAgenda: true });
+    const revoke = await configure({ useKnowledge: false, usePersonalMemory: false, usePersonalAgenda: false });
+    expect((await revoke.json()).preference).toMatchObject({ focusDocumentId: null, usePersonalMemory: false, usePersonalAgenda: false });
+    const initial = await send(week);
+    expect(initial.status()).toBe(200);
+    const { today, timeZone } = await initial.json();
+    const next = new Date(Date.parse(today + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+    const draft = { action: "preview", local: next + "T10:00", timeZone, minutes: 45, title };
+    const first = await send(draft);
+    expect(first.status()).toBe(200);
+    const { review } = await first.json();
+    entryId = review.id;
+    expect(await db.personalAgendaEntry.count({ where: { id: entryId } })).toBe(0);
+    const confirm = review => ({ action: "confirm", review, confirmed: true });
+    expect((await send({ ...confirm(review), confirmed: false })).status()).toBe(400);
+    expect((await send(confirm({ ...review, title: "changed" }))).status()).toBe(409);
+    const second = await (await send(draft)).json();
+    const responses = await Promise.all([send(confirm(review)), send(confirm(second.review))]);
+    expect(responses.map(r => r.status()).sort()).toEqual([200, 409]);
+    const winner = responses[0].ok() ? review : second.review;
+    entryId = winner.id;
+    expect((await send(confirm(winner))).status()).toBe(200);
+    expect(await db.personalAgendaEntry.count({ where: { title } })).toBe(1);
+    const page = await personal.newPage();
+    await page.goto(base + "/chat");
+    const open = page.getByRole("button", { name: /^(Mon travail|My work)$/i });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: /^(Mon travail|My work)$/i });
+    await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+    for (const width of [320, 360, 375, 390, 414, 768, 1024]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    }
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: /\.ics/i }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.ics$/);
+    await dialog.locator("[data-agenda-entry]").filter({ hasText: title }).getByRole("button").click();
+    const remove = dialog.getByRole("button", { name: /Confirmer le retrait|Confirm removal/i });
+    await expect(remove).toBeVisible();
+    expect((await db.personalAgendaEntry.findUniqueOrThrow({ where: { id: entryId } })).cancelledAt).toBeNull();
+    await remove.click();
+    await expect(dialog.getByText(/Créneau retiré|Time slot removed/)).toBeVisible();
+    expect((await send(confirm(winner))).status()).toBe(409);
+    const events = await db.auditLog.findMany({ where: { entity: "PersonalAgendaEntry", entityId: entryId } });
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain(title);
+  } finally {
+    if (conversationId) {
+      await db.chatConversationPreference.deleteMany({ where: { conversationId } });
+      await db.conversation.deleteMany({ where: { id: conversationId } });
+    }
+    await db.knowledgeDocument.deleteMany({ where: { id: { in: [docId, foreignId] } } });
+    if (entryId) await db.personalAgendaEntry.deleteMany({ where: { id: entryId } });
+    await db.personalAgendaEntry.deleteMany({ where: { title } });
+    await Promise.all([db.$disconnect(), personal.close(), team.close()]);
+  }
+});
