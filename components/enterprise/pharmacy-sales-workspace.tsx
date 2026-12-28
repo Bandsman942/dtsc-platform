@@ -485,10 +485,10 @@ function ReferenceChoice({ organizationId, open, kind, labelText, value, onChang
 }
 
 // Name, strength and form tell apart products that share a name (500 mg tablet vs 1 g tablet).
-// The pharmacy's active currencies, base first; the three defaults only while none is configured.
+// The pharmacy's active currencies, base first; its main currency alone while none is configured.
 function saleCurrencyOptions(data: Data | null) {
-  const configured = data?.currencies?.length ? data.currencies : [{ code: "USD", label: "Dollar américain" }, { code: "CDF", label: "Franc congolais" }, { code: "EUR", label: "Euro" }];
-  return configured.map((currency) => [currency.code, `${currency.label} (${currency.code})`]);
+  const configured = data?.currencies?.length ? data.currencies : data?.currency ? [{ code: data.currency, label: data.currency }] : [];
+  return configured.map((currency) => [currency.code, currency.label === currency.code ? currency.code : `${currency.label} (${currency.code})`]);
 }
 function referenceTitle(item: SaleReference) {
   const form = item.pharmaceuticalForm ? PHARMACY_PRODUCT_LABELS[item.pharmaceuticalForm] || item.pharmaceuticalForm.replaceAll("_", " ").toLocaleLowerCase("fr") : "";

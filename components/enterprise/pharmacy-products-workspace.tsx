@@ -72,7 +72,7 @@ const FIELD_HELP: Record<string, { label: string; hint: string }> = {
   updatedAt: { label: "Dernière modification", hint: "Date de la dernière mise à jour de la fiche produit." },
 };
 
-function emptyForm(currency = "USD"): ProductForm {
+function emptyForm(currency = ""): ProductForm {
   return {
     name: "", genericName: "", internalCode: "", barcode: "", manufacturer: "", brand: "", shortDescription: "", category: "MEDICINE",
     subcategory: "", pharmaceuticalForm: "TABLET", dosage: "", saleUnit: "UNIT", stockUnit: "UNIT", packaging: "", administrationRoute: "ORAL",
@@ -106,7 +106,7 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
   const [editing, setEditing] = useState<Product | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductForm>(() => emptyForm());
-  const [defaultCurrency, setDefaultCurrency] = useState("USD");
+  const [defaultCurrency, setDefaultCurrency] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [productFormFilter, setProductFormFilter] = useState("");

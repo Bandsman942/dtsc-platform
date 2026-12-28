@@ -13,6 +13,7 @@ import { truncate } from "@/lib/format";
 import { getAppSettings } from "@/lib/settings";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { getChatConversationPreference } from "@/lib/assistant-conversation-preferences";
+import { wantsPrivateProfile } from "@/lib/company-context";
 import { performPrivateChatActionFromHistory } from "@/lib/private-chat-actions";
 import { writeApiLog } from "@/lib/audit";
 import { getActiveOrganizationId } from "@/lib/organizations";
@@ -186,7 +187,7 @@ export async function POST(req: Request) {
     take: 24,
   });
 
-  const privateAction = await performPrivateChatActionFromHistory({
+  const privateAction = wantsPrivateProfile(preference) ? { handled: false as const } : await performPrivateChatActionFromHistory({
     history,
     userId: session.userId,
     organizationId,
@@ -226,7 +227,9 @@ export async function POST(req: Request) {
   }
 
   const [ragContext, accessibleModules] = await Promise.all([
-    preference?.useKnowledge === false ? "" : retrieveKnowledgeContext(session.userId, body.data.content, null).catch((error) => {
+    preference?.useKnowledge === false ? "" : (preference?.focusDocumentId
+      ? retrieveKnowledgeContext(session.userId, body.data.content, null, preference.focusDocumentId)
+      : retrieveKnowledgeContext(session.userId, body.data.content, null)).catch((error) => {
       console.error("RAG retrieval failed", error);
       return "";
     }),

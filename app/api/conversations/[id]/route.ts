@@ -58,6 +58,13 @@ export async function PATCH(req: Request, { params }: Params) {
   if (wantsPrivateProfile(data) && (data.action !== "configure" || !isPersonalWorkspace(session))) {
     return NextResponse.json({ error: "PERSONAL_WORKSPACE_REQUIRED" }, { status: 409 });
   }
+  if (data.focusDocumentId) {
+    const allowed = await prisma.knowledgeDocument.findFirst({
+      where: { id: data.focusDocumentId, userId: session.userId, organizationId: null, status: "READY" },
+      select: { id: true },
+    });
+    if (!allowed) return NextResponse.json({ error: "DOCUMENT_UNAVAILABLE" }, { status: 404 });
+  }
   if (typeof data.modelOverride !== "undefined") {
     const modelOverride = data.modelOverride?.trim() || "";
     const userLocale = await prisma.user.findUnique({ where: { id: session.userId }, select: { locale: true } });
@@ -101,6 +108,9 @@ export async function PATCH(req: Request, { params }: Params) {
         useAccountProfile: data.useAccountProfile,
         useProfessionalProfile: data.useProfessionalProfile,
         usePersonalActivities: data.usePersonalActivities,
+        usePersonalMemory: data.usePersonalMemory,
+        usePersonalAgenda: data.usePersonalAgenda,
+        focusDocumentId: data.useKnowledge === false ? null : data.focusDocumentId,
         useHistory: data.useHistory,
         useConnectedApps: data.useConnectedApps,
       } : {}),

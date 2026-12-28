@@ -1,3 +1,4 @@
+import { personalAgenda } from "@/lib/ai/personal-agenda-service";
 import { personalHistory, personalTurnSources } from "@/lib/company-context";
 import { NextResponse } from "next/server";
 import { runAssistantPublicResearch,readAssistantResearchRun,mutateAssistantResearchRun,synthesizeAssistantResearch } from "@/lib/ai/assistant-research-service";
@@ -34,6 +35,7 @@ import { truncate } from "@/lib/format";
 import { getDtscSystemPrompt, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
+import { wantsPrivateProfile } from "@/lib/company-context";
 import { performPrivateChatActionFromHistory } from "@/lib/private-chat-actions";
 import { prisma } from "@/lib/prisma";
 import { appendGlobalChatPrompt, persistGlobalChatContextNotice } from "@/lib/ai/chat-history-write";
@@ -63,6 +65,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (new URL(req.url).searchParams.get("operation") === "personal-agenda") return personalAgenda(req);
   if(new URL(req.url).searchParams.get("operation")==="enterprise-action-approval")return handleEnterpriseActionApproval(req);
   if (new URL(req.url).searchParams.get("operation") === "enterprise-action-preview") return handleEnterpriseActionPreview(req);
   if (new URL(req.url).searchParams.get("operation") === "artifact-draft") return handleArtifactDraft(req);
@@ -169,7 +172,7 @@ export async function POST(req: Request) {
   if (appended.status === "full") return NextResponse.json({ error: "CONVERSATION_HISTORY_FULL", reasonCode: "CONVERSATION_HISTORY_FULL" }, { status: 409 });
   const history = personalHistory(appended.history, appended.promptId, preference?.useHistory);
 
-  const privateAction = await performPrivateChatActionFromHistory({ history, userId: session.userId, organizationId, request: req }).catch((error) => {
+  const privateAction = wantsPrivateProfile(preference) ? { handled: false as const } : await performPrivateChatActionFromHistory({ history, userId: session.userId, organizationId, request: req }).catch((error) => {
     console.error("Private chat action failed", error);
     return { handled: false as const };
   });
@@ -260,7 +263,9 @@ export async function POST(req: Request) {
   }
 
   const personal = await personalTurnSources(prisma, session, preference, preparedTurn.routePolicy.dataClassifications);
-  const ragContext = useKnowledge ? await retrieveKnowledgeContext(session.userId, body.data.content, null).catch(() => "") : "";
+  const ragContext = useKnowledge ? await (preference?.focusDocumentId
+      ? retrieveKnowledgeContext(session.userId, body.data.content, null, preference.focusDocumentId)
+      : retrieveKnowledgeContext(session.userId, body.data.content, null)).catch(() => preference?.focusDocumentId ? "Lecture impossible. Ne cite pas ce document." : "") : "";
   // Scoped metadata is loaded only for connected-apps questions.
   // It never establishes MCP tool readiness or ERP access.
   const asksAboutConnectedApps = history.some((message) =>
