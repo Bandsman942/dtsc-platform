@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.3
+## Version du dépôt · v1.82.0
+
+ONG/ASBL : réconciliation des incréments de qualification SYCEBNL, rapprochement bancaire, cotisations, dossiers de travail, distributions et suivi-évaluation. Les preuves documentaires restent séparées des encaissements et le plan publié n’est pas remplacé ; aucune nouvelle qualification réglementaire ni comptabilisation automatique. Les décomptes statutaires périmés sont signalés comme historiques, sans résultat actuel positif.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 

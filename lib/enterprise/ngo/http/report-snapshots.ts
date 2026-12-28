@@ -6,7 +6,7 @@ import {writeApiLog} from "@/lib/audit";
 import {rateLimit,getRateLimitKey} from "@/lib/rate-limit";
 import {isSameOriginRequest} from "@/lib/request-security";
 import {enterpriseDomainErrorResponse,enterpriseValidationErrorResponse} from "@/lib/enterprise/common/http";
-import {ngoReportCaptureSchema,ngoReportScopeSchema,listNgoReports,captureNgoReport,downloadNgoReport,type NgoReportScope} from "@/lib/enterprise/ngo/report-snapshots";
+import {ngoReportCaptureSchema,ngoReportScopeSchema,listNgoReports,captureNgoReport,downloadNgoReport,exportNgoAgreementFinance,type NgoReportScope} from "@/lib/enterprise/ngo/report-snapshots";
 const headers={"Cache-Control":"private, no-store"};
 const json=(v:unknown,status=200)=>NextResponse.json(v,{status,headers});
 export async function handleNgoReports(req:Request,organizationId:string,scope:NgoReportScope){
@@ -17,8 +17,8 @@ export async function handleNgoReports(req:Request,organizationId:string,scope:N
  if(!parsedScope.success)return json({error:"INVALID_INPUT"},400);
  const write=req.method!=="GET";
  if(write&&!isSameOriginRequest(req))return json({error:"Forbidden"},403);
- const url=new URL(req.url),reportId=url.searchParams.get("reportId")||"",locale=url.searchParams.get("locale")||"fr";
- if(reportId.length>191||!["fr","en"].includes(locale))return json({error:"INVALID_INPUT"},400);
+ const url=new URL(req.url),reportId=url.searchParams.get("reportId")||"",agreementId=url.searchParams.get("agreementId")||"",locale=url.searchParams.get("locale")||"fr";
+ if(reportId.length>191||agreementId.length>191||(agreementId&&(write||reportId))||!["fr","en"].includes(locale))return json({error:"INVALID_INPUT"},400);
  const limited=await rateLimit(getRateLimitKey(req,`ngo-report-snapshot:${write?"write":"read"}:${organizationId}:${session.userId}`),write?20:60,60000);
  if(!limited.ok)return json({error:"Too many requests"},429);
  try{
@@ -27,6 +27,10 @@ export async function handleNgoReports(req:Request,organizationId:string,scope:N
    const parsed=ngoReportCaptureSchema.safeParse(await req.json().catch(()=>null));
    if(!parsed.success)return enterpriseValidationErrorResponse(parsed.error,"NGO_REPORT_SCOPE_INCOMPLETE",req);
    result=await prisma.$transaction(tx=>captureNgoReport(tx,organizationId,session.userId,parsedScope.data,parsed.data),{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+  }else if(agreementId){
+   const file=await prisma.$transaction(tx=>exportNgoAgreementFinance(tx,organizationId,session.userId,parsedScope.data,agreementId,locale==="en"?"en":"fr"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+   await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-agreement-finance-export",agreementId}})]);
+   return new Response(file.csv,{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="dtsc-ngo-agreement-finance.csv"',"X-Content-Type-Options":"nosniff"}});
   }else if(reportId){
    const file=await prisma.$transaction(tx=>downloadNgoReport(tx,organizationId,session.userId,parsedScope.data,reportId,locale==="en"?"en":"fr"),{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
    await Promise.allSettled([writeApiLog({request:req,statusCode:200,userId:session.userId,startedAt,metadata:{organizationId,domain:"ngo-report-download",reportId}})]);

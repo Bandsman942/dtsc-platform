@@ -153,6 +153,21 @@ try {
     })), errorCode("SYCEBNL_QUALIFIED_DEPENDENT_ENTRY_EXISTS"));
   }
 
+  const fractionalCharge=await expectPosted(payload("EXPENSE_CLEARING","IDENTIFIED_DEBT_NOT_YET_RECORDED","CHARGE-FRACTIONAL",{businessPartyId:supplier.id,creditorType:"SUPPLIER",accountCode:"6281"}),[["6281","D"],["4011","C"]]);
+  const fractional=payload("EXPENSE_SETTLEMENT","PARTIAL_PAYMENT","PART-01",{originalEntryId:fractionalCharge.id,businessPartyId:supplier.id,financialAccountId:cash.id,amount:"50.000001"});
+  const first=await draftCase(fractional);
+  await assert.rejects(draftCase(fractional),errorCode("SYCEBNL_QUALIFIED_DOCUMENT_ALREADY_RECORDED"));
+  await assert.rejects(draftCase({...fractional,reference:"OVER",amount:"80"}),errorCode("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH"));
+  await assert.rejects(draftCase({...fractional,reference:"FULL",basis:"FULL_PAYMENT",amount:"125.125001"}),errorCode("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH"));
+  const remainder=await draftCase({...fractional,reference:"PART-02",amount:"75.125000"});
+  await assert.rejects(draftCase({...fractional,reference:"OVER-2",amount:"0.000001"}),errorCode("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH"));
+  for(const [entry,amount] of [[first,"50.000001"],[remainder,"75.125000"]]){
+    const submitted=await act(entry,"SUBMIT",actor),approved=await act(submitted,"APPROVE",reviewer);
+    await act(approved,"POST",reviewer);
+    const posted=await read(entry.id);
+    assert.deepEqual(accountingLines(posted),[["4011","D","CDF",amount],["571","C","CDF",amount]]);
+  }
+  await assert.rejects(draftCase({...fractional,reference:"OVER-3",amount:"1"}),errorCode("SYCEBNL_QUALIFIED_ORIGINAL_MISMATCH"));
   const shortage = payload("CASH_VARIANCE_EXPENSE", "FINAL_NON_RECOVERABLE_SHORTAGE", "CASH-01", { financialAccountId: cash.id });
   const surplus = payload("CASH_VARIANCE_INCOME", "FINAL_SURPLUS_BELONGING_TO_ENTITY", "CASH-02", { financialAccountId: cash.id });
   for (const basis of ["UNDER_INVESTIGATION", "RECORDING_ERROR", "RECOVERABLE", "UNIDENTIFIED_RECEIPT", "OWED_TO_THIRD_PARTY"]) {
