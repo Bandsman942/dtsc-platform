@@ -2,6 +2,8 @@
 
 - [ ] Question exacte RDC FR/EN, économie/social/santé : argument borné et sources réelles via Gateway autorisé. Refus suffixe ou intention implicite privée, opt-out et absence de fournisseur. Préserver heure Kinshasa, recherche explicite et isolement des contextes ; aucun appel fournisseur pendant tests purement locaux.
 
+> **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

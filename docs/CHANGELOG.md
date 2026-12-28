@@ -1,7 +1,13 @@
-## 2026-12-28 — v1.81.2 candidate — IA CX1 : requêtes publiques bornées (#1239)
+## 2026-12-28 — v1.81.3 candidate — IA CX1 : requêtes publiques bornées (#1239)
 
 - Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
 - Tests de régression #1102 étendus ; aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+
+## 2026-12-28 — v1.81.2 candidate — fiabilité accessible des sections (#1413)
+
+- Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
+- Les titres ReactNode riches conservent la relation au titre visible. Aucun changement de navigation, style, données ou droit serveur.
+- Régression #1226 : nom accessible sur la section et le dialogue, retour clavier Escape/focus, réouverture puis retour au module exact, en FR/EN. Le test historique par rôle reste obligatoire ; preuve CI à acquérir.
 
 ## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
 
