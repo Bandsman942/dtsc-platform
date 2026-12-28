@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.80.0
+## Version du dépôt · v1.80.1
 
-Dans l’IA générale du compte personnel, **Mon travail** permet de préparer des documents, de transformer les priorités en créneaux et d’exporter les rendez-vous confirmés au format iCalendar. Dans **Sources**, vous pouvez limiter la recherche à un document et autoriser séparément la mémoire professionnelle ou l’agenda. Ces deux lectures sont désactivées par défaut.
+Pharmacie : l’aide des champs s’ouvre au toucher et au clavier, la date du jour proposée suit le jour local au lieu de l’heure universelle, la vente propose les devises actives de la pharmacie et un nouveau produit part de sa devise principale. Une demande d’information sur une ordonnance exige un motif.
 
 ### Vérifier la version en service
 

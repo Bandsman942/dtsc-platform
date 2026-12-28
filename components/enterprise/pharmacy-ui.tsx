@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { useAppLocale } from "@/components/i18n/locale-provider";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ export function formatPharmacyQuantity(value: string | number | null | undefined
  * A short row of the main tabs, with the other views behind one "More" menu,
  * so the whole navigation fits on a phone without hidden, scrolling tabs.
  */
-export function PharmacyTabs<T extends string>({ tabs, primary, active, onSelect, label, moreLabel = "Plus" }: {
+export function PharmacyTabs<T extends string>({ tabs, primary, active, onSelect, label, moreLabel }: {
   tabs: Array<[T, string]>;
   primary: T[];
   active: T;
@@ -54,6 +55,9 @@ export function PharmacyTabs<T extends string>({ tabs, primary, active, onSelect
   label: string;
   moreLabel?: string;
 }) {
+  const english = useAppLocale() === "en";
+  const resolvedMoreLabel = moreLabel || (english ? "More" : "Plus");
+  const shownSuffix = english ? "(shown)" : "(affiché)";
   const main = tabs.filter(([code]) => primary.includes(code));
   const more = tabs.filter(([code]) => !primary.includes(code));
   const activeMore = more.find(([code]) => code === active);
@@ -64,11 +68,11 @@ export function PharmacyTabs<T extends string>({ tabs, primary, active, onSelect
   return <nav aria-label={label} className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
     {main.map(([code, title]) => <button key={code} type="button" aria-current={active === code ? "page" : undefined} onClick={() => onSelect(code)} className={tabClass(active === code)}>{title}</button>)}
     {more.length ? <ActionMenu
-      label={moreLabel}
+      label={resolvedMoreLabel}
       orientation="horizontal"
-      trigger={<span className="inline-flex items-center gap-1">{activeMore ? activeMore[1] : moreLabel}<ChevronDown className="h-4 w-4" aria-hidden="true" /></span>}
+      trigger={<span className="inline-flex items-center gap-1">{activeMore ? activeMore[1] : resolvedMoreLabel}<ChevronDown className="h-4 w-4" aria-hidden="true" /></span>}
       triggerClassName={tabClass(Boolean(activeMore))}
-      items={more.map(([code, title]) => ({ key: code, label: active === code ? `${title} (affiché)` : title, onSelect: () => onSelect(code) }))}
+      items={more.map(([code, title]) => ({ key: code, label: active === code ? `${title} ${shownSuffix}` : title, onSelect: () => onSelect(code) }))}
     /> : null}
   </nav>;
 }
@@ -86,4 +90,31 @@ export function PharmacyMetricGroup({ title, children }: { title: string; childr
     <h4 className="text-sm font-bold text-dtsc-ink">{title}</h4>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>
   </section>;
+}
+
+/** Today as YYYY-MM-DD on the user's own clock, not in UTC (in Kinshasa, UTC is an hour behind). */
+export function pharmacyLocalDate(at = new Date(), timeZone?: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value || "";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
+
+/**
+ * A form field whose help opens with a tap, a click or the keyboard, instead of a hover-only tooltip.
+ * The help button sits outside the label, so tapping the label still focuses the field.
+ */
+export function PharmacyFieldHelp({ labelText, help, icon, children }: { labelText: string; help?: string; icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const helpId = useId();
+  const helpLabel = useAppLocale() === "en" ? "Help" : "Aide";
+  return <div className="relative grid min-w-0 gap-1">
+    <label className="grid min-w-0 gap-1">
+      <span className={cn("flex min-h-8 items-center text-meta font-medium text-dtsc-ink", help ? "pr-9" : undefined)}>{labelText}</span>
+      {children}
+    </label>
+    {help ? <>
+      <button type="button" aria-expanded={open} aria-controls={helpId} aria-label={`${helpLabel} : ${labelText}`} onClick={() => setOpen((value) => !value)} className="absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-full text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus">{icon}</button>
+      <p id={helpId} hidden={!open} className="text-xs text-dtsc-muted">{help}</p>
+    </> : null}
+  </div>;
 }

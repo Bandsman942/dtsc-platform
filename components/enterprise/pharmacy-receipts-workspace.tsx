@@ -10,6 +10,7 @@ import { ListControls } from "@/components/ui/list-controls";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { pharmacyLocalDate } from "@/components/enterprise/pharmacy-ui";
 type PurchaseOrderLineOption = { id: string; productId: string; orderedQuantity: string; receivedQuantity: string; remainingQuantity: string; unit: string; estimatedUnitPrice: string | null; discountRate: string | null };
 type Option = { id: string; name?: string; title?: string; labelFr?: string; code?: string; stockUnit?: string; referencePurchasePrice?: string | null; productId?: string; supplierId?: string; departmentId?: string | null; currency?: string; status?: string; lines?: PurchaseOrderLineOption[]; batchNumber?: string; expiryDate?: string };
 type ReceiptBatch = { id: string; receiptLineId: string; batchId: string | null; batchNumber: string; expiryDate: string; receivedQuantity: string; createNewBatch: boolean; locationId: string | null };
@@ -43,7 +44,7 @@ const help: Record<string, string> = {
 
 function emptyBatch(): BatchForm { return { batchId: "", batchNumber: "", expiryDate: "", receivedQuantity: "1", locationId: "", initialStatus: "ACTIVE" }; }
 function emptyLine(product?: Option): LineForm { return { productId: product?.id || "", purchaseOrderLineId: "", orderedQuantity: "", previouslyReceivedQuantity: "0", receivedQuantity: "1", unit: product?.stockUnit || "unité", purchasePrice: product?.referencePurchasePrice || "", supplierDiscount: "0", notes: "", batches: [emptyBatch()] }; }
-function emptyForm(dataset: Dataset | null): ReceiptForm { return { receiptNumber: "", receiptType: "PURCHASE_ORDER", supplierId: dataset?.suppliers[0]?.id || "", purchaseOrderId: "", departmentId: "", mainLocationId: "", receivedById: dataset?.members[0]?.id || "", receivedAt: new Date().toISOString().slice(0, 10), supplierInvoiceReference: "", deliveryNoteReference: "", notes: "", lines: [emptyLine(dataset?.products[0])] }; }
+function emptyForm(dataset: Dataset | null): ReceiptForm { return { receiptNumber: "", receiptType: "PURCHASE_ORDER", supplierId: dataset?.suppliers[0]?.id || "", purchaseOrderId: "", departmentId: "", mainLocationId: "", receivedById: dataset?.members[0]?.id || "", receivedAt: pharmacyLocalDate(), supplierInvoiceReference: "", deliveryNoteReference: "", notes: "", lines: [emptyLine(dataset?.products[0])] }; }
 function lineFromOrder(orderLine: PurchaseOrderLineOption): LineForm {
   const receivedQuantity = String(Math.max(1, Number(orderLine.remainingQuantity || 0)));
   return { productId: orderLine.productId, purchaseOrderLineId: orderLine.id, orderedQuantity: String(Number(orderLine.orderedQuantity || 0)), previouslyReceivedQuantity: String(Number(orderLine.receivedQuantity || 0)), receivedQuantity, unit: orderLine.unit || "unité", purchasePrice: orderLine.estimatedUnitPrice || "", supplierDiscount: orderLine.discountRate || "0", notes: "", batches: [{ ...emptyBatch(), receivedQuantity }] };

@@ -93,13 +93,15 @@ export async function GET(req: Request, { params }: Params) {
   const orderBy: Prisma.PharmacyProductOrderByWithRelationInput[] = sort === "createdAt"
     ? [{ createdAt: "desc" }, { name: "asc" }]
     : sort === "name" ? [{ name: "asc" }] : [{ [sort]: "asc" }, { name: "asc" }];
-  const [products, totalCount, totalUnfiltered] = await Promise.all([
+  const [products, totalCount, totalUnfiltered, setting] = await Promise.all([
     prisma.pharmacyProduct.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.pharmacyProduct.count({ where }),
     prisma.pharmacyProduct.count({ where: { organizationId } }),
+    prisma.pharmacySetting.findUnique({ where: { organizationId }, select: { currency: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ products, totalCount, totalUnfiltered, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
+  // New products start in the pharmacy's main currency rather than a fixed USD.
+  return NextResponse.json({ products, totalCount, totalUnfiltered, defaultCurrency: setting?.currency || null, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
 }
 
 export async function POST(req: Request, { params }: Params) {
