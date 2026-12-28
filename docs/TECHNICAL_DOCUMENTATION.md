@@ -1396,3 +1396,8 @@ Tranche 10 : `AssistantThinkingIndicator` réutilise les états de requête Disc
 ### Banque et Rapprochements — feedback Design 3.0 (#989)
 
 Les lectures GET des collections et des fiches utilisent `fetchOperationalFinanceJson` (statut/code HTTP conservés, pas de texte serveur arbitraire). Les listes conservent les agrégats, le debounce et les protections d'annulation et de changement de source. Le circuit `confirmedFinanceWrite` ne confond pas une écriture confirmée et un rafraîchissement impossible : le message FR/EN distingue les résultats et la liste est relue. Aucune API ou permission modifiée. Voir [recette #989](UX_FINANCE_BANK_FEEDBACK_989.md).
+
+
+### Gaming — encaissement et feedback HTTP #985
+
+Le workspace d'encaissement utilise `professionalRequest`/ `professionalMutation`. L'erreur est classée par statut HTTP et code de domaine via `gamingCheckoutFailureFeedback`; aucune chaîne arbitraire ni détail Zod brut n'est affiché. Les champs sont bornés par une liste autorisée. Une mutation réussie reste confirmée si le GET du détail échoue. Pas de changement d'API, de permissions ou d'écriture comptable. Voir [recette #985](UX_GAMING_CHECKOUT_FEEDBACK_985.md).

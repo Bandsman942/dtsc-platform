@@ -7,6 +7,14 @@
 - Le wrapper manuel historique transmet les paramètres de compte de règlement et attestation de fonds au finaliseur existant. Annulation/retry locaux MAISHAPAY refusés tant que l’initiation externe ne peut pas être exclue.
 - Contrôle syntaxique local des 11 TS/MJS et 7 cas du résolveur pur ; QA historique renforcée, CI et recette réelle à terminer. Aucun déploiement candidat.
 
+## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
+
+- Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.
+- Le formulaire reste ouvert et les saisies restent disponibles sur refus ; un nouveau retour peut être annoncé à chaque tentative.
+- Une écriture confirmée ne devient pas un échec à cause du rafraîchissement : la fiche périmée est fermée et un avertissement distinct invite à consulter la liste avant de recommencer.
+- Reprise des rôles de couleur et de typographie Design 3.0 pour les retours d'encaissement ; aucun changement de droits, de transaction ni de schéma.
+- QA #985 dans la régression ; recette Gaming/Finance avec deux tenants requise.
+
 ## 2026-12-28 — v1.81.2 candidate — fiabilité accessible des sections (#1413)
 
 - Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
