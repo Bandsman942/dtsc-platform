@@ -1,3 +1,12 @@
+## 2026-12-29 — v1.83.0 candidate — Harnais IA 1/3 : coquille, rail et couleurs du design 3.0 (#1463)
+
+- Le Chatbot et l’Assistant IA entreprise partagent une seule coquille (`AssistantShell`) : rail de 280 px, fil au centre, feuille plein écran sur téléphone avec Échap et retour du focus.
+- Rail commun : « Nouvelle conversation » seule action principale, recherche, filtres en `FilterChip`, groupes sans capitales, lignes de 44 px, conversation ouverte en `dtsc-selected`.
+- IA entreprise : repère de l’entreprise dans son accent, rubriques en lignes du rail, en-tête `ModuleHeader` dont Actualiser recharge l’assistant ; l’accueil maison est remplacé par l’état vide commun.
+- Bascule Discussion / Agent en `ViewSwitch` ; plus de `bg-slate-900` ni de cyan dans les 14 fichiers des harnais, liens des réponses en `dtsc-blue`.
+- Suppression de `components/chat/chat-workspace.tsx`, qui n’était plus importé ; règles CSS fragiles de la coquille mobile retirées.
+- Contrat `AI_HARNESS` dans `scripts/lib/design-contract.mjs`, compteurs `aiHarness*` dans `config/design-drift-baseline.json`, QA #1463 dans la régression. Aucun changement d’API, de droits ni de schéma.
+
 ## 2026-12-29 — v1.82.1 candidate — Santé : chiffrement des consultations et des résultats de laboratoire (#1468)
 
 - `HEALTH_ENCRYPTED_FIELDS` couvre désormais 31 champs cliniques de `HealthConsultation`, 7 de `HealthLabRequest` (indication, notes médicales, notes de prélèvement, résultat, interprétation, notes internes et du laboratoire) et 2 de `HealthLabRequestItem` (résultat, interprétation), avec la même extension et la même clé que #1455.

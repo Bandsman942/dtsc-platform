@@ -1253,7 +1253,7 @@ check(
       const labels = JSON.parse(read("locales/" + locale + ".json")).enterpriseAiShell;
       return ["chat", "sources", "history", "usage", "settings", "general", "tools", "privacy", "radar"].every(key => typeof labels?.[key] === "string" && labels[key].trim());
     })
-    && containsAll(enterpriseAiWorkspace, ["data-enterprise-ai-shell", "data-enterprise-ai-settings", "data-assistant-history-pane", 'role="switch"', 'aria-checked={value}', "EnterpriseAiRadar", "AssistantComposer"])
+    && containsAll(enterpriseAiWorkspace, ["data-enterprise-ai-shell", "data-enterprise-ai-settings", "<AssistantShell ", 'role="switch"', 'aria-checked={value}', "EnterpriseAiRadar", "AssistantComposer"])
     && !enterpriseAiWorkspace.includes("window.alert")
     && !enterpriseAiWorkspace.includes("window.confirm")
     && !enterpriseAiWorkspace.includes("window.prompt")

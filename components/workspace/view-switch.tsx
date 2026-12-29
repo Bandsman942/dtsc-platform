@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-type ViewSwitchItem = { label: string; active: boolean } & ({ href: string; onSelect?: undefined } | { /** Two panes of one view, without an address of their own. */ onSelect: () => void; href?: undefined });
+type ViewSwitchItem = { label: string; active: boolean } & ({ href: string; onSelect?: undefined; disabled?: undefined } | { /** Two panes of one view, without an address of their own. */ onSelect: () => void; href?: undefined; /** Not available yet: the pane stays named, its button does nothing. */ disabled?: boolean });
 
 /** The views of one module, side by side. Links, so each view keeps its own address. */
 export function ViewSwitch({ label, items, className }: { label: string; items: ViewSwitchItem[]; className?: string }) {
@@ -12,11 +12,11 @@ export function ViewSwitch({ label, items, className }: { label: string; items: 
     <Group role={Group === "div" ? "group" : undefined} aria-label={label} data-view-switch className={cn("flex w-full min-w-0 gap-1 rounded-group border border-dtsc-border bg-dtsc-surface p-1 sm:w-fit", className)}>
       {items.map((item) => {
         const className = cn(
-          "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-control px-4 text-center text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus sm:flex-none",
+          "inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-control px-4 text-center text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none",
           item.active ? "bg-dtsc-selected font-semibold text-dtsc-ink" : "font-medium text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink",
         );
         return item.href === undefined
-          ? <button key={item.label} type="button" onClick={item.onSelect} aria-pressed={item.active} className={className}>{item.label}</button>
+          ? <button key={item.label} type="button" onClick={item.onSelect} disabled={item.disabled} aria-pressed={item.active} className={className}>{item.label}</button>
           : <Link key={item.href} href={item.href} prefetch={false} aria-current={item.active ? "page" : undefined} className={className}>{item.label}</Link>;
       })}
     </Group>

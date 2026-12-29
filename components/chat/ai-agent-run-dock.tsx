@@ -476,8 +476,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           </div>:null}
           {!isActive && snapshot?.status !== "READY_TO_RESUME" ? (
              <div className="flex flex-wrap gap-2" data-responsive-actions aria-label={en ? "Suggested agent goals" : "Objectifs suggérés pour l’agent"}>
-               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
-               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Manage connections" : "Gérer les connexions"}</a>
+               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
+               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Manage connections" : "Gérer les connexions"}</a>
              </div>
            ) : null}
 
@@ -505,7 +505,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           {snapshot ? (
             <div className="rounded-2xl border border-dtsc-border bg-dtsc-page/80">
               <button type="button" onClick={() => setDetailsOpen((value) => !value)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
-                <span className={cn("h-2.5 w-2.5 rounded-full", snapshot.status === "FAILED" || snapshot.status === "BUDGET_EXHAUSTED" ? "bg-rose-500" : snapshot.status === "COMPLETED" ? "bg-emerald-500" : "bg-cyan-500")} />
+                <span className={cn("h-2.5 w-2.5 rounded-full", snapshot.status === "FAILED" || snapshot.status === "BUDGET_EXHAUSTED" ? "bg-rose-500" : snapshot.status === "COMPLETED" ? "bg-emerald-500" : "bg-dtsc-info")} />
                 <span className="flex-1 text-xs font-black text-dtsc-ink">{statusLabel(snapshot.status, en)}</span>
                 <span className="text-[0.68rem] font-semibold text-dtsc-muted">{snapshot.currentStep}/{snapshot.limits.maxSteps}</span>
                 {detailsOpen ? <ChevronUp className="h-4 w-4 text-dtsc-muted" /> : <ChevronDown className="h-4 w-4 text-dtsc-muted" />}
@@ -523,7 +523,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                           {SUCCESS_STEP_STATUSES.has(step.status) ? (
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                           ) : ACTIVE_STEP_STATUSES.has(step.status) ? (
-                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-cyan-500" />
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-dtsc-info" />
                           ) : (
                             <CircleStop className="h-3.5 w-3.5 shrink-0 text-rose-500" />
                           )}

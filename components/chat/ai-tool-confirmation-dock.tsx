@@ -142,15 +142,15 @@ export function AiToolConfirmationDock({ conversationId, locale = "fr" }: { conv
           const isTicket = item.toolCode === "SUPPORT_TICKET_CREATE";
           const priority = formatPriority(item.preview?.priority, en);
           return (
-            <section key={item.id} className="rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.055] p-3 shadow-sm">
+            <section key={item.id} className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/12 text-cyan-700 dark:text-cyan-300">
+                <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-dtsc-warning-soft text-dtsc-warning">
                   {isTicket ? <TicketCheck className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="text-sm font-black text-dtsc-ink">{titleFor(item.toolCode, en)}</strong>
-                    <span className="rounded-full border border-cyan-500/20 bg-dtsc-surface px-2 py-0.5 text-[0.64rem] font-black uppercase tracking-[0.08em] text-cyan-700 dark:text-cyan-300">{en ? "Requires approval" : "Validation requise"}</span>
+                    <span className="rounded-full border border-dtsc-warning/25 bg-dtsc-warning-soft px-2.5 py-0.5 text-caption font-semibold text-dtsc-warning">{en ? "Requires approval" : "Validation requise"}</span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-dtsc-muted">
                     {item.preview?.subject ? <>{en ? "Subject" : "Objet"} : <span className="text-dtsc-ink">{item.preview.subject}</span></> : (en ? "Review this action before DTSC executes it." : "Vérifiez cette action avant son exécution par DTSC.")}

@@ -563,7 +563,7 @@ export function VoiceConversationComposer({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-11 w-11 shrink-0 rounded-full text-cyan-700 dark:text-cyan-300"
+                className="h-11 w-11 shrink-0 rounded-full text-dtsc-ink"
                 disabled={disabled || sending || aiBusy}
                 onClick={openAiCopilot}
                 aria-label={aiT("aiCopilot")}
@@ -643,7 +643,7 @@ export function VoiceConversationComposer({
       >
         <div className="grid gap-4">
           {activeAiGroupId ? (
-            <div className="rounded-2xl border border-cyan-400/30 bg-cyan-400/8 p-3">
+            <div className="rounded-2xl border border-dtsc-border bg-dtsc-soft p-3">
               <strong className="text-sm text-dtsc-ink">{aiT("aiThreadContext")}</strong>
               <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiThreadContextHelp")}</p>
               <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -682,7 +682,7 @@ export function VoiceConversationComposer({
 
           <div className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm">
             <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
                 <strong className="text-sm text-dtsc-ink">{aiT("aiAgentMode")}</strong>
                 <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiAgentDescription")}</p>

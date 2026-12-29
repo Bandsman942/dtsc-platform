@@ -599,7 +599,7 @@ test("QA1255 real enterprise assistant scroll, geometry and compact composer", a
       if(width<1024){
         await page.getByRole("button",{name:/Retour aux conversations|Back to conversations/}).click();
         const dialog=page.getByRole("dialog",{name:/IA Assistant Entreprise|Enterprise AI assistant/});
-        const scroll=dialog.locator("[data-enterprise-ai-sidebar-scroll]");
+        const scroll=dialog.locator("[data-assistant-rail-scroll]");
         await expect(dialog.getByRole("link",{name:/Retour aux modules ERP|Back to ERP modules/})).toBeVisible();
         await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight>el.clientHeight+20)).toBe(true);
         await scroll.evaluate(el=>{el.scrollTop=0;});
@@ -607,11 +607,11 @@ test("QA1255 real enterprise assistant scroll, geometry and compact composer", a
         await page.mouse.wheel(0,900);
         await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
         await expect.poll(()=>dialog.evaluate(el=>{
-          const body=el.querySelector("[data-enterprise-ai-sidebar-scroll]").getBoundingClientRect();
-          const footer=el.querySelector("[data-enterprise-ai-sidebar-footer]").getBoundingClientRect();
+          const body=el.querySelector("[data-assistant-rail-scroll]").getBoundingClientRect();
+          const footer=el.querySelector("[data-assistant-rail-footer]").getBoundingClientRect();
           return body.bottom<=footer.top+1 && footer.bottom<=el.getBoundingClientRect().bottom+1 && footer.height>0;
         })).toBe(true);
-        await dialog.getByRole("button",{name:/^(Fermer|Close)$/}).click();
+        await dialog.getByRole("button",{name:/^(Fermer les conversations|Close conversations)$/}).click();
         await expect(dialog).not.toBeVisible();
       }
     }

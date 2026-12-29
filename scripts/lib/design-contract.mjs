@@ -37,6 +37,43 @@ export const DESIGN = Object.freeze({
   mobileHeaderControl: "h-11 w-11 shrink-0 rounded-control",
 });
 
+/**
+ * Design 3.0, lot 7 (#1463): the AI harnesses. `files` are counted apart by qa-design-drift-1328 (aiHarness* counters),
+ * and the shared shell of the general and the enterprise assistant carries `classes`.
+ */
+export const AI_HARNESS = Object.freeze({
+  shell: "components/chat/assistant-shell.tsx",
+  files: Object.freeze([
+    "components/chat/assistant-shell.tsx",
+    "components/chat/chat-workspace-v2.tsx",
+    "components/chat/assistant-conversation-ui.tsx",
+    "components/chat/assistant-immersive-workspace-shell.tsx",
+    "components/enterprise/enterprise-ai-workspace.tsx",
+    "components/chat/ai-agent-run-dock.tsx",
+    "components/chat/ai-tool-confirmation-dock.tsx",
+    "components/chat/enterprise-ai-tool-confirmation-bridge.tsx",
+    "components/chat/assistant-artifact-studio.tsx",
+    "components/chat/assistant-rich-content.tsx",
+    "components/chat/assistant-markdown.tsx",
+    "components/chat/assistant-thinking-indicator.tsx",
+    "components/enterprise/enterprise-ai-radar.tsx",
+    "components/chat/VoiceConversationComposer.tsx",
+  ]),
+  classes: Object.freeze({
+    shell: "bg-dtsc-page",
+    rail: "border-r border-dtsc-border bg-dtsc-surface",
+    railRowOpen: "bg-dtsc-selected",
+    railRowTarget: "flex min-h-11 min-w-0 flex-1",
+    railGroupTitle: "text-meta font-semibold text-dtsc-muted",
+    railSectionOpen: "bg-dtsc-selected font-semibold text-dtsc-ink",
+    threadTitle: "text-heading text-dtsc-ink",
+    companyMark: "bg-dtsc-accent text-dtsc-accent-text",
+    linkInAnswer: "[&_a]:text-dtsc-blue",
+  }),
+  /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
+  retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
+});
+
 /** The vertical coloured rail of Design 2.0. Size and space carry the hierarchy instead. */
 export const RETIRED_RAIL = /border-l-\[3px\]/;
 

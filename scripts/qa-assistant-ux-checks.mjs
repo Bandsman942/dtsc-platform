@@ -18,9 +18,9 @@ const productAwarenessPolicy = read("docs/AI_PRODUCT_AWARENESS_POLICY.md");
 const connectedAppsProductGuidance = read("lib/ai/mcp/product-guidance.ts");
 const chatPage = read("app/chat/page.tsx");
 const chatWorkspace = read("components/chat/chat-workspace-v2.tsx");
-const legacyChatWorkspace = read("components/chat/chat-workspace.tsx");
 const legacyChatRoute = read("app/api/chat/route.ts");
 const assistantUi = read("components/chat/assistant-conversation-ui.tsx");
+const assistantShell = read("components/chat/assistant-shell.tsx");
 const immersiveShell = read("components/chat/assistant-immersive-workspace-shell.tsx");
 const immersiveViewport = read("components/chat/use-immersive-conversation-viewport.ts");
 const mobileChrome = read("components/layout/private-mobile-chrome-controller.tsx");
@@ -102,11 +102,11 @@ assert(chatPage.includes("ChatWorkspaceV2") && chatPage.includes("listCatalogAiM
 assert(assistantUi.includes("<textarea") && assistantUi.includes("requestSubmit"), "Assistant composer must be multiline and keyboard accessible");
 assert(assistantUi.includes("Context and sources") && assistantUi.includes("Conversation instructions"), "Assistant settings must expose context/source and per-conversation instructions");
 assert(assistantUi.includes("/ai/apps") && assistantUi.includes("Applications connectées"), "Assistant composer and settings must expose the connected applications center");
-assert(chatWorkspace.includes("PINNED") && chatWorkspace.includes("ARCHIVED") && chatWorkspace.includes("Exporter en Markdown"), "Chatbot contextual menu must support pin/archive/export");
+assert(chatWorkspace.includes("<ConversationRail") && assistantShell.includes('"PINNED"') && assistantShell.includes('"ARCHIVED"') && chatWorkspace.includes("Exporter en Markdown"), "Chatbot contextual menu must support pin/archive/export");
 assert(chatWorkspace.includes("Documents personnels") && !chatWorkspace.includes('key: "company"'), "General chatbot must expose personal documents without an enterprise-context toggle");
 const richResponse = read("components/chat/assistant-rich-content.tsx");
 assert(chatWorkspace.includes("<AssistantResponseBody") && richResponse.includes('import { Streamdown } from "streamdown"') && richResponse.includes("<Streamdown") && assistantUi.includes("dtsc-assistant-markdown"), "General Chatbot v2 must render assistant output with the shared rich streaming Markdown surface");
-assert(legacyChatWorkspace.includes('import { Streamdown } from "streamdown"') && legacyChatWorkspace.includes("<Streamdown") && legacyChatWorkspace.includes("dtsc-assistant-markdown"), "Legacy Chatbot history/streaming must keep the same rich Markdown renderer");
+assert(!fs.existsSync("components/chat/chat-workspace.tsx"), "The unused legacy Chatbot workspace stays removed (#1463): /chat renders ChatWorkspaceV2 only");
 assert(legacyChatRoute.includes("buildLanguageInstruction") && legacyChatRoute.includes("format enrichi DTSC"), "Legacy general Chatbot must apply the shared rich presentation and product-awareness policy");
 assert(chatWorkspace.includes("/api/chat/v2") && chatRoute.includes("getChatConversationPreference"), "Chatbot v2 must apply persisted preferences server-side");
 assert(chatRoute.includes("const useCompanyContext = false") && chatRoute.includes('contextCode: "PERSONAL"') && chatRoute.includes('organizationId: null'), "General chatbot must be technically isolated from enterprise context");
@@ -116,7 +116,7 @@ assert(conversationsRoute.includes("isCatalogAiModelAllowed") && conversationsRo
 
 assert(immersiveShell.includes("useImmersiveConversationViewport") && immersiveShell.includes("data-collaboration-immersive-root"), "Assistant workspaces must reuse the proven immersive viewport and chrome gesture contract");
 assert(immersiveShell.includes('variant: AssistantWorkspaceVariant') && immersiveShell.includes('data-assistant-immersive-variant={variant}'), "Immersive assistant shell must distinguish chatbot and enterprise layouts");
-assert(immersiveShell.includes("overscroll-behavior: contain") && immersiveShell.includes("overflow-y: auto"), "Enterprise assistant secondary tabs must scroll internally instead of scrolling the private page");
+assert(/data-enterprise-ai-tab-scroll className="[^"]*overflow-y-auto[^"]*overscroll-contain/.test(enterpriseWorkspace) && !/section\.relative\.grid/.test(immersiveShell), "Enterprise assistant secondary tabs must scroll internally instead of scrolling the private page");
 assert(immersiveViewport.includes('privateMainElement.style.position = "fixed"') && immersiveViewport.includes("visualViewport"), "Immersive assistant viewport must remain VisualViewport-aware for mobile keyboards");
 assert(mobileChrome.includes("IMMERSIVE_ROOT_SELECTOR") && mobileChrome.includes("finishImmersiveGesture"), "Top and bottom navigation visibility must remain controlled by the established immersive gestures");
 assert(chatPage.includes('<AssistantImmersiveWorkspaceShell variant="chatbot">'), "Chatbot page must mount the immersive workspace shell");
@@ -126,7 +126,7 @@ assert(enterprisePage.includes("EnterpriseAiWorkspace") && enterprisePage.includ
 assert(enterpriseWorkspace.includes("<AssistantResponseBody") && richResponse.includes("<Streamdown"), "Enterprise assistant messages must use the existing rich streaming Markdown renderer");
 assert(enterpriseWorkspace.includes("Sources internes") && enterpriseWorkspace.includes("Outils métier"), "Enterprise assistant must expose only real internal sources and read tools");
 assert(enterpriseWorkspace.includes("asCitations") && enterpriseWorkspace.includes("feedbackValue") && enterpriseWorkspace.includes("ThumbsUp") && enterpriseWorkspace.includes("ThumbsDown"), "Enterprise assistant must render citations and persistent feedback controls");
-assert(enterpriseWorkspace.includes("PINNED") && enterpriseWorkspace.includes("ARCHIVED") && enterpriseWorkspace.includes("Exporter en Markdown"), "Enterprise conversation menu must include pin/archive/export");
+assert(enterpriseWorkspace.includes("<ConversationRail") && enterpriseWorkspace.includes('"ARCHIVED"') && enterpriseWorkspace.includes("Exporter en Markdown"), "Enterprise conversation menu must include pin/archive/export");
 assert(enterpriseChat.includes("getEnterpriseAiConversationPreference") && enterpriseChat.includes("preference?.useKnowledge") && enterpriseChat.includes("preference?.useTools") && enterpriseChat.includes("preference?.modelOverride"), "Enterprise chat must apply persisted conversation preferences server-side");
 assert(enterpriseChat.includes("buildEnterpriseAiInstructions") && enterpriseChat.includes("retrieveEnterpriseAiKnowledge") && enterpriseChat.includes("runPharmacyReadTools"), "Enterprise assistant must preserve sector context, RAG and existing read tools");
 assert(enterpriseContext.includes("listEnterpriseModuleDefinitions") && enterpriseModuleRegistry.includes("labelFr") && enterpriseModuleRegistry.includes("labelEn"), "Enterprise assistant module vocabulary must come from the canonical UX module registry");

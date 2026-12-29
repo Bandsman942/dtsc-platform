@@ -34,7 +34,8 @@ assert.deepEqual(files.flatMap(scanTextContrast), [], "coloured text under 4.5: 
 // The role is readable on its own background in both themes: qa-design-foundation-1336.mjs calculates it.
 assert.match(readFileSync("components/workspace/status-badge.tsx", "utf8"), /warning: "[^"]*bg-dtsc-warning-soft text-dtsc-warning"/);
 // Styles applied to the links of an assistant answer are written on their container, out of reach of the scan.
-assert.match(readFileSync("components/chat/assistant-markdown.tsx", "utf8"), /\[&_a\]:text-cyan-700 .*dark:\[&_a\]:text-cyan-300/);
+// They use the link role, which keeps its contrast in both themes (#1463).
+assert.match(readFileSync("components/chat/assistant-markdown.tsx", "utf8"), /\[&_a\]:text-dtsc-blue /);
 // This panel keeps white text in both themes, so its background must not turn light with the theme.
 assert.doesNotMatch(readFileSync("components/auth/account-product-shell.tsx", "utf8"), /bg-\[var\(--dtsc-brand-primary\)\][^"]*text-white/);
 console.log(`QA1324 · coloured text readable in both themes across ${files.length} files`);

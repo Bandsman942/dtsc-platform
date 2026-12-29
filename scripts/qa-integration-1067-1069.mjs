@@ -22,15 +22,16 @@ for(const id of ["1067","1068","1069"]){
 assert.match(product,/RELEASE CANDIDATE/);
 assert.match(general,/desktopWorkspaceMode="conversation"/);
 assert.doesNotMatch(general,/<AiToolConfirmationDock/,"Do not mount action history against frozen initial query.");
-assert.match(chat,/data-ai-conversation-design2/);
-assert.match(chat,/data-assistant-history-pane/);
+// #1463: the split, the rail and the phone return come from the shared AssistantShell.
+assert.match(chat,/<AssistantShell /);
+assert.match(chat,/<ConversationRail /);
 assert.match(chat,/data-assistant-message-pane/);
-assert.match(chat,/AssistantThreadBackButton/);
+assert.match(chat,/<ThreadHeader [^>]*onBack=/);
 assert.match(chat,/AiToolConfirmationDock conversationId=\{activeConversationId \|\| null\}/);
 assert.match(chat,/window\.addEventListener\("popstate"/);
 assert.match(chat,/window\.history\.pushState/);
-assert.match(enterprise,/data-ai-conversation-design2/);
-assert.match(enterprise,/AssistantThreadBackButton/);
+assert.match(enterprise,/<AssistantShell /);
+assert.match(enterprise,/<ThreadHeader [^>]*onBack=/);
 assert.match(actions,/AiToolActionHistory/);
 assert.match(actions,/TICKET_NOT_CONFIRMED/);
 assert.match(actions,/EMAIL_NOT_CONFIRMED/);

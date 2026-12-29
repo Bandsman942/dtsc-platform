@@ -2520,5 +2520,6 @@
     "status_TRIAL": "Trial",
     "paymentAlreadyConfirmed": "Payment already confirmed. Reference:",
     "commercialLimitsNote": "Allowances included in your plan. Consolidated usage for ERP storage, business documents and calls is not yet measured here."
-  }
+  },
+  "aiHarness": {"conversations": "Conversations", "closeConversations": "Close conversations", "newConversation": "New conversation", "searchLabel": "Search conversations", "searchPlaceholder": "Search chats", "filters": "Filter conversations", "all": "All", "pinned": "Pinned", "archived": "Archived", "pinnedOne": "Pinned", "untitled": "Untitled conversation", "mode": "Conversation mode", "chat": "Chat", "agent": "Agent", "agentActive": "active", "messagesToday": "{count} of {limit} messages today", "sections": "Assistant sections"}
 }

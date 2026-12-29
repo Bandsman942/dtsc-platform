@@ -2520,5 +2520,6 @@
     "status_TRIAL": "Essai",
     "paymentAlreadyConfirmed": "Paiement déjà confirmé. Référence :",
     "commercialLimitsNote": "Plafonds inclus dans l’offre. Les consommations consolidées du stockage ERP, des documents métier et des appels ne sont pas encore mesurées ici."
-  }
+  },
+  "aiHarness": {"conversations": "Conversations", "closeConversations": "Fermer les conversations", "newConversation": "Nouvelle conversation", "searchLabel": "Rechercher les conversations", "searchPlaceholder": "Rechercher", "filters": "Filtrer les conversations", "all": "Toutes", "pinned": "Épinglées", "archived": "Archivées", "pinnedOne": "Épinglée", "untitled": "Conversation sans titre", "mode": "Mode de conversation", "chat": "Discussion", "agent": "Agent", "agentActive": "actif", "messagesToday": "{count} sur {limit} messages aujourd’hui", "sections": "Rubriques de l’assistant"}
 }
