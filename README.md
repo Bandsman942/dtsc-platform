@@ -6,11 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.82.0
+## Version du dépôt · v1.83.0
 
 Le Chatbot et l’Assistant IA entreprise passent au design 3.0 pour leur coquille, leur rail et leurs couleurs (lot 7, sous-lot 1/3, #1463). Les deux assistants partagent le même rail de conversations : une seule action principale, des filtres sous forme de puces, la conversation ouverte marquée par la couleur de sélection et une feuille plein écran sur téléphone. L’assistant entreprise ajoute seulement le repère de l’entreprise, dans sa couleur, et ses rubriques. Le cyan disparaît des harnais IA.
 
 Le fil de messages, la saisie, les outils, l’agent et les résultats gardent leur présentation actuelle jusqu’aux sous-lots 2/3 et 3/3. Aucun changement de données, de droits ni de comportement des conversations.
+
+Commerce Retail : les listes de règles tarifaires, offres et retours annulent les recherches dépassées, signalent une lecture échouée sans total périmé et permettent de réessayer ; les exports filtrés détectent les pages incomplètes ou dupliquées, et traduisent les libellés FR/EN. Aucun changement de règles de paiement ou stock. La certification des cinq lots reste ouverte (#1112).
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 
