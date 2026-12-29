@@ -203,6 +203,7 @@ function buildCopy(language: CustomerFacingLocale) {
       approveSuccess: "Return approved and refund completed.",
       rejectSuccess: "Return rejected.",
       loading: "Loading commercial information…",
+      retry: "Retry",
       forbidden: "Your role does not allow this action.",
       unavailableProduct: "Product no longer available",
       select: "Select",
@@ -286,6 +287,7 @@ function buildCopy(language: CustomerFacingLocale) {
     approveSuccess: "Retour validé et remboursement terminé.",
     rejectSuccess: "Retour refusé.",
     loading: "Chargement des informations commerciales…",
+    retry: "Réessayer",
     forbidden: "Votre fonction ne vous autorise pas à réaliser cette action.",
     unavailableProduct: "Produit indisponible",
     select: "Sélectionner",
@@ -333,6 +335,13 @@ function RegisterPager({ page, total, pageCount, setPage, language }: {
   </div>;
 }
 
+function RegisterReadError({ message, retry, onRetry }: { message: string; retry: string; onRetry: () => void }) {
+  return <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-dtsc-danger-soft p-3" data-retail-register-error>
+    <p role="alert" className="min-w-0 text-meta text-dtsc-danger">{message}</p>
+    <Button type="button" variant="outline" onClick={onRetry}>{retry}</Button>
+  </div>;
+}
+
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <span className="block text-sm font-medium">{children}</span>;
 }
@@ -369,8 +378,11 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
   const [promotionRevision, setPromotionRevision] = useState(0);
   const [returnRevision, setReturnRevision] = useState(0);
   const [conditionPending, setConditionPending] = useState(true);
+  const [conditionReadError, setConditionReadError] = useState("");
   const [promotionPending, setPromotionPending] = useState(true);
+  const [promotionReadError, setPromotionReadError] = useState("");
   const [returnPending, setReturnPending] = useState(true);
+  const [returnReadError, setReturnReadError] = useState("");
   useEffect(() => () => exportController.current?.abort(), []);
   const [returnStatus, setReturnStatus] = useState("PENDING_APPROVAL");
   const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
@@ -501,11 +513,11 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
       setConditionPagination(result.pagination);
     } catch (caught) {
       if (signal.aborted) return;
-      showError(caught, { fr: "Les règles de prix filtrées ne sont pas disponibles.", en: "Filtered price rules are unavailable." });
+      setConditionReadError(customerFacingError(caught, language, { fr: "Les règles de prix filtrées ne sont pas disponibles.", en: "Filtered price rules are unavailable." }));
     } finally {
       if (!signal.aborted) setConditionPending(false);
     }
-  }, [organizationId, conditionPage, conditionSearch, conditionActive, showError]);
+  }, [organizationId, conditionPage, conditionSearch, conditionActive, language]);
 
   const loadPromotions = useCallback(async (signal: AbortSignal) => {
     try {
@@ -522,11 +534,11 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
       setPromotionPagination(result.pagination);
     } catch (caught) {
       if (signal.aborted) return;
-      showError(caught, { fr: "Les promotions filtrées ne sont pas disponibles.", en: "Filtered promotions are unavailable." });
+      setPromotionReadError(customerFacingError(caught, language, { fr: "Les promotions filtrées ne sont pas disponibles.", en: "Filtered promotions are unavailable." }));
     } finally {
       if (!signal.aborted) setPromotionPending(false);
     }
-  }, [organizationId, promotionPage, promotionSearch, promotionStatus, promotionFrom, promotionTo, showError]);
+  }, [organizationId, promotionPage, promotionSearch, promotionStatus, promotionFrom, promotionTo, language]);
 
   const loadReturns = useCallback(async (signal: AbortSignal) => {
     try {
@@ -543,14 +555,14 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
       setReturnPagination(data.pagination);
     } catch (caught) {
       if (signal.aborted) return;
-      showError(caught, {
+      setReturnReadError(customerFacingError(caught, language, {
         fr: "Les demandes de retour ne sont pas disponibles pour le moment.",
         en: "Return requests are not available right now.",
-      });
+      }));
     } finally {
       if (!signal.aborted) setReturnPending(false);
     }
-  }, [organizationId, returnPage, returnStatus, returnSearch, returnFrom, returnTo, showError]);
+  }, [organizationId, returnPage, returnStatus, returnSearch, returnFrom, returnTo, language]);
 
   useEffect(() => {
     void loadCore();
@@ -560,21 +572,24 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
     const controller = new AbortController();
     setConditions([]);
     setConditionPending(true);
-    const timer = setTimeout(() => { void loadConditions(controller.signal); }, conditionSearch ? 250 : 0);
+    setConditionReadError("");
+    const timer = setTimeout(() => { void loadConditions(controller.signal); }, conditionSearch ? 300 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [loadConditions, conditionSearch, conditionRevision]);
   useEffect(() => {
     const controller = new AbortController();
     setPromotions([]);
     setPromotionPending(true);
-    const timer = setTimeout(() => { void loadPromotions(controller.signal); }, promotionSearch ? 250 : 0);
+    setPromotionReadError("");
+    const timer = setTimeout(() => { void loadPromotions(controller.signal); }, promotionSearch ? 300 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [loadPromotions, promotionSearch, promotionRevision]);
   useEffect(() => {
     const controller = new AbortController();
     setReturns([]);
     setReturnPending(true);
-    const timer = setTimeout(() => { void loadReturns(controller.signal); }, returnSearch ? 250 : 0);
+    setReturnReadError("");
+    const timer = setTimeout(() => { void loadReturns(controller.signal); }, returnSearch ? 300 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [loadReturns, returnSearch, returnRevision]);
 
@@ -768,8 +783,12 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
     }));
   }
 
+  const registerUnavailable = tab === "PRICING" ? conditionPending || Boolean(conditionReadError)
+    : tab === "PROMOTIONS" ? promotionPending || Boolean(promotionReadError)
+    : returnPending || Boolean(returnReadError);
+
   async function exportCommercialRegister(format: "csv" | "xlsx" | "pdf") {
-    if (exportController.current) return;
+    if (exportController.current || registerUnavailable) return;
     const controller = new AbortController();
     exportController.current = controller;
     setExporting(true);
@@ -894,7 +913,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
       <div className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-dtsc-border bg-dtsc-page p-2" aria-label={language === "en" ? "Commercial export" : "Export commercial"}>
         <span className="mr-auto text-xs font-semibold text-dtsc-muted">{language === "en" ? "Filtered register · max 5,000 rows" : "Registre filtré · maximum 5 000 lignes"}</span>
         {exporting ? <span role="status" className="text-xs text-dtsc-muted">{language === "en" ? "Preparing export…" : "Préparation de l’export…"}</span> : null}
-        {(["csv","xlsx","pdf"] as const).map((format) => <Button key={format} type="button" variant="outline" disabled={exporting || loading} onClick={() => void exportCommercialRegister(format)}>{format.toUpperCase()}</Button>)}
+        {(["csv","xlsx","pdf"] as const).map((format) => <Button key={format} type="button" variant="outline" disabled={exporting || loading || registerUnavailable} onClick={() => void exportCommercialRegister(format)}>{format.toUpperCase()}</Button>)}
       </div>
       {message ? <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm" role="status">{message}</div> : null}
       {error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm" role="alert">{error}</div> : null}
@@ -914,7 +933,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
               <label className="text-xs font-semibold text-dtsc-muted">{language === "en" ? "Status" : "Statut"}<select value={conditionActive} onChange={(e) => { setConditionActive(e.target.value); setConditionPage(1); }} className="mt-1 min-h-10 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-dtsc-ink"><option value="">{copy.allReturns}</option><option value="true">{copy.active}</option><option value="false">{copy.inactive}</option></select></label>
             </div>
 
-            {conditionPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : conditions.length ? (
+            {conditionPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : conditionReadError ? <RegisterReadError message={conditionReadError} retry={copy.retry} onRetry={() => setConditionRevision((value) => value + 1)} /> : conditions.length ? (
               <div className="divide-y rounded-2xl border bg-background">
                 {conditions.map((condition) => (
                   <div key={condition.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -949,7 +968,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
             ) : (
               <div className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">{copy.noRules}</div>
             )}
-            {!conditionPending ? <RegisterPager page={conditionPage} pageCount={conditionPagination.pageCount} total={conditionPagination.total} setPage={setConditionPage} language={language} /> : null}
+            {!conditionPending && !conditionReadError ? <RegisterPager page={conditionPage} pageCount={conditionPagination.pageCount} total={conditionPagination.total} setPage={setConditionPage} language={language} /> : null}
           </div>
 
           <aside id="retail-price-form" className="dtsc-card scroll-mt-24 p-4 sm:p-5">
@@ -1035,7 +1054,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
               <label className="text-xs font-semibold text-dtsc-muted">{language === "en" ? "Created from" : "Créées du"}<input type="date" value={promotionFrom} max={promotionTo || undefined} onChange={(e) => { setPromotionFrom(e.target.value); setPromotionPage(1); }} className="mt-1 min-h-10 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-dtsc-ink" /></label>
               <label className="text-xs font-semibold text-dtsc-muted">{language === "en" ? "Created to" : "Créées au"}<input type="date" value={promotionTo} min={promotionFrom || undefined} onChange={(e) => { setPromotionTo(e.target.value); setPromotionPage(1); }} className="mt-1 min-h-10 w-full rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-dtsc-ink" /></label>
             </div>
-            {promotionPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : promotions.length ? (
+            {promotionPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : promotionReadError ? <RegisterReadError message={promotionReadError} retry={copy.retry} onRetry={() => setPromotionRevision((value) => value + 1)} /> : promotions.length ? (
               <div className="divide-y rounded-2xl border bg-background">
                 {promotions.map((promotion) => (
                   <div key={promotion.id} className="p-4">
@@ -1059,7 +1078,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
             ) : (
               <div className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">{copy.noPromos}</div>
             )}
-            {!promotionPending ? <RegisterPager page={promotionPage} pageCount={promotionPagination.pageCount} total={promotionPagination.total} setPage={setPromotionPage} language={language} /> : null}
+            {!promotionPending && !promotionReadError ? <RegisterPager page={promotionPage} pageCount={promotionPagination.pageCount} total={promotionPagination.total} setPage={setPromotionPage} language={language} /> : null}
           </div>
 
           <aside className="dtsc-card p-4 sm:p-5">
@@ -1303,7 +1322,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
                 <button type="button" onClick={() => { setReturnStatus(""); setReturnPage(1); }} className={`min-h-10 shrink-0 rounded-full border px-3 py-2 text-sm transition ${returnStatus === "" ? "border-dtsc-border bg-dtsc-selected font-semibold text-dtsc-ink" : "border-dtsc-border bg-dtsc-surface text-dtsc-muted hover:bg-dtsc-soft"}`}>{copy.allReturns}</button>
               </div>
 
-              {returnPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : returns.length ? returns.map((item) => (
+              {returnPending ? <p role="status" className="p-3 text-sm text-dtsc-muted">{copy.loading}</p> : returnReadError ? <RegisterReadError message={returnReadError} retry={copy.retry} onRetry={() => setReturnRevision((value) => value + 1)} /> : returns.length ? returns.map((item) => (
                 <article key={item.id} className="rounded-2xl border bg-background p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
@@ -1349,7 +1368,7 @@ export function RetailCommercialWorkspace({ organizationId }: { organizationId: 
               )) : (
                 <div className="rounded-2xl border border-dashed p-6 text-sm text-muted-foreground">{copy.noReturns}</div>
               )}
-              {!returnPending ? <RegisterPager page={returnPage} pageCount={returnPagination.pageCount} total={returnPagination.total} setPage={setReturnPage} language={language} /> : null}
+              {!returnPending && !returnReadError ? <RegisterPager page={returnPage} pageCount={returnPagination.pageCount} total={returnPagination.total} setPage={setReturnPage} language={language} /> : null}
             </div>
           </div>
         </section>

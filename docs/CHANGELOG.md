@@ -1,6 +1,6 @@
-## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1112)
+## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1466, tranche #1112)
 
-- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre.
+- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre. Lecture indisponible distincte d'un résultat vide, pagination et export désactivés jusqu'à reprise, filtre conservé.
 - Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.
 - QA ciblée `qa:retail-register-1112`. Les cinq lots et certifications matérielles restent ouverts. Aucun changement Prisma ou de déploiement.
 

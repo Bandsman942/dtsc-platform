@@ -22,6 +22,12 @@ for (const key of ["Conditions","Promotions","Returns"]) {
   assert.match(ui, new RegExp("load" + key + "\\(controller\\.signal\\)"));
   assert.doesNotMatch(ui, new RegExp("await load" + key + "\\(\\)"));
 }
+for (const key of ["condition", "promotion", "return"]) {
+  assert.match(ui, new RegExp("!" + key + "Pending && !" + key + "ReadError \\? <RegisterPager"));
+  assert.match(ui, new RegExp(key + "ReadError \\? <RegisterReadError"));
+}
+assert.match(ui, /exportController\.current \|\| registerUnavailable/);
+assert.match(ui, /disabled=\{exporting \|\| loading \|\| registerUnavailable\}/);
 assert.match(ui, /collectRetailRegisterPages\(/);
 assert.match(ui, /includeCompleteSummary: true/);
 assert.match(ui, /bg-dtsc-selected/);

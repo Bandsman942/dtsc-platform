@@ -259,6 +259,56 @@ test.describe.serial("Shop 2.0 commercial engine acceptance", () => {
     const hasHorizontalOverflow = await adminPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(hasHorizontalOverflow, "Retail commercial workspace must not overflow horizontally at 390px").toBe(false);
 
+    // #1466: fail a single filtered list GET in the real browser. The prior total
+    // must disappear, retry must preserve the filter, and export must recover.
+    const workspace = adminPage.getByRole("region", { name: /Tarification, offres & retours clients|Pricing, offers & customer returns/i });
+    for (const register of [
+      { view: /^(Tarification|Pricing)$/, search: /Rechercher des règles|Search rules/, endpoint: "pricing/conditions", empty: /Aucune règle de prix|No checkout pricing rule/, query: "SHOP2-COMMERCIAL-SKU", rowLabel: "Shop 2 Commercial Product", filename: "pricing" },
+      { view: /Offres & promotions|Offers & promotions/, search: /Rechercher des offres|Search offers/, endpoint: "promotions", empty: /Aucune promotion client|No customer promotion/, query: "SHOP2-E2E-10PCT", rowLabel: "SHOP2-E2E-10PCT", filename: "promotions" },
+      { view: /Retours & échanges|Returns & exchanges/, search: /Rechercher des retours|Search returns/, endpoint: "returns", empty: /Aucun retour ne correspond|No return matches/, query: requested.body.retailReturn.number, rowLabel: requested.body.retailReturn.number, filename: "returns" },
+    ]) {
+      await workspace.getByRole("button", { name: register.view }).click();
+      if (register.filename === "returns") await workspace.getByRole("button", { name: /Tous les retours|All returns/ }).click();
+      const pager = workspace.getByRole("navigation", { name: /Pagination de la liste|Pagination/ });
+      const csv = workspace.getByRole("button", { name: "CSV", exact: true });
+      const filter = workspace.getByRole("searchbox", { name: register.search });
+      await expect(pager).toBeVisible();
+      const unavailableFilter = "missing-1466-no-result";
+      const match = (url) => url.pathname === `/api/enterprise/${organizationId}/retail/${register.endpoint}` && url.searchParams.get("search") === unavailableFilter;
+      const rejectRead = (route) => route.fulfill({ status: 503, json: { error: "RETAIL_REGISTER_UNAVAILABLE" } });
+      await adminPage.route(match, rejectRead);
+      await filter.fill(unavailableFilter);
+      const failure = workspace.locator("[data-retail-register-error]");
+      await expect(failure.getByRole("alert")).toBeVisible();
+      await expect(pager).toHaveCount(0);
+      await expect(workspace.getByText(register.empty)).toHaveCount(0);
+      await expect(csv).toBeDisabled();
+      await adminPage.unroute(match, rejectRead);
+      await failure.getByRole("button", { name: /Réessayer|Retry/ }).click();
+      await expect(filter).toHaveValue(unavailableFilter);
+      await expect(failure).toHaveCount(0);
+      await expect(pager).toBeVisible();
+      await expect(csv).toBeEnabled();
+      expect(register.query).toBeTruthy();
+      const currentRead = adminPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === `/api/enterprise/${organizationId}/retail/${register.endpoint}` && url.searchParams.get("search") === register.query && response.ok();
+      });
+      await filter.fill(register.query);
+      const filteredList = await (await currentRead).json();
+      expect(filteredList.pagination.total).toBeGreaterThan(0);
+      await expect(csv).toBeEnabled();
+      // Observe the genuine endpoint with the current filter through the exported CSV.
+      const [download] = await Promise.all([adminPage.waitForEvent("download"), csv.click()]);
+      expect(download.suggestedFilename()).toMatch(new RegExp("^dtsc-retail-" + register.filename + "-.*\\.csv$"));
+      const stream = await download.createReadStream();
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      const csvText = Buffer.concat(chunks).toString("utf8");
+      expect(csvText).toContain(register.query);
+      expect(csvText.split("\r\n").slice(1, 1 + filteredList.pagination.total).join("\n")).toContain(register.rowLabel);
+    }
+
     await approverContext.close();
     await adminContext.close();
   });

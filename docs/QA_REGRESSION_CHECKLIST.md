@@ -1,5 +1,6 @@
-## Retail #1112 — convergence registres commerciaux
+## Retail #1466 (tranche #1112) — convergence registres commerciaux
 
+- [ ] Pour chaque registre, simuler un GET en échec : aucun faux vide, aucune ancienne pagination, export désactivé ; bouton Réessayer conserve le filtre et rétablit la liste. Vérifier téléchargement CSV réel et présence des lignes filtrées (`shop2-commercial.spec.mjs`).
 - [ ] Entreprise A : ralentir un GET et modifier deux fois le filtre ; seul le dernier résultat doit être visible, sans erreur tardive.
 - [ ] Enregistrer une règle/offre ou décider un retour en changeant les filtres pendant la mutation : relire la liste courante, sans rejouer le POST.
 - [ ] Exporter les trois listes FR/EN, CSV/XLSX/PDF, vérifier tous les filtres, montants et devises, pages complètes, aucun doublon ; provoquer une modification du total entre pages, aucun fichier ne doit être généré. Limite 5 000, changer d’entreprise pendant export : annulation.
