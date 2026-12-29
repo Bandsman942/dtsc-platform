@@ -36,6 +36,8 @@ assert.doesNotMatch(shell, AI_HARNESS.retiredText, "the shell uses the 3.0 text 
 for (const [, , target] of shell.matchAll(/<(button|input)\b[^>]*className="([^"]*)"/g)) assert.ok(/(?:min-h-11|h-11)/.test(target), `every target of the shell is 44 px high: ${target}`);
 assert.doesNotMatch(enterprise, /#002b5b|bg-\[#/, "enterprise: the company mark uses the company accent");
 
+assert.match(shell, /data-assistant-rail-sheet\s+className="fixed inset-0 z-\[1000\]/, "the phone sheet sits on the dialog layer, above the floating action hub (z-[950]), so its close button is never covered");
+
 // 3. The phone shell no longer reaches into the markup with fragile selectors.
 assert.doesNotMatch(immersive, /section\.relative\.grid|section:not\(\.relative\)/, "assistant-immersive-workspace-shell: no selector on the internal markup");
 assert.doesNotMatch(styles, /data-enterprise-ai-sidebar|font-size:\s*\.6/, "assistant-design2.css: no rule for the removed enterprise rail");

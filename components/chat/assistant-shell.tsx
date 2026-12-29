@@ -86,9 +86,10 @@ export function AssistantShell({
       )}
     >
       {!railHidden ? <aside data-assistant-history-pane aria-label={label} className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border bg-dtsc-surface lg:flex lg:flex-col">{rail}</aside> : null}
+      {/* Same layer as Dialog: above the floating action hub, which the enterprise page moves to the top right. */}
       {railOpen && hydrated ? createPortal(
         <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={label} data-chat-mobile-history data-assistant-rail-sheet
-          className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
+          className="fixed inset-0 z-[1000] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-dtsc-border px-3">
             <h2 className="min-w-0 truncate text-heading text-dtsc-ink">{label}</h2>
             <Button ref={closeRef} type="button" size="icon" variant="ghost" className="min-h-11 min-w-11 rounded-control" onClick={onRailClose} aria-label={t(locale, "closeConversations")}><X className="h-5 w-5" aria-hidden="true" /></Button>
