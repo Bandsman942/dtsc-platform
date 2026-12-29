@@ -11,6 +11,8 @@ Date : 2026-11-13 · Branche : `fix/1147-health-design-2-0` · non fusionnée.
 - Réutilisation des workspaces existants; aucune donnée clinique copiée dans des composants génériques.
 
 ## Tranche Patients — fiabilité des lectures (28/12/2026)
+
+> Qualification intermédiaire #1467 (29/12/2026) : workflow dédié Health #1467 prévu sur application locale construite et PostgreSQL éphémère ; fixtures 505 rendez-vous/13 patients, deux tenants et deux rôles. Recette HTTP et navigateur FR/EN, pages, erreurs et relance, refus clinique et isolation. Aucune donnée réelle. Résultats CI et E2E propriétaire requis. Le PATCH refuse les champs cliniques non vides sans habilitation et ignore les valeurs vides, et les réponses POST/PATCH/actions sont projetées selon les mêmes droits que GET. Aucun changement des conflits, transitions ou modèle.
 - Liste et détail : annulation et invalidation des réponses obsolètes, réinitialisation par tenant/module ; échec de lecture distinct d'un registre vide ou d'une recherche vide, relance explicite FR/EN.
 - Après refus/échec liste ou révocation constatée, retrait des compteurs, autorisations, formulaire, détail et données liées ; droits de détail bornés par la liste et la fiche. Les contrôles d'accès, masquage et écritures serveur restent inchangés.
 - Instantané PostgreSQL cohérent pour page et compteurs, tri stable date/id, GET de liste et fiche `no-store`. Aucune migration.

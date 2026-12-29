@@ -80,7 +80,7 @@ console.log("PASS HEALTH-02 patient read state: stale response cancellation, ind
 
 // Appointment register uses server pagination and does not search concealed clinical reasons.
 const appointmentState=stripTypeScriptTypes(read("lib/health-appointment-read-state.ts"),{mode:"strip"});
-const {healthAppointmentSearchFields,normalizeHealthAppointmentPermissions,healthAppointmentPermissionDowngraded,NO_APPOINTMENT_PERMISSIONS}=await import("data:text/javascript;base64,"+Buffer.from(appointmentState).toString("base64"));
+const {maskHealthAppointmentSensitive,healthAppointmentSearchFields,normalizeHealthAppointmentPermissions,healthAppointmentPermissionDowngraded,NO_APPOINTMENT_PERMISSIONS}=await import("data:text/javascript;base64,"+Buffer.from(appointmentState).toString("base64"));
 const restrictedSearch=healthAppointmentSearchFields("synthetic-needle",false),clinicalSearch=healthAppointmentSearchFields("synthetic-needle",true);
 assert.equal(restrictedSearch.length,2);
 assert.ok(restrictedSearch.every(where=>!("reason" in where)));
@@ -95,3 +95,11 @@ const appointmentApi=read("app/api/enterprise/[organizationId]/healthcare/appoin
 for(const fragment of ['prisma.$transaction([','isolationLevel: "RepeatableRead"','{ id: "desc" }','skip: (page - 1) * pageSize','take: pageSize','healthAppointmentSearchFields(q, access.canViewSensitive)','"Cache-Control": "no-store"','getHealthAppointmentAccess','organizationId, action: "read"']) assert.ok(appointmentApi.includes(fragment),"Appointment read API missing: "+fragment);
 assert.ok(read("app/api/enterprise/[organizationId]/healthcare/appointments/[appointmentId]/route.ts").includes('"Cache-Control": "no-store"'));
 console.log("PASS HEALTH-02 appointment paging and read state: strict capabilities, hidden reason excluded from search, server filters/snapshot, local stale-state invalidation and no-store.");
+
+const syntheticAppointment = { id: "qa-synthetic", reason: "private-reason", description: "private-description", internalNotes: "private-note", cancellationReason: "private-cancellation", events: [{ summary: "private-event" }], administrativeNotes: "public-note" };
+assert.deepEqual(maskHealthAppointmentSensitive(syntheticAppointment, false), { ...syntheticAppointment, reason: null, description: null, internalNotes: null, cancellationReason: null, events: [] });
+assert.equal(maskHealthAppointmentSensitive(syntheticAppointment, true), syntheticAppointment);
+assert.equal(syntheticAppointment.reason, "private-reason");
+for (const path of ["app/api/enterprise/[organizationId]/healthcare/appointments/route.ts", "app/api/enterprise/[organizationId]/healthcare/appointments/[appointmentId]/route.ts", "app/api/enterprise/[organizationId]/healthcare/appointments/[appointmentId]/actions/route.ts"]) assert.match(read(path), /maskHealthAppointmentSensitive\(.*access\.canViewSensitive\)/);
+assert.match(read("app/api/enterprise/[organizationId]/healthcare/appointments/[appointmentId]/route.ts"), /CLINICAL_PERMISSION_REQUIRED/);
+console.log("PASS HEALTH-02 mutation response projections and protected field update guard.");

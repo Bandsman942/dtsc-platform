@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
-import { healthAppointmentSearchFields } from "@/lib/health-appointment-read-state";
+import { healthAppointmentSearchFields, maskHealthAppointmentSensitive } from "@/lib/health-appointment-read-state";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getHealthAppointmentAccess } from "@/lib/health-appointment-access";
@@ -54,7 +54,7 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseDepartment.findMany({ where: { organizationId, isActive: true }, orderBy: { labelFr: "asc" }, select: { id: true, labelFr: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-  return NextResponse.json({ pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, appointments: appointments.map((item) => access.canViewSensitive ? item : { ...item, reason: null, description: null, internalNotes: null }), patients, members: members.map((item) => ({ ...item.user, role: item.enterprisePosition.labelFr, availabilityStatus: item.availabilityStatus, department: item.enterpriseDepartment.labelFr, specialty: item.healthSpecialty?.labelFr || null })), departments, permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, appointments: appointments.map((item) => maskHealthAppointmentSensitive(item, access.canViewSensitive)), patients, members: members.map((item) => ({ ...item.user, role: item.enterprisePosition.labelFr, availabilityStatus: item.availabilityStatus, department: item.enterpriseDepartment.labelFr, specialty: item.healthSpecialty?.labelFr || null })), departments, permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -84,5 +84,5 @@ export async function POST(req: Request, { params }: Params) {
   }
   await writeAuditLog({ userId: session.userId, action: "HEALTH_APPOINTMENT_CREATED", entity: "HealthAppointment", entityId: appointment.id, request: req, metadata: { organizationId, appointmentNumber: appointment.appointmentNumber } });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-  return NextResponse.json({ ok: true, appointment }, { status: 201 });
+  return NextResponse.json({ ok: true, appointment: maskHealthAppointmentSensitive(appointment, access.canViewSensitive) }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }

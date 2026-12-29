@@ -15,6 +15,7 @@
   "appointment.allTypes": "Tous les types",
   "appointment.allProfessionals": "Tous les professionnels",
   "appointment.searchPlaceholder": "Patient, téléphone, identifiant ou motif...",
+  "appointment.searchAdministrativePlaceholder": "Patient, téléphone ou identifiant...",
   "appointment.emptyTitle": "Aucun rendez-vous enregistré pour cette entreprise.",
   "appointment.emptyDescription": "Créez un rendez-vous à partir d’un patient actif.",
   "appointment.loadFailed": "Chargement des rendez-vous impossible.",

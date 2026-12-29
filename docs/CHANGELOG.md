@@ -1,5 +1,7 @@
 ## 2026-12-28 — v1.83.0 candidate — convergence navigation Santé (#1147)
 
+- #1467 : projection clinique des rendez-vous centralisée pour les lectures et les mutations, refus serveur des modifications cliniques par un rôle administratif, champs vides ignorés pour préserver les données ; recherche FR/EN adaptée au droit. Nouvelle recette HTTP/Chromium sur PostgreSQL isolé, deux rôles et tenants, 505 rendez-vous/13 patients fictifs ; résultats à certifier.
+
 - Rendez-vous : pages serveur 12 dans le registre et planning, filtres, compteurs transactionnels et tri date/création/id ; anciens consommateurs conservent le défaut 500. Le planning annonce la page affichée.
 - Pas de recherche dans un motif clinique masqué ; GET registre et fiche no-store. Lectures annulables, droits de détail bornés par ceux de la liste, effacement des références/formulaires en cas d'échec ou baisse de droits ; réessai et états FR/EN. Lors d'une modification administrative, les champs cliniques masqués ne sont pas envoyés au PATCH. Les règles de transition et conflits de calendrier restent inchangées.
 - Patients : distinction erreur / recherche sans résultat / registre vide, réessai FR/EN, effacement des compteurs, autorisations, formulaires et fiches après une lecture en échec.

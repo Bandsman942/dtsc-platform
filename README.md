@@ -8,6 +8,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.83.0
 
+Santé #1467 : les réponses des mutations Rendez-vous respectent désormais le même masquage clinique que les lectures ; les modifications administratives ne peuvent écraser des champs cachés. Recette CI dédiée isolée sur données synthétiques, sans déploiement de branche. La certification fonctionnelle reste requise avant fusion.
+
 Rendez-vous Santé : recherche et pages de liste/planning côté serveur (fin du plafond silencieux des 500 premières fiches), compteurs cohérents, relance FR/EN et retrait des données lorsque la lecture échoue. La recherche ne porte pas sur les motifs cliniques masqués ; les modifications administratives n'envoient pas ces champs masqués. Les autres règles de rendez-vous et le parcours clinique restent à certifier.
 
 Registre Patients : une lecture en échec n'est plus présentée comme un registre vide ; les compteurs, les autorisations et les fiches de cet état sont retirés, avec une relance explicite bilingue. Les réponses obsolètes sont ignorées, le changement de contexte réinitialise les espaces Santé, et la pagination retourne un instantané cohérent. La recette clinique complète reste à valider.

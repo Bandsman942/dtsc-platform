@@ -19,3 +19,9 @@ export function healthAppointmentSearchFields(q: string, canViewSensitive: boole
     { patient: { OR: [{ fullName: contains }, { phonePrimary: contains }, { patientNumber: contains }] } },
   ];
 }
+
+/** Reuse the same clinical projection on list, detail and mutation responses. */
+export function maskHealthAppointmentSensitive<T extends { reason: string | null; description: string | null; internalNotes: string | null; cancellationReason?: string | null }>(item: T, canViewSensitive: boolean) {
+  if (canViewSensitive) return item;
+  return { ...item, reason: null, description: null, internalNotes: null, cancellationReason: null, ...("events" in item ? { events: [] } : {}) };
+}

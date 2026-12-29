@@ -414,7 +414,7 @@ function HealthAppointmentsWorkspaceContent({
         <Filter label={t("appointment.filter.to")} help={t("appointment.filterHelp", { label: t("appointment.filter.to") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.to") })}><Input type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} /></Filter>
       </div>
 
-      {!loadError && <ListControls query={query} onQueryChange={setQuery} page={page} pageCount={pageCount} totalCount={totalUnfiltered} filteredCount={total} onPageChange={setPage} placeholder={t("appointment.searchPlaceholder")} />}
+      {!loadError && <ListControls query={query} onQueryChange={setQuery} page={page} pageCount={pageCount} totalCount={totalUnfiltered} filteredCount={total} onPageChange={setPage} placeholder={t(permissions.canViewSensitive ? "appointment.searchPlaceholder" : "appointment.searchAdministrativePlaceholder")} />}
 
       {loading ? (
         <div role="status" aria-label={t("appointment.loading")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((id) => <div key={id} className="h-44 animate-pulse rounded-2xl bg-dtsc-page" />)}</div>
