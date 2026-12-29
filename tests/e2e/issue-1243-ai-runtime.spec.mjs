@@ -108,10 +108,10 @@ test("QA1243 actual enterprise risk preflight, PostgreSQL receipts, currency sep
       expect(response.ok(),"Agent must start the canonical run").toBeTruthy();
       const id=response.headers()["x-ai-agent-run-id"];
       expect(id).toBeTruthy();
-      await response.text();
+      const answer=await response.text();
       const run=await context.request.get(base+"/api/ai/agent/runs/"+id);
       expect(run.ok()).toBeTruthy();
-      return {id,...await run.json()};
+      return {id,answer,...await run.json()};
     }
     const run=await turn(true);
     const steps=await db.aiAgentStep.findMany({where:{runId:run.id,kind:"TOOL"},orderBy:{createdAt:"asc"}});
@@ -124,6 +124,19 @@ test("QA1243 actual enterprise risk preflight, PostgreSQL receipts, currency sep
     expect(receipts.every(r=>r.status==="SUCCESS"&&r.toolMode==="READ")).toBe(true);
     const treasury=receipts.find(r=>r.toolCode==="FINANCE_TREASURY_READ");
     expect(treasury.resultJson.status).toBe("AVAILABLE");
+    // The CI has no configured model: coverage must still be rendered from
+    // the actual audited reads and persisted in exactly the streamed answer.
+    const en=owner.locale==="en";
+    const heading=en?"Sources for this diagnosis (DTSC coverage)":"Sources de ce diagnostic (bilan DTSC)";
+    const treasuryLine=en?"Treasury : Data available":"Trésorerie : Données disponibles";
+    expect(run.answer).toContain(heading);
+    expect(run.answer).toContain(treasuryLine);
+    const record=await db.aiAgentRun.findUniqueOrThrow({where:{id:run.id}});
+    expect(record.enterpriseConversationId).toBeTruthy();
+    const saved=await db.enterpriseAiMessage.findFirst({where:{organizationId,conversationId:record.enterpriseConversationId,role:"assistant"},orderBy:{createdAt:"desc"}});
+    expect(saved?.content).toBe(run.answer);
+    expect(run.answer.slice(run.answer.lastIndexOf(heading))).not.toContain("FINANCE_TREASURY_READ");
+
     for(const account of accounts){
       const row=treasury.resultJson.data.accounts.items.find(i=>i.code===account.code);
       expect(row?.currencyCode).toBe(account.currencyCode);
@@ -134,6 +147,9 @@ test("QA1243 actual enterprise risk preflight, PostgreSQL receipts, currency sep
     expect(denied.status()).toBe(403);
     const disabled=await turn(false);
     expect(disabled.toolCallCount).toBe(0);
+    expect(disabled.answer).toContain(heading);
+    expect(disabled.answer).toContain(en?"No business source was available for this diagnosis":"Aucune source métier disponible pour ce diagnostic");
+    expect(disabled.answer).not.toContain(treasuryLine);
     expect(await db.aiToolExecution.count({where:{turnId:{startsWith:disabled.id+":"}}})).toBe(0);
     for(const account of accounts){
       const after=await db.enterpriseFinancialAccount.findUniqueOrThrow({where:{id:account.id}});

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { parseCollaborationMath } from "../lib/collaboration-math.ts";
-import { isEnterpriseRiskRead, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
+import { classifyRiskRead, createRiskReadCoverage, isEnterpriseRiskRead, RISK_READ_PRIORITY, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
 import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "../lib/collaboration-text-format.ts";
 
 const message = "**Objet : relevé**\n\n| Date | Entrée | Sortie | Détail |\n|---|---|---|---|\n|28/11/2026|—|10 USD|Pièces|\n|29/11/2026|—|10 USD|Réparateur|\n\nMerci.";
@@ -66,3 +67,52 @@ assert.equal(parseCollaborationMath("\\href{https://example.test}{x}"),null);
 assert.equal(parseCollaborationMath("x^{"),null);
 assert.equal(parseCollaborationMath("1".repeat(201)),null);
 console.log("PASS #1243: bounded formula AST and malformed/executable syntax rejected.");
+
+
+// CX1 #1239: coverage derives from Gateway read receipts, not generated prose.
+const riskCodes = selectRiskReadCodes([
+  {code:"ERP_RETAIL_CLOSE_READ",mode:"READ"}, {code:"ERP_INVENTORY_READ",mode:"READ"},
+  {code:"FINANCE_TREASURY_READ",mode:"READ"}, {code:"ERP_RETAIL_POS_READ",mode:"READ"},
+  {code:"PHARMACY_LOW_STOCK_READ",mode:"READ"}, {code:"ERP_PROJECTS_READ",mode:"READ"},
+  {code:"ERP_TASKS_READ",mode:"MUTATE"},
+]);
+const available = {ok:true,status:"SUCCESS",result:{toolName:"ERP_RETAIL_CLOSE_READ",status:"AVAILABLE",privatePayload:"DO NOT DISCLOSE"}};
+const empty = {ok:true,status:"SUCCESS",result:{toolName:"ERP_INVENTORY_READ",status:"EMPTY"}};
+assert.equal(classifyRiskRead(available,"ERP_RETAIL_CLOSE_READ"),"available");
+assert.equal(classifyRiskRead(empty,"ERP_INVENTORY_READ"),"empty");
+assert.equal(classifyRiskRead(available,"ERP_INVENTORY_READ"),"unqualified");
+assert.equal(classifyRiskRead({ok:true,status:"SUCCESS",result:{data:{}}},"PHARMACY_LOW_STOCK_READ"),"unqualified");
+assert.equal(classifyRiskRead({ok:false,status:"DENIED"},"FINANCE_TREASURY_READ"),"denied");
+assert.equal(classifyRiskRead({ok:false,status:"FAILED",result:{status:"EMPTY"}},"ERP_RETAIL_POS_READ"),"failed");
+assert.equal(classifyRiskRead({ok:false,status:"INVALID_OUTPUT"},"ERP_RETAIL_POS_READ"),"failed");
+const coverage=createRiskReadCoverage(riskCodes);
+coverage.record("ERP_RETAIL_CLOSE_READ",available);
+coverage.record("ERP_RETAIL_CLOSE_READ",available);
+coverage.record("ERP_INVENTORY_READ",empty);
+coverage.record("FINANCE_TREASURY_READ",{ok:false,status:"DENIED"});
+coverage.record("FINANCE_TREASURY_READ",{ok:false,status:"FAILED"});
+coverage.record("ERP_RETAIL_POS_READ",{ok:false,status:"INVALID_INPUT"});
+coverage.record("PHARMACY_LOW_STOCK_READ",{ok:true,status:"SUCCESS",result:{data:{}}});
+coverage.record("ERP_TASKS_READ",{ok:true,status:"SUCCESS",result:{toolName:"ERP_TASKS_READ",status:"AVAILABLE"}});
+coverage.record("MCP_BRAVE_SEARCH_WEB",{ok:true,status:"SUCCESS"});
+for (const locale of ["fr","en"]) {
+  const dictionary=JSON.parse(readFileSync(new URL("../locales/"+locale+".json",import.meta.url),"utf8"));
+  const translate=key=>key.split(".").reduce((obj,part)=>obj?.[part],dictionary);
+  const copy=dictionary.ai.riskCoverage;
+  const rendered=coverage.render(translate);
+  assert.ok(rendered.includes(copy.heading));
+  for (const code of riskCodes) assert.ok(rendered.includes(copy.sources[code]));
+  for (const state of ["available","empty","unqualified","denied","failed","notRead"]) assert.ok(rendered.includes(copy.outcomes[state]));
+  assert.equal(rendered.split(copy.outcomes.available).length,2,"Repeated successful receipt does not duplicate its status");
+  assert.ok(!rendered.includes(copy.sources.ERP_TASKS_READ),"Non-authorized sources must not appear");
+  assert.ok(!rendered.includes("DO NOT DISCLOSE") && !rendered.includes("MCP_BRAVE") && !rendered.includes("undefined"));
+  assert.ok(createRiskReadCoverage([]).render(translate).includes(copy.noAuthorized));
+  // Every source in the allowlist is localized in both locales.
+  assert.deepEqual(Object.keys(copy.sources).sort(), [...RISK_READ_PRIORITY].sort());
+  for (const code of RISK_READ_PRIORITY) assert.ok(copy.sources[code]);
+}
+const runtime=readFileSync(new URL("../lib/ai/agent/runtime.ts",import.meta.url),"utf8");
+assert.equal((runtime.match(/riskCoverage\?\.record\(toolCode, execution\)/g)||[]).length,2,"Track both planned and model-originated executions");
+assert.ok(runtime.includes("createRiskReadCoverage(riskCodes)") && runtime.includes("riskCoverage.render(key => translate(input.locale, key))"));
+assert.ok(runtime.includes("await input.onFinished?.({ ...result, content, contextWindowNear: lastContextWindowNear })") && runtime.includes("controller.enqueue(encoder.encode(content))"),"Persist and stream the same coverage");
+console.log("PASS #1239: authorized source coverage, distinct outcomes, repeated attempts, FR/EN and shared persistence/streaming.");

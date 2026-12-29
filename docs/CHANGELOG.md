@@ -2,7 +2,8 @@
 
 - Demandes d’actualités RDC FR/EN : requête canonique, catégorie publique et pays constant ; aucun suffixe libre envoyé. Refus des demandes implicites privées, sans modifier les autorisations du Gateway.
 - Routage Time FR/EN : question actuelle complète, alias de lieu exact, variantes de formulation et refus des villes inconnues, comparaisons, questions historiques ou consignes ajoutées ; défaut Kinshasa conservé uniquement en l’absence de lieu.
-- Tests de régression #1102 étendus ; script ciblé exécuté localement sur les sources du candidat, sans appel externe. Aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
+- IA Entreprise : bilan FR/EN des lectures de risques généré à partir des reçus réellement obtenus, distinct de la synthèse du modèle. Résultat disponible/EMPTY, refus, échec, présence non qualifiée et sources autorisées non consultées restent distincts ; bilan transmis et persisté y compris si la synthèse échoue. Aucun nouvel accès ni outil.
+- Tests de régression #1102 et #1243 étendus ; scripts ciblés exécutés localement sur les sources du candidat, sans appel externe. Recette PostgreSQL isolée complétée pour comparer réponse, audit et message persistant, à rejouer en CI. Aucune certification du fournisseur externe ni achèvement CX1 revendiqué.
 
 ## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
 

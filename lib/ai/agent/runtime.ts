@@ -8,7 +8,8 @@ import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
 import { detectPublicAgentSearchIntent } from "@/lib/ai/mcp/public-knowledge-chat-intent";
-import { isEnterpriseRiskRead, selectRiskReadCodes } from "@/lib/ai/agent/operational-risk-plan";
+import { createRiskReadCoverage, isEnterpriseRiskRead, selectRiskReadCodes } from "@/lib/ai/agent/operational-risk-plan";
+import { translate } from "@/lib/i18n";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
 import { AiAgentCancelledError, consumeAiAgentModelTurn } from "@/lib/ai/agent/turn";
 import { estimateAiCost } from "@/lib/ai/costs";
@@ -119,10 +120,14 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let lastContextWindowNear: boolean | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
       const successfulPlannedReads = new Set<string>();
+      const riskCoverage = isOperationalRiskAnalysis ? createRiskReadCoverage(riskCodes) : null;
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
-        await input.onFinished?.({ ...result, contextWindowNear: lastContextWindowNear });
-        if (result.content) controller.enqueue(encoder.encode(result.content));
+        const content = riskCoverage && (result.status === "COMPLETED" || result.status === "BUDGET_EXHAUSTED" || result.status === "FAILED")
+          ? [result.content, riskCoverage.render(key => translate(input.locale, key))].filter(Boolean).join("\n\n")
+          : result.content;
+        await input.onFinished?.({ ...result, content, contextWindowNear: lastContextWindowNear });
+        if (content) controller.enqueue(encoder.encode(content));
         controller.close();
       };
 
@@ -141,6 +146,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             toolCallCount += 1;
             readToolCallCount += 1;
             await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "TOOL", status: execution.status, toolCode, reasonCode: execution.reasonCode || null, metadata: { auditId: execution.auditId || null, origin: "SERVER_RISK_PLAN", providerToolCallId: plannedCallId } });
+            riskCoverage?.record(toolCode, execution);
             await updateAiAgentRunProgress({ runId: input.runId, currentStep, toolCallCount, usage });
             // Use the same canonical call/result protocol as model-originated calls.
             // Never place a read receipt in a user or system message.
@@ -317,6 +323,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             toolCallCount += 1;
             if (authorizedTool.definition.mode === "READ") readToolCallCount += 1;
             await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "TOOL", status: execution.status, toolCode, reasonCode: execution.reasonCode || null, metadata: { auditId: execution.auditId || null, providerToolCallId: toolCall.id } });
+            riskCoverage?.record(toolCode, execution);
             await updateAiAgentRunProgress({ runId: input.runId, currentStep, toolCallCount, usage });
 
             if (execution.status === "CONFIRMATION_REQUIRED") {
