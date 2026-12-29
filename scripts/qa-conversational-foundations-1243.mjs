@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseCollaborationMath } from "../lib/collaboration-math.ts";
 import { classifyRiskRead, createRiskReadCoverage, isEnterpriseRiskRead, RISK_READ_PRIORITY, selectRiskReadCodes } from "../lib/ai/agent/operational-risk-plan.ts";
-import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, serializeCollaborationTable, COLLABORATION_TEXT_LIMIT, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "../lib/collaboration-text-format.ts";
+import { parseCollaborationText, parseCollaborationInline, spreadsheetTextToMarkdown, plainCollaborationTableToMarkdown, serializeCollaborationTable, insertCollaborationRichPaste, COLLABORATION_TEXT_LIMIT, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "../lib/collaboration-text-format.ts";
 
 const message = "**Objet : relevé**\n\n| Date | Entrée | Sortie | Détail |\n|---|---|---|---|\n|28/11/2026|—|10 USD|Pièces|\n|29/11/2026|—|10 USD|Réparateur|\n\nMerci.";
 const blocks = parseCollaborationText(message);
@@ -19,7 +19,7 @@ console.log("PASS #1243: conservative text and table parsing; no HTML evaluation
 
 assert.equal(spreadsheetTextToMarkdown("Date\tSortie\n28/11/2026\t10 USD"), "| Date | Sortie |\n| --- | --- |\n| 28/11/2026 | 10 USD |");
 assert.equal(spreadsheetTextToMarkdown("a\tb\nc"), null);
-assert.equal(spreadsheetTextToMarkdown("a\tb\nc|d\te"), null);
+assert.equal(spreadsheetTextToMarkdown("a\tb\nc|d\te"), "| a | b |\n| --- | --- |\n| c\\|d | e |");
 assert.equal(isEnterpriseRiskRead("Identifie les risques opérationnels de l’entreprise"), true);
 assert.equal(isEnterpriseRiskRead("Identifie les risques de l’entreprise et envoie un message"), false);
 assert.equal(isEnterpriseRiskRead("Explique le risque de crédit"), false);
@@ -33,7 +33,9 @@ console.log("PASS #1243: semantic blocks and literal fenced code.");
 
 assert.equal(COLLABORATION_TEXT_LIMIT, 4000);
 assert.equal(serializeCollaborationTable([["Date", "USD"], ["1/12", "10"]]), "| Date | USD |\n| --- | --- |\n| 1/12 | 10 |");
-assert.equal(serializeCollaborationTable([["A", "B"], ["a|b", "c"]]), null);
+assert.equal(serializeCollaborationTable([["A", "B"], ["a|b", "c"]]), "| A | B |\n| --- | --- |\n| a\\|b | c |");
+assert.equal(serializeCollaborationTable([["A", "B"], ["line\nbreak", "c"]]), null);
+assert.equal(serializeCollaborationTable([["A", "B"], ["tab\tinside", "c"]]), null);
 assert.equal(serializeCollaborationTable([["A", "B"], ["a".repeat(4000), "c"]]), null);
 assert.deepEqual(parseCollaborationText("4. A\n5. B\n9. C"), [{kind:"list",ordered:true,start:4,items:["A","B"]},{kind:"list",ordered:true,start:9,items:["C"]}]);
 assert.equal(isEnterpriseRiskRead("Identifie les risques opérationnels sans consulter les données de mon entreprise"), false);
@@ -116,3 +118,29 @@ assert.equal((runtime.match(/riskCoverage\?\.record\(toolCode, execution\)/g)||[
 assert.ok(runtime.includes("createRiskReadCoverage(riskCodes)") && runtime.includes("riskCoverage.render(key => translate(input.locale, key))"));
 assert.ok(runtime.includes("await input.onFinished?.({ ...result, content, contextWindowNear: lastContextWindowNear })") && runtime.includes("controller.enqueue(encoder.encode(content))"),"Persist and stream the same coverage");
 console.log("PASS #1239: authorized source coverage, distinct outcomes, repeated attempts, FR/EN and shared persistence/streaming.");
+
+
+// CX1: preserve actual cell values across TSV, Markdown and visual/source edit.
+// Escape only literal pipe separators and their preceding backslashes.
+const pipeRows = [["A|B","Chemin"],["x|y","C:\\Temp\\"],[String.raw`a\|b`,String.raw`\\server\share`],["||","<script>literal</script>"]];
+const escapedTable = serializeCollaborationTable(pipeRows);
+assert.ok(escapedTable);
+const escapedBlocks = parseCollaborationText(escapedTable);
+assert.equal(escapedBlocks.length,1);
+assert.equal(escapedBlocks[0].kind,"table");
+assert.deepEqual([escapedBlocks[0].header,...escapedBlocks[0].rows],pipeRows);
+assert.equal(plainCollaborationTableToMarkdown(escapedTable),escapedTable);
+assert.equal(plainCollaborationTableToMarkdown("A\tB\r\nx|y\t10"),"| A | B |\n| --- | --- |\n| x\\|y | 10 |");
+assert.equal(plainCollaborationTableToMarkdown("|A|B|\n|---|---|\n|x\\|y|10|"),"| A | B |\n| --- | --- |\n| x\\|y | 10 |");
+assert.equal(plainCollaborationTableToMarkdown("before\n|A|B|\n|---|---|\n|x|10|"),null);
+assert.equal(plainCollaborationTableToMarkdown("|A|B|\n|---|---|\n|x|10\\|"),null,"Escaped terminal pipe is not a closing separator");
+assert.equal(plainCollaborationTableToMarkdown("not a table"),null);
+assert.equal(plainCollaborationTableToMarkdown("a\tb\nc"),null);
+assert.equal(plainCollaborationTableToMarkdown("x".repeat(8001)),null);
+const purePaste=insertCollaborationRichPaste("",0,0,escapedTable);
+assert.deepEqual(purePaste,{value:escapedTable,caret:escapedTable.length});
+assert.deepEqual(insertCollaborationRichPaste("beforeafter",6,6,"table"),{value:"before\ntable\nafter",caret:13});
+assert.deepEqual(insertCollaborationRichPaste("a\nX\nb",2,3,"table"),{value:"a\ntable\nb",caret:7});
+assert.equal(insertCollaborationRichPaste("a".repeat(4000),4000,4000,"b"),null);
+assert.equal(insertCollaborationRichPaste("a".repeat(3999),0,3999,escapedTable).value,escapedTable);
+console.log("PASS #1239: escaped cell separators, literal paths, bounded TSV/Markdown, lossless insertion and overflow refusal.");

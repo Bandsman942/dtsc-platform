@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 import { cn } from "@/lib/utils";
-import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, spreadsheetTextToMarkdown, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "@/lib/collaboration-text-format";
+import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaborationTable, insertCollaborationRichPaste, newCollaborationDraftHistory, recordCollaborationDraft, stepCollaborationDraft } from "@/lib/collaboration-text-format";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
-import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
+import { collaborationClipboardToText, collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
@@ -519,15 +519,20 @@ export function VoiceConversationComposer({
               onPaste={(event) => {
                 const plain = event.clipboardData.getData("text/plain");
                 const html = event.clipboardData.getData("text/html");
-                const markdown = richClipboardToText(html, event.currentTarget.ownerDocument) || spreadsheetTextToMarkdown(plain);
-                if (!markdown) return;
-                event.preventDefault();
+                const markdown = collaborationClipboardToText(html, plain, event.currentTarget.ownerDocument);
                 const field = event.currentTarget;
-                const start = field.selectionStart;
-                const next = value.slice(0, start) + "\n" + markdown + "\n" + value.slice(field.selectionEnd);
-                if (next.length > COLLABORATION_TEXT_LIMIT) { onError?.(aiT("formatMessageTooLong")); return; }
-                updateDraft(next);
-                window.requestAnimationFrame(() => field.setSelectionRange(start + markdown.length + 2, start + markdown.length + 2));
+                if (!markdown) {
+                  if (value.length - (field.selectionEnd - field.selectionStart) + plain.length > COLLABORATION_TEXT_LIMIT) {
+                    event.preventDefault();
+                    onError?.(aiT("formatMessageTooLong"));
+                  }
+                  return;
+                }
+                event.preventDefault();
+                const next = insertCollaborationRichPaste(value, field.selectionStart, field.selectionEnd, markdown);
+                if (!next) { onError?.(aiT("formatMessageTooLong")); return; }
+                updateDraft(next.value);
+                window.requestAnimationFrame(() => field.setSelectionRange(next.caret, next.caret));
               }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return;

@@ -3,7 +3,7 @@
 import { forwardRef, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type MouseEvent, type MutableRefObject } from "react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Code2, Eraser, Heading1, Heading2, Highlighter, ImagePlus, IndentDecrease, IndentIncrease, Italic, Link2, List, ListOrdered, Minus, Palette, Quote, Redo2, SmilePlus, Strikethrough, Table2, Trash2, Underline, Undo2, Unlink, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
+import { collaborationClipboardToText, collaborationTextToEditorHtml } from "@/lib/collaboration-clipboard";
 import { collaborationExperienceT } from "@/lib/collaboration-experience-i18n";
 
 type RichTextEditorProps = {
@@ -411,7 +411,7 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(fu
     const range = rememberSelection();
     if (collaborationMode) {
       event.preventDefault();
-      const content = richClipboardToText(event.clipboardData.getData("text/html"), event.currentTarget.ownerDocument);
+      const content = collaborationClipboardToText(event.clipboardData.getData("text/html"), event.clipboardData.getData("text/plain"), event.currentTarget.ownerDocument);
       if (content !== null) insertHtml(collaborationTextToEditorHtml(content), range);
       else { restoreSelection(range); document.execCommand("insertText", false, event.clipboardData.getData("text/plain")); sync(); }
       return;

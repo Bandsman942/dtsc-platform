@@ -233,6 +233,10 @@ La refonte préserve :
 
 Un **mode appels avancé** reste accessible depuis le menu et réutilise l'implémentation LiveKit existante pendant que l'écran principal devient plus conversationnel.
 
+## Messagerie riche — intégrité du collage et de l’édition (CX1)
+
+Le compositeur et l’éditeur canonique partagent la conversion sûre des tableaux HTML simples, sélections tabulées rectangulaires (Excel) et tableaux Markdown complets (par exemple depuis une réponse IA). Une barre verticale dans une cellule est une valeur, pas une colonne supplémentaire ; les antislashs sont conservés. Les collages de blocs dans les zones texte conservent le texte voisin et, si le message dépasse 4 000 caractères, sont refusés plutôt que tronqués. Les anciennes limites de tableau, le repli texte pour les structures non représentables, le stockage textuel, les permissions, mentions et pièces jointes sont conservés. Les cellules fusionnées et multilignes ne sont pas prises en charge comme structure riche dans cette tranche.
+
 ## CI/CD
 
 Le chantier respecte le workflow DTSC :
