@@ -158,6 +158,10 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         return bounds ? [Math.abs(bounds.x + bounds.width - 1440) <= 2, Math.abs(bounds.height - 900) <= 2, bounds.width < 1440] : null;
       }).toEqual([true, true, true]);
       await page.setViewportSize({ width: 320, height: 844 });
+      // The Studio opens in the rich editor; the Markdown source is one tap away.
+      await expect(studio.getByRole("button",{name:/^(Mise en forme|Formatted)$/})).toHaveAttribute("aria-pressed","true");
+      await expect(studio.locator("[data-artifact-rich-editor] [data-artifact-rich-content]")).toBeVisible();
+      await studio.getByRole("button",{name:"Source",exact:true}).click();
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
         await studio.locator('[data-studio-nav="'+id+'"]').click();
@@ -229,6 +233,21 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
       await studio.getByRole("button",{name:/Aperçu formaté|Formatted preview/}).click();
       await expect(studio.locator("[data-artifact-preview] strong")).toHaveText("Browser");
+      // Rich editor: it shows the bold word, formats a new line and writes Markdown back.
+      await studio.getByRole("button",{name:/^(Mise en forme|Formatted)$/}).click();
+      const rich=studio.locator("[data-artifact-rich-editor]");
+      await expect(rich.locator("[data-artifact-rich-content] strong")).toHaveText("Browser");
+      await expect(rich.locator("[data-rich-action]")).toHaveCount(14);
+      expect(await rich.locator("[data-rich-action]").evaluateAll(buttons=>buttons.every(button=>{const {width,height}=button.getBoundingClientRect();return width>=43&&height>=43;}))).toBe(true);
+      await rich.locator("[data-artifact-rich-content]").click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.press("Enter");
+      await rich.locator('[data-rich-action="h2"]').click();
+      await page.keyboard.type("Titre riche QA");
+      await expect(rich.locator("[data-artifact-rich-content] h2")).toHaveText("Titre riche QA");
+      await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version\n\n## Titre riche QA");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await studio.getByRole("button",{name:"Source",exact:true}).click();
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);

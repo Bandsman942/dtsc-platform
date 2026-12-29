@@ -6,13 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.85.0
+## Version du dépôt · v1.86.0
 
-Le lot 7 du design 3.0 est complet : l’agent, le Copilote, les résultats et les graphiques des assistants IA passent à leur tour au design 3.0 (sous-lot 3/3, #1472). L’agent général, l’agent de l’IA entreprise et le Copilote de Mes collaborateurs partagent le même panneau de suivi : l’état en mots (En cours, À valider, Terminé, Échec, Arrêté, Budget atteint…), les étapes nommées par ce qu’elles font, l’avancement et la durée, Arrêter toujours visible, et une seule action selon l’état (Reprendre, Réessayer, Voir le résultat).
+Suite de la recette du lot 7 du design 3.0 (#1474). En mode Agent de l’IA générale, la conversation retrouve la place de l’écran : l’objectif se saisit dans une carte compacte comme en Discussion (le champ grandit avec le texte, bouton rond de lancement, Entrée lance sur ordinateur), les suggestions n’apparaissent que si le champ est vide, le rappel de sécurité tient sur une ligne qu’on peut déplier, et le suivi de l’agent ne s’affiche que lorsqu’il y a quelque chose à suivre.
 
-Le Copilote de Mes collaborateurs ne bloque plus la conversation : il s’ouvre dans la page, au-dessus de la saisie, et son agent se suit en direct sous la saisie, avec Arrêter. Le Studio d’artefacts s’ouvre en panneau à droite sur ordinateur et en feuille sur téléphone. Les graphiques des réponses utilisent six couleurs du design system, lisibles dans les deux thèmes. Le profil d’agent de l’IA entreprise utilise le sélecteur commun.
+Le Studio d’artefacts s’ouvre sur un éditeur riche : titres, gras, italique, barré, listes à puces et numérotées, citation, code, séparateur, lien, annuler et rétablir, avec des boutons de 44 px. Il lit et écrit le Markdown du document ; les tableaux, le HTML, les images et les blocs du Studio (graphiques, présentations, classeurs) restent intacts, signalés dans le texte et modifiables dans Source. Les modes Source et Blocs visuels restent disponibles.
 
-Aucun changement de données, de droits ni d’API : le suivi du Copilote lit l’exécution que le serveur enregistrait déjà.
+Aucun changement de données, de droits ni d’API.
 
 ## Parcours
 

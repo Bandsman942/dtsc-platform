@@ -110,6 +110,19 @@ export const AI_HARNESS = Object.freeze({
     /** What the agent of Design 2.0 drew: ambers, roses, small text, black weight and native lists. */
     retiredLook: /amber-|rose-|emerald-|text-\[0\.|font-black|<select/,
   }),
+  /** Follow-up of the owner's review (#1474): a compact agent composer and a rich Studio editor. */
+  followup: Object.freeze({
+    composer: "rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus",
+    inlineBodyMax: "max-h-[45dvh]",
+    retiredInline: /max-h-\[55dvh\]/,
+    richEditor: "components/chat/assistant-rich-document.tsx",
+    richMarkdown: "lib/ai/assistant-rich-markdown.ts",
+    richShell: "rounded-group border border-input bg-dtsc-surface",
+    richActions: Object.freeze(["undo", "redo", "bold", "italic", "strike", "h2", "h3", "bullet", "ordered", "quote", "code", "codeBlock", "rule", "link"]),
+    editorModes: Object.freeze(["rich", "source", "blocks"]),
+    /** Colours of Design 2.0 the rich toolbar must not bring back. */
+    retiredLook: /text-(cyan|blue|violet|emerald|rose|amber)-\d|text-\[|font-black|<select/,
+  }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
 });

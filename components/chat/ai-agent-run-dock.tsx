@@ -7,7 +7,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
@@ -183,6 +183,14 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const [scopedPrompt, setScopedPrompt] = useScopedAssistantDraft(selectedConversationId || "");
   const prompt = inline ? scopedPrompt : localPrompt;
   const setPrompt = inline ? setScopedPrompt : setLocalPrompt;
+  const goalRef = useRef<HTMLTextAreaElement>(null);
+  // The inline goal grows with its text, up to the max-h-40 cap, like the chat composer.
+  useLayoutEffect(() => {
+    const node = goalRef.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = Math.min(node.scrollHeight, 160) + "px";
+  }, [prompt, mounted]);
   const [answer, setAnswer] = useState("");
   const [runId, setRunId] = useState("");
   const [conversationId, setConversationId] = useState("");
@@ -437,6 +445,14 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     {en ? "Another conversation holds the agent session." : "Une autre conversation contient la session Agent."}
     <Button type="button" size="sm" onClick={() => onOpenConversation?.(conversationId)}>{en ? "Open conversation" : "Ouvrir la conversation"}</Button>
   </div>;
+  const showSuggestions = !isActive && snapshot?.status !== "READY_TO_RESUME" && (!inline || !prompt.trim());
+  const chip = "inline-flex min-h-11 shrink-0 items-center rounded-full border border-dtsc-border px-3 py-2 text-left text-meta font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus";
+  const suggestions = showSuggestions ? (
+    <div className={inline ? "-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1" : "flex flex-wrap gap-2"} data-responsive-actions data-agent-suggestions role="group" aria-label={translate(locale, "aiHarness.agentSuggestions")}>
+      <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className={chip}>{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
+      <a href="/ai/apps" className={chip}>{en ? "Manage connections" : "Gérer les connexions"}</a>
+    </div>
+  ) : null;
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
           {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
@@ -446,13 +462,27 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
             </Button><Button type="button" variant="outline" onClick={() => void cancelRun()} disabled={busy || confirmBusy}>{en ? "Stop agent" : "Arrêter l’agent"}</Button></div>
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-              <label className="text-meta font-semibold text-dtsc-ink" htmlFor="dtsc-agent-goal">{copy("goal")}</label>
+              {inline ? suggestions : null}
+              <label className={inline ? "sr-only" : "text-meta font-semibold text-dtsc-ink"} htmlFor="dtsc-agent-goal">{copy("goal")}</label>
+              {inline ? <div data-agent-composer className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
+                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={1} maxLength={10000} disabled={isActive}
+                  onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); if (prompt.trim() && !busy && !isActive && canStart) void startAgent(); } }}
+                  placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"}
+                  className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-dtsc-ink outline-none placeholder:text-dtsc-muted" />
+                <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                </Button>
+              </div> : <>
               <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <div className="flex items-center gap-2">
                 <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{copy("start")}
                 </Button>
-              </div>
+              </div></>}
+              {inline ? <details data-agent-safety className="text-meta text-dtsc-muted">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden"><ShieldCheck className="h-4 w-4 shrink-0 text-dtsc-success" aria-hidden="true" />{translate(locale, "aiHarness.agentSafety")}</summary>
+                <p className="px-1 pb-1">{translate(locale, "aiHarness.agentSafetyMore")}</p>
+              </details> : null}
             </div>
           )}
       </div>
@@ -460,11 +490,11 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const content = (
       <div data-ai-agent-run-dock data-no-group-swipe className="min-w-0 max-w-full space-y-3 p-3 sm:p-4">
         {!canStart && !runId ? <p role="status" className="rounded-control border border-dtsc-border p-3 text-body text-dtsc-muted">{copy(recoveryLoaded && (variant === "chatbot" || contextLoaded) ? "unavailable" : "loading")}</p> : null}
-          <div className="rounded-control border border-dtsc-border bg-dtsc-page p-3 text-body leading-relaxed text-dtsc-muted">
+          {!inline ? <div className="rounded-control border border-dtsc-border bg-dtsc-page p-3 text-body leading-relaxed text-dtsc-muted">
             <ShieldCheck className="mr-1 inline h-4 w-4 text-dtsc-success" aria-hidden="true" />
             <strong className="text-dtsc-ink">{en ? "Human-controlled by design." : "Contrôlé par l’humain par conception."}</strong>{" "}
             {en ? "The agent can analyze and use certified tools, but sensitive mutations require an explicit approval control. Private chain-of-thought is never displayed." : "L’agent peut analyser et utiliser des outils certifiés, mais les mutations sensibles exigent une validation explicite. La chaîne de pensée privée n’est jamais affichée."}
-          </div>
+          </div> : null}
           {variant==="enterprise"?<div className="min-w-0 space-y-2">
             <div className="grid min-w-0 gap-1">
               <span id="dtsc-agent-profile-label" className="text-meta font-semibold text-dtsc-ink">{translate(locale, "aiHarness.profile")}</span>
@@ -479,12 +509,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
             {chosenProfile?<details data-agent-tool-details className="rounded-control border border-dtsc-border p-3 text-body"><summary className="cursor-pointer font-semibold">{en?"Eligible tools and limits":"Outils éligibles et limites"} · {chosenProfile.toolCount}</summary><p className="mt-1 text-dtsc-muted">{en?chosenProfile.limitationEn:chosenProfile.limitationFr} · {en?"Current module eligibility, not a guarantee of data availability.":"Éligibilité actuelle des modules, sans garantie de disponibilité des données."}</p><p className="mt-1 text-dtsc-muted">{en?"Excluded capabilities":"Capacités exclues"} : {chosenProfile.excludedCount}</p><ul className="mt-2 space-y-1">{chosenProfile.tools?.map(tool=><li key={tool.code} className="break-words rounded bg-dtsc-soft p-1"><span className="font-semibold text-dtsc-ink">{toolCopy("assistantPrivateResearch.source_" + tool.code, toolCopy(tool.labelKey, copy("authorizedTool")))}</span><span className="block text-dtsc-muted">{toolCopy(tool.descriptionKey, copy("scopeNotice"))}</span></li>)}</ul></details>:null}
             {conversationId?<div className="flex flex-wrap items-center gap-2"><span className="text-meta text-dtsc-muted">{en?"Scope locked to this conversation.":"Périmètre verrouillé pour cette conversation."}</span><Button type="button" size="sm" variant="outline" disabled={isActive||!snapshot||!TERMINAL_STATUSES.has(snapshot.status)} onClick={()=>{setConversationId("");setRunId("");setSnapshot(null);setAnswer("");setConfirmation(null);setPrompt("");setProfile("");}}>{en?"New conversation":"Nouvelle conversation"}</Button></div>:null}
           </div>:null}
-          {!isActive && snapshot?.status !== "READY_TO_RESUME" ? (
-             <div className="flex flex-wrap gap-2" data-responsive-actions aria-label={en ? "Suggested agent goals" : "Objectifs suggérés pour l’agent"}>
-               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-control border border-dtsc-border px-3 py-2 text-left text-meta font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
-               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-control border border-dtsc-border px-3 py-2 text-meta font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Manage connections" : "Gérer les connexions"}</a>
-             </div>
-           ) : null}
+          {!inline ? suggestions : null}
 
           {answer ? (
             <div className="rounded-group border border-dtsc-border bg-dtsc-page p-3 text-body text-dtsc-ink">
@@ -522,7 +547,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       </div>
 
   );
-  if (inline) return <section data-agent-inline className="flex min-h-0 max-h-[55dvh] shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface"><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{content}</div><div className="shrink-0 border-t border-dtsc-border px-3 py-2">{footer}</div></section>;
+  const inlineBody = variant === "enterprise" || Boolean(answer || snapshot || confirmation || (busy && !runId) || (!canStart && !runId));
+  if (inline) return <section data-agent-inline className="flex min-h-0 shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface">{inlineBody ? <div className="min-h-0 max-h-[45dvh] overflow-y-auto overscroll-contain border-b border-dtsc-border">{content}</div> : null}<div className="shrink-0 px-3 pb-2 pt-2">{footer}</div></section>;
   return (
     <Dialog
       open={open}
