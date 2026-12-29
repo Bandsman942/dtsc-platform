@@ -1,3 +1,14 @@
+## HEALTH-02 #1147 — navigation Design 3.0
+
+- [ ] CI #1467 : `tests/e2e/issue-1467-health-registers.spec.mjs` sur PostgreSQL migré et Chromium, 505 rendez-vous/13 patients synthétiques, deux rôles et tenants, recherche/compteurs/erreurs/réessai, masquage GET/POST/PATCH/transition, refus d'écrasement clinique et données conservées. Desktop FR et mobile EN ; conserver les autres critères manuels ci-dessous.
+
+- [ ] Rendez-vous synthétiques : plus de 500 fiches, filtre qui trouve une fiche hors des 500 premières, pagination liste/planning (12/page), total filtré/non filtré, date et professionnel, tri/tie-breaker ; aucun résultat vs registre vide vs erreur. Simuler réseau/401/403/500, deux lectures retardées, changement de tenant, retrait droit clinique. Un motif masqué ne doit pas révéler un match ni être écrasé lors d'une édition administrative. Vérifier 2 rôles/tenants, parcours création, modification, conflit, annulation, conversion et FR/EN. Pas de PHI réelle.
+- [ ] Patients synthétiques : filtrage sans résultat ≠ registre vide ; provoquer un échec GET (réseau/401/403/500), confirmer disparition des chiffres, droits, fiche et formulaire précédents, puis Réessayer / Try again.
+- [ ] Retarder deux lectures de liste ou fiche, naviguer vers un autre tenant/module pendant la réponse ; une réponse obsolète ne restaure pas les données. Vérifier changement de droits et refus de lecture directe. Contrôler ordre et comptes sur plusieurs pages, sans données patients réelles. QA pure du garde de lecture via `qa-health-02-design.mjs` ; recette UI/API complète restant à effectuer.
+- [ ] Deux rôles, deux tenants : un module Santé actif mais non lisible ne figure pas dans le sélecteur ; l'accès direct à la route reste refusé. Un module permis reste accessible ; changer de tenant réinitialise la navigation.
+- [ ] FR/EN, recherche sans accent, Échap, retour de focus et 44 px, clavier et lecteur d’écran, navigation mobile/desktop clair/sombre. Aucun retour flottant, accès catalogue distinct du retour shell.
+- [ ] Aucune donnée médicale réelle en CI ; Pharmacie indépendante et chiffrement clinique intacts. Les exports PHI et les onze workspaces internes restent à certifier séparément.
+
 ## Retail #1466 (tranche #1112) — convergence registres commerciaux
 
 - [ ] Pour chaque registre, simuler un GET en échec : aucun faux vide, aucune ancienne pagination, export désactivé ; bouton Réessayer conserve le filtre et rétablit la liste. Vérifier téléchargement CSV réel et présence des lignes filtrées (`shop2-commercial.spec.mjs`).

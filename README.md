@@ -6,7 +6,15 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.82.0
+## Version du dépôt · v1.83.0
+
+Santé #1467 : les réponses des mutations Rendez-vous respectent désormais le même masquage clinique que les lectures ; les modifications administratives ne peuvent écraser des champs cachés. Recette CI dédiée isolée sur données synthétiques, sans déploiement de branche. La certification fonctionnelle reste requise avant fusion.
+
+Rendez-vous Santé : recherche et pages de liste/planning côté serveur (fin du plafond silencieux des 500 premières fiches), compteurs cohérents, relance FR/EN et retrait des données lorsque la lecture échoue. La recherche ne porte pas sur les motifs cliniques masqués ; les modifications administratives n'envoient pas ces champs masqués. Les autres règles de rendez-vous et le parcours clinique restent à certifier.
+
+Registre Patients : une lecture en échec n'est plus présentée comme un registre vide ; les compteurs, les autorisations et les fiches de cet état sont retirés, avec une relance explicite bilingue. Les réponses obsolètes sont ignorées, le changement de contexte réinitialise les espaces Santé, et la pagination retourne un instantané cohérent. La recette clinique complète reste à valider.
+
+Santé : le sélecteur des onze modules n’affiche que les modules autorisés par le modèle d’accès du compte courant, avec recherche bilingue, choix neutre Design 3.0 et retour de focus. Les règles cliniques, le chiffrement et les écritures restent inchangés ; la refonte complète reste suivie par #1147.
 
 Commerce Retail : les listes de règles tarifaires, offres et retours annulent les recherches dépassées, signalent une lecture échouée sans total périmé et permettent de réessayer ; les exports filtrés détectent les pages incomplètes ou dupliquées, et traduisent les libellés FR/EN. Aucun changement de règles de paiement ou stock. La certification des cinq lots reste ouverte (#1112).
 

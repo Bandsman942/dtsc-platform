@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, CalendarPlus, CircleHelp, ClipboardPlus, Eye, FilePenLine, HeartPulse, Plus, ShieldAlert } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
 import { actionFeedback } from "@/lib/client-action-feedback";
+import { createHealthPatientReadGate, healthPatientPermissionDowngraded, normalizeHealthPatientPermissions, NO_PATIENT_PERMISSIONS, type HealthPatientPermissions } from "@/lib/health-patient-read-state";
 import type { ToastNotice } from "@/lib/client-toast";
 import {
   healthClinicalDateTime,
@@ -59,7 +60,7 @@ type Patient = {
   events?: Array<{ id: string; eventType: string; summary: string; fromStatus: string | null; toStatus: string | null; createdAt: string; actor: { name: string } }>;
 };
 
-type Permissions = { canCreate: boolean; canUpdate: boolean; canArchive: boolean; canViewSensitive: boolean };
+type Permissions = HealthPatientPermissions;
 type Related = { id: string; moduleCode: string; title: string; summary: string | null; status: string; updatedAt: string };
 type Dispensation = {
   id: string;
@@ -149,15 +150,19 @@ function localizedOptions(keys: Record<string, HealthClinicalKey>, t: Translator
   return Object.fromEntries(Object.entries(keys).map(([id, key]) => [id, t(key)]));
 }
 
-export function HealthPatientsWorkspace({
-  organizationId,
-  activeModuleCodes,
-  onOpenRelated,
-}: {
+type HealthPatientsWorkspaceProps = {
   organizationId: string;
   activeModuleCodes: Set<string>;
   onOpenRelated: (moduleCode: "APPOINTMENTS" | "CONSULTATIONS" | "MEDICAL_RECORDS" | "MEDICAL_DOCUMENTS", patientRecordId?: string) => void;
-}) {
+};
+
+// The patient directory can also be rendered from the healthcare admin hub.
+// Remount all private state if the organization changes, in every caller.
+export function HealthPatientsWorkspace(props: HealthPatientsWorkspaceProps) {
+  return <HealthPatientsWorkspaceContent key={props.organizationId} {...props} />;
+}
+
+function HealthPatientsWorkspaceContent({ organizationId, activeModuleCodes, onOpenRelated }: HealthPatientsWorkspaceProps) {
   const router = useRouter();
   const locale = useHealthClinicalLocale();
   const t = useCallback<Translator>((key, values) => healthClinicalT(locale, key, values), [locale]);
@@ -167,10 +172,18 @@ export function HealthPatientsWorkspace({
   const localeCode = locale === "en" ? "en-US" : "fr-FR";
 
   const [patients, setPatients] = useState<Patient[]>([]);
-  const [permissions, setPermissions] = useState<Permissions>({ canCreate: false, canUpdate: false, canArchive: false, canViewSensitive: false });
+  const [permissions, setPermissions] = useState<Permissions>(NO_PATIENT_PERMISSIONS);
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   useToastMessage(notice);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const mounted = useRef(false);
+  const [listRequest] = useState(createHealthPatientReadGate);
+  const [detailRequest] = useState(createHealthPatientReadGate);
+  const [detailPermissions, setDetailPermissions] = useState<Permissions>(NO_PATIENT_PERMISSIONS);
+  const lastPermissions = useRef<Permissions>(NO_PATIENT_PERMISSIONS);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [form, setForm] = useState<Form>(() => emptyForm());
@@ -192,8 +205,49 @@ export function HealthPatientsWorkspace({
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const clearDetail = useCallback(() => {
+    detailRequest.cancel();
+    setDetailPermissions(NO_PATIENT_PERMISSIONS);
+    setDetail(null);
+    setRelated([]);
+    setDispensations([]);
+    setDetailLoading(false);
+  }, [detailRequest]);
+
+  const clearForm = useCallback(() => {
+    setFormOpen(false);
+    setEditing(null);
+    setForm(emptyForm());
+  }, []);
+
+  // A failed read is not an empty registry. Do not keep old counts, permissions
+  // or private detail/form state after losing the ability to confirm access.
+  const invalidateRead = useCallback(() => {
+    setPatients([]);
+    setTotalPatients(0);
+    setTotalUnfiltered(0);
+    lastPermissions.current = NO_PATIENT_PERMISSIONS;
+    setPermissions(NO_PATIENT_PERMISSIONS);
+    clearDetail();
+    clearForm();
+    setLoadError(true);
+  }, [clearDetail, clearForm]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      listRequest.cancel();
+      detailRequest.cancel();
+    };
+  }, [listRequest, detailRequest]);
+
+  const load = useCallback(async () => {
+    if (!mounted.current) return;
+    const controller = listRequest.begin();
+    const current = () => mounted.current && listRequest.current(controller);
     setLoading(true);
+    setLoadError(false);
     try {
       const params = new URLSearchParams({ page: String(page), pageSize: "12" });
       if (settledQuery) params.set("q", settledQuery);
@@ -201,52 +255,91 @@ export function HealthPatientsWorkspace({
       if (status) params.set("status", status);
       if (createdFrom) params.set("createdFrom", createdFrom);
       if (createdTo) params.set("createdTo", createdTo);
-      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients?${params}`, { cache: "no-store", signal });
+      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients?${params}`, { cache: "no-store", signal: controller.signal });
       const body = (await response.json().catch(() => null)) as {
         patients?: Patient[];
         permissions?: Permissions;
         pagination?: { total: number; totalUnfiltered: number };
-        message?: string;
       } | null;
-      if (signal?.aborted) return;
-      if (response.ok && body?.patients && body.permissions && body.pagination) {
+      if (!current()) return;
+      if (response.ok && body && Array.isArray(body.patients) && body.permissions && body.pagination &&
+          Number.isSafeInteger(body.pagination.total) && body.pagination.total >= 0 &&
+          Number.isSafeInteger(body.pagination.totalUnfiltered) && body.pagination.totalUnfiltered >= body.pagination.total) {
+        const nextPermissions = normalizeHealthPatientPermissions(body.permissions);
+        if (healthPatientPermissionDowngraded(lastPermissions.current, nextPermissions)) {
+          clearDetail();
+          clearForm();
+        }
+        lastPermissions.current = nextPermissions;
         setPatients(body.patients);
-        setPermissions(body.permissions);
+        setPermissions(nextPermissions);
         setTotalPatients(body.pagination.total);
         setTotalUnfiltered(body.pagination.totalUnfiltered);
       } else {
-        setPatients([]);
-        setNotice({ description: body?.message || t("patient.loadFailed"), tone: "error" });
+        invalidateRead();
+        setNotice({ description: t("patient.loadFailed"), tone: "error" });
       }
     } catch {
-      if (signal?.aborted) return;
-      setPatients([]);
+      if (!current()) return;
+      invalidateRead();
       setNotice({ description: t("patient.loadFailed"), tone: "error" });
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [organizationId, page, settledQuery, sex, status, createdFrom, createdTo, t]);
+  }, [organizationId, page, settledQuery, sex, status, createdFrom, createdTo, t, clearDetail, clearForm, invalidateRead, listRequest]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+    void load();
+    return listRequest.cancel;
+  }, [load, refreshRevision, listRequest]);
 
   const pageCount = Math.max(1, Math.ceil(totalPatients / 12));
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    if (!loading && !loadError && page > pageCount) setPage(pageCount);
+  }, [loading, loadError, page, pageCount]);
 
   async function openDetail(patient: Patient) {
-    const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients/${patient.id}`, { cache: "no-store" });
-    const body = (await response.json().catch(() => null)) as { patient?: Patient; related?: Related[]; dispensations?: Dispensation[]; message?: string } | null;
-    if (response.ok && body?.patient) {
-      setDetail(body.patient);
-      setRelated(body.related || []);
-      setDispensations(body.dispensations || []);
-    } else {
-      setNotice({ description: body?.message || t("patient.detailUnavailable"), tone: "error" });
+    clearDetail();
+    const controller = detailRequest.begin();
+    const current = () => mounted.current && detailRequest.current(controller);
+    setDetailLoading(true);
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients/${patient.id}`, { cache: "no-store", signal: controller.signal });
+      const body = (await response.json().catch(() => null)) as { patient?: Patient; related?: Related[]; dispensations?: Dispensation[]; permissions?: Omit<Permissions, "canCreate"> } | null;
+      if (!current()) return;
+      if (response.ok && body && body.patient && body.patient.id === patient.id && body.permissions) {
+        const prior = lastPermissions.current;
+        const fromDetail = normalizeHealthPatientPermissions({ ...body.permissions, canCreate: prior.canCreate });
+        // The detail endpoint is authoritative for its own current permissions.
+        // If a read detects a downgrade, retire private UI state until reloaded.
+        if (healthPatientPermissionDowngraded(prior, fromDetail)) {
+          listRequest.cancel();
+          setLoading(false);
+          invalidateRead();
+          setNotice({ description: t("patient.accessChanged"), tone: "error" });
+          return;
+        }
+        setDetailPermissions({
+          canCreate: false,
+          canUpdate: prior.canUpdate && fromDetail.canUpdate,
+          canArchive: prior.canArchive && fromDetail.canArchive,
+          canViewSensitive: prior.canViewSensitive && fromDetail.canViewSensitive,
+        });
+        setDetail(body.patient);
+        setRelated(Array.isArray(body.related) ? body.related : []);
+        setDispensations(Array.isArray(body.dispensations) ? body.dispensations : []);
+      } else {
+        if (response.status === 401 || response.status === 403) {
+          listRequest.cancel();
+          setLoading(false);
+          invalidateRead();
+        }
+        setNotice({ description: t("patient.detailUnavailable"), tone: "error" });
+      }
+    } catch {
+      if (current()) setNotice({ description: t("patient.detailUnavailable"), tone: "error" });
+    } finally {
+      if (current()) setDetailLoading(false);
     }
   }
 
@@ -273,17 +366,18 @@ export function HealthPatientsWorkspace({
       { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) },
     );
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    if (!mounted.current) return;
     setNotice(actionFeedback(response.ok, body, { success: editing ? t("patient.updated") : t("patient.saved"), failure: t("patient.saveFailed") }));
     if (response.ok) {
       setFormOpen(false);
-      setDetail(null);
-      await load();
+      clearDetail();
+      setRefreshRevision((value) => value + 1);
       router.refresh();
     }
   }
 
   function openRelated(moduleCode: "APPOINTMENTS" | "CONSULTATIONS" | "MEDICAL_RECORDS" | "MEDICAL_DOCUMENTS", patientRecordId?: string) {
-    setDetail(null);
+    clearDetail();
     onOpenRelated(moduleCode, patientRecordId);
   }
 
@@ -294,7 +388,7 @@ export function HealthPatientsWorkspace({
           <h3 className="text-xl font-black text-dtsc-ink">{t("patient.title")}</h3>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{t("patient.description")}</p>
         </div>
-        {permissions.canCreate && (
+        {!loading && !loadError && permissions.canCreate && (
           <Button className="w-full sm:w-auto" onClick={openCreate}>
             <Plus className="h-4 w-4" />{t("patient.new")}
           </Button>
@@ -316,7 +410,7 @@ export function HealthPatientsWorkspace({
         </Filter>
       </div>
 
-      <ListControls
+      {!loadError && <ListControls
         query={query}
         onQueryChange={(value) => { setQuery(value); setPage(1); }}
         page={page}
@@ -325,11 +419,16 @@ export function HealthPatientsWorkspace({
         filteredCount={totalPatients}
         onPageChange={setPage}
         placeholder={t("patient.searchPlaceholder")}
-      />
+      />}
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div role="status" aria-label={t("patient.loading")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((id) => <div key={id} className="h-40 animate-pulse rounded-2xl bg-dtsc-page" />)}
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-4">
+          <p className="min-w-0 text-sm font-medium text-dtsc-danger">{t("patient.loadFailed")}</p>
+          <Button type="button" variant="outline" onClick={() => setRefreshRevision((value) => value + 1)}>{t("patient.retry")}</Button>
         </div>
       ) : (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -350,13 +449,14 @@ export function HealthPatientsWorkspace({
         </div>
       )}
 
-      {!loading && totalPatients === 0 && (
+      {!loading && !loadError && totalPatients === 0 && (
         <div className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-6 text-center">
-          <p className="font-black text-dtsc-ink">{t("patient.emptyTitle")}</p>
-          <p className="mt-1 text-sm text-dtsc-muted">{t("patient.emptyDescription")}</p>
+          <p className="font-black text-dtsc-ink">{t(totalUnfiltered === 0 ? "patient.emptyTitle" : "patient.noMatchesTitle")}</p>
+          <p className="mt-1 text-sm text-dtsc-muted">{t(totalUnfiltered === 0 ? "patient.emptyDescription" : "patient.noMatchesDescription")}</p>
         </div>
       )}
 
+      {detailLoading && <p role="status" className="text-sm text-dtsc-muted">{t("patient.detailLoading")}</p>}
       <PatientForm
         open={formOpen}
         close={() => setFormOpen(false)}
@@ -372,7 +472,7 @@ export function HealthPatientsWorkspace({
       />
       <Dialog
         open={Boolean(detail)}
-        onClose={() => setDetail(null)}
+        onClose={clearDetail}
         title={detail ? `${detail.patientNumber} · ${detail.fullName}` : t("patient.detailTitle")}
         description={t("patient.detailDescription")}
         className="h-[94dvh] max-w-6xl"
@@ -382,7 +482,7 @@ export function HealthPatientsWorkspace({
             patient={detail}
             related={related}
             dispensations={dispensations}
-            permissions={permissions}
+            permissions={detailPermissions}
             openEdit={openEdit}
             activeModuleCodes={activeModuleCodes}
             onOpenRelated={openRelated}

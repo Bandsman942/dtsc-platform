@@ -1,0 +1,167 @@
+name: Health #1467 register acceptance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/api/enterprise/**/healthcare/appointments/**"
+      - "app/api/enterprise/**/healthcare/patients/**"
+      - "app/enterprise-modules/**"
+      - "components/enterprise/health-appointments-workspace.tsx"
+      - "components/enterprise/health-patients-workspace.tsx"
+      - "components/enterprise/enterprise-sector-module-workspace.tsx"
+      - "lib/health-*"
+      - "locales/health-appointments.*.json"
+      - "locales/health-patients.*.json"
+      - "scripts/qa-health-02-design.mjs"
+      - "tests/e2e/issue-1467-health-registers.spec.mjs"
+      - ".github/workflows/health-1467-acceptance.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-1467-registers-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    name: Health #1467 authenticated registers acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dtsc_health_1467_acceptance
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d dtsc_health_1467_acceptance"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dtsc_health_1467_acceptance?schema=public
+      AUTH_SECRET: health-1467-acceptance-auth-secret-with-more-than-thirty-two-characters-2026
+      APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_CONSOLE_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_SUPPORT_URL: http://127.0.0.1:3000
+      E2E_HEALTH_1467_ISOLATED: "true"
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_ORGANIZATION_ID: e2e-erp-professional-org
+      E2E_ORGANIZATION_CODE: e2e-erp-professional
+      E2E_ADMIN_EMAIL: erp-admin@example.test
+      E2E_ADMIN_PASSWORD: E2eAdmin2026!
+      E2E_USER_EMAIL: erp-user@example.test
+      E2E_USER_PASSWORD: E2eUser2026!
+      DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
+      UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
+      UPSTASH_REDIS_REST_TOKEN: dtsc-health-1467-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_REDIS_REST_TOKEN: dtsc-health-1467-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Start isolated Redis REST proxy
+        run: |
+          nohup node scripts/ci-upstash-redis-rest-proxy.mjs >/tmp/dtsc-health-1467-redis-rest.log 2>&1 &
+          echo $! >/tmp/dtsc-health-1467-redis-rest.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" http://127.0.0.1:8079/healthz >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/dtsc-health-1467-redis-rest.log
+          exit 1
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm prisma:generate
+      - name: Apply migrations from scratch
+        run: pnpm prisma:deploy
+      - name: Seed canonical ERP acceptance tenant
+        run: node scripts/seed-erp-professional-e2e.mjs
+      - name: Health read and privacy contracts
+        run: |
+          node scripts/qa-health-02-design.mjs
+          node scripts/qa-health-03-appointments.mjs
+          node scripts/qa-health-appointments-i18n-451.mjs
+          node scripts/qa-health-patients-i18n-447.mjs
+      - name: Run regression QA
+        run: pnpm qa:regression
+      - name: Type-check
+        run: pnpm type-check
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Lint before production build
+        run: pnpm lint
+      - name: Build production application
+        shell: bash
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee /tmp/dtsc-health-1467-build.log
+        env:
+          # The dedicated type-check and lint gates already passed.
+          DTSC_CI_STATIC_CHECKS_PASSED: "true"
+          NODE_OPTIONS: --max-old-space-size=8192
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Start production application
+        id: local_application
+        run: |
+          nohup pnpm exec next start -H 127.0.0.1 -p 3000 >/tmp/dtsc-health-1467-next.log 2>&1 &
+          echo $! >/tmp/dtsc-health-1467-next.pid
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/auth/sign-in >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/dtsc-health-1467-next.log
+          exit 1
+      - name: Health #1467 authenticated browser and migrated PostgreSQL
+        run: pnpm exec playwright test tests/e2e/issue-1467-health-registers.spec.mjs --browser=chromium --workers=1
+      - name: Upload synthetic browser diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: health-1467-diagnostics
+          if-no-files-found: ignore
+          path: |
+            playwright-report
+            test-results
+            /tmp/dtsc-health-1467-build.log
+            /tmp/dtsc-health-1467-next.log
+            /tmp/dtsc-health-1467-redis-rest.log
+      - name: Stop local services
+        if: always()
+        run: |
+          if [ -f /tmp/dtsc-health-1467-next.pid ]; then kill "$(cat /tmp/dtsc-health-1467-next.pid)" || true; fi
+          if [ -f /tmp/dtsc-health-1467-redis-rest.pid ]; then kill "$(cat /tmp/dtsc-health-1467-redis-rest.pid)" || true; fi

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { maskHealthAppointmentSensitive } from "@/lib/health-appointment-read-state";
 import { getHealthAppointmentAccess } from "@/lib/health-appointment-access";
 import { healthAppointmentUpdateSchema } from "@/lib/health-appointment-validators";
 import { updateHealthAppointment, validateHealthAppointmentReferences } from "@/lib/health-appointments";
@@ -23,7 +24,7 @@ export async function GET(req: Request, { params }: Params) {
   });
   if (!appointment) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-  return NextResponse.json({ appointment: access.canViewSensitive ? appointment : { ...appointment, reason: null, description: null, internalNotes: null, events: [] }, permissions: { canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } });
+  return NextResponse.json({ appointment: maskHealthAppointmentSensitive(appointment, access.canViewSensitive), permissions: { canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -38,7 +39,15 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!access?.canUpdate) return NextResponse.json({ error: "Forbidden", message: "Vous n’avez pas la permission de modifier ce rendez-vous." }, { status: 403 });
   const parsed = healthAppointmentUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "ENTERPRISE_INPUT_INVALID", message: "Les modifications du rendez-vous sont invalides." }, { status: 400 });
-  const data = parsed.data;
+  const data = { ...parsed.data };
+  if (!access.canViewSensitive) {
+    const protectedFields = ["reason", "description", "internalNotes"] as const;
+    // Administrative scheduling cannot overwrite hidden clinical fields.
+    if (protectedFields.some(field => Boolean(data[field]?.trim()))) {
+      return NextResponse.json({ error: "CLINICAL_PERMISSION_REQUIRED", message: "La modification des informations cliniques nécessite une habilitation active." }, { status: 403 });
+    }
+    for (const field of protectedFields) delete data[field];
+  }
   const references = await validateHealthAppointmentReferences(organizationId, data);
   if (references.error) return NextResponse.json({ error: "Invalid reference", message: references.error }, { status: 400 });
   try {
@@ -46,7 +55,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (!appointment) return NextResponse.json({ error: "Not found" }, { status: 404 });
     await writeAuditLog({ userId: session.userId, action: "HEALTH_APPOINTMENT_UPDATED", entity: "HealthAppointment", entityId: appointment.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-    return NextResponse.json({ ok: true, appointment });
+    return NextResponse.json({ ok: true, appointment: maskHealthAppointmentSensitive(appointment, access.canViewSensitive) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const code=error instanceof Error?error.message:"APPOINTMENT_UPDATE_FAILED";
     const messages:Record<string,string>={

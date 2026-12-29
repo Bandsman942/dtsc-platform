@@ -17,7 +17,8 @@ import {
   type HealthClinicalKey,
   type HealthClinicalLocale,
 } from "@/components/enterprise/health-clinical-i18n";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
+import { createHealthPatientReadGate as createHealthReadGate } from "@/lib/health-patient-read-state";
+import { healthAppointmentPermissionDowngraded, normalizeHealthAppointmentPermissions, NO_APPOINTMENT_PERMISSIONS, type HealthAppointmentPermissions } from "@/lib/health-appointment-read-state";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 
 type Patient = { id: string; legacyRecordId: string | null; patientNumber: string; fullName: string; phonePrimary: string; sex: string; birthDate: string | null };
@@ -34,7 +35,7 @@ type Appointment = {
   appointmentDate: string;
   endAt: string | null;
   estimatedDurationMinutes: number | null;
-  reason: string;
+  reason: string | null;
   description: string | null;
   appointmentType: string;
   priority: string;
@@ -55,7 +56,7 @@ type Appointment = {
   updatedBy: { name: string } | null;
   events?: Event[];
 };
-type Permissions = { canCreate: boolean; canUpdate: boolean; canTransition: boolean; canCancel: boolean; canConvert: boolean; canViewSensitive: boolean };
+type Permissions = HealthAppointmentPermissions;
 type Form = { patientId: string; professionalId: string; departmentId: string; appointmentDate: string; estimatedDurationMinutes: string; reason: string; description: string; appointmentType: string; priority: string; administrativeNotes: string; internalNotes: string };
 type Translator = (key: HealthClinicalKey, values?: Record<string, string | number>) => string;
 
@@ -96,7 +97,7 @@ function formFromAppointment(item: Appointment): Form {
     departmentId: item.departmentId || "",
     appointmentDate: localDateTime(item.appointmentDate),
     estimatedDurationMinutes: String(item.estimatedDurationMinutes || 30),
-    reason: item.reason,
+    reason: item.reason || "",
     description: item.description || "",
     appointmentType: item.appointmentType,
     priority: item.priority,
@@ -115,21 +116,26 @@ function patientSexLabel(locale: HealthClinicalLocale, value: string) {
   return localized === key ? value : localized;
 }
 
-export function HealthAppointmentsWorkspace({
-  organizationId,
-  initialPatientLegacyRecordId,
-  activeModuleCodes,
-  onOpenPatients,
-}: {
+type HealthAppointmentsWorkspaceProps = {
   organizationId: string;
   initialPatientLegacyRecordId?: string;
   activeModuleCodes: Set<string>;
   onOpenPatients?: () => void;
-}) {
+};
+
+export function HealthAppointmentsWorkspace(props: HealthAppointmentsWorkspaceProps) {
+  return <HealthAppointmentsWorkspaceContent key={props.organizationId} {...props} />;
+}
+
+function HealthAppointmentsWorkspaceContent({
+  organizationId,
+  initialPatientLegacyRecordId,
+  activeModuleCodes,
+  onOpenPatients,
+}: HealthAppointmentsWorkspaceProps) {
   const router = useRouter();
   const locale = useHealthClinicalLocale();
   const t = useCallback<Translator>((key, values) => healthClinicalT(locale, key, values), [locale]);
-  const localeCode = locale === "en" ? "en-US" : "fr-FR";
   const typeOptions = useMemo(() => localizedOptions(APPOINTMENT_TYPE_KEYS, t), [t]);
   const statusOptions = useMemo(() => Object.fromEntries(APPOINTMENT_STATUSES.map((id) => [id, healthClinicalStatusLabel(locale, id)])), [locale]);
   const priorityOptions = useMemo(() => Object.fromEntries(APPOINTMENT_PRIORITIES.map((id) => [id, healthClinicalPriorityLabel(locale, id)])), [locale]);
@@ -138,7 +144,19 @@ export function HealthAppointmentsWorkspace({
   const [patients, setPatients] = useState<Patient[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
-  const [permissions, setPermissions] = useState<Permissions>({ canCreate: false, canUpdate: false, canTransition: false, canCancel: false, canConvert: false, canViewSensitive: false });
+  const [permissions, setPermissions] = useState<Permissions>(NO_APPOINTMENT_PERMISSIONS);
+  const [detailPermissions, setDetailPermissions] = useState<Permissions>(NO_APPOINTMENT_PERMISSIONS);
+  const lastPermissions = useRef<Permissions>(NO_APPOINTMENT_PERMISSIONS);
+  const mounted = useRef(false);
+  const [listRequest] = useState(createHealthReadGate);
+  const [detailRequest] = useState(createHealthReadGate);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshRevision, setRefreshRevision] = useState(0);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalUnfiltered, setTotalUnfiltered] = useState(0);
+  const [settledQuery, setSettledQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   useToastMessage(message);
@@ -158,59 +176,114 @@ export function HealthAppointmentsWorkspace({
   const [pendingAction, setPendingAction] = useState<{ appointment: Appointment; action: string } | null>(null);
   const [actionReason, setActionReason] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const response = await fetch(`/api/enterprise/${organizationId}/healthcare/appointments`, { cache: "no-store" });
-    const body = (await response.json().catch(() => null)) as { appointments?: Appointment[]; patients?: Patient[]; members?: Member[]; departments?: Department[]; permissions?: Permissions; message?: string } | null;
-    if (response.ok && body?.appointments && body.patients && body.members && body.departments && body.permissions) {
-      setAppointments(body.appointments);
-      setPatients(body.patients);
-      setMembers(body.members);
-      setDepartments(body.departments);
-      setPermissions(body.permissions);
-    } else {
-      setMessage(body?.message || t("appointment.loadFailed"));
-    }
-    setLoading(false);
-  }, [organizationId, t]);
+  const clearDetail = useCallback(() => {
+    detailRequest.cancel();
+    setDetail(null);
+    setDetailLoading(false);
+    setDetailPermissions(NO_APPOINTMENT_PERMISSIONS);
+  }, [detailRequest]);
 
-  useEffect(() => { void load(); }, [load]);
+  const clearForms = useCallback(() => {
+    setFormOpen(false);
+    setConfirmEdit(false);
+    setEditing(null);
+    setForm(emptyForm());
+    setPendingAction(null);
+    setActionReason("");
+  }, []);
+
+  const invalidateRead = useCallback(() => {
+    setAppointments([]);
+    setPatients([]);
+    setMembers([]);
+    setDepartments([]);
+    setTotal(0);
+    setTotalUnfiltered(0);
+    lastPermissions.current = NO_APPOINTMENT_PERMISSIONS;
+    setPermissions(NO_APPOINTMENT_PERMISSIONS);
+    clearDetail();
+    clearForms();
+    setLoadError(true);
+  }, [clearDetail, clearForms]);
+
   useEffect(() => {
-    if (!initialPatientLegacyRecordId || initialHandled.current === initialPatientLegacyRecordId || !patients.length) return;
+    mounted.current = true;
+    return () => { mounted.current = false; listRequest.cancel(); detailRequest.cancel(); };
+  }, [listRequest, detailRequest]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setSettledQuery(query.trim()); setPage(1); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const load = useCallback(async () => {
+    if (!mounted.current) return;
+    const controller = listRequest.begin();
+    const current = () => mounted.current && listRequest.current(controller);
+    setLoading(true);
+    setLoadError(false);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: "12" });
+      if (settledQuery) params.set("q", settledQuery);
+      if (status) params.set("status", status);
+      if (priority) params.set("priority", priority);
+      if (appointmentType) params.set("appointmentType", appointmentType);
+      if (professionalId) params.set("professionalId", professionalId);
+      if (dateFrom) params.set("dateFrom", dateFrom);
+      if (dateTo) params.set("dateTo", dateTo);
+      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/appointments?${params}`, { cache: "no-store", signal: controller.signal });
+      const body = (await response.json().catch(() => null)) as { appointments?: Appointment[]; patients?: Patient[]; members?: Member[]; departments?: Department[]; permissions?: Permissions; pagination?: { total: number; totalUnfiltered: number } } | null;
+      if (!current()) return;
+      if (response.ok && body && Array.isArray(body.appointments) && Array.isArray(body.patients) && Array.isArray(body.members) && Array.isArray(body.departments) && body.permissions && body.pagination &&
+          Number.isSafeInteger(body.pagination.total) && body.pagination.total >= 0 &&
+          Number.isSafeInteger(body.pagination.totalUnfiltered) && body.pagination.totalUnfiltered >= body.pagination.total) {
+        const nextPermissions = normalizeHealthAppointmentPermissions(body.permissions);
+        if (healthAppointmentPermissionDowngraded(lastPermissions.current, nextPermissions)) { clearDetail(); clearForms(); }
+        lastPermissions.current = nextPermissions;
+        setAppointments(body.appointments);
+        setPatients(body.patients);
+        setMembers(body.members);
+        setDepartments(body.departments);
+        setPermissions(nextPermissions);
+        setTotal(body.pagination.total);
+        setTotalUnfiltered(body.pagination.totalUnfiltered);
+      } else {
+        invalidateRead();
+        setMessage(t("appointment.loadFailed"));
+      }
+    } catch {
+      if (!current()) return;
+      invalidateRead();
+      setMessage(t("appointment.loadFailed"));
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, [organizationId, page, settledQuery, status, priority, appointmentType, professionalId, dateFrom, dateTo, t, listRequest, clearDetail, clearForms, invalidateRead]);
+
+  useEffect(() => { void load(); return listRequest.cancel; }, [load, refreshRevision, listRequest]);
+  const pageCount = Math.max(1, Math.ceil(total / 12));
+  useEffect(() => {
+    if (!loading && !loadError && page > pageCount) setPage(pageCount);
+  }, [loading, loadError, page, pageCount]);
+
+  useEffect(() => {
+    if (loading || loadError || !permissions.canCreate || !initialPatientLegacyRecordId || initialHandled.current === initialPatientLegacyRecordId || !patients.length) return;
     const patient = patients.find((item) => item.legacyRecordId === initialPatientLegacyRecordId);
     if (!patient) return;
     initialHandled.current = initialPatientLegacyRecordId;
     setEditing(null);
     setForm({ ...emptyForm(), patientId: patient.id });
     setFormOpen(true);
-  }, [initialPatientLegacyRecordId, patients]);
+  }, [initialPatientLegacyRecordId, patients, loading, loadError, permissions.canCreate]);
 
-  const filtered = useMemo(() => appointments.filter((item) => {
-    const text = `${item.patient.fullName} ${item.patient.phonePrimary} ${item.patient.patientNumber} ${item.appointmentNumber} ${item.reason}`.toLocaleLowerCase(localeCode);
-    const day = item.appointmentDate.slice(0, 10);
-    return (
-      (!query || text.includes(query.toLocaleLowerCase(localeCode)))
-      && (!status || item.status === status)
-      && (!priority || item.priority === priority)
-      && (!appointmentType || item.appointmentType === appointmentType)
-      && (!professionalId || item.professionalId === professionalId)
-      && (!dateFrom || day >= dateFrom)
-      && (!dateTo || day <= dateTo)
-    );
-  }), [appointments, query, status, priority, appointmentType, professionalId, dateFrom, dateTo, localeCode]);
-
-  const list = useSmartList({
-    items: filtered,
-    pageSize: 12,
-    getSearchText: useCallback((item: Appointment) => `${item.patient.fullName} ${item.patient.phonePrimary} ${item.patient.patientNumber} ${item.appointmentNumber} ${item.reason}`, []),
-  });
+  // Planning groups the same server page as the list, never a truncated hidden 500-item dataset.
   const planning = useMemo(
-    () => Object.entries(filtered.reduce<Record<string, Appointment[]>>((groups, item) => {
+    () => Object.entries(appointments.reduce<Record<string, Appointment[]>>((groups, item) => {
       const day = item.appointmentDate.slice(0, 10);
       (groups[day] ||= []).push(item);
       return groups;
     }, {})).sort(([a], [b]) => a.localeCompare(b)),
-    [filtered],
+    [appointments],
   );
   const selectedPatient = patients.find((item) => item.id === form.patientId);
 
@@ -232,17 +305,20 @@ export function HealthAppointmentsWorkspace({
 
   async function persistSave() {
     setConfirmEdit(false);
-    const payload = { ...form, appointmentDate: new Date(form.appointmentDate).toISOString(), estimatedDurationMinutes: Number(form.estimatedDurationMinutes) };
+    const { reason, description, internalNotes, ...baseForm } = form;
+    const clinicalFields = !editing || permissions.canViewSensitive ? { reason, description, ...(permissions.canViewSensitive ? { internalNotes } : {}) } : {};
+    const payload = { ...baseForm, ...clinicalFields, appointmentDate: new Date(form.appointmentDate).toISOString(), estimatedDurationMinutes: Number(form.estimatedDurationMinutes) };
     const response = await fetch(
       editing ? `/api/enterprise/${organizationId}/healthcare/appointments/${editing.id}` : `/api/enterprise/${organizationId}/healthcare/appointments`,
       { method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) },
     );
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    if (!mounted.current) return;
     setMessage(response.ok ? (editing ? t("appointment.updated") : t("appointment.created")) : body?.message || t("appointment.saveFailed"));
     if (response.ok) {
-      setFormOpen(false);
-      setDetail(null);
-      await load();
+      clearForms();
+      clearDetail();
+      setRefreshRevision(value => value + 1);
       router.refresh();
     }
   }
@@ -257,10 +333,39 @@ export function HealthAppointmentsWorkspace({
   }
 
   async function openDetail(item: Appointment) {
-    const response = await fetch(`/api/enterprise/${organizationId}/healthcare/appointments/${item.id}`, { cache: "no-store" });
-    const body = (await response.json().catch(() => null)) as { appointment?: Appointment; message?: string } | null;
-    if (response.ok && body?.appointment) setDetail(body.appointment);
-    else setMessage(body?.message || t("appointment.detailUnavailable"));
+    clearDetail();
+    const controller = detailRequest.begin();
+    const current = () => mounted.current && detailRequest.current(controller);
+    setDetailLoading(true);
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/appointments/${item.id}`, { cache: "no-store", signal: controller.signal });
+      const body = (await response.json().catch(() => null)) as { appointment?: Appointment; permissions?: Omit<Permissions, "canCreate"> } | null;
+      if (!current()) return;
+      if (response.ok && body?.appointment?.id === item.id && body.permissions) {
+        const prior = lastPermissions.current;
+        const fromDetail = normalizeHealthAppointmentPermissions({ ...body.permissions, canCreate: prior.canCreate });
+        if (healthAppointmentPermissionDowngraded(prior, fromDetail)) {
+          listRequest.cancel();
+          setLoading(false);
+          invalidateRead();
+          setMessage(t("appointment.accessChanged"));
+          return;
+        }
+        setDetailPermissions({
+          canCreate: false, canUpdate: prior.canUpdate && fromDetail.canUpdate,
+          canTransition: prior.canTransition && fromDetail.canTransition, canCancel: prior.canCancel && fromDetail.canCancel,
+          canConvert: prior.canConvert && fromDetail.canConvert, canViewSensitive: prior.canViewSensitive && fromDetail.canViewSensitive,
+        });
+        setDetail(body.appointment);
+      } else {
+        if (response.status === 401 || response.status === 403) { listRequest.cancel(); setLoading(false); invalidateRead(); }
+        setMessage(t("appointment.detailUnavailable"));
+      }
+    } catch {
+      if (current()) setMessage(t("appointment.detailUnavailable"));
+    } finally {
+      if (current()) setDetailLoading(false);
+    }
   }
 
   async function runAction() {
@@ -271,12 +376,13 @@ export function HealthAppointmentsWorkspace({
       body: JSON.stringify({ action: pendingAction.action, reason: actionReason }),
     });
     const body = (await response.json().catch(() => null)) as { message?: string } | null;
+    if (!mounted.current) return;
     setMessage(response.ok ? t("appointment.actionSaved") : body?.message || t("appointment.actionFailed"));
     setPendingAction(null);
     setActionReason("");
-    setDetail(null);
+    clearDetail();
     if (response.ok) {
-      await load();
+      setRefreshRevision(value => value + 1);
       router.refresh();
     }
   }
@@ -290,34 +396,37 @@ export function HealthAppointmentsWorkspace({
         </div>
         <div className="grid w-full gap-2 sm:flex sm:w-auto">
           <Button variant="outline" onClick={() => setView(view === "list" ? "planning" : "list")}>{view === "list" ? <CalendarDays /> : <List />}{view === "list" ? t("appointment.viewPlanning") : t("appointment.viewList")}</Button>
-          {permissions.canCreate && <Button onClick={openCreate}><Plus />{t("appointment.new")}</Button>}
+          {!loading && !loadError && permissions.canCreate && <Button onClick={openCreate}><Plus />{t("appointment.new")}</Button>}
         </div>
       </div>
 
       <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Filter label={t("appointment.filter.status")} help={t("appointment.filterHelp", { label: t("appointment.filter.status") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.status") })}><Choice value={status} set={setStatus} options={statusOptions} all={t("common.allStatuses")} /></Filter>
-        <Filter label={t("appointment.filter.priority")} help={t("appointment.filterHelp", { label: t("appointment.filter.priority") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.priority") })}><Choice value={priority} set={setPriority} options={priorityOptions} all={t("common.allPriorities")} /></Filter>
-        <Filter label={t("appointment.filter.type")} help={t("appointment.filterHelp", { label: t("appointment.filter.type") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.type") })}><Choice value={appointmentType} set={setAppointmentType} options={typeOptions} all={t("appointment.allTypes")} /></Filter>
+        <Filter label={t("appointment.filter.status")} help={t("appointment.filterHelp", { label: t("appointment.filter.status") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.status") })}><Choice value={status} set={(value) => { setStatus(value); setPage(1); }} options={statusOptions} all={t("common.allStatuses")} /></Filter>
+        <Filter label={t("appointment.filter.priority")} help={t("appointment.filterHelp", { label: t("appointment.filter.priority") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.priority") })}><Choice value={priority} set={(value) => { setPriority(value); setPage(1); }} options={priorityOptions} all={t("common.allPriorities")} /></Filter>
+        <Filter label={t("appointment.filter.type")} help={t("appointment.filterHelp", { label: t("appointment.filter.type") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.type") })}><Choice value={appointmentType} set={(value) => { setAppointmentType(value); setPage(1); }} options={typeOptions} all={t("appointment.allTypes")} /></Filter>
         <Filter label={t("appointment.filter.professional")} help={t("appointment.filterHelp", { label: t("appointment.filter.professional") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.professional") })}>
-          <select value={professionalId} onChange={(event) => setProfessionalId(event.target.value)} className={selectClass}>
+          <select value={professionalId} onChange={(event) => { setProfessionalId(event.target.value); setPage(1); }} className={selectClass}>
             <option value="">{t("appointment.allProfessionals")}</option>
             {members.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Filter>
-        <Filter label={t("appointment.filter.from")} help={t("appointment.filterHelp", { label: t("appointment.filter.from") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.from") })}><Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></Filter>
-        <Filter label={t("appointment.filter.to")} help={t("appointment.filterHelp", { label: t("appointment.filter.to") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.to") })}><Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></Filter>
+        <Filter label={t("appointment.filter.from")} help={t("appointment.filterHelp", { label: t("appointment.filter.from") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.from") })}><Input type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} /></Filter>
+        <Filter label={t("appointment.filter.to")} help={t("appointment.filterHelp", { label: t("appointment.filter.to") })} ariaHelp={t("appointment.filterHelpAria", { label: t("appointment.filter.to") })}><Input type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} /></Filter>
       </div>
 
-      <ListControls query={query} onQueryChange={setQuery} page={list.page} pageCount={list.pageCount} totalCount={appointments.length} filteredCount={filtered.length} onPageChange={list.setPage} placeholder={t("appointment.searchPlaceholder")} />
+      {!loadError && <ListControls query={query} onQueryChange={setQuery} page={page} pageCount={pageCount} totalCount={totalUnfiltered} filteredCount={total} onPageChange={setPage} placeholder={t(permissions.canViewSensitive ? "appointment.searchPlaceholder" : "appointment.searchAdministrativePlaceholder")} />}
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((id) => <div key={id} className="h-44 animate-pulse rounded-2xl bg-dtsc-page" />)}</div>
+        <div role="status" aria-label={t("appointment.loading")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map((id) => <div key={id} className="h-44 animate-pulse rounded-2xl bg-dtsc-page" />)}</div>
+      ) : loadError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-4"><p className="min-w-0 text-sm font-medium text-dtsc-danger">{t("appointment.loadFailed")}</p><Button type="button" variant="outline" onClick={() => setRefreshRevision(value => value + 1)}>{t("appointment.retry")}</Button></div>
       ) : view === "list" ? (
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {list.paginatedItems.map((item) => <AppointmentCard key={item.id} item={item} permissions={permissions} activeModuleCodes={activeModuleCodes} detail={openDetail} edit={openEdit} action={(action) => setPendingAction({ appointment: item, action })} t={t} locale={locale} typeOptions={typeOptions} />)}
+          {appointments.map((item) => <AppointmentCard key={item.id} item={item} permissions={permissions} activeModuleCodes={activeModuleCodes} detail={openDetail} edit={openEdit} action={(action) => setPendingAction({ appointment: item, action })} t={t} locale={locale} typeOptions={typeOptions} />)}
         </div>
       ) : (
         <div className="grid min-w-0 gap-4">
+          <p className="text-sm text-dtsc-muted">{t("appointment.planningPage", { page, pageCount })}</p>
           {planning.map(([day, items]) => (
             <section key={day} className="min-w-0 rounded-2xl border border-dtsc-border p-3">
               <h4 className="font-black text-cyan-700 dark:text-cyan-300">{dayLabel(day, locale)}</h4>
@@ -329,14 +438,14 @@ export function HealthAppointmentsWorkspace({
         </div>
       )}
 
-      {!loading && !filtered.length && (
+      {!loading && !loadError && total === 0 && (
         <div className="rounded-2xl border border-dashed border-dtsc-border bg-dtsc-page p-6 text-center">
-          <p className="font-black">{t("appointment.emptyTitle")}</p>
-          <p className="mt-1 text-sm text-dtsc-muted">{t("appointment.emptyDescription")}</p>
+          <p className="font-black">{t(totalUnfiltered === 0 ? "appointment.emptyTitle" : "appointment.noMatchesTitle")}</p>
+          <p className="mt-1 text-sm text-dtsc-muted">{t(totalUnfiltered === 0 ? "appointment.emptyDescription" : "appointment.noMatchesDescription")}</p>
         </div>
       )}
 
-      <Dialog open={formOpen} onClose={() => setFormOpen(false)} title={editing ? t("appointment.form.editTitle", { number: editing.appointmentNumber }) : t("appointment.form.newTitle")} description={t("appointment.form.description")} className="h-[94dvh] max-w-6xl">
+      <Dialog open={formOpen} onClose={clearForms} title={editing ? t("appointment.form.editTitle", { number: editing.appointmentNumber }) : t("appointment.form.newTitle")} description={t("appointment.form.description")} className="h-[94dvh] max-w-6xl">
         <form onSubmit={save} className="grid min-w-0 gap-4 overflow-x-hidden">
           <Section title={t("appointment.section.patient")}>
             <Grid>
@@ -359,9 +468,9 @@ export function HealthAppointmentsWorkspace({
 
           <Section title={t("appointment.section.reason")}>
             <Grid>
-              <F label={t("appointment.field.reason")} help={t("appointment.help.reason")}><Input required value={form.reason} onChange={(event) => change("reason", event.target.value)} /></F>
+              {(!editing || permissions.canViewSensitive) && <F label={t("appointment.field.reason")} help={t("appointment.help.reason")}><Input required value={form.reason} onChange={(event) => change("reason", event.target.value)} /></F>}
               <F label={t("appointment.field.type")} help={t("appointment.help.type")}><Choice value={form.appointmentType} set={(value) => change("appointmentType", value)} options={typeOptions} /></F>
-              <F label={t("appointment.field.description")} help={t("appointment.help.description")}><Area value={form.description} set={(value) => change("description", value)} /></F>
+              {(!editing || permissions.canViewSensitive) && <F label={t("appointment.field.description")} help={t("appointment.help.description")}><Area value={form.description} set={(value) => change("description", value)} /></F>}
             </Grid>
           </Section>
 
@@ -392,13 +501,14 @@ export function HealthAppointmentsWorkspace({
 
           <div className="grid gap-2 sm:flex">
             <Button className="w-full sm:w-auto">{t("common.save")}</Button>
-            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setFormOpen(false)}>{t("common.cancel")}</Button>
+            <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={clearForms}>{t("common.cancel")}</Button>
           </div>
         </form>
       </Dialog>
 
-      <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail ? `${detail.appointmentNumber} · ${detail.patient.fullName}` : t("appointment.detailFallbackTitle")} description={t("appointment.detailDescription")} className="h-[94dvh] max-w-6xl">
-        {detail && <AppointmentDetail item={detail} permissions={permissions} activeModuleCodes={activeModuleCodes} edit={openEdit} action={(action) => setPendingAction({ appointment: detail, action })} onOpenPatients={onOpenPatients} t={t} locale={locale} typeOptions={typeOptions} />}
+      {detailLoading && <p role="status" className="text-sm text-dtsc-muted">{t("appointment.detailLoading")}</p>}
+      <Dialog open={Boolean(detail)} onClose={clearDetail} title={detail ? `${detail.appointmentNumber} · ${detail.patient.fullName}` : t("appointment.detailFallbackTitle")} description={t("appointment.detailDescription")} className="h-[94dvh] max-w-6xl">
+        {detail && <AppointmentDetail item={detail} permissions={detailPermissions} activeModuleCodes={activeModuleCodes} edit={openEdit} action={(action) => setPendingAction({ appointment: detail, action })} onOpenPatients={onOpenPatients} t={t} locale={locale} typeOptions={typeOptions} />}
       </Dialog>
 
       <Dialog open={Boolean(pendingAction)} onClose={() => setPendingAction(null)} title={t("appointment.action.confirmTitle")} description={pendingAction?.action === "cancel" ? t("appointment.action.cancelDescription") : t("appointment.action.transitionDescription")} className="max-w-xl">

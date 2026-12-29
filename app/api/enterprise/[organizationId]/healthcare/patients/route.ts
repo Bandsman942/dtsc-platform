@@ -34,17 +34,17 @@ export async function GET(req: Request, { params }: Params) {
       ...(createdFrom || createdTo ? { createdAt: { ...(createdFrom ? { gte: new Date(createdFrom) } : {}), ...(createdTo ? { lte: new Date(`${createdTo}T23:59:59.999Z`) } : {}) } } : {}),
       ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { phonePrimary: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } : {}),
   };
-  const [total, totalUnfiltered, patients] = await Promise.all([
+  const [total, totalUnfiltered, patients] = await prisma.$transaction([
     prisma.healthPatient.count({ where }),
     prisma.healthPatient.count({ where: { organizationId } }),
     prisma.healthPatient.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * pageSize,
     take: pageSize,
     include: { createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
     }),
-  ]);
+  ], { isolationLevel: "RepeatableRead" });
   const legacyIds = patients.flatMap((patient) => patient.legacyRecordId ? [patient.legacyRecordId] : []);
   const consultations = legacyIds.length ? await prisma.enterpriseSectorRecord.findMany({
     where: { organizationId, sectorCode: "HEALTH_CARE", moduleCode: "CONSULTATIONS", deletedAt: null, OR: legacyIds.map((legacyId) => ({ payloadJson: { path: ["patientRecordId"], equals: legacyId } })) },
@@ -62,7 +62,7 @@ export async function GET(req: Request, { params }: Params) {
     permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canArchive: access.canArchive, canViewSensitive: access.canViewSensitive },
     pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     patients: patients.map((patient) => maskHealthPatientSensitive({ ...patient, lastConsultation: patient.legacyRecordId ? lastConsultationByPatient.get(patient.legacyRecordId) || null : null }, access.canViewSensitive)),
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {

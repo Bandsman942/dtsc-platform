@@ -1,3 +1,16 @@
+## 2026-12-28 — v1.83.0 candidate — convergence navigation Santé (#1147)
+
+- #1467 : projection clinique des rendez-vous centralisée pour les lectures et les mutations, refus serveur des modifications cliniques par un rôle administratif, champs vides ignorés pour préserver les données ; recherche FR/EN adaptée au droit. Nouvelle recette HTTP/Chromium sur PostgreSQL isolé, deux rôles et tenants, 505 rendez-vous/13 patients fictifs ; résultats à certifier.
+
+- Rendez-vous : pages serveur 12 dans le registre et planning, filtres, compteurs transactionnels et tri date/création/id ; anciens consommateurs conservent le défaut 500. Le planning annonce la page affichée.
+- Pas de recherche dans un motif clinique masqué ; GET registre et fiche no-store. Lectures annulables, droits de détail bornés par ceux de la liste, effacement des références/formulaires en cas d'échec ou baisse de droits ; réessai et états FR/EN. Lors d'une modification administrative, les champs cliniques masqués ne sont pas envoyés au PATCH. Les règles de transition et conflits de calendrier restent inchangées.
+- Patients : distinction erreur / recherche sans résultat / registre vide, réessai FR/EN, effacement des compteurs, autorisations, formulaires et fiches après une lecture en échec.
+- Les lectures liste/détail annulent les requêtes précédentes ; le tenant et le module délimitent les états locaux Santé. Les droits de la fiche ne peuvent excéder ceux de la liste ; une baisse de droits invalide le registre.
+- GET Patients : comptes et page sur un même instantané PostgreSQL Repeatable Read, ordre stable date/id et Cache-Control no-store pour liste et fiche ; règles médicales, masquage et autorisations serveur inchangés.
+- Le sélecteur utilise les décisions canoniques de lecture du shell, pas les seuls modules activés ; la Pharmacie indépendante garde son contrat.
+- Contrôles secondaires, sélection neutre, recherche bilingue insensible aux accents, fermeture Échap et restauration de focus ; réinitialisation au changement de tenant/module.
+- Aucun changement des données, du chiffrement, des règles cliniques ou des autorisations serveur. QA navigation et lecture Patients étendues. Refonte des onze registres et E2E propriétaire à poursuivre.
+
 ## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1466, tranche #1112)
 
 - Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre. Lecture indisponible distincte d'un résultat vide, pagination et export désactivés jusqu'à reprise, filtre conservé.

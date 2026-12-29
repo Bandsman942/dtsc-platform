@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
+import { healthAppointmentSearchFields, maskHealthAppointmentSensitive } from "@/lib/health-appointment-read-state";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getHealthAppointmentAccess } from "@/lib/health-appointment-access";
@@ -26,24 +28,33 @@ export async function GET(req: Request, { params }: Params) {
   const professionalId = url.searchParams.get("professionalId") || undefined;
   const dateFrom = url.searchParams.get("dateFrom");
   const dateTo = url.searchParams.get("dateTo");
-  const [appointments, patients, members, departments] = await Promise.all([
-    prisma.healthAppointment.findMany({
-      where: {
-        organizationId,
-        ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(appointmentType ? { appointmentType } : {}), ...(professionalId ? { professionalId } : {}),
-        ...(dateFrom || dateTo ? { appointmentDate: { ...(dateFrom ? { gte: new Date(dateFrom) } : {}), ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59.999Z`) } : {}) } } : {}),
-        ...(q ? { OR: [{ appointmentNumber: { contains: q, mode: "insensitive" } }, { reason: { contains: q, mode: "insensitive" } }, { patient: { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { phonePrimary: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } }] } : {}),
-      },
-      orderBy: [{ appointmentDate: "asc" }, { createdAt: "desc" }],
-      take: 500,
-      include: { patient: { select: { id: true, legacyRecordId: true, patientNumber: true, fullName: true, phonePrimary: true, sex: true, birthDate: true } }, professional: { select: { id: true, name: true } }, department: { select: { id: true, labelFr: true } }, createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
-    }),
+  // Keep the legacy 500-item default for existing callers, with explicit server pages for the registry.
+  const page = Math.min(100_000, Math.max(1, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+  const pageSize = Math.min(500, Math.max(1, Number.parseInt(url.searchParams.get("pageSize") || "500", 10) || 500));
+  const where: Prisma.HealthAppointmentWhereInput = {
+    organizationId,
+    ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(appointmentType ? { appointmentType } : {}), ...(professionalId ? { professionalId } : {}),
+    ...(dateFrom || dateTo ? { appointmentDate: { ...(dateFrom ? { gte: new Date(dateFrom) } : {}), ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59.999Z`) } : {}) } } : {}),
+    ...(q ? { OR: healthAppointmentSearchFields(q, access.canViewSensitive) } : {}),
+  };
+  const [[total, totalUnfiltered, appointments], patients, members, departments] = await Promise.all([
+    prisma.$transaction([
+      prisma.healthAppointment.count({ where }),
+      prisma.healthAppointment.count({ where: { organizationId } }),
+      prisma.healthAppointment.findMany({
+        where,
+        orderBy: [{ appointmentDate: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { patient: { select: { id: true, legacyRecordId: true, patientNumber: true, fullName: true, phonePrimary: true, sex: true, birthDate: true } }, professional: { select: { id: true, name: true } }, department: { select: { id: true, labelFr: true } }, createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
+      }),
+    ], { isolationLevel: "RepeatableRead" }),
     prisma.healthPatient.findMany({ where: { organizationId, status: { notIn: ["ARCHIVED", "DECEASED"] } }, orderBy: { fullName: "asc" }, select: { id: true, legacyRecordId: true, patientNumber: true, fullName: true, phonePrimary: true, sex: true, birthDate: true } }),
     listAssignableHealthStaff(organizationId, true),
     prisma.enterpriseDepartment.findMany({ where: { organizationId, isActive: true }, orderBy: { labelFr: "asc" }, select: { id: true, labelFr: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-  return NextResponse.json({ appointments: appointments.map((item) => access.canViewSensitive ? item : { ...item, reason: null, description: null, internalNotes: null }), patients, members: members.map((item) => ({ ...item.user, role: item.enterprisePosition.labelFr, availabilityStatus: item.availabilityStatus, department: item.enterpriseDepartment.labelFr, specialty: item.healthSpecialty?.labelFr || null })), departments, permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } });
+  return NextResponse.json({ pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, appointments: appointments.map((item) => maskHealthAppointmentSensitive(item, access.canViewSensitive)), patients, members: members.map((item) => ({ ...item.user, role: item.enterprisePosition.labelFr, availabilityStatus: item.availabilityStatus, department: item.enterpriseDepartment.labelFr, specialty: item.healthSpecialty?.labelFr || null })), departments, permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canTransition: access.canTransition, canCancel: access.canCancel, canConvert: access.canConvert, canViewSensitive: access.canViewSensitive } }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -73,5 +84,5 @@ export async function POST(req: Request, { params }: Params) {
   }
   await writeAuditLog({ userId: session.userId, action: "HEALTH_APPOINTMENT_CREATED", entity: "HealthAppointment", entityId: appointment.id, request: req, metadata: { organizationId, appointmentNumber: appointment.appointmentNumber } });
   await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "APPOINTMENTS" } });
-  return NextResponse.json({ ok: true, appointment }, { status: 201 });
+  return NextResponse.json({ ok: true, appointment: maskHealthAppointmentSensitive(appointment, access.canViewSensitive) }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
