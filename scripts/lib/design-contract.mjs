@@ -53,6 +53,7 @@ export const AI_HARNESS = Object.freeze({
     "components/chat/assistant-thread-ui.tsx",
     "components/chat/assistant-approvals.tsx",
     "components/chat/ai-tool-action-history.tsx",
+    "components/chat/assistant-agent-panel.tsx",
     "components/chat/assistant-artifact-studio.tsx",
     "components/chat/assistant-rich-content.tsx",
     "components/chat/assistant-markdown.tsx",
@@ -92,6 +93,22 @@ export const AI_HARNESS = Object.freeze({
     retired: Object.freeze(["components/chat/ai-tool-confirmation-dock.tsx", "components/chat/enterprise-ai-tool-confirmation-bridge.tsx"]),
     /** The look of the old thread: navy bubble, raw shadows and radii, gradients. */
     retiredLook: /#002b5b|shadow-\[|rounded-\[|bg-gradient-to/,
+  }),
+  /** AI harness 3/3 (#1472): one agent panel for the three agent modes, the result panel and the chart palette. */
+  agent: Object.freeze({
+    panel: "components/chat/assistant-agent-panel.tsx",
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
+    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
+    classes: Object.freeze({
+      panel: "rounded-group border border-dtsc-border bg-dtsc-surface",
+      gauge: "h-1.5 overflow-hidden rounded-full bg-dtsc-soft",
+      gaugeFill: "h-full rounded-full bg-dtsc-info",
+    }),
+    resultPanel: "lg:!h-dvh lg:!max-h-dvh lg:w-[min(100vw,56rem)]",
+    chartTokens: 6,
+    chartMinContrast: 3,
+    /** What the agent of Design 2.0 drew: ambers, roses, small text, black weight and native lists. */
+    retiredLook: /amber-|rose-|emerald-|text-\[0\.|font-black|<select/,
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,

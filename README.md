@@ -6,13 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.84.0
+## Version du dépôt · v1.85.0
 
-Le Chatbot et l’Assistant IA entreprise passent au design 3.0 pour leur fil, leur saisie, leurs outils et leurs validations (lot 7, sous-lot 2/3, #1470). Vos messages s’affichent dans une bulle claire, les réponses sans bulle, en largeur de lecture ; les actions d’un message font 44 px et apparaissent au survol ou au focus. La saisie est la même dans les deux assistants : un menu « + » pour la mémoire, les sources et les applications connectées, le modèle et ses réglages dans un menu, chaque contexte actif en puce que l’on retire d’un geste, et Arrêter à la place d’Envoyer pendant une réponse (Échap l’arrête aussi).
+Le lot 7 du design 3.0 est complet : l’agent, le Copilote, les résultats et les graphiques des assistants IA passent à leur tour au design 3.0 (sous-lot 3/3, #1472). L’agent général, l’agent de l’IA entreprise et le Copilote de Mes collaborateurs partagent le même panneau de suivi : l’état en mots (En cours, À valider, Terminé, Échec, Arrêté, Budget atteint…), les étapes nommées par ce qu’elles font, l’avancement et la durée, Arrêter toujours visible, et une seule action selon l’état (Reprendre, Réessayer, Voir le résultat).
 
-Les actions sensibles ne flottent plus par-dessus la conversation : elles s’affichent dans le fil, avec leur aperçu intégral, Valider et Refuser, puis restent dans l’historique sous la forme « Validé à … » ou « Refusé ». Les actions réellement exécutées s’affichent en lignes dépliables. Les listes Renommer et Partager utilisent le sélecteur commun.
+Le Copilote de Mes collaborateurs ne bloque plus la conversation : il s’ouvre dans la page, au-dessus de la saisie, et son agent se suit en direct sous la saisie, avec Arrêter. Le Studio d’artefacts s’ouvre en panneau à droite sur ordinateur et en feuille sur téléphone. Les graphiques des réponses utilisent six couleurs du design system, lisibles dans les deux thèmes. Le profil d’agent de l’IA entreprise utilise le sélecteur commun.
 
-L’agent, le panneau de résultats et les couleurs des graphiques gardent leur présentation actuelle jusqu’au sous-lot 3/3. Aucun changement de données, de droits ni d’API.
+Aucun changement de données, de droits ni d’API : le suivi du Copilote lit l’exécution que le serveur enregistrait déjà.
 
 ## Parcours
 

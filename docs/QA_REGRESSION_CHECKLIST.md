@@ -8,6 +8,16 @@
 
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
+## Harnais IA 3/3 : agent, résultats et graphiques · #1472
+
+- [ ] Agent de l’IA générale (bascule Agent) et agent de l’IA entreprise (actions rapides > Mode agent), ordinateur puis iPhone, thème clair puis sombre, FR puis EN : l’état s’écrit en mots, les étapes s’ajoutent une à une puis se replient à la fin, l’avancement et la durée bougent, Arrêter reste dans l’en-tête et arrête l’agent.
+- [ ] États : une action sensible affiche « À valider » et la carte de validation ; un refus donne « Arrêté » ; une erreur donne « Échec » et Réessayer ; une limite donne « Budget atteint », la raison et « Continuer avec une nouvelle demande » ; une fin donne « Terminé » et Voir le résultat, qui amène à la réponse dans le fil.
+- [ ] Profil métier de l’agent entreprise : le sélecteur commun s’ouvre au doigt et au clavier, la liste des outils éligibles suit le profil choisi.
+- [ ] Mes collaborateurs : le Copilote s’ouvre dans la page au-dessus de la saisie, la conversation reste lisible et utilisable, Échap et le bouton Fermer le referment et rendent le focus ; « Lancer l’agent » le referme et affiche le suivi sous la saisie avec ses étapes et Arrêter ; à la fin, le brouillon proposé est dans la saisie, jamais envoyé.
+- [ ] Studio d’une réponse : panneau à droite sur ordinateur (le fil reste visible derrière), feuille plein écran sur iPhone ; Échap le ferme.
+- [ ] Réponse riche avec graphique (barres, courbe, secteurs, anneau) : six couleurs distinctes et lisibles dans les deux thèmes, légende fidèle.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA 2/3 : fil, saisie, outils et validation · #1470
 
 - [ ] Chatbot et Assistant IA entreprise, ordinateur puis iPhone (Safari et application installée), thème clair puis sombre, FR puis EN : vos messages en bulle claire, réponses sans bulle, actions de 44 px au survol ou au focus (toujours visibles sur iPhone), copier et noter une réponse.

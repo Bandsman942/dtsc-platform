@@ -65,6 +65,13 @@
   --dtsc-lime: #65a30d;
   --dtsc-emerald: #059669;
   --dtsc-public-menu-bg: #06111f;
+  /* Series of the charts drawn in assistant answers: at least 3 against the surface (#1472). */
+  --dtsc-chart-1: #0057b8;
+  --dtsc-chart-2: #047857;
+  --dtsc-chart-3: #b45309;
+  --dtsc-chart-4: #7c3aed;
+  --dtsc-chart-5: #be185d;
+  --dtsc-chart-6: #5c6169;
   --dtsc-public-glass: rgba(255, 255, 255, 0.76);
   --dtsc-panel-radius: 1.25rem;
   --dtsc-modal-radius: 1.5rem;
@@ -123,6 +130,12 @@
   --dtsc-lime: #a3e635;
   --dtsc-emerald: #34d399;
   --dtsc-public-menu-bg: #030914;
+  --dtsc-chart-1: #6fb1ff;
+  --dtsc-chart-2: #34d399;
+  --dtsc-chart-3: #f59e0b;
+  --dtsc-chart-4: #a78bfa;
+  --dtsc-chart-5: #f472b6;
+  --dtsc-chart-6: #a4aab3;
   --dtsc-public-glass: rgba(11, 23, 40, 0.78);
   --dtsc-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.22);
   --dtsc-shadow-md: 0 14px 38px rgba(0, 0, 0, 0.26);

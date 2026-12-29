@@ -1,3 +1,13 @@
+## 2026-12-29 — v1.85.0 candidate — Harnais IA 3/3 : agent, résultats et graphiques du design 3.0 (#1472)
+
+- `AgentRunPanel` (`components/chat/assistant-agent-panel.tsx`) commun à l’agent général, à l’agent de l’IA entreprise et au Copilote des collaborateurs : `StatusBadge` des neuf états du cahier, Arrêter dans l’en-tête, étapes en `ToolCallRow` repliées à la fin de l’exécution, avancement en étapes, durée et jauge `dtsc-info`, jetons au lieu de « t » et « tokens », annonce polie de chaque état.
+- Une seule action par état : Reprendre, Réessayer (relance la même demande), Continuer avec une nouvelle demande (budget atteint), Voir le résultat (amène le fil à la réponse finale).
+- Copilote de Mes collaborateurs : la fenêtre bloquante devient un panneau dans la page (Échap le ferme et rend le focus) ; son agent se suit sous la saisie grâce à `X-AI-Agent-Run-Id` et `/api/ai/agent/runs/[id]`, déjà présents, et Arrêter interrompt le flux et annule l’exécution. Une seule action principale par vue.
+- Profil d’agent de l’IA entreprise avec le sélecteur commun ; plus d’ambre, de rose ni de petits textes dans l’agent.
+- `Dialog` accepte `presentation="panel"` : panneau à droite à partir de 1024 px, feuille sur téléphone. Le Studio d’artefacts l’utilise.
+- Tokens `--dtsc-chart-1` à `--dtsc-chart-6` (clair et sombre, contraste mesuré d’au moins 3 contre la surface) pour les graphiques des réponses riches ; alertes des réponses en rôles `dtsc-warning` et `dtsc-danger`.
+- Contrat `AI_HARNESS.agent`, QA #1472 dans la régression, tests adaptés à la même intention. Aucun changement d’API, de droits ni de schéma.
+
 ## 2026-12-29 — v1.84.0 candidate — Harnais IA 2/3 : fil, saisie, outils et validation du design 3.0 (#1470)
 
 - Messages : bulle `dtsc-soft` sans ombre pour vos messages (fin de la bulle marine), réponses sans bulle en `text-body` sur 45 rem, repère de 24 px en `dtsc-accent`, chaque message est un article nommé « Vous » ou par l’assistant, actions de 44 px nommées et traduites, visibles au survol et au focus.

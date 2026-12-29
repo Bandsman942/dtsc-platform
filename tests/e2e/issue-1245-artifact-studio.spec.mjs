@@ -143,7 +143,8 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await studio.locator("[data-artifact-evidence] summary").click();
       if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
       await page.setViewportSize({width:320,height:844});
-      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="editor"]');
+      // #1472: the Studio is the result panel: a sheet on a phone, a panel on the right from 1024 px.
+      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="panel"]');
       await expect(panel).toBeVisible();
       await expect.poll(async () => Math.abs((await panel.boundingBox())?.width - 320)).toBeLessThanOrEqual(2);
       await page.setViewportSize({ width: 320, height: 420 });
@@ -151,6 +152,11 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         const bounds = await panel.boundingBox();
         return bounds ? Math.abs(bounds.y + bounds.height - 420) : Infinity;
       }).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect.poll(async () => {
+        const bounds = await panel.boundingBox();
+        return bounds ? [Math.abs(bounds.x + bounds.width - 1440) <= 2, Math.abs(bounds.height - 900) <= 2, bounds.width < 1440] : null;
+      }).toEqual([true, true, true]);
       await page.setViewportSize({ width: 320, height: 844 });
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
