@@ -103,7 +103,7 @@ export async function listRetailPriceConditions(organizationId: string, opts?: {
   };
   const [conditions, total] = await Promise.all([
     prisma.enterpriseRetailPriceCondition.findMany({
-      where, orderBy: [{ priority: "desc" }, { updatedAt: "desc" }],
+      where, orderBy: [{ priority: "desc" }, { updatedAt: "desc" }, { id: "asc" }],
       ...(opts?.page && opts?.pageSize ? { skip: (opts.page - 1) * opts.pageSize, take: opts.pageSize } : {}),
     }),
     opts?.page && opts?.pageSize ? prisma.enterpriseRetailPriceCondition.count({ where }) : Promise.resolve(0),
@@ -173,7 +173,7 @@ export async function listRetailPromotions(organizationId: string, page = 1, pag
     } } : {}),
   };
   const [items, total] = await Promise.all([
-    prisma.enterpriseRetailPromotion.findMany({ where, orderBy: [{ status: "asc" }, { priority: "desc" }, { startsAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.enterpriseRetailPromotion.findMany({ where, orderBy: [{ status: "asc" }, { priority: "desc" }, { startsAt: "desc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
     prisma.enterpriseRetailPromotion.count({ where }),
   ]);
   const ids = items.map((item) => item.id);
