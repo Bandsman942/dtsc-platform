@@ -6,15 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.3
+## Version du dépôt · v1.82.0
+
+Le Chatbot et l’Assistant IA entreprise passent au design 3.0 pour leur coquille, leur rail et leurs couleurs (lot 7, sous-lot 1/3, #1463). Les deux assistants partagent le même rail de conversations : une seule action principale, des filtres sous forme de puces, la conversation ouverte marquée par la couleur de sélection et une feuille plein écran sur téléphone. L’assistant entreprise ajoute seulement le repère de l’entreprise, dans sa couleur, et ses rubriques. Le cyan disparaît des harnais IA.
+
+Le fil de messages, la saisie, les outils, l’agent et les résultats gardent leur présentation actuelle jusqu’aux sous-lots 2/3 et 3/3. Aucun changement de données, de droits ni de comportement des conversations.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
-
-Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
-
-Dans Banque et Rapprochements, un enregistrement confirmé reste confirmé même si la fiche ne se recharge pas : une information distincte invite à consulter la liste avant une nouvelle action. Les refus de lecture utilisent des messages métier en français et en anglais sans exposer les détails internes, tout en conservant les parcours Finance Design 3.0.
-
-Les administrateurs DTSC peuvent modifier le nom et la description des offres commerciales en français et en anglais depuis la Console. Tarifs, Abonnement, l’espace personnel et l’assistant lisent les mêmes textes ; lorsque l’anglais manque, le français reste affiché et signalé sans traduction inventée. Les versions historiques et le journal d’audit conservent les changements.
 
 ### Vérifier la version en service
 

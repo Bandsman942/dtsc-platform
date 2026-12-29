@@ -42,7 +42,6 @@
     "components/chat/MessageBubble.tsx": 1,
     "components/chat/VoiceConversationComposer.tsx": 7,
     "components/chat/chat-workspace-v2.tsx": 31,
-    "components/chat/chat-workspace.tsx": 41,
     "components/chat/SearchBar.tsx": 2,
     "components/chat/ConversationComposer.tsx": 3,
     "components/chat/UnreadBadge.tsx": 1,

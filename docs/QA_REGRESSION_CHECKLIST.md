@@ -1,5 +1,15 @@
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
+## Harnais IA 1/3 : coquille, rail et couleurs · #1463
+
+- [ ] Chatbot sur ordinateur, thème clair puis sombre, FR puis EN : rail de conversations à gauche, « Nouvelle conversation » seule action principale, filtres Toutes / Épinglées / Archivées en puces, conversation ouverte marquée par la couleur de sélection, aucun cyan.
+- [ ] Chatbot sur iPhone (Safari et application installée), portrait et paysage : le retour de l’en-tête ouvre la feuille Conversations ; elle se ferme par son bouton ; une conversation choisie s’ouvre ; aucune zone n’est masquée par l’encoche ou la barre du bas.
+- [ ] Bascule Discussion / Agent : les deux vues s’ouvrent, Agent reste indisponible pendant une réponse, « Mon travail » et Sources restent dans la même barre.
+- [ ] Assistant IA entreprise : repère de l’entreprise dans sa couleur (et l’accent DTSC sans couleur choisie), rubriques Chat, Sources, Historique, Usage, Paramètres dans le rail, Actualiser de l’en-tête recharge les conversations, sources et réglages. Replier puis déplier le rail sur ordinateur.
+- [ ] État vide des deux assistants : titre, phrase, quatre suggestions de 44 px ; une suggestion remplit la saisie sans l’envoyer.
+- [ ] Clavier : Tab parcourt le rail, Échap ferme la feuille sur téléphone et rend le focus au bouton de retour ; 320 px et zoom 200 % sans défilement horizontal.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## IA generale 2.2 1458
 
 - [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.

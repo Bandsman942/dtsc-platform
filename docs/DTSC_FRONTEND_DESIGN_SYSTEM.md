@@ -261,13 +261,25 @@ Livré par #1351. Chaque entreprise cliente choisit sa couleur dans Administrati
 - **Lecture** : `companyAccent(brandingJson)` est le seul moyen de lire la couleur. Une valeur qui n'est pas hexadécimale est ignorée.
 - **Contrôle** : `scripts/qa-company-accent-1351.mjs` calcule 4 096 couleurs dans les deux thèmes et compare les fonds utilisés au CSS.
 
+## Harnais IA (#1463)
+
+Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la coquille, le rail et les couleurs du Chatbot (`/chat`) et de l’Assistant IA entreprise. Tant que les sous-lots 2/3 et 3/3 ne sont pas livrés, le fil, la saisie, les outils, l’agent et les résultats gardent les règles Design 2.0.
+
+- **Coquille** : `AssistantShell` (`components/chat/assistant-shell.tsx`) pose le rail de 280 px à gauche et le fil au centre. Sur téléphone, le rail devient une feuille plein écran, fermée par Échap ou par son bouton, qui rend le focus à ce qui l’a ouverte. Les deux harnais la remplissent ; aucun ne dessine sa propre coquille.
+- **Rail** : `ConversationRail`. « Nouvelle conversation » en est la seule action principale. Recherche, puis filtres Toutes, Épinglées et Archivées en `FilterChip`. Groupes par projet puis par jour, titrés en `text-meta` graisse 600, sans capitales. Une ligne fait 44 px ; la conversation ouverte prend `dtsc-selected`.
+- **IA entreprise** : elle ajoute seulement le repère de l’entreprise, en `dtsc-accent` (l’accent choisi par l’entreprise), et ses rubriques Chat, Sources, Historique, Usage et Paramètres, en lignes du rail. Son en-tête est un `ModuleHeader` ; son bouton Actualiser recharge aussi ce que l’assistant lit lui-même.
+- **En-tête du fil** : `ThreadHeader`. Titre en `text-heading`, retour vers le rail sur téléphone, menu « … ». La bascule Discussion / Agent est un `ViewSwitch` (`AssistantModeSwitch`).
+- **État vide** : un seul, `AssistantEmptyState`, fondé sur `EmptyState`, pour les deux harnais.
+- **Couleurs** : plus de cyan dans les fichiers des harnais. Sélection en `dtsc-selected`, action principale en `dtsc-action`, états en `dtsc-info`, `dtsc-warning` ou leurs fonds, liens des réponses en `dtsc-blue`.
+- **Contrôle** : `AI_HARNESS` de `scripts/lib/design-contract.mjs` liste les fichiers des harnais et les classes de la coquille. `qa-design-drift-1328` compte à part leur cyan (zéro), leurs couleurs hexadécimales, leurs graisses 900 et leurs textes sous 12 px. `scripts/qa-ai-harness-design-1463.mjs` vérifie la coquille commune.
+
 ## Contrôle automatique de dérive
 
 `scripts/qa-design-drift-1328.mjs` fait partie de `pnpm qa:regression`. Il refuse :
 
 - une largeur par défaut posée hors couche sur une balise, `flex` ou `grid` ;
 - un écart entre le tableau des couleurs et le CSS ;
-- une hausse des écarts existants : couleurs Tailwind brutes, couleurs hexadécimales, rayons et ombres entre crochets, textes sous 12 px, graisse 900, sélecteurs natifs hors composants partagés ;
+- une hausse des écarts existants : couleurs Tailwind brutes, couleurs hexadécimales, rayons et ombres entre crochets, textes sous 12 px, graisse 900, sélecteurs natifs hors composants partagés, et les mêmes écarts comptés à part dans les harnais IA (#1463) ;
 - une couleur hexadécimale recopiée dans un autre document de référence, ou un document de référence sans renvoi vers celui-ci ;
 - une hausse du nombre de classes visuelles recopiées dans les tests.
 

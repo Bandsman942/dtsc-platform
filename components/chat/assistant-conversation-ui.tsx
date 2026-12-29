@@ -7,6 +7,7 @@ import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/compon
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Dialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
 
@@ -77,7 +78,7 @@ export function AssistantMessage({
   return (
     <article className="group mx-auto w-full max-w-3xl px-3 py-2 sm:px-5 sm:py-3">
       <div className="flex items-center gap-2 text-xs font-black text-dtsc-ink">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-cyan-500/12 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span>
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-4 w-4" /></span>
         <span>{author || "Assistant"}</span>
         {meta ? <span className="font-semibold text-dtsc-muted">· {meta}</span> : null}
       </div>
@@ -88,29 +89,32 @@ export function AssistantMessage({
   );
 }
 
+/** The one empty state of the assistants: the general and the enterprise assistant share it. */
 export function AssistantEmptyState({
   title,
   description,
   suggestions,
   onSuggestion,
+  disabled = false,
 }: {
   title: string;
   description: string;
   suggestions: string[];
   onSuggestion: (value: string) => void;
+  disabled?: boolean;
 }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-5 py-10 text-center">
-      <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Sparkles className="h-7 w-7" /></span>
-      <h2 className="mt-5 text-2xl font-black tracking-tight text-dtsc-ink">{title}</h2>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-dtsc-muted">{description}</p>
-      <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-        {suggestions.map((suggestion) => (
-          <button key={suggestion} type="button" onClick={() => onSuggestion(suggestion)} className="rounded-2xl border border-dtsc-border bg-dtsc-surface px-4 py-3 text-left text-sm font-semibold leading-5 text-dtsc-ink transition hover:border-cyan-400 hover:bg-cyan-500/5 focus:outline-none focus:ring-2 focus:ring-dtsc-focus">
-            {suggestion}
-          </button>
-        ))}
-      </div>
+    <div data-assistant-empty-state className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-3 py-8 sm:px-5">
+      <EmptyState className="border-0 bg-transparent" icon={Sparkles}
+        title={<h2 className="text-title text-dtsc-ink">{title}</h2>}
+        description={<p className="text-body text-dtsc-muted">{description}</p>}
+        action={suggestions.length ? <div className="grid w-full gap-2 sm:grid-cols-2">
+          {suggestions.map((suggestion) => (
+            <button key={suggestion} type="button" disabled={disabled} onClick={() => onSuggestion(suggestion)} className="min-h-11 min-w-0 break-words rounded-control border border-dtsc-border bg-dtsc-surface px-4 py-2.5 text-left text-body font-medium text-dtsc-ink transition-colors hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:cursor-not-allowed disabled:opacity-50">
+              {suggestion}
+            </button>
+          ))}
+        </div> : undefined} />
     </div>
   );
 }
@@ -186,7 +190,7 @@ export function AssistantComposer({
           {compact ? <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden"><ActionMenu label={translate(locale === "en" ? "en" : "fr", "enterpriseAiShell.composerTools")} align="left" items={(contextChips || []).map(chip => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick }))} /><span className="min-w-0 flex-1 truncate text-xs text-dtsc-muted">{modelLabel}</span></div> : null}
           <div data-horizontal-rail className={cn("flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", compact && "hidden lg:flex")}>
             {contextChips?.map((chip) => (
-              <button key={chip.key} type="button" disabled={chip.disabled} onClick={chip.onClick} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[0.7rem] font-black transition", chip.active ? "border-cyan-400/60 bg-cyan-500/10 text-cyan-700 dark:text-cyan-200" : "border-dtsc-border bg-dtsc-page text-dtsc-muted", chip.disabled && "cursor-not-allowed opacity-45")}>
+              <button key={chip.key} type="button" disabled={chip.disabled} onClick={chip.onClick} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[0.7rem] font-black transition", chip.active ? "border-transparent bg-dtsc-selected text-dtsc-ink" : "border-dtsc-border bg-dtsc-page text-dtsc-muted", chip.disabled && "cursor-not-allowed opacity-45")}>
                 {chip.active ? <Check className="h-3 w-3" /> : <FileSearch className="h-3 w-3" />}{chip.label}
               </button>
             ))}
@@ -271,11 +275,11 @@ export function AssistantConversationSettingsDialog({
           {sourceHelp}
           {sourceOptions.map((option) => {
             const active = Boolean(preference[option.key]);
-            return <button key={option.key} type="button" aria-pressed={active} disabled={option.disabled || saving} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex min-w-0 max-w-full items-start gap-3 rounded-2xl border p-3 text-left transition [overflow-wrap:anywhere]", active ? "border-cyan-400/60 bg-cyan-500/8" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-cyan-500 bg-cyan-500 text-white" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{option.description}</span></span></button>;
+            return <button key={option.key} type="button" aria-pressed={active} disabled={option.disabled || saving} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex min-w-0 max-w-full items-start gap-3 rounded-2xl border p-3 text-left transition [overflow-wrap:anywhere]", active ? "border-dtsc-ink bg-dtsc-selected" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{option.description}</span></span></button>;
           })}
         </div>
-        <button type="button" onClick={() => window.location.assign("/ai/apps")} className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-left transition hover:border-cyan-400/60 hover:bg-cyan-500/5">
-          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><PlugZap className="h-4 w-4" /></span>
+        <button type="button" onClick={() => window.location.assign("/ai/apps")} className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-left transition hover:bg-dtsc-soft">
+          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-muted"><PlugZap className="h-4 w-4" /></span>
           <span><strong className="block text-sm text-dtsc-ink">{en ? "Connected applications" : "Applications connectées"}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{en ? "See which MCP applications are certified and available for DTSC AI." : "Voir quelles applications MCP sont certifiées et disponibles pour l’IA DTSC."}</span></span>
         </button>
         <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Conversation instructions" : "Instructions de conversation"}

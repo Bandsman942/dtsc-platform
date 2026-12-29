@@ -84,7 +84,7 @@ function RichResponseWidget({ widget, locale }: { widget: AssistantWidget; local
       <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{widget.label}</summary>
       <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-dtsc-soft p-2 text-sm text-dtsc-ink" tabIndex={0} aria-label={widget.label}>{widget.text}</div>
     </details> : null}
-    {widget.kind === "alert" ? <div className={cn("mt-3 rounded-lg border p-2", widget.tone === "danger" ? "border-rose-500/40 bg-rose-500/10" : widget.tone === "warning" ? "border-amber-500/40 bg-amber-500/10" : "border-cyan-500/40 bg-cyan-500/10")}>
+    {widget.kind === "alert" ? <div className={cn("mt-3 rounded-lg border p-2", widget.tone === "danger" ? "border-rose-500/40 bg-rose-500/10" : widget.tone === "warning" ? "border-amber-500/40 bg-amber-500/10" : "border-dtsc-info/25 bg-dtsc-info-soft")}>
       <div className="text-xs font-semibold text-dtsc-ink">{t(widget.tone)}</div>
       <div className="mt-1 text-sm text-dtsc-ink">{widget.detail}</div>
     </div> : null}
@@ -134,7 +134,7 @@ function RichBarChart({ widget, locale }: { widget: Extract<AssistantWidget, {ki
         </div>
         <div aria-hidden="true" className="relative mt-1 h-3 rounded bg-dtsc-soft">
           <div className="absolute inset-y-0 w-px bg-dtsc-muted" style={{left: zero + "%"}} />
-          <div className="absolute inset-y-0 rounded-sm bg-cyan-600 dark:bg-cyan-400" style={{left: Math.min(zero, endpoint) + "%", width: Math.abs(endpoint - zero) + "%"}} />
+          <div className="absolute inset-y-0 rounded-sm bg-dtsc-info" style={{left: Math.min(zero, endpoint) + "%", width: Math.abs(endpoint - zero) + "%"}} />
         </div>
       </div>;
     })}
@@ -173,8 +173,8 @@ function RichCalendar({ widget, locale }: { widget: Extract<AssistantWidget,{kin
       {days.map((date,index)=>{
         if (!date) return <span key={index} aria-hidden="true"/>;
         const count = widget.events.filter(event=>event.date===date).length;
-        return <button key={date} type="button" data-assistant-calendar-date={date} aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus",active===date?"border-cyan-500 bg-cyan-500/15 text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
-          <span>{Number(date.slice(-2))}</span>{count ? <span className="text-[0.6rem] font-bold text-cyan-700 dark:text-cyan-300">{count}</span> : null}
+        return <button key={date} type="button" data-assistant-calendar-date={date} aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus",active===date?"border-dtsc-ink bg-dtsc-selected text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
+          <span>{Number(date.slice(-2))}</span>{count ? <span className="text-caption font-semibold text-dtsc-info">{count}</span> : null}
         </button>;
       })}
     </div>

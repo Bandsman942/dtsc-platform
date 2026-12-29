@@ -1,9 +1,7 @@
 "use client";
 
-import { Archive, Bot, Copy, Download, FolderKanban, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Search, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, X } from "lucide-react";
+import { Archive, Copy, Download, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { createPortal } from "react-dom";
-import { containModalTab, isTopmostModal } from "@/lib/client-focus-management";
 import { PersonalDocumentPicker, PersonalWork } from "@/components/chat/personal-work";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
@@ -17,7 +15,7 @@ import { useComposerClearance } from "@/components/chat/use-composer-clearance";
 import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantMessage, AssistantReusePrompt, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
 import { AiAgentRunDock } from "@/components/chat/ai-agent-run-dock";
 import { AiToolConfirmationDock } from "@/components/chat/ai-tool-confirmation-dock";
-import { AssistantThreadBackButton } from "@/components/chat/assistant-thread-back-button";
+import { AssistantDailyCount, type AssistantRailFilter, AssistantModeSwitch, AssistantShell, ConversationRail, ConversationRailGroup, ConversationRailRow, ThreadHeader } from "@/components/chat/assistant-shell";
 import { Button } from "@/components/ui/button";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { Dialog } from "@/components/ui/dialog";
@@ -34,7 +32,7 @@ type Preference = AssistantPreferenceState & { pinnedAt: string | null; archived
 type ConversationSummary = { id: string; title: string; projectId: string | null; projectName: string | null; project?: { id: string; name: string } | null; updatedAt: string; _count?: { messages: number }; preference?: Preference };
 type ConversationProject = { id: string; name: string; _count?: { conversations: number } };
 type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null };
-type Filter = "ALL" | "PINNED" | "ARCHIVED";
+type Filter = AssistantRailFilter;
 type AssistantErrorBody = { reasonCode?: string; error?: string; code?: string } | null;
 
 const subscribeToHydration = () => () => {};
@@ -107,36 +105,7 @@ export function ChatWorkspaceV2({
   const [thinkingMessageId, setThinkingMessageId] = useState<string | null>(null);
   const hydrated = useSyncExternalStore(subscribeToHydration, clientHydrationSnapshot, serverHydrationSnapshot);
   const [historyOpen, setHistoryOpen] = useState(!initialConversationId);
-  const historyDialogRef = useRef<HTMLDivElement>(null);
-  const historyCloseRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!historyOpen || !hydrated) return;
-    const mobile = window.matchMedia("(max-width: 1023px)");
-    let opener: HTMLElement | null = null;
-    function focusDrawer() {
-      const dialog = historyDialogRef.current;
-      if (!mobile.matches || !dialog || dialog.contains(document.activeElement)) return;
-      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      historyCloseRef.current?.focus({ preventScroll: true });
-    }
-    function onKey(event: KeyboardEvent) {
-      const dialog = historyDialogRef.current;
-      if (!mobile.matches || !dialog || !isTopmostModal(dialog) || event.defaultPrevented || document.activeElement?.closest('[role="menu"]')) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setHistoryOpen(false);
-      } else if (event.key === "Tab") containModalTab(event, dialog);
-    }
-    focusDrawer();
-    mobile.addEventListener("change", focusDrawer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      mobile.removeEventListener("change", focusDrawer);
-      document.removeEventListener("keydown", onKey);
-      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
-    };
-  }, [historyOpen, hydrated]);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
   const [historyPage, setHistoryPage] = useState<{ key: string; ids: string[]; hasMore: boolean; nextOffset: number } | null>(null);
@@ -566,34 +535,35 @@ export function ChatWorkspaceV2({
       description: en ? "Indicate which apps are connected, without reading their contents." : "Indiquer les applications connectées sans lire leur contenu." },
   ];
 
+  const openConversation = (conversation: ConversationSummary) => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("conversationId") !== conversation.id) {
+      url.searchParams.set("conversationId", conversation.id);
+      window.history.pushState(window.history.state, "", url.pathname + url.search);
+    }
+    setActiveConversationId(conversation.id); setHistoryOpen(false);
+  };
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-dtsc-surface pb-[env(safe-area-inset-bottom)] lg:pb-0">
-      <div className="shrink-0 px-3 pb-2 pt-2">
-        <Button type="button" className="min-h-11 w-full gap-2" onClick={() => void createConversation()} disabled={creating || isStreaming}><Plus className="h-4 w-4" />{en ? "New conversation" : "Nouvelle conversation"}</Button>
-        <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dtsc-muted" /><input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={160} aria-label={en ? "Search conversations" : "Rechercher les conversations"} placeholder={en ? "Search chats" : "Rechercher"} className="h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page pl-9 pr-3 text-sm font-semibold outline-none focus:border-dtsc-focus" /></div>
-        <div className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{(["ALL", "PINNED", "ARCHIVED"] as Filter[]).map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={cn("min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium", filter === item ? "bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text" : "text-dtsc-muted hover:bg-dtsc-page")}>{item === "ALL" ? (en ? "All" : "Toutes") : item === "PINNED" ? (en ? "Pinned" : "Épinglées") : (en ? "Archived" : "Archivées")}</button>)}</div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
-        {grouped.map(([groupKey, {label: projectName, project, items}]) => <div key={groupKey} className="mb-3"><div className="group flex items-center justify-between px-2 py-1 text-[0.68rem] font-black uppercase tracking-[0.1em] text-dtsc-muted"><span className="flex min-w-0 items-center gap-1.5">{!groupKey.startsWith("date:") ? <FolderKanban className="h-3.5 w-3.5" /> : null}<span className="truncate">{projectName}</span></span>{project ? <ActionMenu label="Project" className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}</div>{items.map((conversation) => <div key={conversation.id} data-conversation-id={conversation.id} className="flex min-w-0 items-center gap-1"><button type="button" aria-current={activeConversationId === conversation.id ? "page" : undefined} onClick={() => {
-          const url = new URL(window.location.href);
-          if (url.searchParams.get("conversationId") !== conversation.id) {
-            url.searchParams.set("conversationId", conversation.id);
-            window.history.pushState(window.history.state, "", url.pathname + url.search);
-          }
-          setActiveConversationId(conversation.id); setHistoryOpen(false);
-        }} className={cn("group flex min-w-0 flex-1 items-center gap-2 min-h-11 rounded-lg px-2.5 py-1.5 text-left transition", activeConversationId === conversation.id ? "bg-cyan-500/10" : "hover:bg-dtsc-page")}><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5"><strong className="min-w-0 truncate text-sm font-medium text-dtsc-ink">{conversation.title.trim() || (en ? "Untitled conversation" : "Conversation sans titre")}</strong>{conversation.preference?.pinnedAt ? <Pin className="h-3 w-3 shrink-0 text-cyan-600" /> : null}</span><span className="mt-0.5 block truncate text-[0.68rem] font-semibold text-dtsc-muted">{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</span></span></button>{!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={[
-          { key: "pin", label: conversation.preference?.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: conversation.preference?.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({action: conversation.preference?.pinnedAt ? "unpin" : "pin"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
-          { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
-          { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(conversation) },
-          { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(conversation) }
-        ]} /> : null}</div>)}</div>)}
-        {historyError ? <div role="alert" className="p-3 text-sm text-dtsc-muted">{en ? "Unable to load conversations." : "Impossible de charger les conversations."}<Button type="button" size="sm" variant="outline" onClick={() => void fetchHistory()}>{en ? "Retry" : "Réessayer"}</Button></div> : null}
-        {historyLoading || !pageMatches && !historyError ? <p role="status" className="p-3 text-xs text-dtsc-muted">{en ? "Loading conversations…" : "Chargement des conversations…"}</p> : null}
-        {!grouped.length && pageMatches && !historyLoading && !historyError ? <p className="px-4 py-6 text-center text-sm text-dtsc-muted">{query.trim() ? (en ? "No matching conversations." : "Aucune conversation correspondante.") : (en ? "No conversations in this view." : "Aucune conversation dans cette vue.")}</p> : null}
-        {pageMatches && historyPage?.hasMore && !historyError ? <Button type="button" variant="outline" size="sm" className="my-2 min-h-11 w-full" disabled={historyLoading} onClick={() => void fetchHistory(historyPage.nextOffset)}>{en ? "Load more" : "Charger plus"}</Button> : null}
-      </div>
-      <div className="shrink-0 border-t border-dtsc-border px-3 pt-2"><button type="button" onClick={() => { setSelectedProject(null); setProjectDialog("create"); }} className="flex h-9 w-full items-center gap-2 rounded-xl px-2 text-xs font-black text-dtsc-muted hover:bg-dtsc-page"><FolderPlus className="h-4 w-4" />{en ? "New project" : "Nouveau projet"}</button><p className="px-2 pt-1 text-[0.65rem] font-semibold text-dtsc-muted">{dailyUsage.messagesToday}/{dailyUsage.dailyMessageLimit} {en ? "messages today" : "messages aujourd’hui"}</p></div>
-    </div>
+    <ConversationRail locale={locale} onNew={() => void createConversation()} newDisabled={creating || isStreaming} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter}
+      status={<>
+        {historyError ? <div role="alert" className="grid gap-2 p-3 text-meta text-dtsc-muted">{en ? "Unable to load conversations." : "Impossible de charger les conversations."}<Button type="button" variant="outline" className="min-h-11" onClick={() => void fetchHistory()}>{en ? "Retry" : "Réessayer"}</Button></div> : null}
+        {historyLoading || !pageMatches && !historyError ? <p role="status" className="p-3 text-meta text-dtsc-muted">{en ? "Loading conversations…" : "Chargement des conversations…"}</p> : null}
+        {!grouped.length && pageMatches && !historyLoading && !historyError ? <p className="px-4 py-6 text-center text-meta text-dtsc-muted">{query.trim() ? (en ? "No matching conversations." : "Aucune conversation correspondante.") : (en ? "No conversations in this view." : "Aucune conversation dans cette vue.")}</p> : null}
+        {pageMatches && historyPage?.hasMore && !historyError ? <Button type="button" variant="outline" className="my-2 min-h-11 w-full" disabled={historyLoading} onClick={() => void fetchHistory(historyPage.nextOffset)}>{en ? "Load more" : "Charger plus"}</Button> : null}
+      </>}
+      footer={<><button type="button" onClick={() => { setSelectedProject(null); setProjectDialog("create"); }} className="flex min-h-11 w-full items-center gap-2 rounded-control px-2 text-meta font-semibold text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><FolderPlus className="h-4 w-4" aria-hidden="true" />{en ? "New project" : "Nouveau projet"}</button><AssistantDailyCount locale={locale} count={dailyUsage.messagesToday} limit={dailyUsage.dailyMessageLimit} /></>}>
+      {grouped.map(([groupKey, {label: projectName, project, items}]) => <ConversationRailGroup key={groupKey} label={projectName} project={!groupKey.startsWith("date:")}
+        actions={project ? <ActionMenu label={en ? "Project actions" : "Actions du projet"} className="shrink-0" items={[{ key: "rename", label: en ? "Rename project" : "Renommer le projet", icon: Pencil, onSelect: () => { setSelectedProject(project); setProjectDialog("rename"); } }, { key: "delete", label: en ? "Delete project" : "Supprimer le projet", icon: Trash2, destructive: true, onSelect: () => { setSelectedProject(project); setProjectDialog("delete"); } }]} /> : null}>
+        {items.map((conversation) => <ConversationRailRow key={conversation.id} locale={locale} id={conversation.id} title={conversation.title} pinned={Boolean(conversation.preference?.pinnedAt)} active={activeConversationId === conversation.id}
+          meta={<>{conversation._count?.messages || 0} {en ? "messages" : "messages"} · {formatRelativeUserDateTime(conversation.updatedAt, userPreferences)}</>} onOpen={() => openConversation(conversation)}
+          actions={!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={[
+            { key: "pin", label: conversation.preference?.pinnedAt ? (en ? "Unpin" : "Désépingler") : (en ? "Pin" : "Épingler"), icon: conversation.preference?.pinnedAt ? PinOff : Pin, onSelect: () => void patchConversation({action: conversation.preference?.pinnedAt ? "unpin" : "pin"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+            { key: "archive", label: conversation.preference?.archivedAt ? (en ? "Restore" : "Restaurer") : (en ? "Archive" : "Archiver"), icon: Archive, onSelect: () => void patchConversation({action: conversation.preference?.archivedAt ? "restore" : "archive"}, en ? "Conversation updated." : "Conversation actualisée.", conversation.id) },
+            { key: "rename", label: en ? "Rename / move" : "Renommer / classer", icon: Pencil, onSelect: () => setRenameTarget(conversation) },
+            { key: "delete", label: en ? "Delete" : "Supprimer", icon: Trash2, destructive: true, separatorBefore: true, onSelect: () => setDeleteTarget(conversation) }
+          ]} /> : null} />)}
+      </ConversationRailGroup>)}
+    </ConversationRail>
   );
 
   const menuItems = activeConversation ? [
@@ -609,23 +579,13 @@ export function ChatWorkspaceV2({
   ] : [];
 
   return (
-    <div data-ai-conversation-design2 className="relative grid h-full min-h-0 min-w-0 max-w-full grid-rows-[minmax(0,1fr)] overflow-hidden bg-dtsc-surface lg:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
-      <aside data-assistant-history-pane className="hidden min-h-0 min-w-0 overflow-hidden border-r border-dtsc-border lg:block">{sidebar}</aside>
-      {historyOpen && hydrated ? createPortal(
-        <div ref={historyDialogRef} role="dialog" aria-modal="true" aria-label="Conversations" data-chat-mobile-history
-          className="fixed inset-0 z-[80] flex h-dvh min-h-0 flex-col bg-dtsc-surface pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] lg:hidden">
-          <div className="flex min-h-12 shrink-0 items-center justify-between border-b border-dtsc-border px-3">
-            <strong className="text-sm text-dtsc-ink">Conversations</strong>
-            <Button ref={historyCloseRef} type="button" size="icon" variant="ghost" className="min-h-11 min-w-11 rounded-full" onClick={() => setHistoryOpen(false)} aria-label={en ? "Close conversations" : "Fermer les conversations"}><X className="h-4 w-4" /></Button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-hidden">{sidebar}</div>
-        </div>,
-        document.body
-      ) : null}
-      <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-surface">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-dtsc-border/70 px-2.5 sm:px-4"><AssistantThreadBackButton onBack={() => setHistoryOpen(true)} locale={locale} /><span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"><Bot className="h-4 w-4" /></span><button type="button" onClick={() => setInfoOpen(true)} className="min-w-0 flex-1 text-left"><strong className="block truncate text-sm font-black text-dtsc-ink">{activeConversation?.title || "Assistant DTSC"}</strong><span className="block truncate text-[0.68rem] font-semibold text-dtsc-muted">{activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}</span></button><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden h-10 w-10 rounded-full sm:inline-flex" aria-label="New"><Plus className="h-4 w-4" /></Button>{!agentActive && !isStreaming ? <ActionMenu label="Conversation actions" items={menuItems} orientation="horizontal" /> : null}</header>
-        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-dtsc-border px-1 py-1 sm:px-3" data-chat-mode-switch role="group" aria-label={en ? "Conversation mode" : "Mode de conversation"}>
-          {(["chat", "agent"] as const).map(tab => <button key={tab} type="button" aria-pressed={mode === tab} disabled={!hydrated || (isStreaming && tab === "agent")} onClick={() => setMode(tab)} className={cn("inline-flex min-h-11 items-center rounded-lg px-1.5 text-sm sm:px-3 font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dtsc-focus disabled:cursor-not-allowed dark:focus-visible:outline-dtsc-focus", mode === tab ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")}>{tab === "chat" ? (en ? "Chat" : "Discussion") : (en ? "Agent" : "Agent")}{tab === "agent" && agentActive ? <span className="ml-1 text-xs">{en ? "Active" : "Actif"}</span> : null}</button>)}
+    <AssistantShell locale={locale} rail={sidebar} railOpen={historyOpen} onRailClose={closeHistory}>
+      <main data-immersive-conversation="true" data-assistant-message-pane className="flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-dtsc-page">
+        <ThreadHeader locale={locale} onBack={() => setHistoryOpen(true)} onTitle={() => setInfoOpen(true)} title={activeConversation?.title || "Assistant DTSC"}
+          subtitle={activePreference.archivedAt ? (en ? "Archived conversation" : "Conversation archivée") : `${modelLabel} · ${en ? "ready" : "prêt"}`}
+          actions={<><ContextualUserGuide guide={getIteration05UserGuide("GLOBAL_CHATBOT", locale)} compact /><Button type="button" variant="ghost" size="icon" onClick={() => void createConversation()} className="hidden min-h-11 min-w-11 rounded-control sm:inline-flex" aria-label={en ? "New conversation" : "Nouvelle conversation"}><Plus className="h-4 w-4" aria-hidden="true" /></Button>{!agentActive && !isStreaming ? <ActionMenu label={en ? "Conversation actions" : "Actions de la conversation"} items={menuItems} orientation="horizontal" /> : null}</>}
+          toolbar={<div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-dtsc-border px-1.5 py-1.5 sm:px-3" data-chat-mode-switch>
+          <AssistantModeSwitch locale={locale} mode={mode} onMode={setMode} disabled={!hydrated} agentDisabled={isStreaming} agentActive={agentActive} />
           {personalWorkspace && <PersonalWork key={activeConversationId} locale={locale}
             conversationId={activeConversationId} showIdeas={Boolean(activePreference.useProfessionalProfile || usesActivities)}
             answer={activePreference.useHistory === false ? "" : messages.filter(m => m.role === "assistant" && !m.localOnly).at(-1)?.content || ""}
@@ -638,11 +598,11 @@ export function ChatWorkspaceV2({
             <span className="truncate">Sources</span>
             {usesProfile || usesActivities || activePreference.usePersonalMemory || activePreference.usePersonalAgenda || activePreference.focusDocumentId ? <span className="h-2 w-2 shrink-0 rounded-full bg-dtsc-action" aria-label={en ? "Personalization on" : "Personnalisation active"} /> : null}
           </button>
-        </div>
+        </div>} />
         <div data-assistant-message-scroll ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
           {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={usesProfile || usesActivities
             ? (en ? "Your personal sources are enabled. Agent tools are paused for privacy." : "Vos sources personnelles sont activées. Les outils de l’Agent sont suspendus par confidentialité.")
-            : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700 dark:text-rose-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-[0.65rem] font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
+            : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><button type="button" onClick={() => void reactToMessage(chatMessage, 1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === 1 ? "bg-dtsc-selected text-dtsc-ink" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Like"><ThumbsUp className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void reactToMessage(chatMessage, -1)} className={cn("rounded-full p-2", chatMessage.feedbackValue === -1 ? "bg-rose-500/10 text-rose-700 dark:text-rose-300" : "text-dtsc-muted hover:bg-dtsc-soft")} aria-label="Dislike"><ThumbsDown className="h-3.5 w-3.5" /></button><button type="button" onClick={() => void copyText(chatMessage.content, chatMessage.id)} className="rounded-full p-2 text-dtsc-muted hover:bg-dtsc-soft" aria-label="Copy"><Copy className="h-3.5 w-3.5" /></button><span className="text-caption font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? (en ? "Copied" : "Copié") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
         </div>
         {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
         {(historyState !== "available" || modelContextNear) && !isStreaming ? <div role="status" data-chat-history-limit className="mx-3 my-2 flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-dtsc-surface px-3 py-2 text-sm text-dtsc-ink"><div className="min-w-0 flex-1"><strong className="font-semibold">{providerContextReached ? (en ? "Model context limit reached" : "Limite de contexte du modèle atteinte") : historyState === "full" ? (en ? "Conversation history limit reached" : "Limite d’historique atteinte") : modelContextNear ? translate(locale, "assistantRich.modelContextNear") : (en ? "Approaching the conversation history limit" : "Limite d’historique bientôt atteinte")}</strong><p className="text-xs text-dtsc-muted">{modelContextNear && historyState !== "full" ? translate(locale, "assistantRich.modelContextNearDetail") : (en ? "Start a new conversation to continue. Your old conversation and draft remain available. Review the prepared excerpts before sending." : "Ouvrez une nouvelle conversation pour poursuivre. L’ancienne discussion et son brouillon restent disponibles. Vérifiez les extraits proposés avant de les envoyer.")}</p></div><Button type="button" size="sm" onClick={() => void createConversation(prepareContinuation())} disabled={creating || agentActive || Boolean(historyRecovery) || recoveringHistory}>{en ? "Continue in a new chat" : "Continuer dans un nouveau chat"}</Button></div> : null}
@@ -673,7 +633,7 @@ export function ChatWorkspaceV2({
       <Dialog open={shareToGroupOpen} title={en ? "Share to a group" : "Partager dans un groupe"} onClose={() => setShareToGroupOpen(false)}>{activeConversation ? <form onSubmit={shareToGroup} className="grid gap-3"><select name="groupId" required className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold"><option value="">{en ? "Choose a group" : "Choisir un groupe"}</option>{collaborationGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select><Input name="content" defaultValue={en ? `Shared conversation: ${activeConversation.title}` : `Conversation partagée : ${activeConversation.title}`} /><Button type="submit">{en ? "Share" : "Partager"}</Button></form> : null}</Dialog>
       <Dialog open={projectDialog === "create" || projectDialog === "rename"} title={projectDialog === "rename" ? (en ? "Rename project" : "Renommer le projet") : (en ? "New project" : "Nouveau projet")} onClose={() => { setProjectDialog(null); setSelectedProject(null); }}><form onSubmit={saveProject} className="grid gap-3"><Input name="name" defaultValue={selectedProject?.name || ""} required /><Button type="submit">{en ? "Save" : "Enregistrer"}</Button></form></Dialog>
       <Dialog open={projectDialog === "delete"} title={en ? "Delete project" : "Supprimer le projet"} onClose={() => { setProjectDialog(null); setSelectedProject(null); }} footer={<><Button variant="outline" onClick={() => setProjectDialog(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteProject()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{en ? "Conversations are kept and become unfiled." : "Les conversations sont conservées et replacées sans projet."}</p></Dialog>
-    </div>
+    </AssistantShell>
   );
 }
 
