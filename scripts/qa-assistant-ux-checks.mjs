@@ -217,5 +217,5 @@ assert(vercel.includes('"main": true') && vercel.includes('"*": false') && verce
 console.log("Assistant UI/UX, rich chatbot output, versioned product awareness, current Google MCP OAuth scopes, canonical module labels, encrypted tenant-safe OAuth, mobile collaboration composer and production-only CI/CD QA passed.");
 
 const sharedComposer = read("components/chat/assistant-conversation-ui.tsx");
-assert(sharedComposer.includes("data-assistant-composer-input") && sharedComposer.includes("Math.min(height, 160)") && sharedComposer.includes("ResizeObserver"), "Assistant composer must grow within a bounded height");
+assert(sharedComposer.includes("data-assistant-composer-input") && sharedComposer.includes("Math.min(height, COMPOSER_MAX_HEIGHT)") && sharedComposer.includes("COMPOSER_MAX_HEIGHT = 240") && sharedComposer.includes("ResizeObserver"), "Assistant composer must grow within a bounded height");
 assert(chatWorkspace.includes("<AssistantReusePrompt") && enterpriseWorkspace.includes("<AssistantReusePrompt"), "Both assistants must allow safe reuse of a persisted question as an editable draft");

@@ -8,6 +8,16 @@
 
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
+## Harnais IA 2/3 : fil, saisie, outils et validation · #1470
+
+- [ ] Chatbot et Assistant IA entreprise, ordinateur puis iPhone (Safari et application installée), thème clair puis sombre, FR puis EN : vos messages en bulle claire, réponses sans bulle, actions de 44 px au survol ou au focus (toujours visibles sur iPhone), copier et noter une réponse.
+- [ ] Saisie : menu « + » (Mémoire, sources, applications connectées), menu du modèle qui ouvre les réglages, puce de chaque contexte actif et son retrait, Entrée envoie, Maj + Entrée passe à la ligne, Arrêter au même endroit qu’Envoyer et Échap arrête la réponse ; la saisie grandit jusqu’à dix lignes puis défile.
+- [ ] Validation dans le fil (ticket support ou message à DTSC demandé à l’IA générale ; action métier demandée à l’IA entreprise) : badge « À valider », aperçu intégral, rappel dans l’en-tête qui y mène, Refuser puis Valider ; la carte devient « Refusé » ou « Validé à … » ; écrire « oui » dans la saisie ne valide rien.
+- [ ] Agent : une action sensible demandée par l’agent s’affiche avec la même carte ; Refuser arrête l’agent, Valider le laisse reprendre.
+- [ ] Renommer / classer et Partager dans un groupe : le sélecteur commun s’ouvre au clavier et au doigt ; « Sans projet » retire le projet.
+- [ ] Lecteur d’écran (VoiceOver) : la réponse n’est pas lue mot à mot ; « Réponse en cours » puis « Réponse terminée » sont annoncés ; chaque bouton icône a un nom. 320 px et zoom 200 % sans défilement horizontal.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA 1/3 : coquille, rail et couleurs · #1463
 
 - [ ] Chatbot sur ordinateur, thème clair puis sombre, FR puis EN : rail de conversations à gauche, « Nouvelle conversation » seule action principale, filtres Toutes / Épinglées / Archivées en puces, conversation ouverte marquée par la couleur de sélection, aucun cyan.

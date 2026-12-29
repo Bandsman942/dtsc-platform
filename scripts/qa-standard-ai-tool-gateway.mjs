@@ -12,7 +12,9 @@ const execute = read("lib/ai/tools/execute.ts");
 const executors = read("lib/ai/tools/executors/index.ts");
 const privateExecutors = read("lib/ai/tools/executors/private-actions.ts");
 const taskExecutors = read("lib/ai/tools/executors/task-drafts.ts");
-const confirmationDock = read("components/chat/ai-tool-confirmation-dock.tsx");
+const confirmationDock = read("components/chat/assistant-approvals.tsx");
+const approvalCard = read("components/chat/assistant-thread-ui.tsx");
+const approvalCopy = JSON.parse(read("locales/en.json")).aiHarness;
 const chatPage = read("app/chat/page.tsx");
 const chatWorkspace = read("components/chat/chat-workspace-v2.tsx");
 
@@ -58,8 +60,8 @@ if (!executors.includes("TASK_DRAFT_AI_TOOL_EXECUTORS")) failures.push("task dra
 if (/import\s*\([^)]*toolCode/.test(execute)) failures.push("client toolCode must not drive arbitrary dynamic imports");
 if (!confirmationDock.includes("/api/ai/tools/confirm")) failures.push("chat confirmation UI must call structured confirmation endpoint");
 if (!confirmationDock.includes("/api/ai/tools/cancel")) failures.push("chat confirmation UI must provide cancellation");
-if (!confirmationDock.includes("Typing yes in the chat never authorizes this action")) failures.push("confirmation UI must state natural language is not authorization");
-if (!chatPage.includes("<ChatWorkspaceV2") || !chatWorkspace.includes("<AiToolConfirmationDock conversationId={activeConversationId || null}")) failures.push("the active chat workspace must mount confirmation UI bound to the selected conversation");
+if (!approvalCopy.typedYes?.includes("Typing yes in the chat never authorizes this action") || !approvalCard.includes('t(locale, "typedYes")')) failures.push("confirmation UI must state natural language is not authorization");
+if (!chatPage.includes("<ChatWorkspaceV2") || !chatWorkspace.includes('<AssistantApprovals scope="chatbot" regionId="assistant-approvals" conversationId={activeConversationId || null}')) failures.push("the active chat workspace must mount confirmation UI bound to the selected conversation");
 
 if (failures.length) {
   console.error("AI tool gateway QA failed:\n" + failures.map((item) => `- ${item}`).join("\n"));

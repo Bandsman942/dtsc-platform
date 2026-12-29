@@ -1,11 +1,12 @@
 "use client";
 
-import { Bot, Check, ChevronDown, FileSearch, Loader2, Pencil, PlugZap, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { Bot, Check, ChevronDown, FileSearch, Loader2, Pencil, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
+import { ContextChip } from "@/components/chat/assistant-thread-ui";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ export function AssistantMessage({
   children,
   actions,
   below,
+  locale = "fr",
 }: {
   role: "user" | "assistant" | "system";
   author?: string;
@@ -44,6 +46,7 @@ export function AssistantMessage({
   children: ReactNode;
   actions?: ReactNode;
   below?: ReactNode;
+  locale?: string | null;
 }) {
   const [origin, setOrigin] = useState("");
 
@@ -58,33 +61,34 @@ export function AssistantMessage({
     && typeof children.props.children === "string"
     ? cloneElement(children, { children: resolveAssistantModuleDeeplinks(children.props.children, origin) })
     : children;
+  const t = (key: string) => translate(locale === "en" ? "en" : "fr", "aiHarness." + key);
+  // Actions stay visible on touch screens and appear on hover or focus elsewhere.
+  const actionReveal = "transition-opacity motion-reduce:transition-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100";
 
   if (role === "system") {
-    return <div className="mx-auto max-w-3xl px-4 py-2 text-center text-xs font-semibold text-dtsc-muted">{children}</div>;
+    return <div data-assistant-message="system" className="mx-auto max-w-[45rem] px-4 py-2 text-center text-meta text-dtsc-muted">{children}</div>;
   }
   if (role === "user") {
     return (
-      <div className="mx-auto flex w-full max-w-3xl justify-end px-3 sm:px-5">
-        <div className="group max-w-[88%] sm:max-w-[78%]">
-          <div className="rounded-[1.45rem] rounded-br-md bg-[#002b5b] px-4 py-3 text-sm leading-7 text-white shadow-sm">{children}</div>
-          <div className="mt-1 flex items-center justify-end gap-2 px-1 text-[0.68rem] font-semibold text-dtsc-muted">
-            {meta ? <span>{meta}</span> : null}
-            {actions}
-          </div>
-        </div>
-      </div>
+      <article data-assistant-message="user" aria-label={t("you")} className="group mx-auto flex w-full max-w-[45rem] flex-col items-end px-4 py-1 sm:px-5">
+        <div data-assistant-user-bubble className="max-w-[88%] rounded-group bg-dtsc-soft px-4 py-3 text-body text-dtsc-ink [overflow-wrap:anywhere] sm:max-w-[78%]">{children}</div>
+        {meta || actions ? <div className="mt-0.5 flex min-w-0 flex-wrap items-center justify-end gap-1 px-1 text-caption text-dtsc-muted">
+          {meta ? <span>{meta}</span> : null}
+          {actions ? <span className={cn("flex items-center gap-1", actionReveal)}>{actions}</span> : null}
+        </div> : null}
+      </article>
     );
   }
   return (
-    <article className="group mx-auto w-full max-w-3xl px-3 py-2 sm:px-5 sm:py-3">
-      <div className="flex items-center gap-2 text-xs font-black text-dtsc-ink">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-4 w-4" /></span>
-        <span>{author || "Assistant"}</span>
-        {meta ? <span className="font-semibold text-dtsc-muted">· {meta}</span> : null}
+    <article data-assistant-message="assistant" aria-label={author || t("assistant")} className="group mx-auto w-full max-w-[45rem] px-4 py-2 sm:px-5 sm:py-3">
+      <div className="flex min-w-0 items-center gap-2 text-meta font-semibold text-dtsc-ink">
+        <span data-assistant-identity-mark aria-hidden="true" className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-3.5 w-3.5" /></span>
+        <span className="truncate">{author || t("assistant")}</span>
+        {meta ? <span className="shrink-0 font-normal text-dtsc-muted">· {meta}</span> : null}
       </div>
-      <div className={cn("dtsc-assistant-markdown mt-2 min-w-0 text-[0.96rem] leading-7 text-dtsc-ink", ASSISTANT_LINK_STYLES)}>{resolvedChildren}</div>
+      <div className={cn("dtsc-assistant-markdown mt-2 min-w-0 text-body text-dtsc-ink", ASSISTANT_LINK_STYLES)}>{resolvedChildren}</div>
       {below ? <div className="mt-3">{below}</div> : null}
-      {actions ? <div className="mt-2 flex min-h-8 flex-wrap items-center gap-1 opacity-80 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">{actions}</div> : null}
+      {actions ? <div data-assistant-message-actions className={cn("mt-1 flex min-h-11 flex-wrap items-center gap-1", actionReveal)}>{actions}</div> : null}
     </article>
   );
 }
@@ -119,6 +123,9 @@ export function AssistantEmptyState({
   );
 }
 
+/** The composer height grows with the draft up to ten lines, then scrolls. */
+const COMPOSER_MAX_HEIGHT = 240;
+
 export function AssistantComposer({
   value,
   onChange,
@@ -142,6 +149,7 @@ export function AssistantComposer({
   disabled?: boolean;
   sending?: boolean;
   showSendingStatus?: boolean;
+  /** Each context source of the conversation: in the « + » menu, and as a chip while it is active. */
   contextChips?: Array<{ key: string; label: string; active: boolean; disabled?: boolean; onClick: () => void }>;
   modelLabel?: string;
   onSettings?: () => void;
@@ -150,6 +158,8 @@ export function AssistantComposer({
   locale?: string | null;
   compact?: boolean;
 }) {
+  const lang = locale === "en" ? "en" : "fr";
+  const t = (key: string) => translate(lang, "aiHarness." + key);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const node = textareaRef.current;
@@ -157,8 +167,8 @@ export function AssistantComposer({
     const resize = () => {
       node.style.height = "auto";
       const height = node.scrollHeight;
-      node.style.height = Math.min(height, 160) + "px";
-      node.style.overflowY = height > 160 ? "auto" : "hidden";
+      node.style.height = Math.min(height, COMPOSER_MAX_HEIGHT) + "px";
+      node.style.overflowY = height > COMPOSER_MAX_HEIGHT ? "auto" : "hidden";
     };
     resize();
     let width = node.clientWidth;
@@ -166,13 +176,30 @@ export function AssistantComposer({
     observer.observe(node);
     return () => observer.disconnect();
   }, [value]);
+  const activeChips = (contextChips || []).filter((chip) => chip.active);
+  const menuItems: ActionMenuItem[] = [
+    ...(contextChips || []).map((chip) => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick })),
+    { key: "connected-apps", label: t("connectedApps"), icon: PlugZap, separatorBefore: Boolean(contextChips?.length), href: "/ai/apps" },
+  ];
+  const stopping = Boolean(sending && onStop);
   return (
-    <div data-assistant-composer-root data-compact={compact ? "true" : undefined} className={cn("shrink-0 bg-gradient-to-t from-dtsc-surface via-dtsc-surface to-transparent px-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-4", compact && "border-t border-dtsc-border bg-dtsc-surface pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:pb-2")}>
-      <form onSubmit={onSubmit} className="mx-auto w-full max-w-3xl rounded-[1.65rem] border border-dtsc-border bg-dtsc-surface p-2 shadow-[0_12px_42px_rgba(0,23,54,0.12)]">
+    <div data-assistant-composer-root data-compact={compact ? "true" : undefined} className="shrink-0 bg-dtsc-page px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-3">
+      <form
+        onSubmit={onSubmit}
+        onKeyDown={(event) => {
+          // Escape stops a response in progress, without leaving the draft.
+          if (event.key === "Escape" && stopping && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            onStop?.();
+          }
+        }}
+        className="mx-auto w-full max-w-[45rem] rounded-group border border-input bg-dtsc-surface p-2 transition-colors focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus motion-reduce:transition-none"
+      >
         <textarea
           ref={textareaRef}
           data-assistant-composer-input
           aria-label={placeholder}
+          aria-describedby={stopping ? "assistant-composer-stop-hint" : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -184,33 +211,34 @@ export function AssistantComposer({
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className={cn("block max-h-40 min-h-12 w-full resize-none bg-transparent px-3 py-2 text-[0.96rem] leading-6 text-dtsc-ink outline-none placeholder:text-dtsc-muted", compact && "min-h-10 py-1.5")}
+          className="block min-h-11 w-full resize-none bg-transparent px-3 py-2.5 text-body text-dtsc-ink outline-none placeholder:text-dtsc-muted disabled:cursor-not-allowed"
+          style={{ maxHeight: COMPOSER_MAX_HEIGHT }}
         />
-        <div className="flex min-w-0 items-center gap-1.5 px-1 pb-1">
-          {compact ? <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden"><ActionMenu label={translate(locale === "en" ? "en" : "fr", "enterpriseAiShell.composerTools")} align="left" items={(contextChips || []).map(chip => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick }))} /><span className="min-w-0 flex-1 truncate text-xs text-dtsc-muted">{modelLabel}</span></div> : null}
-          <div data-horizontal-rail className={cn("flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", compact && "hidden lg:flex")}>
-            {contextChips?.map((chip) => (
-              <button key={chip.key} type="button" disabled={chip.disabled} onClick={chip.onClick} className={cn("inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[0.7rem] font-black transition", chip.active ? "border-transparent bg-dtsc-selected text-dtsc-ink" : "border-dtsc-border bg-dtsc-page text-dtsc-muted", chip.disabled && "cursor-not-allowed opacity-45")}>
-                {chip.active ? <Check className="h-3 w-3" /> : <FileSearch className="h-3 w-3" />}{chip.label}
-              </button>
-            ))}
-            {modelLabel ? <button type="button" onClick={onSettings} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-dtsc-border bg-dtsc-page px-2.5 text-[0.7rem] font-black text-dtsc-muted"><span className="max-w-28 truncate">{modelLabel}</span><ChevronDown className="h-3 w-3" /></button> : null}
+        <div className="flex min-w-0 items-center gap-1">
+          <ActionMenu label={translate(lang, "enterpriseAiShell.composerTools")} align="left" items={menuItems}
+            trigger={<Plus aria-hidden="true" className="h-5 w-5" />}
+            triggerClassName="h-11 w-11 shrink-0 justify-center rounded-full border-0 bg-transparent px-0 text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink" />
+          {onSettings ? <ActionMenu label={`${t("modelSettings")}${modelLabel ? " · " + modelLabel : ""}`} align="left"
+            items={[{ key: "settings", label: t("modelSettings"), icon: Settings2, onSelect: onSettings }]}
+            trigger={<><span className="max-w-24 truncate sm:max-w-40">{modelLabel || t("model")}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" /></>}
+            triggerClassName="shrink-0 gap-1 rounded-full border-0 bg-transparent px-2 text-meta font-medium text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink" /> : null}
+          <div data-horizontal-rail data-assistant-context-chips aria-label={t("activeContexts")} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {activeChips.map((chip) => <ContextChip key={chip.key} locale={lang} label={chip.label} icon={<Check />} onRemove={chip.onClick} removeDisabled={chip.disabled} />)}
           </div>
-          <Button type="button" variant="ghost" size="icon" onClick={() => window.location.assign("/ai/apps")} className="h-9 w-9 shrink-0 rounded-full" aria-label="Applications connectées" title="Applications connectées"><PlugZap className="h-4 w-4" /></Button>
-          {onSettings ? <Button type="button" variant="ghost" size="icon" onClick={onSettings} className="h-9 w-9 shrink-0 rounded-full" aria-label="Assistant settings"><Settings2 className="h-4 w-4" /></Button> : null}
-          {sending && onStop ? (
-            <Button type="button" size="icon" variant="outline" onClick={onStop} className="h-10 w-10 shrink-0 rounded-full" aria-label={locale === "en" ? "Stop response" : "Arrêter la réponse"} title={locale === "en" ? "Stop response" : "Arrêter la réponse"}>
-              <Square className="h-4 w-4 fill-current" />
+          {stopping ? (
+            <Button type="button" size="icon" variant="outline" onClick={onStop} className="h-11 w-11 shrink-0 rounded-full" aria-label={t("stop")} title={t("stop")}>
+              <Square aria-hidden="true" className="h-4 w-4 fill-current" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-10 w-10 shrink-0 rounded-full" aria-label={locale === "en" ? "Send" : "Envoyer"}>
-              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-11 w-11 shrink-0 rounded-full" aria-label={t("send")} title={t("send")}>
+              {sending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className="h-4 w-4" />}
             </Button>
           )}
         </div>
       </form>
-      {sending && showSendingStatus ? <p role="status" className="mx-auto mt-1 max-w-3xl text-center text-xs text-dtsc-muted">{locale === "en" ? "Receiving response…" : "Réponse en cours…"}</p> : null}
-      {helper ? <p className={cn("mx-auto mt-1.5 max-w-3xl px-3 text-center text-[0.65rem] font-semibold text-dtsc-muted", compact && "mt-0.5 leading-tight break-words")}>{helper}</p> : null}
+      {stopping ? <p id="assistant-composer-stop-hint" className="sr-only">{t("stopHint")}</p> : null}
+      {sending && showSendingStatus ? <p className="mx-auto mt-1 max-w-[45rem] text-center text-caption text-dtsc-muted">{t("responding")}…</p> : null}
+      {helper ? <p className={cn("mx-auto mt-1 max-w-[45rem] px-3 text-center text-caption text-dtsc-muted [overflow-wrap:anywhere]", compact && "mt-0.5")}>{helper}</p> : null}
     </div>
   );
 }
@@ -247,44 +275,44 @@ export function AssistantConversationSettingsDialog({
     <Dialog open={open} title={title} description={en ? "These settings apply only to this conversation." : "Ces réglages s’appliquent uniquement à cette conversation."} onClose={onClose} className="max-h-[92dvh] max-w-2xl overflow-y-auto">
       <div className="grid gap-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Model" : "Modèle"}
+          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Model" : "Modèle"}
             <select value={preference.modelOverride || ""} onChange={(event) => { const modelOverride = event.target.value || null; const nextModel = models.find((model) => model.id === modelOverride); onChange({ ...preference, modelOverride, reasoningEffort: modelOverride && !nextModel?.reasoning ? "AUTO" : preference.reasoningEffort }); }} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
               <option value="">{en ? "Automatic / account default" : "Automatique / défaut du compte"}</option>
               {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
             </select>
           </label>
-          <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Response style" : "Style de réponse"}
+          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Response style" : "Style de réponse"}
             <select value={preference.responseStyle || "PROFESSIONAL"} onChange={(event) => onChange({ ...preference, responseStyle: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
               <option value="PROFESSIONAL">{en ? "Professional" : "Professionnel"}</option><option value="DIRECT">{en ? "Direct" : "Direct"}</option><option value="DETAILED">{en ? "Pedagogical" : "Pédagogique"}</option><option value="EXECUTIVE">Executive</option>
             </select>
           </label>
-          <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Response length" : "Longueur"}
+          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Response length" : "Longueur"}
             <select value={preference.responseLength || "BALANCED"} onChange={(event) => onChange({ ...preference, responseLength: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
               <option value="SHORT">{en ? "Short" : "Courte"}</option><option value="BALANCED">{en ? "Balanced" : "Équilibrée"}</option><option value="DETAILED">{en ? "Detailed" : "Détaillée"}</option>
             </select>
           </label>
-          <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Reasoning level" : "Niveau de raisonnement"}
+          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Reasoning level" : "Niveau de raisonnement"}
             <select value={reasoningAvailable ? preference.reasoningEffort : "AUTO"} disabled={!reasoningAvailable} onChange={(event) => onChange({ ...preference, reasoningEffort: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold disabled:opacity-50">
               <option value="AUTO">{en ? "Automatic" : "Automatique"}</option><option value="LOW">{en ? "Low" : "Faible"}</option><option value="MEDIUM">{en ? "Medium" : "Moyen"}</option><option value="HIGH">{en ? "High" : "Élevé"}</option>
             </select>
-            <span className="text-xs font-semibold text-dtsc-muted">{reasoningAvailable ? (en ? "Controls effort without exposing private reasoning." : "Ajuste l’effort sans exposer le raisonnement interne.") : (en ? "This model does not support configurable reasoning." : "Ce modèle ne permet pas de régler le raisonnement.")}</span>
+            <span className="text-caption text-dtsc-muted">{reasoningAvailable ? (en ? "Controls effort without exposing private reasoning." : "Ajuste l’effort sans exposer le raisonnement interne.") : (en ? "This model does not support configurable reasoning." : "Ce modèle ne permet pas de régler le raisonnement.")}</span>
           </label>
         </div>
         <div className="grid gap-2">
-          <p className="text-xs font-black uppercase tracking-[0.12em] text-dtsc-muted">{en ? "Context and sources" : "Contexte et sources"}</p>
+          <p className="text-meta font-semibold text-dtsc-muted">{en ? "Context and sources" : "Contexte et sources"}</p>
           {sourceHelp}
           {sourceOptions.map((option) => {
             const active = Boolean(preference[option.key]);
-            return <button key={option.key} type="button" aria-pressed={active} disabled={option.disabled || saving} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex min-w-0 max-w-full items-start gap-3 rounded-2xl border p-3 text-left transition [overflow-wrap:anywhere]", active ? "border-dtsc-ink bg-dtsc-selected" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{option.description}</span></span></button>;
+            return <button key={option.key} type="button" aria-pressed={active} disabled={option.disabled || saving} onClick={() => onChange({ ...preference, [option.key]: !active })} className={cn("flex min-w-0 max-w-full items-start gap-3 rounded-2xl border p-3 text-left transition [overflow-wrap:anywhere]", active ? "border-dtsc-ink bg-dtsc-selected" : "border-dtsc-border bg-dtsc-page", option.disabled && "cursor-not-allowed opacity-50")}><span className={cn("mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", active ? "border-dtsc-action bg-dtsc-action text-dtsc-action-text" : "border-dtsc-border")}>{active ? <Check className="h-3 w-3" /> : null}</span><span><strong className="block text-sm text-dtsc-ink">{option.label}</strong><span className="mt-0.5 block text-caption text-dtsc-muted">{option.description}</span></span></button>;
           })}
         </div>
         <button type="button" onClick={() => window.location.assign("/ai/apps")} className="flex items-start gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-left transition hover:bg-dtsc-soft">
           <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-dtsc-soft text-dtsc-muted"><PlugZap className="h-4 w-4" /></span>
-          <span><strong className="block text-sm text-dtsc-ink">{en ? "Connected applications" : "Applications connectées"}</strong><span className="mt-0.5 block text-xs leading-5 text-dtsc-muted">{en ? "See which MCP applications are certified and available for DTSC AI." : "Voir quelles applications MCP sont certifiées et disponibles pour l’IA DTSC."}</span></span>
+          <span><strong className="block text-sm text-dtsc-ink">{en ? "Connected applications" : "Applications connectées"}</strong><span className="mt-0.5 block text-caption text-dtsc-muted">{en ? "See which MCP applications are certified and available for DTSC AI." : "Voir quelles applications MCP sont certifiées et disponibles pour l’IA DTSC."}</span></span>
         </button>
-        <label className="grid gap-1.5 text-sm font-black text-dtsc-ink">{en ? "Conversation instructions" : "Instructions de conversation"}
+        <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Conversation instructions" : "Instructions de conversation"}
           <textarea value={preference.customInstructions || ""} onChange={(event) => onChange({ ...preference, customInstructions: event.target.value })} maxLength={4000} rows={5} placeholder={en ? "Example: Always start with an executive summary…" : "Ex. : commence toujours par une synthèse exécutive…"} className="resize-y rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-medium leading-6 outline-none focus:border-dtsc-focus" />
-          <span className="text-xs font-semibold text-dtsc-muted">{en ? "These instructions never bypass DTSC permissions or safety rules." : "Ces instructions ne contournent jamais les permissions ni les règles de sécurité DTSC."}</span>
+          <span className="text-caption text-dtsc-muted">{en ? "These instructions never bypass DTSC permissions or safety rules." : "Ces instructions ne contournent jamais les permissions ni les règles de sécurité DTSC."}</span>
         </label>
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>{en ? "Cancel" : "Annuler"}</Button><Button type="button" disabled={saving} onClick={onSave}>{en ? "Save" : "Enregistrer"}</Button></div>
       </div>
@@ -299,7 +327,7 @@ export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
 }) {
   const t = (key: string) => translate(locale, "assistantRich." + key);
   const key = state === "saved" ? "historySaved" : state === "stopped" ? "historyStopped" : "historyUncertain";
-  return <div data-assistant-history-recovery role="status" className="mx-3 mb-1 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-dtsc-border bg-dtsc-surface px-3 py-2 text-xs text-dtsc-ink sm:mx-5">
+  return <div data-assistant-history-recovery role="status" className="mx-3 mb-1 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-meta text-dtsc-ink sm:mx-5">
     <span className="min-w-0 flex-1">{t(key)}</span>
     <Button type="button" variant="outline" size="sm" className="min-h-10 shrink-0" disabled={busy} onClick={onRead}>{t("historyRefresh")}</Button>
   </div>;
@@ -309,5 +337,5 @@ export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
  * historical messages, executes a turn or overwrites a different draft. */
 export function AssistantReusePrompt({ locale, disabled, onReuse }: { locale: string; disabled: boolean; onReuse: () => void }) {
   const label = translate(locale, "assistantRich.reusePrompt");
-  return <button data-assistant-reuse-prompt type="button" aria-label={label} title={label} disabled={disabled} onClick={onReuse} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2 disabled:opacity-50"><Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span>{label}</span></button>;
+  return <button data-assistant-reuse-prompt type="button" aria-label={label} title={label} disabled={disabled} onClick={onReuse} className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-caption font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"><Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span>{label}</span></button>;
 }

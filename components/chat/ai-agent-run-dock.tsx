@@ -17,6 +17,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
+import { ApprovalCard } from "@/components/chat/assistant-thread-ui";
+import { approvalPreview } from "@/components/chat/assistant-approvals";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -506,20 +508,20 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
             <div className="rounded-2xl border border-dtsc-border bg-dtsc-page/80">
               <button type="button" onClick={() => setDetailsOpen((value) => !value)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
                 <span className={cn("h-2.5 w-2.5 rounded-full", snapshot.status === "FAILED" || snapshot.status === "BUDGET_EXHAUSTED" ? "bg-rose-500" : snapshot.status === "COMPLETED" ? "bg-emerald-500" : "bg-dtsc-info")} />
-                <span className="flex-1 text-xs font-black text-dtsc-ink">{statusLabel(snapshot.status, en)}</span>
-                <span className="text-[0.68rem] font-semibold text-dtsc-muted">{snapshot.currentStep}/{snapshot.limits.maxSteps}</span>
+                <span className="flex-1 text-meta font-semibold text-dtsc-ink">{statusLabel(snapshot.status, en)}</span>
+                <span className="text-caption text-dtsc-muted">{snapshot.currentStep}/{snapshot.limits.maxSteps}</span>
                 {detailsOpen ? <ChevronUp className="h-4 w-4 text-dtsc-muted" /> : <ChevronDown className="h-4 w-4 text-dtsc-muted" />}
               </button>
               {detailsOpen ? (
                 <div className="border-t border-dtsc-border/70 p-3">
-                  <div className="grid grid-cols-2 gap-2 text-[0.68rem] font-semibold text-dtsc-muted">
+                  <div className="grid grid-cols-2 gap-2 text-caption text-dtsc-muted">
                     <span className="inline-flex items-center gap-1.5"><Coins className="h-3.5 w-3.5" /> {snapshot.usage.totalTokens}/{snapshot.limits.maxTokens} tokens</span>
                     <span className="inline-flex items-center gap-1.5"><Wrench className="h-3.5 w-3.5" /> {snapshot.toolCallCount}/{snapshot.limits.maxToolCalls} {en ? "tools" : "outils"}</span>
                   </div>
                   {latestSteps.length ? (
                     <div className="mt-3 grid gap-1.5">
                       {latestSteps.map((step) => (
-                        <div key={step.id} className="flex items-center gap-2 rounded-xl bg-dtsc-surface px-2.5 py-2 text-[0.7rem]">
+                        <div key={step.id} className="flex items-center gap-2 rounded-xl bg-dtsc-surface px-2.5 py-2 text-caption">
                           {SUCCESS_STEP_STATUSES.has(step.status) ? (
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                           ) : ACTIVE_STEP_STATUSES.has(step.status) ? (
@@ -527,7 +529,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                           ) : (
                             <CircleStop className="h-3.5 w-3.5 shrink-0 text-rose-500" />
                           )}
-                          <span className="min-w-0 flex-1 truncate font-bold text-dtsc-ink">{stepLabel(step, en)}</span>
+                          <span className="min-w-0 flex-1 truncate font-semibold text-dtsc-ink">{stepLabel(step, en)}</span>
                           {step.totalTokens ? <span className="text-dtsc-muted">{step.totalTokens} t</span> : null}
                         </div>
                       ))}
@@ -539,27 +541,11 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           ) : null}
 
           {confirmation ? (
-            <div className="rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3">
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-xs font-black text-dtsc-ink">{en ? "Sensitive action awaiting your approval" : "Action sensible en attente de votre validation"}</strong>
-                  <p className="mt-1 text-xs leading-5 text-dtsc-muted">{humanToolLabel(confirmation.toolCode, en)}</p>
-                  {canApprovePreview && confirmation.preview ? (
-                    <div className="mt-2 space-y-2 text-xs text-dtsc-ink">
-                      <p><strong>{en ? "Subject:" : "Objet : "}</strong> {confirmation.preview.subject}</p>
-                      {humanPriorityLabel(confirmation.preview.priority, en) ? <p><strong>{en ? "Priority:" : "Priorité : "}</strong> {humanPriorityLabel(confirmation.preview.priority, en)}</p> : null}
-                      <p className="font-bold">{en ? "Full message to send:" : "Message intégral à envoyer :"}</p>
-                      <p className="whitespace-pre-wrap break-words rounded-xl border border-dtsc-border bg-dtsc-surface p-2" aria-label={en ? "Full text to approve" : "Texte intégral à valider"}>{confirmation.preview.message}</p>
-                    </div>
-                  ) : <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">{en ? "This action has no complete, verifiable preview. Approval is disabled; reject it and submit a new request." : "Cette action ne possède pas d’aperçu complet vérifiable. La validation est désactivée ; refusez l’action et reformulez votre demande."}</p>}
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={() => void confirmAction()} disabled={confirmBusy || !canApprovePreview}>{confirmBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}{en ? "Approve" : "Valider"}</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => void rejectAction()} disabled={confirmBusy}>{en ? "Reject" : "Refuser"}</Button>
-              </div>
-            </div>
+            <ApprovalCard locale={locale} title={humanToolLabel(confirmation.toolCode, en)}
+              fields={canApprovePreview && confirmation.preview ? approvalPreview({ ...confirmation, conversationId: null, turnId: null, expiresAt: "", createdAt: "" }, locale).fields : []}
+              consequence={translate(locale, "aiHarness.consequenceAgent")}
+              incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}
+              busy={confirmBusy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()} />
           ) : null}
       </div>
 

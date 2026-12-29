@@ -79,7 +79,7 @@ test("QA1244 persisted rich response widgets in both real assistant workspaces",
       await composer.fill("Line one\nLine two\nLine three");
       await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeGreaterThan(initialHeight);
       await composer.fill(Array.from({length:20},(_,i)=>"Line "+i).join("\n"));
-      await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(161);
+      await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(241);
       await expect.poll(()=>composer.evaluate(node=>node.scrollHeight-node.clientHeight)).toBeGreaterThan(5);
       await composer.fill("");
       await expect.poll(()=>composer.evaluate(node=>node.getBoundingClientRect().height)).toBeLessThanOrEqual(initialHeight+1);
