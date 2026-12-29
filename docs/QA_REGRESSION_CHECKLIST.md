@@ -8,6 +8,13 @@
 
 > **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
 
+## Harnais IA : saisie compacte du mode Agent et éditeur riche du Studio · #1474
+
+- [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
+- [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
+- [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA 3/3 : agent, résultats et graphiques · #1472
 
 - [ ] Agent de l’IA générale (bascule Agent) et agent de l’IA entreprise (actions rapides > Mode agent), ordinateur puis iPhone, thème clair puis sombre, FR puis EN : l’état s’écrit en mots, les étapes s’ajoutent une à une puis se replient à la fin, l’avancement et la durée bougent, Arrêter reste dans l’en-tête et arrête l’agent.

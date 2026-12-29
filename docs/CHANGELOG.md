@@ -1,3 +1,10 @@
+## 2026-12-29 — v1.86.0 candidate — Harnais IA : saisie compacte du mode Agent et éditeur riche du Studio (#1474)
+
+- Mode Agent intégré (`AiAgentRunDock inline`) : objectif dans une carte `rounded-group border-input` comme la saisie de la Discussion, champ d’une ligne qui grandit jusqu’à 160 px, lancement par un bouton rond de 44 px nommé (Entrée sur ordinateur, Maj+Entrée pour une nouvelle ligne), libellé gardé pour les lecteurs d’écran.
+- Suggestions (« Vérifier mes applications », « Gérer les connexions ») en puces sur une ligne, seulement quand le champ est vide ; rappel de sécurité sur une ligne dépliable (`data-agent-safety`) à la place de l’encart ; la zone de suivi n’existe que s’il y a une exécution, une réponse, une validation ou un message, plafonnée à 45 % de la hauteur (fin du bloc fixe de 55 %). La fenêtre de l’IA entreprise garde sa disposition.
+- Studio : `AssistantRichDocument` (Tiptap, déjà présent dans le dépôt) ouvert par défaut, barre de 14 actions de 44 px qui disent leur état, collage HTML nettoyé, taille maximale du document respectée. `lib/ai/assistant-rich-markdown.ts` convertit le Markdown du document dans les deux sens ; tableaux, HTML, images, code indenté et blocs `dtsc-*` restent des blocs conservés en lecture seule. Un document que l’éditeur réécrirait l’annonce avant toute modification. Source (barre Markdown et aperçu) et Blocs visuels restent disponibles.
+- Contrat `AI_HARNESS.followup`, QA #1474 dans la régression (dont les allers-retours Markdown exacts), test du Studio adapté et étendu à l’éditeur riche. Aucun changement d’API, de droits ni de schéma.
+
 ## 2026-12-29 — v1.85.0 candidate — Harnais IA 3/3 : agent, résultats et graphiques du design 3.0 (#1472)
 
 - `AgentRunPanel` (`components/chat/assistant-agent-panel.tsx`) commun à l’agent général, à l’agent de l’IA entreprise et au Copilote des collaborateurs : `StatusBadge` des neuf états du cahier, Arrêter dans l’en-tête, étapes en `ToolCallRow` repliées à la fin de l’exécution, avancement en étapes, durée et jauge `dtsc-info`, jetons au lieu de « t » et « tokens », annonce polie de chaque état.
