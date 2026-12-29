@@ -6,19 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.83.0
+## Version du dépôt · v1.84.0
 
-Le Chatbot et l’Assistant IA entreprise passent au design 3.0 pour leur coquille, leur rail et leurs couleurs (lot 7, sous-lot 1/3, #1463). Les deux assistants partagent le même rail de conversations : une seule action principale, des filtres sous forme de puces, la conversation ouverte marquée par la couleur de sélection et une feuille plein écran sur téléphone. L’assistant entreprise ajoute seulement le repère de l’entreprise, dans sa couleur, et ses rubriques. Le cyan disparaît des harnais IA.
+Le Chatbot et l’Assistant IA entreprise passent au design 3.0 pour leur fil, leur saisie, leurs outils et leurs validations (lot 7, sous-lot 2/3, #1470). Vos messages s’affichent dans une bulle claire, les réponses sans bulle, en largeur de lecture ; les actions d’un message font 44 px et apparaissent au survol ou au focus. La saisie est la même dans les deux assistants : un menu « + » pour la mémoire, les sources et les applications connectées, le modèle et ses réglages dans un menu, chaque contexte actif en puce que l’on retire d’un geste, et Arrêter à la place d’Envoyer pendant une réponse (Échap l’arrête aussi).
 
-Le fil de messages, la saisie, les outils, l’agent et les résultats gardent leur présentation actuelle jusqu’aux sous-lots 2/3 et 3/3. Aucun changement de données, de droits ni de comportement des conversations.
+Les actions sensibles ne flottent plus par-dessus la conversation : elles s’affichent dans le fil, avec leur aperçu intégral, Valider et Refuser, puis restent dans l’historique sous la forme « Validé à … » ou « Refusé ». Les actions réellement exécutées s’affichent en lignes dépliables. Les listes Renommer et Partager utilisent le sélecteur commun.
 
-Les notes de consultation et les résultats de laboratoire sont chiffrés dans la base, comme la fiche patient et le dossier médical depuis la v1.80.2 : motif, anamnèse, examens, diagnostics, plan, prescription et conseils des consultations, indication, notes, résultats et interprétations des examens. L’application les affiche comme avant. La recherche de la liste des consultations porte sur le numéro et le patient, et la recherche dans l’écran porte toujours sur le motif. Les données déjà enregistrées sont chiffrées par le traitement de nuit.
-
-Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
-
-### Vérifier la version en service
-
-La version ci-dessus suit [package.json](package.json). Pour identifier une livraison, ouvrir la [Release publiée](https://github.com/Bandsman942/dtsc-platform/releases/latest) et comparer son SHA au déploiement Vercel Production. En cas de retour arrière, consulter la [Release du SHA restauré](https://github.com/Bandsman942/dtsc-platform/releases). Le dernier numéro publié peut alors différer du code en service.
+L’agent, le panneau de résultats et les couleurs des graphiques gardent leur présentation actuelle jusqu’au sous-lot 3/3. Aucun changement de données, de droits ni d’API.
 
 ## Parcours
 

@@ -1,3 +1,13 @@
+## 2026-12-29 — v1.84.0 candidate — Harnais IA 2/3 : fil, saisie, outils et validation du design 3.0 (#1470)
+
+- Messages : bulle `dtsc-soft` sans ombre pour vos messages (fin de la bulle marine), réponses sans bulle en `text-body` sur 45 rem, repère de 24 px en `dtsc-accent`, chaque message est un article nommé « Vous » ou par l’assistant, actions de 44 px nommées et traduites, visibles au survol et au focus.
+- Saisie commune (`AssistantComposer`) : carte `dtsc-surface` au bord de champ, menu « + » (mémoire, sources, applications connectées), modèle et réglages en `ActionMenu`, contextes actifs en `ContextChip` avec retrait nommé, Envoyer de 44 px remplacé au même endroit par Arrêter, Échap arrête la réponse, hauteur jusqu’à 240 px.
+- Fil en `role="log"` silencieux ; une région polie annonce « Réponse en cours » puis « Réponse terminée ».
+- Validations : `ApprovalCard` dans le fil (badge « À valider », aperçu intégral, conséquence en une ligne, Valider désactivé si l’aperçu d’un ticket ou d’un message est incomplet), repli en « Validé à … » ou « Refusé », rappel dans l’en-tête. Suppression de `ai-tool-confirmation-dock.tsx` et de la carte flottante `enterprise-ai-tool-confirmation-bridge.tsx` ; l’encart ambre de l’agent utilise la même carte. Les actions préparées dans le Studio restent validées dans le Studio (le serveur les refusait déjà hors de lui).
+- `ToolCallRow` pour les actions réellement exécutées et les outils métier lus ; citations de l’IA entreprise en puces numérotées.
+- Renommer et Partager utilisent le sélecteur commun ; typographie des harnais à 12 px au moins et graisse 600 au plus (compteurs `aiHarnessBlackWeight` et `aiHarnessTextUnder12px` à zéro).
+- Contrat `AI_HARNESS.thread`, QA #1470 dans la régression, tests adaptés à la même intention. Aucun changement d’API, de droits ni de schéma.
+
 ## 2026-12-29 — v1.83.0 candidate — Harnais IA 1/3 : coquille, rail et couleurs du design 3.0 (#1463)
 
 - Le Chatbot et l’Assistant IA entreprise partagent une seule coquille (`AssistantShell`) : rail de 280 px, fil au centre, feuille plein écran sur téléphone avec Échap et retour du focus.

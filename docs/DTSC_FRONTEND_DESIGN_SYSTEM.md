@@ -263,7 +263,7 @@ Livré par #1351. Chaque entreprise cliente choisit sa couleur dans Administrati
 
 ## Harnais IA (#1463)
 
-Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la coquille, le rail et les couleurs du Chatbot (`/chat`) et de l’Assistant IA entreprise. Tant que les sous-lots 2/3 et 3/3 ne sont pas livrés, le fil, la saisie, les outils, l’agent et les résultats gardent les règles Design 2.0.
+Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la coquille, le rail et les couleurs du Chatbot (`/chat`) et de l’Assistant IA entreprise ; le sous-lot 2/3 (#1470) le fil, la saisie, les outils et les validations. Tant que le sous-lot 3/3 n’est pas livré, l’agent, les résultats et les graphiques gardent les règles Design 2.0.
 
 - **Coquille** : `AssistantShell` (`components/chat/assistant-shell.tsx`) pose le rail de 280 px à gauche et le fil au centre. Sur téléphone, le rail devient une feuille plein écran, fermée par Échap ou par son bouton, qui rend le focus à ce qui l’a ouverte. Les deux harnais la remplissent ; aucun ne dessine sa propre coquille.
 - **Rail** : `ConversationRail`. « Nouvelle conversation » en est la seule action principale. Recherche, puis filtres Toutes, Épinglées et Archivées en `FilterChip`. Groupes par projet puis par jour, titrés en `text-meta` graisse 600, sans capitales. Une ligne fait 44 px ; la conversation ouverte prend `dtsc-selected`.
@@ -271,7 +271,10 @@ Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la c
 - **En-tête du fil** : `ThreadHeader`. Titre en `text-heading`, retour vers le rail sur téléphone, menu « … ». La bascule Discussion / Agent est un `ViewSwitch` (`AssistantModeSwitch`).
 - **État vide** : un seul, `AssistantEmptyState`, fondé sur `EmptyState`, pour les deux harnais.
 - **Couleurs** : plus de cyan dans les fichiers des harnais. Sélection en `dtsc-selected`, action principale en `dtsc-action`, états en `dtsc-info`, `dtsc-warning` ou leurs fonds, liens des réponses en `dtsc-blue`.
-- **Contrôle** : `AI_HARNESS` de `scripts/lib/design-contract.mjs` liste les fichiers des harnais et les classes de la coquille. `qa-design-drift-1328` compte à part leur cyan (zéro), leurs couleurs hexadécimales, leurs graisses 900 et leurs textes sous 12 px. `scripts/qa-ai-harness-design-1463.mjs` vérifie la coquille commune.
+- **Messages (2/3, #1470)** : vos messages dans une bulle `dtsc-soft`, rayon 16 px, sans ombre ; les réponses sans bulle, en `text-body`, sur 45 rem au plus, avec un repère de 24 px en `dtsc-accent`. Chaque message est un `article` nommé. Les actions d’un message sont des `AssistantMessageAction` de 44 px, nommées, visibles au survol et au focus (toujours sur écran tactile).
+- **Saisie (2/3)** : `AssistantComposer`, la même pour les deux harnais. Carte `dtsc-surface`, bord de champ, rayon 16 px, focus `dtsc-focus`. En bas : menu « + » (contextes, applications connectées), menu du modèle qui ouvre les réglages, `ContextChip` des contextes actifs, puis Envoyer, remplacé au même endroit par Arrêter. Entrée envoie, Maj + Entrée passe à la ligne, Échap arrête une réponse.
+- **Outils et validations (2/3)** : `components/chat/assistant-thread-ui.tsx` porte `ToolCallRow` (ligne repliable, `StatusBadge`, détail sur `dtsc-soft` en police mono), `ApprovalCard` (dans le fil, jamais par-dessus ; Valider n’est jamais le bouton par défaut d’Entrée) et `ApprovalOutcomeRow`. `components/chat/assistant-approvals.tsx` lit les actions en attente, la plus ancienne d’abord. Le fil est un `AssistantThreadLog` (`role="log"`, annonces polies de début et de fin de réponse).
+- **Contrôle** : `AI_HARNESS` de `scripts/lib/design-contract.mjs` liste les fichiers des harnais et les classes de la coquille ; `AI_HARNESS.thread` celles du fil, que vérifie `scripts/qa-ai-harness-thread-1470.mjs`. `qa-design-drift-1328` compte à part leur cyan (zéro), leurs couleurs hexadécimales, leurs graisses 900 et leurs textes sous 12 px. `scripts/qa-ai-harness-design-1463.mjs` vérifie la coquille commune.
 
 ## Contrôle automatique de dérive
 
