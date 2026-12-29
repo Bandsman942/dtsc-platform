@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.82.0
+## Version du dépôt · v1.82.1
 
-Commerce Retail : les listes de règles tarifaires, offres et retours annulent les recherches dépassées, signalent une lecture échouée sans total périmé et permettent de réessayer ; les exports filtrés détectent les pages incomplètes ou dupliquées, et traduisent les libellés FR/EN. Aucun changement de règles de paiement ou stock. La certification des cinq lots reste ouverte (#1112).
+Les notes de consultation et les résultats de laboratoire sont chiffrés dans la base, comme la fiche patient et le dossier médical depuis la v1.80.2 : motif, anamnèse, examens, diagnostics, plan, prescription et conseils des consultations, indication, notes, résultats et interprétations des examens. L’application les affiche comme avant. La recherche de la liste des consultations porte sur le numéro et le patient, et la recherche dans l’écran porte toujours sur le motif. Les données déjà enregistrées sont chiffrées par le traitement de nuit.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 
