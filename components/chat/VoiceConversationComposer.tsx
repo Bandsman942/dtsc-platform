@@ -662,7 +662,7 @@ export function VoiceConversationComposer({
           </div>
 
           <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-            <label className="text-sm font-black text-dtsc-ink" htmlFor="dtsc-ai-reply-context">{aiT("aiProposeReply")}</label>
+            <label className="text-meta font-semibold text-dtsc-ink" htmlFor="dtsc-ai-reply-context">{aiT("aiProposeReply")}</label>
             <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiReplyHelp")}</p>
             <textarea
               id="dtsc-ai-reply-context"

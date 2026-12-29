@@ -48,7 +48,7 @@ function RichResponseWidget({ widget, locale }: { widget: AssistantWidget; local
   return <section data-assistant-rich-widget={widget.kind} className="min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-normal [overflow-wrap:anywhere]">
     <div className="font-semibold text-dtsc-ink">{widget.title}</div>
     <div className="mt-1 text-xs text-dtsc-muted">{widget.context}</div>
-    <div className="mt-1 text-[0.68rem] text-dtsc-muted">{t("generated")}</div>
+    <div className="mt-1 text-caption text-dtsc-muted">{t("generated")}</div>
     {widget.kind === "kpi" ? <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
       {widget.items.map((item, index) => <div key={index} className="min-w-0 rounded-lg border border-dtsc-border p-2">
         <div className="text-xs text-dtsc-muted">{item.label}</div>
@@ -169,7 +169,7 @@ function RichCalendar({ widget, locale }: { widget: Extract<AssistantWidget,{kin
   return <div className="mt-3 min-w-0 space-y-2">
     <div className="font-semibold capitalize text-dtsc-ink">{monthLabel}</div>
     <div className="grid min-w-0 grid-cols-7 gap-0.5">
-      {week.map((day,index)=><div key={index} className="min-w-0 text-center text-[0.65rem] font-semibold text-dtsc-muted">{day}</div>)}
+      {week.map((day,index)=><div key={index} className="min-w-0 text-center text-caption font-semibold text-dtsc-muted">{day}</div>)}
       {days.map((date,index)=>{
         if (!date) return <span key={index} aria-hidden="true"/>;
         const count = widget.events.filter(event=>event.date===date).length;

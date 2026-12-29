@@ -55,10 +55,13 @@ assert(activeAgentApi.includes('take: 20') && activeAgentApi.includes('prisma.ai
 
 
 assert(pendingApi.includes('toolCode !== "SUPPORT_TICKET_CREATE"') && pendingApi.includes('toolCode !== "DTSC_CONTACT_EMAIL_SEND"') && pendingApi.includes('message,'), "Only supported actions expose complete, stored confirmation previews");
-assert(agentDock.includes("canApprovePreview") && agentDock.includes("disabled={confirmBusy || !canApprovePreview}"), "Unknown/incomplete mutation previews cannot be blindly approved");
+// #1470: the agent's approval is the shared card of the thread.
+const approvalCard = read("components/chat/assistant-thread-ui.tsx");
+const approvalPreviews = read("components/chat/assistant-approvals.tsx");
+assert(agentDock.includes("canApprovePreview") && agentDock.includes('incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}') && approvalCard.includes("disabled={busy || Boolean(incompleteReason)}"), "Unknown/incomplete mutation previews cannot be blindly approved");
 assert(agentDock.includes("approvalFailureMessage") && agentDock.includes("ORGANIZATION_ACCESS_DENIED") && agentDock.includes("CONFIRMATION_NOT_FOUND_OR_EXPIRED") && agentDock.includes("RATE_LIMITED"), "Agent approvals must surface specific, localized and safe error causes");
 assert(agentDock.includes('approvalFailureMessage(body?.error || body?.reasonCode, en, "approve")') && agentDock.includes('approvalFailureMessage(body?.error, en, "reject")'), "Approval and rejection must both use backend reason codes, not generic toast errors");
-assert(agentDock.includes("confirmation.preview.message") && agentDock.includes("whitespace-pre-wrap break-words"), "Human approval must display full action text, not only a subject");
+assert(agentDock.includes("approvalPreview({ ...confirmation") && approvalPreviews.includes("value: preview.message, long: true") && approvalCard.includes('field.long && "whitespace-pre-wrap"') && approvalCard.includes("[overflow-wrap:anywhere]"), "Human approval must display full action text, not only a subject");
 assert(agentPersistence.includes('return prisma.$transaction(async (tx) => {') && agentPersistence.includes('tx.aiToolConfirmation.updateMany({'), "Rejecting an Agent action must atomically invalidate its PENDING confirmation");
 assert(agentPersistence.includes('status: "CANCELLED", argumentsJson: Prisma.DbNull') && agentPersistence.includes('pendingConfirmationId: true'), "Rejected approval payload must be invalidated and its arguments purged");
 assert(agentPersistence.includes('where: { ...scopedWhere, status: run.status }') && agentPersistence.includes('organizationId: input.organizationId || null'), "Cancellation must be race-guarded and isolated to the current organization");
