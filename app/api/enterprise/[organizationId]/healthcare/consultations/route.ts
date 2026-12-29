@@ -31,7 +31,7 @@ export async function GET(req: Request, { params }: Params) {
       where: {
         organizationId, ...(status ? { status } : {}), ...(priority ? { priority } : {}), ...(consultationType ? { consultationType } : {}), ...(professionalId ? { professionalId } : {}),
         ...(dateFrom || dateTo ? { consultationDate: { ...(dateFrom ? { gte: new Date(dateFrom) } : {}), ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59.999Z`) } : {}) } } : {}),
-        ...(q ? { OR: [{ consultationNumber: { contains: q, mode: "insensitive" } }, { chiefComplaint: { contains: q, mode: "insensitive" } }, { patient: { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } }] } : {}),
+        ...(q ? { OR: [{ consultationNumber: { contains: q, mode: "insensitive" } }, { patient: { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } }] } : {}),
       },
       orderBy: [{ consultationDate: "desc" }, { createdAt: "desc" }], take: 500,
       include: { patient: { select: { id: true, legacyRecordId: true, patientNumber: true, fullName: true, phonePrimary: true, sex: true, birthDate: true, knownAllergies: true, chronicTreatments: true } }, appointment: { select: { id: true, appointmentNumber: true, appointmentDate: true } }, professional: { select: { id: true, name: true } }, department: { select: { id: true, labelFr: true } }, createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
