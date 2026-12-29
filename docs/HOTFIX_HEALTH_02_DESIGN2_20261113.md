@@ -44,3 +44,6 @@ Le code de main comporte déjà la navigation des onze modules et les garde-fous
 
 
 **Reconciliation 28/12/2026** — candidat v1.82.0 depuis main `3654d07f` (#1437). Le delta métier ci-dessus est conservé ; CI et OWNER_E2E doivent être rejoués sur le nouveau SHA. Les mentions antérieures de version et de base décrivent l'historique.
+
+
+**Réconciliation après fusion #1114 — 29/12/2026.** Candidat v1.83.0 depuis main `22718be09b2ce7987e4a96fe417c4a44001cf41a`. Le delta Santé est préservé à l’identique ; la QA Retail #1466 reste intégralement dans l’arbre du candidat. Nouvelle CI obligatoire sur le SHA réconcilié, puis recette Santé ciblée et OWNER_E2E. Les neuf autres workspaces, exports et certification globale #1147 restent à qualifier.

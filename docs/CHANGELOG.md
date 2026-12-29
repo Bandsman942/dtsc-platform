@@ -1,4 +1,4 @@
-## 2026-12-28 — v1.82.0 candidate — convergence navigation Santé (#1147)
+## 2026-12-28 — v1.83.0 candidate — convergence navigation Santé (#1147)
 
 - Rendez-vous : pages serveur 12 dans le registre et planning, filtres, compteurs transactionnels et tri date/création/id ; anciens consommateurs conservent le défaut 500. Le planning annonce la page affichée.
 - Pas de recherche dans un motif clinique masqué ; GET registre et fiche no-store. Lectures annulables, droits de détail bornés par ceux de la liste, effacement des références/formulaires en cas d'échec ou baisse de droits ; réessai et états FR/EN. Lors d'une modification administrative, les champs cliniques masqués ne sont pas envoyés au PATCH. Les règles de transition et conflits de calendrier restent inchangées.
@@ -8,6 +8,12 @@
 - Le sélecteur utilise les décisions canoniques de lecture du shell, pas les seuls modules activés ; la Pharmacie indépendante garde son contrat.
 - Contrôles secondaires, sélection neutre, recherche bilingue insensible aux accents, fermeture Échap et restauration de focus ; réinitialisation au changement de tenant/module.
 - Aucun changement des données, du chiffrement, des règles cliniques ou des autorisations serveur. QA navigation et lecture Patients étendues. Refonte des onze registres et E2E propriétaire à poursuivre.
+
+## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1466, tranche #1112)
+
+- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre. Lecture indisponible distincte d'un résultat vide, pagination et export désactivés jusqu'à reprise, filtre conservé.
+- Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.
+- QA ciblée `qa:retail-register-1112`. Les cinq lots et certifications matérielles restent ouverts. Aucun changement Prisma ou de déploiement.
 
 ## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
 
