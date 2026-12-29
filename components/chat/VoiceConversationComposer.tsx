@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Mic, Send, Sparkles, Square, Trash2, Type } from "lucide-react";
+import { Bot, Mic, Send, Sparkles, Square, Trash2, Type, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -10,6 +10,8 @@ import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaboratio
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
+import { AGENT_TERMINAL_STATUSES, AgentRunPanel, agentStepLabel, type AgentPanelRun } from "@/components/chat/assistant-agent-panel";
+import { translate } from "@/lib/i18n";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
 type VoiceCapabilities = { enabled: boolean; maxDurationSeconds: number; maxFileSizeBytes: number };
@@ -122,6 +124,14 @@ export function VoiceConversationComposer({
   const [replyContext, setReplyContext] = useState("");
   const [agentInstruction, setAgentInstruction] = useState("");
   const [activeAiGroupId, setActiveAiGroupId] = useState("");
+  // The copilot's agent run, followed in the page rather than behind a window (#1472).
+  const [agentRunId, setAgentRunId] = useState("");
+  const [agentRun, setAgentRun] = useState<AgentPanelRun | null>(null);
+  const [agentStartedAt, setAgentStartedAt] = useState<number | null>(null);
+  const [agentWaiting, setAgentWaiting] = useState(false);
+  const agentRequestRef = useRef<AbortController | null>(null);
+  const copilotTriggerRef = useRef<HTMLElement | null>(null);
+  const copilotHeadingRef = useRef<HTMLHeadingElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -292,7 +302,48 @@ export function VoiceConversationComposer({
 
   function openAiCopilot() {
     setActiveAiGroupId(findActiveConversationId(groupId));
+    copilotTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setAiOpen(true);
+    window.requestAnimationFrame(() => copilotHeadingRef.current?.focus());
+  }
+
+  function closeAiCopilot() {
+    if (aiBusy) return;
+    setAiOpen(false);
+    window.requestAnimationFrame(() => copilotTriggerRef.current?.focus());
+  }
+
+  // The steps of the run come from the run itself; nothing is guessed from the text.
+  useEffect(() => {
+    if (!agentRunId) return;
+    let stopped = false;
+    const read = async () => {
+      const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(agentRunId)}`, { cache: "no-store" }).catch(() => null);
+      const body = response?.ok ? await response.json().catch(() => null) : null;
+      if (stopped || !body) return;
+      setAgentWaiting(false);
+      setAgentRun({
+        status: body.status, currentStep: body.currentStep, maxSteps: body.limits?.maxSteps || 1,
+        toolCallCount: body.toolCallCount, maxToolCalls: body.limits?.maxToolCalls,
+        totalTokens: body.usage?.totalTokens, maxTokens: body.limits?.maxTokens,
+        steps: (Array.isArray(body.steps) ? body.steps : []).sort((a: { stepIndex: number }, b: { stepIndex: number }) => a.stepIndex - b.stepIndex).slice(-6)
+          .map((step: { id: string; kind: string; status: string; toolCode?: string | null; totalTokens?: number | null; durationMs?: number | null }) => ({ id: step.id, label: agentStepLabel(step, aiLocale), status: step.status, totalTokens: step.totalTokens, durationMs: step.durationMs })),
+      });
+      if (!AGENT_TERMINAL_STATUSES.has(body.status)) timer = window.setTimeout(() => void read(), 2500);
+    };
+    let timer = window.setTimeout(() => void read(), 600);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [agentRunId, aiLocale]);
+
+  async function stopAgent() {
+    agentRequestRef.current?.abort();
+    if (!agentRunId) return;
+    const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(agentRunId)}/cancel`, { method: "POST" }).catch(() => null);
+    if (!response?.ok) onError?.(aiT("aiComposeError"));
+  }
+
+  function dismissAgent() {
+    setAgentRunId(""); setAgentRun(null); setAgentStartedAt(null); setAgentWaiting(false);
   }
 
   async function runAiAction(action: AiDraftAction) {
@@ -338,26 +389,34 @@ export function VoiceConversationComposer({
     if (!resolvedGroupId) return onError?.(aiT("aiGroupContextRequired"));
     if (!agentInstruction.trim()) return onError?.(aiT("aiDraftRequired"));
     setAiBusy(true);
+    const controller = new AbortController();
+    agentRequestRef.current = controller;
+    setAgentRunId(""); setAgentRun(null); setAgentWaiting(true); setAgentStartedAt(Date.now());
+    // The copilot steps aside: the run is followed under the composer, the page stays usable.
+    setAiOpen(false);
     try {
       const response = await fetch("/api/collaborators/ai/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ groupId: resolvedGroupId, instruction: agentInstruction.trim() }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { message?: string } | null;
         throw new Error(body?.message || aiT("aiComposeError"));
       }
+      setAgentRunId(response.headers.get("X-AI-Agent-Run-Id") || "");
       const content = await readTextResponse(response);
       if (!content) throw new Error(aiT("aiComposeError"));
       if (!mountedRef.current) return;
       updateDraft(content);
       setAgentInstruction("");
-      setAiOpen(false);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     } catch (error) {
-      onError?.(error instanceof Error ? error.message : aiT("aiComposeError"));
+      if (!controller.signal.aborted) onError?.(error instanceof Error ? error.message : aiT("aiComposeError"));
+      setAgentWaiting(false);
     } finally {
+      if (agentRequestRef.current === controller) agentRequestRef.current = null;
       setAiBusy(false);
     }
   }
@@ -481,6 +540,81 @@ export function VoiceConversationComposer({
     <>
       <div data-collaboration-composer="true" className={cn("relative min-w-0 max-w-full shrink-0 border-t border-dtsc-border bg-dtsc-surface px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-3", className)}>
         {before}
+        {aiOpen ? (
+          <section data-collaboration-copilot aria-labelledby="dtsc-collaboration-copilot-title" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAiCopilot(); } }} className="mb-2 max-h-[min(60dvh,34rem)] min-w-0 overflow-y-auto overscroll-contain rounded-group border border-dtsc-border bg-dtsc-surface p-3 sm:p-4">
+            <div className="mb-3 flex min-w-0 items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <h2 id="dtsc-collaboration-copilot-title" ref={copilotHeadingRef} tabIndex={-1} className="text-heading text-dtsc-ink focus-visible:outline-none">{aiT("aiCopilot")}</h2>
+                <p className="mt-1 text-meta text-dtsc-muted">{aiT("aiCopilotDescription")}</p>
+              </div>
+              <button type="button" onClick={closeAiCopilot} disabled={aiBusy} aria-label={translate(aiLocale, "aiHarness.copilotClose")} title={translate(aiLocale, "aiHarness.copilotClose")} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"><X aria-hidden="true" className="h-4 w-4" /></button>
+            </div>
+          <div className="grid gap-4">
+            {activeAiGroupId ? (
+              <div className="rounded-group border border-dtsc-border bg-dtsc-soft p-3">
+                <strong className="text-body font-semibold text-dtsc-ink">{aiT("aiThreadContext")}</strong>
+                <p className="mt-1 text-meta text-dtsc-muted">{aiT("aiThreadContextHelp")}</p>
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("PROPOSE_REPLY")}>{aiT("aiProposeReply")}</Button>
+                  <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("SUMMARY")}>{aiT("aiSummarize")}</Button>
+                  <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("NEXT_ACTIONS")}>{aiT("aiNextActions")}</Button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("REWRITE")}>{aiT("aiRewrite")}</Button>
+              <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("PROFESSIONAL")}>{aiT("aiProfessional")}</Button>
+              <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("SHORTEN")}>{aiT("aiShorten")}</Button>
+              <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("FRIENDLY")}>{aiT("aiFriendly")}</Button>
+            </div>
+
+            <div className="rounded-group border border-dtsc-border bg-dtsc-page p-3">
+              <label className="text-meta font-semibold text-dtsc-ink" htmlFor="dtsc-ai-reply-context">{aiT("aiProposeReply")}</label>
+              <p className="mt-1 text-meta text-dtsc-muted">{aiT("aiReplyHelp")}</p>
+              <textarea
+                id="dtsc-ai-reply-context"
+                value={replyContext}
+                onChange={(event) => setReplyContext(event.target.value)}
+                rows={3}
+                maxLength={6000}
+                placeholder={aiT("aiReceivedMessage")}
+                className="mt-3 w-full resize-y rounded-control border border-dtsc-border bg-dtsc-surface p-3 text-body text-dtsc-ink outline-none focus:border-dtsc-focus"
+                disabled={aiBusy}
+              />
+              <Button type="button" className="mt-3 w-full" disabled={aiBusy || (!activeAiGroupId && !replyContext.trim())} onClick={() => void runAiAction("PROPOSE_REPLY")}>
+                <Sparkles className="mr-2 h-4 w-4" />
+                {aiBusy ? aiT("aiPreparing") : aiT("aiPrepareReply")}
+              </Button>
+            </div>
+
+            <div className="rounded-group border border-dtsc-border bg-dtsc-surface p-3">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-control bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-4 w-4" /></span>
+                <div className="min-w-0 flex-1">
+                  <strong className="text-body font-semibold text-dtsc-ink">{aiT("aiAgentMode")}</strong>
+                  <p className="mt-1 text-meta text-dtsc-muted">{aiT("aiAgentDescription")}</p>
+                </div>
+              </div>
+              <textarea
+                value={agentInstruction}
+                onChange={(event) => setAgentInstruction(event.target.value)}
+                rows={4}
+                maxLength={4000}
+                placeholder={aiT("aiAgentPlaceholder")}
+                disabled={aiBusy || !activeAiGroupId}
+                className="mt-3 w-full resize-y rounded-control border border-dtsc-border bg-dtsc-page p-3 text-body text-dtsc-ink outline-none focus:border-dtsc-focus disabled:opacity-60"
+              />
+              <Button type="button" variant="outline" className="mt-3 w-full" disabled={aiBusy || !activeAiGroupId || !agentInstruction.trim()} onClick={() => void runAgent()}>
+                <Bot className="mr-2 h-4 w-4" />
+                {aiBusy ? aiT("aiAgentWorking") : aiT("aiRunAgent")}
+              </Button>
+            </div>
+
+            <p className="text-meta text-dtsc-muted">{aiT("aiPrivacyNote")}</p>
+          </div>
+          </section>
+        ) : null}
         {recording ? (
           <div className="flex min-w-0 items-center gap-2 rounded-[1.35rem] border border-dtsc-border bg-dtsc-page p-1.5 shadow-[0_4px_20px_rgba(0,43,91,0.05)]">
             <span className="ml-2 h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
@@ -592,6 +726,11 @@ export function VoiceConversationComposer({
             </div>
           </form>
         )}
+        {agentWaiting || agentRun ? (
+          <AgentRunPanel className="mt-2" locale={aiLocale} title={translate(aiLocale, "aiHarness.copilotAgent")} run={agentRun} waiting={agentWaiting} startedAt={agentStartedAt}
+            onStop={aiBusy ? () => void stopAgent() : undefined}
+            action={!aiBusy ? <Button type="button" variant="outline" onClick={dismissAgent}>{translate(aiLocale, "aiHarness.close")}</Button> : null} />
+        ) : null}
       </div>
 
       <Dialog open={Boolean(visualDraft)} onClose={() => setVisualDraft(null)} title={aiT("formatVisualEditor")} description={aiT("formatVisualEditorHelp")} presentation="editor">
@@ -633,78 +772,6 @@ export function VoiceConversationComposer({
             <Button type="button" disabled={!tableCanApply} onClick={() => { if (tableCanApply && tableResult !== null) { updateDraft(tableResult); setTableDraft(null); } }}>{aiT("formatApplyTable")}</Button>
           </div>
         </div> : null}
-      </Dialog>
-      <Dialog
-        open={aiOpen}
-        onClose={() => !aiBusy && setAiOpen(false)}
-        title={aiT("aiCopilot")}
-        description={aiT("aiCopilotDescription")}
-        className="max-h-[92dvh] max-w-lg overflow-y-auto"
-      >
-        <div className="grid gap-4">
-          {activeAiGroupId ? (
-            <div className="rounded-2xl border border-dtsc-border bg-dtsc-soft p-3">
-              <strong className="text-sm text-dtsc-ink">{aiT("aiThreadContext")}</strong>
-              <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiThreadContextHelp")}</p>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("PROPOSE_REPLY")}>{aiT("aiProposeReply")}</Button>
-                <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("SUMMARY")}>{aiT("aiSummarize")}</Button>
-                <Button type="button" variant="outline" disabled={aiBusy} onClick={() => void runAiAction("NEXT_ACTIONS")}>{aiT("aiNextActions")}</Button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("REWRITE")}>{aiT("aiRewrite")}</Button>
-            <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("PROFESSIONAL")}>{aiT("aiProfessional")}</Button>
-            <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("SHORTEN")}>{aiT("aiShorten")}</Button>
-            <Button type="button" variant="outline" disabled={aiBusy || !value.trim()} onClick={() => void runAiAction("FRIENDLY")}>{aiT("aiFriendly")}</Button>
-          </div>
-
-          <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-3">
-            <label className="text-meta font-semibold text-dtsc-ink" htmlFor="dtsc-ai-reply-context">{aiT("aiProposeReply")}</label>
-            <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiReplyHelp")}</p>
-            <textarea
-              id="dtsc-ai-reply-context"
-              value={replyContext}
-              onChange={(event) => setReplyContext(event.target.value)}
-              rows={3}
-              maxLength={6000}
-              placeholder={aiT("aiReceivedMessage")}
-              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus"
-              disabled={aiBusy}
-            />
-            <Button type="button" className="mt-3 w-full" disabled={aiBusy || (!activeAiGroupId && !replyContext.trim())} onClick={() => void runAiAction("PROPOSE_REPLY")}>
-              <Sparkles className="mr-2 h-4 w-4" />
-              {aiBusy ? aiT("aiPreparing") : aiT("aiPrepareReply")}
-            </Button>
-          </div>
-
-          <div className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 shadow-sm">
-            <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-dtsc-accent text-dtsc-accent-text"><Bot className="h-4 w-4" /></span>
-              <div className="min-w-0 flex-1">
-                <strong className="text-sm text-dtsc-ink">{aiT("aiAgentMode")}</strong>
-                <p className="mt-1 text-xs leading-5 text-dtsc-muted">{aiT("aiAgentDescription")}</p>
-              </div>
-            </div>
-            <textarea
-              value={agentInstruction}
-              onChange={(event) => setAgentInstruction(event.target.value)}
-              rows={4}
-              maxLength={4000}
-              placeholder={aiT("aiAgentPlaceholder")}
-              disabled={aiBusy || !activeAiGroupId}
-              className="mt-3 w-full resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm leading-6 text-dtsc-ink outline-none focus:border-dtsc-focus disabled:opacity-60"
-            />
-            <Button type="button" className="mt-3 w-full" disabled={aiBusy || !activeAiGroupId || !agentInstruction.trim()} onClick={() => void runAgent()}>
-              <Bot className="mr-2 h-4 w-4" />
-              {aiBusy ? aiT("aiAgentWorking") : aiT("aiRunAgent")}
-            </Button>
-          </div>
-
-          <p className="text-xs leading-5 text-dtsc-muted">{aiT("aiPrivacyNote")}</p>
-        </div>
       </Dialog>
     </>
   );

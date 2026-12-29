@@ -52,6 +52,12 @@ Valeurs livrées, contrôlées par `scripts/qa-design-drift-1328.mjs` :
 | `dtsc-info-soft` | `#e6effa` | `#16263a` | Fond d’une information |
 | `dtsc-navy` | `#001736` | `#071427` | Bleu marine de marque, fond fixe |
 | `dtsc-on-accent` | `#001736` | `#001736` | Texte sur un accent vif |
+| `dtsc-chart-1` | `#0057b8` | `#6fb1ff` | Série 1 d’un graphique de réponse (bleu), contraste 3 au moins contre la surface |
+| `dtsc-chart-2` | `#047857` | `#34d399` | Série 2 d’un graphique de réponse (vert), contraste 3 au moins contre la surface |
+| `dtsc-chart-3` | `#b45309` | `#f59e0b` | Série 3 d’un graphique de réponse (orange), contraste 3 au moins contre la surface |
+| `dtsc-chart-4` | `#7c3aed` | `#a78bfa` | Série 4 d’un graphique de réponse (violet), contraste 3 au moins contre la surface |
+| `dtsc-chart-5` | `#be185d` | `#f472b6` | Série 5 d’un graphique de réponse (rose), contraste 3 au moins contre la surface |
+| `dtsc-chart-6` | `#5c6169` | `#a4aab3` | Série 6 d’un graphique de réponse (gris), contraste 3 au moins contre la surface |
 
 - Les couleurs propres au site public sont dans [Site public](#site-public).
 - Une action principale utilise `Button`, ou `bg-dtsc-action`, `hover:bg-dtsc-action-hover` et `text-dtsc-action-text` ensemble. Elle est bleu marine en clair. En sombre, le bleu marine disparaît sur le fond : elle prend la teinte du texte.
@@ -263,7 +269,7 @@ Livré par #1351. Chaque entreprise cliente choisit sa couleur dans Administrati
 
 ## Harnais IA (#1463)
 
-Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la coquille, le rail et les couleurs du Chatbot (`/chat`) et de l’Assistant IA entreprise ; le sous-lot 2/3 (#1470) le fil, la saisie, les outils et les validations. Tant que le sous-lot 3/3 n’est pas livré, l’agent, les résultats et les graphiques gardent les règles Design 2.0.
+Lot 7 du programme #1329, livré en trois sous-lots : le sous-lot 1/3 couvre la coquille, le rail et les couleurs du Chatbot (`/chat`) et de l’Assistant IA entreprise ; le sous-lot 2/3 (#1470) le fil, la saisie, les outils et les validations ; le sous-lot 3/3 (#1472) l’agent, les résultats et les graphiques.
 
 - **Coquille** : `AssistantShell` (`components/chat/assistant-shell.tsx`) pose le rail de 280 px à gauche et le fil au centre. Sur téléphone, le rail devient une feuille plein écran, fermée par Échap ou par son bouton, qui rend le focus à ce qui l’a ouverte. Les deux harnais la remplissent ; aucun ne dessine sa propre coquille.
 - **Rail** : `ConversationRail`. « Nouvelle conversation » en est la seule action principale. Recherche, puis filtres Toutes, Épinglées et Archivées en `FilterChip`. Groupes par projet puis par jour, titrés en `text-meta` graisse 600, sans capitales. Une ligne fait 44 px ; la conversation ouverte prend `dtsc-selected`.
@@ -274,7 +280,11 @@ Lot 7 du programme #1329, livré en trois sous-lots. Le sous-lot 1/3 couvre la c
 - **Messages (2/3, #1470)** : vos messages dans une bulle `dtsc-soft`, rayon 16 px, sans ombre ; les réponses sans bulle, en `text-body`, sur 45 rem au plus, avec un repère de 24 px en `dtsc-accent`. Chaque message est un `article` nommé. Les actions d’un message sont des `AssistantMessageAction` de 44 px, nommées, visibles au survol et au focus (toujours sur écran tactile).
 - **Saisie (2/3)** : `AssistantComposer`, la même pour les deux harnais. Carte `dtsc-surface`, bord de champ, rayon 16 px, focus `dtsc-focus`. En bas : menu « + » (contextes, applications connectées), menu du modèle qui ouvre les réglages, `ContextChip` des contextes actifs, puis Envoyer, remplacé au même endroit par Arrêter. Entrée envoie, Maj + Entrée passe à la ligne, Échap arrête une réponse.
 - **Outils et validations (2/3)** : `components/chat/assistant-thread-ui.tsx` porte `ToolCallRow` (ligne repliable, `StatusBadge`, détail sur `dtsc-soft` en police mono), `ApprovalCard` (dans le fil, jamais par-dessus ; Valider n’est jamais le bouton par défaut d’Entrée) et `ApprovalOutcomeRow`. `components/chat/assistant-approvals.tsx` lit les actions en attente, la plus ancienne d’abord. Le fil est un `AssistantThreadLog` (`role="log"`, annonces polies de début et de fin de réponse).
-- **Contrôle** : `AI_HARNESS` de `scripts/lib/design-contract.mjs` liste les fichiers des harnais et les classes de la coquille ; `AI_HARNESS.thread` celles du fil, que vérifie `scripts/qa-ai-harness-thread-1470.mjs`. `qa-design-drift-1328` compte à part leur cyan (zéro), leurs couleurs hexadécimales, leurs graisses 900 et leurs textes sous 12 px. `scripts/qa-ai-harness-design-1463.mjs` vérifie la coquille commune.
+- **Agent (3/3, #1472)** : `AgentRunPanel` (`components/chat/assistant-agent-panel.tsx`) pour les trois modes agentiques. En-tête : nom, `StatusBadge` de l’état (En attente, En cours, Nouvel essai, À valider, Prêt à reprendre, Terminé, Échec, Arrêté, Budget atteint), Arrêter. Puis l’avancement en `text-meta` et une jauge `dtsc-soft` remplie en `dtsc-info`, une `ToolCallRow` par étape, nommée par ce qu’elle fait, et une seule action selon l’état. Les étapes se replient à la fin de l’exécution.
+- **Copilote (3/3)** : il s’ouvre dans la page, au-dessus de la saisie de Mes collaborateurs, jamais en fenêtre bloquante ; son agent se suit sous la saisie avec le même panneau.
+- **Résultat (3/3)** : `Dialog` en `presentation="panel"` : panneau à droite à partir de 1024 px, bord gauche `dtsc-border`, feuille plein écran sur téléphone. Le Studio d’artefacts l’utilise.
+- **Graphiques (3/3)** : `dtsc-chart-1` à `dtsc-chart-6`, dans l’ordre des séries, chacun à 3 de contraste au moins contre `dtsc-surface` dans les deux thèmes ; aucune couleur hexadécimale dans les réponses riches.
+- **Contrôle** : `AI_HARNESS` de `scripts/lib/design-contract.mjs` liste les fichiers des harnais et les classes de la coquille ; `AI_HARNESS.thread` celles du fil, que vérifie `scripts/qa-ai-harness-thread-1470.mjs` ; `AI_HARNESS.agent` celles de l’agent et la palette des graphiques, que vérifie `scripts/qa-ai-harness-agent-1472.mjs`. `qa-design-drift-1328` compte à part leur cyan (zéro), leurs couleurs hexadécimales, leurs graisses 900 et leurs textes sous 12 px. `scripts/qa-ai-harness-design-1463.mjs` vérifie la coquille commune.
 
 ## Contrôle automatique de dérive
 

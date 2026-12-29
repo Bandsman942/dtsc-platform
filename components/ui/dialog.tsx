@@ -20,7 +20,8 @@ type DialogProps = {
   onMinimize?: () => void;
   minimizeLabel?: string;
   className?: string;
-  presentation?: "default" | "editor";
+  /** "panel": an editor that opens as a panel on the right from 1024 px, and as a sheet on a phone (#1472). */
+  presentation?: "default" | "editor" | "panel";
   mobileFullscreen?: boolean;
   /** False when going on without a choice is not safe: no cross, no Escape, no press outside. The footer holds every way out. */
   dismissible?: boolean;
@@ -67,7 +68,8 @@ export function Dialog({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [minimized, setMinimized] = useState(false);
   const persistentCallDialog = isPersistentCallContent(children);
-  const isEditorPresentation = presentation === "editor";
+  const isPanelPresentation = presentation === "panel";
+  const isEditorPresentation = presentation === "editor" || isPanelPresentation;
   const isTallDialog =
     isEditorPresentation ||
     (typeof className === "string" &&
@@ -239,6 +241,7 @@ export function Dialog({
         "fixed inset-0 z-[1000] flex justify-center overflow-x-hidden bg-black/45 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:py-6 dark:bg-black/65",
         isTallDialog ? "items-start sm:items-center" : "items-end sm:items-center",
         isMobileFullscreenEditor && "px-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [--dtsc-dialog-gap:calc(env(safe-area-inset-top)_+_env(safe-area-inset-bottom))] sm:[--dtsc-dialog-gap:1rem]",
+        isPanelPresentation && "lg:items-stretch lg:justify-end lg:p-0",
       )}
       role="dialog"
       aria-modal="true"
@@ -260,6 +263,7 @@ export function Dialog({
           className,
           isTallDialog && "max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-3rem)]",
           isMobileFullscreenEditor && "max-w-full rounded-none border-0 sm:rounded-sheet sm:border",
+          isPanelPresentation && "lg:!h-dvh lg:!max-h-dvh lg:w-[min(100vw,56rem)] lg:max-w-[min(100vw,56rem)] lg:rounded-none lg:border-y-0 lg:border-r-0 lg:border-l",
         )}
         style={panelStyle}
       >

@@ -278,7 +278,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     target.focus({ preventScroll: true });
   }
 
-  return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="editor" mobileFullscreen className="max-w-5xl">
+  return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="panel" mobileFullscreen className="max-w-5xl">
     <div ref={studioRef} data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 px-3 pb-4 text-sm sm:px-5">
       {snapshot ? <nav aria-label={t("studioNavigation")} data-horizontal-rail data-no-group-swipe className="sticky top-0 z-20 -mx-3 flex max-w-[calc(100%+1.5rem)] gap-1 overflow-x-auto border-b border-dtsc-border bg-dtsc-surface px-3 py-2 sm:-mx-5 sm:max-w-[calc(100%+2.5rem)] sm:px-5">
         {sections.filter(section => section.visible).map(({ id, label }) => <Button key={id} type="button" variant="ghost" size="sm" data-studio-nav={id} className="min-h-10 shrink-0 gap-1.5 whitespace-nowrap" onClick={() => goToSection(id)}><StudioSectionLabel kind={id} compact>{t(label)}</StudioSectionLabel></Button>)}
