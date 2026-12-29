@@ -101,6 +101,8 @@ jobs:
           node scripts/qa-sycebnl-qualified-posting-postgres.mjs
       - name: "Health #1455 clinical field encryption on migrated PostgreSQL"
         run: pnpm qa:health-field-encryption-1455:postgres
+      - name: "Health #1468 consultation and laboratory encryption on migrated PostgreSQL"
+        run: pnpm qa:health-field-encryption-1468:postgres
       - name: "ERP #1198 PostgreSQL quote creation and conversion regression"
         run: pnpm qa:erp-quote-prisma-postgres-1198
       - name: "Data Intelligence #1228 quantity and conversion contracts"

@@ -7,6 +7,14 @@
 - Suppression de `components/chat/chat-workspace.tsx`, qui n’était plus importé ; règles CSS fragiles de la coquille mobile retirées.
 - Contrat `AI_HARNESS` dans `scripts/lib/design-contract.mjs`, compteurs `aiHarness*` dans `config/design-drift-baseline.json`, QA #1463 dans la régression. Aucun changement d’API, de droits ni de schéma.
 
+## 2026-12-29 — v1.82.1 candidate — Santé : chiffrement des consultations et des résultats de laboratoire (#1468)
+
+- `HEALTH_ENCRYPTED_FIELDS` couvre désormais 31 champs cliniques de `HealthConsultation`, 7 de `HealthLabRequest` (indication, notes médicales, notes de prélèvement, résultat, interprétation, notes internes et du laboratoire) et 2 de `HealthLabRequestItem` (résultat, interprétation), avec la même extension et la même clé que #1455.
+- Restent lisibles pour les filtres et les statistiques : numéros, type, priorité, statut, motif administratif (`reason`), code et certitude du diagnostic, libellé de l’examen, unité, valeurs de référence, niveau d’anomalie.
+- La recherche de `GET /healthcare/consultations` ne filtre plus sur le motif chiffré, seulement sur le numéro, le nom et le numéro du patient. La recherche dans l’écran filtre toujours sur le motif des consultations chargées.
+- Les valeurs en clair existantes sont chiffrées par le traitement de nuit déjà activé (`HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED`). Aucune migration, aucune nouvelle variable, aucune nouvelle route.
+- Test : `qa-health-field-encryption-postgres-1468` (Postgres migré, écritures imbriquées, lecture par relation, reprise), ajouté aux Quality Gates.
+
 ## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1466, tranche #1112)
 
 - Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre. Lecture indisponible distincte d'un résultat vide, pagination et export désactivés jusqu'à reprise, filtre conservé.
