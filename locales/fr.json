@@ -892,6 +892,44 @@
     "submissionReadyHelp": "Tous les contrôles préalables visibles sont satisfaits. La vérification serveur sera répétée au moment de la soumission."
   },
   "ai": {
+    "riskCoverage": {
+      "heading": "Sources de ce diagnostic (bilan DTSC)",
+      "scope": "Bilan produit à partir des appels de cette réponse. Une source disponible ne prouve pas une couverture exhaustive ; une source vide concerne uniquement le périmètre lu.",
+      "noAuthorized": "Aucune source métier disponible pour ce diagnostic (droits, réglages ou périmètre).",
+      "outcomes": {
+        "available": "Données disponibles",
+        "empty": "Aucune donnée dans le périmètre lu",
+        "unqualified": "Réponse reçue, présence de données non qualifiée",
+        "denied": "Lecture refusée",
+        "failed": "Lecture en échec",
+        "notRead": "Sources autorisées non consultées"
+      },
+      "sources": {
+        "ERP_RETAIL_CLOSE_READ": "Clôtures magasin",
+        "ERP_INVENTORY_READ": "Stock et logistique",
+        "FINANCE_TREASURY_READ": "Trésorerie",
+        "ERP_MOBILE_MONEY_READ": "Agence Mobile Money",
+        "ERP_RETAIL_POS_READ": "Point de vente",
+        "ERP_TELCO_READ": "Télécom et forfaits",
+        "FINANCE_RECEIVABLES_READ": "Créances",
+        "FINANCE_PAYABLES_READ": "Dettes fournisseurs",
+        "FINANCE_CASH_READ": "Caisses",
+        "ERP_PROCUREMENT_READ": "Fournisseurs et achats",
+        "ERP_SALES_READ": "Devis et commandes",
+        "ERP_APPROVALS_READ": "Validations",
+        "ERP_TASKS_READ": "Tâches et opérations",
+        "ERP_PROJECTS_READ": "Projets et services",
+        "ERP_REQUESTS_READ": "Demandes internes",
+        "ERP_WORKFLOWS_READ": "Workflows",
+        "FINANCE_OVERVIEW_READ": "Aperçu financier",
+        "ERP_ASSETS_READ": "Actifs et maintenance",
+        "ERP_TIME_ATTENDANCE_READ": "Temps, présences et congés",
+        "ERP_GAMING_PERFORMANCE_READ": "Performance Gaming",
+        "PHARMACY_LOW_STOCK_READ": "Pharmacie : stock bas",
+        "PHARMACY_EXPIRY_READ": "Pharmacie : péremptions",
+        "PHARMACY_OPEN_ALERTS_READ": "Pharmacie : alertes ouvertes"
+      }
+    },
     "agentUi": {
       "title": "Agent DTSC",
       "subtitle": "Exécution multi-étapes contrôlée",

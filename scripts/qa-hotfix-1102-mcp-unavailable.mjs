@@ -10,6 +10,16 @@ const asks = [
   ["What time is it right now in Tokyo?", "MCP_TIME_GET_CURRENT_TIME", "Asia/Tokyo"],
   ["Quelle heure est-il maintenant à Paris ?", "MCP_TIME_GET_CURRENT_TIME", "Europe/Paris"],
   ["What is the current time in New York?", "MCP_TIME_GET_CURRENT_TIME", "America/New_York"],
+  ["Quelle est l’heure actuelle à Lubumbashi ?", "MCP_TIME_GET_CURRENT_TIME", "Africa/Lubumbashi"],
+  ["What time is it in Tokyo right now?", "MCP_TIME_GET_CURRENT_TIME", "Asia/Tokyo"],
+  ["Quelle heure est-il à Londres en ce moment ?", "MCP_TIME_GET_CURRENT_TIME", "Europe/London"],
+  ["What is today's date in Paris?", "MCP_TIME_GET_CURRENT_TIME", "Europe/Paris"],
+  ["Quelle est la date d’aujourd’hui à Kinshasa ?", "MCP_TIME_GET_CURRENT_TIME", "Africa/Kinshasa"],
+  ["What time is it now?", "MCP_TIME_GET_CURRENT_TIME", "Africa/Kinshasa"],
+  ["What time is it UTC?", "MCP_TIME_GET_CURRENT_TIME", "UTC"],
+  ["Donne-moi l'heure maintenant à Kinshasa.", "MCP_TIME_GET_CURRENT_TIME", "Africa/Kinshasa"],
+  ["What's the time in London?", "MCP_TIME_GET_CURRENT_TIME", "Europe/London"],
+  ["Quel jour sommes-nous aujourd'hui ?", "MCP_TIME_GET_CURRENT_TIME", "Africa/Kinshasa"],
 ];
 for (const [prompt, code, zone] of asks) {
   const value = detectPublicChatMcpIntent(prompt);
@@ -18,12 +28,39 @@ for (const [prompt, code, zone] of asks) {
 }
 assert.equal(detectPublicChatMcpIntent("Quelle heure est-il maintenant à Brazzaville ?"), null, "Never guess the timezone for unknown cities.");
 assert.equal(detectPublicChatMcpIntent("Explique la notion de fuseau horaire"), null, "Do not hijack general conversation.");
+for (const prompt of [
+  "Quelle heure est-il à Brazzaville maintenant ?",
+  "Quelle heure est-il à Brazzaville.",
+  "Quelle heure est-il à Kinshasa et Paris ?",
+  "What time is it in Paris, Texas?",
+  "What time is it in Lagos? Search the web.",
+  "What time is it in London compared with Tokyo?",
+  "Quelle heure est-il chez moi ?",
+  "What time is it here?",
+  "Quelle heure était-il à Paris hier ? Explique maintenant.",
+  "Tell me why time zones differ now",
+  "Quelle heure est-il à Paris demain ?",
+  "Explique maintenant l’heure de la réunion",
+  "What time is it in Tokyo? Also include a summary.",
+]) {
+  assert.equal(detectPublicChatMcpIntent(prompt), null, "Ambiguous/non-current request must remain in conversation: " + prompt);
+}
+
 assert.equal(detectPublicChatMcpIntent("Quelle est la date de naissance de Marie Curie ?"), null, "Do not hijack historical queries.");
 assert.equal(detectPublicChatMcpIntent("cherche sur le web documentation Model Context Protocol")?.toolCode, "MCP_BRAVE_SEARCH_WEB");
 assert.equal(detectPublicChatMcpIntent("Recherche web la documentation MCP")?.toolCode, "MCP_BRAVE_SEARCH_WEB");
 assert.equal(detectPublicChatMcpIntent("Cherche les dernières actualités sur Next.js")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
 assert.equal(detectPublicChatMcpIntent("What is the latest news about Vercel?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
-assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités politiques de la République Démocratique du Congo ?")?.toolCode, "MCP_BRAVE_SEARCH_NEWS");
+const exactCountryQuestion = "Quelles sont les actualités politiques de la République Démocratique du Congo ?";
+assert.deepEqual(detectPublicChatMcpIntent(exactCountryQuestion), { toolCode: "MCP_BRAVE_SEARCH_NEWS", args: { query: "actualités politiques République démocratique du Congo", count: 5 } });
+assert.deepEqual(detectPublicAgentSearchIntent(exactCountryQuestion), detectPublicChatMcpIntent(exactCountryQuestion));
+assert.equal(detectPublicChatMcpIntent("Donne-moi les dernières actualités économiques en RDC.")?.args.query, "actualités économiques République démocratique du Congo");
+assert.equal(detectPublicChatMcpIntent("What are the latest political news in the Democratic Republic of the Congo?")?.args.query, "political news Democratic Republic of the Congo");
+assert.equal(detectPublicChatMcpIntent("Give me health news about the DRC")?.args.query, "health news Democratic Republic of the Congo");
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités sociales de la RDC ? ajoute le nom Alice Test"), null);
+assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités politiques de la RDC ? dossier patient 123456"), null);
+assert.equal(detectPublicChatMcpIntent("What are the political news in the DRC? use Alice Test"), null);
+assert.equal(detectPublicChatMcpIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
 assert.equal(detectPublicAgentSearchIntent("Quelles sont les actualités de notre entreprise SHOP BCN ?"), null);
 assert.equal(detectPublicChatMcpIntent("Explique la notion d’actualité politique"), null);
 assert.equal(detectPublicChatMcpIntent("Quels sont les prix des abonnements DTSC ?"), null, "No unrelated MCP call");

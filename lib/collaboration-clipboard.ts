@@ -1,4 +1,4 @@
-import { COLLABORATION_TEXT_LIMIT, serializeCollaborationTable, parseCollaborationText, parseCollaborationInline, type CollaborationColor } from "@/lib/collaboration-text-format";
+import { COLLABORATION_TEXT_LIMIT, serializeCollaborationTable, plainCollaborationTableToMarkdown, parseCollaborationText, parseCollaborationInline, type CollaborationColor } from "@/lib/collaboration-text-format";
 
 const IGNORED = new Set(["STYLE", "SCRIPT", "META", "LINK", "TITLE", "NOSCRIPT"]);
 const INLINE = new Set(["SPAN", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "MARK", "FONT", "A", "CODE", "SUB", "SUP"]);
@@ -37,7 +37,7 @@ export function richClipboardToText(html: string, doc: Document, maxLength: numb
       const rows = Array.from(table.rows).map(row => Array.from(row.cells).map(cell => {
         if (cell.colSpan !== 1 || cell.rowSpan !== 1) return fail();
         const value = children(cell, depth + 1).trim();
-        if (/[\r\n\t|]/.test(value)) return fail();
+        if (/[\r\n\t]/.test(value)) return fail();
         return value;
       }));
       const result = serializeCollaborationTable(rows);
@@ -89,6 +89,16 @@ export function richClipboardToText(html: string, doc: Document, maxLength: numb
   }
   const result = children(template.content, 0).trim().replace(/\n{3,}/g, "\n\n");
   return supported && result && result.length <= limit ? result : null;
+}
+
+/** Shared paste negotiation for the source composer and visual editor.
+ * A real HTML table preserves its supported formatting; a rectangular TSV or
+ * complete Markdown table wins over a non-table HTML wrapper. Other clipboard
+ * text remains on the native/plain insertion path. No clipboard HTML is mounted. */
+export function collaborationClipboardToText(html: string, plain: string, doc: Document): string | null {
+  const rich = richClipboardToText(html, doc);
+  if (rich !== null && parseCollaborationText(rich).some(block => block.kind === "table")) return rich;
+  return plainCollaborationTableToMarkdown(plain) ?? rich;
 }
 
 const COLOR_HEX: Record<CollaborationColor, string> = {blue:"#1d4ed8",green:"#047857",red:"#b91c1c",amber:"#b45309",violet:"#6d28d9"};

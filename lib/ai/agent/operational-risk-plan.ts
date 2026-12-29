@@ -1,5 +1,5 @@
 // Read-only risk planning. The caller must pass only Gateway-authorized tools.
-const RISK_READ_PRIORITY = [
+export const RISK_READ_PRIORITY = [
   "ERP_RETAIL_CLOSE_READ", "ERP_INVENTORY_READ", "FINANCE_TREASURY_READ",
   "ERP_MOBILE_MONEY_READ", "ERP_RETAIL_POS_READ", "ERP_TELCO_READ", "FINANCE_RECEIVABLES_READ",
   "FINANCE_PAYABLES_READ", "FINANCE_CASH_READ", "ERP_PROCUREMENT_READ",
@@ -22,4 +22,54 @@ export function isEnterpriseRiskRead(question: string) {
 export function selectRiskReadCodes(authorized: readonly {code: string; mode: string}[]) {
   const allowed = new Set(authorized.filter(x => x.mode === "READ").map(x => x.code));
   return RISK_READ_PRIORITY.filter(code => allowed.has(code));
+}
+
+
+export type RiskReadOutcome = "available" | "empty" | "unqualified" | "denied" | "failed";
+export type RiskReadReceipt = { ok: boolean; status: string; result?: unknown };
+
+/** Only explicit, validated ERP/Finance result statuses establish data presence.
+ * A successful legacy read without this status is not proof of nonempty data. */
+export function classifyRiskRead(receipt: RiskReadReceipt, toolCode: string): RiskReadOutcome {
+  if (receipt.status === "DENIED") return "denied";
+  if (!receipt.ok || receipt.status !== "SUCCESS") return "failed";
+  if (receipt.result && typeof receipt.result === "object" &&
+      (toolCode.startsWith("ERP_") || toolCode.startsWith("FINANCE_"))) {
+    const result = receipt.result as { toolName?: unknown; status?: unknown };
+    if (result.toolName === toolCode) {
+      if (result.status === "AVAILABLE") return "available";
+      if (result.status === "EMPTY") return "empty";
+    }
+  }
+  return "unqualified";
+}
+
+/** Scoped to the authorized plan, not a global list of available modules.
+ * Keep distinct outcomes for repeated attempts; never convert a failed or
+ * denied attempt into an empty source or disclose raw receipts/identifiers. */
+export function createRiskReadCoverage(authorizedCodes: readonly string[]) {
+  const scopedCodes = selectRiskReadCodes(authorizedCodes.map(code => ({ code, mode: "READ" })));
+  const allowed = new Set<string>(scopedCodes);
+  const outcomes = new Map<string, Set<RiskReadOutcome>>();
+  return {
+    record(toolCode: string, receipt: RiskReadReceipt) {
+      if (!allowed.has(toolCode)) return;
+      const existing = outcomes.get(toolCode) ?? new Set<RiskReadOutcome>();
+      existing.add(classifyRiskRead(receipt, toolCode));
+      outcomes.set(toolCode, existing);
+    },
+    render(t: (key: string) => string) {
+      const prefix = "ai.riskCoverage.";
+      const lines = scopedCodes.flatMap(code => {
+        const states = outcomes.get(code);
+        return states?.size
+          ? ["- " + t(prefix + "sources." + code) + " : " + [...states].map(state => t(prefix + "outcomes." + state)).join(" · ")]
+          : [];
+      });
+      const notRead = scopedCodes.filter(code => !outcomes.has(code)).map(code => t(prefix + "sources." + code));
+      if (notRead.length) lines.push("- " + t(prefix + "outcomes.notRead") + " : " + notRead.join(", "));
+      return ["### " + t(prefix + "heading"), t(prefix + "scope"),
+        lines.length ? lines.join("\n") : t(prefix + "noAuthorized")].join("\n\n");
+    },
+  };
 }

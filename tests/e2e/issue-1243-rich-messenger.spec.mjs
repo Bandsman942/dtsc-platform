@@ -146,7 +146,63 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await expect(visual.locator("strong")).toHaveText("Important");
     await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
     await expect(editor).toHaveValue(/^## Texte visuel 1243\s+\*\*Important\*\*$/);
-    await editor.fill("**Rapport 1243**\n\n| Date | Entrée | Sortie | Détail |\n| --- | --- | --- | --- |\n| Vendredi 4 décembre 2026 | 10 | — | Rapport de test du tableau défilant |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
+    // Real HTML and plain TSV wrapped in non-table HTML must converge on the
+    // same canonical table, including a literal vertical bar in a cell.
+    const canonicalTable = "| Produit | Note |\n| --- | --- |\n| Alpha\\|Beta | 10 |";
+    for (const html of ["<table><tr><th>Produit</th><th>Note</th></tr><tr><td>Alpha|Beta</td><td>10</td></tr></table>","<span>Produit Note Alpha|Beta 10</span>"]) {
+      await editor.fill("");
+      await editor.evaluate((node, html) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", "Produit\tNote\nAlpha|Beta\t10");
+        data.setData("text/html", html);
+        node.dispatchEvent(new ClipboardEvent("paste", {clipboardData:data, bubbles:true, cancelable:true}));
+      }, html);
+      await expect(editor).toHaveValue(canonicalTable);
+    }
+    // Plain Markdown copied from an IA response is a table in the visual
+    // editor, not raw pipe-delimited lines. Preserve the edited cell.
+    await editor.fill("Remplacer ce texte");
+    const formatButton=pane.getByRole("button",{name:/^(Mise en forme|Formatting)$/});
+    if(await formatButton.getAttribute("aria-expanded")!=="true") await formatButton.click();
+    await pane.getByRole("button",{name:/^(Édition visuelle|Visual editor)$/}).click();
+    await expect(visual).toBeVisible();
+    await visual.click();
+    await visual.evaluate(node=>{
+      const selection=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const data=new DataTransfer();
+      data.setData("text/plain","|Produit|Note|\n|---|---|\n|Alpha\\|Beta|10|");
+      node.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+    });
+    await expect(visual.locator("table")).toBeVisible();
+    const pastedCell=visual.getByRole("cell",{name:"Alpha|Beta",exact:true});
+    await expect(pastedCell).toBeVisible();
+    const numericCell=visual.getByRole("cell",{name:"10",exact:true});
+    await numericCell.click();
+    await numericCell.evaluate(node=>{
+      const selection=window.getSelection();
+      const range=document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+    await page.keyboard.insertText("20");
+    await dialog.getByRole("button",{name:/Appliquer au brouillon|Apply to draft/}).click();
+    await expect(editor).toHaveValue(canonicalTable.replace("10","20"));
+    // Overflow is refused instead of letting the textarea truncate a paste.
+    await editor.fill("a".repeat(3999));
+    expect(await editor.evaluate(node=>{
+      node.setSelectionRange(node.value.length,node.value.length);
+      const data=new DataTransfer();data.setData("text/plain","too long");
+      const event=new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true});
+      node.dispatchEvent(event);
+      return event.defaultPrevented;
+    })).toBe(true);
+    await expect(editor).toHaveValue("a".repeat(3999));
+    await editor.fill("**Rapport 1243**\n\n| Date | Entrée | Sortie | Détail |\n| --- | --- | --- | --- |\n| Vendredi 4 décembre 2026 | 10 | — | Rapport de test du tableau défilant \\| contrôle |\n\n++Souligné++ et ==Vérifier==\n\n[[color:red]]Alerte[[/color]]\n\n[[math:x^{2}+1]]\n\n<script>window.__qa1243Executed=1</script>");
     const sent = await editor.inputValue();
     const request = page.waitForResponse(response => response.url().endsWith("/api/collaborators/groups/" + first + "/messages") && response.request().method() === "POST",{timeout:15_000});
     await pane.getByRole("button", {name:/^(Envoyer|Send)$/i}).click();
@@ -157,6 +213,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await expect(message.locator("strong").filter({hasText:"Rapport 1243"})).toBeVisible();
     await expect(message.getByRole("table")).toBeVisible();
     await expect(message.getByRole("cell",{name:"10",exact:true})).toBeVisible();
+    await expect(message.getByRole("cell",{name:"Rapport de test du tableau défilant | contrôle",exact:true})).toBeVisible();
     await expect(message.locator("u")).toHaveText("Souligné");
     await expect(message.locator("mark")).toHaveText("Vérifier");
     await expect(message.locator("math msup")).toBeVisible();
@@ -173,7 +230,17 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await sourceButton.click();
     const editSource=edit.locator("[data-collaboration-edit-source]");
     await expect(editSource).toHaveValue(sent);
-    const changed=sent.replace("Rapport 1243","Rapport 1243 modifié");
+    const changedTable=sent.replace("contrôle","audité");
+    await editSource.evaluate(node=>{
+      const start=node.value.indexOf("| Date |");
+      const end=node.value.indexOf("\n\n++Souligné++",start);
+      node.setSelectionRange(start,end);
+      const data=new DataTransfer();
+      data.setData("text/plain","Date\tEntrée\tSortie\tDétail\nVendredi 4 décembre 2026\t10\t—\tRapport de test du tableau défilant | audité");
+      node.dispatchEvent(new ClipboardEvent("paste",{clipboardData:data,bubbles:true,cancelable:true}));
+    });
+    await expect(editSource).toHaveValue(changedTable);
+    const changed=changedTable.replace("Rapport 1243","Rapport 1243 modifié");
     await editSource.fill(changed);
     await expect(edit.locator("[data-collaboration-edit-preview] strong").filter({hasText:"Rapport 1243 modifié"})).toBeVisible();
     const messageId=await message.getAttribute("data-message-id");
@@ -190,6 +257,7 @@ test("Rich Messenger: authenticated send, formatting, safe clipboard, local over
     await page.reload();
     expect((await messageReloadReady).ok()).toBeTruthy();
     await expect(message.getByRole("table")).toBeVisible();
+    await expect(message.getByRole("cell",{name:"Rapport de test du tableau défilant | audité",exact:true})).toBeVisible();
     for (const width of [320,360,375,390,414,768,1024,1440]) {
       await page.setViewportSize({width,height:844});
       const rail=message.locator("[data-collaboration-table-scroll]");

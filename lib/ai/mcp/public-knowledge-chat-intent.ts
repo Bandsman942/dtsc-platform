@@ -13,14 +13,35 @@ export type PublicChatMcpIntent = {
 };
 
 const zones: Array<{ pattern: RegExp; zone: string }> = [
-  { pattern: /\bKinshasa\b/i, zone: "Africa/Kinshasa" },
-  { pattern: /\bLubumbashi\b/i, zone: "Africa/Lubumbashi" },
-  { pattern: /\bParis\b/i, zone: "Europe/Paris" },
-  { pattern: /\b(?:Londres|London)\b/i, zone: "Europe/London" },
-  { pattern: /\bTokyo\b/i, zone: "Asia/Tokyo" },
-  { pattern: /\bNew\s+York\b/i, zone: "America/New_York" },
-  { pattern: /\bUTC\b/i, zone: "UTC" },
+  { pattern: /^Kinshasa$/i, zone: "Africa/Kinshasa" },
+  { pattern: /^Lubumbashi$/i, zone: "Africa/Lubumbashi" },
+  { pattern: /^Paris$/i, zone: "Europe/Paris" },
+  { pattern: /^(?:Londres|London)$/i, zone: "Europe/London" },
+  { pattern: /^Tokyo$/i, zone: "Asia/Tokyo" },
+  { pattern: /^New\s+York$/i, zone: "America/New_York" },
+  { pattern: /^UTC$/i, zone: "UTC" },
 ];
+
+// Match the complete current-time question, not isolated words such as
+// "heure" and "maintenant". A location must be one complete known alias;
+// a comparison, unknown city, conversion or extra instruction is not Time.
+const timeQuestion = /^(?:quelles?\s+(?:date\s+et\s+)?heure\s+est[-\s]il|il\s+est\s+quelle\s+heure|quelle\s+est\s+l['’]heure(?:\s+actuelle)?|(?:donne|dis|indique)(?:-moi)?\s+l['’]heure(?:\s+actuelle)?|what\s+time\s+is\s+it|what\s+is\s+the\s+(?:current\s+)?(?:date\s+and\s+)?time|what['’]s\s+the\s+(?:current\s+)?time|(?:tell|show)\s+me\s+the\s+(?:current\s+)?time)(?=\s|[?!.]?$)/iu;
+const dateQuestion = /^(?:quelle\s+est\s+la\s+date\s+(?:actuelle|d['’]aujourd['’]hui|aujourd['’]hui)|(?:quelle\s+date|quel\s+jour)\s+sommes-nous\s+aujourd['’]hui|what\s+is\s+(?:the\s+current\s+date|today['’]s\s+date|the\s+date\s+today)|what\s+day\s+is\s+it\s+today)(?=\s|[?!.]?$)/iu;
+const nowAtStart = /^(?:maintenant|en\s+ce\s+moment|actuellement|right\s+now|now)(?:\s+|$)/iu;
+const nowAtEnd = /(?:^|\s+)(?:maintenant|en\s+ce\s+moment|actuellement|right\s+now|now)$/iu;
+
+function resolveCurrentTime(text: string, prefix: string): PublicChatMcpIntent | null {
+  if (text.length > 260) return null;
+  const tail = text.slice(prefix.length).trim().replace(/[?!.]$/u, "").trim()
+    .replace(nowAtStart, "").replace(nowAtEnd, "").trim();
+  // Preserve the existing no-location default; never use it for an explicit
+  // but unrecognized location (including "here" or "chez moi").
+  const location = /^(?:à|au|aux|in|at)\s+(.+)$/iu.exec(tail);
+  if (!tail) return { toolCode: "MCP_TIME_GET_CURRENT_TIME", args: { timezone: "Africa/Kinshasa" } };
+  const alias = location?.[1] ?? (/^UTC$/i.test(tail) ? tail : null);
+  const specified = alias && zones.find((entry) => entry.pattern.test(alias));
+  return specified ? { toolCode: "MCP_TIME_GET_CURRENT_TIME", args: { timezone: specified.zone } } : null;
+}
 
 const sensitiveQueryPattern = /(?:[\w.%+-]+@[\w.-]+\.[a-z]{2,}|\b(?:mot de passe|password|num[eé]ro de carte|mon compte bancaire|dossier patient|identifiant personnel)\b|\bsk-[a-z\d_-]{18,}\b)/i;
 
@@ -29,25 +50,27 @@ export function detectPublicChatMcpIntent(content: string): PublicChatMcpIntent 
   if (!text || text.length > 1000 || sensitiveQueryPattern.test(text)) return null;
   if (/(?:sans (?:recherche|chercher|consulter)|ne (?:cherche|recherche|consulte) pas|without (?:searching|browsing)|do not (?:search|browse))/i.test(text)) return null;
 
-  const implicitNow = /(?:quelle?\s+heure\s+est[-\s]?il|what\s+time\s+is\s+it|il\s+est\s+quelle?\s+heure)/i.test(text);
-  const asksCurrentTime = implicitNow || (
-    /\b(?:heure|time)\b/i.test(text) && /\b(?:actuell(?:e|ement)?|maintenant|en ce moment|right now|current|now)\b/i.test(text)
-  ) || (
-    /\b(?:date|day)\b/i.test(text) &&
-    /\b(?:aujourd['’]hui|today|maintenant|en ce moment|current)\b/i.test(text) &&
-    /\b(?:quelle?|what|donne|dis-moi|tell|show|indiquer|indique)\b/i.test(text)
-  );
+  const currentTime = timeQuestion.exec(text) ?? dateQuestion.exec(text);
+  if (currentTime) return resolveCurrentTime(text, currentTime[0]);
 
-  if (asksCurrentTime && text.length <= 260) {
-    const specified = zones.find((entry) => entry.pattern.test(text));
-    // Do not silently answer Kinshasa if another unknown city was requested.
-    const hasUnknownLocation = /(?:\s(?:à|au|aux|in)\s+)([\p{L}][\p{L}\s-]{1,40})\s*\??$/iu.test(text) && !specified;
-    if (!hasUnknownLocation) {
-      return { toolCode: "MCP_TIME_GET_CURRENT_TIME", args: { timezone: specified?.zone || "Africa/Kinshasa" } };
-    }
+  // CX1: a bounded country-news request uses canonical public arguments.
+  // Refuse an appended suffix rather than letting it fall through to the broader
+  // explicit-news parser, since the suffix could contain private information.
+  const countryFr = /^(?:quelles?\s+sont\s+les\s+|donne(?:z)?(?:-moi)?\s+les\s+)(?:derni[eè]res?\s+)?actualit[eé]s?\s+(politiques?|[eé]conomiques?|sociales?|sanitaires?)\s+(?:de\s+la|en|du|de)\s+(?:r[eé]publique\s+d[eé]mocratique\s+du\s+congo|rdc)\b/iu.exec(text);
+  const countryEn = /^(?:what\s+(?:is|are)\s+the\s+|give\s+me\s+(?:the\s+)?)(?:(?:latest|recent)\s+)?(political|economic|social|health)\s+news\s+(?:in|about|of|from)\s+(?:the\s+)?(?:democratic\s+republic\s+of\s+(?:the\s+)?congo|drc)\b/iu.exec(text);
+  const country = countryFr ?? countryEn;
+  if (country) {
+    if (!/^\s*[?!.]?\s*$/u.test(text.slice(country[0].length))) return null;
+    const topic = country[1].toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    const frTopic = topic.startsWith("politi") ? "politiques" : topic.startsWith("econom") ? "économiques" : topic.startsWith("social") ? "sociales" : "sanitaires";
+    return {
+      toolCode: "MCP_BRAVE_SEARCH_NEWS",
+      args: { query: countryFr ? `actualités ${frTopic} République démocratique du Congo` : `${topic} news Democratic Republic of the Congo`, count: 5 },
+    };
   }
 
   const directNewsQuestion = /^(?:quelles?\s+sont\s+les\s+actualit[eé]s?|what\s+(?:is|are)\s+the\s+news)\s+(?:[\p{L}\p{N}’'-]+\s+){0,4}(?:de|du|des|sur|en|about|in|of)\s+\S/iu.test(text);
+  if (directNewsQuestion && privateEnterpriseSearch.test(text)) return null;
   const news = directNewsQuestion || /(?:\bactualit[eé]s?\b|\bnouvelles?\b|\bnews\b)/i.test(text) &&
     /(?:\b(?:derni[eè]res?|r[eé]centes?|aujourd['’]hui|latest|breaking)\b|\b(?:sur|concernant|about|of)\b)/i.test(text);
   const explicitWeb = /\b(?:cherche|recherche|rechercher|chercher|trouve|trouver|search|look\s+up|find)\b.{0,70}\b(?:web|internet|en ligne|online|brave)\b/i.test(text) ||

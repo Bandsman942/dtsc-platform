@@ -11,9 +11,24 @@ export type CollaborationTextBlock =
 
 function splitRow(line: string): string[] | null {
   const value = line.trim();
-  if (!value.startsWith("|") || !value.endsWith("|") || value.includes("\\|")) return null;
-  const cells = value.slice(1, -1).split("|").map((cell) => cell.trim());
-  return cells.length >= 2 && cells.length <= 12 ? cells : null;
+  if (!value.startsWith("|") || !value.endsWith("|")) return null;
+  const cells: string[] = [];
+  let cell = "";
+  let closed = false;
+  for (let index = 1; index < value.length; index++) {
+    const char = value[index];
+    if (char !== "|") { cell += char; continue; }
+    // A run of backslashes immediately before a pipe follows the Markdown
+    // escape parity rule. Other backslashes (paths, formulas, etc.) are literal.
+    const backslashes = cell.match(/\\+$/)?.[0].length ?? 0;
+    if (backslashes) cell = cell.slice(0, -backslashes) + "\\".repeat(Math.floor(backslashes / 2));
+    if (backslashes % 2) { cell += "|"; continue; }
+    cells.push(cell.trim());
+    if (cells.length > 12) return null;
+    cell = "";
+    closed = index === value.length - 1;
+  }
+  return closed && cells.length >= 2 ? cells : null;
 }
 
 export function parseCollaborationText(content: string): CollaborationTextBlock[] {
@@ -107,19 +122,45 @@ export function parseCollaborationInline(text: string): CollaborationInline[] {
 
 /** Convert a bounded rectangular spreadsheet selection to Markdown without interpreting HTML. */
 export function spreadsheetTextToMarkdown(text: string): string | null {
+  if (!text || text.length > 8000) return null;
   const rows = text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map(row => row.split("\t"));
   const width = rows[0]?.length || 0;
-  if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101 || text.length > 8000) return null;
+  if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101) return null;
   return serializeCollaborationTable(rows);
 }
 
 export function serializeCollaborationTable(rows: readonly (readonly string[])[]): string | null {
   const width = rows[0]?.length || 0;
   if (width < 2 || width > 12 || rows.length < 2 || rows.length > 101) return null;
-  if (!rows.every(row => row.length === width && row.every(cell => !/[|\r\n\t]/.test(cell)))) return null;
-  const row = (cells: readonly string[]) => "| " + cells.join(" | ") + " |";
+  if (!rows.every(row => row.length === width && row.every(cell => !/[\r\n\t]/.test(cell)))) return null;
+  // Escape literal pipes without altering unrelated backslashes. Existing
+  // delimiters stay spaced, so a trailing backslash in a cell is preserved.
+  const escapeCell = (cell: string) => cell.replace(/\\*\|/g, match => "\\".repeat((match.length - 1) * 2 + 1) + "|");
+  const row = (cells: readonly string[]) => "| " + cells.map(escapeCell).join(" | ") + " |";
   const result = [row(rows[0]), row(Array.from({ length: width }, () => "---")), ...rows.slice(1).map(row)].join("\n");
   return result.length <= COLLABORATION_TEXT_LIMIT ? result : null;
+}
+
+/** Recognize only a complete, bounded plain-text table. Other text follows
+ * the ordinary paste path; never interpret arbitrary clipboard HTML here. */
+export function plainCollaborationTableToMarkdown(text: string): string | null {
+  if (!text || text.length > 8000) return null;
+  const spreadsheet = spreadsheetTextToMarkdown(text);
+  if (spreadsheet !== null) return spreadsheet;
+  if (text.length > COLLABORATION_TEXT_LIMIT) return null;
+  const blocks = parseCollaborationText(text.trim());
+  if (blocks.length !== 1 || blocks[0].kind !== "table") return null;
+  return serializeCollaborationTable([blocks[0].header, ...blocks[0].rows]);
+}
+
+/** Insert a converted block without changing adjacent text or creating
+ * unnecessary leading/trailing blank lines. Reject rather than truncate. */
+export function insertCollaborationRichPaste(value: string, start: number, end: number, content: string): { value: string; caret: number } | null {
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const insertion = (before && !before.endsWith("\n") ? "\n" : "") + content + (after && !after.startsWith("\n") ? "\n" : "");
+  const next = before + insertion + after;
+  return next.length <= COLLABORATION_TEXT_LIMIT ? { value: next, caret: before.length + insertion.length } : null;
 }
 
 /** Bounded, in-memory undo/redo. An external replacement invalidates all old entries. */

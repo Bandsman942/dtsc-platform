@@ -248,7 +248,7 @@
   "formatHeaderCell": "Header",
   "formatCell": "Cell",
   "formatDraftChanged": "The draft has changed. Close and reopen the editor.",
-  "formatTableInvalid": "Check the message length and remove vertical bars, tabs or line breaks from cells.",
+  "formatTableInvalid": "Check the message length and remove tabs or line breaks from cells.",
   "formatApplyTable": "Insert table",
   "formatUnderline": "Underline",
   "formatHighlight": "Highlight",

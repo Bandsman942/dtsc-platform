@@ -248,7 +248,7 @@
   "formatHeaderCell": "En-tête",
   "formatCell": "Cellule",
   "formatDraftChanged": "Le brouillon a changé. Fermez et ouvrez à nouveau l’éditeur.",
-  "formatTableInvalid": "Vérifiez la taille du message et retirez les barres verticales, tabulations ou retours à la ligne dans les cellules.",
+  "formatTableInvalid": "Vérifiez la taille du message et retirez les tabulations ou retours à la ligne dans les cellules.",
   "formatApplyTable": "Insérer le tableau",
   "formatUnderline": "Souligner",
   "formatHighlight": "Surligner",

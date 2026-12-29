@@ -892,6 +892,44 @@
     "submissionReadyHelp": "All visible prerequisites are satisfied. Server-side validation will run again when payroll is submitted."
   },
   "ai": {
+    "riskCoverage": {
+      "heading": "Sources for this diagnosis (DTSC coverage)",
+      "scope": "Coverage is based on calls made for this reply. An available source does not prove exhaustive coverage; an empty source applies only to the queried scope.",
+      "noAuthorized": "No business source was available for this diagnosis (permissions, settings or scope).",
+      "outcomes": {
+        "available": "Data available",
+        "empty": "No data in the queried scope",
+        "unqualified": "Response received, data presence unverified",
+        "denied": "Read denied",
+        "failed": "Read failed",
+        "notRead": "Authorized sources not consulted"
+      },
+      "sources": {
+        "ERP_RETAIL_CLOSE_READ": "Store closures",
+        "ERP_INVENTORY_READ": "Inventory and logistics",
+        "FINANCE_TREASURY_READ": "Treasury",
+        "ERP_MOBILE_MONEY_READ": "Mobile Money agency",
+        "ERP_RETAIL_POS_READ": "Point of sale",
+        "ERP_TELCO_READ": "Telecom and top-ups",
+        "FINANCE_RECEIVABLES_READ": "Receivables",
+        "FINANCE_PAYABLES_READ": "Payables",
+        "FINANCE_CASH_READ": "Cash desks",
+        "ERP_PROCUREMENT_READ": "Suppliers and purchasing",
+        "ERP_SALES_READ": "Quotations and orders",
+        "ERP_APPROVALS_READ": "Approvals",
+        "ERP_TASKS_READ": "Tasks and operations",
+        "ERP_PROJECTS_READ": "Projects and services",
+        "ERP_REQUESTS_READ": "Internal requests",
+        "ERP_WORKFLOWS_READ": "Workflows",
+        "FINANCE_OVERVIEW_READ": "Finance overview",
+        "ERP_ASSETS_READ": "Assets and maintenance",
+        "ERP_TIME_ATTENDANCE_READ": "Time, attendance and leave",
+        "ERP_GAMING_PERFORMANCE_READ": "Gaming performance",
+        "PHARMACY_LOW_STOCK_READ": "Pharmacy: low stock",
+        "PHARMACY_EXPIRY_READ": "Pharmacy: expiry",
+        "PHARMACY_OPEN_ALERTS_READ": "Pharmacy: open alerts"
+      }
+    },
     "agentUi": {
       "title": "DTSC Agent",
       "subtitle": "Controlled multi-step execution",

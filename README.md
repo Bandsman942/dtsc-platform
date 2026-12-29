@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.81.3
+## Version du dépôt · v1.81.4
+
+L’IA traite les demandes d’actualités publiques de la RDC en français et en anglais à partir d’une catégorie et du pays, sans transférer un texte ajouté à la question. Les demandes implicites portant sur des informations privées sont exclues du routage de recherche. Les questions simples d’heure et de date actuelles reconnaissent le fuseau demandé parmi les zones prises en charge ; une ville inconnue ou une comparaison ne déclenche plus automatiquement l’outil Time. Sans lieu précisé, le défaut historique Kinshasa est conservé. La disponibilité des outils reste soumise au Tool Gateway. Les diagnostics opérationnels de l’IA Entreprise présentent un bilan des sources réellement interrogées : lecture disponible, vide dans le périmètre, refusée, en échec, non qualifiée ou non effectuée. Ce bilan ne certifie pas l’exhaustivité du diagnostic et reste visible même si la synthèse IA échoue. Dans Mes Collaborateurs, le collage de tableaux HTML simples, de sélections Excel tabulées ou de tableaux Markdown complets conserve les séparateurs présents dans les cellules, y compris lors de l’édition visuelle ou source. Les collages dépassant la limite du message sont refusés dans les zones texte plutôt que tronqués.
 
 Les encaissements Gaming distinguent un refus de paiement, une erreur de formulaire et une action enregistrée dont le détail ne peut pas être relu. Les messages FR/EN restent humains, les saisies sont conservées lors d’un refus et l’utilisateur est invité à vérifier l’état d’une écriture avant de la répéter.
 
