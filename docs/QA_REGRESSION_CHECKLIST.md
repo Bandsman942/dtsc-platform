@@ -15,6 +15,14 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 8 2/4 : étapes visibles dans la réponse
+
+- [ ] Chatbot, ordinateur puis iPhone, FR puis EN : « Quelle heure est-il ? » et une recherche Web donnent un bloc « 1 étape » (Heure certifiée, Recherche Web) ; une question avec Documents personnels donne « Documents personnels lus ». Le bloc est ouvert pendant la réponse, replié après, et se rouvre au doigt et au clavier.
+- [ ] IA entreprise : une question qui cite des sources donne « N sources lues » ; une question pharmacie qui consulte les outils donne « N outils métier consultés » ; la ligne « N outil(s) métier consulté(s) » n’apparaît plus.
+- [ ] Mode Agent : la réponse finale porte les étapes de l’exécution ; dans le Chatbot, « Voir le détail » ouvre le panneau de l’agent.
+- [ ] Après rechargement, les étapes restent sur chaque réponse ; aucune ne montre un raisonnement du modèle.
+- [ ] Après Production READY, vérifier la migration, README et Release sur le même SHA.
+
 ## Harnais IA lot 8 1/4 : régénérer et modifier, avec versions · #1479
 
 - [ ] Chatbot puis IA entreprise, ordinateur puis iPhone, FR puis EN : Régénérer sous la dernière réponse donne une nouvelle réponse et « ‹ 2/2 › » ; les flèches passent d’une version à l’autre, au doigt et au clavier.

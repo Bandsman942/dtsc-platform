@@ -16,7 +16,8 @@ import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyS
 import { AiAgentRunDock } from "@/components/chat/ai-agent-run-dock";
 import { AssistantApprovals } from "@/components/chat/assistant-approvals";
 import { AiToolActionHistory } from "@/components/chat/ai-tool-action-history";
-import { AssistantChoiceField, AssistantMessageAction, AssistantThreadLog, PendingApprovalsLink } from "@/components/chat/assistant-thread-ui";
+import { AssistantChoiceField, AssistantMessageAction, AssistantStepsBlock, AssistantThreadLog, PendingApprovalsLink } from "@/components/chat/assistant-thread-ui";
+import { parseAssistantSteps, type AssistantStep } from "@/lib/ai/assistant-steps";
 import { AssistantDailyCount, type AssistantRailFilter, AssistantModeSwitch, AssistantShell, ConversationRail, ConversationRailGroup, ConversationRailRow, ThreadHeader } from "@/components/chat/assistant-shell";
 import { Button } from "@/components/ui/button";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
@@ -32,7 +33,7 @@ import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 type Preference = AssistantPreferenceState & { pinnedAt: string | null; archivedAt: string | null };
 type ConversationSummary = { id: string; title: string; projectId: string | null; projectName: string | null; project?: { id: string; name: string } | null; updatedAt: string; _count?: { messages: number }; preference?: Preference };
 type ConversationProject = { id: string; name: string; _count?: { conversations: number } };
-type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null; version?: AssistantMessageVersion | null };
+type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null; version?: AssistantMessageVersion | null; stepsJson?: unknown; steps?: AssistantStep[] };
 /** A turn of the conversation mode: a new question, an edited question or a regenerated answer (lot 8 1/4). */
 type ChatTurn = { content: string; editMessageId?: string; regenerateMessageId?: string };
 type Filter = AssistantRailFilter;
@@ -469,7 +470,7 @@ export function ChatWorkspaceV2({
       const terminal = await readAssistantResponse(response, controller.signal, chunk => {
         if (chunk.trim()) setThinkingMessageId(null);
         setMessages(current => current.map(item => item.id === assistantId ? {...item, content: item.content + chunk} : item));
-      });
+      }, step => setMessages(current => current.map(item => item.id === assistantId ? {...item, steps: [...(item.steps || []), step]} : item)));
       controller.signal.throwIfAborted();
       setThinkingMessageId(null);
       confirmed = terminal === "completed";
@@ -564,7 +565,11 @@ export function ChatWorkspaceV2({
       : editing
         ? <AssistantInlineEdit locale={locale} initialValue={chatMessage.content} busy={versionActionsDisabled} onCancel={() => setEditingMessageId(null)} onSubmit={(content) => void runTurn({ content, editMessageId: chatMessage.id })} />
         : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>;
-    return <AssistantMessage key={chatMessage.id} locale={locale} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={actions}>{body}</AssistantMessage>;
+    // Steps at the head of an answer (lot 8 2/4): live while it is written, from the server record afterwards.
+    const steps = chatMessage.role === "assistant" ? (chatMessage.localOnly ? chatMessage.steps || [] : parseAssistantSteps(chatMessage.stepsJson)) : [];
+    const agentSteps = steps.some(step => step.kind.startsWith("AGENT_"));
+    const stepsBlock = steps.length ? <AssistantStepsBlock locale={locale} steps={steps} live={isStreaming && Boolean(chatMessage.localOnly)} onViewDetail={agentSteps ? () => setMode("agent") : undefined} /> : undefined;
+    return <AssistantMessage key={chatMessage.id} locale={locale} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} steps={stepsBlock} actions={actions}>{body}</AssistantMessage>;
   }
   const usesProfile = personalWorkspace && (activePreference.useProfessionalProfile || activePreference.useAccountProfile);
   const usesActivities = personalWorkspace && activePreference.usePersonalActivities;

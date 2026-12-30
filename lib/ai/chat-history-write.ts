@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { truncate } from "@/lib/format";
 import { MODEL_CONTEXT_NOTICE, modelContextNotice } from "./chat-context-budget";
@@ -66,7 +67,7 @@ export async function loadGlobalChatRegeneration(input: { conversationId: string
 }
 
 /** Write an answer; a regenerated answer becomes the next version of the one it replaces. */
-export async function createGlobalChatAnswer(data: { conversationId: string; organizationId: string | null; content: string; model: string | null; tokensUsed?: number | null; contextWindowNear?: boolean | null }, replaces?: { id: string; versionOfId: string | null; createdAt: Date } | null) {
+export async function createGlobalChatAnswer(data: { conversationId: string; organizationId: string | null; content: string; model: string | null; tokensUsed?: number | null; contextWindowNear?: boolean | null; stepsJson?: Prisma.InputJsonValue }, replaces?: { id: string; versionOfId: string | null; createdAt: Date } | null) {
   if (!replaces) return prisma.message.create({ data: { ...data, role: "assistant" } });
   return prisma.$transaction(async (tx) => {
     await setMessageVersionAside(tx, "Message", { conversationId: data.conversationId, message: replaces });

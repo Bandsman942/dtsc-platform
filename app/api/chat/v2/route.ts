@@ -44,6 +44,7 @@ import { retrieveKnowledgeContext } from "@/lib/rag";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { getAppSettings } from "@/lib/settings";
 import { chatTurnRequestSchema } from "@/lib/validators";
+import { publicToolStep, type AssistantStep } from "@/lib/ai/assistant-steps";
 
 export const maxDuration = 60;
 
@@ -239,12 +240,15 @@ export async function POST(req: Request) {
     request: req,
   });
   if (publicMcpAnswer) {
+    // The public tool called before the answer becomes its visible step (lot 8 2/4).
+    const publicSteps = [publicToolStep(publicMcpAnswer.toolCode, publicMcpAnswer.status)];
     await Promise.all([
       createGlobalChatAnswer({
         conversationId: conversation.id,
         organizationId,
         content: publicMcpAnswer.reply,
         model: provisionalModel,
+        stepsJson: publicSteps,
       }, replaces),
       prisma.conversation.update({
         where: { id: conversation.id },
@@ -270,13 +274,16 @@ export async function POST(req: Request) {
       "X-AI-Execution": "CANONICAL_TOOL",
       "X-AI-Tool": publicMcpAnswer.toolCode,
       "X-AI-Tool-Status": publicMcpAnswer.status,
-    });
+    }, publicSteps);
   }
 
   const personal = await personalTurnSources(prisma, session, preference, preparedTurn.routePolicy.dataClassifications);
+  let documentsReadFailed = false;
   const ragContext = useKnowledge ? await (preference?.focusDocumentId
       ? retrieveKnowledgeContext(session.userId, content, null, preference.focusDocumentId)
-      : retrieveKnowledgeContext(session.userId, content, null)).catch(() => preference?.focusDocumentId ? "Lecture impossible. Ne cite pas ce document." : "") : "";
+      : retrieveKnowledgeContext(session.userId, content, null)).catch(() => { documentsReadFailed = true; return preference?.focusDocumentId ? "Lecture impossible. Ne cite pas ce document." : ""; }) : "";
+  // Personal documents read for this answer are its visible step (lot 8 2/4).
+  const answerSteps: AssistantStep[] = documentsReadFailed ? [{ kind: "DOCUMENTS", status: "failed" }] : ragContext ? [{ kind: "DOCUMENTS", status: "done" }] : [];
   // Scoped metadata is loaded only for connected-apps questions.
   // It never establishes MCP tool readiness or ERP access.
   const asksAboutConnectedApps = history.some((message) =>
@@ -362,7 +369,7 @@ export async function POST(req: Request) {
     ];
     if (result.content.trim()) {
       writes.push(
-        createGlobalChatAnswer({ conversationId, organizationId, content: result.content, model: routed.modelCode, tokensUsed: totalTokens, contextWindowNear: completed ? routed.contextWindowNear ?? null : null }, replaces),
+        createGlobalChatAnswer({ conversationId, organizationId, content: result.content, model: routed.modelCode, tokensUsed: totalTokens, contextWindowNear: completed ? routed.contextWindowNear ?? null : null, ...(answerSteps.length ? { stepsJson: answerSteps } : {}) }, replaces),
         prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
       );
     }
@@ -384,6 +391,7 @@ export async function POST(req: Request) {
   const stream = createAuditedAiTextStream({
     source: routed.stream,
     format: streamFormat,
+    steps: answerSteps,
     signal: req.signal,
     interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
     onCompleted: (result) => persistAssistant(result, true),

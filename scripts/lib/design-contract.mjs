@@ -136,6 +136,19 @@ export const AI_HARNESS = Object.freeze({
     /** « Réutiliser » copied a question into the composer; editing now creates a version in place. */
     retired: /AssistantReusePrompt|data-assistant-reuse-prompt|saveMessageEdit|messageDialog === "edit"/,
   }),
+  /** Lot 8 2/4: steps at the head of an answer, written by the server only, folded once the answer ends. */
+  steps: Object.freeze({
+    library: "lib/ai/assistant-steps.ts",
+    block: "components/chat/assistant-thread-ui.tsx",
+    marker: "data-assistant-steps",
+    classes: Object.freeze({
+      summary: "min-h-11 items-center gap-1 rounded-control px-1 text-meta font-semibold text-dtsc-muted",
+      list: "grid min-w-0 gap-0.5 border-l border-dtsc-border pl-3",
+    }),
+    keys: Object.freeze(["stepsCount", "stepsCountOne", "viewDetail", "stepTime", "stepWeb", "stepNews", "stepDocuments", "stepSources", "stepSourcesOne", "stepBusinessTools", "stepBusinessToolsOne", "stepAgentModel", "stepAgentTool", "stepAgentApproval"]),
+    /** The after-the-fact line the steps block replaces in the enterprise assistant. */
+    retired: /outil\(s\) métier consulté\(s\)|business tool\(s\) read/,
+  }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
 });

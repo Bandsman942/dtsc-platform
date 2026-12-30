@@ -6,13 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.87.0
+## Version du dépôt · v1.88.0
 
-Le Chatbot et l’Assistant IA entreprise savent régénérer une réponse et modifier une question envoyée, en gardant chaque version (lot 8 du design 3.0, sous-lot 1/4, #1479). Sous la dernière réponse, Régénérer relance la même question avec le modèle et l’effort choisis. Sur une question envoyée, Modifier ouvre l’édition dans le message, avec Annuler et Envoyer : Envoyer crée une nouvelle version de la question et une nouvelle réponse, et ce qui suivait reste dans la version précédente.
+Les réponses du Chatbot et de l’Assistant IA entreprise montrent leurs étapes (lot 8 du design 3.0, sous-lot 2/4). En tête de la réponse, un bloc « 2 étapes » liste ce que l’assistant a fait : heure certifiée, recherche Web, documents personnels lus, sources lues, outils métier consultés. Le bloc est ouvert pendant que la réponse s’écrit, puis se replie en gardant son résumé ; il se rouvre d’un geste.
 
-Un message qui a plusieurs versions affiche « ‹ 2/3 › » : la conversation suit la version choisie, et l’assistant ne reçoit que cette suite. Une régénération compte comme un message dans la limite du jour (Chatbot) et dans le quota de l’entreprise. Rien n’est possible pendant une réponse en cours, dans une conversation archivée ni en mode Agent, qui garde Réessayer et Continuer.
+La réponse finale de l’agent porte le même bloc, avec les étapes de son exécution et, dans le Chatbot, « Voir le détail » qui ouvre le panneau de l’agent. Les étapes sont écrites par le serveur à partir de ce qu’il a réellement fait ; le raisonnement du modèle n’est jamais affiché. Dans l’IA entreprise, la ligne « N outil(s) métier consulté(s) » laisse place à ce bloc.
 
-« Réutiliser » disparaît du Chatbot, et l’IA entreprise ne réécrit plus en silence le texte d’une question envoyée. La base reçoit trois colonnes sur les messages des deux assistants, sans modifier les messages existants.
+La base garde les étapes des réponses (une colonne sur les messages des deux assistants), pour que la conversation se relise comme elle s’est déroulée.
 
 ## Parcours
 

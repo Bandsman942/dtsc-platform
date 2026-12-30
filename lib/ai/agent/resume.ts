@@ -33,6 +33,7 @@ import { buildLanguageInstruction } from "@/lib/ai/prompts";
 import { getDtscSystemPrompt } from "@/lib/openai";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { prisma } from "@/lib/prisma";
+import { agentAnswerSteps } from "@/lib/ai/agent-answer-steps";
 import { retrieveKnowledgeContext } from "@/lib/rag";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 
@@ -214,6 +215,7 @@ export async function resumeAiAgentRun(input: {
       persistedBudget,
       tags: ["feature:global-chat", "execution:agent-resume-v1", `assistant:${preparedTurn.executionContext.profile.code}`],
       onFinished: async (result) => {
+        const agentSteps = await agentAnswerSteps(result.runId);
         const delta = deltaUsage(result.usage, initialUsage);
         const model = result.modelCode || requestedModel || "AGENT_V1";
         const writes: Promise<unknown>[] = [];
@@ -222,7 +224,7 @@ export async function resumeAiAgentRun(input: {
         }
         if (result.content.trim()) {
           writes.push(
-            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null, contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null, model, tokensUsed: delta.totalTokens } }),
+            prisma.message.create({ data: { conversationId, organizationId: input.organizationId, role: "assistant", content: result.content, stepsJson: agentSteps, noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null, contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null, model, tokensUsed: delta.totalTokens } }),
             prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
           );
         }
@@ -272,6 +274,7 @@ export async function resumeAiAgentRun(input: {
       persistedBudget: useTools ? persistedBudget : { ...persistedBudget, maxToolCalls: 0, allowedToolModes: [], allowedToolCodes: [] },
       tags: ["feature:enterprise-assistant", "execution:agent-resume-v1", `assistant:${preparedTurn.executionContext.profile.code}`, `organization:${input.organizationId}`],
       onFinished: async (result) => {
+        const agentSteps = await agentAnswerSteps(result.runId);
         const delta = deltaUsage(result.usage, initialUsage);
         const model = result.modelCode || requestedModel || "AGENT_V1";
         if (delta.totalTokens || delta.estimatedCost) {
@@ -284,6 +287,7 @@ export async function resumeAiAgentRun(input: {
               conversationId: enterpriseConversationId,
               role: "assistant",
               content: result.content,
+              stepsJson: agentSteps,
               model,
               citationsJson: jsonValue(knowledge.citations.map((citation) => ({ sourceId: citation.sourceId, title: citation.title, confidentiality: citation.confidentiality, dataClassification: citation.dataClassification, sourceVersion: citation.sourceVersion, indexVersion: citation.indexVersion, language: citation.language, pageNumber: citation.pageNumber, section: citation.section, distance: citation.distance, hybridScore: citation.hybridScore }))),
               toolResultsJson: jsonValue([]),
