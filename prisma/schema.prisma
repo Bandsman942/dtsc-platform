@@ -660,9 +660,17 @@ model Message {
   contextWindowNear Boolean?
   feedbackValue     Int?
   feedbackUpdatedAt DateTime?
+  /// First version of this message when it is a regenerated answer or an edited question.
+  versionOfId       String?
+  /// Set while this message belongs to a version that is not displayed.
+  supersededAt      DateTime?
+  /// Version whose branch was set aside with this message; cleared when that version is shown again.
+  supersededBranchOfId String?
   createdAt         DateTime     @default(now())
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  versionOf         Message?     @relation("MessageVersions", fields: [versionOfId], references: [id], onDelete: SetNull)
+  versions          Message[]    @relation("MessageVersions")
 
   artifactVersions  AssistantArtifactVersion[]
   artifactDraft AssistantArtifactDraft?
@@ -670,6 +678,9 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
+  @@index([conversationId, supersededAt, createdAt])
+  @@index([conversationId, supersededBranchOfId])
+  @@index([versionOfId])
 }
 
 model UsageLog {
@@ -774,9 +785,17 @@ model EnterpriseAiMessage {
   updatedAt       DateTime                 @updatedAt
   editedAt        DateTime?
   deletedAt       DateTime?
+  /// First version of this message when it is a regenerated answer or an edited question.
+  versionOfId     String?
+  /// Set while this message belongs to a version that is not displayed.
+  supersededAt    DateTime?
+  /// Version whose branch was set aside with this message; cleared when that version is shown again.
+  supersededBranchOfId String?
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   conversation    EnterpriseAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)
+  versionOf       EnterpriseAiMessage?     @relation("EnterpriseAiMessageVersions", fields: [versionOfId], references: [id], onDelete: SetNull)
+  versions        EnterpriseAiMessage[]    @relation("EnterpriseAiMessageVersions")
 
   artifactVersions AssistantArtifactVersion[]
   artifactDraft AssistantArtifactDraft?
@@ -787,6 +806,9 @@ model EnterpriseAiMessage {
   @@index([organizationId, userId, createdAt])
   @@index([organizationId, conversationId, deletedAt])
   @@index([role, deletedAt, createdAt])
+  @@index([conversationId, supersededAt, createdAt])
+  @@index([conversationId, supersededBranchOfId])
+  @@index([versionOfId])
 }
 
 model EnterpriseAiKnowledgeSource {

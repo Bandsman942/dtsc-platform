@@ -182,7 +182,7 @@ export async function POST(req: Request) {
   });
 
   const history = await prisma.message.findMany({
-    where: { conversationId: conversation.id, organizationId, ...(preference?.useHistory === false ? { id: prompt.id } : {}) },
+    where: { conversationId: conversation.id, organizationId, supersededAt: null, ...(preference?.useHistory === false ? { id: prompt.id } : {}) },
     orderBy: { createdAt: "asc" },
     take: 24,
   });

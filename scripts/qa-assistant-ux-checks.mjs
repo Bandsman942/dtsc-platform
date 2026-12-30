@@ -218,4 +218,5 @@ console.log("Assistant UI/UX, rich chatbot output, versioned product awareness, 
 
 const sharedComposer = read("components/chat/assistant-conversation-ui.tsx");
 assert(sharedComposer.includes("data-assistant-composer-input") && sharedComposer.includes("Math.min(height, COMPOSER_MAX_HEIGHT)") && sharedComposer.includes("COMPOSER_MAX_HEIGHT = 240") && sharedComposer.includes("ResizeObserver"), "Assistant composer must grow within a bounded height");
-assert(chatWorkspace.includes("<AssistantReusePrompt") && enterpriseWorkspace.includes("<AssistantReusePrompt"), "Both assistants must allow safe reuse of a persisted question as an editable draft");
+// Lot 8 1/4 (#1479): « Réutiliser » becomes an in-place edit that creates a version; history is never rewritten.
+assert(chatWorkspace.includes("<AssistantInlineEdit") && enterpriseWorkspace.includes("<AssistantInlineEdit") && chatWorkspace.includes("data-assistant-edit-prompt") && enterpriseWorkspace.includes("data-assistant-edit-prompt"), "Both assistants must let a persisted question be edited as a new version");

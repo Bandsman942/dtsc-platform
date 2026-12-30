@@ -123,6 +123,19 @@ export const AI_HARNESS = Object.freeze({
     /** Colours of Design 2.0 the rich toolbar must not bring back. */
     retiredLook: /text-(cyan|blue|violet|emerald|rose|amber)-\d|text-\[|font-black|<select/,
   }),
+  /** Lot 8 (#1478): conversation functions. 1/4 (#1479): regenerate, edit in place and versions « ‹ 2/3 › ». */
+  conversation: Object.freeze({
+    library: "lib/ai/message-versions.ts",
+    assistants: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    markers: Object.freeze({ edit: "data-assistant-edit-prompt", regenerate: "data-assistant-regenerate", versions: "data-assistant-version-switcher", inlineEdit: "data-assistant-inline-edit" }),
+    classes: Object.freeze({
+      inlineEditInput: "rounded-control border border-dtsc-border bg-dtsc-surface",
+      versionPosition: "text-caption font-semibold tabular-nums text-dtsc-muted",
+    }),
+    keys: Object.freeze(["regenerate", "versions", "versionPrevious", "versionNext", "versionOf", "editLabel", "editHint", "editCancel", "versionError"]),
+    /** « Réutiliser » copied a question into the composer; editing now creates a version in place. */
+    retired: /AssistantReusePrompt|data-assistant-reuse-prompt|saveMessageEdit|messageDialog === "edit"/,
+  }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
 });

@@ -122,6 +122,7 @@ export async function POST(req: Request) {
   const appended = await appendGlobalChatPrompt({ conversationId: conversation.id, userId: session.userId, organizationId, content: data.content, model: requestedModel || null });
   if (appended.status === "missing") return safeAgentStartResponse(req, "CONVERSATION_NOT_FOUND", 404, locale);
   if (appended.status === "full") return NextResponse.json({ reasonCode: "CONVERSATION_HISTORY_FULL", message: locale === "en" ? "This conversation has reached the assistant history limit. Start a new conversation to continue." : "Cette conversation a atteint la limite d’historique de l’assistant. Ouvrez une nouvelle conversation pour continuer." }, { status: 409 });
+  if (appended.status !== "ok") return NextResponse.json({ reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
   const history = personalHistory(appended.history, appended.promptId, preference?.useHistory);
   // Global Agent has the same PERSONAL/ERP boundary as the regular Chatbot.
   // Organization membership grants no implicit business-data access here.

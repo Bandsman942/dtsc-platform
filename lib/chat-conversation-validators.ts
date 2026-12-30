@@ -2,7 +2,9 @@ import { z } from "zod";
 import { ASSISTANT_REASONING_EFFORTS, ASSISTANT_RESPONSE_LENGTHS, ASSISTANT_RESPONSE_STYLES } from "@/lib/assistant-conversation-preferences";
 
 export const chatConversationActionSchema = z.object({
-  action: z.enum(["update", "configure", "pin", "unpin", "archive", "restore"]).default("update"),
+  action: z.enum(["update", "configure", "pin", "unpin", "archive", "restore", "select-version"]).default("update"),
+  /** With `select-version`: the version of a message to display (lot 8 1/4, #1479). */
+  messageId: z.string().trim().min(1).max(160).optional(),
   title: z.string().trim().min(2).max(120).optional(),
   projectName: z.string().trim().max(120).optional().or(z.literal("")),
   projectId: z.string().trim().max(120).optional().nullable().or(z.literal("")),

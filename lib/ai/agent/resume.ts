@@ -168,7 +168,7 @@ export async function resumeAiAgentRun(input: {
     const [tokenAggregate, limits, history] = await Promise.all([
       prisma.usageLog.aggregate({ where: { userId: input.session.userId, organizationId: input.organizationId, createdAt: { gte: today } }, _sum: { totalTokens: true } }),
       getCanonicalAiUsageLimits({ userId: input.session.userId, organizationId: input.organizationId }),
-      prisma.message.findMany({ where: { conversationId: run.conversationId, noticeCode: null, OR: [{ createdAt: { lt: source.createdAt } }, { createdAt: source.createdAt, id: { lte: source.id } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: GLOBAL_CHAT_HISTORY_LIMIT + 1 }),
+      prisma.message.findMany({ where: { conversationId: run.conversationId, noticeCode: null, supersededAt: null, OR: [{ createdAt: { lt: source.createdAt } }, { createdAt: source.createdAt, id: { lte: source.id } }] }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: GLOBAL_CHAT_HISTORY_LIMIT + 1 }),
     ]);
     if ((tokenAggregate._sum.totalTokens || 0) >= limits.dailyTokenLimit) throw new AiAgentResumeError("DAILY_LIMIT_REACHED", 429);
     if (history.length > GLOBAL_CHAT_HISTORY_LIMIT || history.reduce((sum, message) => sum + new TextEncoder().encode(message.content).length, 0) > GLOBAL_CHAT_HISTORY_MAX_BYTES) throw new AiAgentResumeError("CONTEXT_TOO_LARGE", 413);
@@ -242,7 +242,7 @@ export async function resumeAiAgentRun(input: {
     const quota = await assertEnterpriseAiMessageQuota(input.organizationId, input.session.userId, access);
     if (!quota.ok) throw new AiAgentResumeError("MONTHLY_LIMIT_REACHED", 429);
     const locale = user.locale === "en" ? "en" : "fr";
-    const history = await prisma.enterpriseAiMessage.findMany({ where: { organizationId: input.organizationId, conversationId: conversation.id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 8, select: { role: true, content: true } });
+    const history = await prisma.enterpriseAiMessage.findMany({ where: { organizationId: input.organizationId, conversationId: conversation.id, deletedAt: null, supersededAt: null }, orderBy: { createdAt: "desc" }, take: 8, select: { role: true, content: true } });
     const latestUserContent = history.find((message) => message.role === "user")?.content || "";
     if (!latestUserContent) throw new AiAgentResumeError("AGENT_SOURCE_MESSAGE_MISSING", 409);
     const preparedTurn = await prepareAiTurn({ userId: input.session.userId, contextCode: "ORGANIZATION", organizationId: input.organizationId, assistantCode: run.assistantCode || undefined });
