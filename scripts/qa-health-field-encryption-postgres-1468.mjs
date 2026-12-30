@@ -93,7 +93,8 @@ try {
 
   console.log("qa-health-field-encryption-postgres-1468: ok");
 } finally {
-  await raw.organization.deleteMany({ where: { id: organizationId } }).catch(() => {});
+  // A test organization with patients is purged on purpose (#1476).
+  await raw.$transaction([raw.$executeRawUnsafe("SET LOCAL dtsc.allow_health_purge = 'on'"), raw.organization.deleteMany({ where: { id: organizationId } })]).catch(() => {});
   if (userId) await raw.user.deleteMany({ where: { id: userId } }).catch(() => {});
   await raw.$disconnect();
 }

@@ -1,6 +1,6 @@
 {
   "name": "dtsc-platform",
-  "version": "1.86.0",
+  "version": "1.86.1",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -503,6 +503,7 @@
     "qa:health-preflight": "pnpm qa:health-01 && pnpm qa:health-02 && pnpm qa:health-03 && pnpm qa:health-04 && pnpm qa:health-05 && pnpm qa:health-06",
     "qa:health-field-encryption-1455:postgres": "node scripts/qa-health-field-encryption-postgres-1455.mjs",
     "qa:health-field-encryption-1468:postgres": "node scripts/qa-health-field-encryption-postgres-1468.mjs",
+    "qa:health-retention-guard-1476:postgres": "node scripts/qa-health-retention-guard-postgres-1476.mjs",
     "qa:health-03-postgres": "node scripts/qa-health-03-appointments-postgres.mjs",
     "qa:hotfix-1041-settlement": "node scripts/qa-hotfix-1041-settlement-destination.mjs",
     "qa:hotfix-1041-settlement:postgres": "node scripts/qa-hotfix-1041-settlement-postgres.mjs",
