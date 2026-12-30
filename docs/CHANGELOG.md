@@ -6,6 +6,7 @@
 - Le modèle ne reçoit que la branche affichée : routes de discussion, agents, reprise d’agent, ancienne route `/api/chat` et partage de conversation filtrent `supersededAt: null`.
 - Interface commune : `AssistantVersionSwitcher` (« ‹ 2/3 › », boutons de 44 px nommés) et `AssistantInlineEdit` (édition dans le message, Entrée envoie, Échap annule) dans `assistant-conversation-ui.tsx`. « Réutiliser » (`AssistantReusePrompt`) et la fenêtre « Modifier le message » de l’IA entreprise sont retirés.
 - Migration additive `20261230140000_assistant_message_versions` (3 colonnes, 3 index et une clé étrangère `ON DELETE SET NULL` par table). Contrat `AI_HARNESS.conversation`, QA #1479 dans la régression, tests #1244 adaptés à la même intention.
+
 ## 2026-12-30 — v1.86.1 candidate — Santé : une entreprise qui a des dossiers médicaux ne peut plus être supprimée (#1476)
 
 - Migration `20261230120000_health_retention_guard` : déclencheur `BEFORE DELETE` sur `Organization`, qui refuse la suppression (`HEALTH_DATA_RETENTION`, code SQL 23001) si l’entreprise a encore des lignes dans `HealthPatient` ou `HealthDocument`. Les 56 tables santé et pharmacie liées à `Organization` en `ON DELETE CASCADE` ne peuvent donc plus être vidées par une suppression manuelle.
