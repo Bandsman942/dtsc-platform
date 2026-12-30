@@ -1,3 +1,9 @@
+
+## 2026-12-30 — v1.89.1 candidate — Confidentialité des motifs de consultation (#1487)
+
+- Ajout de `HealthConsultation.reason` au chiffrement existant AES-256-GCM ; les deux motifs restent lisibles par les soignants habilités. Reprise idempotente par le worker existant, sans migration. Ne pas retirer la lecture chiffrée ou les clés lors d’un retour arrière.
+- Les GET Consultations liste/détail masquent les deux motifs, allergies et traitements pour un lecteur non clinique, et ne chargent pas les rendez-vous auxiliaires pour ce lecteur. Activité du personnel : les motifs sont sélectionnés uniquement avec les permissions cliniques des modules concernés. Réponses privées non mises en cache.
+- QA PostgreSQL #1468 renforcée : rôles, tenant voisin, révocation, conversion, écriture et reprise du motif détaillé ; données fictives uniquement. #1146/#1456/#1467 restent distincts.
 ## 2026-12-30 — v1.89.0 candidate — Harnais IA lot 8 3/4 : commandes « / », style dans la saisie, citations cliquables
 
 - `lib/ai/assistant-commands.ts` (`AssistantCommand`, `assistantCommandQuery`, `filterAssistantCommands`) et `components/chat/assistant-commands.tsx` (`buildAssistantCommands`, `useAssistantMemoryTemplates`) : quatre groupes (modes, sources, style et longueur, mémoire), filtre sans accents.

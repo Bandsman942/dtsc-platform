@@ -1415,3 +1415,10 @@ Les lectures GET des collections et des fiches utilisent `fetchOperationalFinanc
 ### Gaming — encaissement et feedback HTTP #985
 
 Le workspace d'encaissement utilise `professionalRequest`/ `professionalMutation`. L'erreur est classée par statut HTTP et code de domaine via `gamingCheckoutFailureFeedback`; aucune chaîne arbitraire ni détail Zod brut n'est affiché. Les champs sont bornés par une liste autorisée. Une mutation réussie reste confirmée si le GET du détail échoue. Pas de changement d'API, de permissions ou d'écriture comptable. Voir [recette #985](UX_GAMING_CHECKOUT_FEEDBACK_985.md).
+
+
+## Santé — confidentialité des motifs de consultation (#1487)
+
+Les GET `/api/enterprise/[organizationId]/healthcare/consultations` et détail exigent session, membership Santé et permission module de lecture ; seul `health.consultations.view_sensitive` permet de recevoir `chiefComplaint` ou `reason`. Sans ce droit, ces champs et les champs cliniques masqués sont nuls ; allergies/traitements imbriqués sont exclus/masqués, les rendez-vous auxiliaires ne sont pas chargés. Le détail du personnel vérifie séparément les droits Consultations et Rendez-vous avant de sélectionner leurs motifs. HTTP 401/403 si accès absent, 404 si fiche inexistante dans le tenant ; succès `Cache-Control: no-store, private`. Écritures et transitions existantes inchangées.
+
+`HealthConsultation.reason` utilise l'extension de chiffrement partagée ; les anciennes chaînes claires restent lisibles jusqu'à la reprise bornée par le worker existant. Les filtres SQL sur texte chiffré sont refusés ; recherche par numéro/patient inchangée. Aucun changement de schéma, clé ni flag supplémentaire. En cas de rollback, conserver impérativement la liste des champs chiffrés et la lecture avec la clé courante/précédente dès la première écriture ; ne pas désactiver les masques. Ne pas interroger ni réécrire les données réelles pour valider la recette. Les autres lecteurs et projections Santé restent suivis par #1146/#1456.

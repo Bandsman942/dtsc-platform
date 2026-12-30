@@ -1277,3 +1277,10 @@ Documenter dans le ticket ou la PR:
 ## Gaming — feedback encaissement #985
 
 - [ ] [Recette](UX_GAMING_CHECKOUT_FEEDBACK_985.md) : refus de mutation, saisie maintenue, FR/EN, répétition de notification, écriture confirmée/GET échoué, contrôle de deux tenants et droits Finance/Gaming.
+
+
+## Santé #1487 — motifs de consultation
+
+- [ ] Sur PostgreSQL isolé, `pnpm qa:health-field-encryption-1468:postgres` : motif détaillé chiffré dès la création, lecture identique, reprise texte historique sans changer updatedAt, refus de recherche chiffrée ; conversion réelle d’un rendez-vous synthétique, les deux motifs sont chiffrés.
+- [ ] GET liste/détail et activité de soignant : acteur administratif lecture autorisée sans droit clinique, aucun motif ni allergie/traitement ni note clinique auxiliaire ; soignant habilité voit les textes ; suspension de son affectation retire les textes au prochain GET ; autre tenant 403/404.
+- [ ] Recette propriétaire avec données fictives, clinique et administrative, ordinateur et mobile : créer/convertir un rendez-vous, consulter avec droit clinique, relire avec rôle administratif et vérifier références/états sans texte clinique. Aucun test en production sur patient réel.
