@@ -20,6 +20,7 @@ import { truncate } from "@/lib/format";
 import { getDtscSystemPrompt, type OpenAIInputMessage } from "@/lib/openai";
 import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { agentAnswerSteps } from "@/lib/ai/agent-answer-steps";
 import { appendGlobalChatPrompt } from "@/lib/ai/chat-history-write";
 import { MODEL_CONTEXT_NOTICE } from "@/lib/ai/chat-context-budget";
 import { rateLimit } from "@/lib/rate-limit";
@@ -194,6 +195,7 @@ export async function POST(req: Request) {
       signal: req.signal,
       tags: ["feature:global-chat", "execution:agent-v1", `assistant:${preparedTurn.executionContext.profile.code}`, `locale:${locale}`],
       onFinished: async (result) => {
+        const agentSteps = await agentAnswerSteps(result.runId);
         const model = result.modelCode || requestedModel || "AGENT_V1";
         const writes: Promise<unknown>[] = [];
         if (result.usage.totalTokens > 0 || result.usage.estimatedCost > 0) writes.push(prisma.usageLog.create({
@@ -216,6 +218,7 @@ export async function POST(req: Request) {
                 organizationId,
                 role: "assistant",
                 content: result.content,
+                stepsJson: agentSteps,
                 noticeCode: result.reasonCode === "CONTEXT_TOO_LARGE" ? MODEL_CONTEXT_NOTICE : null,
                 contextWindowNear: result.status === "COMPLETED" || result.status === "WAITING_CONFIRMATION" ? result.contextWindowNear ?? null : null,
                 model,

@@ -666,6 +666,8 @@ model Message {
   supersededAt      DateTime?
   /// Version whose branch was set aside with this message; cleared when that version is shown again.
   supersededBranchOfId String?
+  /// Visible steps of an answer (time, Web, documents, agent steps), written by the server only.
+  stepsJson         Json?
   createdAt         DateTime     @default(now())
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -791,6 +793,8 @@ model EnterpriseAiMessage {
   supersededAt    DateTime?
   /// Version whose branch was set aside with this message; cleared when that version is shown again.
   supersededBranchOfId String?
+  /// Visible steps of an agent answer, written by the server only.
+  stepsJson       Json?
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   conversation    EnterpriseAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)

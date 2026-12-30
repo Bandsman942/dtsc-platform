@@ -1,6 +1,7 @@
 import { AiProviderError } from "@/lib/ai/errors";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
-import { assistantDeltaFrames, assistantTerminalFrame, type AssistantStreamFormat } from "@/lib/ai/assistant-text-stream";
+import { assistantDeltaFrames, assistantStepFrame, assistantTerminalFrame, type AssistantStreamFormat } from "@/lib/ai/assistant-text-stream";
+import type { AssistantStep } from "@/lib/ai/assistant-steps";
 
 export type AiStreamUsage = {
   inputTokens: number;
@@ -21,6 +22,8 @@ type StreamCallbacks = {
   signal?: AbortSignal;
   interruptedMessage: string;
   format?: AssistantStreamFormat;
+  /** Steps the server already took for this answer, sent before its text (events-v1 only). */
+  steps?: AssistantStep[];
   onCompleted: (result: AiStreamConsumption) => Promise<void>;
   onInterrupted: (result: AiStreamConsumption) => Promise<void>;
   onFailed: (error: unknown, result: AiStreamConsumption) => Promise<void>;
@@ -30,7 +33,7 @@ function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-export function createAuditedAiTextStream({ source, signal, interruptedMessage, format = "text", onCompleted, onInterrupted, onFailed }: StreamCallbacks) {
+export function createAuditedAiTextStream({ source, signal, interruptedMessage, format = "text", steps = [], onCompleted, onInterrupted, onFailed }: StreamCallbacks) {
   const encoder = new TextEncoder();
   const startedAt = Date.now();
   let reader: ReadableStreamDefaultReader<AiProviderEvent> | null = null;
@@ -45,6 +48,7 @@ export function createAuditedAiTextStream({ source, signal, interruptedMessage, 
         void reader?.cancel("CLIENT_INTERRUPTED").catch(() => undefined);
       };
       signal?.addEventListener("abort", requestInterruption, { once: true });
+      if (format === "events-v1") for (const step of steps) controller.enqueue(encoder.encode(assistantStepFrame(step)));
 
       let content = "";
       let firstTokenAt: number | null = null;

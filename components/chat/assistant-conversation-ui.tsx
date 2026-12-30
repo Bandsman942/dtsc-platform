@@ -38,6 +38,7 @@ export function AssistantMessage({
   children,
   actions,
   below,
+  steps,
   locale = "fr",
 }: {
   role: "user" | "assistant" | "system";
@@ -46,6 +47,8 @@ export function AssistantMessage({
   children: ReactNode;
   actions?: ReactNode;
   below?: ReactNode;
+  /** The steps block at the head of an answer (lot 8 2/4). */
+  steps?: ReactNode;
   locale?: string | null;
 }) {
   const [origin, setOrigin] = useState("");
@@ -86,6 +89,7 @@ export function AssistantMessage({
         <span className="truncate">{author || t("assistant")}</span>
         {meta ? <span className="shrink-0 font-normal text-dtsc-muted">· {meta}</span> : null}
       </div>
+      {steps ? <div className="mt-2 min-w-0">{steps}</div> : null}
       <div className={cn("dtsc-assistant-markdown mt-2 min-w-0 text-body text-dtsc-ink", ASSISTANT_LINK_STYLES)}>{resolvedChildren}</div>
       {below ? <div className="mt-3">{below}</div> : null}
       {actions ? <div data-assistant-message-actions className={cn("mt-1 flex min-h-11 flex-wrap items-center gap-1", actionReveal)}>{actions}</div> : null}

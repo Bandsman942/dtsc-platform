@@ -1,3 +1,5 @@
+import { parseAssistantStep, type AssistantStep } from "./assistant-steps.ts";
+
 /** Compatibility reader for existing plain UTF-8 assistant routes. It never
  * interprets provider text as executable events or claims server cancellation. */
 export async function readAssistantTextStream(
@@ -54,17 +56,22 @@ export function assistantDeltaFrames(text: string): string[] {
   return frames;
 }
 
+/** A visible step (lot 8 2/4): written by the server from its own records, before the answer text. */
+export function assistantStepFrame(step: AssistantStep): string {
+  return JSON.stringify({ type: "step", step }) + "\n";
+}
+
 export function assistantTerminalFrame(status: TerminalStatus): string {
   return JSON.stringify({ type: "terminal", status }) + "\n";
 }
 
 /** Canonical non-streaming tool replies only use this after their existing
  * persistence/audit path has returned successfully. */
-export function completedAssistantResponse(text: string, format: AssistantStreamFormat, headers: HeadersInit): Response {
+export function completedAssistantResponse(text: string, format: AssistantStreamFormat, headers: HeadersInit, steps: AssistantStep[] = []): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set("Content-Type", assistantStreamContentType(format));
   responseHeaders.append("Vary", "Accept");
-  return new Response(format === "events-v1" ? assistantDeltaFrames(text).join("") + assistantTerminalFrame("completed") : text, {
+  return new Response(format === "events-v1" ? steps.map(assistantStepFrame).join("") + assistantDeltaFrames(text).join("") + assistantTerminalFrame("completed") : text, {
     headers: responseHeaders,
   });
 }
@@ -76,6 +83,7 @@ export async function readAssistantResponse(
   response: Response,
   signal: AbortSignal,
   onDelta: (text: string) => void,
+  onStep?: (step: AssistantStep) => void,
 ): Promise<"completed" | "legacy"> {
   if (!response.ok || !response.body) throw new Error("ASSISTANT_RESPONSE_UNAVAILABLE");
   const contentType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
@@ -96,6 +104,9 @@ export async function readAssistantResponse(
     if (event.type === "delta" && Object.keys(event).length === 2 && typeof event.text === "string" && event.text.length > 0 && event.text.length <= MAX_DELTA_LENGTH) {
       onDelta(event.text);
       signal.throwIfAborted();
+    } else if (event.type === "step" && Object.keys(event).length === 2 && parseAssistantStep(event.step)) {
+      // A step is display information only: it never carries provider text or private reasoning.
+      onStep?.(parseAssistantStep(event.step) as AssistantStep);
     } else if (event.type === "terminal" && Object.keys(event).length === 2 && (event.status === "completed" || event.status === "interrupted" || event.status === "failed")) {
       terminal = event.status;
     } else {

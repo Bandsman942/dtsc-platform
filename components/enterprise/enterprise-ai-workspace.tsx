@@ -7,6 +7,7 @@ import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
+import { enterpriseAnswerSteps, parseAssistantSteps, type AssistantStep } from "@/lib/ai/assistant-steps";
 import { translate } from "@/lib/i18n";
 import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
@@ -15,7 +16,7 @@ import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyS
 import { AssistantRailSection, AssistantShell, ConversationRail, ConversationRailGroup, ConversationRailRow, ThreadHeader, type AssistantRailFilter } from "@/components/chat/assistant-shell";
 import { ModuleHeader } from "@/components/workspace/module-workspace";
 import { AssistantApprovals } from "@/components/chat/assistant-approvals";
-import { AssistantChoiceField, AssistantMessageAction, AssistantThreadLog, ContextChip, PendingApprovalsLink, ToolCallRow } from "@/components/chat/assistant-thread-ui";
+import { AssistantChoiceField, AssistantMessageAction, AssistantStepsBlock, AssistantThreadLog, ContextChip, PendingApprovalsLink } from "@/components/chat/assistant-thread-ui";
 import { MODULE_REFRESH_EVENT } from "@/components/workspace/module-refresh-button";
 import { conversationErasureDate, deletionCopy, RetentionConfirmation, RetentionField, RetentionNotice, type RetentionChange, type RetentionState } from "@/components/enterprise/enterprise-ai-retention";
 import { EnterpriseAiRadar } from "@/components/enterprise/enterprise-ai-radar";
@@ -31,7 +32,7 @@ import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 
 type SourceItem = { id: string; title: string; status: string; confidentiality: string; language: string; versionNumber: number; sectorCode: string | null; moduleCode: string | null; fileName: string | null; sizeBytes: number | null; chunkCount: number; createdByName: string; createdAt: string; errorMessage: string | null; archivedAt: string | null };
 type Citation = { sourceId?: string; title?: string; confidentiality?: string; language?: string; pageNumber?: number | null; section?: string | null; distance?: number };
-type ChatMessage = { id: string; role: string; content: string; createdAt: string; updatedAt?: string; editedAt?: string | null; citations?: unknown; toolResults?: unknown; feedbackValue?: number | null; version?: AssistantMessageVersion | null };
+type ChatMessage = { id: string; role: string; content: string; createdAt: string; updatedAt?: string; editedAt?: string | null; citations?: unknown; toolResults?: unknown; feedbackValue?: number | null; version?: AssistantMessageVersion | null; steps?: unknown; liveSteps?: AssistantStep[] };
 /** A conversation turn: a new question, an edited question or a regenerated answer (lot 8 1/4). */
 type ChatTurn = { content: string; editMessageId?: string; regenerateMessageId?: string };
 type Preference = AssistantPreferenceState & { pinnedAt: string | null };
@@ -255,7 +256,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
       if (conversationId) { turnConversationId = conversationId; activeConversationIdRef.current = conversationId; setActiveConversationIdState(conversationId); }
       const terminal = await readAssistantResponse(response, controller.signal, chunk => {
         setMessages(current => current.map(item => item.id === assistantDraftId ? {...item, content: item.content + chunk} : item));
-      });
+      }, step => setMessages(current => current.map(item => item.id === assistantDraftId ? {...item, liveSteps: [...(item.liveSteps || []), step]} : item)));
       controller.signal.throwIfAborted();
       confirmed = terminal === "completed";
       const [reconciled] = await Promise.all([loadConversations(conversationId || activeConversationId, controller), loadUsage()]);
@@ -363,8 +364,10 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
     const persisted = !chatMessage.id.startsWith("draft-") && !chatMessage.id.startsWith("assistant-");
     const editing = editingMessageId === chatMessage.id;
     const citations = asCitations(chatMessage.citations);
-    const toolCount = Array.isArray(chatMessage.toolResults) ? chatMessage.toolResults.length : 0;
-    const below = !isUser && (citations.length || toolCount) ? <div className="grid gap-1">{citations.length ? <div data-enterprise-ai-citations className="flex flex-wrap gap-1.5">{citations.map((citation, index) => <ContextChip key={`${citation.sourceId || citation.title || index}`} locale={locale} icon={<FileText />} label={`${index + 1}. ${citation.title || (en ? "Internal source" : "Source interne")}`} />)}</div> : null}{toolCount ? <ToolCallRow label={`${toolCount} ${en ? "business tool(s) read" : "outil(s) métier consulté(s)"}`} status={translate(locale, "aiHarness.toolDone")} tone="success" /> : null}</div> : undefined;
+    // Steps at the head of the answer (lot 8 2/4): sources read and business tools, or the agent's recorded steps.
+    const steps = isUser ? [] : chatMessage.id.startsWith("assistant-") ? chatMessage.liveSteps || [] : [...parseAssistantSteps(chatMessage.steps), ...enterpriseAnswerSteps({ citations: chatMessage.citations, toolResults: chatMessage.toolResults })];
+    const stepsBlock = steps.length ? <AssistantStepsBlock locale={locale} steps={steps} live={loadingChat && chatMessage.id.startsWith("assistant-")} /> : undefined;
+    const below = !isUser && citations.length ? <div data-enterprise-ai-citations className="flex flex-wrap gap-1.5">{citations.map((citation, index) => <ContextChip key={`${citation.sourceId || citation.title || index}`} locale={locale} icon={<FileText />} label={`${index + 1}. ${citation.title || (en ? "Internal source" : "Source interne")}`} />)}</div> : undefined;
     const versionSwitch = persisted && !loadingChat ? <AssistantVersionSwitcher locale={locale} version={chatMessage.version} disabled={versionActionsDisabled} onSelect={(id) => void selectVersion(id)} /> : null;
     const actions = editing ? undefined : <>
       {versionSwitch}
@@ -380,7 +383,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
         ? <AssistantInlineEdit locale={locale} initialValue={chatMessage.content} busy={versionActionsDisabled} onCancel={() => setEditingMessageId(null)} onSubmit={(content) => void runTurn({ content, editMessageId: chatMessage.id })} />
         : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>
       : <AssistantResponseBody locale={locale} enabled={!chatMessage.id.startsWith("assistant-")}>{chatMessage.content || "…"}</AssistantResponseBody>;
-    return <AssistantMessage key={chatMessage.id} locale={locale} role={isUser ? "user" : "assistant"} author={en ? "Enterprise assistant" : "Assistant entreprise"} meta={`${formatRelativeUserDateTime(chatMessage.createdAt)}${chatMessage.editedAt ? (en ? " · edited" : " · modifié") : ""}`} below={below} actions={actions}>{body}</AssistantMessage>;
+    return <AssistantMessage key={chatMessage.id} locale={locale} role={isUser ? "user" : "assistant"} author={en ? "Enterprise assistant" : "Assistant entreprise"} meta={`${formatRelativeUserDateTime(chatMessage.createdAt)}${chatMessage.editedAt ? (en ? " · edited" : " · modifié") : ""}`} steps={stepsBlock} below={below} actions={actions}>{body}</AssistantMessage>;
   }
   const menuItems = activeConversation ? [
     { key: "configure", label: en ? "Conversation settings" : "Configurer la conversation", icon: Settings2, onSelect: () => setSettingsDialogOpen(true) },

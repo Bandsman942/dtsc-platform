@@ -1,3 +1,11 @@
+## 2026-12-30 — v1.88.0 candidate — Harnais IA lot 8 2/4 : étapes visibles dans la réponse
+
+- `lib/ai/assistant-steps.ts` : une étape est un enregistrement fermé (`kind`, `status`, `count` facultatif) écrit par le serveur : `TIME`, `WEB`, `NEWS`, `DOCUMENTS`, `SOURCES`, `BUSINESS_TOOLS`, `AGENT_MODEL`, `AGENT_TOOL`, `AGENT_APPROVAL`. Aucun texte du fournisseur, aucun raisonnement.
+- Flux v1 : nouvel événement `{"type":"step","step":{…}}`, envoyé avant le texte (`createAuditedAiTextStream({ steps })`, `completedAssistantResponse(…, steps)`), lu strictement par `readAssistantResponse(…, onStep)` ; une étape qui porterait du texte est refusée. Le format texte n’en porte pas.
+- Chatbot : l’outil public (heure, Web, actualités) et la lecture des documents personnels deviennent des étapes, enregistrées dans `Message.stepsJson`. IA entreprise : sources et outils métier, déjà enregistrés avec la réponse. Agents (Chatbot et IA entreprise, reprise comprise) : `stepsJson` reprend les étapes de l’exécution (`AiAgentStep`).
+- `AssistantStepsBlock` (`assistant-thread-ui.tsx`) en tête de `AssistantMessage` : bouton « N étapes » avec `aria-expanded`, une `ToolCallRow` par étape, ouvert pendant la réponse puis replié ; « Voir le détail » vers le panneau d’agent du Chatbot. Pas d’annonce supplémentaire.
+- Migration additive `20261230150000_assistant_message_steps` (`stepsJson` sur `Message` et `EnterpriseAiMessage`). Contrat `AI_HARNESS.steps`, `scripts/qa-ai-answer-steps-lot8-2.mjs` dans la régression.
+
 ## 2026-12-30 — v1.87.0 candidate — Harnais IA lot 8 1/4 : régénérer et modifier, avec versions (#1479)
 
 - `lib/ai/message-versions.ts` : une nouvelle version pointe vers la première par `versionOfId` ; la version mise de côté et tout ce qui la suivait reçoivent `supersededAt` et `supersededBranchOfId` (la version dont c’est la branche). Afficher une autre version met de côté la version affichée et sa suite, puis rend exactement la branche de la version choisie, avec ses propres choix de versions imbriquées.

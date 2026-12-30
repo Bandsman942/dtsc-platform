@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import { translate } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import type { AssistantStep } from "@/lib/ai/assistant-steps";
 
 const t = (locale: string | null | undefined, key: string) => translate(locale === "en" ? "en" : "fr", "aiHarness." + key);
 
@@ -111,6 +112,59 @@ export function ToolCallRow({ label, status, tone = "neutral", icon, children, d
       </summary>
       <div className="mt-1 min-w-0 overflow-x-auto rounded-control bg-dtsc-soft p-3 font-mono text-caption text-dtsc-ink [overflow-wrap:anywhere]">{children}</div>
     </details>
+  );
+}
+
+const STEP_LABEL_KEYS: Record<AssistantStep["kind"], string> = {
+  TIME: "stepTime",
+  WEB: "stepWeb",
+  NEWS: "stepNews",
+  DOCUMENTS: "stepDocuments",
+  SOURCES: "stepSources",
+  BUSINESS_TOOLS: "stepBusinessTools",
+  AGENT_MODEL: "stepAgentModel",
+  AGENT_TOOL: "stepAgentTool",
+  AGENT_APPROVAL: "stepAgentApproval",
+};
+
+/** What a step did, in words: « Heure certifiée », « 3 sources lues », « Lecture d’un outil autorisé ». */
+export function assistantStepLabel(step: AssistantStep, locale?: string | null) {
+  const key = STEP_LABEL_KEYS[step.kind] + (typeof step.count === "number" && step.count === 1 ? "One" : "");
+  return translate(locale === "en" ? "en" : "fr", "aiHarness." + key).replace("{count}", String(step.count ?? 0));
+}
+
+/**
+ * The steps of an answer, at its head (lot 8 2/4): open while the answer is being written,
+ * folded once it ends with its summary « N étapes ». Never the model's private reasoning.
+ */
+export function AssistantStepsBlock({ locale, steps, live = false, onViewDetail }: {
+  locale?: string | null;
+  steps: AssistantStep[];
+  live?: boolean;
+  onViewDetail?: () => void;
+}) {
+  const [open, setOpen] = useState(live);
+  const wasLive = useRef(live);
+  const regionId = useId();
+  useEffect(() => {
+    if (live) setOpen(true);
+    else if (wasLive.current) setOpen(false);
+    wasLive.current = live;
+  }, [live]);
+  if (!steps.length) return null;
+  const t = (key: string) => translate(locale === "en" ? "en" : "fr", "aiHarness." + key);
+  const summary = steps.length === 1 ? t("stepsCountOne") : t("stepsCount").replace("{count}", String(steps.length));
+  return (
+    <div data-assistant-steps className="mb-2 min-w-0">
+      <button type="button" aria-expanded={open} aria-controls={regionId} onClick={() => setOpen((value) => !value)} className="inline-flex min-h-11 items-center gap-1 rounded-control px-1 text-meta font-semibold text-dtsc-muted hover:text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+        <ChevronRight aria-hidden="true" className={cn("h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+        <span>{summary}</span>
+      </button>
+      <div id={regionId} hidden={!open} data-assistant-steps-list className="grid min-w-0 gap-0.5 border-l border-dtsc-border pl-3">
+        {steps.map((step, index) => <ToolCallRow key={`${step.kind}-${index}`} label={assistantStepLabel(step, locale)} status={t(step.status === "failed" ? "toolFailed" : step.status === "running" ? "toolRunning" : "toolDone")} tone={step.status === "failed" ? "danger" : step.status === "running" ? "info" : "success"} />)}
+        {onViewDetail ? <button type="button" data-assistant-steps-detail onClick={onViewDetail} className="inline-flex min-h-11 items-center rounded-control px-1 text-left text-meta font-semibold text-dtsc-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">{t("viewDetail")}</button> : null}
+      </div>
+    </div>
   );
 }
 

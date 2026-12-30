@@ -40,6 +40,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { setMessageVersionAside, versionGroupId } from "@/lib/ai/message-versions";
+import { enterpriseAnswerSteps } from "@/lib/ai/assistant-steps";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const maxDuration = 60;
@@ -494,6 +495,8 @@ export async function POST(req: Request) {
     const stream = createAuditedAiTextStream({
       source: routed.stream,
       format: streamFormat,
+      // Sources read and business tools consulted, already stored with the answer (lot 8 2/4).
+      steps: enterpriseAnswerSteps({ citations: knowledge.citations, toolResults }),
       signal: req.signal,
       interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
       onCompleted: (result) => persistAssistant(result, true),
