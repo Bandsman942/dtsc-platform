@@ -32,4 +32,3 @@ ALTER TABLE "Message" ADD CONSTRAINT "Message_versionOfId_fkey" FOREIGN KEY ("ve
 
 -- AddForeignKey
 ALTER TABLE "EnterpriseAiMessage" ADD CONSTRAINT "EnterpriseAiMessage_versionOfId_fkey" FOREIGN KEY ("versionOfId") REFERENCES "EnterpriseAiMessage"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
