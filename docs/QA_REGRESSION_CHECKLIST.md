@@ -15,6 +15,16 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 8 3/4 : commandes « / », style et citations
+
+- [ ] Chatbot puis IA entreprise, ordinateur (clavier seul) puis iPhone, FR puis EN : « / » ouvre le menu, « /sty » ne garde que style et longueur, les flèches déplacent la sélection, Entrée prend, Échap ferme sans arrêter une réponse ; aucune commande n’envoie de message.
+- [ ] Style et longueur choisis par « / » ou « + » : le réglage est enregistré (visible dans Réglages) et s’applique à la réponse suivante.
+- [ ] Note de mémoire : « / » puis la note la place dans la saisie, sans l’envoyer.
+- [ ] Réglages : modèle, style, longueur et raisonnement dans le sélecteur commun, au doigt et au clavier ; « Synthèse pour la direction » à la place de « Executive ».
+- [ ] IA entreprise : une citation ouvre Sources, la source est mise en évidence avec « page N ».
+- [ ] Lecteur d’écran : le champ annonce une liste déroulante et l’option active.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA lot 8 2/4 : étapes visibles dans la réponse
 
 - [ ] Chatbot, ordinateur puis iPhone, FR puis EN : « Quelle heure est-il ? » et une recherche Web donnent un bloc « 1 étape » (Heure certifiée, Recherche Web) ; une question avec Documents personnels donne « Documents personnels lus ». Le bloc est ouvert pendant la réponse, replié après, et se rouvre au doigt et au clavier.
