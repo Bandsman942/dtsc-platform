@@ -1,5 +1,7 @@
 "use client";
 
+import { AssistantAttachmentChips, useAssistantAttachments } from "@/components/chat/assistant-attachments";
+import type { AssistantAttachmentView } from "@/lib/ai/assistant-attachment-contract";
 import Link from "next/link";
 import { ArrowLeft, Archive, BarChart3, Bot, Copy, Database, Download, Edit3, FileText, FolderPlus, History, Info, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Pin, PinOff, Plus, RefreshCw, RotateCcw, Settings, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -33,9 +35,9 @@ import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 
 type SourceItem = { id: string; title: string; status: string; confidentiality: string; language: string; versionNumber: number; sectorCode: string | null; moduleCode: string | null; fileName: string | null; sizeBytes: number | null; chunkCount: number; createdByName: string; createdAt: string; errorMessage: string | null; archivedAt: string | null };
 type Citation = { sourceId?: string; title?: string; confidentiality?: string; language?: string; pageNumber?: number | null; section?: string | null; distance?: number };
-type ChatMessage = { id: string; role: string; content: string; createdAt: string; updatedAt?: string; editedAt?: string | null; citations?: unknown; toolResults?: unknown; feedbackValue?: number | null; version?: AssistantMessageVersion | null; steps?: unknown; liveSteps?: AssistantStep[] };
+type ChatMessage = { id: string; role: string; content: string; createdAt: string; updatedAt?: string; editedAt?: string | null; citations?: unknown; toolResults?: unknown; feedbackValue?: number | null; version?: AssistantMessageVersion | null; steps?: unknown; liveSteps?: AssistantStep[]; attachments?: AssistantAttachmentView[] };
 /** A conversation turn: a new question, an edited question or a regenerated answer (lot 8 1/4). */
-type ChatTurn = { content: string; editMessageId?: string; regenerateMessageId?: string };
+type ChatTurn = { content: string; editMessageId?: string; regenerateMessageId?: string; attachments?: AssistantAttachmentView[] };
 type Preference = AssistantPreferenceState & { pinnedAt: string | null };
 type ConversationItem = { id: string; title: string; projectId: string | null; projectName: string | null; status: string; archivedAt: string | null; updatedAt: string; lastMessageAt: string | null; messages: ChatMessage[]; preference?: Preference; _count?: { messages: number } };
 type ProjectItem = { id: string; name: string; updatedAt: string; _count?: { conversations: number } };
@@ -105,6 +107,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [selectingVersion, setSelectingVersion] = useState(false);
   const memoryTemplates = useAssistantMemoryTemplates("enterprise", locale);
+  const composerAttachments = useAssistantAttachments({ surface: "ENTERPRISE", organizationId, locale });
   const [focusedCitation, setFocusedCitation] = useState<{ sourceId: string; pageNumber: number | null; section: string | null } | null>(null);
   useEffect(() => {
     if (activeTab !== "sources" || !focusedCitation) return;
@@ -231,8 +234,8 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
   }
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const trimmed = message.trim(); if (!trimmed) return;
-    await runTurn({ content: trimmed });
+    event.preventDefault(); const trimmed = message.trim(); if (!trimmed || composerAttachments.uploading) return;
+    await runTurn({ content: trimmed, attachments: settingsDraft.useTools ? [] : composerAttachments.views });
   }
 
   async function runTurn(turn: ChatTurn) {
@@ -244,7 +247,8 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
     let turnConversationId = activeConversationId;
     let confirmed = false;
     setLoadingChat(true); followOutputRef.current = true;
-    const userDraft: ChatMessage = { id: `draft-${Date.now()}`, role: "user", content: trimmed, createdAt: new Date().toISOString() }; const assistantDraftId = `assistant-${Date.now()}`;
+    const turnAttachments = versionTurn || settingsDraft.useTools ? [] : turn.attachments || [];
+    const userDraft: ChatMessage = { id: `draft-${Date.now()}`, role: "user", content: trimmed, createdAt: new Date().toISOString(), attachments: turnAttachments }; const assistantDraftId = `assistant-${Date.now()}`;
     const assistantDraft: ChatMessage = { id: assistantDraftId, role: "assistant", content: "", createdAt: new Date().toISOString() };
     setMessages((current) => {
       // An edited question replaces itself and what followed; a regenerated answer replaces only itself.
@@ -255,9 +259,10 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
     setEditingMessageId(null);
     if (!versionTurn) setMessage("");
     try {
-      const response = await fetch("/api/enterprise/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ organizationId, conversationId: activeConversationId || "", content: trimmed, useKnowledge: settingsDraft.useKnowledge, useTools: settingsDraft.useTools, reasoningEffort: settingsDraft.reasoningEffort, editMessageId: turn.editMessageId, regenerateMessageId: turn.regenerateMessageId }) });
+      const response = await fetch("/api/enterprise/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ organizationId, conversationId: activeConversationId || "", content: trimmed, useKnowledge: settingsDraft.useKnowledge, useTools: settingsDraft.useTools, reasoningEffort: settingsDraft.reasoningEffort, editMessageId: turn.editMessageId, regenerateMessageId: turn.regenerateMessageId, ...(turnAttachments.length ? { attachmentIds: turnAttachments.map((attachment) => attachment.id) } : {}) }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null);
+        if (body?.reasonCode === "ATTACHMENTS_UNAVAILABLE" && historyEpochRef.current === epoch) { setMessages((current) => current.filter((item) => item.id !== userDraft.id && item.id !== assistantDraftId)); setMessage(trimmed); composerAttachments.setMessage(translate(locale, "aiHarness.attachmentSendError")); return; }
         if (body?.reasonCode === "VERSION_UNAVAILABLE" && historyEpochRef.current === epoch) { requestRef.current = null; await loadConversations(activeConversationId).catch(() => false); toastError(translate(locale, "aiHarness.versionError")); return; }
         // The server closed the turn: the question is kept without an answer, ready to be changed or sent again.
         const keptId = response.headers.get("X-Conversation-Id");
@@ -267,6 +272,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
         }
         throw new Error(body?.message || (en ? "AI response unavailable." : "Réponse IA impossible."));
       }
+      if (turnAttachments.length) composerAttachments.clear();
       controller.signal.throwIfAborted();
       const conversationId = response.headers.get("X-Conversation-Id");
       if (conversationId) { turnConversationId = conversationId; activeConversationIdRef.current = conversationId; setActiveConversationIdState(conversationId); }
@@ -420,7 +426,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
     const body = isUser
       ? editing
         ? <AssistantInlineEdit locale={locale} initialValue={chatMessage.content} busy={versionActionsDisabled} onCancel={() => setEditingMessageId(null)} onSubmit={(content) => void runTurn({ content, editMessageId: chatMessage.id })} />
-        : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>
+        : <><p className="whitespace-pre-wrap break-words">{chatMessage.content}</p><AssistantAttachmentChips locale={locale} attachments={chatMessage.attachments} /></>
       : <AssistantResponseBody locale={locale} enabled={!chatMessage.id.startsWith("assistant-")}>{chatMessage.content || "…"}</AssistantResponseBody>;
     return <AssistantMessage key={chatMessage.id} locale={locale} role={isUser ? "user" : "assistant"} author={en ? "Enterprise assistant" : "Assistant entreprise"} meta={`${formatRelativeUserDateTime(chatMessage.createdAt)}${chatMessage.editedAt ? (en ? " · edited" : " · modifié") : ""}`} steps={stepsBlock} below={below} actions={actions}>{body}</AssistantMessage>;
   }
@@ -445,7 +451,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
       <div className="flex min-w-0 flex-wrap gap-2" data-responsive-actions>{(["agenda","minutes","followUp","exchanges"] as const).map(kind=><Button key={kind} type="button" size="sm" variant="outline" disabled={meetingPromptDisabled} onClick={()=>{if(!meetingPromptDisabled)setMessage(enterpriseCoreT(locale,`meetings.ai.prompt.${kind}`,{link:meetingContextLink}));}}>{enterpriseCoreT(locale,`meetings.ai.action.${kind}`)}</Button>)}</div>
     </div>
   </details>:null;
-  const composer = <>{meetingContextPanel}<AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} /></>;
+  const composer = <>{meetingContextPanel}<AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} attachments={settingsDraft.useTools ? undefined : { items: composerAttachments.items, onFiles: (files) => void composerAttachments.addFiles(files), onRemove: composerAttachments.remove, message: composerAttachments.message, disabled: loadingChat }} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} /></>;
   const dirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   const readOnly = !settingsReady || !permissions.canManageSettings || savingPolicy;
   const canSeeRadar = permissions.canManageSettings || permissions.canUseReadTools;

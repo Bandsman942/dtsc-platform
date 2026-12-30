@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, Paperclip, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
+import { ASSISTANT_ATTACHMENT_ACCEPT } from "@/lib/ai/assistant-attachment-contract";
+import { assistantAttachmentIcon, type ComposerAttachment } from "@/components/chat/assistant-attachments";
 import { ASSISTANT_COMMAND_GROUPS as COMMAND_GROUPS, assistantCommandQuery, filterAssistantCommands, type AssistantCommand } from "@/lib/ai/assistant-commands";
 
 export type AssistantPreferenceState = {
@@ -149,6 +151,7 @@ export function AssistantComposer({
   onSettings,
   helper,
   onStop,
+  attachments,
   locale = "fr",
   compact = false,
 }: {
@@ -169,6 +172,8 @@ export function AssistantComposer({
   onSettings?: () => void;
   helper?: string;
   onStop?: () => void;
+  /** Files of the next question (lot 8 4/4): « Joindre un fichier » in the « + » menu, a chip for each file. */
+  attachments?: { items: ComposerAttachment[]; onFiles: (files: File[]) => void; onRemove: (key: string) => void; message?: string; disabled?: boolean };
   locale?: string | null;
   compact?: boolean;
 }) {
@@ -191,6 +196,9 @@ export function AssistantComposer({
     return () => observer.disconnect();
   }, [value]);
   const activeChips = (contextChips || []).filter((chip) => chip.active);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachmentStatusId = useId();
+  const uploading = Boolean(attachments?.items.some((item) => item.status === "uploading"));
   const listId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
@@ -214,6 +222,7 @@ export function AssistantComposer({
   const commandItems: ActionMenuItem[] = COMMAND_GROUPS.flatMap((group) => (commands || []).filter((command) => command.group === group && (group !== "sources" || !contextChips?.some((chip) => chip.key === command.key)))
     .map((command, index) => ({ key: "command-" + command.key, label: command.label + (command.active ? " ✓" : ""), icon: command.active ? Check : Sparkles, disabled: command.disabled, separatorBefore: index === 0, onSelect: () => runCommand(command) })));
   const menuItems: ActionMenuItem[] = [
+    ...(attachments ? [{ key: "attach", label: t("attach"), icon: Paperclip, disabled: attachments.disabled || disabled, onSelect: () => fileInputRef.current?.click() }] : []),
     ...(contextChips || []).map((chip) => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick })),
     ...commandItems,
     { key: "connected-apps", label: t("connectedApps"), icon: PlugZap, separatorBefore: Boolean(contextChips?.length || commandItems.length), href: "/ai/apps" },
@@ -297,6 +306,7 @@ export function AssistantComposer({
             trigger={<><span className="max-w-24 truncate sm:max-w-40">{modelLabel || t("model")}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" /></>}
             triggerClassName="shrink-0 gap-1 rounded-full border-0 bg-transparent px-2 text-meta font-medium text-dtsc-muted hover:bg-dtsc-soft hover:text-dtsc-ink" /> : null}
           <div data-horizontal-rail data-assistant-context-chips aria-label={t("activeContexts")} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {attachments?.items.map((item) => <ContextChip key={item.key} locale={lang} label={item.fileName} icon={assistantAttachmentIcon(item.kind, item.status === "uploading")} onRemove={() => attachments.onRemove(item.key)} removeDisabled={item.status === "uploading" || sending} className="max-w-56" />)}
             {activeChips.map((chip) => <ContextChip key={chip.key} locale={lang} label={chip.label} icon={<Check />} onRemove={chip.onClick} removeDisabled={chip.disabled} />)}
           </div>
           {stopping ? (
@@ -304,12 +314,15 @@ export function AssistantComposer({
               <Square aria-hidden="true" className="h-4 w-4 fill-current" />
             </Button>
           ) : (
-            <Button type="submit" size="icon" disabled={disabled || sending || !value.trim()} className="h-11 w-11 shrink-0 rounded-full" aria-label={t("send")} title={t("send")}>
+            <Button type="submit" size="icon" disabled={disabled || sending || uploading || !value.trim()} className="h-11 w-11 shrink-0 rounded-full" aria-label={t("send")} title={t("send")}>
               {sending ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className="h-4 w-4" />}
             </Button>
           )}
         </div>
       </form>
+      {attachments ? <input ref={fileInputRef} type="file" multiple hidden tabIndex={-1} accept={ASSISTANT_ATTACHMENT_ACCEPT} data-assistant-attachment-input aria-label={t("attach")}
+        onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; if (files.length) attachments.onFiles(files); }} /> : null}
+      {attachments ? <p id={attachmentStatusId} role="status" aria-live="polite" data-assistant-attachment-status className={cn("mx-auto max-w-[45rem] px-3 text-center text-caption text-dtsc-muted [overflow-wrap:anywhere]", attachments.message ? "mt-1" : "sr-only")}>{attachments.message || ""}</p> : null}
       {stopping ? <p id="assistant-composer-stop-hint" className="sr-only">{t("stopHint")}</p> : null}
       {sending && showSendingStatus ? <p className="mx-auto mt-1 max-w-[45rem] text-center text-caption text-dtsc-muted">{t("responding")}…</p> : null}
       {helper ? <p className={cn("mx-auto mt-1 max-w-[45rem] px-3 text-center text-caption text-dtsc-muted [overflow-wrap:anywhere]", compact && "mt-0.5")}>{helper}</p> : null}

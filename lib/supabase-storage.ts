@@ -289,3 +289,42 @@ export async function deleteKnowledgeFileFromSupabase({
 
   return { deleted: true };
 }
+
+/** Files joined to a question of an assistant (lot 8 4/4), under their own prefix. */
+const ASSISTANT_ATTACHMENT_PREFIX = "assistant-attachments/";
+
+export async function uploadAssistantAttachmentToSupabase({ userId, attachmentId, fileName, contentType, bytes }: { userId: string; attachmentId: string; fileName: string; contentType: string; bytes: Buffer }) {
+  if (!isSupabaseStorageConfigured()) throw new Error("SUPABASE_STORAGE_NOT_CONFIGURED");
+  const client = createSupabaseStorageClient();
+  const safeFileName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "file";
+  const storagePath = `${ASSISTANT_ATTACHMENT_PREFIX}${userId}/${attachmentId}/${safeFileName}`;
+  const { data, error } = await client.storage.from(env.SUPABASE_STORAGE_BUCKET).upload(storagePath, bytes, { contentType, upsert: false });
+  if (error) throw new Error(`Supabase Storage attachment upload failed: ${error.message}`);
+  return { bucket: env.SUPABASE_STORAGE_BUCKET, path: data.path };
+}
+
+export async function downloadAssistantAttachmentFromSupabase({ bucket, path }: { bucket: string; path: string }) {
+  if (!isSupabaseStorageConfigured()) throw new Error("SUPABASE_STORAGE_NOT_CONFIGURED");
+  if (!path.startsWith(ASSISTANT_ATTACHMENT_PREFIX)) throw new Error("INVALID_ASSISTANT_ATTACHMENT_PATH");
+  const client = createSupabaseStorageClient();
+  const { data, error } = await client.storage.from(bucket).download(path);
+  if (error) throw new Error(`Supabase Storage attachment download failed: ${error.message}`);
+  return data;
+}
+
+export async function deleteAssistantAttachmentFilesFromSupabase(files: ReadonlyArray<{ bucket: string; path: string }>) {
+  if (!files.length || !isSupabaseStorageConfigured()) return { deleted: 0 };
+  const client = createSupabaseStorageClient();
+  const byBucket = new Map<string, string[]>();
+  for (const file of files) {
+    if (!file.path.startsWith(ASSISTANT_ATTACHMENT_PREFIX)) continue;
+    byBucket.set(file.bucket, [...(byBucket.get(file.bucket) || []), file.path]);
+  }
+  let deleted = 0;
+  for (const [bucket, paths] of byBucket) {
+    const { error } = await client.storage.from(bucket).remove(paths);
+    if (error) throw new Error(`Supabase Storage attachment delete failed: ${error.message}`);
+    deleted += paths.length;
+  }
+  return { deleted };
+}
