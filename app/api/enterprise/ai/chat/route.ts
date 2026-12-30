@@ -464,6 +464,7 @@ export async function POST(req: Request) {
             fallbackUsed: routed.fallbackUsed,
             locale,
             interrupted: !completed,
+            versionAction: replaces ? "regenerate" : data.editMessageId ? "edit" : null,
             ...preparedTurn.auditMetadata,
           },
         })

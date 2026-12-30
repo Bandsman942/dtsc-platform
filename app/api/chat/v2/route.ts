@@ -376,7 +376,7 @@ export async function POST(req: Request) {
       statusCode: completed ? 200 : 499,
       userId: sessionUserId,
       startedAt,
-      metadata: { providerCode: routed.providerCode, model: routed.modelCode, conversationId, totalTokens, useCompanyContext, useKnowledge, taskType, fallbackUsed: routed.fallbackUsed, interrupted: !completed, ...preparedTurn.auditMetadata },
+      metadata: { providerCode: routed.providerCode, model: routed.modelCode, conversationId, totalTokens, useCompanyContext, useKnowledge, taskType, fallbackUsed: routed.fallbackUsed, interrupted: !completed, versionAction: replaces ? "regenerate" : body.data.editMessageId ? "edit" : null, ...preparedTurn.auditMetadata },
     });
   }
 
