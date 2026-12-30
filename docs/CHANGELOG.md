@@ -1,3 +1,10 @@
+## 2026-12-30 — v1.86.1 candidate — Santé : une entreprise qui a des dossiers médicaux ne peut plus être supprimée (#1476)
+
+- Migration `20261230120000_health_retention_guard` : déclencheur `BEFORE DELETE` sur `Organization`, qui refuse la suppression (`HEALTH_DATA_RETENTION`, code SQL 23001) si l’entreprise a encore des lignes dans `HealthPatient` ou `HealthDocument`. Les 56 tables santé et pharmacie liées à `Organization` en `ON DELETE CASCADE` ne peuvent donc plus être vidées par une suppression manuelle.
+- L’application n’est pas modifiée : elle archive déjà les entreprises (`deletedAt`, statut `ARCHIVED`), les patients (`ARCHIVED`, `DECEASED`) et les dossiers médicaux, et ne supprime aucune entreprise.
+- Purge voulue : `SET LOCAL dtsc.allow_health_purge = 'on'` dans la transaction de suppression ; le réglage ne dure que cette transaction. Les tests `qa-health-field-encryption-postgres-1455` et `-1468` l’utilisent pour leur nettoyage.
+- Test : `qa-health-retention-guard-postgres-1476` (refus par Prisma et par SQL, réglage limité à sa transaction, entreprise sans données supprimée comme avant, purge voulue), ajouté aux Quality Gates.
+
 ## 2026-12-29 — v1.86.0 candidate — Harnais IA : saisie compacte du mode Agent et éditeur riche du Studio (#1474)
 
 - Mode Agent intégré (`AiAgentRunDock inline`) : objectif dans une carte `rounded-group border-input` comme la saisie de la Discussion, champ d’une ligne qui grandit jusqu’à 160 px, lancement par un bouton rond de 44 px nommé (Entrée sur ordinateur, Maj+Entrée pour une nouvelle ligne), libellé gardé pour les lecteurs d’écran.

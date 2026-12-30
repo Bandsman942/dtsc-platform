@@ -6,9 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.86.0
+## Version du dépôt · v1.86.1
 
-Suite de la recette du lot 7 du design 3.0 (#1474). En mode Agent de l’IA générale, la conversation retrouve la place de l’écran : l’objectif se saisit dans une carte compacte comme en Discussion (le champ grandit avec le texte, bouton rond de lancement, Entrée lance sur ordinateur), les suggestions n’apparaissent que si le champ est vide, le rappel de sécurité tient sur une ligne qu’on peut déplier, et le suivi de l’agent ne s’affiche que lorsqu’il y a quelque chose à suivre.
+La base refuse désormais de supprimer une entreprise qui a encore des patients ou des documents de santé : l’application archive déjà les entreprises, et ce verrou empêche une suppression manuelle d’effacer leurs dossiers médicaux. Une purge voulue reste possible dans une transaction qui active `dtsc.allow_health_purge`.
 
 Le Studio d’artefacts s’ouvre sur un éditeur riche : titres, gras, italique, barré, listes à puces et numérotées, citation, code, séparateur, lien, annuler et rétablir, avec des boutons de 44 px. Il lit et écrit le Markdown du document ; les tableaux, le HTML, les images et les blocs du Studio (graphiques, présentations, classeurs) restent intacts, signalés dans le texte et modifiables dans Source. Les modes Source et Blocs visuels restent disponibles.
 
