@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.89.0
+## Version du dépôt · v1.89.1
+
+Santé : les deux motifs d’une consultation sont chiffrés au stockage et réservés à une habilitation clinique explicite. Les lecteurs administratifs conservent les références et les états autorisés, sans les motifs, allergies, traitements ni notes de rendez-vous dans les réponses Consultations ; les activités des soignants respectent aussi les droits cliniques. La reprise des anciens motifs utilise le traitement existant ; ce correctif ciblé ne certifie pas tout le secteur Santé (#1146/#1456).
 
 Les assistants IA prennent des commandes « / » (lot 8 du design 3.0, sous-lot 3/4). Taper « / » au début de la saisie ouvre un menu que l’on filtre en écrivant : modes (Agent, Studio pour la dernière réponse), sources à activer, style et longueur de la réponse, notes de mémoire à insérer comme modèle de texte. Les flèches choisissent, Entrée prend, Échap ferme ; une commande prépare la saisie ou un réglage et n’envoie jamais rien. Les mêmes choix restent dans le menu « + » pour le tactile.
 

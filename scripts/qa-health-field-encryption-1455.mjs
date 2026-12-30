@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import ts from "typescript";
 import { workflowTestLoader } from "./lib/workflow-test-loader.mjs";
 import { checkHealthEncryptionKey } from "./check-health-encryption-key.mjs";
 
@@ -137,11 +138,32 @@ assert.match(fs.readFileSync("lib/health-encryption-backfill.ts", "utf8"), /HEAL
 const sources = [];
 const walk = (dir) => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = `${dir}/${entry.name}`; if (entry.isDirectory()) walk(full); else if (/\.tsx?$/.test(entry.name)) sources.push(full); } };
 walk("app/api/enterprise"); for (const file of fs.readdirSync("lib").filter((name) => name.startsWith("health-"))) sources.push(`lib/${file}`);
-const sealedNames = new Set(Object.values(crypto.HEALTH_ENCRYPTED_FIELDS).flat().filter((name) => !["summary", "title", "description", "label", "route"].includes(name)));
+const sealedNames = new Set(Object.values(crypto.HEALTH_ENCRYPTED_FIELDS).flat().filter((name) => !["summary", "title", "description", "label", "route", "reason"].includes(name)));
 for (const file of sources) {
   const text = fs.readFileSync(file, "utf8");
   for (const name of sealedNames) assert.ok(!new RegExp(`\\b${name}\\s*:\\s*\\{\\s*(contains|startsWith|endsWith|in|search)\\b`).test(text), `${file} filters on sealed field ${name}`);
 }
+
+// The new encrypted consultation.reason shares its name with unencrypted
+// reasons (appointments, stock movements, credit notes, etc.). Check the
+// model-qualified Prisma call instead of rejecting valid unrelated searches.
+for (const file of sources) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const receiver = node.expression.expression;
+      if (ts.isPropertyAccessExpression(receiver) && receiver.name.text === "healthConsultation") {
+        for (const arg of node.arguments) {
+          assert.doesNotMatch(arg.getText(source), /\breason\s*:\s*\{\s*(contains|startsWith|endsWith|in|search)\b/, `${file} filters on sealed HealthConsultation.reason`);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+assert.ok(crypto.isHealthEncryptedField("HealthConsultation", "reason"));
+assert.ok(!crypto.isHealthEncryptedField("HealthAppointment", "reason"));
 
 // 9. No client component reaches the database client (it now loads node:crypto).
 const importPattern = /^\s*(?:import|export)\s+(?!type\b)([^;]*?)\s+from\s+["'](@\/[^"']+)["']/gm;

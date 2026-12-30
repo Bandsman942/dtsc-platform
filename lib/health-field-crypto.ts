@@ -35,6 +35,7 @@ export const HEALTH_ENCRYPTED_FIELDS: Readonly<Record<string, readonly string[]>
   // #1468: consultation notes and laboratory results.
   HealthConsultation: [
     "chiefComplaint",
+    "reason",
     "historyOfPresentIllness",
     "symptoms",
     "symptomDuration",
