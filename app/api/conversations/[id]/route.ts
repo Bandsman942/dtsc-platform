@@ -12,6 +12,7 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { describeMessageVersions, displayedMessage, selectMessageVersion, versionMembersWhere } from "@/lib/ai/message-versions";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,12 +25,17 @@ export async function GET(req: Request, { params }: Params) {
   const organizationId = getActiveOrganizationId(session);
   const conversation = await prisma.conversation.findFirst({
     where: { id, userId: session.userId, organizationId },
-    include: { messages: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
+    include: { messages: { where: displayedMessage, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
   });
   if (!conversation) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
 
+  // Only the displayed branch is returned, with « ‹ 2/3 › » for the messages that have versions.
+  const membersWhere = versionMembersWhere(id, conversation.messages);
+  const members = membersWhere ? await prisma.message.findMany({ where: membersWhere, select: { id: true, versionOfId: true, createdAt: true } }) : [];
+  const versions = describeMessageVersions(conversation.messages, members);
+  const messages = conversation.messages.map((message) => ({ ...message, version: versions.get(message.id) ?? null }));
   const preference = await getChatConversationPreference({ conversationId: id, userId: session.userId, organizationId });
-  return NextResponse.json({ conversation: { ...conversation, preference: chatPreferenceView(preference) } });
+  return NextResponse.json({ conversation: { ...conversation, messages, preference: chatPreferenceView(preference) } });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -55,6 +61,21 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!existing) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
 
   const data = body.data;
+  if (data.action === "select-version") {
+    const messageId = data.messageId;
+    if (!messageId) return NextResponse.json({ error: "Invalid conversation update" }, { status: 400 });
+    const preference = await getChatConversationPreference({ conversationId: id, userId: session.userId, organizationId });
+    if (preference?.archivedAt) return NextResponse.json({ error: "CONVERSATION_ARCHIVED", reasonCode: "CONVERSATION_ARCHIVED" }, { status: 409 });
+    const selected = await prisma.$transaction(async (tx) => {
+      // Serialize with new turns of the same conversation (see appendGlobalChatPrompt).
+      await tx.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${id} FOR UPDATE`;
+      return selectMessageVersion(tx, "Message", { conversationId: id, messageId });
+    });
+    if (selected.status === "missing") return NextResponse.json({ error: "MESSAGE_NOT_FOUND", reasonCode: "MESSAGE_NOT_FOUND" }, { status: 404 });
+    if (selected.status === "conflict") return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { action: "conversation_select_version", conversationId: id, messageId } });
+    return NextResponse.json({ ok: true });
+  }
   if (wantsPrivateProfile(data) && (data.action !== "configure" || !isPersonalWorkspace(session))) {
     return NextResponse.json({ error: "PERSONAL_WORKSPACE_REQUIRED" }, { status: 409 });
   }

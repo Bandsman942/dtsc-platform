@@ -198,7 +198,7 @@ export async function POST(req: Request) {
       : { context: "", citations: [], dataClassifications: [] };
     const routeDataClassifications = Array.from(new Set([...preparedTurn.routePolicy.dataClassifications, ...knowledge.dataClassifications]));
     const previousMessages = specialist ? [] : await prisma.enterpriseAiMessage.findMany({
-      where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null },
+      where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null, supersededAt: null },
       orderBy: { createdAt: "desc" },
       take: 8,
       select: { role: true, content: true },

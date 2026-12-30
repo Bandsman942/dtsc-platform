@@ -40,6 +40,19 @@ export const chatRequestSchema = z.object({
   model: z.string().min(1).optional(),
 });
 
+/** Chatbot turn: a new question, an edited question (`editMessageId`) or a regenerated answer (`regenerateMessageId`). */
+export const chatTurnRequestSchema = z.object({
+  conversationId: z.string().optional(),
+  content: z.string().max(8_000).default(""),
+  model: z.string().min(1).optional(),
+  editMessageId: z.string().min(1).max(160).optional(),
+  regenerateMessageId: z.string().min(1).max(160).optional(),
+}).superRefine((value, context) => {
+  if (value.editMessageId && value.regenerateMessageId) context.addIssue({ code: "custom", path: ["regenerateMessageId"], message: "ONE_VERSION_ACTION" });
+  if ((value.editMessageId || value.regenerateMessageId) && !value.conversationId) context.addIssue({ code: "custom", path: ["conversationId"], message: "CONVERSATION_REQUIRED" });
+  if (!value.regenerateMessageId && !value.content.trim()) context.addIssue({ code: "custom", path: ["content"], message: "CONTENT_REQUIRED" });
+});
+
 export const conversationUpdateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
   projectName: z.string().max(120).optional().or(z.literal("")),

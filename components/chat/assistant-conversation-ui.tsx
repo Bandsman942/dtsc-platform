@@ -1,12 +1,12 @@
 "use client";
 
-import { Bot, Check, ChevronDown, FileSearch, Loader2, Pencil, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
-import { ContextChip } from "@/components/chat/assistant-thread-ui";
+import { AssistantMessageAction, ContextChip } from "@/components/chat/assistant-thread-ui";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
@@ -333,9 +333,63 @@ export function AssistantHistoryRecovery({ state, locale, busy, onRead }: {
   </div>;
 }
 
-/** Reuse an existing question as a new editable draft. It never alters
- * historical messages, executes a turn or overwrites a different draft. */
-export function AssistantReusePrompt({ locale, disabled, onReuse }: { locale: string; disabled: boolean; onReuse: () => void }) {
-  const label = translate(locale, "assistantRich.reusePrompt");
-  return <button data-assistant-reuse-prompt type="button" aria-label={label} title={label} disabled={disabled} onClick={onReuse} className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-caption font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-50"><Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span>{label}</span></button>;
+export type AssistantMessageVersion = { index: number; total: number; previousId: string | null; nextId: string | null };
+
+/** « ‹ 2/3 › » between the versions of a message; the thread follows the version shown. */
+export function AssistantVersionSwitcher({ locale, version, disabled, onSelect }: {
+  locale: string;
+  version?: AssistantMessageVersion | null;
+  disabled?: boolean;
+  onSelect: (messageId: string) => void;
+}) {
+  if (!version || version.total < 2) return null;
+  const t = (key: string) => translate(locale, "aiHarness." + key);
+  const position = t("versionOf").replace("{index}", String(version.index)).replace("{total}", String(version.total));
+  return <span data-assistant-version-switcher role="group" aria-label={t("versions")} className="inline-flex items-center">
+    <AssistantMessageAction label={t("versionPrevious")} disabled={disabled || !version.previousId} onClick={() => { if (version.previousId) onSelect(version.previousId); }}><ChevronLeft aria-hidden="true" /></AssistantMessageAction>
+    <span data-assistant-version-position aria-label={position} className="min-w-10 text-center text-caption font-semibold tabular-nums text-dtsc-muted">{version.index}/{version.total}</span>
+    <AssistantMessageAction label={t("versionNext")} disabled={disabled || !version.nextId} onClick={() => { if (version.nextId) onSelect(version.nextId); }}><ChevronRight aria-hidden="true" /></AssistantMessageAction>
+  </span>;
+}
+
+/** Edit a sent question in place. Sending creates its next version and a new answer; what followed stays in the previous version. */
+export function AssistantInlineEdit({ locale, initialValue, busy, onCancel, onSubmit }: {
+  locale: string;
+  initialValue: string;
+  busy?: boolean;
+  onCancel: () => void;
+  onSubmit: (value: string) => void;
+}) {
+  const t = (key: string) => translate(locale, "aiHarness." + key);
+  const [value, setValue] = useState(initialValue);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const node = inputRef.current;
+    if (!node) return;
+    node.focus();
+    node.setSelectionRange(node.value.length, node.value.length);
+  }, []);
+  const trimmed = value.trim();
+  const unchanged = trimmed === initialValue.trim();
+  return <form data-assistant-inline-edit className="flex w-[min(36rem,calc(100vw-5rem))] max-w-full flex-col gap-2" onSubmit={(event) => { event.preventDefault(); if (trimmed && !unchanged && !busy) onSubmit(trimmed); }}>
+    <textarea
+      ref={inputRef}
+      data-assistant-inline-edit-input
+      aria-label={t("editLabel")}
+      value={value}
+      maxLength={8_000}
+      rows={3}
+      onChange={(event) => setValue(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") { event.preventDefault(); onCancel(); return; }
+        if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); }
+      }}
+      className="min-h-24 w-full resize-y rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+    />
+    <p className="text-caption text-dtsc-muted">{t("editHint")}</p>
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onCancel}>{t("editCancel")}</Button>
+      <Button type="submit" size="sm" className="min-h-11" disabled={!trimmed || unchanged || busy}>{t("send")}</Button>
+    </div>
+  </form>;
 }

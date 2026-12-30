@@ -7,6 +7,7 @@ import { enterpriseAiMessageUpdateSchema } from "@/lib/enterprise-ai/validators"
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { selectMessageVersion } from "@/lib/ai/message-versions";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -25,9 +26,30 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const message = await prisma.enterpriseAiMessage.findFirst({
     where: { id, organizationId: data.organizationId, deletedAt: null, conversation: { userId: session.userId, deletedAt: null } },
-    select: { id: true, role: true, userId: true, conversationId: true },
+    select: { id: true, role: true, userId: true, conversationId: true, conversation: { select: { status: true } } },
   });
   if (!message) return NextResponse.json({ error: "Not found", message: "Message IA introuvable." }, { status: 404 });
+
+  if (data.action === "select-version") {
+    if (message.conversation.status !== "ACTIVE") return NextResponse.json({ error: "CONVERSATION_ARCHIVED", reasonCode: "CONVERSATION_ARCHIVED", message: "Cette conversation est archivée." }, { status: 409 });
+    const selected = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "EnterpriseAiConversation" WHERE id = ${message.conversationId} FOR UPDATE`;
+      return selectMessageVersion(tx, "EnterpriseAiMessage", { conversationId: message.conversationId, messageId: id });
+    });
+    if (selected.status === "missing") return NextResponse.json({ error: "Not found", message: "Message IA introuvable." }, { status: 404 });
+    if (selected.status === "conflict") return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE", message: "Cette version n’est plus disponible." }, { status: 409 });
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_AI_MESSAGE_VERSION_SELECTED", entity: "EnterpriseAiMessage", entityId: id, request: req, metadata: { organizationId: data.organizationId, conversationId: message.conversationId } });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId: data.organizationId, messageId: id, action: "select-version" } });
+    return NextResponse.json({ ok: true });
+  }
+
+  // A sent question is no longer rewritten in place: editing creates a version and a new answer
+  // through the chat route (lot 8 1/4, #1479). The former action is refused explicitly.
+  if (data.action === "edit") {
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_AI_MESSAGE_EDIT_RETIRED", entity: "EnterpriseAiMessage", entityId: id, request: req, metadata: { organizationId: data.organizationId, conversationId: message.conversationId } });
+    await writeApiLog({ request: req, statusCode: 410, userId: session.userId, startedAt, metadata: { organizationId: data.organizationId, messageId: id, action: "edit" } });
+    return NextResponse.json({ error: "Gone", reasonCode: "MESSAGE_EDIT_CREATES_VERSION", message: "Modifier un message crée désormais une nouvelle version et une nouvelle réponse." }, { status: 410 });
+  }
 
   if (data.action === "feedback") {
     if (message.role !== "assistant") return NextResponse.json({ error: "Forbidden", message: "Le feedback s'applique uniquement aux réponses de l'assistant." }, { status: 403 });
@@ -47,17 +69,14 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ ok: true, feedbackValue: data.feedbackValue ?? null });
   }
 
-  if (data.action === "edit" && (message.role !== "user" || message.userId !== session.userId || !data.content)) {
-    return NextResponse.json({ error: "Forbidden", message: "Seuls vos messages utilisateur peuvent être modifiés." }, { status: 403 });
-  }
   const now = new Date();
   const updated = await prisma.enterpriseAiMessage.update({
     where: { id },
-    data: data.action === "delete" ? { deletedAt: now } : { content: data.content, editedAt: now },
+    data: { deletedAt: now },
     select: { id: true, role: true, content: true, createdAt: true, updatedAt: true, editedAt: true, deletedAt: true },
   });
   await prisma.enterpriseAiConversation.update({ where: { id: message.conversationId }, data: { updatedAt: now } });
-  await writeAuditLog({ userId: session.userId, action: data.action === "delete" ? "ENTERPRISE_AI_MESSAGE_DELETED" : "ENTERPRISE_AI_MESSAGE_EDITED", entity: "EnterpriseAiMessage", entityId: id, request: req, metadata: { organizationId: data.organizationId, conversationId: message.conversationId } });
+  await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_AI_MESSAGE_DELETED", entity: "EnterpriseAiMessage", entityId: id, request: req, metadata: { organizationId: data.organizationId, conversationId: message.conversationId } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId: data.organizationId, messageId: id } });
   return NextResponse.json({ ok: true, message: updated });
 }

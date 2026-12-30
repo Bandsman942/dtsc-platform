@@ -11,6 +11,10 @@ export const enterpriseAiChatSchema = z.object({
   useKnowledge: z.coerce.boolean().default(true),
   useTools: z.coerce.boolean().default(false),
   reasoningEffort: z.enum(ASSISTANT_REASONING_EFFORTS).default("AUTO"),
+  /** Lot 8 1/4 (#1479): send `content` as the next version of this sent question. */
+  editMessageId: z.string().min(1).max(160).optional(),
+  /** Lot 8 1/4 (#1479): regenerate this last displayed answer; `content` is ignored. */
+  regenerateMessageId: z.string().min(1).max(160).optional(),
 });
 
 export const enterpriseAiKnowledgeUploadSchema = z.object({
@@ -78,7 +82,7 @@ export const enterpriseAiProjectDeleteSchema = z.object({
 export const enterpriseAiMessageUpdateSchema = z.object({
   organizationId: z.string().min(1).max(160),
   content: z.string().trim().min(1).max(8_000).optional(),
-  action: z.enum(["edit", "delete", "feedback"]).default("edit"),
+  action: z.enum(["edit", "delete", "feedback", "select-version"]).default("edit"),
   feedbackValue: z.union([z.literal(1), z.literal(-1), z.null()]).optional(),
 });
 

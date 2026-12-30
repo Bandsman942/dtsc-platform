@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Copy, Download, FolderPlus, Info, Pencil, Pin, PinOff, Plus, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { Archive, Copy, Download, FolderPlus, Info, Pencil, Pin, PinOff, Plus, RotateCcw, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { PersonalDocumentPicker, PersonalWork } from "@/components/chat/personal-work";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
@@ -12,7 +12,7 @@ import { translate } from "@/lib/i18n";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { useComposerClearance } from "@/components/chat/use-composer-clearance";
-import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantMessage, AssistantReusePrompt, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
+import { AssistantComposer, AssistantConversationSettingsDialog, AssistantEmptyState, AssistantHistoryRecovery, AssistantInlineEdit, AssistantMessage, AssistantVersionSwitcher, type AssistantMessageVersion, type AssistantPreferenceState } from "@/components/chat/assistant-conversation-ui";
 import { AiAgentRunDock } from "@/components/chat/ai-agent-run-dock";
 import { AssistantApprovals } from "@/components/chat/assistant-approvals";
 import { AiToolActionHistory } from "@/components/chat/ai-tool-action-history";
@@ -32,7 +32,9 @@ import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
 type Preference = AssistantPreferenceState & { pinnedAt: string | null; archivedAt: string | null };
 type ConversationSummary = { id: string; title: string; projectId: string | null; projectName: string | null; project?: { id: string; name: string } | null; updatedAt: string; _count?: { messages: number }; preference?: Preference };
 type ConversationProject = { id: string; name: string; _count?: { conversations: number } };
-type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null };
+type ChatMessage = { id: string; localOnly?: boolean; role: "user" | "assistant" | "system"; content: string; createdAt?: string; feedbackValue?: number | null; noticeCode?: string | null; contextWindowNear?: boolean | null; version?: AssistantMessageVersion | null };
+/** A turn of the conversation mode: a new question, an edited question or a regenerated answer (lot 8 1/4). */
+type ChatTurn = { content: string; editMessageId?: string; regenerateMessageId?: string };
 type Filter = AssistantRailFilter;
 type AssistantErrorBody = { reasonCode?: string; error?: string; code?: string } | null;
 
@@ -132,6 +134,8 @@ export function ChatWorkspaceV2({
   const [projectDialog, setProjectDialog] = useState<"create" | "rename" | "delete" | null>(null);
   const [selectedProject, setSelectedProject] = useState<ConversationProject | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [selectingVersion, setSelectingVersion] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string } | null>(null);
   const [dailyUsage, setDailyUsage] = useState(usage);
@@ -409,7 +413,14 @@ export function ChatWorkspaceV2({
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = input.trim();
-    if (!content || agentActive || isStreaming || requestRef.current || recoveryReadRef.current || historyRecovery || activePreference.archivedAt || historyState === "full") return;
+    if (!content) return;
+    await runTurn({ content });
+  }
+
+  async function runTurn(turn: ChatTurn) {
+    const content = turn.content;
+    const versionTurn = Boolean(turn.editMessageId || turn.regenerateMessageId);
+    if ((!content && !turn.regenerateMessageId) || agentActive || isStreaming || requestRef.current || recoveryReadRef.current || historyRecovery || activePreference.archivedAt || historyState === "full" || (versionTurn && !activeConversationId)) return;
     const controller = new AbortController();
     requestRef.current = controller;
     const epoch = ++historyEpochRef.current;
@@ -417,16 +428,31 @@ export function ChatWorkspaceV2({
     let confirmed = false;
     const userMessage: ChatMessage = { id: crypto.randomUUID(), localOnly: true, role: "user", content, createdAt: new Date().toISOString() };
     const assistantId = crypto.randomUUID();
-    setMessages((current) => [...current, userMessage, { id: assistantId, localOnly: true, role: "assistant", content: "", createdAt: new Date().toISOString() }]);
-    setInput(""); setThinkingMessageId(assistantId); setIsStreaming(true); followOutputRef.current = true;
+    const placeholder: ChatMessage = { id: assistantId, localOnly: true, role: "assistant", content: "", createdAt: new Date().toISOString() };
+    setMessages((current) => {
+      // An edited question replaces itself and what followed; a regenerated answer replaces only itself.
+      if (turn.editMessageId) { const at = current.findIndex(item => item.id === turn.editMessageId); return [...(at < 0 ? current : current.slice(0, at)), userMessage, placeholder]; }
+      if (turn.regenerateMessageId) return [...current.filter(item => item.id !== turn.regenerateMessageId), placeholder];
+      return [...current, userMessage, placeholder];
+    });
+    setEditingMessageId(null);
+    if (!versionTurn) setInput("");
+    setThinkingMessageId(assistantId); setIsStreaming(true); followOutputRef.current = true;
     try {
-      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content }) });
+      const response = await fetch("/api/chat/v2", { method: "POST", headers: { "Content-Type": "application/json", Accept: ASSISTANT_EVENT_MEDIA_TYPE }, signal: controller.signal, body: JSON.stringify({ conversationId: activeConversationId || undefined, content, editMessageId: turn.editMessageId, regenerateMessageId: turn.regenerateMessageId }) });
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null) as AssistantErrorBody;
         if (body?.reasonCode === "CONVERSATION_HISTORY_FULL" && historyEpochRef.current === epoch) {
           setHistoryFullId(turnConversationId);
           setMessages(current => current.filter(item => item.id !== userMessage.id && item.id !== assistantId));
-          setInput(content);
+          if (versionTurn) { requestRef.current = null; await loadConversation(turnConversationId, true); }
+          else setInput(content);
+          return;
+        }
+        if (body?.reasonCode === "VERSION_UNAVAILABLE" && historyEpochRef.current === epoch) {
+          requestRef.current = null;
+          await loadConversation(turnConversationId, true);
+          toastError(translate(locale, "aiHarness.versionError"));
           return;
         }
         if (body?.reasonCode === "CONTEXT_TOO_LARGE" && historyEpochRef.current === epoch) setProviderContextId(turnConversationId);
@@ -469,6 +495,19 @@ export function ChatWorkspaceV2({
     }
   }
 
+  /** Show another version of a message; the thread then follows that version. */
+  async function selectVersion(messageId: string) {
+    const id = activeConversationId;
+    if (!id || selectingVersion || isStreaming || requestRef.current || agentActive) return;
+    setSelectingVersion(true);
+    try {
+      const response = await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "select-version", messageId }) });
+      if (!response.ok) toastError(translate(locale, "aiHarness.versionError"));
+      setEditingMessageId(null);
+      await loadConversation(id, true);
+    } finally { setSelectingVersion(false); }
+  }
+
   async function reactToMessage(message: ChatMessage, value: 1 | -1) {
     const next = message.feedbackValue === value ? null : value;
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, feedbackValue: next } : item));
@@ -507,6 +546,26 @@ export function ChatWorkspaceV2({
   // model or additional sources, so this is advisory, never a quota or hard block.
   const modelContextNear = !providerContextReached && messages.filter(message => !message.localOnly && message.role === "assistant").at(-1)?.contextWindowNear === true;
   const limitReached = dailyUsage.messagesToday >= dailyUsage.dailyMessageLimit || dailyUsage.tokensToday >= dailyUsage.dailyTokenLimit;
+
+  // Versions (lot 8 1/4, #1479): edit a sent question, regenerate the last answer, move between versions.
+  const versionActionsDisabled = isStreaming || agentActive || mode !== "chat" || selectingVersion || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached;
+  const lastAnswerId = (() => { const last = messages.at(-1); return last && last.role === "assistant" && !last.localOnly && !last.noticeCode ? last.id : null; })();
+  function renderChatMessage(chatMessage: ChatMessage) {
+    const persisted = !chatMessage.localOnly;
+    const versionSwitch = persisted ? <AssistantVersionSwitcher locale={locale} version={chatMessage.version} disabled={versionActionsDisabled} onSelect={(id) => void selectVersion(id)} /> : null;
+    const editing = editingMessageId === chatMessage.id;
+    const actions = chatMessage.role === "user" && persisted && !isStreaming && !editing
+      ? <>{versionSwitch}{mode === "chat" ? <AssistantMessageAction data-assistant-edit-prompt label={translate(locale, "aiHarness.edit")} disabled={versionActionsDisabled || historyState === "full"} onClick={() => setEditingMessageId(chatMessage.id)}><Pencil aria-hidden="true" /></AssistantMessageAction> : null}<AssistantMessageAction label={translate(locale, "aiHarness.copy")} onClick={() => void copyText(chatMessage.content, chatMessage.id)}><Copy aria-hidden="true" /></AssistantMessageAction><span role="status" className="text-caption font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? translate(locale, "aiHarness.copied") : ""}</span></>
+      : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && persisted && !isStreaming
+        ? <>{versionSwitch}<AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><AssistantMessageAction label={translate(locale, "aiHarness.like")} pressed={chatMessage.feedbackValue === 1} onClick={() => void reactToMessage(chatMessage, 1)}><ThumbsUp aria-hidden="true" /></AssistantMessageAction><AssistantMessageAction label={translate(locale, "aiHarness.dislike")} tone="negative" pressed={chatMessage.feedbackValue === -1} onClick={() => void reactToMessage(chatMessage, -1)}><ThumbsDown aria-hidden="true" /></AssistantMessageAction><AssistantMessageAction label={translate(locale, "aiHarness.copy")} onClick={() => void copyText(chatMessage.content, chatMessage.id)}><Copy aria-hidden="true" /></AssistantMessageAction>{chatMessage.id === lastAnswerId && mode === "chat" ? <AssistantMessageAction data-assistant-regenerate label={translate(locale, "aiHarness.regenerate")} disabled={versionActionsDisabled} onClick={() => void runTurn({ content: "", regenerateMessageId: chatMessage.id })}><RotateCcw aria-hidden="true" /></AssistantMessageAction> : null}<span role="status" className="text-caption font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? translate(locale, "aiHarness.copied") : ""}</span></>
+        : undefined;
+    const body = chatMessage.role === "assistant"
+      ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={persisted}>{chatMessage.content || "…"}</AssistantResponseBody>)
+      : editing
+        ? <AssistantInlineEdit locale={locale} initialValue={chatMessage.content} busy={versionActionsDisabled} onCancel={() => setEditingMessageId(null)} onSubmit={(content) => void runTurn({ content, editMessageId: chatMessage.id })} />
+        : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>;
+    return <AssistantMessage key={chatMessage.id} locale={locale} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={actions}>{body}</AssistantMessage>;
+  }
   const usesProfile = personalWorkspace && (activePreference.useProfessionalProfile || activePreference.useAccountProfile);
   const usesActivities = personalWorkspace && activePreference.usePersonalActivities;
   const suggestions = [
@@ -606,7 +665,7 @@ export function ChatWorkspaceV2({
         <AssistantThreadLog data-assistant-message-scroll locale={locale} responding={isStreaming} ref={messageScrollRef} onScroll={(event) => { const node = event.currentTarget; followOutputRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140; }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-dtsc-page py-2">
           {!messages.length ? <AssistantEmptyState title={en ? "What can I help you with?" : "Comment puis-je vous aider ?"} description={usesProfile || usesActivities
             ? (en ? "Your personal sources are enabled. Agent tools are paused for privacy." : "Vos sources personnelles sont activées. Les outils de l’Agent sont suspendus par confidentialité.")
-            : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map((chatMessage) => <AssistantMessage key={chatMessage.id} locale={locale} role={chatMessage.role} author="Assistant DTSC" meta={chatMessage.createdAt ? formatRelativeUserDateTime(chatMessage.createdAt, userPreferences) : undefined} actions={chatMessage.role === "user" && !chatMessage.localOnly && !isStreaming ? <AssistantReusePrompt locale={locale} disabled={Boolean(input.trim()) || Boolean(historyRecovery) || recoveringHistory || Boolean(activePreference.archivedAt) || limitReached} onReuse={() => { if (!input.trim() && !requestRef.current && !historyRecovery) setInput(chatMessage.content); }} /> : chatMessage.role === "assistant" && !chatMessage.noticeCode && chatMessage.content && !chatMessage.localOnly && !isStreaming ? <><AssistantArtifactOpen locale={locale} onOpen={() => { if (activeConversationId) setArtifactSource({conversationId:activeConversationId,messageId:chatMessage.id}); }} /><AssistantMessageAction label={translate(locale, "aiHarness.like")} pressed={chatMessage.feedbackValue === 1} onClick={() => void reactToMessage(chatMessage, 1)}><ThumbsUp aria-hidden="true" /></AssistantMessageAction><AssistantMessageAction label={translate(locale, "aiHarness.dislike")} tone="negative" pressed={chatMessage.feedbackValue === -1} onClick={() => void reactToMessage(chatMessage, -1)}><ThumbsDown aria-hidden="true" /></AssistantMessageAction><AssistantMessageAction label={translate(locale, "aiHarness.copy")} onClick={() => void copyText(chatMessage.content, chatMessage.id)}><Copy aria-hidden="true" /></AssistantMessageAction><span role="status" className="text-caption font-semibold text-dtsc-muted">{copiedMessageId === chatMessage.id ? translate(locale, "aiHarness.copied") : ""}</span></> : undefined}>{chatMessage.role === "assistant" ? (isStreaming && chatMessage.localOnly && chatMessage.id === thinkingMessageId && !chatMessage.content.trim() ? <AssistantThinkingIndicator locale={locale} /> : <AssistantResponseBody locale={locale} enabled={!chatMessage.localOnly}>{chatMessage.content || "…"}</AssistantResponseBody>) : <p className="whitespace-pre-wrap break-words">{chatMessage.content}</p>}</AssistantMessage>)}
+            : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map(renderChatMessage)}
           {mode === "chat" && !agentActive ? <><AiToolActionHistory conversationId={activeConversationId || null} locale={locale} /><AssistantApprovals scope="chatbot" regionId="assistant-approvals" conversationId={activeConversationId || null} locale={locale} onCountChange={setPendingApprovals} /></> : null}
         </AssistantThreadLog>
         {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}

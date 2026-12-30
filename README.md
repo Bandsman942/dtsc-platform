@@ -6,13 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.86.1
+## Version du dépôt · v1.87.0
 
-La base refuse désormais de supprimer une entreprise qui a encore des patients ou des documents de santé : l’application archive déjà les entreprises, et ce verrou empêche une suppression manuelle d’effacer leurs dossiers médicaux. Une purge voulue reste possible dans une transaction qui active `dtsc.allow_health_purge`.
+Le Chatbot et l’Assistant IA entreprise savent régénérer une réponse et modifier une question envoyée, en gardant chaque version (lot 8 du design 3.0, sous-lot 1/4, #1479). Sous la dernière réponse, Régénérer relance la même question avec le modèle et l’effort choisis. Sur une question envoyée, Modifier ouvre l’édition dans le message, avec Annuler et Envoyer : Envoyer crée une nouvelle version de la question et une nouvelle réponse, et ce qui suivait reste dans la version précédente.
 
-Le Studio d’artefacts s’ouvre sur un éditeur riche : titres, gras, italique, barré, listes à puces et numérotées, citation, code, séparateur, lien, annuler et rétablir, avec des boutons de 44 px. Il lit et écrit le Markdown du document ; les tableaux, le HTML, les images et les blocs du Studio (graphiques, présentations, classeurs) restent intacts, signalés dans le texte et modifiables dans Source. Les modes Source et Blocs visuels restent disponibles.
+Un message qui a plusieurs versions affiche « ‹ 2/3 › » : la conversation suit la version choisie, et l’assistant ne reçoit que cette suite. Une régénération compte comme un message dans la limite du jour (Chatbot) et dans le quota de l’entreprise. Rien n’est possible pendant une réponse en cours, dans une conversation archivée ni en mode Agent, qui garde Réessayer et Continuer.
 
-Aucun changement de données, de droits ni d’API.
+« Réutiliser » disparaît du Chatbot, et l’IA entreprise ne réécrit plus en silence le texte d’une question envoyée. La base reçoit trois colonnes sur les messages des deux assistants, sans modifier les messages existants.
 
 ## Parcours
 

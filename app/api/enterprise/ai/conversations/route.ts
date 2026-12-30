@@ -8,6 +8,7 @@ import { enterpriseAiConversationCreateSchema, enterpriseAiConversationListSchem
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { describeMessageVersions, versionMembersWhere } from "@/lib/ai/message-versions";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -26,13 +27,13 @@ export async function GET(req: Request) {
     take: 50,
     include: {
       messages: {
-        where: { deletedAt: null },
+        where: { deletedAt: null, supersededAt: null },
         orderBy: { createdAt: "asc" },
         take: 80,
-        select: { id: true, role: true, content: true, createdAt: true, updatedAt: true, editedAt: true, citationsJson: true, toolResultsJson: true },
+        select: { id: true, role: true, content: true, createdAt: true, updatedAt: true, editedAt: true, citationsJson: true, toolResultsJson: true, versionOfId: true },
       },
       project: { select: { id: true, name: true } },
-      _count: { select: { messages: { where: { deletedAt: null } } } },
+      _count: { select: { messages: { where: { deletedAt: null, supersededAt: null } } } },
     },
   });
   const [projects, preferences] = await Promise.all([
@@ -48,6 +49,10 @@ export async function GET(req: Request) {
     where: { organizationId, userId: session.userId, messageId: { in: messageIds } },
     select: { messageId: true, value: true },
   }) : [];
+  // « ‹ 2/3 › » for the displayed messages that have versions (lot 8 1/4, #1479).
+  const memberFilters = conversations.map((conversation) => versionMembersWhere(conversation.id, conversation.messages)).filter((where) => where !== null);
+  const versionMembers = memberFilters.length ? await prisma.enterpriseAiMessage.findMany({ where: { organizationId, deletedAt: null, OR: memberFilters }, select: { id: true, versionOfId: true, createdAt: true } }) : [];
+  const versions = describeMessageVersions(conversations.flatMap((conversation) => conversation.messages), versionMembers);
   const preferenceByConversationId = new Map(preferences.map((preference) => [preference.conversationId, preference]));
   const feedbackByMessageId = new Map(feedback.map((item) => [item.messageId, item.value]));
 
@@ -74,6 +79,7 @@ export async function GET(req: Request) {
         citations: message.citationsJson,
         toolResults: message.toolResultsJson,
         feedbackValue: feedbackByMessageId.get(message.id) || null,
+        version: versions.get(message.id) ?? null,
       })),
     })),
     projects: projects.map((project) => ({ id: project.id, name: project.name, updatedAt: project.updatedAt.toISOString(), _count: project._count })),
