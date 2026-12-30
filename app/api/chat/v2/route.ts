@@ -184,6 +184,7 @@ export async function POST(req: Request) {
   if (appended.status === "edit-unavailable") return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
   const history = personalHistory(appended.history, appended.promptId, preference?.useHistory);
   const content = regeneration?.status === "ok" ? regeneration.prompt.content : body.data.content;
+  const versionAction = replaces ? "regenerate" : body.data.editMessageId ? "edit" : null;
 
   const privateAction = wantsPrivateProfile(preference) ? { handled: false as const } : await performPrivateChatActionFromHistory({ history, userId: session.userId, organizationId, request: req }).catch((error) => {
     console.error("Private chat action failed", error);
@@ -376,7 +377,7 @@ export async function POST(req: Request) {
       statusCode: completed ? 200 : 499,
       userId: sessionUserId,
       startedAt,
-      metadata: { providerCode: routed.providerCode, model: routed.modelCode, conversationId, totalTokens, useCompanyContext, useKnowledge, taskType, fallbackUsed: routed.fallbackUsed, interrupted: !completed, versionAction: replaces ? "regenerate" : body.data.editMessageId ? "edit" : null, ...preparedTurn.auditMetadata },
+      metadata: { providerCode: routed.providerCode, model: routed.modelCode, conversationId, totalTokens, useCompanyContext, useKnowledge, taskType, fallbackUsed: routed.fallbackUsed, interrupted: !completed, versionAction, ...preparedTurn.auditMetadata },
     });
   }
 
