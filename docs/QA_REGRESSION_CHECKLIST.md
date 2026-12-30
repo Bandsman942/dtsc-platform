@@ -15,6 +15,15 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 8 1/4 : régénérer et modifier, avec versions · #1479
+
+- [ ] Chatbot puis IA entreprise, ordinateur puis iPhone, FR puis EN : Régénérer sous la dernière réponse donne une nouvelle réponse et « ‹ 2/2 › » ; les flèches passent d’une version à l’autre, au doigt et au clavier.
+- [ ] Modifier une question envoyée : l’édition s’ouvre dans le message, Échap ou Annuler referme sans rien envoyer, Envoyer crée « ‹ 2/2 › » sur la question et une nouvelle réponse ; revenir à la version 1 rend toute la suite d’origine.
+- [ ] Après un changement de version, une nouvelle question ne tient compte que de la branche affichée (vérifier en citant un élément d’une autre branche).
+- [ ] Limite du jour (Chatbot) et quota (IA entreprise) : une régénération compte comme un message.
+- [ ] Rien pendant une réponse en cours, dans une conversation archivée ni en mode Agent (Réessayer et Continuer restent).
+- [ ] Après Production READY, vérifier la migration, README et Release sur le même SHA.
+
 ## Harnais IA 3/3 : agent, résultats et graphiques · #1472
 
 - [ ] Agent de l’IA générale (bascule Agent) et agent de l’IA entreprise (actions rapides > Mode agent), ordinateur puis iPhone, thème clair puis sombre, FR puis EN : l’état s’écrit en mots, les étapes s’ajoutent une à une puis se replient à la fin, l’avancement et la durée bougent, Arrêter reste dans l’en-tête et arrête l’agent.
