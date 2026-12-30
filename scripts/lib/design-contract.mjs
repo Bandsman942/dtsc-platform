@@ -60,6 +60,7 @@ export const AI_HARNESS = Object.freeze({
     "components/chat/assistant-thinking-indicator.tsx",
     "components/enterprise/enterprise-ai-radar.tsx",
     "components/chat/VoiceConversationComposer.tsx",
+    "components/chat/assistant-commands.tsx",
   ]),
   classes: Object.freeze({
     shell: "bg-dtsc-page",
@@ -148,6 +149,21 @@ export const AI_HARNESS = Object.freeze({
     keys: Object.freeze(["stepsCount", "stepsCountOne", "viewDetail", "stepTime", "stepWeb", "stepNews", "stepDocuments", "stepSources", "stepSourcesOne", "stepBusinessTools", "stepBusinessToolsOne", "stepAgentModel", "stepAgentTool", "stepAgentApproval"]),
     /** The after-the-fact line the steps block replaces in the enterprise assistant. */
     retired: /outil\(s\) métier consulté\(s\)|business tool\(s\) read/,
+  }),
+  /** Lot 8 3/4: the « / » menu, style and length from the input, clickable citations (interface only). */
+  commands: Object.freeze({
+    library: "lib/ai/assistant-commands.ts",
+    builder: "components/chat/assistant-commands.tsx",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    groups: Object.freeze(["modes", "sources", "style", "memory"]),
+    classes: Object.freeze({
+      menu: "max-h-64 min-w-0 overflow-y-auto rounded-control border border-dtsc-border bg-dtsc-surface p-1",
+      option: "flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-meta text-dtsc-ink",
+      citation: "inline-flex min-h-11 max-w-full shrink-0 items-center gap-1 rounded-full border border-dtsc-border bg-dtsc-soft",
+    }),
+    keys: Object.freeze(["commands", "commandsEmpty", "commandGroupModes", "commandGroupSources", "commandGroupStyle", "commandGroupMemory", "commandAgent", "commandStudio", "commandStyle", "commandLength", "commandMemory", "commandSharedMemory", "styleProfessional", "styleDirect", "styleDetailed", "styleExecutive", "lengthShort", "lengthBalanced", "lengthDetailed", "citationOpen", "citationPage", "citedHere"]),
+    /** The settings dialog used native lists and an untranslated « Executive ». */
+    retired: /<select|>Executive</,
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,

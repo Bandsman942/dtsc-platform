@@ -91,6 +91,7 @@ assert.match(enterprise, /<AssistantApprovals scope="enterprise"/);
 assert.match(agent, /<ApprovalCard /, "the agent's approval uses the same card");
 assert.doesNotMatch(agent, /amber-400\/35/, "the agent's amber insert is gone");
 assert.match(history, /<ToolCallRow /, "verified actions are tool call rows");
-assert.match(enterprise, /<ContextChip key=\{`\$\{citation\.sourceId/, "citations are numbered context chips");
+// Lot 8 3/4: the numbered citation chips become buttons that open their source.
+assert.match(enterprise, /data-enterprise-ai-citation [\s\S]*?\$\{index \+ 1\}\. \$\{title\}/, "citations are numbered chips that open their source");
 
 console.log("QA1470 · thread, composer, tool calls and approvals follow the 3.0 harness contract");

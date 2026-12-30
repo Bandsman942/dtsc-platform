@@ -1,3 +1,11 @@
+## 2026-12-30 — v1.89.0 candidate — Harnais IA lot 8 3/4 : commandes « / », style dans la saisie, citations cliquables
+
+- `lib/ai/assistant-commands.ts` (`AssistantCommand`, `assistantCommandQuery`, `filterAssistantCommands`) et `components/chat/assistant-commands.tsx` (`buildAssistantCommands`, `useAssistantMemoryTemplates`) : quatre groupes (modes, sources, style et longueur, mémoire), filtre sans accents.
+- `AssistantComposer` : `commands` et `onCommandsOpen`. Le champ devient `combobox` (`aria-expanded`, `aria-controls`, `aria-activedescendant`, `aria-autocomplete="list"`) et le menu `listbox` à options groupées ; flèches, Entrée ou Tab, Échap ; une commande efface « /… » et prépare la saisie ou un réglage, jamais d’envoi. Les mêmes commandes s’ajoutent au menu « + ».
+- Chatbot et IA entreprise : mode Agent, Studio de la dernière réponse, sources, style et longueur enregistrés comme réglages de la conversation, note de mémoire personnelle ou de l’entreprise et mémoire partagée insérées comme modèle.
+- Réglages de la conversation : modèle, style, longueur et raisonnement dans le sélecteur commun (`AssistantSettingSelect`) ; libellés traduits (`aiHarness.style*`, `aiHarness.length*`), « Executive » devient « Synthèse pour la direction ».
+- IA entreprise : chaque citation est un bouton de 44 px qui ouvre Sources sur la source citée, mise en évidence, avec la page et la section. Contrat `AI_HARNESS.commands`, `scripts/qa-ai-commands-lot8-3.mjs` dans la régression. Aucun changement de serveur ni de base.
+
 ## 2026-12-30 — v1.88.0 candidate — Harnais IA lot 8 2/4 : étapes visibles dans la réponse
 
 - `lib/ai/assistant-steps.ts` : une étape est un enregistrement fermé (`kind`, `status`, `count` facultatif) écrit par le serveur : `TIME`, `WEB`, `NEWS`, `DOCUMENTS`, `SOURCES`, `BUSINESS_TOOLS`, `AGENT_MODEL`, `AGENT_TOOL`, `AGENT_APPROVAL`. Aucun texte du fournisseur, aucun raisonnement.
