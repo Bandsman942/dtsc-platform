@@ -6,13 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.88.0
+## Version du dépôt · v1.89.0
 
-Les réponses du Chatbot et de l’Assistant IA entreprise montrent leurs étapes (lot 8 du design 3.0, sous-lot 2/4). En tête de la réponse, un bloc « 2 étapes » liste ce que l’assistant a fait : heure certifiée, recherche Web, documents personnels lus, sources lues, outils métier consultés. Le bloc est ouvert pendant que la réponse s’écrit, puis se replie en gardant son résumé ; il se rouvre d’un geste.
+Les assistants IA prennent des commandes « / » (lot 8 du design 3.0, sous-lot 3/4). Taper « / » au début de la saisie ouvre un menu que l’on filtre en écrivant : modes (Agent, Studio pour la dernière réponse), sources à activer, style et longueur de la réponse, notes de mémoire à insérer comme modèle de texte. Les flèches choisissent, Entrée prend, Échap ferme ; une commande prépare la saisie ou un réglage et n’envoie jamais rien. Les mêmes choix restent dans le menu « + » pour le tactile.
 
-La réponse finale de l’agent porte le même bloc, avec les étapes de son exécution et, dans le Chatbot, « Voir le détail » qui ouvre le panneau de l’agent. Les étapes sont écrites par le serveur à partir de ce qu’il a réellement fait ; le raisonnement du modèle n’est jamais affiché. Dans l’IA entreprise, la ligne « N outil(s) métier consulté(s) » laisse place à ce bloc.
+Dans l’IA entreprise, chaque citation d’une réponse s’ouvre sur sa source dans la rubrique Sources, avec la page citée. Les réglages de la conversation utilisent le sélecteur commun au lieu des listes natives, et le style « Executive » devient « Synthèse pour la direction ».
 
-La base garde les étapes des réponses (une colonne sur les messages des deux assistants), pour que la conversation se relise comme elle s’est déroulée.
+Aucun changement de données, de droits ni d’API.
 
 ## Parcours
 

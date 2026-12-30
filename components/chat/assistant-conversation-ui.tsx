@@ -1,16 +1,18 @@
 "use client";
 
 import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
-import { cloneElement, isValidElement, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
 import { Button } from "@/components/ui/button";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { AssistantMessageAction, ContextChip } from "@/components/chat/assistant-thread-ui";
 import { Dialog } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
+import { ASSISTANT_COMMAND_GROUPS as COMMAND_GROUPS, assistantCommandQuery, filterAssistantCommands, type AssistantCommand } from "@/lib/ai/assistant-commands";
 
 export type AssistantPreferenceState = {
   modelOverride: string | null;
@@ -130,6 +132,8 @@ export function AssistantEmptyState({
 /** The composer height grows with the draft up to ten lines, then scrolls. */
 const COMPOSER_MAX_HEIGHT = 240;
 
+export type { AssistantCommand } from "@/lib/ai/assistant-commands";
+
 export function AssistantComposer({
   value,
   onChange,
@@ -139,6 +143,8 @@ export function AssistantComposer({
   sending,
   showSendingStatus = true,
   contextChips,
+  commands,
+  onCommandsOpen,
   modelLabel,
   onSettings,
   helper,
@@ -155,6 +161,10 @@ export function AssistantComposer({
   showSendingStatus?: boolean;
   /** Each context source of the conversation: in the « + » menu, and as a chip while it is active. */
   contextChips?: Array<{ key: string; label: string; active: boolean; disabled?: boolean; onClick: () => void }>;
+  /** Commands of the « / » menu; the same choices stay in the « + » menu for touch screens. */
+  commands?: AssistantCommand[];
+  /** Called once when the « / » menu opens, to load what it lists (memory notes). */
+  onCommandsOpen?: () => void;
   modelLabel?: string;
   onSettings?: () => void;
   helper?: string;
@@ -181,9 +191,32 @@ export function AssistantComposer({
     return () => observer.disconnect();
   }, [value]);
   const activeChips = (contextChips || []).filter((chip) => chip.active);
+  const listId = useId();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
+  const query = assistantCommandQuery(value);
+  const matches = query !== null && commands?.length ? filterAssistantCommands(commands, query) : [];
+  const menuOpen = query !== null && Boolean(commands?.length) && dismissedFor !== value && !disabled;
+  const highlighted = Math.min(activeIndex, Math.max(matches.length - 1, 0));
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (menuOpen && !openedRef.current) onCommandsOpen?.();
+    openedRef.current = menuOpen;
+  }, [menuOpen, onCommandsOpen]);
+  useEffect(() => { setActiveIndex(0); }, [query]);
+  function runCommand(command: AssistantCommand) {
+    if (command.disabled) return;
+    // A command never sends: it clears « /… » and prepares the input or a setting.
+    if (!command.keepsInput) onChange("");
+    command.onSelect();
+    textareaRef.current?.focus();
+  }
+  const commandItems: ActionMenuItem[] = COMMAND_GROUPS.flatMap((group) => (commands || []).filter((command) => command.group === group && (group !== "sources" || !contextChips?.some((chip) => chip.key === command.key)))
+    .map((command, index) => ({ key: "command-" + command.key, label: command.label + (command.active ? " ✓" : ""), icon: command.active ? Check : Sparkles, disabled: command.disabled, separatorBefore: index === 0, onSelect: () => runCommand(command) })));
   const menuItems: ActionMenuItem[] = [
     ...(contextChips || []).map((chip) => ({ key: chip.key, label: chip.label + (chip.active ? " ✓" : ""), icon: chip.active ? Check : FileSearch, disabled: chip.disabled, onSelect: chip.onClick })),
-    { key: "connected-apps", label: t("connectedApps"), icon: PlugZap, separatorBefore: Boolean(contextChips?.length), href: "/ai/apps" },
+    ...commandItems,
+    { key: "connected-apps", label: t("connectedApps"), icon: PlugZap, separatorBefore: Boolean(contextChips?.length || commandItems.length), href: "/ai/apps" },
   ];
   const stopping = Boolean(sending && onStop);
   return (
@@ -199,14 +232,51 @@ export function AssistantComposer({
         }}
         className="mx-auto w-full max-w-[45rem] rounded-group border border-input bg-dtsc-surface p-2 transition-colors focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus motion-reduce:transition-none"
       >
+        {menuOpen ? <div id={listId} role="listbox" data-assistant-command-menu aria-label={t("commands")} className="mb-2 max-h-64 min-w-0 overflow-y-auto rounded-control border border-dtsc-border bg-dtsc-surface p-1">
+          {matches.length ? COMMAND_GROUPS.map((group) => {
+            const items = matches.filter((command) => command.group === group);
+            if (!items.length) return null;
+            return <div key={group} role="group" aria-label={t("commandGroup" + group[0].toUpperCase() + group.slice(1))}>
+              <p aria-hidden="true" className="px-2 pb-0.5 pt-1.5 text-caption font-semibold text-dtsc-muted">{t("commandGroup" + group[0].toUpperCase() + group.slice(1))}</p>
+              {items.map((command) => {
+                const index = matches.indexOf(command);
+                return <div key={command.key} id={`${listId}-${index}`} role="option" aria-selected={index === highlighted} aria-disabled={command.disabled || undefined} data-assistant-command={command.key}
+                  onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActiveIndex(index)} onClick={() => runCommand(command)}
+                  className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-meta text-dtsc-ink", index === highlighted && "bg-dtsc-selected", command.disabled && "cursor-not-allowed opacity-50")}>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{command.label}</span>{command.description ? <span className="block truncate text-caption text-dtsc-muted">{command.description}</span> : null}</span>
+                  {command.active ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-dtsc-muted" /> : null}
+                </div>;
+              })}
+            </div>;
+          }) : <p className="px-2 py-2 text-meta text-dtsc-muted">{t("commandsEmpty")}</p>}
+        </div> : null}
         <textarea
           ref={textareaRef}
           data-assistant-composer-input
+          role={commands?.length ? "combobox" : undefined}
+          aria-multiline={commands?.length ? true : undefined}
+          aria-autocomplete={commands?.length ? "list" : undefined}
+          aria-expanded={commands?.length ? menuOpen : undefined}
+          aria-controls={menuOpen ? listId : undefined}
+          aria-activedescendant={menuOpen && matches.length ? `${listId}-${highlighted}` : undefined}
           aria-label={placeholder}
           aria-describedby={stopping ? "assistant-composer-stop-hint" : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
+            if (menuOpen && !event.nativeEvent.isComposing) {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (matches.length) setActiveIndex((highlighted + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                return;
+              }
+              if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setDismissedFor(value); return; }
+              if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+                const command = matches[highlighted];
+                if (command) { event.preventDefault(); runCommand(command); return; }
+                if (event.key === "Enter") { event.preventDefault(); return; }
+              }
+            }
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
@@ -247,6 +317,52 @@ export function AssistantComposer({
   );
 }
 
+const AUTOMATIC_MODEL = "__automatic__";
+
+/** Response styles and lengths, in words; the same lists in the settings and in the « + » and « / » menus. */
+export function assistantStyleOptions(locale?: string | null) {
+  const t = (key: string) => translate(locale === "en" ? "en" : "fr", "aiHarness." + key);
+  return [
+    { value: "PROFESSIONAL", label: t("styleProfessional") },
+    { value: "DIRECT", label: t("styleDirect") },
+    { value: "DETAILED", label: t("styleDetailed") },
+    { value: "EXECUTIVE", label: t("styleExecutive") },
+  ];
+}
+
+export function assistantLengthOptions(locale?: string | null) {
+  const t = (key: string) => translate(locale === "en" ? "en" : "fr", "aiHarness." + key);
+  return [
+    { value: "SHORT", label: t("lengthShort") },
+    { value: "BALANCED", label: t("lengthBalanced") },
+    { value: "DETAILED", label: t("lengthDetailed") },
+  ];
+}
+
+/** A setting chosen in the shared selector of the design system, never in a native list. */
+function AssistantSettingSelect({ label, value, options, onChange, disabled, hint }: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  hint?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <span id={id} className="text-meta font-semibold text-dtsc-ink">{label}</span>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger data-assistant-setting-select aria-labelledby={id} className="min-h-11 w-full min-w-0 max-w-full"><SelectValue /></SelectTrigger>
+        <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
+          {options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {hint ? <span className="text-caption text-dtsc-muted">{hint}</span> : null}
+    </div>
+  );
+}
+
 export function AssistantConversationSettingsDialog({
   open,
   onClose,
@@ -279,28 +395,15 @@ export function AssistantConversationSettingsDialog({
     <Dialog open={open} title={title} description={en ? "These settings apply only to this conversation." : "Ces réglages s’appliquent uniquement à cette conversation."} onClose={onClose} className="max-h-[92dvh] max-w-2xl overflow-y-auto">
       <div className="grid gap-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Model" : "Modèle"}
-            <select value={preference.modelOverride || ""} onChange={(event) => { const modelOverride = event.target.value || null; const nextModel = models.find((model) => model.id === modelOverride); onChange({ ...preference, modelOverride, reasoningEffort: modelOverride && !nextModel?.reasoning ? "AUTO" : preference.reasoningEffort }); }} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
-              <option value="">{en ? "Automatic / account default" : "Automatique / défaut du compte"}</option>
-              {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Response style" : "Style de réponse"}
-            <select value={preference.responseStyle || "PROFESSIONAL"} onChange={(event) => onChange({ ...preference, responseStyle: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
-              <option value="PROFESSIONAL">{en ? "Professional" : "Professionnel"}</option><option value="DIRECT">{en ? "Direct" : "Direct"}</option><option value="DETAILED">{en ? "Pedagogical" : "Pédagogique"}</option><option value="EXECUTIVE">Executive</option>
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Response length" : "Longueur"}
-            <select value={preference.responseLength || "BALANCED"} onChange={(event) => onChange({ ...preference, responseLength: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold">
-              <option value="SHORT">{en ? "Short" : "Courte"}</option><option value="BALANCED">{en ? "Balanced" : "Équilibrée"}</option><option value="DETAILED">{en ? "Detailed" : "Détaillée"}</option>
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-meta font-semibold text-dtsc-ink">{en ? "Reasoning level" : "Niveau de raisonnement"}
-            <select value={reasoningAvailable ? preference.reasoningEffort : "AUTO"} disabled={!reasoningAvailable} onChange={(event) => onChange({ ...preference, reasoningEffort: event.target.value })} className="h-11 rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm font-semibold disabled:opacity-50">
-              <option value="AUTO">{en ? "Automatic" : "Automatique"}</option><option value="LOW">{en ? "Low" : "Faible"}</option><option value="MEDIUM">{en ? "Medium" : "Moyen"}</option><option value="HIGH">{en ? "High" : "Élevé"}</option>
-            </select>
-            <span className="text-caption text-dtsc-muted">{reasoningAvailable ? (en ? "Controls effort without exposing private reasoning." : "Ajuste l’effort sans exposer le raisonnement interne.") : (en ? "This model does not support configurable reasoning." : "Ce modèle ne permet pas de régler le raisonnement.")}</span>
-          </label>
+          <AssistantSettingSelect label={en ? "Model" : "Modèle"} value={preference.modelOverride || AUTOMATIC_MODEL}
+            options={[{ value: AUTOMATIC_MODEL, label: en ? "Automatic / account default" : "Automatique / défaut du compte" }, ...models.map((model) => ({ value: model.id, label: model.label }))]}
+            onChange={(next) => { const modelOverride = next === AUTOMATIC_MODEL ? null : next; const nextModel = models.find((model) => model.id === modelOverride); onChange({ ...preference, modelOverride, reasoningEffort: modelOverride && !nextModel?.reasoning ? "AUTO" : preference.reasoningEffort }); }} />
+          <AssistantSettingSelect label={en ? "Response style" : "Style de réponse"} value={preference.responseStyle || "PROFESSIONAL"} options={assistantStyleOptions(locale)} onChange={(responseStyle) => onChange({ ...preference, responseStyle })} />
+          <AssistantSettingSelect label={en ? "Response length" : "Longueur"} value={preference.responseLength || "BALANCED"} options={assistantLengthOptions(locale)} onChange={(responseLength) => onChange({ ...preference, responseLength })} />
+          <AssistantSettingSelect label={en ? "Reasoning level" : "Niveau de raisonnement"} value={reasoningAvailable ? preference.reasoningEffort : "AUTO"} disabled={!reasoningAvailable}
+            options={[{ value: "AUTO", label: en ? "Automatic" : "Automatique" }, { value: "LOW", label: en ? "Low" : "Faible" }, { value: "MEDIUM", label: en ? "Medium" : "Moyen" }, { value: "HIGH", label: en ? "High" : "Élevé" }]}
+            onChange={(reasoningEffort) => onChange({ ...preference, reasoningEffort })}
+            hint={reasoningAvailable ? (en ? "Controls effort without exposing private reasoning." : "Ajuste l’effort sans exposer le raisonnement interne.") : (en ? "This model does not support configurable reasoning." : "Ce modèle ne permet pas de régler le raisonnement.")} />
         </div>
         <div className="grid gap-2">
           <p className="text-meta font-semibold text-dtsc-muted">{en ? "Context and sources" : "Contexte et sources"}</p>
