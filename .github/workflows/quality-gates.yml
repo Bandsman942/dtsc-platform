@@ -103,6 +103,8 @@ jobs:
         run: pnpm qa:health-field-encryption-1455:postgres
       - name: "Health #1468 consultation and laboratory encryption on migrated PostgreSQL"
         run: pnpm qa:health-field-encryption-1468:postgres
+      - name: "SIH #1489 admissions on migrated PostgreSQL"
+        run: node scripts/qa-health-admissions-1489-postgres.mjs
       - name: "Health #1476 retention guard on organization delete"
         run: pnpm qa:health-retention-guard-1476:postgres
       - name: "ERP #1198 PostgreSQL quote creation and conversion regression"

@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.89.1
+## Version du dépôt · v1.90.0
+
+Version candidate non publiée. SIH 3.0 (#1489) : première tranche d’admissions locales (fiche et filtre du registre), libellés sectoriels Santé/Pharmacie, migration additive et contrat de validation pharmacien partagé avec l’adaptateur ERP. Préparation du dossier ANICNS, aucune homologation revendiquée. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
 
 Santé : les deux motifs d’une consultation sont chiffrés au stockage et réservés à une habilitation clinique explicite. Les lecteurs administratifs conservent les références et les états autorisés, sans les motifs, allergies, traitements ni notes de rendez-vous dans les réponses Consultations ; les activités des soignants respectent aussi les droits cliniques. La reprise des anciens motifs utilise le traitement existant ; ce correctif ciblé ne certifie pas tout le secteur Santé (#1146/#1456).
 
@@ -14,7 +16,7 @@ Les assistants IA prennent des commandes « / » (lot 8 du design 3.0, sous-lot 
 
 Dans l’IA entreprise, chaque citation d’une réponse s’ouvre sur sa source dans la rubrique Sources, avec la page citée. Les réglages de la conversation utilisent le sélecteur commun au lieu des listes natives, et le style « Executive » devient « Synthèse pour la direction ».
 
-Aucun changement de données, de droits ni d’API.
+Les changements IA et de confidentialité précédents restent en place.
 
 ## Parcours
 
