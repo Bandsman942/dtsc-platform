@@ -1,3 +1,8 @@
+## 2026-12-31 — v1.90.0 candidate — SIH 3.0, tranche initiale (#1489)
+
+- Admission hospitalière locale, création idempotente, historique paginé et clôture à révision contrôlée, audit et FK tenant. UI FR/EN dans la fiche patient. INS non vérifié, pas de certification ANICNS.
+- Contrat commun de validation pharmacien VALIDATED dans le flux stock et la convergence financière. Flags inchangés.
+- [Matrice SIH et preuves restantes](DTSC_SIH_3_ANICNS.md). QA ciblée et intégration PostgreSQL ajoutées ; recette finale en attente.
 
 ## 2026-12-30 — v1.89.1 candidate — Confidentialité des motifs de consultation (#1487)
 

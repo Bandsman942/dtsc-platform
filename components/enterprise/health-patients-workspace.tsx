@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Archive, CalendarPlus, CircleHelp, ClipboardPlus, Eye, FilePenLine, HeartPulse, Plus, ShieldAlert } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
+import { HealthAdmissionsPanel } from "@/components/enterprise/health-admissions-panel";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ListControls } from "@/components/ui/list-controls";
@@ -378,6 +379,8 @@ export function HealthPatientsWorkspace({
         className="h-[94dvh] max-w-6xl"
       >
         {detail && (
+          <>
+          <HealthAdmissionsPanel key={`${organizationId}:${detail.id}`} organizationId={organizationId} patientId={detail.id} locale={locale} />
           <PatientDetail
             patient={detail}
             related={related}
@@ -391,6 +394,7 @@ export function HealthPatientsWorkspace({
             sexOptions={sexOptions}
             sourceOptions={sourceOptions}
           />
+          </>
         )}
       </Dialog>
     </section>

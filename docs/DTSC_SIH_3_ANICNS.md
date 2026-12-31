@@ -1,0 +1,44 @@
+# SIH 3.0 — programme #1489 · dossier de preuve progressif
+
+**Statut : développement, non homologué.** Référence de cadrage : avis ANICNS/AMI/001/SIH/2026 du 12 juin 2026, §3.3 ([avis publié](https://www.mediacongo.net/appel-societe-43935.html)). Le dossier formel et les annexes techniques à jour doivent être obtenus de l’autorité avant qualification externe. Les éléments ci-dessous sont une matrice d'ingénierie DTSC, et non une décision de l'ANICNS.
+
+| Lot | Domaine | Preuve exigée | État initial |
+|---|---|---|---|
+| L0 | Cadre / architecture | Matrice, référentiels, analyse des écarts, conditions d'hébergement | Matrice initiale, annexes à obtenir |
+| L1 | Admission, identité / INS | Séjour durable, identité locale, dédoublonnage, validation nationale réelle, cloisonnement | Admission locale et historique codés ; registre, dédoublonnage et INS à compléter |
+| L2 | DPI | Données longitudinales et actes liés, droits cliniques, confidentialité, audit | Réutiliser MEDICAL_RECORDS, vérifier parcours et rétention |
+| L3 | Consultations | RDV → acte → compte rendu → DPI, autorisations | Réutiliser CONSULTATIONS, vérifier chiffrement #1488 |
+| L4 | Prescription | Ordonnance structurée, prescripteur, états, dispensation et contrôle | À compléter |
+| L5 | Laboratoire | Demandes, prélèvements, résultats, validation et retour DPI | Réutiliser LABORATORY et qualifier |
+| L6 | Imagerie | RIS/PACS, métadonnées, accès DICOM et compte rendu lié | À développer |
+| L7 | Pharmacie / stocks | Validation, lot/péremption, dispensation, lien stock canonique | Contrat de validation pharmacien corrigé ; parcours complet à qualifier |
+| L8 | Facturation / assurances | Actes → facture → assurance/créance → paiement/caisse → écritures | Adapters existants à qualifier et synchroniser |
+| L9 | Administration | Sites, personnel, rôles, configuration métier et ERP partagé | À harmoniser avec socle commun |
+| L10 | Rapportage | Agrégats, contrôle de périmètre, exports et formats officiels | À compléter ; contrats officiels à obtenir |
+| L11 | Interopérabilité / sécurité | INS/FHIR/DICOM, échanges, journalisation, PRA/PCA, hébergement conforme | À développer et valider avec les spécifications et endpoints réels |
+| L12 | Qualification | Migrations, CI complète, E2E multi-rôles et multi-tenant, recette propriétaire | Tests ciblés initiaux ; non qualifié |
+
+## Principes d'intégration et de design
+
+- Les modules spécialisés sont des projections et des parcours métier ; le tiers financier, le catalogue, le personnel, les sites, les écritures et les mouvements de l'ERP commun restent leurs référentiels canoniques.
+- Les états, droits, alertes, erreurs, loading/retry et actions doivent être vrais, avec navigation contextuelle et densité conforme aux primitives DTSC. Les parcours ONG/ASBL offrent un modèle de convergence ; leurs règles comptables spécifiques ne sont pas transplantées à la Santé.
+- Les flags de convergence existants restent désactivés par défaut ; aucune activation massive ou migration de données en production n'est lancée par cette branche.
+- Les données patients ne sont pas copiées dans les journaux financiers et les exports par défaut. Aucun secret, patient réel, INS simulé ou revendication d'homologation dans les fixtures ou le dépôt.
+
+## L1 : admission locale (tranche initiale)
+
+La fiche patient, via sa route existante et une opération explicite `sihOperation=admissions`, comporte un panneau FR/EN. La lecture renvoie une admission active et un historique paginé. Aucune nouvelle route publique. Les écritures exigent le contexte entreprise actif, la permission Patients submit/write, un contrôle same-origin, le rate-limit et une identité patient locale appartenant au tenant.
+
+`HealthAdmission` contient une clé de requête idempotente scoped au patient local, dates serveur et révision. La FK composite empêche les associations inter-entreprises ; verrou patient + index unique partiel empêchent deux admissions ouvertes. Une clôture est définitive, CAS par révision, avec audit transactionnel minimal. **Une admission ouverte par patient est un choix initial** ; les transferts, lits, décès en cours de séjour, rattachement à un acte et permissions spécialisées d'admission devront être spécifiés et qualifiés avant recette hospitalière complète. Les patients inactifs ne peuvent pas ouvrir de nouveau séjour ; la clôture d'une admission existante reste possible. Le numéro local du patient n'est pas un INS.
+
+Le modèle/migration sont additifs, sans backfill ni suppression. Retour arrière applicatif : masquer le panneau et conserver les tables/historique, jamais supprimer les admissions ni désactiver les protections. Toute rétention ou suppression doit suivre la politique santé existante et une décision autorisée.
+
+Tests : `node --experimental-strip-types scripts/qa-health-admissions-1489.mjs` (contrats et i18n), `node scripts/qa-health-admissions-1489-postgres.mjs` sur DB isolée `dtsc_quality_test` après migrations (concurrence, audit, isolation, refus accès, idempotence). Le second exerce le vrai handler et les vraies transactions ; l'auth/RBAC externe est substituée pour tester sa frontière, et doit être validée via E2E authentifié distinct.
+
+## L7/L8 : anomalie validation pharmacie
+
+La validation métier de PharmacySale écrit VALIDATED ; l'adaptateur financier exigeait APPROVED, état d’un autre workflow. Le stock et l'adaptateur utilisent désormais le même contrat, sans contourner les autres contrôles ni les flags. La preuve de la facturation complète, des paiements et des écritures sur données synthétiques reste obligatoire.
+
+## Critères de livraison
+
+Tous les lots sont ouverts jusqu'à leurs preuves. Dépendances externes (contrats INS/FHIR nationaux, intégration DICOM/PACS, modalités d'hébergement et rapportage) à obtenir/qualifier. Ne pas inventer l’INS ni simuler une attestation. CI complète, migrations depuis base neuve, tests fonctionnels/navigation FR/EN, responsive, sombre, rôles cliniques/administratifs, séparation de deux entreprises, documentation, OWNER_E2E explicite sur SHA final. Jamais de preview Vercel ou de déploiement de branche. Fusion et production uniquement après accord propriétaire.

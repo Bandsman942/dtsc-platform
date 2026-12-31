@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { healthAdmissionsHttp } from "@/lib/health-admission-http";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getHealthPatientAccess } from "@/lib/health-patient-access";
@@ -17,6 +18,9 @@ export async function GET(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { organizationId, patientId } = await params;
+  const sihOperation = new URL(req.url).searchParams.get("sihOperation");
+  if (sihOperation === "admissions") return healthAdmissionsHttp({ req, session, organizationId, patientId, startedAt });
+  if (sihOperation !== null) return NextResponse.json({ error: "INVALID_OPERATION" }, { status: 400 });
   const access = await getHealthPatientAccess({ session, organizationId, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const patient = await prisma.healthPatient.findFirst({
@@ -45,6 +49,9 @@ export async function PATCH(req: Request, { params }: Params) {
   const limited = await rateLimit(getRateLimitKey(req, `health-patient-update:${session.userId}`), 80, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, patientId } = await params;
+  const sihOperation = new URL(req.url).searchParams.get("sihOperation");
+  if (sihOperation === "admissions") return healthAdmissionsHttp({ req, session, organizationId, patientId, startedAt });
+  if (sihOperation !== null) return NextResponse.json({ error: "INVALID_OPERATION" }, { status: 400 });
   const access = await getHealthPatientAccess({ session, organizationId, action: "write" });
   if (!access?.canUpdate) return NextResponse.json({ error: "Forbidden", message: "Vous n’êtes pas autorisé à modifier ce patient." }, { status: 403 });
   const existing = await prisma.healthPatient.findFirst({ where: { id: patientId, organizationId } });

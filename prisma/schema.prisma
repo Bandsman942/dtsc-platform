@@ -1517,6 +1517,7 @@ model HealthPatient {
   organization                 Organization                     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy                    User                             @relation("HealthPatientCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedBy                    User?                            @relation("HealthPatientUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  admissions                   HealthAdmission[]
   events                       HealthPatientEvent[]
   appointments                 HealthAppointment[]
   consultations                HealthConsultation[]
@@ -1543,6 +1544,24 @@ model HealthPatient {
 
   // Relations already enforced in the database (lot 1b, issue #1405)
   healthPatientFinancialProfile HealthPatientFinancialProfile? @relation("HealthPatientFinancialProfile_healthPatientId")
+}
+
+model HealthAdmission {
+  id             String        @id @default(cuid())
+  organizationId String
+  patientId      String
+  requestKey     String
+  admissionType  String
+  status         String        @default("OPEN")
+  revision       Int           @default(1)
+  admittedAt     DateTime      @default(now())
+  closedAt       DateTime?
+  createdById    String
+  closedById     String?
+  patient        HealthPatient @relation(fields: [organizationId, patientId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, patientId, requestKey])
+  @@index([organizationId, patientId, admittedAt, id])
 }
 
 model HealthPatientEvent {

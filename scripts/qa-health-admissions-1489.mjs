@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ADMISSION_TYPES, ADMISSION_TERMINAL_STATES, admissionTransitionAllowed } from "../lib/health-admission-contract.ts";
+import { hasRequiredPharmacistValidation } from "../lib/pharmacy-validation-contract.ts";
+assert.deepEqual(ADMISSION_TYPES, ["AMBULATORY", "INPATIENT", "EMERGENCY"]);
+assert.deepEqual(ADMISSION_TERMINAL_STATES, ["DISCHARGED", "CANCELLED"]);
+assert.equal(admissionTransitionAllowed("OPEN", 1, 1), true);
+assert.equal(admissionTransitionAllowed("OPEN", 2, 1), false);
+for (const status of ADMISSION_TERMINAL_STATES) assert.equal(admissionTransitionAllowed(status, 2, 2), false);
+for (const status of ["PENDING", "REJECTED", "APPROVED", "NOT_REQUIRED", ""]) assert.equal(hasRequiredPharmacistValidation(true, status), false);
+assert.equal(hasRequiredPharmacistValidation(true, "VALIDATED"), true);
+assert.equal(hasRequiredPharmacistValidation(false, "NOT_REQUIRED"), true);
+const read = (name) => JSON.parse(readFileSync(name, "utf8"));
+const keys = (locale) => Object.keys(read(`locales/health-patients.${locale}.json`)).filter(k => k.startsWith("admission.")).sort();
+assert.deepEqual(keys("fr"), keys("en"));
+assert.ok(keys("fr").length > 20);
+console.log("SIH #1489: admission lifecycle, pharmacist validation contract, FR/EN parity — PASS");
