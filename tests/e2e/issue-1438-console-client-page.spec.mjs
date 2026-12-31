@@ -252,7 +252,8 @@ test("every road leads to the page, and it reads on a phone, in both themes and 
   await page.goto(`${base}/admin/support?organizationId=${company}`);
   await expect(page.getByText(`Entreprise : ${name}`)).toBeVisible();
   await expect(page.locator("#tickets [data-ticket-row]")).toHaveCount(2);
-  await page.getByRole("link", { name: /Retirer le filtre sur l’entreprise/ }).click();
+  // Same filter chip as the other lists of the Console since #1508.
+  await page.getByRole("button", { name: `Retirer le filtre : Entreprise : ${name}` }).click();
   await expect(page).not.toHaveURL(/organizationId/);
   const found = await contexts.admin.request.get(`${base}/api/admin/internal-registers/console/search?locale=fr&search=${encodeURIComponent(name)}`);
   expect((await found.json()).groups.find((group) => group.section === "organizations").results[0].href).toBe(address);

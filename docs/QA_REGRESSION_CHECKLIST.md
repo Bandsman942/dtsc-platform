@@ -1,3 +1,14 @@
+## Messages, support, envois et contenus · #1508
+
+- [ ] `pnpm qa:console-messages-content`, puis `tests/e2e/issue-1508-console-messages-content.spec.mjs`.
+- [ ] Messages et support → Support : la liste s’ouvre sur « À traiter ». Ouvrir un ticket, « Prendre en charge », écrire une note avec « @ », puis répondre avec « Résoudre ».
+- [ ] Avec le compte du client : la note est absente. Répondre : le ticket redevient ouvert et la personne chargée du ticket est prévenue.
+- [ ] Mettre un ticket en attente, répondre comme client : il revient dans « À traiter » et l’échéance est repoussée du temps d’attente.
+- [ ] Envois → Newsletter : écrire, « Vérifier avant l’envoi », lire l’aperçu et le nombre, « M’envoyer un essai ». **N’envoyer à tous qu’avec l’accord du propriétaire.**
+- [ ] Publications : mettre une page en ligne, l’ouvrir dans deux onglets et enregistrer deux fois ; archiver, puis « Remettre en brouillon ».
+- [ ] Bannières : une bannière passée est « Terminée », une bannière à venir « Prévue ».
+- [ ] Les mêmes écrans en anglais, en sombre et à 390 points.
+
 ## SIH 3.0 — #1494, lot 2 DPI
 
 - Exécuter `node --experimental-strip-types scripts/qa-health-dpi-1494.mjs`, puis `node scripts/qa-health-dpi-1494-postgres.mjs` uniquement sur `dtsc_quality_test` migrée. Fixture synthétique : route réelle, staff actif / droits explicites, limites des frontières session et entitlements substituées, isolation, notes, refus d’écriture, concurrence, chiffrement, pagination.
