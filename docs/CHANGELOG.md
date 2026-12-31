@@ -1,9 +1,16 @@
-## 2026-12-31 — v1.93.2 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
+## 2026-12-31 — v1.94.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
 
 - Le texte dit qu’OpenAI garde les échanges jusqu’à 30 jours dans ses journaux de sécurité et reçoit le texte entier des documents ajoutés aux sources.
 - Brave Search est cité pour la recherche sur le Web. Durées ajoutées : notifications, journaux techniques, fichiers joints non envoyés.
 - Nouvelle version des textes, `2026-12-31`, proposée aux comptes existants. Chaque ajout est relié au code dans `qa-legal-texts-1355`.
 - Aucune migration.
+
+## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
+
+- Registre DPI compact FR/EN, recherche et pagination serveur, patient éligible recherché et parcours direct depuis la fiche patient, sans dupliquer le dossier principal.
+- Chronologie à curseur et références canoniques des sources médicales autorisées, masquage des résultats laboratoire non validés, lecture minimale administrative ; pas de copie clinique dans ERP Finance.
+- Classification du dossier appliquée dans les routes DPI, note direction médicale uniquement, droits création/modification/archivage assignables explicitement. Version attendue, verrou du dossier, protection des transitions, historique des actes et audit des lectures.
+- Chiffrement étendu aux nouveaux motifs d’archivage et résumés d’événements ; reprise éventuelle des anciens contenus par le mécanisme #1455 autorisé, pas de backfill automatique. Aucun changement de schéma ni dépendance. QA dédiée et PostgreSQL isolé ; recette propriétaire requise.
 
 ## 2026-12-31 — v1.93.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
 

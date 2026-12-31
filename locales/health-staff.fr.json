@@ -150,5 +150,8 @@
   "staff.permission.health.laboratory.view_result": "Voir les résultats laboratoire",
   "staff.permission.health.internal_pharmacy.view": "Accéder à la pharmacie interne",
   "staff.permission.health.medical_billing.view": "Accéder à la facturation médicale",
-  "staff.permission.health.reports.view": "Accéder aux rapports Santé"
+  "staff.permission.health.reports.view": "Accéder aux rapports Santé",
+  "staff.permission.health.medical_records.create": "Créer les dossiers médicaux",
+  "staff.permission.health.medical_records.update": "Modifier les dossiers médicaux",
+  "staff.permission.health.medical_records.archive": "Archiver ou réactiver les dossiers médicaux"
 }
