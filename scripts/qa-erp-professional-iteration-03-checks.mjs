@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { hrDialogs, hrScreens, payrollScreens, timeScreens } from "./lib/hr-screens.mjs";
+import { deliverableScreens, projectDialogs, projectScreens } from "./lib/project-screens.mjs";
 
 const root = process.cwd();
 const domain = (process.argv[2] || "all").toLowerCase();
@@ -77,8 +78,8 @@ const files = {
   messagesRoute: "app/api/collaborators/groups/[id]/messages/route.ts",
   conversation: "components/collaborators/collaborators-conversation-workspace.tsx",
   lookups: "app/api/enterprise/[organizationId]/operational-lookups/route.ts",
-  projectOverview: "app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts",
-  projectMembers: "app/api/enterprise/[organizationId]/projects/[projectId]/members/route.ts",
+  projectOverview: "app/api/enterprise/[organizationId]/projects/[projectId]/overview/handler.ts",
+  projectMembers: "app/api/enterprise/[organizationId]/projects/[projectId]/members/handler.ts",
   assetOverview: "app/api/enterprise/[organizationId]/assets/[assetId]/overview/route.ts",
   input: "components/ui/input.tsx",
   nativeSelect: "components/enterprise/core-v2/erp-v2-ui.tsx",
@@ -97,9 +98,12 @@ content.time = timeScreens() + hrDialogs();
 content.payroll = payrollScreens() + hrDialogs();
 content.projects = [
   content.projects,
-  read("components/enterprise/professional/enterprise-projects-services-workspace.tsx"),
-  read("components/enterprise/professional/enterprise-time-deliverables-workspace.tsx"),
+  projectScreens(),
+  deliverableScreens(),
+  projectDialogs(),
 ].join("\n");
+// #1440: the address of the record checks who asks; what it answers is built in one place.
+content.projectOverview += read("lib/enterprise/projects-assets/project-record.ts");
 content.assets = [
   content.assets,
   read("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx"),
@@ -307,7 +311,7 @@ const checks = {
       if (key === "sales") {
         need(content[key], 'presentation="editor"', "Actions mobiles sales — présentation editor");
         need(content[key], "footer={<", "Actions mobiles sales — footer persistant");
-      } else if (["hr", "time", "payroll"].includes(key)) {
+      } else if (["hr", "time", "payroll", "projects"].includes(key)) {
         need(content[key], "<FinanceFormDialog", `Formulaires ${key} — dialogue commun`);
         need(content[key], "footer={<", `Actions mobiles ${key} — footer persistant`);
       } else {

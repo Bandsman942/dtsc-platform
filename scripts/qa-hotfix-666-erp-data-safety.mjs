@@ -1,4 +1,5 @@
 import { HR_SCREENS } from "./lib/hr-screens.mjs";
+import { projectScreens } from "./lib/project-screens.mjs";
 import fs from "node:fs";
 
 const failures = [];
@@ -65,7 +66,7 @@ for (const path of [
 const purchasesUi = read("components/enterprise/core-v2/enterprise-purchases-workspace.tsx");
 lacks(purchasesUi, 'formTarget?.currency || "USD"', "Purchase form must require an explicit currency instead of defaulting USD.");
 
-const projectsUi = read("components/enterprise/professional/enterprise-projects-services-workspace.tsx");
+const projectsUi = projectScreens();
 lacks(projectsUi, 'defaultValue="USD"', "Project form must not inject USD.");
 has(projectsUi, "businessContext?.functionalCurrencyCode", "Project form must derive its suggested currency from tenant context.");
 

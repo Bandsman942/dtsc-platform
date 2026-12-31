@@ -1,4 +1,4 @@
-## 2026-12-31 — v1.92.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
+## 2026-12-31 — v1.93.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
 
 - GPT-6 Luna (toutes les offres) et GPT-6.1 Terra (dès Business) remplacent `gpt-5-nano`, `gpt-5-mini` et, le 14 janvier 2027, `gpt-4.1-mini`. Le successeur prend la place même si `OPENAI_MODEL_IDS` nomme encore l’ancien modèle.
 - OpenAI direct répond si OpenRouter ne le peut pas, ou si la personne choisit un de ses modèles. Raison : OpenAI garde des journaux de sécurité jusqu’à 30 jours.
@@ -7,6 +7,15 @@
 - Entreprise, Sources internes : un document en échec l’explique en clair et propose « Relancer la préparation », sans nouvel envoi. Les codes `FAILED`, `INTERNAL` et `READY` deviennent des mots.
 - Console, Intelligence artificielle : rôle de secours d’OpenAI, successeur des modèles qui s’arrêtent, motifs des documents en échec.
 - Tarifs de Luna, Terra et `gpt-4.1-mini` connus du catalogue. Aucune migration. [Règles et recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
+
+## 2026-12-31 — v1.93.0 candidate — Projets et livrables au nouveau design (#1440)
+
+- Une liste et une fiche par projet : filtres en un geste, « Avant de terminer », jalons, livrables, risques, équipe, factures et historique. Livrables : mêmes gestes, même fiche.
+- Modifier un projet, un jalon, un livrable, un risque, un incident ou un rôle dans l’équipe, avec les anciennes valeurs dans l’historique. Rouvrir un projet terminé ; retirer un jalon ou un livrable avec un motif.
+- Un livrable refusé se corrige et se renvoie. Personne ne juge un livrable qu’il a créé ou envoyé. Un jalon envoyé peut être repris.
+- Responsables, chef de projet, auteurs et validateurs sont prévenus ; la notification ouvre la bonne fiche et ne contient jamais le motif.
+- Factures du projet par devise, selon les droits Finance. Totaux, retards et export calculés sur toute la sélection.
+- Aucune migration. [Projets](ERP_PROFESSIONAL_PROJECTS.md#règles-1440), [livrables](ERP_PROFESSIONAL_DELIVERABLES.md#écran-et-recette-1440).
 
 ## 2026-12-31 — v1.92.0 candidate — Harnais IA lot 8 4/4 : pièces jointes (#1484)
 

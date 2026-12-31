@@ -1,5 +1,6 @@
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
+import { tellDecision } from "@/lib/enterprise/accounting/finance-notices";
 import { prisma } from "@/lib/prisma";
 
 export async function cancelEnterpriseProjectMilestoneApproval({
@@ -48,6 +49,8 @@ export async function cancelEnterpriseProjectMilestoneApproval({
       toStatus: "PLANNED",
       metadataJson: { approvalId: approval.id },
     });
+    // The approver was asked for a decision that nobody expects any more.
+    await tellDecision(tx, { organizationId, approvalId: approval.id, targetEntityType: "EnterpriseProjectMilestone", targetEntityId: milestone.id, recipientUserId: approval.approverUserId, actorUserId, kind: "cancelled" });
     return { approvalId: approval.id, milestoneId: milestone.id };
   });
 }

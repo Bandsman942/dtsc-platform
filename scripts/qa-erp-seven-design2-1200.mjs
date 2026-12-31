@@ -23,9 +23,16 @@ const models = [
   ["Deliverables", "components/enterprise/professional/enterprise-time-deliverables-workspace.tsx", "/deliverables"],
   ["Assets", "components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", "/assets"],
 ];
+check("Shared register of time, pay, projects and deliverables", "components/enterprise/professional/hr-register.tsx",
+  "statusTotals", "FilterChip", "folded={{", "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", "onDateChange", "onStatusChange", "RegisterPager");
 for (const [name, path, endpoint] of models) {
   // #1366: Stock shows its three scopes of totals in a dialog, instead of a band of indicators above the list.
   // #1373: Suppliers counts its statuses in its quick filters, from the server.
+  // #1440: Projects and Deliverables share the register of time and pay. It counts their filters, opens their dates and exports them.
+  if (name === "Projects" || name === "Deliverables") {
+    check(name + " register", path, "<HrRegister<", endpoint, "scopes={[", "statuses={", "quick={[", "columns }}", "labelEn:");
+    continue;
+  }
   const totals = name === "Inventory" ? ["InventoryQuantityTotalsDialog", "stock.extra", "folded={{", "lowStockCount"]
     : name === "Suppliers" ? ["folded={{", "statusTotals", "knownTotal(collection", "FilterChip"] : ["ErpDesign2Metric"];
   check(name + " register", path, ...totals, "ErpDesign2RegisterSection", "ErpDesign2RegisterTools", endpoint, "onDateChange", "onStatusChange");

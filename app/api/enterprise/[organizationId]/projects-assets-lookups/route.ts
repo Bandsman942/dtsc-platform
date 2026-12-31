@@ -23,6 +23,13 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  // The milestones of one project, for the form of a deliverable: its module does not open the project itself.
+  const projectId = new URL(req.url).searchParams.get("projectId")?.trim();
+  if (projectId && moduleCode !== "ASSETS_MAINTENANCE") {
+    const milestones = await prisma.enterpriseProjectMilestone.findMany({ where: { organizationId, projectId, project: { archivedAt: null } }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }], take: 500, select: { id: true, name: true, status: true } });
+    return NextResponse.json({ milestones }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+
   const [budgetAccess, documentAccess, procurementAccess] = await Promise.all([
     moduleCode === "PROJECTS_SERVICES"
       ? getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" })

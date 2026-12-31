@@ -1,3 +1,4 @@
+import { projectScreens } from "./lib/project-screens.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -62,8 +63,8 @@ for (const lang of ["fr","en"]) {
 }
 const projectRoute = read("app/api/enterprise/[organizationId]/projects/route.ts");
 assert.ok(projectRoute.includes('...(projectType ? { projectType } : {})'));
-const projectUi = read("components/enterprise/professional/enterprise-projects-services-workspace.tsx");
-assert.ok(projectUi.includes('value.set("projectType", projectTypeFilter)') && projectUi.includes('projectType: projectTypeFilter'));
+const projectUi = projectScreens();
+assert.ok(projectUi.includes('params: { projectType: projectTypeFilter, programId: programFilter?.id ?? "" }') && projectUi.includes("for (const [key, value] of new URLSearchParams(narrowing)) if (value) query.set(key, value);"));
 assert.ok(read("lib/enterprise/projects-assets/helpers.ts").includes("input.nonprofit && contract?.businessPartyId && !input.businessPartyId"));
 const programModel = read("prisma/enterprise-projects-assets.prisma");
 assert.ok(programModel.includes("model EnterpriseNgoProgram") && programModel.includes("@relation(fields: [organizationId, programId], references: [organizationId, id], onDelete: Restrict)"));
@@ -103,7 +104,7 @@ assert.ok(read("components/enterprise/professional/enterprise-contracts-workspac
 const routeContracts = [
  ["app/api/enterprise/[organizationId]/administration/route.ts", "navigation-preferences", "components/enterprise/professional/ngo-navigation-preferences-panel.tsx"],
  ["app/api/enterprise/[organizationId]/projects/route.ts", "programs", "components/enterprise/professional/ngo-program-panel.tsx"],
- ["app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts", "program-assignment", "components/enterprise/professional/enterprise-projects-services-workspace.tsx"],
+ ["app/api/enterprise/[organizationId]/projects/[projectId]/overview/handler.ts", "program-assignment", "components/enterprise/professional/enterprise-projects-services-workspace.tsx"],
  ["app/api/enterprise/[organizationId]/contracts/route.ts", "funding-tranches", "components/enterprise/professional/ngo-funding-schedule-panel.tsx"],
 ];
 for(const [path, operation, uiPath] of routeContracts) {
@@ -208,7 +209,7 @@ assert.ok(mandate.includes("assertActiveNgoGovernanceBody"));
 const closure=read("lib/enterprise/ngo/financial-closure-review.ts");
 for(const token of ["EnterpriseSalesInvoiceItem","EnterpriseSupplierInvoiceItem","receivableIntegrityIssues","payableIntegrityIssues","r.id IS NULL","IS DISTINCT FROM i.\"currencyCode\""])assert.ok(closure.includes(token),token);
 assert.ok(read("prisma/migrations/20261213001200_ngo_meal_project_indicators/migration.sql").includes("NgoIndicator_project_fkey"));
-assert.ok(read("app/api/enterprise/[organizationId]/projects/[projectId]/overview/route.ts").includes('==="indicators"'));
+assert.ok(read("app/api/enterprise/[organizationId]/projects/[projectId]/overview/handler.ts").includes('==="indicators"'));
 assert.ok(read("components/enterprise/professional/ngo-project-indicators-panel.tsx").includes("No automatic impact measurement"));
 assert.ok(admissions.includes("reviewAdmissionPayment"));
 assert.ok(admissions.includes("!item.paymentVerifiedAt"));

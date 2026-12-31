@@ -24,6 +24,8 @@ type Props = {
   className?: string;
   candidatesEndpoint?: string;
   ownerControlledSelfApproval?: boolean;
+  /** For a decision that never accepts its own author, whatever the policy of the company: they are not offered. */
+  independentOnly?: boolean;
 };
 
 function tx(locale: string | null | undefined, fr: string, en: string) {
@@ -42,6 +44,7 @@ export function EnterpriseApproverSelect({
   className = "min-h-11 w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink",
   candidatesEndpoint,
   ownerControlledSelfApproval = false,
+  independentOnly = false,
 }: Props) {
   const selectId = useId();
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -60,7 +63,7 @@ export function EnterpriseApproverSelect({
         const body = await response.json().catch(() => null) as { candidates?: Candidate[]; message?: string } | null;
         if (!response.ok) throw new Error(body?.message || tx(locale, "Impossible de charger les validateurs.", "Unable to load approvers."));
         if (!active) return;
-        const items = Array.isArray(body?.candidates) ? body.candidates : [];
+        const items = (Array.isArray(body?.candidates) ? body.candidates : []).filter((candidate) => !independentOnly || (!candidate.isRequester && !candidate.selfApprovalOverride));
         setCandidates(items);
         if (defaultValue && items.some((item) => item.userId === defaultValue)) setValue(defaultValue);
         else setValue("");
@@ -73,7 +76,7 @@ export function EnterpriseApproverSelect({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [candidatesEndpoint, defaultValue, locale, moduleCode, organizationId]);
+  }, [candidatesEndpoint, defaultValue, independentOnly, locale, moduleCode, organizationId]);
 
   const optionLabel = useMemo(() => (candidate: Candidate) => {
     const suffix = candidate.selfApprovalOverride

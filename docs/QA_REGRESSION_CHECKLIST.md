@@ -132,6 +132,13 @@
 - [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
 - [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
 
+## Projets et livrables · #1440
+
+- [ ] [Recette Projets](ERP_PROFESSIONAL_PROJECTS.md#recette-1440) : modifier, valider un jalon, retirer, terminer, rouvrir, factures par devise.
+- [ ] [Recette Livrables](ERP_PROFESSIONAL_DELIVERABLES.md#écran-et-recette-1440) : envoyer, refuser, corriger, renvoyer, accepter avec un autre compte.
+- [ ] Un compte qui consulte seulement : aucun bouton d’écriture, aucun montant facturé sans droit Finance.
+- [ ] Projet d’une ONG : programme, bailleur et retours terrain inchangés.
+
 ## Congés, pointage, Mon espace RH et paie · #1431
 
 - [ ] [Recette congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#recette-1431) : demander, approuver, annuler ; refuser et renvoyer une feuille ; terminer un pointage oublié.

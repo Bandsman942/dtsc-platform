@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-type Method = "GET" | "POST";
+type Method = "GET" | "POST" | "PATCH";
 /** Each handler names its own parameters: the table only knows which ones it fills. */
 type Handler = (req: Request, context: { params: Promise<never> }) => Promise<Response>;
 type Context = { params: Promise<Record<string, string | string[]>> };
@@ -22,5 +22,5 @@ export function dispatchRoutes(table: Record<string, Partial<Record<Method, Hand
     const named = Object.fromEntries(route.path.flatMap((part, index) => part.startsWith(":") ? [[part.slice(1), segments[index]]] : []));
     return handler(req, { params: Promise.resolve({ ...outer, ...named } as never) });
   };
-  return { GET: answer("GET"), POST: answer("POST") };
+  return { GET: answer("GET"), POST: answer("POST"), PATCH: answer("PATCH") };
 }

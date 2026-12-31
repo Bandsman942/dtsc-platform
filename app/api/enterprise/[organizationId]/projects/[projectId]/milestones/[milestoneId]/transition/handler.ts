@@ -22,12 +22,13 @@ export async function POST(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = projectMilestoneTransitionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "PROJECT_MILESTONE_TRANSITION_INPUT_INVALID", req);
+  const manage = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PROJECTS_SERVICES", action: "manage" });
   try {
-    const result = await transitionEnterpriseProjectMilestone(organizationId, projectId, milestoneId, session.userId, parsed.data);
+    const result = await transitionEnterpriseProjectMilestone(organizationId, projectId, milestoneId, session.userId, parsed.data, { canManage: Boolean(manage) });
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_PROJECT_MILESTONE_${parsed.data.action}`, entity: "EnterpriseProjectMilestone", entityId: milestoneId, request: req, metadata: { organizationId, projectId, approvalId: result.approval?.id || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, projectId, milestoneId, domain: "project-milestones", action: parsed.data.action } });
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
-    return enterpriseDomainErrorResponse(error, "PROJECT_MILESTONE_TRANSITION_FAILED");
+    return enterpriseDomainErrorResponse(error, "PROJECT_MILESTONE_TRANSITION_FAILED", req);
   }
 }

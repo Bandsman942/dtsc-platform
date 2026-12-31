@@ -6,7 +6,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.92.1
+## Version du dépôt · v1.93.1
 
 OpenAI redevient un vrai secours pour les assistants IA (#1499). GPT-6 Luna, ouvert à toutes les offres, et GPT-6.1 Terra, dès l’offre Business, remplacent les modèles arrêtés par OpenAI, même quand un réglage du serveur nomme encore les anciens. OpenRouter, appelé sans conservation des données, reste le parcours habituel. Une panne avant le premier mot passe à un autre modèle. Un document d’entreprise dont la préparation a échoué se relance en un geste, et la Console dit pourquoi. [Règles et recette](docs/STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
 
@@ -14,7 +14,7 @@ Pièces jointes des assistants (v1.92.0) : jusqu’à quatre fichiers par questi
 
 Migration additive `20261231140000_assistant_attachments` (table `AssistantAttachment`). Aucune variable d’environnement ni réglage du stockage.
 
-Les changements précédents restent en place : relais vers un autre modèle quand un fournisseur en refuse un (#1496), SIH 3.0 lots 1A et 1B, confidentialité des consultations.
+Les changements précédents restent en place : projets et livrables au nouveau design (#1440), relais vers un autre modèle quand un fournisseur en refuse un (#1496), SIH 3.0 lots 1A et 1B, confidentialité des consultations.
 
 ## Parcours
 

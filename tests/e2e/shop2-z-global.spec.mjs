@@ -914,22 +914,26 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       await page.goto(`/enterprise-modules/${moduleCode}`);
       await expect(page.locator("html")).toHaveAttribute("lang", "fr");
       await page.getByPlaceholder("Projet ou référence…").fill(key);
-      const register = page.locator("[data-erp-design2-register]");
-      await expect(register.getByText("Page 1 sur 2 · 26 résultat(s)")).toBeVisible();
-      const summary = register.locator("[data-commercial-amount-scopes]");
+      const tools = page.locator("[data-list-tools]");
+      await expect(page.getByText("Page 1 sur 2", { exact: true })).toBeVisible();
+      // #1440: the totals wait under the list, and the exports behind its menu.
+      await page.getByText("Totaux des budgets indicatifs", { exact: true }).click();
+      const summary = page.locator("[data-commercial-amount-scopes]");
       const filtered = summary.getByRole("region", { name: "Sous-totaux filtrés (toutes pages)" });
       const total = /259\s999\s999\s999\s999\s999,74/;
       await expect(filtered).toContainText(total);
       await expect(filtered).not.toContainText("USD");
-      await register.getByRole("button", { name: "Suivant", exact: true }).click();
-      await expect(register.getByText("Page 2 sur 2 · 26 résultat(s)")).toBeVisible();
+      await page.getByRole("button", { name: "Suivant", exact: true }).click();
+      await expect(page.getByText("Page 2 sur 2", { exact: true })).toBeVisible();
       await expect(filtered).toContainText(total);
       await summary.locator("summary").click();
       await expect(summary.getByRole("region", { name: "Sous-totaux de la page affichée" })).toContainText(/9\s999\s999\s999\s999\s999,99/);
       await expect(summary.getByRole("region", { name: "Totaux généraux autorisés (sans filtres)" })).toContainText("USD");
 
       const download = page.waitForEvent("download");
-      await register.getByRole("button", { name: "CSV", exact: true }).click();
+      await tools.getByRole("button", { name: "Exporter et autres actions" }).click();
+      await page.getByRole("menuitem", { name: "Exporter…" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "CSV", exact: true }).click();
       const file = await download;
       expect(await file.failure()).toBeNull();
       const csv = (await readFile(await file.path())).toString("utf8");
