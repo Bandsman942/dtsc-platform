@@ -368,12 +368,14 @@ export async function createInteractiveAiAgentStream(input: {
   explicitPublicUserRequest?: string | null;
   sourceMessageId?: string | null;
   reasoningEffort?: AiReasoningEffort | null;
+  /** What a resume needs to rebuild a run that has no conversation (the copilot, lot 9 1/5). */
+  copilot?: { groupId: string; instruction: string } | null;
   onFinished?: (result: AiAgentCompletion) => Promise<void> | void;
 }) {
   const planCode = await resolvePlanCode(input.userId, input.organizationId, input.contextCode);
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.budgetRequest, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
-  const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null, ...(input.scope === "GLOBAL_CHAT" && input.sourceMessageId ? { sourceMessageId: input.sourceMessageId } : {}) } });
+  const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null, ...(input.scope === "GLOBAL_CHAT" && input.sourceMessageId ? { sourceMessageId: input.sourceMessageId } : {}), ...(input.scope === "GLOBAL_CHAT" && !input.conversationId && input.copilot ? { copilot: input.copilot } : {}) } });
   return createAgentLoopStream({ personalTools: input.personalTools, runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }
 

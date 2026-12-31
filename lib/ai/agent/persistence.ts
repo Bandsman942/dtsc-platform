@@ -276,3 +276,17 @@ export async function claimAiAgentRunResume(input: {
   });
   return result.count === 1;
 }
+
+/**
+ * A copilot run keeps its instruction only while an approval may resume it; once the run
+ * has ended, the instruction is removed from the run (lot 9 1/5).
+ */
+export async function forgetAiAgentRunCopilotInstruction(runId: string) {
+  const run = await prisma.aiAgentRun.findUnique({ where: { id: runId }, select: { metadataJson: true } });
+  const metadata = run?.metadataJson && typeof run.metadataJson === "object" && !Array.isArray(run.metadataJson) ? run.metadataJson as Prisma.JsonObject : null;
+  const copilot = metadata?.copilot && typeof metadata.copilot === "object" && !Array.isArray(metadata.copilot) ? metadata.copilot as Prisma.JsonObject : null;
+  if (!metadata || !copilot || !("instruction" in copilot)) return;
+  const { instruction: _instruction, ...kept } = copilot;
+  void _instruction;
+  await prisma.aiAgentRun.update({ where: { id: runId }, data: { metadataJson: { ...metadata, copilot: kept } } });
+}

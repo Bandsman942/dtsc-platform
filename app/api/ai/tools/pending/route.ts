@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireActiveOrganizationMembership } from "@/lib/organizations";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { resolveConfirmationPreview } from "@/lib/ai/tools/confirmation-preview";
 
 type PendingRow = {
   id: string;
@@ -15,21 +16,6 @@ type PendingRow = {
   expiresAt: Date;
   createdAt: Date;
 };
-
-function preview(toolCode: string, args: unknown) {
-  // A human must see the *stored* action arguments before approving them.
-  // Do not render an incomplete preview for an unknown mutation.
-  if (toolCode !== "SUPPORT_TICKET_CREATE" && toolCode !== "DTSC_CONTACT_EMAIL_SEND") return null;
-  const value = args && typeof args === "object" ? args as Record<string, unknown> : {};
-  const subject = typeof value.subject === "string" ? value.subject : null;
-  const message = typeof value.message === "string" ? value.message : null;
-  if (!subject || !message) return null;
-  return {
-    subject,
-    message,
-    priority: toolCode === "SUPPORT_TICKET_CREATE" && typeof value.priority === "string" ? value.priority : null,
-  };
-}
 
 export async function GET(req: Request) {
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
@@ -81,15 +67,20 @@ export async function GET(req: Request) {
         LIMIT 5
       `);
 
+  // A human must see the *stored* action arguments before approving them; identifiers are
+  // resolved inside the active organization and an incomplete preview cannot be approved.
+  const user = rows.length ? await prisma.user.findUnique({ where: { id: session.userId }, select: { locale: true } }) : null;
+  const preview = (toolCode: string, args: unknown) => resolveConfirmationPreview({ toolCode, args, organizationId, locale: user?.locale });
+  const previews = await Promise.all(rows.map((row) => preview(row.toolCode, row.argumentsJson)));
   return NextResponse.json({
-    confirmations: rows.map((row) => ({
+    confirmations: rows.map((row, index) => ({
       id: row.id,
       conversationId: row.conversationId,
       turnId: row.turnId,
       toolCode: row.toolCode,
       expiresAt: row.expiresAt.toISOString(),
       createdAt: row.createdAt.toISOString(),
-      preview: preview(row.toolCode, row.argumentsJson),
+      preview: previews[index],
     })),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

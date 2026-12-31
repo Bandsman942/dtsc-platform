@@ -6,7 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.97.0
+## Version du dépôt · v1.98.0
+
+Les validations des modes agentiques aboutissent (lot 9 du design 3.0, sous-lot 1/5, #1516). Chaque action qu’un agent prépare a maintenant son aperçu complet avant validation : ticket et message à DTSC comme avant, et aussi ordre de production soumis à l’approbation, essayage clôturé, retouche, finition et import de lignes de formulaire. L’aperçu montre des références et des noms, jamais d’identifiants ; s’il ne peut pas être affiché en entier, l’action ne peut qu’être refusée, et le serveur refuse aussi de la valider.
+
+Valider exécute l’action et relance l’agent du même appui. « Modifier » ouvre les champs modifiables de l’aperçu ; enregistrer crée une nouvelle demande de validation et annule l’ancienne, sans rien exécuter. Le Copilote de Mes collaborateurs montre la même carte, reprend après validation et met sa réponse dans le brouillon. Aucune action qui modifie des données n’est autorisée pour de bon. Aucune migration, aucune variable d’environnement.
 
 Tâches, demandes internes et validations passent au nouveau design (#1513). Chacun voit d’abord ce qui l’attend : ses tâches en retard, les demandes à traiter, les décisions à prendre avec leur montant et leur demandeur. Un membre avance sur ses tâches et répond aux demandes sans diriger le module. Un service de rappels unique prévient la personne chargée avant une échéance : tâches, demandes, validations, contrats, devis, factures, entretiens, matériel, projets et lots. Chaque entreprise règle ses délais. Le service reste coupé tant que DTSC ne l’active pas.
 

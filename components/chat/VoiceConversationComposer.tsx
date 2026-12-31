@@ -12,6 +12,7 @@ import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collab
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
 import { AGENT_TERMINAL_STATUSES, AgentRunPanel, agentStepLabel, type AgentPanelRun } from "@/components/chat/assistant-agent-panel";
 import { translate } from "@/lib/i18n";
+import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
 
 type VoicePayload = { blob: Blob; durationMs: number; waveform: number[] };
 type VoiceCapabilities = { enabled: boolean; maxDurationSeconds: number; maxFileSizeBytes: number };
@@ -129,6 +130,9 @@ export function VoiceConversationComposer({
   const [agentRun, setAgentRun] = useState<AgentPanelRun | null>(null);
   const [agentStartedAt, setAgentStartedAt] = useState<number | null>(null);
   const [agentWaiting, setAgentWaiting] = useState(false);
+  // An action the copilot's agent prepared: the same card as in the assistants (lot 9 1/5).
+  const [agentConfirmation, setAgentConfirmation] = useState<PendingConfirmation | null>(null);
+  const [agentConfirmBusy, setAgentConfirmBusy] = useState(false);
   const agentRequestRef = useRef<AbortController | null>(null);
   const copilotTriggerRef = useRef<HTMLElement | null>(null);
   const copilotHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -329,7 +333,15 @@ export function VoiceConversationComposer({
         steps: (Array.isArray(body.steps) ? body.steps : []).sort((a: { stepIndex: number }, b: { stepIndex: number }) => a.stepIndex - b.stepIndex).slice(-6)
           .map((step: { id: string; kind: string; status: string; toolCode?: string | null; totalTokens?: number | null; durationMs?: number | null }) => ({ id: step.id, label: agentStepLabel(step, aiLocale), status: step.status, totalTokens: step.totalTokens, durationMs: step.durationMs })),
       });
-      if (!AGENT_TERMINAL_STATUSES.has(body.status)) timer = window.setTimeout(() => void read(), 2500);
+      const pendingId = body.status === "WAITING_CONFIRMATION" && typeof body.pendingConfirmationId === "string" ? body.pendingConfirmationId : null;
+      if (!pendingId) setAgentConfirmation(null);
+      else {
+        const pending = await fetch(`/api/ai/tools/pending?confirmationId=${encodeURIComponent(pendingId)}`, { cache: "no-store" }).catch(() => null);
+        const list = pending?.ok ? await pending.json().catch(() => null) : null;
+        const item = Array.isArray(list?.confirmations) ? list.confirmations.find((entry: PendingConfirmation) => entry.id === pendingId) : null;
+        if (!stopped) setAgentConfirmation((current) => current?.id === pendingId ? current : item || null);
+      }
+      if (!stopped && !AGENT_TERMINAL_STATUSES.has(body.status)) timer = window.setTimeout(() => void read(), 2500);
     };
     let timer = window.setTimeout(() => void read(), 600);
     return () => { stopped = true; window.clearTimeout(timer); };
@@ -343,7 +355,54 @@ export function VoiceConversationComposer({
   }
 
   function dismissAgent() {
-    setAgentRunId(""); setAgentRun(null); setAgentStartedAt(null); setAgentWaiting(false);
+    setAgentRunId(""); setAgentRun(null); setAgentStartedAt(null); setAgentWaiting(false); setAgentConfirmation(null);
+  }
+
+  async function agentRunStatus(runId: string) {
+    const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}`, { cache: "no-store" }).catch(() => null);
+    const body = response?.ok ? await response.json().catch(() => null) : null;
+    return typeof body?.status === "string" ? body.status as string : null;
+  }
+
+  /** Valider runs the action and resumes the copilot's agent with the same press; its answer fills the draft. */
+  async function approveAgentAction() {
+    if (!agentConfirmation || agentConfirmBusy || !agentRunId) return;
+    setAgentConfirmBusy(true);
+    setAiBusy(true);
+    try {
+      const confirmed = await fetch("/api/ai/tools/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmationId: agentConfirmation.id }) });
+      const result = await confirmed.json().catch(() => null) as { ok?: boolean } | null;
+      if (!confirmed.ok || !result?.ok) throw new Error(translate(aiLocale, "aiHarness.approveError"));
+      setAgentConfirmation(null);
+      const resumed = await fetch(`/api/ai/agent/runs/${encodeURIComponent(agentRunId)}/resume`, { method: "POST" });
+      if (!resumed.ok) throw new Error(translate(aiLocale, "aiHarness.agentResumeFailed"));
+      const content = await readTextResponse(resumed);
+      if (!mountedRef.current) return;
+      if (content && await agentRunStatus(agentRunId) !== "WAITING_CONFIRMATION") {
+        updateDraft(content);
+        setAgentInstruction("");
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      }
+    } catch (error) {
+      onError?.(error instanceof Error ? error.message : aiT("aiComposeError"));
+    } finally {
+      setAgentConfirmBusy(false);
+      setAiBusy(false);
+    }
+  }
+
+  async function rejectAgentAction() {
+    if (!agentConfirmation || agentConfirmBusy) return;
+    setAgentConfirmBusy(true);
+    try {
+      const response = await fetch("/api/ai/tools/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirmationId: agentConfirmation.id }) });
+      if (!response.ok) throw new Error(translate(aiLocale, "aiHarness.rejectError"));
+      setAgentConfirmation(null);
+    } catch (error) {
+      onError?.(error instanceof Error ? error.message : aiT("aiComposeError"));
+    } finally {
+      setAgentConfirmBusy(false);
+    }
   }
 
   async function runAiAction(action: AiDraftAction) {
@@ -405,10 +464,13 @@ export function VoiceConversationComposer({
         const body = await response.json().catch(() => null) as { message?: string } | null;
         throw new Error(body?.message || aiT("aiComposeError"));
       }
-      setAgentRunId(response.headers.get("X-AI-Agent-Run-Id") || "");
+      const startedRunId = response.headers.get("X-AI-Agent-Run-Id") || "";
+      setAgentRunId(startedRunId);
       const content = await readTextResponse(response);
       if (!content) throw new Error(aiT("aiComposeError"));
       if (!mountedRef.current) return;
+      // A run that waits for an approval never writes its notice into the draft.
+      if (startedRunId && await agentRunStatus(startedRunId) === "WAITING_CONFIRMATION") return;
       updateDraft(content);
       setAgentInstruction("");
       window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -729,7 +791,13 @@ export function VoiceConversationComposer({
         {agentWaiting || agentRun ? (
           <AgentRunPanel className="mt-2" locale={aiLocale} title={translate(aiLocale, "aiHarness.copilotAgent")} run={agentRun} waiting={agentWaiting} startedAt={agentStartedAt}
             onStop={aiBusy ? () => void stopAgent() : undefined}
-            action={!aiBusy ? <Button type="button" variant="outline" onClick={dismissAgent}>{translate(aiLocale, "aiHarness.close")}</Button> : null} />
+            action={!aiBusy && !agentConfirmation ? <Button type="button" variant="outline" onClick={dismissAgent}>{translate(aiLocale, "aiHarness.close")}</Button> : null} />
+        ) : null}
+        {agentConfirmation ? (
+          <div className="mt-2" data-collaboration-copilot-approval>
+            <ApprovalDecision item={agentConfirmation} locale={aiLocale} resumesAgent busy={agentConfirmBusy}
+              onApprove={() => void approveAgentAction()} onReject={() => void rejectAgentAction()} onRevised={(next) => setAgentConfirmation(next)} />
+          </div>
         ) : null}
       </div>
 

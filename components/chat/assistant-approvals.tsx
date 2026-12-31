@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApprovalCard, ApprovalOutcomeRow, type ApprovalPreviewField } from "@/components/chat/assistant-thread-ui";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  isPreviewedConfirmationTool,
+  type ConfirmationEditField,
+  type ConfirmationFieldCode,
+  type ConfirmationPreview,
+} from "@/lib/ai/tools/confirmation-preview-contract";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import { translate } from "@/lib/i18n";
 
@@ -12,10 +20,11 @@ export type PendingConfirmation = {
   id: string;
   conversationId: string | null;
   turnId: string | null;
-  toolCode: "SUPPORT_TICKET_CREATE" | "DTSC_CONTACT_EMAIL_SEND" | string;
+  toolCode: string;
   expiresAt: string;
   createdAt: string;
-  preview?: { subject?: string | null; message?: string | null; priority?: string | null } | null;
+  /** Built by the server from the stored arguments (lot 9 1/5); null when it cannot be shown in full. */
+  preview?: ConfirmationPreview | null;
 };
 
 type ToolExecutionResult = {
@@ -28,8 +37,21 @@ type ToolExecutionResult = {
 
 type Outcome = { id: string; title: string; outcome: "approved" | "rejected"; at: Date };
 
-const PREVIEWED_TOOLS = new Set(["SUPPORT_TICKET_CREATE", "DTSC_CONTACT_EMAIL_SEND"]);
-const PRIORITIES = new Set(["LOW", "MEDIUM", "HIGH", "URGENT"]);
+const TITLE_KEYS: Record<string, string> = {
+  SUPPORT_TICKET_CREATE: "ticketTitle",
+  DTSC_CONTACT_EMAIL_SEND: "emailTitle",
+  ERP_MANUFACTURING_ORDER_SUBMIT: "manufacturingSubmitTitle",
+  ERP_TAILORING_FITTING_COMPLETE: "fittingCompleteTitle",
+  ERP_TAILORING_ALTERATION_UPDATE: "alterationUpdateTitle",
+  ERP_TAILORING_FINISHING_UPDATE: "finishingUpdateTitle",
+  ENTERPRISE_FORM_BATCH_IMPORT: "formImportTitle",
+};
+
+/** The label of a preview field; the first three keep the keys of the lots 7 and 8. */
+function fieldLabel(code: ConfirmationFieldCode, t: (key: string) => string) {
+  if (code === "subject" || code === "priority" || code === "message") return t(code);
+  return t("field" + code.charAt(0).toUpperCase() + code.slice(1));
+}
 
 function runIdFromTurnId(turnId?: string | null) {
   if (!turnId) return null;
@@ -52,27 +74,28 @@ function approvableHere(item: PendingConfirmation) {
 }
 
 export function approvalTitle(item: Pick<PendingConfirmation, "toolCode">, locale: string) {
-  const t = (key: string) => translate(locale, "aiHarness." + key);
-  if (item.toolCode === "SUPPORT_TICKET_CREATE") return t("ticketTitle");
-  if (item.toolCode === "DTSC_CONTACT_EMAIL_SEND") return t("emailTitle");
-  return t("actionTitle");
+  return translate(locale, "aiHarness." + (TITLE_KEYS[item.toolCode] || "actionTitle"));
 }
 
-/** Every stored field is shown in full; a known tool with a gap cannot be approved. */
-export function approvalPreview(item: PendingConfirmation, locale: string): { fields: ApprovalPreviewField[]; incomplete: boolean } {
+/**
+ * Every stored field is shown in full, already resolved by the server into references and
+ * names. Without a complete preview an action can only be rejected, whatever its tool.
+ */
+export function approvalPreview(item: Pick<PendingConfirmation, "toolCode" | "preview">, locale: string): {
+  fields: ApprovalPreviewField[];
+  table: { caption: string; columns: string[]; rows: string[][] } | null;
+  incomplete: boolean;
+} {
   const t = (key: string) => translate(locale, "aiHarness." + key);
   const preview = item.preview || null;
-  const fields: ApprovalPreviewField[] = [];
-  if (preview?.subject?.trim()) fields.push({ label: t("subject"), value: preview.subject });
-  const priority = preview?.priority?.toUpperCase();
-  if (priority) fields.push({ label: t("priority"), value: PRIORITIES.has(priority) ? t("priority" + priority) : preview!.priority! });
-  if (preview?.message?.trim()) fields.push({ label: t("message"), value: preview.message, long: true });
-  const incomplete = PREVIEWED_TOOLS.has(item.toolCode) && (
-    !preview?.subject?.trim()
-    || !preview?.message?.trim()
-    || (item.toolCode === "SUPPORT_TICKET_CREATE" && !PRIORITIES.has(priority || ""))
-  );
-  return { fields, incomplete };
+  const fields: ApprovalPreviewField[] = (preview?.fields || []).map((field) => ({
+    label: fieldLabel(field.code, t),
+    value: typeof field.flag === "boolean" ? t(field.flag ? "flagYes" : "flagNo") : field.value || "",
+    long: field.long,
+  }));
+  const table = preview?.table ? { caption: t("importRows"), columns: preview.table.columns, rows: preview.table.rows } : null;
+  const incomplete = !preview || !fields.length || !isPreviewedConfirmationTool(item.toolCode);
+  return { fields, table, incomplete };
 }
 
 export function approvalConsequence(item: PendingConfirmation, locale: string, resumesAgent: boolean) {
@@ -81,6 +104,119 @@ export function approvalConsequence(item: PendingConfirmation, locale: string, r
   if (item.toolCode === "SUPPORT_TICKET_CREATE") return t("consequenceTicket");
   if (item.toolCode === "DTSC_CONTACT_EMAIL_SEND") return t("consequenceEmail");
   return t("consequenceAction");
+}
+
+type EditValues = Record<string, string | boolean | null>;
+
+function initialEditValues(fields: ConfirmationEditField[]): EditValues {
+  return Object.fromEntries(fields.map((field) => [field.code, field.kind === "flag" ? Boolean(field.value) : typeof field.value === "string" ? field.value : ""]));
+}
+
+/** The fields of a preview, opened by « Modifier »; only editable fields, never identifiers. */
+function ApprovalEditForm({ fields, locale, busy, onSave, onCancel }: {
+  fields: ConfirmationEditField[];
+  locale: string;
+  busy: boolean;
+  onSave: (changes: EditValues) => void;
+  onCancel: () => void;
+}) {
+  const t = (key: string) => translate(locale, "aiHarness." + key);
+  const [values, setValues] = useState<EditValues>(() => initialEditValues(fields));
+  const set = (code: string, value: string | boolean) => setValues((current) => ({ ...current, [code]: value }));
+  const initial = initialEditValues(fields);
+  const changes = Object.fromEntries(Object.entries(values).filter(([code, value]) => value !== initial[code]));
+  const invalid = fields.some((field) => {
+    if (field.kind === "flag" || field.kind === "choice") return false;
+    const length = String(values[field.code] ?? "").trim().length;
+    return (!field.optional && length < (field.min || 1)) || (field.max ? length > field.max : false);
+  });
+  return (
+    <form data-assistant-approval-edit-form className="mt-3 grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); if (!invalid && Object.keys(changes).length) onSave(changes); }}>
+      <p className="text-meta text-dtsc-muted">{t("editApprovalHint")}</p>
+      {fields.map((field) => {
+        const id = `dtsc-approval-edit-${field.code}`;
+        const name = fieldLabel(field.code, t) + (field.optional ? ` (${t("optional")})` : "");
+        if (field.kind === "flag") return (
+          <label key={field.code} htmlFor={id} className="flex min-h-11 min-w-0 items-center gap-2 text-body text-dtsc-ink">
+            <input id={id} type="checkbox" checked={Boolean(values[field.code])} disabled={busy} onChange={(event) => set(field.code, event.target.checked)} className="h-5 w-5 shrink-0 rounded-control border border-dtsc-border" />
+            {name}
+          </label>
+        );
+        if (field.kind === "choice") return (
+          <div key={field.code} className="grid min-w-0 gap-1">
+            <span id={id} className="text-meta font-semibold text-dtsc-muted">{name}</span>
+            <Select value={String(values[field.code] || "")} disabled={busy} onValueChange={(value) => set(field.code, value)}>
+              <SelectTrigger aria-labelledby={id} className="min-h-11 w-full min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent>{(field.options || []).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        );
+        const common = { id, value: String(values[field.code] ?? ""), disabled: busy, maxLength: field.max, onChange: (event: { target: { value: string } }) => set(field.code, event.target.value), className: "min-h-11 w-full min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" };
+        return (
+          <label key={field.code} htmlFor={id} className="grid min-w-0 gap-1">
+            <span className="text-meta font-semibold text-dtsc-muted">{name}</span>
+            {field.kind === "long" ? <textarea {...common} rows={5} className={common.className + " resize-y"} /> : <input type="text" {...common} />}
+          </label>
+        );
+      })}
+      <div className="grid gap-2 sm:flex sm:justify-end">
+        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("editCancel")}</Button>
+        <Button type="submit" disabled={busy || invalid || !Object.keys(changes).length}>{t("editApprovalSave")}</Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * One action waiting for the person, the same card in the three agent modes and in the
+ * thread (lot 9 1/5): full preview, Refuser, Modifier when the tool allows it, Valider.
+ * « Modifier » stores a new confirmation on the server and hands it back with `onRevised`.
+ */
+export function ApprovalDecision({ item, locale, resumesAgent, note, busy, onApprove, onReject, onRevised }: {
+  item: PendingConfirmation;
+  locale: string;
+  resumesAgent: boolean;
+  note?: string | null;
+  busy: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+  onRevised: (next: PendingConfirmation) => void;
+}) {
+  const t = (key: string) => translate(locale, "aiHarness." + key);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { fields, table, incomplete } = approvalPreview(item, locale);
+  const editable = !incomplete && item.preview?.edit?.length ? item.preview.edit : null;
+
+  async function save(changes: EditValues) {
+    setSaving(true);
+    try {
+      const response = await fetch("/api/ai/tools/revise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmationId: item.id, changes }),
+      });
+      const body = await response.json().catch(() => null) as { confirmation?: PendingConfirmation; error?: string } | null;
+      if (!response.ok || !body?.confirmation) throw new Error(body?.error === "EDIT_UNCHANGED" ? t("editApprovalUnchanged") : t("editApprovalError"));
+      setEditing(false);
+      onRevised(body.confirmation);
+      toastSuccess(t("editApprovalSaved"));
+    } catch (error) {
+      toastError(error instanceof Error ? error.message : t("editApprovalError"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ApprovalCard locale={locale} title={approvalTitle(item, locale)} fields={fields} table={table}
+      consequence={approvalConsequence(item, locale, resumesAgent)} note={note}
+      incompleteReason={incomplete ? t("incompletePreview") : null}
+      busy={busy || saving} onApprove={onApprove} onReject={onReject}
+      onEdit={editable ? () => setEditing(true) : null} editing={editing}>
+      {editing && editable ? <ApprovalEditForm key={item.id} fields={editable} locale={locale} busy={saving} onSave={(changes) => void save(changes)} onCancel={() => setEditing(false)} /> : null}
+    </ApprovalCard>
+  );
 }
 
 /**
@@ -206,17 +342,13 @@ export function AssistantApprovals({
   return (
     <div id={regionId} data-assistant-approvals aria-label={t("approvalRegion")} className="mx-auto grid w-full max-w-[45rem] gap-2 px-4 py-2 sm:px-5">
       {outcomes.map((item) => <ApprovalOutcomeRow key={item.id} locale={locale} title={item.title} outcome={item.outcome} at={item.at} />)}
-      {confirmations.map((item) => {
-        const { fields, incomplete } = approvalPreview(item, locale);
-        const resumesAgent = scope === "enterprise" && Boolean(runIdFromTurnId(item.turnId));
-        return (
-          <ApprovalCard key={item.id} locale={locale} title={approvalTitle(item, locale)} fields={fields}
-            consequence={approvalConsequence(item, locale, resumesAgent)}
-            note={scope === "enterprise" && conversationId && item.conversationId && item.conversationId !== conversationId ? t("otherConversation") : null}
-            incompleteReason={incomplete ? t("incompletePreview") : null}
-            busy={busyId === item.id} onApprove={() => void confirm(item)} onReject={() => void reject(item)} />
-        );
-      })}
+      {confirmations.map((item) => (
+        <ApprovalDecision key={item.id} item={item} locale={locale}
+          resumesAgent={scope === "enterprise" && Boolean(runIdFromTurnId(item.turnId))}
+          note={scope === "enterprise" && conversationId && item.conversationId && item.conversationId !== conversationId ? t("otherConversation") : null}
+          busy={busyId === item.id} onApprove={() => void confirm(item)} onReject={() => void reject(item)}
+          onRevised={(next) => setConfirmations((current) => current.map((entry) => entry.id === item.id ? next : entry))} />
+      ))}
     </div>
   );
 }
