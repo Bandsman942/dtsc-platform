@@ -15,5 +15,5 @@ export const OPENAI_MODEL_SHUTDOWNS: Readonly<Record<string, string>> = {
 
 export function isOpenAiModelShutDown(modelId: string, now = new Date()) {
   const day = Object.hasOwn(OPENAI_MODEL_SHUTDOWNS, modelId) ? OPENAI_MODEL_SHUTDOWNS[modelId] : null;
-  return Boolean(day && now.toISOString().slice(0, 10) >= day);
+  return Boolean(day && now.getTime() >= Date.parse(`${day}T00:00:00Z`));
 }
