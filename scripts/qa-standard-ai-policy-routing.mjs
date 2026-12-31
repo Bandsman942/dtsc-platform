@@ -44,7 +44,7 @@ for (const [label, route] of [
     `${label} must preserve policy/provider HTTP status instead of forcing 502`,
   );
   expect(
-    route.includes("NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode })"),
+    route.includes("NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode, headers: { \"X-Conversation-Id\": conversation.id } })"),
     `${label} must return the resolved AI error status to the client`,
   );
 }
