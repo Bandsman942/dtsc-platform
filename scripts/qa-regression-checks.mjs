@@ -18,8 +18,6 @@ const canonicalAppointmentAssertion = 'containsAll(healthAppointmentsWorkspace, 
 const obsoleteConsultationAssertion = 'containsAll(healthConsultationsWorkspace, ["ListControls", "ActionMenu", "Constantes vitales", "Examen clinique", "Diagnostic", "Conduite à tenir", "Aucune consultation enregistrée.", "Clôturer", "Rouvrir", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])';
 const canonicalConsultationAssertion = 'containsAll(healthConsultationsWorkspace, ["ListControls", "ActionMenu", "consultation.section.vitals", "consultation.section.exam", "consultation.section.diagnosis", "consultation.section.management", "consultation.emptyTitle", "consultation.action.close", "consultation.action.reopen", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])';
 
-const obsoleteMedicalRecordsAssertion = 'containsAll(healthMedicalRecordsWorkspace, ["ListControls", "ActionMenu", "Alertes médicales actives", "Consultations liées", "Notes confidentielles", "Aucun dossier médical principal", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])';
-const canonicalMedicalRecordsAssertion = 'containsAll(healthMedicalRecordsWorkspace, ["ListControls", "ActionMenu", "medicalRecords.section.alerts", "medicalRecords.section.consultations", "medicalRecords.section.confidentialNotes", "medicalRecords.empty", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])';
 
 const obsoleteStaffAssertion = 'containsAll(healthStaffWorkspace, ["ListControls", "ActionMenu", "Professionnels actifs", "Permissions Santé", "Activité médicale liée", "Aucun professionnel santé enregistré", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-hidden"])';
 const canonicalStaffAssertion = 'containsAll(healthStaffWorkspace, ["ListControls", "ActionMenu", "staff.dashboard.active", "staff.section.permissions", "staff.section.activity", "staff.empty", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])';
@@ -41,12 +39,6 @@ migratedSource = replaceExactlyOnce(
   obsoleteConsultationAssertion,
   canonicalConsultationAssertion,
   "Consultations historique",
-);
-migratedSource = replaceExactlyOnce(
-  migratedSource,
-  obsoleteMedicalRecordsAssertion,
-  canonicalMedicalRecordsAssertion,
-  "Dossiers médicaux historique",
 );
 migratedSource = replaceExactlyOnce(
   migratedSource,

@@ -1,3 +1,9 @@
+## SIH 3.0 — #1494, lot 2 DPI
+
+- Exécuter `node --experimental-strip-types scripts/qa-health-dpi-1494.mjs`, puis `node scripts/qa-health-dpi-1494-postgres.mjs` uniquement sur `dtsc_quality_test` migrée. Fixture synthétique : route réelle, staff actif / droits explicites, limites des frontières session et entitlements substituées, isolation, notes, refus d’écriture, concurrence, chiffrement, pagination.
+- OWNER_E2E : dans deux entreprises fictives et avec administrateur sans droit médical, soignant standard, soignant habilité notes et direction médicale, créer le DPI depuis Patients, rechercher/filtrer, modifier, ouvrir deux sessions et vérifier refus de révision périmée, ajouter/archiver un élément et résoudre une alerte. Vérifier visibilité des sources, résultats validés, notes, dossier restreint, archivage et réactivation, droits sources révoqués.
+- FR/EN, clair/sombre, mobile 320–414, tablette 768, desktop 1024/1440, clavier, saisie préservée après erreur, recherche profonde, aucun débordement. Données fictives exclusivement. Les preuves navigateur et propriétaire restent distinctes.
+
 ## OpenAI en secours · #1499
 
 - [ ] [Recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#recette-propriétaire-1499) : Luna choisi dans le chat, rôle de secours et motifs dans la Console, document relancé.
