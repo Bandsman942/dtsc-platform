@@ -1,3 +1,14 @@
+## 2026-12-31 — v1.94.0 candidate — Actifs et maintenance au nouveau design (#1501)
+
+- Une liste et une fiche par actif : « À récupérer », « Maintenance en retard » et « Hors service » en un geste, filtres par catégorie et par site. Une vue « Maintenances » pour les travaux de tous les actifs.
+- Modifier un actif, une maintenance ou un incident, avec les anciennes valeurs dans l’historique. Rouvrir un incident. Créer, renommer ou ne plus proposer une catégorie.
+- Sortir un actif du parc avec un motif : la remise en cours prend fin, les maintenances à venir sont annulées et les incidents fermés. Il peut être remis dans le parc, sauf si sa cession est comptabilisée.
+- Une cession comptabilisée dans Immobilisations sort l’actif du parc dans la même transaction.
+- Terminer une maintenance enregistre le coût final, l’état de l’actif, l’incident réparé et l’entretien suivant.
+- La personne nommée responsable d’une maintenance ou d’un incident peut le traiter sans diriger le module. Elle est prévenue, comme la personne qui reçoit un actif et celle qui a déclaré un incident résolu.
+- Mon espace RH montre le « Matériel confié ».
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_ASSETS.md#règles-1501).
+
 ## 2026-12-31 — v1.93.0 candidate — Projets et livrables au nouveau design (#1440)
 
 - Une liste et une fiche par projet : filtres en un geste, « Avant de terminer », jalons, livrables, risques, équipe, factures et historique. Livrables : mêmes gestes, même fiche.

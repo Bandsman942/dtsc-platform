@@ -65,6 +65,8 @@ export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [] 
   useEffect(() => {
     if (opened || !data) return;
     if (data.namedLeave) setLeave(data.namedLeave); else if (data.namedReport) setSheet(data.namedReport);
+    // The section a notice names is only there once it has been read.
+    else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     setOpened(true);
   }, [data, opened]);
   const closeRecord = () => { setLeave(null); setSheet(null); replaceAddress((params) => { params.delete("leave"); params.delete("report"); }); };

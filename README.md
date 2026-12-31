@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.93.0
+## Version du dépôt · v1.94.0
+
+Actifs et maintenance passent au nouveau design (#1501). Un actif s’ouvre sur une seule fiche : qui le détient, où il se trouve, sa garantie, ses incidents, ses maintenances, ses anciens détenteurs et son historique. On peut désormais corriger un actif, une maintenance ou un incident, sortir un actif du parc avec un motif puis le remettre, planifier la réparation d’un incident et prévoir l’entretien suivant. Une vue « Maintenances » réunit les travaux de tous les actifs. La personne qui reçoit un actif est prévenue et le retrouve dans « Matériel confié » de Mon espace RH. Une cession comptabilisée dans Immobilisations sort l’actif du parc. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 Projets et livrables passent au nouveau design (#1440). Un projet s’ouvre sur une seule fiche : ce qui reste avant de le terminer, ses jalons, livrables, risques, équipe, factures par devise et historique. On peut désormais modifier un projet et tout ce qu’il contient, rouvrir un projet terminé, retirer un jalon ou un livrable avec un motif, corriger et renvoyer un livrable refusé. Les responsables et les validateurs sont prévenus, et la notification ouvre la bonne fiche. Personne ne juge son propre livrable ; les montants facturés suivent les droits Finance. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_PROJECTS.md#règles-1440).
 

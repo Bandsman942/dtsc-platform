@@ -128,6 +128,14 @@
 - [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
 - [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
 
+## Actifs et maintenance · #1501
+
+- [ ] [Recette Actifs](ERP_PROFESSIONAL_ASSETS.md#recette-1501) : enregistrer, corriger, confier, récupérer, sortir du parc, remettre.
+- [ ] Incident grave : l’actif passe hors service ; réparation terminée avec l’incident résolu, il redevient utilisable.
+- [ ] Un compte responsable d’une maintenance, sans la direction du module : il la termine, il ne peut ni confier ni sortir un actif.
+- [ ] Une cession comptabilisée dans Immobilisations : l’actif quitte la liste des actifs.
+- [ ] Mon espace RH de la personne qui détient l’actif : « Matériel confié ».
+
 ## Projets et livrables · #1440
 
 - [ ] [Recette Projets](ERP_PROFESSIONAL_PROJECTS.md#recette-1440) : modifier, valider un jalon, retirer, terminer, rouvrir, factures par devise.

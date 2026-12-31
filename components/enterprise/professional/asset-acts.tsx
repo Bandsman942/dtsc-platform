@@ -14,6 +14,9 @@ import { ASSET_CONDITIONS } from "@/lib/enterprise/projects-assets/asset-rules";
 type Start = (act: ProjectAct) => void;
 const said = (form: FormData, name = "reason") => String(form.get(name) || "").trim() || null;
 
+/** What the person adds in their own words, read as the comment of the decision. */
+const Words = ({ label }: { label: string }) => <Field label={label} help=""><textarea name="reason" rows={3} maxLength={4000} className={FINANCE_TEXTAREA} /></Field>;
+
 /** An asset leaves with its reason, or comes back. */
 export function assetActions(locale: ProfessionalErpLocale, base: string, asset: AssetRecord, start: Start): BusinessContextAction[] {
   const t = assetText(locale);
@@ -21,10 +24,11 @@ export function assetActions(locale: ProfessionalErpLocale, base: string, asset:
   const url = `${base}/assets/${asset.id}/lifecycle`;
   return [
     ...(asset.canRetire ? [{ id: "retire", label: t("as.retire"), icon: LogOut, destructive: true, onSelect: () => start({
-      about, title: t("as.retire"), consequence: t("as.told.retire"), confirmLabel: t("as.retire"), destructive: true, reason: "optional", done: t("as.done.asset"),
+      about, title: t("as.retire"), consequence: t("as.told.retire"), confirmLabel: t("as.retire"), destructive: true, done: t("as.done.asset"),
       fields: <>
         {asset.accounts?.status === "ACTIVE" ? <p className="rounded-control bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-warning">{t("as.told.retireAccounts")}</p> : null}
         <Field label={t("as.why")} required help=""><NativeSelect name="why" required defaultValue={asset.accounts?.status === "DISPOSED" ? "SOLD" : "SCRAPPED"} items={retireReasons(locale)} /></Field>
+        <Words label={t("as.whyLeft")} />
       </>,
       write: (form) => professionalMutation(url, { action: "RETIRE", revision: asset.revision, reason: said(form, "why"), comment: said(form) }),
     }) }] : []),
@@ -43,7 +47,7 @@ export function workActions(locale: ProfessionalErpLocale, base: string, work: W
   const steps = {
     START: { id: "start", label: t("assets.start"), icon: PlayCircle, onSelect: () => start({ about, title: t("assets.start"), consequence: t("as.told.start"), confirmLabel: t("assets.start"), done: t("as.done.work"), write: send(() => ({ action: "START" })) }) },
     COMPLETE: { id: "complete", label: t("assets.complete"), icon: CheckCircle2, onSelect: () => start({
-      about, title: t("assets.complete"), consequence: t("as.told.complete"), confirmLabel: t("assets.complete"), reason: "optional", done: t("as.done.work"),
+      about, title: t("assets.complete"), consequence: t("as.told.complete"), confirmLabel: t("assets.complete"), done: t("as.done.work"),
       fields: <CompletionFields locale={locale} work={work} asset={asset} />,
       write: send((form) => ({ action: "COMPLETE", finalCost: said(form, "finalCost") ? Number(said(form, "finalCost")) : null, currency: said(form, "currency"), condition: said(form, "condition"), nextDueAt: said(form, "nextDueAt"), resolveIncident: form.get("resolveIncident") === "on" })),
     }) },
@@ -58,6 +62,7 @@ function CompletionFields({ locale, work, asset }: { locale: ProfessionalErpLoca
   const currency = work.currency || asset.currency || "";
   const currencies = currencyChoices(locale);
   return <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className="sm:col-span-2"><Words label={t("as.workDone")} /></div>
     <Field label={t("as.finalCost")} help=""><Input name="finalCost" type="number" inputMode="decimal" min="0" step="0.01" defaultValue={work.indicativeCost == null ? "" : String(work.indicativeCost)} /></Field>
     <Field label={t("assets.currency")} help=""><NativeSelect name="currency" defaultValue={currency} items={[{ id: "", label: t("as.noCurrency") }, ...(currency && !currencies.some((choice) => choice.id === currency) ? [{ id: currency, label: currency }] : []), ...currencies]} /></Field>
     <Field label={t("as.conditionAfter")} help=""><NativeSelect name="condition" defaultValue={asset.condition} items={ASSET_CONDITIONS.map((id) => ({ id, label: conditionLabel(locale, id) }))} /></Field>

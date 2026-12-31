@@ -783,5 +783,7 @@
   "my.equipmentSince": "Since {{date}}",
   "my.equipmentBack": "to return by {{date}}",
   "as.give": "Assign",
-  "as.mine": "Mine"
+  "as.mine": "Mine",
+  "as.workDone": "Work done",
+  "as.whyLeft": "Details"
 }

@@ -783,5 +783,7 @@
   "my.equipmentSince": "Depuis le {{date}}",
   "my.equipmentBack": "à rendre pour le {{date}}",
   "as.give": "Confier",
-  "as.mine": "Les miennes"
+  "as.mine": "Les miennes",
+  "as.workDone": "Travaux effectués",
+  "as.whyLeft": "Précision"
 }

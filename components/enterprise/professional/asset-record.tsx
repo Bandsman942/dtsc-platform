@@ -41,7 +41,7 @@ export function AssetRecordDialog({ organizationId, asset, loadingName, error, o
       <AssetStanding asset={{ status: asset.status, holder: asset.holder, maintenanceLate: asset.maintenanceRecords.some((work) => work.late) }} locale={locale} inRecord />
       {asset.retired ? <ReasonNote title={t("as.left", { date: date(asset.retired.at), reason: retireReason(locale, asset.retired.reason) })}>{asset.retired.comment || ""}</ReasonNote> : null}
       <RecordFacts facts={[
-        { label: t("as.holder"), value: asset.holder ? t("as.since", { name: holderName(locale, asset.holder), date: date(asset.holder.assignedAt) }) : t("as.nobody") },
+        ...(asset.retired ? [] : [{ label: t("as.holder"), value: asset.holder ? t("as.since", { name: holderName(locale, asset.holder), date: date(asset.holder.assignedAt) }) : t("as.nobody") }]),
         ...(asset.holder?.expectedReturnAt ? [{ label: t("as.returnBy"), value: date(asset.holder.expectedReturnAt) }] : []),
         { label: t("as.place"), value: [asset.site?.name, asset.storageLocation?.name].filter(Boolean).join(" · ") || t("assets.noSite") },
         { label: t("assets.condition"), value: conditionLabel(locale, asset.condition) },
@@ -73,7 +73,7 @@ function AccountsState({ accounts }: { accounts: NonNullable<AssetRecord["accoun
 }
 function assignmentMeta(locale: ProfessionalErpLocale, item: Assignment) {
   const days = [item.assignedAt, item.returnedAt].flatMap((value) => value ? [professionalErpDate(value, locale)] : []).join(" → ");
-  return [statusLabel(locale, item.status), days, [item.initialCondition, item.returnCondition].flatMap((value) => value ? [conditionLabel(locale, value)] : []).join(" → ")].filter(Boolean).join(" · ");
+  return [statusLabel(locale, item.status === "ACTIVE" ? "IN_PROGRESS" : item.status), days, [item.initialCondition, item.returnCondition].flatMap((value) => value ? [conditionLabel(locale, value)] : []).join(" → ")].filter(Boolean).join(" · ");
 }
 export function itemMeta(locale: ProfessionalErpLocale, entry: AssetItem) {
   if (entry.kind === "MAINTENANCE") return [professionalErpEnumLabel(locale, "maintenanceType", entry.item.maintenanceType), workDay(locale, entry.item), entry.item.responsibleName].filter(Boolean).join(" · ");
