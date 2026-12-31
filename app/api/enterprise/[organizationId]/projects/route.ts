@@ -76,6 +76,8 @@ export async function GET(req: Request, { params }: Params) {
   const projectType = url.searchParams.get("projectType")?.trim() || "";
   const scope = (url.searchParams.get("scope") || "").toUpperCase();
   const id = url.searchParams.get("id")?.trim() || "";
+  // The project that holds one element: a link names the element alone.
+  const holds = url.searchParams.get("holds")?.trim() || "";
   const programId = url.searchParams.get("programId")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
@@ -83,12 +85,13 @@ export async function GET(req: Request, { params }: Params) {
   const base: Prisma.EnterpriseProjectWhereInput = {
     ...generalWhere,
     ...(id ? { id } : {}),
+    ...(holds ? { AND: [{ OR: [{ milestones: { some: { id: holds } } }, { deliverables: { some: { id: holds } } }, { risks: { some: { id: holds } } }, { issues: { some: { id: holds } } }] }] } : {}),
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(projectType ? { projectType } : {}),
     ...(programId ? { programId } : {}),
     ...(search ? { OR: [{ reference: { contains: search, mode: "insensitive" } }, { name: { contains: search, mode: "insensitive" } }] } : {}),
   };
-  const filtered = Boolean(id || scope || dates.from || dates.to || status || search || projectType || programId);
+  const filtered = Boolean(id || holds || scope || dates.from || dates.to || status || search || projectType || programId);
   const result = await prisma.$transaction(async (tx) => {
     const today = new Date(`${await resolveEnterpriseBusinessDate(tx, organizationId)}T00:00:00.000Z`);
     const views = projectViews(session.userId, today);

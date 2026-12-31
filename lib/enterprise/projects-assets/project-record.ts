@@ -18,9 +18,19 @@ const EXPLAINS: Record<string, string> = {
   PROJECT_MILESTONE_REJECTED: "REJECTED", PROJECT_MILESTONE_CANCELLED: ITEM_REMOVED, PROJECT_RISK_CLOSED: "CLOSED",
 };
 
+/** The titles of the linked documents this person may read. The others are said to exist, and nothing more. */
+export async function readableDocumentTitles(session: SessionPayload, organizationId: string, items: Array<{ documentId: string | null }>) {
+  const ids = [...new Set(items.flatMap((item) => item.documentId ? [item.documentId] : []))];
+  const access = ids.length ? await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" }) : null;
+  if (!access) return new Map<string, string>();
+  const visible = await enterpriseDocumentVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const found = await prisma.enterpriseDocument.findMany({ where: { AND: [visible, { id: { in: ids } }] }, select: { id: true, title: true } });
+  return new Map(found.map((document) => [document.id, document.title]));
+}
+
 /** Project, team, milestones, deliverables, risks and incidents, with names, reasons, hours, and what this person can do on each. */
 export async function readProjectRecord(session: SessionPayload, organizationId: string, projectId: string) {
-  const [project, write, manage, review, deliverableWrite, budgets, documents] = await Promise.all([
+  const [project, write, manage, review, deliverableWrite, budgets] = await Promise.all([
     prisma.enterpriseProject.findFirst({
       where: { id: projectId, organizationId, archivedAt: null },
       include: {
@@ -38,21 +48,17 @@ export async function readProjectRecord(session: SessionPayload, organizationId:
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_DELIVERABLES", action: "manage" }),
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_DELIVERABLES", action: "write" }),
     getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" }),
-    getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" }),
   ]);
   if (!project) return null;
   const items = [...project.milestones, ...project.deliverables, ...project.risks, ...project.issues];
   const people = [...new Set([project.ownerUserId, ...items.map((item) => item.ownerUserId)].filter((id): id is string => Boolean(id)))];
-  const documentIds = project.deliverables.flatMap((item) => item.documentId ? [item.documentId] : []);
-  const [users, party, department, site, budget, readable, approvals, events, submitters, hours, money, businessDate] = await Promise.all([
+  const [users, party, department, site, budget, titles, approvals, events, submitters, hours, money, businessDate] = await Promise.all([
     people.length ? prisma.user.findMany({ where: { id: { in: people } }, select: { id: true, name: true, email: true } }) : [],
     project.businessPartyId ? prisma.enterpriseBusinessParty.findFirst({ where: { id: project.businessPartyId, organizationId }, select: { legalName: true, displayName: true } }) : null,
     project.departmentId ? prisma.enterpriseDepartment.findFirst({ where: { id: project.departmentId, organizationId }, select: { labelFr: true, labelEn: true } }) : null,
     project.siteId ? prisma.enterpriseSite.findFirst({ where: { id: project.siteId, organizationId }, select: { name: true } }) : null,
     project.budgetId && budgets ? prisma.enterpriseBudget.findFirst({ where: { id: project.budgetId, organizationId }, select: { reference: true, title: true } }) : null,
-    documents && documentIds.length
-      ? enterpriseDocumentVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: documents.canSeeAll }).then((visible) => prisma.enterpriseDocument.findMany({ where: { AND: [visible, { id: { in: documentIds } }] }, select: { id: true, title: true } }))
-      : [],
+    readableDocumentTitles(session, organizationId, project.deliverables),
     prisma.enterpriseApproval.findMany({
       where: { organizationId, targetEntityType: "EnterpriseProjectMilestone", targetEntityId: { in: project.milestones.filter((item) => item.status === "SUBMITTED").map((item) => item.id) }, status: "PENDING", archivedAt: null },
       select: { id: true, targetEntityId: true, approverUserId: true, requestedByUserId: true, revision: true },
@@ -73,7 +79,6 @@ export async function readProjectRecord(session: SessionPayload, organizationId:
   const pending = new Map(approvals.map((approval) => [approval.targetEntityId, approval]));
   const reasons = new Map(events.map((event) => [`${event.entityId}:${EXPLAINS[event.eventType]}`, comment(event.metadataJson)]));
   const reasonOf = (item: { id: string; status: string }) => reasons.get(`${item.id}:${item.status}`) || null;
-  const titles = new Map(readable.map((document) => [document.id, document.title]));
   const open = projectIsOpen(project.status);
   const canWrite = Boolean(write) && open;
   const today = new Date(`${businessDate}T00:00:00.000Z`);

@@ -164,7 +164,7 @@ export function FinanceAmountScopes({ totals, locale, statusLabel }: { totals: P
   return <div className="grid min-w-0 gap-3" data-commercial-amount-scopes>
     {totals.filteredTotals?.length ? <FinanceFilteredTotals rows={totals.filteredTotals} locale={locale} statusLabel={statusLabel} /> : <p className="text-sm text-dtsc-muted">{locale === "fr" ? "Aucun montant dans le résultat filtré." : "No amounts in the filtered result."}</p>}
     <details className="min-w-0 rounded-xl border border-dtsc-border p-3">
-      <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{locale === "fr" ? "Comparer avec le général et la page" : "Compare general and page totals"}</summary>
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-dtsc-ink">{locale === "fr" ? "Comparer avec le général et la page" : "Compare general and page totals"}</summary>
       <div className="mt-3 grid min-w-0 gap-3"><FinanceFilteredTotals rows={totals.generalTotals || []} locale={locale} statusLabel={statusLabel} scope="general" /><FinanceFilteredTotals rows={totals.pageTotals || []} locale={locale} statusLabel={statusLabel} scope="page" /></div>
     </details>
   </div>;

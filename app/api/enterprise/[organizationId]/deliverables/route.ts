@@ -5,8 +5,8 @@ import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
 import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
-import { deliverableRights } from "@/lib/enterprise/projects-assets/project-record";
-import { DELIVERABLE_SETTLED, PROJECT_OPEN_STATUSES, projectIsOpen } from "@/lib/enterprise/projects-assets/project-rules";
+import { deliverableRights, readableDocumentTitles } from "@/lib/enterprise/projects-assets/project-record";
+import { DELIVERABLE_EDITABLE, DELIVERABLE_SETTLED, PROJECT_OPEN_STATUSES, projectIsOpen } from "@/lib/enterprise/projects-assets/project-rules";
 import { deliverableSubmitters } from "@/lib/enterprise/projects-assets/projects";
 import { prisma } from "@/lib/prisma";
 
@@ -126,9 +126,10 @@ export async function GET(req: Request, { params }: Params) {
   }
 
   const ownerIds = [...new Set(rawItems.flatMap((item) => item.ownerUserId ? [item.ownerUserId] : []))];
-  const [owners, submitters] = await Promise.all([
+  const [owners, submitters, titles] = await Promise.all([
     ownerIds.length ? prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, email: true } }) : [],
     deliverableSubmitters(prisma, organizationId, deliverableIds),
+    readableDocumentTitles(session, organizationId, rawItems),
   ]);
   const names = new Map(owners.map((user) => [user.id, user.name || user.email]));
 
@@ -139,6 +140,8 @@ export async function GET(req: Request, { params }: Params) {
       approvedMinutes: time.approvedMinutes,
       billableMinutes: time.billableMinutes,
       ownerName: (item.ownerUserId && names.get(item.ownerUserId)) || null,
+      documentTitle: (item.documentId && titles.get(item.documentId)) || null, documentHidden: Boolean(item.documentId && !titles.has(item.documentId)),
+      canEdit: Boolean(writeAccess && projectIsOpen(item.project.status) && DELIVERABLE_EDITABLE.includes(item.status)),
       late: Boolean(item.dueDate && item.dueDate < today && projectIsOpen(item.project.status) && !DELIVERABLE_SETTLED.includes(item.status)),
       ...deliverableRights(item, item.project.status, submitters.get(item.id), session.userId, { write: Boolean(writeAccess), manage: Boolean(manageAccess) }),
     };
