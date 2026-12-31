@@ -5,7 +5,7 @@
 | Lot | Domaine | Preuve exigée | État initial |
 |---|---|---|---|
 | L0 | Cadre / architecture | Matrice, référentiels, analyse des écarts, conditions d'hébergement | Matrice initiale, annexes à obtenir |
-| L1 | Admission, identité / INS | Séjour durable, identité locale, dédoublonnage, validation nationale réelle, cloisonnement | Admission locale et historique codés ; registre, dédoublonnage et INS à compléter |
+| L1 | Admission, identité / INS | Séjour durable, identité locale, dédoublonnage, validation nationale réelle, cloisonnement | Admission locale et historique codés ; filtre de registre actif codé ; dédoublonnage, registre historique global, lits et INS à compléter |
 | L2 | DPI | Données longitudinales et actes liés, droits cliniques, confidentialité, audit | Réutiliser MEDICAL_RECORDS, vérifier parcours et rétention |
 | L3 | Consultations | RDV → acte → compte rendu → DPI, autorisations | Réutiliser CONSULTATIONS, vérifier chiffrement #1488 |
 | L4 | Prescription | Ordonnance structurée, prescripteur, états, dispensation et contrôle | À compléter |
@@ -13,7 +13,7 @@
 | L6 | Imagerie | RIS/PACS, métadonnées, accès DICOM et compte rendu lié | À développer |
 | L7 | Pharmacie / stocks | Validation, lot/péremption, dispensation, lien stock canonique | Contrat de validation pharmacien corrigé ; parcours complet à qualifier |
 | L8 | Facturation / assurances | Actes → facture → assurance/créance → paiement/caisse → écritures | Adapters existants à qualifier et synchroniser |
-| L9 | Administration | Sites, personnel, rôles, configuration métier et ERP partagé | À harmoniser avec socle commun |
+| L9 | Administration | Sites, personnel, rôles, configuration métier et ERP partagé | Premiers libellés contextuels ; onboarding à développer |
 | L10 | Rapportage | Agrégats, contrôle de périmètre, exports et formats officiels | À compléter ; contrats officiels à obtenir |
 | L11 | Interopérabilité / sécurité | INS/FHIR/DICOM, échanges, journalisation, PRA/PCA, hébergement conforme | À développer et valider avec les spécifications et endpoints réels |
 | L12 | Qualification | Migrations, CI complète, E2E multi-rôles et multi-tenant, recette propriétaire | Tests ciblés initiaux ; non qualifié |
@@ -21,13 +21,13 @@
 ## Principes d'intégration et de design
 
 - Les modules spécialisés sont des projections et des parcours métier ; le tiers financier, le catalogue, le personnel, les sites, les écritures et les mouvements de l'ERP commun restent leurs référentiels canoniques.
-- Les états, droits, alertes, erreurs, loading/retry et actions doivent être vrais, avec navigation contextuelle et densité conforme aux primitives DTSC. Les parcours ONG/ASBL offrent un modèle de convergence ; leurs règles comptables spécifiques ne sont pas transplantées à la Santé.
+- Les libellés du menu Santé/Pharmacie utilisent le contrat de présentation déjà introduit pour ONG/ASBL : tiers/payeurs, catalogue ERP, sites/dépôts, équipements, finances, sans grant de permission ni activation fantôme. Les états, droits, alertes, erreurs, loading/retry et actions doivent être vrais, avec navigation contextuelle et densité conforme aux primitives DTSC. Les parcours ONG/ASBL offrent un modèle de convergence ; leurs règles comptables spécifiques ne sont pas transplantées à la Santé.
 - Les flags de convergence existants restent désactivés par défaut ; aucune activation massive ou migration de données en production n'est lancée par cette branche.
 - Les données patients ne sont pas copiées dans les journaux financiers et les exports par défaut. Aucun secret, patient réel, INS simulé ou revendication d'homologation dans les fixtures ou le dépôt.
 
 ## L1 : admission locale (tranche initiale)
 
-La fiche patient, via sa route existante et une opération explicite `sihOperation=admissions`, comporte un panneau FR/EN. La lecture renvoie une admission active et un historique paginé. Aucune nouvelle route publique. Les écritures exigent le contexte entreprise actif, la permission Patients submit/write, un contrôle same-origin, le rate-limit et une identité patient locale appartenant au tenant.
+La fiche patient, via sa route existante et une opération explicite `sihOperation=admissions`, comporte un panneau FR/EN. La lecture renvoie une admission active et un historique paginé. Le registre patients prend en charge le filtre serveur admissions ouvertes/sans admission ouverte et un badge tenant-scoped ; le mode opt-in garde les autres consommateurs compatibles. Aucune nouvelle route publique. Les écritures exigent le contexte entreprise actif, la permission Patients submit/write, un contrôle same-origin, le rate-limit et une identité patient locale appartenant au tenant.
 
 `HealthAdmission` contient une clé de requête idempotente scoped au patient local, dates serveur et révision. La FK composite empêche les associations inter-entreprises ; verrou patient + index unique partiel empêchent deux admissions ouvertes. Une clôture est définitive, CAS par révision, avec audit transactionnel minimal. **Une admission ouverte par patient est un choix initial** ; les transferts, lits, décès en cours de séjour, rattachement à un acte et permissions spécialisées d'admission devront être spécifiés et qualifiés avant recette hospitalière complète. Les patients inactifs ne peuvent pas ouvrir de nouveau séjour ; la clôture d'une admission existante reste possible. Le numéro local du patient n'est pas un INS.
 

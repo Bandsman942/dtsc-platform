@@ -167,5 +167,9 @@
   "admission.history": "Admission history",
   "admission.empty": "No closed admissions.",
   "admission.previous": "Previous",
-  "admission.next": "Next"
+  "admission.next": "Next",
+  "admission.filter": "Filter admissions",
+  "admission.filter.all": "All patients",
+  "admission.filter.open": "Open admissions",
+  "admission.filter.none": "No open admission"
 }

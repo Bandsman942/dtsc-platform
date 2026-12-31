@@ -8,7 +8,7 @@ import { healthClinicalDateTime, healthClinicalT, type HealthClinicalLocale } fr
 type Admission = { id: string; admissionType: typeof ADMISSION_TYPES[number]; status: "OPEN" | typeof ADMISSION_TERMINAL_STATES[number]; revision: number; admittedAt: string; closedAt: string | null };
 type Snapshot = { active: Admission | null; history: Admission[]; total: number; page: number; permissions: { canAdmit: boolean; canClose: boolean } };
 
-export function HealthAdmissionsPanel({ organizationId, patientId, locale }: { organizationId: string; patientId: string; locale: HealthClinicalLocale }) {
+export function HealthAdmissionsPanel({ organizationId, patientId, locale, onChanged }: { organizationId: string; patientId: string; locale: HealthClinicalLocale; onChanged: () => void }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -64,6 +64,7 @@ export function HealthAdmissionsPanel({ organizationId, patientId, locale }: { o
         setSnapshot(null);
         setLoading(true);
         setReload((value) => value + 1);
+        onChanged();
       }
     }
   }
@@ -100,9 +101,12 @@ export function HealthAdmissionsPanel({ organizationId, patientId, locale }: { o
       </div> : <div>
         <p className="text-sm text-dtsc-muted">{t("admission.noActive")}</p>
         {snapshot.permissions.canAdmit && <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-sm">{t("admission.type")}<select className="min-h-10 rounded-md border border-dtsc-border bg-dtsc-surface px-2 text-dtsc-ink" value={type} disabled={saving} onChange={(e) => { setType(e.target.value as typeof type); requestKey.current = null; }}>
-            {ADMISSION_TYPES.map((value) => <option key={value} value={value}>{t(`admission.type.${value}`)}</option>)}
-          </select></label>
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-sm">{t("admission.type")}</legend>
+            <div className="flex flex-wrap gap-1">
+              {ADMISSION_TYPES.map((value) => <Button type="button" key={value} size="sm" variant={type === value ? "default" : "outline"} aria-pressed={type === value} disabled={saving} onClick={() => { if (value !== type) { setType(value); requestKey.current = null; } }}>{t(`admission.type.${value}`)}</Button>)}
+            </div>
+          </fieldset>
           <Button disabled={saving} onClick={admit}>{t("admission.create")}</Button>
         </div>}
       </div>}

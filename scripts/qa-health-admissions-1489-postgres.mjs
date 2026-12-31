@@ -45,6 +45,8 @@ try {
   assert.equal((await replay.json()).admission.id, first.id);
   assert.equal((await call(org, patient, { ...requests[index], admissionType: "EMERGENCY" })).status, 409);
   assert.equal((await call(other, neighbor, admit())).status, 201);
+  assert.deepEqual((await prisma.healthPatient.findMany({ where: { organizationId: org, admissions: { some: { organizationId: org, status: "OPEN" } } }, select: { id: true } })).map(row => row.id), [patient]);
+  assert.equal(await prisma.healthPatient.count({ where: { organizationId: org, admissions: { none: { organizationId: org, status: "OPEN" } } } }), 0);
   const closure = { operation: "close", admissionId: first.id, revision: first.revision, status: "DISCHARGED" };
   assert.equal((await call(other, neighbor, closure)).status, 404);
   const closures = await Promise.all([call(org, patient, closure), call(org, patient, closure)]);
@@ -53,6 +55,8 @@ try {
   assert.equal(response.headers.get("Cache-Control"), "private, no-store");
   const state = await response.json();
   assert.equal(state.active, null);
+  assert.equal(await prisma.healthPatient.count({ where: { organizationId: org, admissions: { some: { organizationId: org, status: "OPEN" } } } }), 0);
+  assert.equal(await prisma.healthPatient.count({ where: { organizationId: org, admissions: { none: { organizationId: org, status: "OPEN" } } } }), 1);
   assert.equal(state.history.length, 1);
   assert.equal(state.history[0].status, "DISCHARGED");
   assert.equal(state.history[0].revision, 2);

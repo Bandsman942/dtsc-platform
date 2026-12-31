@@ -22,6 +22,7 @@ import {
 import { useToastMessage } from "@/components/ui/use-toast-message";
 
 type Patient = {
+  activeAdmission?: { admissionType: "AMBULATORY" | "INPATIENT" | "EMERGENCY"; admittedAt: string } | null;
   id: string;
   legacyRecordId: string | null;
   patientNumber: string;
@@ -185,6 +186,8 @@ export function HealthPatientsWorkspace({
   const [totalUnfiltered, setTotalUnfiltered] = useState(0);
   const [sex, setSex] = useState("");
   const [status, setStatus] = useState("");
+  const [admissionFilter, setAdmissionFilter] = useState("");
+  const [admissionRefresh, setAdmissionRefresh] = useState(0);
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
 
@@ -196,7 +199,8 @@ export function HealthPatientsWorkspace({
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), pageSize: "12" });
+      const params = new URLSearchParams({ page: String(page), pageSize: "12", withAdmissions: "true" });
+      if (admissionFilter) params.set("admission", admissionFilter);
       if (settledQuery) params.set("q", settledQuery);
       if (sex) params.set("sex", sex);
       if (status) params.set("status", status);
@@ -226,13 +230,13 @@ export function HealthPatientsWorkspace({
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [organizationId, page, settledQuery, sex, status, createdFrom, createdTo, t]);
+  }, [organizationId, page, settledQuery, sex, status, admissionFilter, createdFrom, createdTo, t]);
 
   useEffect(() => {
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, admissionRefresh]);
 
   const pageCount = Math.max(1, Math.ceil(totalPatients / 12));
   useEffect(() => {
@@ -317,6 +321,10 @@ export function HealthPatientsWorkspace({
         </Filter>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("admission.filter")}>
+        {(["", "OPEN", "NONE"] as const).map((value) => <Button type="button" key={value} size="sm" variant={admissionFilter === value ? "default" : "outline"} aria-pressed={admissionFilter === value} onClick={() => { setAdmissionFilter(value); setPage(1); }}>{t(value === "" ? "admission.filter.all" : value === "OPEN" ? "admission.filter.open" : "admission.filter.none")}</Button>)}
+      </div>
+
       <ListControls
         query={query}
         onQueryChange={(value) => { setQuery(value); setPage(1); }}
@@ -380,7 +388,7 @@ export function HealthPatientsWorkspace({
       >
         {detail && (
           <>
-          <HealthAdmissionsPanel key={`${organizationId}:${detail.id}`} organizationId={organizationId} patientId={detail.id} locale={locale} />
+          <HealthAdmissionsPanel key={`${organizationId}:${detail.id}`} organizationId={organizationId} patientId={detail.id} locale={locale} onChanged={() => setAdmissionRefresh((v) => v + 1)} />
           <PatientDetail
             patient={detail}
             related={related}
@@ -436,6 +444,7 @@ function PatientCard({
       <div className="flex flex-wrap gap-2">
         <Badge text={healthClinicalStatusLabel(locale, patient.status)} />
         <Badge text={sexOptions[patient.sex] || patient.sex} />
+        {patient.activeAdmission && <span className="rounded-md bg-dtsc-info-soft px-2 py-1 text-xs font-medium text-dtsc-info">{t("admission.status.OPEN")} · {t(`admission.type.${patient.activeAdmission.admissionType}`)}</span>}
       </div>
       <button type="button" onClick={() => void openDetail(patient)} className="mt-3 block min-w-0 text-left">
         <p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{patient.patientNumber}</p>

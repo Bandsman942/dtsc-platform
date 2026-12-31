@@ -1,7 +1,7 @@
 ## SIH 3.0 — #1489, tranche admission locale
 
 - [ ] Base migrée isolée : deux créations simultanées, même clé et types divergents, fermeture répétée, FK tenant, audit transactionnel et refus patient archivé (script postgres).
-- [ ] Navigateur FR/EN, clair/sombre, 320–1440 px : ouvrir fiche patient, admission, sortie, annulation, historique, réessai et contrôle du focus ; mimer perte réseau et changement entreprise.
+- [ ] Navigateur FR/EN, clair/sombre, 320–1440 px : ouvrir fiche patient, admission, sortie, annulation, historique, filtre du registre ouvert/sans admission et libellés sectoriels, réessai et contrôle du focus ; mimer perte réseau et changement entreprise.
 - [ ] Authentifié : rôles lecture, admission, gestionnaire et tenant voisin ; refuser les actions interdites, vérifier données invisibles.
 - [ ] Pharmacie : valider une vente, tracer le stock puis produire la facture unique du socle avec les flags test, puis contrôler paiements et comptabilité ; refus vendeur non validé.
 - [ ] Ne pas déclarer le SIH homologué ; qualifier tous les lots et OWNER_E2E sur SHA final.

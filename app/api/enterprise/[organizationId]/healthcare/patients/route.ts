@@ -19,6 +19,10 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getHealthPatientAccess({ session, organizationId, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
+  const admissionFilter = url.searchParams.get("admission");
+  const withAdmissions = url.searchParams.get("withAdmissions") === "true";
+  if (admissionFilter !== null && (!withAdmissions || !["OPEN", "NONE"].includes(admissionFilter))) return NextResponse.json({ error: "INVALID_ADMISSION_FILTER" }, { status: 400 });
+  if (withAdmissions && session.activeOrganizationId !== organizationId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const q = (url.searchParams.get("q") || "").trim();
   const sex = url.searchParams.get("sex") || undefined;
   const status = url.searchParams.get("status") || undefined;
@@ -31,6 +35,8 @@ export async function GET(req: Request, { params }: Params) {
       organizationId,
       ...(sex ? { sex } : {}),
       ...(status ? { status } : {}),
+      ...(admissionFilter === "OPEN" ? { admissions: { some: { organizationId, status: "OPEN" } } } : {}),
+      ...(admissionFilter === "NONE" ? { admissions: { none: { organizationId, status: "OPEN" } } } : {}),
       ...(createdFrom || createdTo ? { createdAt: { ...(createdFrom ? { gte: new Date(createdFrom) } : {}), ...(createdTo ? { lte: new Date(`${createdTo}T23:59:59.999Z`) } : {}) } } : {}),
       ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { phonePrimary: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } : {}),
   };
@@ -39,12 +45,18 @@ export async function GET(req: Request, { params }: Params) {
     prisma.healthPatient.count({ where: { organizationId } }),
     prisma.healthPatient.findMany({
     where,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * pageSize,
     take: pageSize,
     include: { createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
     }),
   ]);
+  // Opt-in keeps the existing response contract and other patient consumers unchanged.
+  const activeAdmissions = withAdmissions && patients.length ? await prisma.healthAdmission.findMany({
+    where: { organizationId, patientId: { in: patients.map((patient) => patient.id) }, status: "OPEN" },
+    select: { patientId: true, admissionType: true, admittedAt: true },
+  }) : [];
+  const admissionByPatient = new Map(activeAdmissions.map(({ patientId, ...admission }) => [patientId, admission]));
   const legacyIds = patients.flatMap((patient) => patient.legacyRecordId ? [patient.legacyRecordId] : []);
   const consultations = legacyIds.length ? await prisma.enterpriseSectorRecord.findMany({
     where: { organizationId, sectorCode: "HEALTH_CARE", moduleCode: "CONSULTATIONS", deletedAt: null, OR: legacyIds.map((legacyId) => ({ payloadJson: { path: ["patientRecordId"], equals: legacyId } })) },
@@ -61,8 +73,8 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({
     permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canArchive: access.canArchive, canViewSensitive: access.canViewSensitive },
     pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
-    patients: patients.map((patient) => maskHealthPatientSensitive({ ...patient, lastConsultation: patient.legacyRecordId ? lastConsultationByPatient.get(patient.legacyRecordId) || null : null }, access.canViewSensitive)),
-  });
+    patients: patients.map((patient) => maskHealthPatientSensitive({ ...patient, ...(withAdmissions ? { activeAdmission: admissionByPatient.get(patient.id) || null } : {}), lastConsultation: patient.legacyRecordId ? lastConsultationByPatient.get(patient.legacyRecordId) || null : null }, access.canViewSensitive)),
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {

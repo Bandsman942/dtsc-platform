@@ -13,13 +13,29 @@ const labels: Readonly<Record<string, Copy>> = {
   AI_ASSISTANT: { fr: "Assistant IA de l’organisation", en: "Organization AI assistant" },
   SETTINGS: { fr: "Paramètres de l’organisation", en: "Organization settings" },
 };
+const healthLabels: Readonly<Record<string, Copy>> = {
+  CRM_CUSTOMERS: { fr: "Tiers & payeurs", en: "Parties & payers" },
+  CATALOG: { fr: "Biens & prestations", en: "Goods & services" },
+  SITES_WAREHOUSES: { fr: "Sites & dépôts", en: "Sites & stores" },
+  ASSETS_MAINTENANCE: { fr: "Équipements & maintenance", en: "Equipment & maintenance" },
+  FINANCE_RECEIVABLES: { fr: "Créances & facturation ERP", en: "Receivables & ERP invoicing" },
+  REPORTS: { fr: "Rapports de gestion", en: "Management reports" },
+};
+const pharmacyLabels: Readonly<Record<string, Copy>> = {
+  CRM_CUSTOMERS: { fr: "Clients & partenaires", en: "Customers & partners" },
+  CATALOG: { fr: "Catalogue ERP", en: "ERP catalogue" },
+  SITES_WAREHOUSES: { fr: "Sites & dépôts", en: "Sites & stores" },
+  FINANCE_RECEIVABLES: { fr: "Créances & facturation ERP", en: "Receivables & ERP invoicing" },
+};
 export function sectorModuleLabel(sectorCode: string | null, code: string, locale: string | null | undefined, fallback: string): string {
-  if (sectorCode !== "NGO_ASBL") return fallback;
-  const copy = Object.prototype.hasOwnProperty.call(labels, code) ? labels[code] : undefined;
+  const dictionary = sectorCode === "NGO_ASBL" ? labels : sectorCode === "HEALTH_CARE" ? healthLabels : sectorCode === "PHARMACY" ? pharmacyLabels : null;
+  const copy = dictionary && Object.prototype.hasOwnProperty.call(dictionary, code) ? dictionary[code] : undefined;
   return copy ? (locale === "en" ? copy.en : copy.fr) : fallback;
 }
 export function sectorGroupLabel(sectorCode: string | null, group: string, locale: string | null | undefined, fallback: string): string {
   if (sectorCode === "NGO_ASBL" && group === "COMMERCIAL") return locale === "en" ? "Parties & commercial activities" : "Tiers & activités commerciales";
+  if (sectorCode === "HEALTH_CARE" && group === "SECTOR_HEALTH") return locale === "en" ? "Hospital care" : "Gestion hospitalière";
+  if (sectorCode === "PHARMACY" && group === "SECTOR_PHARMACY") return locale === "en" ? "Pharmacy operations" : "Gestion pharmaceutique";
   return fallback;
 }
 export type NgoNavigationPreferences = { commercialActivities: boolean; memberBenefits: boolean };
