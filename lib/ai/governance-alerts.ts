@@ -28,7 +28,7 @@ export type ConsoleAiAlertSnapshot = {
 };
 
 const sources: Record<typeof AI_ALERT_CODES[number], string> = {
-  MODEL_FAILURES: "AiModelCall.status=FAILED",
+  MODEL_FAILURES: "AiProviderAttempt.status=FAILED",
   TOOL_DENIALS: "AiToolExecution.status=DENIED",
   KNOWLEDGE_INDEX_FAILURES: "KnowledgeDocument + EnterpriseAiKnowledgeSource status=FAILED",
 };
@@ -46,7 +46,7 @@ export async function getConsoleAiAlertSnapshot(input: { from: Date; to: Date })
       select: { code: true, enabled: true, severity: true, threshold: true, revision: true },
       take: 10,
     }),
-    prisma.aiModelCall.count({ where: { ...where, status: "FAILED" } }),
+    prisma.aiProviderAttempt.count({ where: { ...where, status: "FAILED" } }),
     prisma.aiToolExecution.count({ where: { ...where, status: "DENIED" } }),
     prisma.knowledgeDocument.count({ where: { ...where, status: "FAILED" } }),
     prisma.enterpriseAiKnowledgeSource.count({ where: { ...where, archivedAt: null, status: "FAILED" } }),

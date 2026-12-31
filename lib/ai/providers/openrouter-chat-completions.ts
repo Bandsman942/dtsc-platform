@@ -2,6 +2,7 @@ import { AiProviderError, classifyProviderHttpError } from "@/lib/ai/errors";
 import { isProviderContextError } from "@/lib/ai/chat-context-budget";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
 import { buildChatCompletionsMessages } from "@/lib/ai/providers/message-format";
+import { classifyOpenRouterRefusal } from "@/lib/ai/providers/openrouter-refusal";
 import type { AiModelDefinition, AiProviderDefinition, AiProviderInputMessage, AiProviderToolDefinition, AiRoutingConstraints } from "@/lib/ai/types";
 import { env } from "@/lib/env";
 
@@ -9,7 +10,7 @@ type OpenRouterToolCallDelta = { index?: number; id?: string; function?: { name?
 type OpenRouterChunk = {
   choices?: Array<{ delta?: { content?: string | null; tool_calls?: OpenRouterToolCallDelta[] }; finish_reason?: string | null }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
-  error?: { code?: number | string; message?: string; metadata?: { error_type?: string } };
+  error?: { code?: number | string; message?: string; metadata?: { error_type?: string } & Record<string, unknown> };
 };
 type ToolCallAccumulator = { id?: string; name?: string; argumentsText: string };
 
@@ -18,7 +19,9 @@ function classifyOpenRouterStreamError(chunk: OpenRouterChunk): AiProviderEvent 
   const code = Number(chunk.error?.code);
   if (code === 413 || isProviderContextError(chunk.error?.code, errorType)) return { type: "ERROR", reasonCode: "CONTEXT_TOO_LARGE" };
   if (code === 429 || errorType.includes("rate")) return { type: "ERROR", reasonCode: "RATE_LIMITED" };
-  if (code === 401 || code === 403 || errorType.includes("auth")) return { type: "ERROR", reasonCode: "AUTHENTICATION_FAILED" };
+  const refusal = classifyOpenRouterRefusal(code, chunk);
+  if (refusal) return { type: "ERROR", reasonCode: refusal.reasonCode };
+  if (errorType.includes("auth")) return { type: "ERROR", reasonCode: "AUTHENTICATION_FAILED" };
   if (code === 408 || code === 504 || errorType.includes("timeout")) return { type: "ERROR", reasonCode: "TIMEOUT" };
   if (code >= 500 || errorType.includes("provider")) return { type: "ERROR", reasonCode: "PROVIDER_UNAVAILABLE" };
   return { type: "ERROR", reasonCode: "UNKNOWN_PROVIDER_ERROR" };
@@ -118,13 +121,15 @@ export async function createOpenRouterChatCompletionsEventStream({
   }
   if (!response.ok || !response.body) {
     let fingerprint = "";
-    if (response.status === 400 || response.status === 422) {
+    let body: OpenRouterChunk | null = null;
+    if ([400, 402, 403, 422].includes(response.status)) {
       try {
-        const parsed = JSON.parse((await response.text()).slice(0, 8000)) as OpenRouterChunk;
-        fingerprint = [parsed.error?.code, parsed.error?.metadata?.error_type].filter(value => typeof value === "string").join(":");
+        body = JSON.parse((await response.text()).slice(0, 8000)) as OpenRouterChunk;
+        fingerprint = [body.error?.code, body.error?.metadata?.error_type].filter(value => typeof value === "string").join(":");
       } catch { /* No raw upstream error content is retained. */ }
     }
-    const classified = classifyProviderHttpError(response.status, fingerprint);
+    const refusal = classifyOpenRouterRefusal(response.status, body);
+    const classified = { ...classifyProviderHttpError(response.status, fingerprint), ...(refusal ?? {}) };
     throw new AiProviderError({ ...classified, message: `${provider.code} response ${response.status}`, providerCode: provider.code, modelCode: model.code, upstreamStatusCode: response.status });
   }
 

@@ -146,6 +146,10 @@ export type AiProviderErrorCode =
   | "INVALID_REQUEST"
   | "PROVIDER_PROTOCOL_INVALID"
   | "AUTHENTICATION_FAILED"
+  /** The provider refuses this model to our account; another one can answer. */
+  | "MODEL_ACCESS_DENIED"
+  /** Credit or budget spent at the provider: none of its models can answer. */
+  | "PROVIDER_LIMIT_REACHED"
   | "STRUCTURED_OUTPUT_INVALID"
   | "TOOL_CALL_INVALID"
   | "STREAM_INTERRUPTED"
@@ -205,5 +209,7 @@ export type AiStreamResult = {
   /** Server estimate for the selected model; null for unknown/non-global contexts. */
   contextWindowNear?: boolean | null;
   fallbackUsed: boolean;
+  /** The model the person chose could not answer, another one did. */
+  requestedModelReplaced: boolean;
   attempts: Array<{ providerCode: string; modelCode: string; outcome: "SUCCESS" | "FAILED"; reasonCode?: AiProviderErrorCode }>;
 };

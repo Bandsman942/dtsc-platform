@@ -1,5 +1,7 @@
-import { env } from "@/lib/env";
-import { getOpenAIModel } from "@/lib/openai";
+import { AiProviderError } from "@/lib/ai/errors";
+import { routeAiStream } from "@/lib/ai/orchestrator";
+import type { AiProviderEvent } from "@/lib/ai/provider-events";
+import { parseExtractedAction, type ExtractedAction } from "@/lib/ai/extracted-action";
 import { getSession } from "@/lib/auth";
 import { executeAiTool } from "@/lib/ai/tools/execute";
 
@@ -14,14 +16,6 @@ export type PrivateChatActionResult =
   | { handled: false }
   | { handled: true; reply: string; metadata: Record<string, unknown> };
 
-type ExtractedAction = {
-  action?: "NONE" | "SEND_EMAIL" | "CREATE_TICKET";
-  missing?: string[];
-  subject?: string;
-  message?: string;
-  priority?: string;
-};
-
 const directActionPattern =
   /\b(envoie|envoyer|transmets|transmettre|cr[eé]e|ouvrir|ouvre|soumettre)\b.*\b(ticket|support|mail|email|e-mail|contact@dtsc-platform\.com|message)\b/i;
 
@@ -34,40 +28,44 @@ function normalizePriority(value?: string | null) {
   return ["LOW", "MEDIUM", "HIGH", "URGENT"].includes(priority) ? priority : "MEDIUM";
 }
 
-async function extractAction(history: ChatHistoryItem[]) {
-  const latestUserMessage = [...history].reverse().find((message) => message.role === "user")?.content || "";
-  if (!directActionPattern.test(latestUserMessage) || !env.OPENAI_API_KEY) return null;
-
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: getOpenAIModel(),
-      instructions: [
-        "Tu extrais uniquement une intention d'action demandée dans le chatbot privé DTSC.",
-        "Retourne uniquement un JSON valide, sans markdown.",
-        "Actions possibles: NONE, SEND_EMAIL, CREATE_TICKET.",
-        "SEND_EMAIL cible toujours l'équipe DTSC.",
-        "CREATE_TICKET prépare un ticket support DTSC.",
-        "Tu n'autorises jamais l'exécution. La confirmation est gérée séparément par le Tool Gateway.",
-        "Champs minimaux pour SEND_EMAIL: subject et message.",
-        "Champs minimaux pour CREATE_TICKET: subject, message et priority LOW/MEDIUM/HIGH/URGENT.",
-        "Si une information manque, liste les champs manquants en français.",
-      ].join("\n"),
-      input: history.slice(-12).map((message) => ({ role: message.role === "assistant" ? "assistant" : "user", content: message.content })),
-      store: false,
-    }),
-  });
-  if (!response.ok) return null;
-
-  const body = (await response.json()) as { output_text?: string; output?: Array<{ content?: Array<{ text?: string }> }> };
-  const text = body.output_text || (body.output || []).flatMap((item) => item.content || []).map((content) => content.text || "").join("").trim();
-  if (!text) return null;
-  try {
-    return JSON.parse(text) as ExtractedAction;
-  } catch {
-    return null;
+async function readText(stream: ReadableStream<AiProviderEvent>) {
+  const reader = stream.getReader();
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return text;
+    if (value.type === "ERROR") throw new AiProviderError({ reasonCode: value.reasonCode, message: "Action extraction failed" });
+    if (value.type === "TEXT_DELTA") text += value.text;
   }
+}
+
+/** Reads the action in the last messages, with the same choice of model as the rest of the chat (#1496). */
+async function extractAction(history: ChatHistoryItem[], userId: string, signal: AbortSignal) {
+  const latestUserMessage = [...history].reverse().find((message) => message.role === "user")?.content || "";
+  if (!directActionPattern.test(latestUserMessage)) return null;
+
+  const routed = await routeAiStream({
+    taskType: "EXTRACTION",
+    context: "PERSONAL",
+    locale: "fr",
+    userId,
+    organizationId: null,
+    instructions: [
+      "Tu extrais uniquement une intention d'action demandée dans le chatbot privé DTSC.",
+      "Retourne uniquement un JSON valide, sans markdown, avec les clés action, subject, message, priority et missing.",
+      "Actions possibles: NONE, SEND_EMAIL, CREATE_TICKET.",
+      "SEND_EMAIL cible toujours l'équipe DTSC.",
+      "CREATE_TICKET prépare un ticket support DTSC.",
+      "Tu n'autorises jamais l'exécution. La confirmation est gérée séparément par le Tool Gateway.",
+      "Champs minimaux pour SEND_EMAIL: subject et message.",
+      "Champs minimaux pour CREATE_TICKET: subject, message et priority LOW/MEDIUM/HIGH/URGENT.",
+      "Si une information manque, liste les champs manquants en français.",
+    ].join("\n"),
+    messages: history.slice(-12).map((message) => ({ role: message.role === "assistant" ? "assistant" as const : "user" as const, content: message.content })),
+    tags: ["feature:chat-action-extraction"],
+    signal,
+  });
+  return parseExtractedAction(await readText(routed.stream));
 }
 
 function missingInfoReply(action: ExtractedAction) {
@@ -92,7 +90,7 @@ export async function performPrivateChatActionFromHistory({
   conversationId?: string | null;
   request: Request;
 }): Promise<PrivateChatActionResult> {
-  const action = await extractAction(history);
+  const action = await extractAction(history, userId, request.signal);
   if (!action || !action.action || action.action === "NONE") return { handled: false };
 
   const subject = clean(action.subject);

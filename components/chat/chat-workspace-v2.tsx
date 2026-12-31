@@ -54,6 +54,8 @@ function getAssistantRequestError(body: AssistantErrorBody, en: boolean) {
   if (["ORGANIZATION_CONTEXT_REQUIRED", "ORGANIZATION_ACCESS_DENIED", "MODULE_CONTEXT_FORBIDDEN"].includes(reasonCode)) {
     return en ? "This assistant context is not available for your current session." : "Ce contexte de l’assistant n’est pas disponible pour votre session actuelle.";
   }
+  if (["MODEL_ACCESS_DENIED", "PROVIDER_LIMIT_REACHED", "AUTHENTICATION_FAILED"].includes(reasonCode)) return en ? "No AI model can answer right now. Try again in a few minutes." : "Aucun modèle IA ne peut répondre pour le moment. Réessayez dans quelques minutes.";
+  if (reasonCode === "CONTENT_REJECTED") return en ? "This request was refused because of its content. Change it, then send it again." : "Cette demande a été refusée à cause de son contenu. Modifiez-la, puis renvoyez-la.";
   if (reasonCode === "PROVIDER_UNAVAILABLE") return en ? "The AI service is temporarily unavailable." : "Le service IA est temporairement indisponible.";
   if (reasonCode === "CONTEXT_TOO_LARGE") return en ? "This conversation is too large for the selected model." : "Cette conversation est trop volumineuse pour le modèle sélectionné.";
   if (reasonCode === "STREAM_INTERRUPTED") return en ? "The AI response was interrupted. Please try again." : "La réponse de l’IA a été interrompue. Réessayez.";
@@ -459,6 +461,16 @@ export function ChatWorkspaceV2({
           return;
         }
         if (body?.reasonCode === "CONTEXT_TOO_LARGE" && historyEpochRef.current === epoch) setProviderContextId(turnConversationId);
+        // The server closed the turn: the question is kept without an answer, ready to be changed or sent again.
+        const keptId = response.headers.get("X-Conversation-Id");
+        if (keptId && historyEpochRef.current === epoch && !controller.signal.aborted) {
+          turnConversationId = keptId;
+          activeConversationIdRef.current = keptId;
+          setActiveConversationIdState(keptId);
+          if (!turn.regenerateMessageId) setDailyUsage((current) => ({ ...current, messagesToday: Math.min(current.dailyMessageLimit, current.messagesToday + 1) }));
+          await refreshConversations();
+          if (await loadConversation(keptId, true)) { toastError(getAssistantRequestError(body, en)); return; }
+        }
         throw new Error(getAssistantRequestError(body, en));
       }
       const createdId = response.headers.get("X-Conversation-Id");
@@ -692,9 +704,9 @@ export function ChatWorkspaceV2({
             : (en ? "Choose Sources to personalize this conversation." : "Ouvrez Sources pour personnaliser cette conversation.")} suggestions={suggestions} onSuggestion={setInput} /> : messages.map(renderChatMessage)}
           {mode === "chat" && !agentActive ? <><AiToolActionHistory conversationId={activeConversationId || null} locale={locale} /><AssistantApprovals scope="chatbot" regionId="assistant-approvals" conversationId={activeConversationId || null} locale={locale} onCountChange={setPendingApprovals} /></> : null}
         </AssistantThreadLog>
-        {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
         {(historyState !== "available" || modelContextNear) && !isStreaming ? <div role="status" data-chat-history-limit className="mx-auto my-2 flex w-[calc(100%-1.5rem)] max-w-[45rem] shrink-0 flex-wrap items-center gap-2 rounded-control border border-dtsc-warning/30 bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-ink"><div className="min-w-0 flex-1"><strong className="font-semibold">{providerContextReached ? (en ? "Model context limit reached" : "Limite de contexte du modèle atteinte") : historyState === "full" ? (en ? "Conversation history limit reached" : "Limite d’historique atteinte") : modelContextNear ? translate(locale, "assistantRich.modelContextNear") : (en ? "Approaching the conversation history limit" : "Limite d’historique bientôt atteinte")}</strong><p className="text-meta text-dtsc-muted">{modelContextNear && historyState !== "full" ? translate(locale, "assistantRich.modelContextNearDetail") : (en ? "Start a new conversation to continue. Your old conversation and draft remain available. Review the prepared excerpts before sending." : "Ouvrez une nouvelle conversation pour poursuivre. L’ancienne discussion et son brouillon restent disponibles. Vérifiez les extraits proposés avant de les envoyer.")}</p></div><Button type="button" size="sm" onClick={() => void createConversation(prepareContinuation())} disabled={creating || agentActive || Boolean(historyRecovery) || recoveringHistory}>{en ? "Continue in a new chat" : "Continuer dans un nouveau chat"}</Button></div> : null}
         <div ref={writingAreaRef} data-chat-writing-area className="shrink-0">
+          {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
           {mode === "chat" ? <AssistantComposer compact value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={openSettings} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: activePreference.useKnowledge, onClick: () => void toggleDocuments() }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "Use Sources to choose personal information. ERP data stays in Enterprise AI." : "Choisissez vos informations personnelles dans Sources. Les données ERP restent dans IA Entreprise.")} /> : null}
           <div hidden={mode !== "agent"}><AiAgentRunDock variant="chatbot" inline selectedConversationId={activeConversationId} disabled={isStreaming || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery)} onRefreshHistory={refreshAgentHistory} onHistoryLimit={(id, prompt) => { setHistoryFullId(id); setAgentContinuation({ id, prompt }); }} onOpenConversation={id => { setActiveConversationId(id); setHistoryOpen(false); }} onActiveChange={setAgentActive} onViewResult={() => { const node = messageScrollRef.current; if (node) { followOutputRef.current = true; node.scrollTo({ top: node.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }} /></div>
         </div>

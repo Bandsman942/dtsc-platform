@@ -1,4 +1,5 @@
 import { getConfiguredOpenAIModels, getDefaultOpenAIModel, getDisplayName } from "@/lib/openai-config";
+import { isOpenAiModelShutDown } from "@/lib/ai/model-shutdowns";
 import { evaluateAiModelPolicy } from "@/lib/ai/policy";
 import type {
   AiContextCode,
@@ -81,7 +82,7 @@ function defaultOpenAiModels(): AiModelDefinition[] {
     providerModelId: modelId,
     labelKey: `ai.models.${modelId.replace(/[^a-zA-Z0-9]+/g, "_")}.label`,
     descriptionKey: "ai.models.generic.description",
-    status: "ACTIVE",
+    status: isOpenAiModelShutDown(modelId) ? "RETIRED" : "ACTIVE",
     profileCodes: index === 0 ? ["FAST", "BALANCED"] : ["BALANCED"],
     capabilities: {
       text: true,
@@ -159,7 +160,7 @@ export function getAiModelCatalog() {
     // Certification may add a model, but it may not shadow an existing DTSC model code.
     if (!byCode.has(model.code)) byCode.set(model.code, model);
   }
-  return [...byCode.values()].filter((model) => model.status !== "RETIRED");
+  return [...byCode.values()].filter((model) => model.status !== "RETIRED" && !(model.providerCode === "OPENAI" && isOpenAiModelShutDown(model.providerModelId)));
 }
 
 export function getAiProviderDefinition(providerCode: string) {

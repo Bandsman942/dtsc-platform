@@ -8,6 +8,7 @@ export class AiProviderError extends Error {
   readonly providerCode?: string;
   readonly modelCode?: string;
   readonly upstreamStatusCode?: number;
+  readonly upstreamReason?: string;
 
   constructor({
     reasonCode,
@@ -17,6 +18,7 @@ export class AiProviderError extends Error {
     providerCode,
     modelCode,
     upstreamStatusCode,
+    upstreamReason,
   }: {
     reasonCode: AiProviderErrorCode;
     message: string;
@@ -25,6 +27,7 @@ export class AiProviderError extends Error {
     providerCode?: string;
     modelCode?: string;
     upstreamStatusCode?: number;
+    upstreamReason?: string;
   }) {
     super(message);
     this.name = "AiProviderError";
@@ -34,11 +37,27 @@ export class AiProviderError extends Error {
     this.providerCode = providerCode;
     this.modelCode = modelCode;
     this.upstreamStatusCode = upstreamStatusCode;
+    this.upstreamReason = upstreamReason;
   }
 }
 
+/** The whole provider refuses us: trying another of its models would fail the same way. */
+export function stopsWholeProvider(error: unknown) {
+  return error instanceof AiProviderError && (error.reasonCode === "AUTHENTICATION_FAILED" || error.reasonCode === "PROVIDER_LIMIT_REACHED");
+}
+
+/**
+ * Another allowed model may answer the same request (#1496). A request refused for its content is not sent
+ * elsewhere: going round a refusal is not ours to decide.
+ */
+export function canTryAnotherModel(error: unknown) {
+  return error instanceof AiProviderError && (error.retryable || error.reasonCode === "MODEL_ACCESS_DENIED" || stopsWholeProvider(error));
+}
+
 export function classifyProviderHttpError(status: number, fingerprint?: string): Pick<AiProviderError, "reasonCode" | "retryable" | "statusCode"> {
-  if (status === 401 || status === 403) return { reasonCode: "AUTHENTICATION_FAILED", retryable: false, statusCode: 502 };
+  if (status === 401) return { reasonCode: "AUTHENTICATION_FAILED", retryable: false, statusCode: 502 };
+  if (status === 402) return { reasonCode: "PROVIDER_LIMIT_REACHED", retryable: false, statusCode: 502 };
+  if (status === 403) return { reasonCode: "MODEL_ACCESS_DENIED", retryable: false, statusCode: 502 };
   if (status === 408 || status === 504) return { reasonCode: "TIMEOUT", retryable: true, statusCode: 504 };
   if (status === 413 || ((status === 400 || status === 422) && isProviderContextError(fingerprint))) return { reasonCode: "CONTEXT_TOO_LARGE", retryable: false, statusCode: 413 };
   if (status === 429) return { reasonCode: "RATE_LIMITED", retryable: true, statusCode: 429 };

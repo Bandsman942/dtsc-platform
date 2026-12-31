@@ -23,6 +23,8 @@ assert.deepEqual(publicToolStep("MCP_BRAVE_SEARCH_NEWS", "UNAVAILABLE"), { kind:
 assert.deepEqual(publicToolStep("MCP_BRAVE_SEARCH_WEB", "SUCCESS"), { kind: "WEB", status: "done" });
 assert.deepEqual(enterpriseAnswerSteps({ citations: [{}, {}, {}], toolResults: [{}] }), [{ kind: "SOURCES", status: "done", count: 3 }, { kind: "BUSINESS_TOOLS", status: "done", count: 1 }]);
 assert.deepEqual(enterpriseAnswerSteps({ citations: null, toolResults: undefined }), []);
+// A model that took over is said once, as its own step (#1496).
+assert.deepEqual(agentRunSteps([{ kind: "SYSTEM", status: "MODEL_REPLACED" }, { kind: "MODEL", status: "SUCCESS" }]), [{ kind: "MODEL_REPLACED", status: "done" }, { kind: "AGENT_MODEL", status: "done" }]);
 assert.deepEqual(agentRunSteps([{ kind: "MODEL", status: "SUCCESS" }, { kind: "TOOL", status: "DENIED" }, { kind: "CONFIRMATION", status: "PENDING" }, { kind: "SYSTEM", status: "FAILED" }]),
   [{ kind: "AGENT_MODEL", status: "done" }, { kind: "AGENT_TOOL", status: "failed" }, { kind: "AGENT_APPROVAL", status: "running" }], "an agent answer shows what its run did, never its system notes");
 
@@ -46,7 +48,7 @@ const stream = read("lib/ai/stream.ts");
 assert.match(stream, /for \(const step of steps\) controller\.enqueue\(encoder\.encode\(assistantStepFrame\(step\)\)\)/);
 const chat = read("app/api/chat/v2/route.ts");
 assert.match(chat, /publicToolStep\(publicMcpAnswer\.toolCode, publicMcpAnswer\.status\)/); assert.match(chat, /steps: answerSteps/); assert.match(chat, /stepsJson: answerSteps/);
-assert.match(read("app/api/enterprise/ai/chat/route.ts"), /steps: enterpriseAnswerSteps\(\{ citations: knowledge\.citations, toolResults \}\)/);
+assert.match(read("app/api/enterprise/ai/chat/route.ts"), /steps: \[\.\.\.replacedModelStep, \.\.\.enterpriseAnswerSteps\(\{ citations: knowledge\.citations, toolResults \}\)\]/);
 for (const file of ["app/api/chat/agent/route.ts", "app/api/enterprise/ai/agent/route.ts", "lib/ai/agent/resume.ts"]) assert.match(read(file), /stepsJson: agentSteps/, `${file}: the final answer keeps the agent steps`);
 assert.match(read("app/api/enterprise/ai/conversations/route.ts"), /steps: message\.stepsJson/);
 const migration = readdirSync("prisma/migrations").find((name) => name.endsWith("_assistant_message_steps"));

@@ -1,3 +1,7 @@
+## Modèle IA refusé · #1496
+
+- [ ] [Recette](STANDARD_AI_OPENROUTER_INTEGRATION.md#recette-propriétaire-1496) : relais dans le chat et l’Agent, motif dans la Console, ticket préparé depuis le chat.
+
 ## SIH 3.0 — #1492, lot 1B
 
 - [ ] Créer deux départements actifs ERP et trois lits ; vérifier création normalisée, code en double refusé, état technique et archivage sans suppression. Filtrer et paginer en FR/EN, mobile et sombre.

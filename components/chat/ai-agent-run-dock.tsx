@@ -120,6 +120,7 @@ function statusLabel(status: string, en: boolean) {
 }
 
 function stepLabel(step: AgentStep, en: boolean) {
+  if (step.kind === "SYSTEM" && step.status === "MODEL_REPLACED") return en ? "Another model took over" : "Un autre modèle a pris le relais";
   if (step.kind === "SYSTEM" && step.status === "RETRYING") return en ? "AI service recovery" : "Reprise du service IA";
   if (step.toolCode) return humanToolLabel(step.toolCode, en);
   const labels: Record<string, [string, string]> = {

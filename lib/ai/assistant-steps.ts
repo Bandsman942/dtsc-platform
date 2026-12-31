@@ -17,6 +17,7 @@ export const ASSISTANT_STEP_KINDS = [
   "AGENT_MODEL",
   "AGENT_TOOL",
   "AGENT_APPROVAL",
+  "MODEL_REPLACED",
 ] as const;
 export type AssistantStepKind = (typeof ASSISTANT_STEP_KINDS)[number];
 export const ASSISTANT_STEP_STATUSES = ["running", "done", "failed"] as const;
@@ -65,7 +66,7 @@ export function enterpriseAnswerSteps(input: { citations: unknown; toolResults: 
 export function agentRunSteps(rows: Array<{ kind: string; status: string }>): AssistantStep[] {
   const steps: AssistantStep[] = [];
   for (const row of rows) {
-    const kind: AssistantStepKind | null = row.kind === "TOOL" ? "AGENT_TOOL" : row.kind === "MODEL" ? "AGENT_MODEL" : row.kind === "CONFIRMATION" ? "AGENT_APPROVAL" : null;
+    const kind: AssistantStepKind | null = row.kind === "TOOL" ? "AGENT_TOOL" : row.kind === "MODEL" ? "AGENT_MODEL" : row.kind === "CONFIRMATION" ? "AGENT_APPROVAL" : row.status === "MODEL_REPLACED" ? "MODEL_REPLACED" : null;
     if (!kind) continue;
     const status: AssistantStepStatus = ["FAILED", "DENIED", "INVALID_INPUT", "INVALID_OUTPUT"].includes(row.status) ? "failed" : ["PENDING", "CONFIRMATION_REQUIRED"].includes(row.status) ? "running" : "done";
     steps.push({ kind, status });
