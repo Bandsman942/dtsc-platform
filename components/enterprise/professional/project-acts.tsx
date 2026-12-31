@@ -87,10 +87,17 @@ export function itemActions(locale: ProfessionalErpLocale, base: string, project
     const url = `projects/${projectId}/milestones/${item.id}/transition`;
     const { approval } = item;
     const send = (action: string) => (form: FormData) => ({ action, revision: item.revision, comment: said(form) });
+    // A decision names the version that was sent and read. What is sent can no longer change: this is the one on the screen.
+    const decide = (action: "APPROVE" | "REJECT") => async (form: FormData) => {
+      if (!approval) return;
+      const decision = `${base}/approvals/${approval.id}/actions`;
+      const { submissionVersion } = await professionalMutation(decision, { action: "PREPARE_REVIEW", revision: approval.revision }) as { submissionVersion?: { id?: string } };
+      await professionalMutation(decision, { action, revision: approval.revision, reviewedVersionId: submissionVersion?.id, decisionComment: said(form) || undefined });
+    };
     return [
       ...(approval ? [
-        step("approve", CheckCircle2, "people.approve", "pj.ms.approveTold", `approvals/${approval.id}/actions`, (form) => ({ action: "APPROVE", revision: approval.revision, decisionComment: said(form) || undefined }), { reason: "optional" }),
-        step("refuse", XCircle, "people.refuse", "pj.ms.refuseTold", `approvals/${approval.id}/actions`, (form) => ({ action: "REJECT", revision: approval.revision, decisionComment: said(form) || undefined }), { reason: "required", destructive: true }),
+        step("approve", CheckCircle2, "people.approve", "pj.ms.approveTold", "", () => ({}), { reason: "optional", write: decide("APPROVE") }),
+        step("refuse", XCircle, "people.refuse", "pj.ms.refuseTold", "", () => ({}), { reason: "required", destructive: true, write: decide("REJECT") }),
       ] : []),
       ...(item.canComplete ? [step("complete", CheckCircle2, "pj.act.complete", "pj.ms.completeTold", url, send("COMPLETE"))] : []),
       ...(item.canSubmit ? [step("submit", Send, item.status === "REJECTED" ? "pj.dl.resend" : "pj.ms.submit", "pj.ms.submitTold", url, (form) => ({ action: "SUBMIT_APPROVAL", revision: item.revision, approverUserId: said(form, "approverUserId") }), { approver: "PROJECTS_SERVICES", approverIndependent: true, approverLabel: t("pj.ms.approver") })] : []),

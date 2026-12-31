@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   const plan = await db.billingPlan.findUniqueOrThrow({ where: { slug: "enterprise" }, select: { id: true } });
   await db.organization.create({ data: { id: org, slug: org, name: "QA Projets", status: "ACTIVE", organizationType: "CLIENT", timezone: "Africa/Kinshasa", createdByDtscUserId: admin.id } });
   await db.organizationSubscription.create({ data: { organizationId: org, planId: plan.id, status: "ACTIVE", startedAt: new Date(Date.now() - 86_400_000), expiresAt: new Date(Date.now() + 30 * 86_400_000), createdByDtscUserId: admin.id, updatedByDtscUserId: admin.id } });
-  for (const [index, moduleCode] of ["PROJECTS_SERVICES", "TIME_DELIVERABLES", "VALIDATIONS", "FINANCE_RECEIVABLES", "FINANCE_PAYABLES"].entries()) {
+  for (const [index, moduleCode] of ["PROJECTS_SERVICES", "TIME_DELIVERABLES", "VALIDATIONS", "FINANCE_RECEIVABLES", "FINANCE_PAYABLES", "TIME_ATTENDANCE", "HUMAN_RESOURCES", "CRM_CUSTOMERS", "SUPPLIERS_PURCHASES"].entries()) {
     await db.enterpriseModule.create({ data: { organizationId: org, moduleCode, labelFr: moduleCode, labelEn: moduleCode, moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "BUSINESS", sortOrder: index } });
   }
   await db.enterpriseFinanceConfiguration.create({ data: { organizationId: org, functionalCurrencyCode: "USD", createdByUserId: admin.id } });
