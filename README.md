@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.91.0
+## Version du dépôt · v1.92.0
+
+SIH 3.0 — lot 2 DPI (#1494) : registre compact et paginé, recherche serveur, synthèse clinique protégée et chronologie des séjours, consultations, résultats validés, pharmacie, documents et éléments structurés selon les droits sources. Habilitations explicites dans Équipe médicale, notes réservées à la direction médicale, écritures à version contrôlée et audit de lecture. Aucun nouveau référentiel ni donnée clinique dans Finance. [Matrice SIH et limites](docs/DTSC_SIH_3_ANICNS.md).
 
 SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. Mise à jour de sécurité ciblée de ws 7.5.15 vers 7.5.16 (analyseur de bundle ; deux avis de déni de service élevés), sans changement d’API ni exception au contrôle des dépendances. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
 

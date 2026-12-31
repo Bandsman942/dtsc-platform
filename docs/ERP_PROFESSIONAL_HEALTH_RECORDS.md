@@ -28,3 +28,12 @@ Le dossier agrège les références Health sans recopier les données cliniques 
 
 QA automatisée : dossier unique, objets dédiés, alertes, confidentialité, routes privées et responsive.
 E2E propriétaire : scénarios `I06-H-002` et `I06-H-005`.
+
+
+## SIH 3.0 L2 — #1494
+
+Depuis Patients, ouvrir Dossiers médicaux ; rechercher un patient éligible et créer son dossier unique. Les filtres de registre et la recherche utilisent le serveur ; ouvrir la fiche, consulter la synthèse et les alertes, puis filtrer la chronologie par source. Utiliser Modifier la synthèse ou Ajouter un élément si habilité. Une modification concurrente est refusée : relire le dossier avant de ressaisir. L’archivage exige un motif, conserve l’historique et interdit toute modification jusqu’à réactivation.
+
+L’administrateur configure les capacités médicales explicites dans Équipe médicale sans accorder de droit clinique aux rôles administratifs. Les notes réservées à la direction nécessitent une affectation active MEDICAL_DIRECTOR et la capacité notes. Les sources de la chronologie sont autorisées séparément. Les documents s’ouvrent et se téléchargent exclusivement par leur module privé ; aucune prescription structurée, imagerie ou connexion INS fictive.
+
+La qualification globale du programme reste ouverte (#1489).

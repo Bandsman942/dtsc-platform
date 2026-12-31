@@ -1,3 +1,10 @@
+## 2026-12-31 — v1.92.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
+
+- Registre DPI compact FR/EN, recherche et pagination serveur, patient éligible recherché et parcours direct depuis la fiche patient, sans dupliquer le dossier principal.
+- Chronologie à curseur et références canoniques des sources médicales autorisées, masquage des résultats laboratoire non validés, lecture minimale administrative ; pas de copie clinique dans ERP Finance.
+- Classification du dossier appliquée dans les routes DPI, note direction médicale uniquement, droits création/modification/archivage assignables explicitement. Version attendue, verrou du dossier, protection des transitions, historique des actes et audit des lectures.
+- Chiffrement étendu aux nouveaux motifs d’archivage et résumés d’événements ; reprise éventuelle des anciens contenus par le mécanisme #1455 autorisé, pas de backfill automatique. Aucun changement de schéma ni dépendance. QA dédiée et PostgreSQL isolé ; recette propriétaire requise.
+
 ## 2026-12-31 — v1.91.0 candidate — SIH 3.0 lot 1B : séjours, lits et transferts (#1492)
 
 - Registre hospitalier et lits paginés, recherche serveur, compteurs d’occupation, états techniques, unités actives du référentiel départements ERP.

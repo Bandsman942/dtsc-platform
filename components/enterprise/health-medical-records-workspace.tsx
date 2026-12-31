@@ -1,32 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Archive, CircleHelp, Eye, FilePenLine, Plus, RotateCcw } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ListControls } from "@/components/ui/list-controls";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import {
-  healthClinicalDateTime,
-  healthClinicalStatusLabel,
-  healthClinicalT,
-  useHealthClinicalLocale,
-  type HealthClinicalKey,
-  type HealthClinicalLocale,
-} from "@/components/enterprise/health-clinical-i18n";
+import { healthClinicalDateTime, healthClinicalStatusLabel, healthClinicalT, useHealthClinicalLocale, type HealthClinicalKey, type HealthClinicalLocale } from "@/components/enterprise/health-clinical-i18n";
+import type { DpiEntry, DpiSource } from "@/lib/health-dpi-contract";
 
-type Patient={id:string;legacyRecordId:string|null;patientNumber:string;fullName:string;phonePrimary:string};
-type Permissions={canCreate:boolean;canUpdate:boolean;canArchive:boolean;canManageStructuredItems:boolean;canViewSensitive:boolean;canManageConfidentialNotes:boolean};
-type MedicalRecord=Record<string,unknown>&{id:string;recordNumber:string;patientId:string;status:string;confidentialityLevel:string;summary?:string|null;activeProblems?:string|null;riskFactors?:string|null;importantHistorySummary?:string|null;mainAllergiesSummary?:string|null;chronicTreatmentsSummary?:string|null;generalRecommendations?:string|null;followUpNotes?:string|null;activeAlertCount:number;createdAt:string;updatedAt:string;patient:Patient;historyItems?:Item[];allergies?:Item[];currentTreatments?:Item[];alerts?:Item[];confidentialNotes?:Item[];events?:Event[]};
-type Item=Record<string,unknown>&{id:string;status:string;createdAt:string;createdBy:{name:string}};
-type Event={id:string;eventType:string;summary:string;createdAt:string;actor:{name:string}};
-type Consultation={id:string;consultationNumber:string;consultationDate:string;consultationType:string;status:string;priority:string;chiefComplaint:string;finalDiagnosis:string|null;professional:{name:string}};
-type LabRequest={id:string;labRequestNumber:string;testLabel:string;status:string;priority:string;requestedAt:string;abnormalityLevel:string|null;resultText:string|null;validatedAt:string|null};
-type Dispensation={id:string;quantity:number;dispensedAt:string;billingStatus:string;product:{name:string;productCode:string;unit:string};consultation:{consultationNumber:string}|null;dispensedBy:{name:string}};
+type Patient={id:string;legacyRecordId:string|null;patientNumber:string;fullName:string};
+type Permissions={canCreate:boolean;canUpdate:boolean;canArchive:boolean;canManageStructuredItems:boolean;canViewSensitive:boolean;canManageConfidentialNotes:boolean;canViewDirectorNotes:boolean;levels:string[]};
+type MedicalRecord=Record<string,unknown>&{id:string;recordNumber:string;patientId:string;status:string;confidentialityLevel:string;clinicalVisible:boolean;createdAt:string;updatedAt:string;patient:Patient;activeAlertCount?:number;alerts?:{id:string;title:string;description:string|null;severity:string;status:string}[]};
 type Form=Record<string,string>;
 type T=(key:HealthClinicalKey,values?:Record<string,string|number>)=>string;
+type Timeline={entries:DpiEntry[];sources:DpiSource[];nextCursor:string|null};
+const noPermissions:Permissions={canCreate:false,canUpdate:false,canArchive:false,canManageStructuredItems:false,canViewSensitive:false,canManageConfidentialNotes:false,canViewDirectorNotes:false,levels:[]};
+const errorKey=(code:unknown):HealthClinicalKey=>({
+  STALE_RECORD:"medicalRecords.error.stale",FORBIDDEN:"medicalRecords.error.forbidden",NOT_FOUND:"medicalRecords.detailUnavailable",RECORD_ALREADY_EXISTS:"medicalRecords.error.duplicate",INVALID_INPUT:"medicalRecords.error.invalid",INVALID_PATIENT:"medicalRecords.error.invalidPatient",RECORD_LOCKED:"medicalRecords.error.locked",INVALID_TRANSITION:"medicalRecords.error.transition",REASON_REQUIRED:"medicalRecords.error.reason",RATE_LIMITED:"medicalRecords.error.rate",
+} as Record<string,HealthClinicalKey>)[String(code)] || "medicalRecords.saveFailed";
 
 const SUMMARY_FIELDS=[
   ["summary","medicalRecords.field.summary","medicalRecords.help.summary"],
@@ -50,165 +47,202 @@ const emptyItem=():Form=>({entity:"history",category:"MEDICAL",label:"",descript
 
 function controlledLabel(locale:HealthClinicalLocale,value:string,map:Readonly<Record<string,HealthClinicalKey>>){
   const key=map[value];
-  return key?healthClinicalT(locale,key):value;
+  return key?healthClinicalT(locale,key):healthClinicalT(locale,"medicalRecords.unknown");
 }
 
-export function HealthMedicalRecordsWorkspace({organizationId,initialPatientLegacyRecordId}:{organizationId:string;initialPatientLegacyRecordId?:string}) {
+
+export function HealthMedicalRecordsWorkspace(props:{organizationId:string;initialPatientLegacyRecordId?:string}) {
+  return <DpiWorkspace key={props.organizationId} {...props}/>;
+}
+function DpiWorkspace({organizationId,initialPatientLegacyRecordId}:{organizationId:string;initialPatientLegacyRecordId?:string}) {
   const locale=useHealthClinicalLocale();
-  const intlLocale=locale==="en"?"en-US":"fr-FR";
   const t=useCallback<T>((key,values)=>healthClinicalT(locale,key,values),[locale]);
-  const initialHandled=useRef("");
-  const [records,setRecords]=useState<MedicalRecord[]>([]),[patients,setPatients]=useState<Patient[]>([]),[permissions,setPermissions]=useState<Permissions>({canCreate:false,canUpdate:false,canArchive:false,canManageStructuredItems:false,canViewSensitive:false,canManageConfidentialNotes:false});
-  const [loading,setLoading]=useState(true),[message,setMessage]=useState(""),[query,setQuery]=useState(""),[status,setStatus]=useState("");
-  useToastMessage(message);
-  const [formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<MedicalRecord|null>(null),[form,setForm]=useState<Form>(()=>emptyForm());
-  const [detail,setDetail]=useState<MedicalRecord|null>(null),[consultations,setConsultations]=useState<Consultation[]>([]),[labRequests,setLabRequests]=useState<LabRequest[]>([]),[dispensations,setDispensations]=useState<Dispensation[]>([]),[itemOpen,setItemOpen]=useState(false),[itemForm,setItemForm]=useState<Form>(()=>emptyItem()),[pendingAction,setPendingAction]=useState<{record:MedicalRecord;action:"archive"|"reactivate"}|null>(null),[reason,setReason]=useState("");
-
-  const load=useCallback(async()=>{
-    setLoading(true);
-    const response=await fetch(`/api/enterprise/${organizationId}/healthcare/medical-records`,{cache:"no-store"});
-    const body=await response.json().catch(()=>null) as {records?:MedicalRecord[];patients?:Patient[];permissions?:Permissions;message?:string}|null;
-    if(response.ok&&body?.records&&body.patients&&body.permissions){setRecords(body.records);setPatients(body.patients);setPermissions(body.permissions)}
-    else setMessage(body?.message||t("medicalRecords.loadFailed"));
-    setLoading(false);
-  },[organizationId,t]);
-
-  const openDetail=useCallback(async(record:MedicalRecord)=>{
-    const response=await fetch(`/api/enterprise/${organizationId}/healthcare/medical-records/${record.id}`,{cache:"no-store"});
-    const body=await response.json().catch(()=>null) as {record?:MedicalRecord;consultations?:Consultation[];labRequests?:LabRequest[];pharmacyDispensations?:Dispensation[];message?:string}|null;
-    if(response.ok&&body?.record){setDetail(body.record);setConsultations(body.consultations||[]);setLabRequests(body.labRequests||[]);setDispensations(body.pharmacyDispensations||[])}
-    else setMessage(body?.message||t("medicalRecords.detailUnavailable"));
-  },[organizationId,t]);
-
-  useEffect(()=>{void load()},[load]);
+  const base=`/api/enterprise/${organizationId}/healthcare/medical-records`;
+  const [records,setRecords]=useState<MedicalRecord[]>([]),[patients,setPatients]=useState<Patient[]>([]),[permissions,setPermissions]=useState(noPermissions);
+  const [loading,setLoading]=useState(true),[listError,setListError]=useState(false),[query,setQuery]=useState(""),[status,setStatus]=useState(""),[page,setPage]=useState(1),[total,setTotal]=useState(0),[filtered,setFiltered]=useState(0),[pageSize,setPageSize]=useState(15),[patientQuery,setPatientQuery]=useState(""),[reload,setReload]=useState(0);
+  const [notice,setNotice]=useState<{description:string;tone:"success"|"error"}|null>(null);
+  useToastMessage(notice);
+  const [busy,setBusy]=useState(false),[formOpen,setFormOpen]=useState(false),[editing,setEditing]=useState<MedicalRecord|null>(null),[form,setForm]=useState<Form>(emptyForm),[selectedPatient,setSelectedPatient]=useState<Patient|null>(null);
+  const [detail,setDetail]=useState<MedicalRecord|null>(null),[detailPermissions,setDetailPermissions]=useState(noPermissions),[detailLoading,setDetailLoading]=useState(false);
+  const [itemOpen,setItemOpen]=useState(false),[itemForm,setItemForm]=useState<Form>(emptyItem);
+  const [pending,setPending]=useState<{record:MedicalRecord;action:"archive"|"reactivate";item?:DpiEntry}|null>(null),[reason,setReason]=useState("");
+  const [formError,setFormError]=useState("");
+  const initialHandled=useRef(""),detailsRequest=useRef(0);
+  const report=useCallback((description:string,tone:"success"|"error")=>setNotice({description,tone}),[]);
+  const openDetail=useCallback(async(record:MedicalRecord,edit=false)=>{
+    const request=++detailsRequest.current;setDetail(null);setDetailLoading(true);
+    try{
+      const response=await fetch(`${base}/${record.id}`,{cache:"no-store"});
+      const data=await response.json();
+      if(request!==detailsRequest.current)return;
+      if(!response.ok||!data.record)throw new Error(String(data.error||"NOT_FOUND"));
+      setDetail(data.record);setDetailPermissions({...noPermissions,...data.permissions});
+      if(edit&&data.permissions?.canUpdate){setEditing(data.record);setSelectedPatient(data.record.patient);setForm({...emptyForm(),...Object.fromEntries(Object.keys(emptyForm()).map(key=>[key,String(data.record[key]??"")]))});setFormError("");setFormOpen(true)}
+    }catch(error){if(request===detailsRequest.current)report(t(errorKey(error instanceof Error?error.message:null)),"error")}
+    finally{if(request===detailsRequest.current)setDetailLoading(false)}
+  },[base,report,t]);
   useEffect(()=>{
-    if(!initialPatientLegacyRecordId||initialHandled.current===initialPatientLegacyRecordId||!patients.length)return;
-    const patient=patients.find(item=>item.legacyRecordId===initialPatientLegacyRecordId);
-    if(patient){
-      initialHandled.current=initialPatientLegacyRecordId;
-      const existing=records.find(item=>item.patientId===patient.id);
-      if(existing)void openDetail(existing);
-      else if(permissions.canCreate){setEditing(null);setForm({...emptyForm(),patientId:patient.id});setFormOpen(true)}
-    }
-  },[initialPatientLegacyRecordId,patients,records,permissions.canCreate,openDetail]);
-
-  const filtered=useMemo(()=>records.filter(item=>{
-    const text=`${item.patient.fullName} ${item.patient.patientNumber} ${item.recordNumber}`.toLocaleLowerCase(intlLocale);
-    return(!query||text.includes(query.toLocaleLowerCase(intlLocale)))&&(!status||item.status===status);
-  }),[records,query,status,intlLocale]);
-  const list=useSmartList({items:filtered,pageSize:12,getSearchText:useCallback((item:MedicalRecord)=>`${item.patient.fullName} ${item.patient.patientNumber} ${item.recordNumber}`,[])});
-
+    const controller=new AbortController();
+    setLoading(true);setListError(false);
+    const timer=setTimeout(async()=>{
+      try{
+        const params=new URLSearchParams({page:String(page),q:query,status,patientQuery});
+        if(initialPatientLegacyRecordId&&initialHandled.current!==initialPatientLegacyRecordId)params.set("patientLegacyId",initialPatientLegacyRecordId);
+        const response=await fetch(`${base}?${params}`,{cache:"no-store",signal:controller.signal});
+        const data=await response.json();
+        if(controller.signal.aborted)return;
+        if(!response.ok)throw new Error("LOAD_FAILED");
+        setRecords(data.records);setPatients(data.patients);setPermissions(data.permissions);setTotal(data.totalCount);setFiltered(data.filteredCount);setPageSize(data.pageSize);
+        if(page>Math.max(1,Math.ceil(data.filteredCount/data.pageSize)))setPage(Math.max(1,Math.ceil(data.filteredCount/data.pageSize)));
+        if(initialPatientLegacyRecordId&&initialHandled.current!==initialPatientLegacyRecordId){
+          initialHandled.current=initialPatientLegacyRecordId;
+          if(data.target?.record)void openDetail(data.target.record);
+          else if(data.target?.patient&&data.permissions.canCreate){setEditing(null);setSelectedPatient(data.target.patient);setForm({...emptyForm(),patientId:data.target.patient.id});setFormOpen(true)}
+        }
+      }catch{if(!controller.signal.aborted){setRecords([]);setListError(true);setPermissions(noPermissions)}}
+      finally{if(!controller.signal.aborted)setLoading(false)}
+    },200);
+    return()=>{clearTimeout(timer);controller.abort()};
+  },[base,page,query,status,patientQuery,reload,initialPatientLegacyRecordId,openDetail]);
   function change(key:string,value:string){setForm(current=>({...current,[key]:value}))}
-  function openCreate(){setEditing(null);setForm(emptyForm());setFormOpen(true)}
-  function openEdit(record:MedicalRecord){setEditing(record);setForm({...emptyForm(),...Object.fromEntries(Object.keys(emptyForm()).map(key=>[key,record[key]===null||record[key]===undefined?"":String(record[key])]))});setFormOpen(true)}
-
+  function openCreate(){setEditing(null);setSelectedPatient(null);setForm(emptyForm());setPatientQuery("");setFormError("");setFormOpen(true)}
+  function openEdit(record:MedicalRecord){void openDetail(record,true)}
+  function closeDetail(){detailsRequest.current++;setDetailLoading(false);setDetail(null)}
+  async function mutate(path:string,method:string,data:object,success:HealthClinicalKey){
+    setBusy(true);setFormError("");
+    try{
+      const response=await fetch(path,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok){const error=t(errorKey(result?.error));setFormError(error);report(error,"error");return false}
+      report(t(success),"success");setReload(n=>n+1);return true;
+    }catch{const error=t("medicalRecords.saveFailed");setFormError(error);report(error,"error");return false}
+    finally{setBusy(false)}
+  }
   async function save(event:FormEvent){
-    event.preventDefault();
-    const response=await fetch(editing?`/api/enterprise/${organizationId}/healthcare/medical-records/${editing.id}`:`/api/enterprise/${organizationId}/healthcare/medical-records`,{method:editing?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(form)});
-    const body=await response.json().catch(()=>null) as {message?:string}|null;
-    setMessage(response.ok?(editing?t("medicalRecords.updated"):t("medicalRecords.created")):body?.message||t("medicalRecords.saveFailed"));
-    if(response.ok){setFormOpen(false);setDetail(null);await load()}
+    event.preventDefault();if(busy)return;
+    if(await mutate(editing?`${base}/${editing.id}`:base,editing?"PATCH":"POST",{...form,...(editing?{expectedUpdatedAt:editing.updatedAt}:{})},editing?"medicalRecords.updated":"medicalRecords.created")){
+      setFormOpen(false);if(editing)void openDetail(editing);else closeDetail();
+    }
   }
-
-  async function runRecordAction(){
-    if(!pendingAction)return;
-    const response=await fetch(`/api/enterprise/${organizationId}/healthcare/medical-records/${pendingAction.record.id}`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:pendingAction.action,reason})});
-    const body=await response.json().catch(()=>null) as {message?:string}|null;
-    setMessage(response.ok?t("medicalRecords.actionSaved"):body?.message||t("medicalRecords.actionFailed"));
-    setPendingAction(null);setReason("");setDetail(null);if(response.ok)await load();
-  }
-
   async function saveItem(event:FormEvent){
-    event.preventDefault();if(!detail)return;
-    const response=await fetch(`/api/enterprise/${organizationId}/healthcare/medical-records/${detail.id}/items`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(itemForm)});
-    const body=await response.json().catch(()=>null) as {message?:string}|null;
-    setMessage(response.ok?t("medicalRecords.itemAdded"):body?.message||t("medicalRecords.itemAddFailed"));
-    if(response.ok){setItemOpen(false);setItemForm(emptyItem());await openDetail(detail);await load()}
+    event.preventDefault();if(!detail||busy)return;
+    if(await mutate(`${base}/${detail.id}/items`,"POST",{...itemForm,expectedUpdatedAt:detail.updatedAt},"medicalRecords.itemAdded")){
+      setItemOpen(false);setItemForm(emptyItem());void openDetail(detail);
+    }
   }
-
-  const statusOptions=useMemo(()=>({ACTIVE:healthClinicalStatusLabel(locale,"ACTIVE"),ARCHIVED:healthClinicalStatusLabel(locale,"ARCHIVED")}),[locale]);
-
-  return <section className="min-w-0 space-y-4 overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-surface p-3 sm:p-5">
+  async function runAction(){
+    if(!pending||busy)return;
+    const {record,action,item}=pending;
+    const itemAction=item?.kind==="alert"?"resolve":action;
+    if(await mutate(`${base}/${record.id}${item?"/items":""}`,"PATCH",{expectedUpdatedAt:record.updatedAt,reason,action:itemAction,...(item?{entity:item.kind,itemId:item.id}:{})},"medicalRecords.actionSaved")){
+      setPending(null);setReason("");void openDetail(record);
+    }
+  }
+  const opts=Object.fromEntries([...new Map([...patients,...(selectedPatient?[selectedPatient]:[])].map(p=>[p.id,p])).values()].map(p=>[p.id,`${p.patientNumber} · ${p.fullName}`]));
+  const active=detail?.clinicalVisible&&detail.status==="ACTIVE";
+  const loadingText=t("medicalRecords.loading");
+  return <section className="w-full min-w-0 max-w-full space-y-4">
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0"><h3 className="text-xl font-black text-dtsc-ink">{t("medicalRecords.title")}</h3><p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{t("medicalRecords.description")}</p></div>
-      {permissions.canCreate&&<Button className="w-full sm:w-auto" onClick={openCreate}><Plus/>{t("medicalRecords.new")}</Button>}
+      <div className="min-w-0"><h3 className="text-title font-semibold">{t("medicalRecords.title")}</h3><p className="text-meta text-dtsc-muted">{t("medicalRecords.description")}</p></div>
+      {permissions.canCreate&&<Button onClick={openCreate}><Plus/>{t("medicalRecords.new")}</Button>}
     </div>
-    <div className="grid min-w-0 gap-2 sm:grid-cols-2"><Filter label={t("medicalRecords.filter.status")}><Choice value={status} set={setStatus} options={statusOptions} all={t("medicalRecords.allStatuses")}/></Filter></div>
-    <ListControls query={query} onQueryChange={setQuery} page={list.page} pageCount={list.pageCount} totalCount={records.length} filteredCount={filtered.length} onPageChange={list.setPage} placeholder={t("medicalRecords.searchPlaceholder")}/>
-    {loading?<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[1,2,3].map(id=><div key={id} className="h-40 animate-pulse rounded-2xl bg-dtsc-page"/>)}</div>:<div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.paginatedItems.map(record=><RecordCard key={record.id} record={record} permissions={permissions} locale={locale} t={t} detail={openDetail} edit={openEdit} action={action=>setPendingAction({record,action})}/>)}</div>}
-    {!loading&&!filtered.length&&(
-      <Empty text={t("medicalRecords.empty")}/>
-    )}
-    <Dialog open={formOpen} onClose={()=>setFormOpen(false)} title={editing?t("medicalRecords.form.editTitle",{number:editing.recordNumber}):t("medicalRecords.form.newTitle")} description={t("medicalRecords.form.description")} className="h-[94dvh] max-w-6xl">
+    <div className="flex flex-wrap items-center gap-2" aria-label={t("medicalRecords.filter.status")}>
+      {["","ACTIVE","ARCHIVED"].map(value=><Button key={value} variant="ghost" aria-pressed={status===value} className={status===value?"bg-dtsc-selected":""} onClick={()=>{setStatus(value);setPage(1)}}>{value?healthClinicalStatusLabel(locale,value):t("medicalRecords.allStatuses")}</Button>)}
+    </div>
+    <ListControls query={query} onQueryChange={value=>{setQuery(value);setPage(1)}} page={page} pageCount={Math.max(1,Math.ceil(filtered/pageSize))} totalCount={total} filteredCount={filtered} onPageChange={setPage} placeholder={t("medicalRecords.searchPlaceholder")}/>
+    {loading?<p role="status" className="text-meta text-dtsc-muted">{loadingText}</p>:listError?<div role="alert"><p>{t("medicalRecords.loadFailed")}</p><Button variant="outline" onClick={()=>setReload(n=>n+1)}>{t("medicalRecords.retry")}</Button></div>:records.length?<BusinessList ariaLabel={t("medicalRecords.title")}>
+      {records.map(record=>{
+        const actions:ActionMenuItem[]=[{key:"detail",label:t("medicalRecords.action.viewRecord"),icon:Eye,onSelect:()=>void openDetail(record)}];
+        if(record.clinicalVisible&&permissions.canUpdate&&record.status==="ACTIVE")actions.push({key:"edit",label:t("medicalRecords.action.editSummary"),icon:FilePenLine,onSelect:()=>openEdit(record)});
+        if(record.clinicalVisible&&permissions.canArchive)actions.push({key:"state",label:t(record.status==="ACTIVE"?"medicalRecords.action.archive":"medicalRecords.action.reactivate"),icon:record.status==="ACTIVE"?Archive:RotateCcw,onSelect:()=>{setReason("");setFormError("");setPending({record,action:record.status==="ACTIVE"?"archive":"reactivate"})}});
+        return <BusinessListItem key={record.id} title={record.patient.fullName} status={<StatusBadge tone={record.status==="ACTIVE"?"success":"neutral"}>{healthClinicalStatusLabel(locale,record.status)}</StatusBadge>} meta={`${record.patient.patientNumber} · ${record.recordNumber} · ${controlledLabel(locale,record.confidentialityLevel,CONFIDENTIALITY_KEYS)}`} description={t("medicalRecords.updatedAt",{date:healthClinicalDateTime(record.updatedAt,locale)})} onOpen={()=>void openDetail(record)} actions={<ActionMenu items={actions}/>}/>;
+      })}
+    </BusinessList>:<p className="text-meta text-dtsc-muted">{t("medicalRecords.empty")}</p>}
+    <Dialog open={detailLoading||Boolean(detail)} onClose={closeDetail} title={detail?`${detail.patient.fullName} · ${detail.recordNumber}`:t("medicalRecords.detailFallbackTitle")} description={t("medicalRecords.detailDescription")} className="h-[94dvh] max-w-6xl" mobileFullscreen>
+      {detailLoading?<p role="status">{loadingText}</p>:detail&&<div className="min-w-0 space-y-5">
+        <div className="flex flex-wrap gap-2"><StatusBadge>{healthClinicalStatusLabel(locale,detail.status)}</StatusBadge><StatusBadge>{controlledLabel(locale,detail.confidentialityLevel,CONFIDENTIALITY_KEYS)}</StatusBadge></div>
+        {!detail.clinicalVisible?<p className="rounded-group bg-dtsc-soft p-3 text-body">{t("medicalRecords.restricted")}</p>:<>
+          {Boolean(detail.activeAlertCount)&&<section className="space-y-2 rounded-group bg-dtsc-warning-soft p-3"><h4 className="text-heading">{t("medicalRecords.section.activeAlerts")} · {detail.activeAlertCount}</h4>{detail.alerts?.map(item=><div key={item.id} className="min-w-0 break-words"><StatusBadge tone="danger">{controlledLabel(locale,item.severity,SEVERITY_KEYS)}</StatusBadge> <strong>{item.title}</strong><p className="text-meta">{item.description}</p></div>)}{(detail.activeAlertCount||0)>10&&<p className="text-meta">{t("medicalRecords.moreAlerts")}</p>}</section>}
+          <div className="flex flex-wrap gap-2">
+            {active&&detailPermissions.canUpdate&&<Button onClick={()=>openEdit(detail)}><FilePenLine/>{t("medicalRecords.action.editSummary")}</Button>}
+            {active&&detailPermissions.canManageStructuredItems&&<Button variant="outline" onClick={()=>{setItemForm(emptyItem());setFormError("");setItemOpen(true)}}><Plus/>{t("medicalRecords.itemDialogTitle")}</Button>}
+          </div>
+          <details open className="min-w-0 border-b border-dtsc-border pb-3"><summary className="cursor-pointer py-2 text-heading font-semibold">{t("medicalRecords.section.summary")}</summary><div className="grid min-w-0 gap-3 sm:grid-cols-2">{SUMMARY_FIELDS.map(([key,label])=><div key={key} className="min-w-0"><p className="text-meta text-dtsc-muted">{t(label)}</p><p className="break-words whitespace-pre-wrap text-body">{String(detail[key]||t("medicalRecords.noPrecision"))}</p></div>)}</div></details>
+          <TimelineView key={detail.id+detail.updatedAt} base={base} record={detail} locale={locale} t={t} writable={Boolean(active&&detailPermissions.canManageStructuredItems)} onAction={item=>{setReason("");setFormError("");setPending({record:detail,item,action:item.status==="ARCHIVED"?"reactivate":"archive"})}}/>
+        </>}
+      </div>}
+    </Dialog>
+    <Dialog open={formOpen} onClose={()=>{if(!busy)setFormOpen(false)}} title={editing?t("medicalRecords.form.editTitle",{number:editing.recordNumber}):t("medicalRecords.form.newTitle")} description={t("medicalRecords.form.description")} className="h-[94dvh] max-w-4xl" mobileFullscreen>
       <form onSubmit={save} className="grid min-w-0 gap-4 overflow-x-hidden">
-        <Section title={t("medicalRecords.section.patientConfidentiality")}><Grid>
-          <F label={t("medicalRecords.field.patient")} help={t("medicalRecords.help.patient")}><select required disabled={Boolean(editing)} value={form.patientId} onChange={event=>change("patientId",event.target.value)} className={selectClass}><option value="">{t("medicalRecords.selectPatient")}</option>{patients.filter(patient=>editing?.patientId===patient.id||!records.some(record=>record.patientId===patient.id)).map(patient=><option key={patient.id} value={patient.id}>{patient.patientNumber} · {patient.fullName}</option>)}</select></F>
-          <F label={t("medicalRecords.field.confidentiality")} help={t("medicalRecords.help.confidentiality")}><Choice value={form.confidentialityLevel} set={value=>change("confidentialityLevel",value)} options={Object.fromEntries(Object.keys(CONFIDENTIALITY_KEYS).map(code=>[code,controlledLabel(locale,code,CONFIDENTIALITY_KEYS)]))}/></F>
-        </Grid></Section>
-        {SUMMARY_FIELDS.map(([key,labelKey,helpKey])=><F key={key} label={t(labelKey)} help={t(helpKey)}><textarea value={form[key]} onChange={event=>change(key,event.target.value)} className="min-h-24 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm"/></F>)}
-        <Button type="submit">{editing?t("medicalRecords.saveChanges"):t("medicalRecords.create")}</Button>
+        {formError&&<p role="alert" className="text-dtsc-danger">{formError}</p>}
+        <F label={t("medicalRecords.field.patient")} help={t("medicalRecords.help.patient")}>{editing?<p>{editing.patient.fullName}</p>:<><Input value={patientQuery} onChange={event=>setPatientQuery(event.target.value)} placeholder={t("medicalRecords.searchPatient")} aria-label={t("medicalRecords.searchPatient")} maxLength={120}/><Choice value={form.patientId} set={value=>{setSelectedPatient(patients.find(p=>p.id===value)||selectedPatient);change("patientId",value)}} options={opts} all={t("medicalRecords.selectPatient")}/></>}</F>
+        <F label={t("medicalRecords.field.confidentiality")} help={t("medicalRecords.help.confidentiality")}><Choice value={form.confidentialityLevel} set={value=>change("confidentialityLevel",value)} options={Object.fromEntries((editing?detailPermissions.levels:permissions.levels).map(code=>[code,controlledLabel(locale,code,CONFIDENTIALITY_KEYS)]))}/></F>
+        {SUMMARY_FIELDS.map(([key,labelKey,helpKey])=><F key={key} label={t(labelKey)} help={t(helpKey)}><textarea value={form[key]} onChange={event=>change(key,event.target.value)} className="min-h-24 min-w-0 rounded-control border border-input bg-dtsc-surface p-3 text-body"/></F>)}
+        <Button type="submit" disabled={busy||!form.patientId}>{busy?loadingText:editing?t("medicalRecords.saveChanges"):t("medicalRecords.create")}</Button>
       </form>
     </Dialog>
-    <Dialog open={Boolean(detail)} onClose={()=>setDetail(null)} title={detail?`${detail.recordNumber} · ${detail.patient.fullName}`:t("medicalRecords.detailFallbackTitle")} description={t("medicalRecords.detailDescription")} className="h-[94dvh] max-w-7xl">{detail&&<RecordDetail record={detail} consultations={consultations} labRequests={labRequests} dispensations={dispensations} permissions={permissions} locale={locale} t={t} edit={openEdit} addItem={entity=>{setItemForm({...emptyItem(),entity});setItemOpen(true)}}/>}</Dialog>
-    <Dialog open={itemOpen} onClose={()=>setItemOpen(false)} title={t("medicalRecords.itemDialogTitle")} description={t("medicalRecords.itemDialogDescription")} className="h-[90dvh] max-w-3xl"><ItemForm form={itemForm} locale={locale} t={t} set={(key,value)=>setItemForm(current=>({...current,[key]:value}))} save={saveItem} canConfidential={permissions.canManageConfidentialNotes}/></Dialog>
-    <Dialog open={Boolean(pendingAction)} onClose={()=>setPendingAction(null)} title={pendingAction?.action==="archive"?t("medicalRecords.action.archiveTitle"):t("medicalRecords.action.reactivateTitle")} description={t("medicalRecords.action.reasonDescription")}><F label={t("medicalRecords.field.reason")} help={t("medicalRecords.help.reason")}><textarea required value={reason} onChange={event=>setReason(event.target.value)} className="min-h-28 rounded-xl border border-dtsc-border bg-dtsc-surface p-3"/></F><Button onClick={()=>void runRecordAction()} className="mt-4">{t("medicalRecords.confirm")}</Button></Dialog>
+    <Dialog open={itemOpen} onClose={()=>{if(!busy)setItemOpen(false)}} title={t("medicalRecords.itemDialogTitle")} description={t("medicalRecords.itemDialogDescription")} className="h-[90dvh] max-w-3xl" mobileFullscreen>{formError&&<p role="alert" className="text-dtsc-danger">{formError}</p>}<ItemForm form={itemForm} locale={locale} t={t} set={(key,value)=>setItemForm(current=>({...current,[key]:value}))} save={saveItem} canConfidential={detailPermissions.canManageConfidentialNotes} director={detailPermissions.canViewDirectorNotes} busy={busy}/></Dialog>
+    <Dialog open={Boolean(pending)} onClose={()=>{if(!busy)setPending(null)}} title={pending?.item?.kind==="alert"?t("medicalRecords.resolveAlert"):pending?.action==="archive"?t("medicalRecords.action.archiveTitle"):t("medicalRecords.action.reactivateTitle")} description={t("medicalRecords.action.reasonDescription")}>
+      {formError&&<p role="alert" className="text-dtsc-danger">{formError}</p>}
+      {pending?.item?.title&&<p className="break-words">{pending.item.title}</p>}
+      <F label={t("medicalRecords.field.reason")} help={t("medicalRecords.help.reason")}><textarea value={reason} onChange={event=>setReason(event.target.value)} maxLength={2000} className="min-h-24 w-full rounded-control border border-input bg-dtsc-surface p-3"/></F>
+      <Button onClick={()=>void runAction()} disabled={busy||!reason.trim()} className="mt-3">{busy?loadingText:t("medicalRecords.confirm")}</Button>
+    </Dialog>
+  </section>;
+}
+
+const sourceKey:Record<DpiSource,HealthClinicalKey>={stay:"medicalRecords.source.stay",consultation:"medicalRecords.section.consultations",laboratory:"medicalRecords.section.laboratory",pharmacy:"medicalRecords.section.pharmacy",document:"medicalRecords.source.document",history:"medicalRecords.section.history",allergy:"medicalRecords.section.allergies",treatment:"medicalRecords.section.treatments",alert:"medicalRecords.section.alerts",note:"medicalRecords.section.confidentialNotes",event:"medicalRecords.section.recordHistory"};
+function TimelineView({base,record,locale,t,writable,onAction}:{base:string;record:MedicalRecord;locale:HealthClinicalLocale;t:T;writable:boolean;onAction:(item:DpiEntry)=>void}){
+  const [data,setData]=useState<Timeline|null>(null),[kind,setKind]=useState("all"),[cursors,setCursors]=useState<(string|null)[]>([null]),[loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0);
+  const cursor=cursors.at(-1);
+  useEffect(()=>{
+    const controller=new AbortController();setLoading(true);setError(false);setData(null);
+    const params=new URLSearchParams({view:"timeline",kind});if(cursor)params.set("cursor",cursor);
+    void fetch(`${base}/${record.id}?${params}`,{cache:"no-store",signal:controller.signal}).then(async response=>{
+      if(!response.ok)throw new Error("TIMELINE_FAILED");
+      const next=await response.json();if(!controller.signal.aborted)setData(next);
+    }).catch(()=>{if(!controller.signal.aborted)setError(true)}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
+    return()=>controller.abort();
+  },[base,record.id,kind,cursor,retry]);
+  const [knownSources,setKnownSources]=useState<DpiSource[]>([]);
+  useEffect(()=>{if(data)setKnownSources(data.sources)},[data]);
+  return <section className="min-w-0 space-y-3" data-dpi-timeline>
+    <h4 className="text-heading font-semibold">{t("medicalRecords.timeline")}</h4>
+    <F label={t("medicalRecords.timelineFilter")} help={t("medicalRecords.timelineHelp")}><Choice value={kind} set={value=>{setKind(value);setCursors([null])}} options={{all:t("medicalRecords.allSources"),...Object.fromEntries(knownSources.map(source=>[source,t(sourceKey[source])]))}}/></F>
+    {loading?<p role="status">{t("medicalRecords.loading")}</p>:error?<div role="alert"><p>{t("medicalRecords.timelineFailed")}</p><Button variant="outline" onClick={()=>setRetry(n=>n+1)}>{t("medicalRecords.retry")}</Button></div>:data&&<>
+      {data.entries.length?<ol className="min-w-0 divide-y divide-dtsc-border">{data.entries.map(item=>{
+        const actionable=writable&&(["history","allergy","treatment"].includes(item.kind)&&["ACTIVE","ARCHIVED"].includes(item.status||"")||item.kind==="alert"&&item.status==="ACTIVE");
+        const detailKey=item.detail?(`medicalRecords.detail.${item.detail}` as HealthClinicalKey):null;
+        const detailLabel=detailKey?t(detailKey):"";
+        const statusKey=item.status?(`medicalRecords.detail.${item.status}` as HealthClinicalKey):null;
+        const statusLabel=statusKey?t(statusKey):"";
+        const localizedStatus=item.status?healthClinicalStatusLabel(locale,item.status):"";
+        return <li key={item.kind+":"+item.id} className="min-w-0 space-y-1 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-meta font-semibold text-dtsc-info">{t(sourceKey[item.kind])}</span><time dateTime={item.date} className="text-meta text-dtsc-muted">{healthClinicalDateTime(item.date,locale)}</time></div>
+          {item.reference&&<p className="break-words text-meta text-dtsc-muted">{item.reference}</p>}
+          {item.title&&<p className="break-words font-semibold">{item.title}</p>}{item.description&&<p className="break-words whitespace-pre-wrap text-body">{item.description}</p>}
+          <div className="flex flex-wrap gap-2">{item.status&&<StatusBadge>{statusKey&&statusLabel!==statusKey?statusLabel:localizedStatus!==item.status?localizedStatus:t("medicalRecords.unknown")}</StatusBadge>}{detailLabel&&detailLabel!==detailKey&&<StatusBadge>{detailLabel}</StatusBadge>}</div>
+          {actionable&&<ActionMenu items={[{key:"state",label:t(item.kind==="alert"?"medicalRecords.resolveAlert":item.status==="ARCHIVED"?"medicalRecords.action.reactivate":"medicalRecords.action.archive"),icon:item.status==="ARCHIVED"?RotateCcw:Archive,onSelect:()=>onAction(item)}]}/>}
+        </li>
+      })}</ol>:<p className="text-meta text-dtsc-muted">{t("medicalRecords.timelineEmpty")}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="outline" disabled={cursors.length===1} onClick={()=>setCursors(c=>c.slice(0,-1))}>{t("medicalRecords.previous")}</Button><span className="text-meta">{t("medicalRecords.page",{page:cursors.length})}</span><Button variant="outline" disabled={!data.nextCursor} onClick={()=>{if(data.nextCursor)setCursors(c=>[...c,data.nextCursor])}}>{t("medicalRecords.next")}</Button></div>
+    </>}
   </section>
 }
-
-function RecordCard({record,permissions,locale,t,detail,edit,action}:{record:MedicalRecord;permissions:Permissions;locale:HealthClinicalLocale;t:T;detail:(record:MedicalRecord)=>Promise<void>;edit:(record:MedicalRecord)=>void;action:(action:"archive"|"reactivate")=>void}){
-  const actions:ActionMenuItem[]=[{key:"detail",label:permissions.canViewSensitive?t("medicalRecords.action.viewRecord"):t("medicalRecords.action.viewAdminSummary"),icon:Eye,onSelect:()=>void detail(record)}];
-  if(permissions.canUpdate&&record.status==="ACTIVE")actions.push({key:"edit",label:t("medicalRecords.action.editSummary"),icon:FilePenLine,onSelect:()=>edit(record)});
-  if(permissions.canArchive)actions.push(record.status==="ACTIVE"?{key:"archive",label:t("medicalRecords.action.archive"),icon:Archive,destructive:true,onSelect:()=>action("archive")}:{key:"reactivate",label:t("medicalRecords.action.reactivate"),icon:RotateCcw,onSelect:()=>action("reactivate")});
-  return <article className="relative min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4 pr-14"><div className="absolute right-3 top-3"><ActionMenu items={actions}/></div><div className="flex flex-wrap gap-2"><Badge text={healthClinicalStatusLabel(locale,record.status)}/><Badge text={t("medicalRecords.alertCount",{count:record.activeAlertCount||0})}/></div><button type="button" onClick={()=>void detail(record)} className="mt-3 block min-w-0 text-left"><p className="text-xs font-black uppercase text-cyan-700 dark:text-cyan-300">{record.recordNumber}</p><h4 className="mt-1 break-words font-black">{record.patient.fullName}</h4><p className="mt-1 text-sm text-dtsc-muted">{record.patient.patientNumber} · {controlledLabel(locale,record.confidentialityLevel,CONFIDENTIALITY_KEYS)}</p><p className="mt-2 text-xs font-bold text-dtsc-muted">{t("medicalRecords.updatedAt",{date:healthClinicalDateTime(record.updatedAt,locale)})}</p></button></article>
-}
-
-function RecordDetail({record,consultations,labRequests,dispensations,permissions,locale,t,edit,addItem}:{record:MedicalRecord;consultations:Consultation[];labRequests:LabRequest[];dispensations:Dispensation[];permissions:Permissions;locale:HealthClinicalLocale;t:T;edit:(record:MedicalRecord)=>void;addItem:(entity:string)=>void}){
-  return <div className="grid min-w-0 gap-4 overflow-x-hidden">
-    {record.alerts?.some(item=>item.status==="ACTIVE")&&<Section title={t("medicalRecords.section.activeAlerts")}><div className="grid gap-2">{record.alerts.filter(item=>item.status==="ACTIVE").map(item=><ItemCard key={item.id} title={String(item.title)} text={String(item.description||t("medicalRecords.noPrecision"))} badge={controlledLabel(locale,String(item.severity),SEVERITY_KEYS)}/>)}</div></Section>}
-    <div className="flex flex-wrap gap-2">
-      {permissions.canUpdate&&<Button onClick={()=>edit(record)}><FilePenLine/>{t("medicalRecords.action.editSummary")}</Button>}
-      {permissions.canManageStructuredItems&&(["history","allergy","treatment","alert"] as const).map(entity=><Button key={entity} variant="outline" onClick={()=>addItem(entity)}><Plus/>{t("medicalRecords.action.addEntity",{entity:t(ENTITY_KEYS[entity])})}</Button>)}
-      {permissions.canManageConfidentialNotes&&<Button variant="outline" onClick={()=>addItem("confidential_note")}><Plus/>{t("medicalRecords.action.addEntity",{entity:t(ENTITY_KEYS.confidential_note)})}</Button>}
-    </div>
-    <Section title={t("medicalRecords.section.summary")}><Grid>{SUMMARY_FIELDS.map(([key,labelKey])=><Info key={key} label={t(labelKey)} value={String(record[key]||t("common.notProvided"))}/>)}</Grid></Section>
-    <Collection title={t("medicalRecords.section.history")} emptyText={t("medicalRecords.empty.history")} items={record.historyItems} titleKey="label" textKey="description" locale={locale} t={t}/>
-    <Collection title={t("medicalRecords.section.allergies")} emptyText={t("medicalRecords.empty.allergies")} items={record.allergies} titleKey="allergen" textKey="reaction" locale={locale} t={t}/>
-    <Collection title={t("medicalRecords.section.treatments")} emptyText={t("medicalRecords.empty.treatments")} items={record.currentTreatments} titleKey="medicationName" textKey="indication" locale={locale} t={t}/>
-    <Collection title={t("medicalRecords.section.alerts")} emptyText={t("medicalRecords.empty.alerts")} items={record.alerts} titleKey="title" textKey="description" locale={locale} t={t}/>
-    {permissions.canManageConfidentialNotes&&(
-      <Collection title={t("medicalRecords.section.confidentialNotes")} emptyText={t("medicalRecords.empty.confidentialNotes")} items={record.confidentialNotes} titleKey="title" textKey="content" locale={locale} t={t}/>
-    )}
-    <Section title={t("medicalRecords.section.consultations")}><div className="grid gap-2">{consultations.map(item=><ItemCard key={item.id} title={`${item.consultationNumber} · ${item.chiefComplaint}`} text={`${healthClinicalDateTime(item.consultationDate,locale)} · ${item.professional.name}${item.finalDiagnosis?` · ${item.finalDiagnosis}`:""}`} badge={healthClinicalStatusLabel(locale,item.status)}/>)}</div>{!consultations.length&&<Empty text={t("medicalRecords.noConsultations")}/>}</Section>
-    <Section title={t("medicalRecords.section.pharmacy")}><div className="grid gap-2">{dispensations.map(item=><ItemCard key={item.id} title={`${item.product.productCode} · ${item.product.name}`} text={`${item.quantity} ${item.product.unit} · ${healthClinicalDateTime(item.dispensedAt,locale)} · ${item.dispensedBy.name}`} badge={healthClinicalStatusLabel(locale,item.billingStatus)}/>)}</div>{!dispensations.length&&<Empty text={t("medicalRecords.noPharmacy")}/>}</Section>
-    <Section title={t("medicalRecords.section.laboratory")}><div className="grid gap-2">{labRequests.map(item=><ItemCard key={item.id} title={`${item.labRequestNumber} · ${item.testLabel}`} text={`${healthClinicalDateTime(item.requestedAt,locale)}${item.resultText?` · ${item.resultText}`:""}`} badge={item.abnormalityLevel==="CRITICAL"?t("medicalRecords.resultCritical"):healthClinicalStatusLabel(locale,item.status)}/>)}</div>{!labRequests.length&&<Empty text={t("medicalRecords.noLaboratory")}/>}</Section>
-    <Section title={t("medicalRecords.section.recordHistory")}><div className="grid gap-2">{record.events?.map(item=><ItemCard key={item.id} title={`${item.eventType} · ${item.actor.name}`} text={`${item.summary} · ${healthClinicalDateTime(item.createdAt,locale)}`}/>)}</div></Section>
-  </div>
-}
-
-function ItemForm({form,locale,t,set,save,canConfidential}:{form:Form;locale:HealthClinicalLocale;t:T;set:(key:string,value:string)=>void;save:(event:FormEvent)=>Promise<void>;canConfidential:boolean}){
+function ItemForm({form,locale,t,set,save,canConfidential,director,busy}:{form:Form;locale:HealthClinicalLocale;t:T;set:(key:string,value:string)=>void;save:(event:FormEvent)=>Promise<void>;canConfidential:boolean;director:boolean;busy:boolean}){
   const entityOptions=["history","allergy","treatment","alert",...(canConfidential?["confidential_note"]:[])] as string[];
   return <form onSubmit={save} className="grid min-w-0 gap-3">
-    <F label={t("medicalRecords.item.type")} help={t("medicalRecords.help.itemType")}><select value={form.entity} onChange={event=>set("entity",event.target.value)} className={selectClass}>{entityOptions.map(entity=><option key={entity} value={entity}>{t(ENTITY_KEYS[entity as keyof typeof ENTITY_KEYS])}</option>)}</select></F>
+    <F label={t("medicalRecords.item.type")} help={t("medicalRecords.help.itemType")}><Choice value={form.entity} set={value=>{set("entity",value);set("severity","MODERATE")}} options={Object.fromEntries(entityOptions.map(entity=>[entity,t(ENTITY_KEYS[entity as keyof typeof ENTITY_KEYS])]))}/></F>
     {form.entity==="history"&&<><F label={t("medicalRecords.field.category")} help={t("medicalRecords.help.category")}><Choice value={form.category} set={value=>set("category",value)} options={Object.fromEntries(Object.keys(CATEGORY_KEYS).map(code=>[code,controlledLabel(locale,code,CATEGORY_KEYS)]))}/></F><Text name="label" label={t("medicalRecords.field.label")} form={form} set={set} t={t}/><Text name="description" label={t("medicalRecords.field.description")} form={form} set={set} t={t}/></>}
     {form.entity==="allergy"&&<><Text name="allergen" label={t("medicalRecords.field.allergen")} form={form} set={set} t={t}/><F label={t("medicalRecords.field.allergyType")} help={t("medicalRecords.help.allergyType")}><Choice value={form.allergyType} set={value=>set("allergyType",value)} options={Object.fromEntries(Object.keys(ALLERGY_TYPE_KEYS).map(code=>[code,controlledLabel(locale,code,ALLERGY_TYPE_KEYS)]))}/></F><Text name="reaction" label={t("medicalRecords.field.reaction")} form={form} set={set} t={t}/><F label={t("medicalRecords.field.severity")} help={t("medicalRecords.help.allergySeverity")}><Choice value={form.severity} set={value=>set("severity",value)} options={Object.fromEntries(["MILD","MODERATE","SEVERE","LIFE_THREATENING"].map(code=>[code,controlledLabel(locale,code,SEVERITY_KEYS)]))}/></F></>}
     {form.entity==="treatment"&&<><Text name="medicationName" label={t("medicalRecords.field.medicationName")} form={form} set={set} t={t}/><Text name="dosage" label={t("medicalRecords.field.dosage")} form={form} set={set} t={t}/><Text name="frequency" label={t("medicalRecords.field.frequency")} form={form} set={set} t={t}/><Text name="route" label={t("medicalRecords.field.route")} form={form} set={set} t={t}/><Text name="indication" label={t("medicalRecords.field.indication")} form={form} set={set} t={t}/></>}
     {form.entity==="alert"&&<><Text name="title" label={t("medicalRecords.field.alertTitle")} form={form} set={set} t={t}/><Text name="description" label={t("medicalRecords.field.description")} form={form} set={set} t={t}/><F label={t("medicalRecords.field.severity")} help={t("medicalRecords.help.alertSeverity")}><Choice value={form.severity} set={value=>set("severity",value)} options={Object.fromEntries(["MODERATE","HIGH","CRITICAL"].map(code=>[code,controlledLabel(locale,code,SEVERITY_KEYS)]))}/></F></>}
-    {form.entity==="confidential_note"&&<><Text name="title" label={t("medicalRecords.field.noteTitle")} form={form} set={set} t={t}/><Text name="content" label={t("medicalRecords.field.confidentialContent")} form={form} set={set} t={t}/></>}
-    <Button type="submit">{t("medicalRecords.addAndHistory")}</Button>
+    {form.entity==="confidential_note"&&<><Text name="title" label={t("medicalRecords.field.noteTitle")} form={form} set={set} t={t}/><Text name="content" label={t("medicalRecords.field.confidentialContent")} form={form} set={set} t={t}/><F label={t("medicalRecords.visibility")} help={t("medicalRecords.visibilityHelp")}><Choice value={form.visibility} set={value=>set("visibility",value)} options={{MEDICAL_TEAM:t("medicalRecords.medicalTeam"),...(director?{MEDICAL_DIRECTOR_ONLY:t("medicalRecords.directorOnly")}:{})}}/></F></>}
+    <Button type="submit" disabled={busy}>{t("medicalRecords.addAndHistory")}</Button>
   </form>
 }
 
-function Collection({title,emptyText,items,titleKey,textKey,locale,t}:{title:string;emptyText:string;items?:Item[];titleKey:string;textKey:string;locale:HealthClinicalLocale;t:T}){
-  return <Section title={title}><div className="grid gap-2">{items?.map(item=><ItemCard key={item.id} title={String(item[titleKey]||title)} text={String(item[textKey]||t("medicalRecords.noPrecision"))} badge={healthClinicalStatusLabel(locale,item.status)}/>)}</div>{!items?.length&&<Empty text={emptyText}/>}</Section>
-}
-function Text({name,label,form,set,t}:{name:string;label:string;form:Form;set:(key:string,value:string)=>void;t:T}){return <F label={label} help={t("medicalRecords.help.freeText",{label})}><textarea required={!["description","reaction","dosage","frequency","route","indication"].includes(name)} value={form[name]} onChange={event=>set(name,event.target.value)} className="min-h-24 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3"/></F>}
-function ItemCard({title,text,badge}:{title:string;text:string;badge?:string}){return <article className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface p-3"><div className="flex flex-wrap gap-2">{badge&&<Badge text={badge}/>}</div><p className="mt-1 break-words font-black">{title}</p><p className="mt-1 break-words text-sm text-dtsc-muted">{text}</p></article>}
-function Filter({label,children}:{label:string;children:ReactNode}){return <label className="grid min-w-0 gap-1 text-xs font-black uppercase text-dtsc-muted"><span>{label}</span>{children}</label>}
-function F({label,help,children}:{label:string;help:string;children:ReactNode}){return <label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{label}<span title={help} aria-label={`${label} : ${help}`}><CircleHelp className="h-3.5 w-3.5"/></span></span>{children}</label>}
-function Choice({value,set,options,all}:{value:string;set:(value:string)=>void;options:Record<string,string>;all?:string}){return <select value={value} onChange={event=>set(event.target.value)} className={selectClass}>{all&&<option value="">{all}</option>}{Object.entries(options).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>}
-function Section({title,children}:{title:string;children:ReactNode}){return <section className="min-w-0 space-y-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4"><h4 className="font-black text-cyan-700 dark:text-cyan-300">{title}</h4>{children}</section>}
-function Grid({children}:{children:ReactNode}){return <div className="grid min-w-0 gap-3 md:grid-cols-2">{children}</div>}
-function Info({label,value}:{label:string;value:string}){return <div className="min-w-0 rounded-xl bg-dtsc-surface p-3"><p className="text-xs font-black uppercase text-dtsc-muted">{label}</p><p className="mt-1 break-words text-sm font-bold">{value}</p></div>}
-function Empty({text}:{text:string}){return <p className="rounded-xl border border-dashed border-dtsc-border p-4 text-center text-sm text-dtsc-muted">{text}</p>}
-function Badge({text}:{text:string}){return <span className="rounded-full bg-cyan-400/15 px-2 py-1 text-xs font-black text-cyan-700 dark:text-cyan-300">{text}</span>}
-const selectClass="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink";
+
+function F({label,help,children}:{label:string;help:string;children:ReactNode}){return <div className="grid min-w-0 gap-1"><label className="grid min-w-0 gap-1"><span className="flex items-center gap-1 text-meta font-medium text-dtsc-ink">{label}<span title={help} aria-label={`${label} : ${help}`}><CircleHelp className="h-3.5 w-3.5"/></span></span>{children}</label></div>}
+function Choice({value,set,options,all}:{value:string;set:(value:string)=>void;options:Record<string,string>;all?:string}){return <Select value={value||"__none"} onValueChange={next=>set(next==="__none"?"":next)}><SelectTrigger className="w-full"><SelectValue placeholder={all}/></SelectTrigger><SelectContent>{all&&<SelectItem value="__none">{all}</SelectItem>}{Object.entries(options).filter(([id])=>Boolean(id)).map(([id,label])=><SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent></Select>}
+function Text({name,label,form,set,t}:{name:string;label:string;form:Form;set:(key:string,value:string)=>void;t:T}){return <F label={label} help={t("medicalRecords.help.freeText",{label})}><textarea required={!["description","reaction","dosage","frequency","route","indication"].includes(name)} value={form[name]} onChange={event=>set(name,event.target.value)} className="min-h-24 min-w-0 rounded-control border border-input bg-dtsc-surface p-3 text-body"/></F>}
