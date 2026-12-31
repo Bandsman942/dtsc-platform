@@ -21,8 +21,10 @@ export async function POST(req: Request) {
 
   const body = publicPublicationEditorSchema.safeParse(await req.json());
   if (!body.success) return NextResponse.json({ error: "Invalid publication", reasonCode: "VALIDATION_ERROR" }, { status: 400 });
+  if (await prisma.publicPublication.findUnique({ where: { slug: body.data.slug }, select: { id: true } })) return NextResponse.json({ error: "Address already used", reasonCode: "SLUG_TAKEN" }, { status: 409 });
   const canPublish = (await requireConsoleCapability(CONSOLE_CAPABILITIES.CONTENT_MANAGE)).response === undefined;
   const { contentHtml, seoTitle, seoDescription, ...publicationData } = body.data;
+  delete publicationData.expectedUpdatedAt;
   const content = contentHtml ? sanitizeRichHtml(contentHtml) : publicationData.content;
   const published = canPublish ? publicationData.published : false;
   const now = new Date();

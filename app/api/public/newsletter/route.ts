@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     source: "landing-newsletter",
     heading: "Inscription newsletter DTSC",
     htmlMessage: [
-      `<p>Un visiteur souhaite recevoir les contenus DTSC. Cette fiche peut être suivie depuis Administration &gt; Utilisateurs &gt; Inscrits newsletter.</p>`,
+      `<p>Un visiteur souhaite recevoir les contenus DTSC. Cette fiche peut être suivie depuis Administration &gt; Messages et support &gt; Envois &gt; Abonnés.</p>`,
       `<table style="width:100%;border-collapse:collapse;">`,
       `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;">Nom</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(body.data.name)}</td></tr>`,
       `<tr><td style="padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;">Email</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(body.data.email)}</td></tr>`,
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
       `- Intérêt: ${body.data.interest || "Non renseigné"}`,
       `- ID abonné: ${subscriber.id}`,
       "",
-      "Action recommandée: suivre cette fiche dans Administration > Utilisateurs > Inscrits newsletter.",
+      "Action recommandée: suivre cette fiche dans Administration > Messages et support > Envois > Abonnés.",
     ].join("\n"),
   }).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "Zoho webhook failed" }));
 

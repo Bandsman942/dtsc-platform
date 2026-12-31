@@ -1,8 +1,32 @@
-## 2026-12-31 — v1.94.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
+## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
 - `listAvailableAiModels()` place les modèles de secours à la fin, pour tous ses usages. Un modèle choisi dans la Console pour le site public garde sa place.
 - Aucune migration.
+
+## 2026-12-31 — v1.96.0 candidate — Console : messages, support, envois et contenus au nouveau design (#1508)
+
+- Tickets : la liste s’ouvre sur « À traiter », l’échéance la plus proche en premier. « Attend le client », « En retard », « À moi », « Sans responsable » et « Terminés » en un geste.
+- La réponse du client relance un délai suspendu et rouvre un ticket résolu. « Auto-clôture support » a maintenant un effet : passé ce nombre de jours, un ticket résolu est clos et le client ouvre une nouvelle demande.
+- Répondre, puis attendre le client, garder à traiter ou résoudre, en un seul envoi. « Prendre en charge » en un geste. DTSC peut joindre des fichiers ; dix au plus par ticket.
+- Notes de l’équipe dans la conversation, jamais envoyées au client. Un collègue cité est prévenu. Notifications dans la langue de chacun, pour la personne chargée du ticket ou, à défaut, pour l’équipe.
+- Nouvelle rubrique « Envois » (administrateurs) : diffusion, newsletter et abonnés. Aperçu, nombre de destinataires et essai avant l’envoi ; historique commun.
+- Newsletter : plus de limite à 5 000 abonnés, et qualifier un prospect ne le retire plus de la liste. Envoi par groupes de 90, comme la diffusion, car Zoho Mail refuse un e-mail trop chargé. Chaque newsletter dit comment ne plus la recevoir.
+- Publications : langue du texte, adresse proposée, « Mettre en ligne » et « Retirer du site ». L’archivage se défait. Deux modifications simultanées ne s’effacent plus. Reprendre une ancienne version ne retire plus une page du site.
+- Bannières : visible, prévue, terminée ou en pause, selon ce que voient les utilisateurs. Aperçu et mots courants.
+- Migration de données `20261231160000_newsletter_leavers_consent` : l’accord des personnes désabonnées est retiré. Aucun changement de structure. [Tickets](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508), [envois et contenus](STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508).
+
+## 2026-12-31 — v1.95.0 candidate — Actifs et maintenance au nouveau design (#1501)
+
+- Une liste et une fiche par actif : « À récupérer », « Maintenance en retard » et « Hors service » en un geste, filtres par catégorie et par site. Une vue « Maintenances » pour les travaux de tous les actifs.
+- Modifier un actif, une maintenance ou un incident, avec les anciennes valeurs dans l’historique. Rouvrir un incident. Créer, renommer ou ne plus proposer une catégorie.
+- Sortir un actif du parc avec un motif : la remise en cours prend fin, les maintenances à venir sont annulées et les incidents fermés. Il peut être remis dans le parc, sauf si sa cession est comptabilisée.
+- Une cession comptabilisée dans Immobilisations sort l’actif du parc dans la même transaction.
+- Terminer une maintenance enregistre le coût final, l’état de l’actif, l’incident réparé et l’entretien suivant.
+- La personne nommée responsable d’une maintenance ou d’un incident peut le traiter sans diriger le module. Elle est prévenue, comme la personne qui reçoit un actif et celle qui a déclaré un incident résolu.
+- Mon espace RH montre le « Matériel confié ».
+- Finance : enregistrer une facture modifiée aussitôt après l’avoir ouverte n’envoie plus un fournisseur ou un client vide.
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 ## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
 

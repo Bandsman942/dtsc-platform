@@ -862,6 +862,11 @@ export const siteVisitSchema = z.object({
 export const ticketMessageSchema = z.object({
   content: z.string().trim().min(1).max(2_000),
   replyToId: z.string().min(1).max(120).optional().or(z.literal("")),
+  /** DTSC only: what becomes of the ticket once the answer has left. */
+  after: z.enum(["KEEP", "WAIT", "RESOLVE"]).optional(),
+  /** DTSC only: a note of the team, never shown to the customer. */
+  internal: z.boolean().optional(),
+  mentions: z.array(z.string().min(1).max(160)).max(10).optional(),
 });
 
 export const ticketMessageUpdateSchema = z.object({
@@ -1102,7 +1107,8 @@ export const promotionalBannerWriteSchema = z.object({
   includeRoles: z.array(z.enum(["ADMIN", "MANAGER", "CLIENT", "SUPPORT"])).max(4).default([]),
   excludeRoles: z.array(z.enum(["ADMIN", "MANAGER", "CLIENT", "SUPPORT"])).max(4).default([]),
   ctaLabel: z.string().trim().max(48).optional().or(z.literal("")),
-  ctaUrl: z.string().trim().max(500).optional().or(z.literal("")),
+  /** A page of the application or a web address, nothing a browser would run. */
+  ctaUrl: z.string().trim().max(500).regex(/^(?:\/(?!\/)|https?:\/\/)\S*$/i).optional().or(z.literal("")),
   priority: z.coerce.number().int().min(0).max(100).default(0),
   startsAt: z.string().optional().or(z.literal("")),
   endsAt: z.string().optional().or(z.literal("")),
@@ -1113,6 +1119,9 @@ export const massMailSchema = z.object({
   content: z.string().min(10).max(6_000),
   contentHtml: z.string().max(60_000).optional().or(z.literal("")),
 });
+
+/** `test`: one e-mail to the person who writes, for a newsletter or a broadcast. Nobody else receives it. */
+export const mailingSchema = massMailSchema.extend({ test: z.boolean().optional() });
 
 const adminBlockSchema = z.enum(adminBlocks.map(block => block.id) as [typeof adminBlocks[number]["id"], ...typeof adminBlocks[number]["id"][]]);
 

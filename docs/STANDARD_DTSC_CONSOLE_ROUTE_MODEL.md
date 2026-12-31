@@ -12,6 +12,7 @@ La source canonique est `lib/console/console-routes.ts`.
 | `/admin/security-audit` | `audits` |
 | `/admin/platform-settings` | `settings` |
 | `/admin/site-messages` | `siteMessages` |
+| `/admin/mailings` (#1508 ; `/admin/users?focus=users-newsletter` y mène) | |
 | `/admin/support` | `activity` |
 | `/admin/hr-cfo` | `hrCfo` |
 | `/admin/legal` | `la` |
@@ -24,7 +25,7 @@ La source canonique est `lib/console/console-routes.ts`.
 |---|---|
 | À traiter | `/admin` |
 | Clients | `organizations`, `subscriptions` |
-| Messages et support | `support`, `site-messages` |
+| Messages et support | `support`, `site-messages`, `mailings` |
 | Site public | `public-site`, `content`, `promotions`, `visits` |
 | Équipe DTSC | `hr-cfo`, `coo`, `sco`, `mpo`, `cto`, `legal`, `ceo` |
 | Plateforme | `users`, `access`, `security-audit`, `ai-control-center`, `platform-settings`, `module-maturity` |

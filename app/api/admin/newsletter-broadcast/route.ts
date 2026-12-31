@@ -1,12 +1,17 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
-import { NEWSLETTER_REPEAT_WINDOW_MS, newsletterAttemptKey } from "@/lib/mail/newsletter-guard";
+import { enqueueNewsletter } from "@/lib/mail/admin-broadcast-queue";
+import { startBroadcastDelivery } from "@/lib/mail/admin-broadcast-worker";
+import { NEWSLETTER_QUEUED_ACTION } from "@/lib/mail/broadcast-summary";
+import { NEWSLETTER_REPEAT_WINDOW_MS, newsletterAttemptKey, newsletterReaders } from "@/lib/mail/newsletter-guard";
 import { rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { massMailSchema } from "@/lib/validators";
-import { sendPersonalizedZohoOutboundMail, sendZohoMailWebhook, sendZohoOutboundMail } from "@/lib/zoho-mail";
+import { mailingSchema } from "@/lib/validators";
+import { sendZohoOutboundMail } from "@/lib/zoho-mail";
+
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const startedAt = Date.now();
@@ -24,7 +29,7 @@ export async function POST(req: Request) {
       return response;
     }
 
-    const body = massMailSchema.safeParse(await req.json());
+    const body = mailingSchema.safeParse(await req.json());
     if (!body.success) {
       await writeApiLog({
         request: req,
@@ -42,6 +47,19 @@ export async function POST(req: Request) {
       );
     }
 
+    if (body.data.test) {
+      const limited = await rateLimit(`admin-mailing-test:${session.userId}`, 10, 60 * 60_000);
+      if (!limited.ok) return NextResponse.json({ error: "Too many tests", reasonCode: "RATE_LIMITED" }, { status: 429 });
+      const author = await prisma.user.findUniqueOrThrow({ where: { id: session.userId }, select: { email: true, name: true } });
+      const named = (value: string) => value.replace(/\{user\}/gi, author.name);
+      const result = await sendZohoOutboundMail({
+        to: [author.email], subject: named(body.data.subject), message: named(body.data.content), htmlMessage: body.data.contentHtml ? named(body.data.contentHtml) : undefined,
+        heading: "Admin-DTSC", source: "admin-mailing-test", deliveryMode: "direct",
+      }).catch(() => ({ sent: false }));
+      await writeApiLog({ request: req, statusCode: result.sent ? 200 : 502, userId: session.userId, startedAt, metadata: { test: true } });
+      return result.sent ? NextResponse.json({ ok: true, test: true }) : NextResponse.json({ error: "Mail unavailable", reasonCode: "MAIL_UNAVAILABLE" }, { status: 502 });
+    }
+
     // Claimed before any delivery: a retry after an uncertain answer must not mail everyone twice.
     const claim = await rateLimit(newsletterAttemptKey(body.data), 1, NEWSLETTER_REPEAT_WINDOW_MS);
     if (!claim.ok) {
@@ -56,49 +74,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const subscribers = await prisma.newsletterSubscriber.findMany({
-      where: { status: "ACTIVE", consent: true },
-      select: { email: true, name: true },
-      take: 5000,
-    });
-    const emails = subscribers.map((subscriber) => subscriber.email);
-
-    const mailPayload = {
-      subject: body.data.subject,
-      message: body.data.content,
-      htmlMessage: body.data.contentHtml || undefined,
-      to: emails,
-      heading: "Admin-DTSC",
-      source: "admin-newsletter-broadcast",
-    };
-    const hasUserPlaceholder = /\{user\}/i.test(`${body.data.content} ${body.data.contentHtml || ""}`);
-    const outbound = hasUserPlaceholder
-      ? await sendPersonalizedZohoOutboundMail(subscribers, mailPayload).catch((error) => ({
-          sent: false,
-          reason: error instanceof Error ? error.message : "Zoho personalized outbound failed",
-        }))
-      : await sendZohoOutboundMail(mailPayload).catch((error) => ({
-          sent: false,
-          reason: error instanceof Error ? error.message : "Zoho outbound failed",
-        }));
-    const zoho = outbound.sent
-      ? outbound
-      : await sendZohoMailWebhook(mailPayload).catch((error) => ({ sent: false, reason: error instanceof Error ? error.message : "Zoho webhook failed" }));
+    const subscribers = await prisma.newsletterSubscriber.findMany({ where: newsletterReaders, select: { id: true, email: true, name: true }, orderBy: { id: "asc" } });
+    if (!subscribers.length) return NextResponse.json({ error: "No subscriber", reasonCode: "NO_RECIPIENT" }, { status: 409 });
+    const queued = await enqueueNewsletter({ recipients: subscribers, subject: body.data.subject, content: body.data.content, contentHtml: body.data.contentHtml || undefined });
+    // The answer does not wait for the mail provider. The queue keeps what could not leave in time.
+    after(() => startBroadcastDelivery(queued.broadcastId).catch(() => console.error("Newsletter delivery interrupted", { broadcastId: queued.broadcastId })));
 
     await writeAuditLog({
-      userId: session.userId, action: "CONSOLE_NEWSLETTER_SENT", entity: "Newsletter", riskLevel: "HIGH", request: req,
-      result: zoho.sent ? "SUCCESS" : "FAILED", metadata: { subject: body.data.subject, recipients: emails.length },
-    }).catch((logError) => console.error("Newsletter audit failed", { logError }));
-
+      userId: session.userId, action: NEWSLETTER_QUEUED_ACTION, entity: "Broadcast", entityId: queued.broadcastId, riskLevel: "HIGH", request: req,
+      metadata: { subject: body.data.subject, recipients: queued.recipients },
+    }).catch((logError) => console.error("Newsletter audit failed", { broadcastId: queued.broadcastId, logError }));
     await writeApiLog({
-      request: req,
-      statusCode: 200,
-      userId: session.userId,
-      startedAt,
-      metadata: { recipients: emails.length, zohoSent: zoho.sent, zohoReason: "reason" in zoho ? zoho.reason || null : null },
-    });
-
-    return NextResponse.json({ ok: true, recipientCount: emails.length, zoho });
+      request: req, statusCode: 202, userId: session.userId, startedAt, metadata: { broadcastId: queued.broadcastId, recipients: queued.recipients, emailJobsQueued: queued.emailJobsQueued },
+    }).catch(() => null);
+    return NextResponse.json({ ok: true, queued: true, broadcastId: queued.broadcastId, recipientCount: queued.recipients }, { status: 202 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected newsletter broadcast failure";
     console.error("Admin newsletter broadcast failed", error);
@@ -113,8 +102,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error: "Newsletter broadcast failed",
-        message: "La diffusion newsletter n'a pas pu être traitée côté serveur. Vérifiez les logs Vercel et les variables Zoho Mail.",
-        details: message,
+        message: "La newsletter n'a pas pu être mise en file. Aucun e-mail n'est parti.",
       },
       { status: 500 }
     );

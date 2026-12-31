@@ -262,6 +262,7 @@ const application = {
     enterpriseBudgetVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, createdByUserId: userId }),
   },
   "@/lib/enterprise/procurement/access": {},
+  "@/lib/enterprise/projects-assets/asset-rules": load("lib/enterprise/projects-assets/asset-rules.ts"),
   "@/lib/enterprise/projects-assets/project-rules": load("lib/enterprise/projects-assets/project-rules.ts"),
   "@/lib/enterprise/hr-payroll/read-scope": load("lib/enterprise/hr-payroll/read-scope.ts"),
   "@/lib/enterprise/hr-payroll/self-service": { getActiveEnterpriseSelfEmployee: async () => selfEmployee },

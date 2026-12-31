@@ -2,6 +2,17 @@
 
 - [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.
 
+## Messages, support, envois et contenus · #1508
+
+- [ ] `pnpm qa:console-messages-content`, puis `tests/e2e/issue-1508-console-messages-content.spec.mjs`.
+- [ ] Messages et support → Support : la liste s’ouvre sur « À traiter ». Ouvrir un ticket, « Prendre en charge », écrire une note avec « @ », puis répondre avec « Résoudre ».
+- [ ] Avec le compte du client : la note est absente. Répondre : le ticket redevient ouvert et la personne chargée du ticket est prévenue.
+- [ ] Mettre un ticket en attente, répondre comme client : il revient dans « À traiter » et l’échéance est repoussée du temps d’attente.
+- [ ] Envois → Newsletter : écrire, « Vérifier avant l’envoi », lire l’aperçu et le nombre, « M’envoyer un essai ». **N’envoyer à tous qu’avec l’accord du propriétaire.**
+- [ ] Publications : mettre une page en ligne, l’ouvrir dans deux onglets et enregistrer deux fois ; archiver, puis « Remettre en brouillon ».
+- [ ] Bannières : une bannière passée est « Terminée », une bannière à venir « Prévue ».
+- [ ] Les mêmes écrans en anglais, en sombre et à 390 points.
+
 ## SIH 3.0 — #1494, lot 2 DPI
 
 - Exécuter `node --experimental-strip-types scripts/qa-health-dpi-1494.mjs`, puis `node scripts/qa-health-dpi-1494-postgres.mjs` uniquement sur `dtsc_quality_test` migrée. Fixture synthétique : route réelle, staff actif / droits explicites, limites des frontières session et entitlements substituées, isolation, notes, refus d’écriture, concurrence, chiffrement, pagination.
@@ -141,6 +152,14 @@
 - [ ] Exécuter `pnpm qa:semver` et `pnpm qa:delivery-governance`. Contrôler le refus d’une note absente, dupliquée, vide, périmée ou seulement renumérotée.
 - [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
 - [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
+## Actifs et maintenance · #1501
+
+- [ ] [Recette Actifs](ERP_PROFESSIONAL_ASSETS.md#recette-1501) : enregistrer, corriger, confier, récupérer, sortir du parc, remettre.
+- [ ] Incident grave : l’actif passe hors service ; réparation terminée avec l’incident résolu, il redevient utilisable.
+- [ ] Un compte responsable d’une maintenance, sans la direction du module : il la termine, il ne peut ni confier ni sortir un actif.
+- [ ] Une cession comptabilisée dans Immobilisations : l’actif quitte la liste des actifs.
+- [ ] Mon espace RH de la personne qui détient l’actif : « Matériel confié ».
 
 ## Projets et livrables · #1440
 

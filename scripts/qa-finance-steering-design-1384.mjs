@@ -226,6 +226,8 @@ assert.match(modulePage, /where: \{ organizationId, removedAt: null \},\s*orderB
 const select = read(`${CORE}finance-reference-select.tsx`);
 assert.match(select, /useRef\(initialOption \? source : null\)/);
 assert.match(select, /if \(shownSource\.current === source\) return;/);
+// A field turned off is not sent: a choice already made stays on while the list is read.
+assert.match(select, /disabled=\{disabled \|\| \(loading && !selected\)\}/);
 
 // 4. One catalogue, in two languages, without a key that nobody defined.
 const [fr, en] = ["fr", "en"].map((locale) => JSON.parse(read(`locales/enterprise-finance.${locale}.json`)));

@@ -34,3 +34,19 @@ export function normalizeBannerSurfaces(value: unknown): PromotionalBannerSurfac
 export function normalizeBannerRoles(value: unknown): UserRole[] {
   return [...new Set(stringArray(value).filter((item): item is UserRole => validRoleIds.has(item)))];
 }
+
+export type BannerState = "VISIBLE" | "PLANNED" | "ENDED" | "PAUSED" | "DRAFT" | "ARCHIVED";
+
+/** What users see right now. Same dates as the query that shows the banners. */
+export function bannerState(banner: { status: string; startsAt: Date | string | null; endsAt: Date | string | null; archivedAt: Date | string | null }, now = new Date()): BannerState {
+  if (banner.archivedAt || banner.status === "ARCHIVED") return "ARCHIVED";
+  if (banner.status !== "ACTIVE") return banner.status === "PAUSED" ? "PAUSED" : "DRAFT";
+  if (banner.endsAt && new Date(banner.endsAt) < now) return "ENDED";
+  return banner.startsAt && new Date(banner.startsAt) > now ? "PLANNED" : "VISIBLE";
+}
+
+/** The roles that see a banner: the included ones, or all of them, without the excluded ones. */
+export function bannerAudience(includeRoles: unknown, excludeRoles: unknown): UserRole[] {
+  const [included, excluded] = [normalizeBannerRoles(includeRoles), normalizeBannerRoles(excludeRoles)];
+  return (["ADMIN", "MANAGER", "SUPPORT", "CLIENT"] as UserRole[]).filter((role) => !excluded.includes(role) && (!included.length || included.includes(role)));
+}

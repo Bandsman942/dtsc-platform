@@ -6,9 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.94.1
+## Version du dépôt · v1.96.1
 
 L’assistant du site public garde lui aussi OpenAI en secours (#1503) : il appelle d’abord les modèles sans conservation des données.
+
+Messages, support, envois et contenus de la Console passent au nouveau design (#1508). La liste des tickets s’ouvre sur ce que DTSC doit traiter. La réponse d’un client relance le délai et rouvre une demande résolue ; l’équipe répond et résout en un seul envoi, et garde ses notes internes dans la conversation. Une rubrique « Envois » réunit la diffusion, la newsletter et les abonnés, avec un aperçu et le nombre de destinataires avant chaque envoi. La newsletter part à tous les abonnés qui ont donné leur accord, par groupes. Une publication archivée peut revenir, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Tickets](docs/STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508), [envois et contenus](docs/STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508).
+
+Actifs et maintenance passent au nouveau design (#1501). Un actif s’ouvre sur une seule fiche : qui le détient, où il se trouve, sa garantie, ses incidents, ses maintenances, ses anciens détenteurs et son historique. On peut désormais corriger un actif, une maintenance ou un incident, sortir un actif du parc avec un motif puis le remettre, planifier la réparation d’un incident et prévoir l’entretien suivant. Une vue « Maintenances » réunit les travaux de tous les actifs. La personne qui reçoit un actif est prévenue et le retrouve dans « Matériel confié » de Mon espace RH. Une cession comptabilisée dans Immobilisations sort l’actif du parc. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 SIH 3.0 — lot 2 DPI (#1494) : registre compact et paginé, recherche serveur, synthèse clinique protégée et chronologie des séjours, consultations, résultats validés, pharmacie, documents et éléments structurés selon les droits sources. Habilitations explicites dans Équipe médicale, notes réservées à la direction médicale, écritures à version contrôlée et audit de lecture. Aucun nouveau référentiel ni donnée clinique dans Finance. [Matrice SIH et limites](docs/DTSC_SIH_3_ANICNS.md).
 
@@ -46,7 +50,7 @@ Le routage s’appuie sur [lib/domains.ts](lib/domains.ts) et [middleware.ts](mi
 
 ### Console interne DTSC
 
-La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support**, **Site public**, **Équipe DTSC** et **Plateforme** regroupent les autres opérations.
+La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Site public**, **Équipe DTSC** et **Plateforme** regroupent les autres opérations.
 
 Chaque rubrique de la fiche vérifie les droits de lecture ou de gestion. L’historique y retrace les interventions de DTSC. Certaines décisions sensibles peuvent exiger un [second accord](docs/STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md) indépendant lorsque cette option est activée. Les [directions internes](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) sont accessibles selon le rattachement et les permissions internes.
 

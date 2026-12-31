@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { UserRole, UserStatus } from "@prisma/client";
 import { getSession } from "@/lib/auth";
-import { writeApiLog } from "@/lib/audit";
+import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { supportNotificationTarget } from "@/lib/notification-targets";
-import { notifyUser, notifyUsers } from "@/lib/notifications";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { isCompleted, transitionTiming } from "@/lib/support-sla";
-import { canUserAccessSupportTicket, supportActor, supportAgents } from "@/lib/support-access";
+import { getAppSettings } from "@/lib/settings";
+import { canManageSupportTickets, canUserAccessSupportTicket, supportActor, supportAgents } from "@/lib/support-access";
+import { notifySupport, supportReaders } from "@/lib/support-notify";
+import { isCompleted, supportStatusNow, transitionTiming } from "@/lib/support-sla";
 import { ticketMessageSchema } from "@/lib/validators";
 
 type Params = {
@@ -77,24 +77,53 @@ export async function POST(req: Request, { params }: Params) {
     }
   }
 
-  if (isCompleted(ticket.status)) return NextResponse.json({ reasonCode: "TICKET_FINISHED" }, { status: 409 });
+  // A note of the team: kept with the events of the ticket, which the customer never receives.
+  if (body.data.internal) {
+    if (!canManageSupportTickets(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const note = await prisma.supportTicketEvent.create({
+      data: { ticketId: id, actorId: session.userId, status: ticket.status, priority: ticket.priority, internalNote: body.data.content },
+      select: { id: true },
+    });
+    const asked = [...new Set(body.data.mentions)].filter((userId) => userId !== session.userId);
+    const colleagues = (await Promise.all(asked.map((userId) => supportAgents(userId)))).flat().map((agent) => agent.id);
+    if (colleagues.length)
+      await notifySupport("mentioned", { userIds: colleagues, subject: ticket.subject, targetUrl: supportNotificationTarget(id), organizationId: DTSC_INTERNAL_ORGANIZATION_ID }).catch(() => null);
+    await writeAuditLog({
+      userId: session.userId, organizationId: ticket.organizationId, action: "SUPPORT_NOTE_ADDED", entity: "SupportTicket", entityId: id,
+      metadata: { noteId: note.id, mentions: colleagues.length }, request: req,
+    });
+    await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { ticketId: id, noteId: note.id } });
+    return NextResponse.json({ ok: true, note }, { status: 201 });
+  }
+
   const senderIsTicketOwner = ticket.userId === session.userId;
   const now = new Date();
+  const finished = isCompleted(ticket.status);
+  // The customer may answer a resolved ticket until it closes by itself. DTSC opens it again first.
+  const reopening = senderIsTicketOwner && finished && supportStatusNow(ticket, (await getAppSettings()).supportAutoCloseDays, now) === "RESOLVED";
+  if (finished && !reopening) return NextResponse.json({ reasonCode: "TICKET_FINISHED" }, { status: 409 });
+  const after = senderIsTicketOwner ? undefined : (body.data.after ?? "KEEP");
+  const firstReply = !senderIsTicketOwner && !ticket.firstRespondedAt;
   const timing = transitionTiming(
-    ticket,
+    firstReply ? { ...ticket, firstRespondedAt: now } : ticket,
     {
-      status: senderIsTicketOwner ? ticket.status : "IN_PROGRESS",
-      pauseSla: senderIsTicketOwner ? undefined : false,
+      status: senderIsTicketOwner ? (reopening ? "OPEN" : ticket.status) : after === "RESOLVE" ? "RESOLVED" : "IN_PROGRESS",
+      // The deadlines run again as soon as the customer has answered.
+      pauseSla: after === "WAIT",
     },
     now,
   );
-  const firstReply = !senderIsTicketOwner && !ticket.firstRespondedAt;
+  // A late first answer stays on record.
+  const lateFirstReply = firstReply && !ticket.slaPausedAt && ticket.slaFirstResponseDueAt && ticket.slaFirstResponseDueAt < now;
+  const takesCharge = !senderIsTicketOwner && !ticket.assignedToDtscUserId;
   const message = await prisma.$transaction(async (tx) => {
     const changed = await tx.supportTicket.updateMany({
       where: { id, updatedAt: ticket.updatedAt },
       data: {
         ...timing,
-        firstRespondedAt: firstReply ? now : timing.firstRespondedAt,
+        slaBreachedAt: timing.slaBreachedAt ?? (lateFirstReply ? now : null),
+        ...(after === "RESOLVE" ? { resolution: body.data.content } : {}),
+        ...(takesCharge ? { assignedToDtscUserId: session.userId, assignedAt: now } : {}),
         updatedAt: now,
       },
     });
@@ -115,42 +144,20 @@ export async function POST(req: Request, { params }: Params) {
   if (!message) return NextResponse.json({ reasonCode: "STALE_TICKET" }, { status: 409 });
 
   const targetUrl = supportNotificationTarget(ticket.id, message.id);
-  if (ticket.userId === session.userId) {
-    const supportUsers = await prisma.user.findMany({
-      where: {
-        role: { in: [UserRole.ADMIN, UserRole.SUPPORT] },
-        status: UserStatus.ACTIVE,
-        organizationMemberships: {
-          some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null },
-        },
-      },
-      select: { id: true },
+  await notifySupport(
+    senderIsTicketOwner ? (reopening ? "customerReopened" : "customerMessage") : after === "RESOLVE" ? "resolved" : "reply",
+    {
+      userIds: senderIsTicketOwner ? await supportReaders(ticket) : [ticket.userId],
+      subject: ticket.subject,
+      targetUrl,
+      organizationId: senderIsTicketOwner ? DTSC_INTERNAL_ORGANIZATION_ID : ticket.organizationId,
+    },
+  ).catch(() => null);
+  if (after === "RESOLVE" || reopening)
+    await writeAuditLog({
+      userId: session.userId, organizationId: ticket.organizationId, action: reopening ? "SUPPORT_TICKET_REOPENED" : "CONSOLE_SUPPORT_TICKET_UPDATED", entity: "SupportTicket", entityId: id,
+      before: { status: ticket.status }, after: { status: timing.status }, metadata: { messageId: message.id }, request: req,
     });
-    await notifyUsers({
-      userIds: [
-        ...new Set([
-          ...supportUsers.map((user) => user.id),
-          ...(ticket.assignedToDtscUserId && (await supportAgents(ticket.assignedToDtscUserId)).length
-            ? [ticket.assignedToDtscUserId]
-            : []),
-        ]),
-      ],
-      title: "Nouveau message client sur ticket",
-      body: ticket.subject,
-      type: "SUPPORT",
-      targetUrl,
-      organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
-    }).catch(() => null);
-  } else {
-    await notifyUser({
-      userId: ticket.userId,
-      title: "Réponse DTSC sur votre ticket",
-      body: ticket.subject,
-      type: "SUPPORT",
-      targetUrl,
-      organizationId: ticket.organizationId,
-    }).catch(() => null);
-  }
 
   await writeApiLog({
     request: req,

@@ -1,69 +1,25 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import ts from "typescript";
+import { database, day, Decimal, loader } from "./lib/domain-doubles.mjs";
 import { DELIVERABLE_SCREENS, deliverableScreens, PROJECT_SCREENS, projectAddresses, projectHandler, projectScreens } from "./lib/project-screens.mjs";
 
-const require = createRequire(import.meta.url);
 const read = (path) => readFileSync(path, "utf8");
 const LIB = "@/lib/enterprise/projects-assets/";
-/** The real modules, one inside the other: only the database, the notices' delivery and the events are doubles. */
-function loader(doubles) {
-  const cache = new Map();
-  const load = (name) => {
-    if (name in doubles) return doubles[name];
-    if (!name.startsWith("@/")) return require(name);
-    if (cache.has(name)) return cache.get(name);
-    if (name.endsWith(".json")) return JSON.parse(read(name.slice(2)));
-    const exports = {}; cache.set(name, exports);
-    const { outputText } = ts.transpileModule(read(`${name.slice(2)}.ts`), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } });
-    new Function("require", "exports", outputText)(load, exports);
-    return exports;
-  };
-  return load;
-}
-class Decimal { constructor(value) { this.value = Number(value); } toFixed(size) { return this.value.toFixed(size); } }
-const plain = (value) => value instanceof Date ? +value : value instanceof Decimal ? value.value : value;
-const day = (value) => new Date(`${value}T00:00:00.000Z`);
-
-/** Just enough of the database for these writes. */
-function database(seed) {
-  const db = Object.fromEntries(Object.entries(seed).map(([name, rows]) => [name, rows.map((row) => ({ ...row }))]));
-  const same = (value, rule) => {
-    if (rule === undefined) return true;
-    if (rule === null || typeof rule !== "object" || rule instanceof Date) return plain(value ?? null) === plain(rule);
-    return Object.entries(rule).every(([name, bound]) => name === "in" ? bound.includes(value) : name === "notIn" ? !bound.includes(value) : name === "not" ? !same(value, bound)
-      : value != null && (name === "lt" ? plain(value) < plain(bound) : name === "gt" ? plain(value) > plain(bound) : assert.fail(`rule ${name}`)));
-  };
-  const matches = (row, where = {}) => Object.entries(where).every(([key, rule]) => key === "OR" ? rule.some((entry) => matches(row, entry)) : key.includes("_") ? matches(row, rule) : same(row[key], rule));
-  const write = (row, data) => { for (const [key, value] of Object.entries(data)) if (value !== undefined) row[key] = value && typeof value === "object" && "increment" in value ? row[key] + value.increment : value; return row; };
-  const shown = (name, row) => { if (!row) return null; const out = { ...row }; if (["milestones", "deliverables"].includes(name)) out.project = db.projects.find((project) => project.id === row.projectId); return out; };
-  const table = (name) => {
-    const rows = (where) => (db[name] ??= []).filter((row) => matches(row, where));
-    const first = async ({ where } = {}) => shown(name, rows(where)[0]);
-    return {
-      findFirst: first, findUnique: first, findUniqueOrThrow: first, findFirstOrThrow: first, findMany: async ({ where } = {}) => rows(where).map((row) => shown(name, row)), count: async ({ where }) => rows(where).length,
-      updateMany: async ({ where, data }) => { const found = rows(where); found.forEach((row) => write(row, data)); return { count: found.length }; },
-      update: async ({ where, data }) => write(rows(where)[0], data),
-      create: async ({ data }) => { const row = write({ id: `${name}-${(db[name] ??= []).length + 1}`, revision: 1, archivedAt: null, status: { approvals: "PENDING", deliverables: "DRAFT", projects: "DRAFT", milestones: "PLANNED", members: "ACTIVE" }[name] || "OPEN" }, data); db[name].push(row); return row; },
-      upsert: async ({ where, update, create }) => { const row = rows(where)[0]; if (row) return write(row, update); const made = { id: `${name}-${(db[name] ??= []).length + 1}`, status: "ACTIVE", ...create }; db[name].push(made); return made; },
-    };
-  };
-  const names = {
+const TABLES = {
+  names: {
     enterpriseProject: "projects", enterpriseProjectMilestone: "milestones", enterpriseProjectDeliverable: "deliverables", enterpriseProjectRisk: "risks", enterpriseProjectIssue: "issues", enterpriseProjectMember: "members", enterpriseApproval: "approvals",
     enterpriseOperationalEvent: "events", enterpriseContract: "contracts", enterpriseBusinessParty: "parties", organizationMember: "people", enterpriseEmployee: "employees", enterpriseSite: "sites", enterpriseDepartment: "departments", enterpriseBudget: "budgets", enterpriseDocument: "documents",
     enterpriseNgoProgram: "programs", enterpriseNgoProjectAllocation: "allocations", enterpriseNgoProjectZone: "zones", user: "users", enterpriseEntityLink: "links",
-  };
-  const tx = Object.fromEntries(Object.entries(names).map(([model, name]) => [model, table(name)]));
-  tx.$transaction = async (run) => { const before = Object.fromEntries(Object.entries(db).map(([name, rows]) => [name, rows.map((row) => ({ ...row }))])); try { return await run(tx); } catch (error) { for (const name of Object.keys(db)) db[name] = before[name] ?? []; throw error; } };
-  return { db, tx };
-}
+  },
+  states: { approvals: "PENDING", deliverables: "DRAFT", projects: "DRAFT", milestones: "PLANNED", members: "ACTIVE" },
+  joined: (name, row, db) => ["milestones", "deliverables"].includes(name) ? { ...row, project: db.projects.find((project) => project.id === row.projectId) } : row,
+};
 
 const project = (extra = {}) => ({ id: "p", organizationId: "org", archivedAt: null, reference: "PRJ-1", name: "Officine", description: null, projectType: "INTERNAL", status: "ACTIVE", businessPartyId: null, contractId: null, ownerUserId: "lead", departmentId: null, siteId: null, budgetId: null, currency: "USD", indicativeBudget: new Decimal(100), startDate: day("2027-01-01"), targetEndDate: day("2027-03-31"), progressPercent: 0, revision: 1, programId: null, completedAt: null, cancelledAt: null, closedAt: null, cancellationReason: null, ...extra });
 const milestone = (id, status, extra = {}) => ({ id, organizationId: "org", projectId: "p", reference: id, name: id, description: null, status, dueDate: null, ownerUserId: null, approvalRequired: false, completedAt: null, approvedAt: null, revision: 1, createdByUserId: "author", ...extra });
 const deliverable = (id, status, extra = {}) => ({ id, organizationId: "org", projectId: "p", reference: id, name: id, description: null, milestoneId: null, documentId: null, ownerUserId: null, dueDate: null, status, reviewComment: null, submittedAt: null, acceptedAt: null, revision: 1, createdByUserId: "author", ...extra });
 function system(seed = {}) {
-  const store = database({ projects: [project()], events: [], people: ["author", "lead", "sender", "boss"].map((userId) => ({ id: `m-${userId}`, organizationId: "org", userId, status: "ACTIVE", removedAt: null })), ...seed });
+  const store = database({ projects: [project()], events: [], people: ["author", "lead", "sender", "boss"].map((userId) => ({ id: `m-${userId}`, organizationId: "org", userId, status: "ACTIVE", removedAt: null })), ...seed }, TABLES);
   const told = [];
   const tell = (kind) => async (_tx, notice) => { if (notice.recipientUserId !== notice.actorUserId) told.push([notice.kind || kind, notice.targetEntityType, notice.recipientUserId, notice.approvalId, notice.targetUrl]); };
   const load = loader({

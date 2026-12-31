@@ -1,3 +1,4 @@
+import { assetScreens } from "./lib/asset-screens.mjs";
 import { deliverableScreens, projectScreens } from "./lib/project-screens.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -51,10 +52,10 @@ const files = {
   inventory: read("components/enterprise/professional/enterprise-inventory-operations-workspace.tsx"),
   sites: read("components/enterprise/professional/enterprise-sites-workspace.tsx"),
   projectsRouter: read("components/enterprise/professional/enterprise-projects-deliverables-workspace.tsx"),
-  // #1440: each of these two screens is written in several files.
+  // #1440, #1501: each of these three screens is written in several files.
   projects: projectScreens(),
   deliverables: deliverableScreens(),
-  assets: read("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx"),
+  assets: assetScreens(),
   helper: read("components/enterprise/professional/professional-erp-i18n.ts"),
   i18n: read("lib/i18n.ts"),
   runner: read("scripts/run-regression-qa-ci.mjs"),
@@ -107,7 +108,7 @@ for (const marker of [
 
 for (const marker of [
   "/assets", "/assignments", "/asset-assignments/", "/maintenance", "/incidents", "/asset-maintenance/", "/asset-incidents/",
-  '"START"', '"COMPLETE"', '"CANCEL"', "revision: review.item.revision", "revision: active.revision",
+  '"START"', '"COMPLETE"', '"CANCEL"', "revision: work.revision", "revision: incident.revision", "revision: holder.revision",
 ]) need(files.assets, marker, "actifs — invariants");
 
 need(files.runner, "qa-professional-operations-i18n-331.mjs", "Regression QA");
