@@ -150,5 +150,8 @@
   "staff.permission.health.laboratory.view_result": "View laboratory results",
   "staff.permission.health.internal_pharmacy.view": "Access internal pharmacy",
   "staff.permission.health.medical_billing.view": "Access medical billing",
-  "staff.permission.health.reports.view": "Access Health reports"
+  "staff.permission.health.reports.view": "Access Health reports",
+  "staff.permission.health.medical_records.create": "Create medical records",
+  "staff.permission.health.medical_records.update": "Update medical records",
+  "staff.permission.health.medical_records.archive": "Archive or reactivate medical records"
 }

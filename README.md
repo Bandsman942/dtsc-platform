@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.93.2
+## Version du dépôt · v1.94.1
 
 L’assistant du site public garde lui aussi OpenAI en secours (#1503) : il appelle d’abord les modèles sans conservation des données.
+
+SIH 3.0 — lot 2 DPI (#1494) : registre compact et paginé, recherche serveur, synthèse clinique protégée et chronologie des séjours, consultations, résultats validés, pharmacie, documents et éléments structurés selon les droits sources. Habilitations explicites dans Équipe médicale, notes réservées à la direction médicale, écritures à version contrôlée et audit de lecture. Aucun nouveau référentiel ni donnée clinique dans Finance. [Matrice SIH et limites](docs/DTSC_SIH_3_ANICNS.md).
 
 OpenAI redevient un vrai secours pour les assistants IA (#1499). GPT-6 Luna, ouvert à toutes les offres, et GPT-6.1 Terra, dès l’offre Business, remplacent les modèles arrêtés par OpenAI, même quand un réglage du serveur nomme encore les anciens. OpenRouter, appelé sans conservation des données, reste le parcours habituel. Une panne avant le premier mot passe à un autre modèle. Un document d’entreprise dont la préparation a échoué se relance en un geste, et la Console dit pourquoi. [Règles et recette](docs/STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
 

@@ -1,8 +1,15 @@
-## 2026-12-31 — v1.93.2 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
+## 2026-12-31 — v1.94.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
 - `listAvailableAiModels()` place les modèles de secours à la fin, pour tous ses usages. Un modèle choisi dans la Console pour le site public garde sa place.
 - Aucune migration.
+
+## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
+
+- Registre DPI compact FR/EN, recherche et pagination serveur, patient éligible recherché et parcours direct depuis la fiche patient, sans dupliquer le dossier principal.
+- Chronologie à curseur et références canoniques des sources médicales autorisées, masquage des résultats laboratoire non validés, lecture minimale administrative ; pas de copie clinique dans ERP Finance.
+- Classification du dossier appliquée dans les routes DPI, note direction médicale uniquement, droits création/modification/archivage assignables explicitement. Version attendue, verrou du dossier, protection des transitions, historique des actes et audit des lectures.
+- Chiffrement étendu aux nouveaux motifs d’archivage et résumés d’événements ; reprise éventuelle des anciens contenus par le mécanisme #1455 autorisé, pas de backfill automatique. Aucun changement de schéma ni dépendance. QA dédiée et PostgreSQL isolé ; recette propriétaire requise.
 
 ## 2026-12-31 — v1.93.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
 
