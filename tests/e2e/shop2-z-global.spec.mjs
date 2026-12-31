@@ -914,7 +914,7 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       await page.goto(`/enterprise-modules/${moduleCode}`);
       await expect(page.locator("html")).toHaveAttribute("lang", "fr");
       await page.getByPlaceholder("Projet ou référence…").fill(key);
-      const register = page.locator("[data-erp-design2-register]");
+      const tools = page.locator("[data-list-tools]");
       await expect(page.getByText("Page 1 sur 2", { exact: true })).toBeVisible();
       // #1440: the totals wait under the list, and the exports behind its menu.
       await page.getByText("Totaux des budgets indicatifs", { exact: true }).click();
@@ -931,7 +931,7 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       await expect(summary.getByRole("region", { name: "Totaux généraux autorisés (sans filtres)" })).toContainText("USD");
 
       const download = page.waitForEvent("download");
-      await register.getByRole("button", { name: "Exporter et autres actions" }).click();
+      await tools.getByRole("button", { name: "Exporter et autres actions" }).click();
       await page.getByRole("menuitem", { name: "Exporter…" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "CSV", exact: true }).click();
       const file = await download;

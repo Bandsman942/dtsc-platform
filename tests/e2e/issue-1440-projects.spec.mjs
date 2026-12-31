@@ -52,6 +52,7 @@ test.afterAll(async () => {
 const sessions = new Map();
 async function enter(browser, suffix, options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", timezoneId: "Africa/Kinshasa", serviceWorkers: "block", ...options });
+  context.setDefaultTimeout(20_000);
   if (sessions.has(suffix)) await context.addCookies(sessions.get(suffix));
   else {
     const response = await context.request.post(`${base}/api/auth/sign-in`, { headers, timeout: 100_000, data: { email: `${prefix}-${suffix}@example.test`, password: process.env.E2E_ADMIN_PASSWORD, organizationId: org, next: "/notifications" } });
@@ -62,6 +63,15 @@ async function enter(browser, suffix, options = {}) {
 }
 const dialog = (page, name) => page.getByRole("dialog", name ? { name } : undefined);
 const press = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
+/** An action stands alone at the foot of a record, or in its menu when there are several. */
+async function choose(page, scope, name) {
+  const alone = scope.getByRole("button", { name, exact: true });
+  const menu = scope.getByRole("button", { name: /^Actions/ }).last();
+  await expect.poll(async () => await alone.count() + await menu.count()).toBeGreaterThan(0);
+  if (await alone.count()) return alone.click();
+  await menu.click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
 const field = (page, name) => dialog(page).locator(`[name="${name}"]`);
 const call = async (context, method, path, data, status = 200) => { const response = await context.request[method](`${api}/${path}`, { headers, ...(data ? { data } : {}) }); const body = await response.json(); expect(response.status(), `${path} ${JSON.stringify(body)}`).toBe(status); return body; };
 const record = async (context, id) => (await call(context, "get", `projects/${id}/overview`)).project;
@@ -145,8 +155,7 @@ test("a milestone sent to someone is told, taken back and decided on its own rec
     const asked = await db.notification.findFirstOrThrow({ where: { userId: `${prefix}-boss` } });
     expect(asked.title).toBe(`Jalon ${milestone.reference} à valider`);
     await page.goto(`${projects}?milestone=${milestone.id}`);
-    await dialog(page, "Local prêt").getByRole("button", { name: /^Actions/ }).click();
-    await page.getByRole("menuitem", { name: "Reprendre", exact: true }).click();
+    await choose(page, dialog(page, "Local prêt"), "Reprendre");
     await press(dialog(page), "Reprendre");
     await expect(dialog(page, "Officine de Limete")).toBeVisible();
     expect((await db.enterpriseApproval.findFirstOrThrow({ where: { organizationId: org, targetEntityId: milestone.id } })).status).toBe("CANCELLED");
@@ -184,8 +193,7 @@ test("a refused deliverable is corrected and accepted by someone else, and the p
     await review.goto(deliverables);
     await press(review, "À décider par vous · 1");
     await review.getByRole("button", { name: "Ouvrir Plan du local" }).click();
-    await dialog(review).getByRole("button", { name: /^Actions/ }).click();
-    await review.getByRole("menuitem", { name: "Refuser", exact: true }).click();
+    await choose(review, dialog(review), "Refuser");
     await dialog(review).locator("textarea").fill("Il manque les sorties de secours");
     await press(dialog(review), "Refuser");
     await expect(dialog(review)).toHaveCount(0);
@@ -213,8 +221,7 @@ test("a refused deliverable is corrected and accepted by someone else, and the p
     await press(open, "Terminer");
     await press(dialog(page, "Terminer"), "Terminer");
     await expect(open).toContainText("Terminé le");
-    await open.getByRole("button", { name: /^Actions/ }).last().click();
-    await page.getByRole("menuitem", { name: "Rouvrir", exact: true }).click();
+    await choose(page, open, "Rouvrir");
     await dialog(page).locator("textarea").fill("Reste une salle");
     await press(dialog(page), "Rouvrir");
     await expect(open.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible();
