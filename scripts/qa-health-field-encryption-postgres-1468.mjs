@@ -78,7 +78,7 @@ try {
     "next/server": { NextResponse: { json: (data, init = {}) => Response.json(data, init) } },
     "@/lib/prisma": { prisma },
     "@/lib/health-field-crypto": crypto,
-    "@/lib/auth": { getSession: async () => ({ userId: currentUser }) },
+    "@/lib/auth": { getSession: async () => ({ userId: currentUser, activeOrganizationId: organizationId }) },
     "@/lib/enterprise-sector-templates": {
       ENTERPRISE_MANAGER_ROLES: new Set(["OWNER", "ADMIN"]),
       requireEnterpriseMembership: async (session, org) => raw.organizationMember.findFirst({ where: { userId: session.userId, organizationId: org, status: "ACTIVE" }, include: { organization: true } }),
@@ -118,12 +118,17 @@ try {
   const clinical = await read(await listRoute.GET(request, params()));
   assert.equal(clinical.permissions.canViewSensitive, true);
   assert.equal(clinical.consultations[0].chiefComplaint, clinicalTokens[0]);
-  assert.equal(clinical.consultations[0].reason, clinicalTokens[1]);
-  assert.equal(clinical.consultations[0].patient.knownAllergies, clinicalTokens[2]);
-  assert.equal(clinical.appointments[0].id, appointment.id);
+  assert.equal(clinical.consultations[0].reason, undefined, "clinical detail must not be loaded in the register");
+  assert.equal(clinical.consultations[0].patient.knownAllergies, undefined);
+  assert.deepEqual(clinical.appointments, [], "appointments require explicit patient context");
+  const picker = await read(await listRoute.GET(new Request(`https://qa.invalid/consultations?patientId=${patient.id}`), params()));
+  assert.equal(picker.targetPatient.knownAllergies, clinicalTokens[2]);
+  assert.equal(picker.appointments[0].id, appointment.id);
+  assert.equal(picker.appointments[0].reason, clinicalTokens[4]);
   const allowedDetail = await read(await detailRoute.GET(request, params()));
   assert.equal(allowedDetail.consultation.reason, clinicalTokens[1]);
   assert.equal(allowedDetail.consultation.chiefComplaint, clinicalTokens[0]);
+  assert.equal(allowedDetail.consultation.patient.knownAllergies, clinicalTokens[2]);
   const allowedStaff = await read(await staffRoute.GET(request, params()));
   assert.equal(allowedStaff.consultations[0].chiefComplaint, clinicalTokens[0]);
   await raw.healthStaffAssignment.update({ where: { id: doctorAssignment.id }, data: { availabilityStatus: "SUSPENDED" } });
