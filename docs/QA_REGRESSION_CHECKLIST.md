@@ -1,3 +1,8 @@
+## Politique de confidentialité et IA · #1505
+
+- [ ] Lire « Intelligence artificielle », « Nos prestataires techniques » et « Combien de temps nous les gardons », en français puis en anglais.
+- [ ] Ouvrir l’application avec un compte existant : la fenêtre résume les changements. « Plus tard » la ferme.
+
 ## OpenAI en secours · #1499
 
 - [ ] [Recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#recette-propriétaire-1499) : Luna choisi dans le chat, rôle de secours et motifs dans la Console, document relancé.

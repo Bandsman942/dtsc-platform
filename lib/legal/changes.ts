@@ -4,6 +4,19 @@
  */
 export const legalChanges = [
   {
+    version: "2026-12-31",
+    fr: [
+      "La politique de confidentialité dit ce que reçoit OpenAI et qu’il garde les échanges jusqu’à 30 jours dans ses journaux de sécurité, plus longtemps si la loi ou la protection de tiers l’exige.",
+      "Elle précise que le texte des documents ajoutés à un assistant est envoyé à OpenAI, et les mots d’une recherche Web à Brave Search.",
+      "Elle donne la durée des notifications, des journaux techniques et des fichiers joints non envoyés.",
+    ],
+    en: [
+      "The privacy policy says what OpenAI receives and that it keeps the exchanges for up to 30 days in its safety logs, longer if the law or the protection of others requires it.",
+      "It explains that the text of the documents added to an assistant is sent to OpenAI, and the words of a web search to Brave Search.",
+      "It gives the periods for notifications, technical logs and attached files that were never sent.",
+    ],
+  },
+  {
     version: "2026-12-26",
     fr: [
       "Une entreprise choisit au bout de combien de jours les conversations avec son assistant IA sont effacées.",

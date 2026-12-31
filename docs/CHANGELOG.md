@@ -1,3 +1,10 @@
+## 2026-12-31 — v1.93.2 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
+
+- Le texte dit qu’OpenAI garde les échanges jusqu’à 30 jours dans ses journaux de sécurité et reçoit le texte entier des documents ajoutés aux sources.
+- Brave Search est cité pour la recherche sur le Web. Durées ajoutées : notifications, journaux techniques, fichiers joints non envoyés.
+- Nouvelle version des textes, `2026-12-31`, proposée aux comptes existants. Chaque ajout est relié au code dans `qa-legal-texts-1355`.
+- Aucune migration.
+
 ## 2026-12-31 — v1.93.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
 
 - GPT-6 Luna (toutes les offres) et GPT-6.1 Terra (dès Business) remplacent `gpt-5-nano`, `gpt-5-mini` et, le 14 janvier 2027, `gpt-4.1-mini`. Le successeur prend la place même si `OPENAI_MODEL_IDS` nomme encore l’ancien modèle.

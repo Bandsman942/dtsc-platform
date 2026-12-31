@@ -40,7 +40,7 @@ test("an existing account reads what changed, can answer later, then agrees", as
   await page.goto(`${base}/settings?section=account`, { waitUntil: "load" });
   const notice = page.getByRole("dialog", { name: "Nos textes légaux ont changé" });
   await expect(notice).toBeVisible();
-  await expect(notice.getByRole("heading", { level: 3 })).toHaveText(["Version du 26 décembre 2026"]);
+  await expect(notice.getByRole("heading", { level: 3 })).toHaveText(["Version du 31 décembre 2026", "Version du 26 décembre 2026"]);
   await expect(notice.getByRole("checkbox")).not.toBeChecked();
   const sentence = await notice.locator("[data-legal-statement]").innerText();
   for (const [width, colorScheme] of [[320, "light"], [390, "dark"], [768, "light"], [1280, "dark"]]) {
@@ -71,12 +71,12 @@ test("an existing account reads what changed, can answer later, then agrees", as
   await notice.getByRole("checkbox").check();
   await notice.getByRole("button", { name: "J’accepte" }).click();
   await expect(notice).toBeHidden();
-  await expect(page.getByText("Vous avez accepté la version du 26 décembre 2026")).toBeVisible();
+  await expect(page.getByText("Vous avez accepté la version du 31 décembre 2026")).toBeVisible();
   await expect(page.getByRole("button", { name: "Lire et accepter" })).toHaveCount(0);
   const [first, second, ...others] = await proofs("member");
   expect(others).toEqual([]);
   expect(first).toMatchObject(former);
-  expect(second).toMatchObject({ documentVersion: "2026-12-26", locale: "fr", source: "ACCOUNT_LEGAL_UPDATE", metadataJson: { statement: sentence } });
+  expect(second).toMatchObject({ documentVersion: "2026-12-31", locale: "fr", source: "ACCOUNT_LEGAL_UPDATE", metadataJson: { statement: sentence } });
 });
 
 test("an account created by an administrator is asked in its language, and only a current sentence counts", async ({ page }) => {
