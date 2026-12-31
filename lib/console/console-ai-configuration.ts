@@ -1,7 +1,7 @@
 import "server-only";
 import { getAiModelCatalog, getAiProviderCatalog } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy, type AiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
-import { OPENAI_MODEL_SHUTDOWNS } from "@/lib/ai/model-shutdowns";
+import { OPENAI_MODEL_SHUTDOWNS, openAiModelSuccessor } from "@/lib/ai/model-shutdowns";
 import { SERVER_LIMITS } from "@/lib/ai/agent/policy";
 import { intelligenceProfileInventory } from "@/lib/ai/agent/intelligence-profiles";
 import { AI_TOOL_REGISTRY } from "@/lib/ai/tool-registry";
@@ -10,8 +10,8 @@ import { offerText } from "@/lib/billing/offer-text";
 import { prisma } from "@/lib/prisma";
 
 export type ConsoleAiConfiguration = {
-  providers: Array<{ code: string; status: string; protocol: string; credentialConfigured: boolean; modelCount: number }>;
-  models: Array<{ code: string; providerCode: string; profileCodes: string[]; status: string; contexts: string[]; minimumPlan: string | null; costKnown: boolean; credentialConfigured: boolean; answers: number; failures: number; lastRefusal: { at: string; reason: string } | null; endsOn: string | null }>;
+  providers: Array<{ code: string; status: string; protocol: string; credentialConfigured: boolean; modelCount: number; backup: boolean }>;
+  models: Array<{ code: string; providerCode: string; profileCodes: string[]; status: string; contexts: string[]; minimumPlan: string | null; costKnown: boolean; credentialConfigured: boolean; answers: number; failures: number; lastRefusal: { at: string; reason: string } | null; endsOn: string | null; successor: string | null }>;
   /** null: the attempts could not be read. */
   attemptDays: number | null;
   agentBudgets: Array<{ planCode: string; labelFr: string; labelEn: string; maxSteps: number; maxToolCalls: number; maxTokens: number; maxEstimatedCost: number; maxDurationMs: number; allowedToolModes: string[] }>;
@@ -67,6 +67,7 @@ export async function getConsoleAiConfiguration(locale: "fr" | "en"): Promise<Co
       protocol: p.protocol,
       credentialConfigured: configured.has(p.code),
       modelCount: models.filter((m) => m.providerCode === p.code).length,
+      backup: p.backup === true,
     })),
     models: models.map((m) => ({
       code: m.code,
@@ -79,6 +80,7 @@ export async function getConsoleAiConfiguration(locale: "fr" | "en"): Promise<Co
       credentialConfigured: configured.has(m.providerCode),
       ...(attempts?.(m.code) ?? { answers: 0, failures: 0, lastRefusal: null }),
       endsOn: (m.providerCode === "OPENAI" && OPENAI_MODEL_SHUTDOWNS[m.providerModelId]) || null,
+      successor: m.providerCode === "OPENAI" ? openAiModelSuccessor(m.providerModelId) : null,
     })),
     attemptDays: attempts ? ATTEMPT_DAYS : null,
     agentBudgets: SAAS_PLAN_CODES.map((code) => ({

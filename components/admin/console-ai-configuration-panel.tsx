@@ -1,26 +1,9 @@
 "use client";
 import { useState } from "react";
 import { filterAiCatalog, type CatalogFilters } from "@/lib/console/console-ai-catalog-filter";
+import { refusalLabel } from "@/lib/console/ai-refusal-labels";
 import type { ConsoleAiConfiguration } from "@/lib/console/console-ai-configuration";
 import { translate } from "@/lib/i18n";
-
-/** What a refusal code means for DTSC, and where to act. */
-const REFUSALS: Record<string, [string, string]> = {
-  PROVIDER_TERMS: ["Refusé par les conditions du fournisseur du modèle.", "Refused under the terms of the model provider."],
-  REGION: ["Refusé pour le pays ou la région.", "Refused for the country or region."],
-  ACCOUNT_RULE: ["Refusé par une règle du compte OpenRouter.", "Refused by a rule of the OpenRouter account."],
-  KEY_BUDGET: ["Budget de la clé atteint.", "Key budget reached."],
-  ACCOUNT_CREDIT: ["Crédit du compte épuisé.", "Account credit used up."],
-  KEY: ["Clé refusée par le fournisseur.", "Key refused by the provider."],
-  AUTHENTICATION_FAILED: ["Accès refusé par le fournisseur.", "Access refused by the provider."],
-  CONTENT: ["Demande refusée pour son contenu.", "Request refused for its content."],
-  CONTENT_REJECTED: ["Demande refusée pour son contenu.", "Request refused for its content."],
-  MODEL_ACCESS_DENIED: ["Refusé par le fournisseur, sans motif précis.", "Refused by the provider, without a precise reason."],
-  MODEL_UNAVAILABLE: ["Modèle introuvable chez le fournisseur.", "Model not found at the provider."],
-  RATE_LIMITED: ["Trop de demandes en même temps.", "Too many requests at once."],
-  TIMEOUT: ["Réponse trop lente.", "Answer too slow."],
-};
-const OTHER_FAILURE: [string, string] = ["Erreur du fournisseur.", "Provider error."];
 
 export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiConfiguration; locale: "fr" | "en" }) {
   const en = locale === "en";
@@ -44,7 +27,7 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
         <div role="group" tabIndex={0} aria-label={t("Tableau à faire défiler", "Scrollable table")} className="mt-3 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           <table className="w-full min-w-[32rem] text-left text-xs sm:text-sm">
             <thead className="text-dtsc-muted"><tr className="border-b border-dtsc-border"><th className="py-2">{t("Fournisseur", "Provider")}</th><th>{t("Statut de catalogue", "Catalog status")}</th><th>{t("Clé serveur", "Server key")}</th><th className="text-right">{t("Modèles", "Models")}</th></tr></thead>
-            <tbody>{data.providers.map((p) => <tr key={p.code} className="border-b border-dtsc-border/60"><th scope="row" className="py-3 font-bold text-dtsc-ink">{p.code}</th><td>{p.status}</td><td>{p.credentialConfigured ? t("Configurée", "Configured") : t("Non configurée", "Not configured")}</td><td className="text-right">{number(p.modelCount)}</td></tr>)}</tbody>
+            <tbody>{data.providers.map((p) => <tr key={p.code} className="border-b border-dtsc-border/60"><th scope="row" className="py-3 font-bold text-dtsc-ink">{p.code}</th><td>{p.status}{p.backup ? <span className="block text-dtsc-muted">{t("Secours : répond si aucun autre fournisseur ne le peut.", "Reserve: answers when no other provider can.")}</span> : null}</td><td>{p.credentialConfigured ? t("Configurée", "Configured") : t("Non configurée", "Not configured")}</td><td className="text-right">{number(p.modelCount)}</td></tr>)}</tbody>
           </table>
         </div>
       </div>
@@ -61,8 +44,8 @@ export function ConsoleAiConfigurationPanel({ data, locale }: { data: ConsoleAiC
                 <li key={m.code} className="min-w-0 [overflow-wrap:anywhere]">
                   <strong className="font-semibold">{m.code}</strong>
                   {data.policy.disabledModelCodes.includes(m.code) ? ` · ${t("désactivé", "disabled")}` : ""}
-                  {m.failures > 0 && m.answers === 0 ? <span className="block">{t(`Aucune réponse en ${data.attemptDays} jours, ${number(m.failures)} échec${m.failures > 1 ? "s" : ""}.`, `No answer in ${data.attemptDays} days, ${number(m.failures)} failure${m.failures > 1 ? "s" : ""}.`)} {m.lastRefusal ? `${(REFUSALS[m.lastRefusal.reason] || OTHER_FAILURE)[en ? 1 : 0]} ${t("Dernier échec", "Last failure")} : ${date(m.lastRefusal.at)}.` : ""}</span> : null}
-                  {m.endsOn ? <span className="block">{t("Arrêt annoncé par OpenAI", "End announced by OpenAI")} : {date(m.endsOn, false)}. {t("Il quittera la liste ce jour-là.", "It leaves the list on that day.")}</span> : null}
+                  {m.failures > 0 && m.answers === 0 ? <span className="block">{t(`Aucune réponse en ${data.attemptDays} jours, ${number(m.failures)} échec${m.failures > 1 ? "s" : ""}.`, `No answer in ${data.attemptDays} days, ${number(m.failures)} failure${m.failures > 1 ? "s" : ""}.`)} {m.lastRefusal ? `${refusalLabel(m.lastRefusal.reason, locale)} ${t("Dernier échec", "Last failure")} : ${date(m.lastRefusal.at)}.` : ""}</span> : null}
+                  {m.endsOn ? <span className="block">{t("Arrêt annoncé par OpenAI", "End announced by OpenAI")} : {date(m.endsOn, false)}. {m.successor ? t(`${m.successor} prendra sa place ce jour-là.`, `${m.successor} takes its place on that day.`) : t("Il quittera la liste ce jour-là.", "It leaves the list on that day.")}</span> : null}
                 </li>
               ))}
             </ul>

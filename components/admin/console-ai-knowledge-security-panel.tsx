@@ -1,3 +1,4 @@
+import { refusalLabel } from "@/lib/console/ai-refusal-labels";
 import type { ConsoleAiKnowledgeSecurity } from "@/lib/console/console-ai-knowledge-security";
 
 export function ConsoleAiKnowledgeSecurityPanel({
@@ -35,6 +36,12 @@ export function ConsoleAiKnowledgeSecurityPanel({
             </table>
           </div>
         )}
+        {data.knowledgeFailures?.length ? (
+          <div className="mt-3" data-ai-knowledge-failures>
+            <h5 className="text-sm font-semibold text-dtsc-ink">{t("Motifs des échecs", "Failure reasons")}</h5>
+            <ul className="mt-1 grid gap-1 text-sm text-dtsc-ink">{data.knowledgeFailures.map(({ reason, documents }) => <li key={reason}>{refusalLabel(reason, locale)} {n(documents)} {documents > 1 ? t("documents", "documents") : t("document", "document")}.</li>)}</ul>
+          </div>
+        ) : null}
       </article>
       <article className="dtsc-card min-w-0 overflow-hidden p-4">
         <h4 className="text-sm font-bold text-dtsc-ink">{t("Versions d'indexation documentaire", "Document index versions")}</h4>

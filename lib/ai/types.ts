@@ -97,6 +97,8 @@ export type AiProviderDefinition = {
   regions: string[];
   dataPolicyCode: string;
   supportsStreaming: boolean;
+  /** Answers only when no other provider can, or when the person chose one of its models. */
+  backup?: boolean;
 };
 
 export type AiModelDefinition = {

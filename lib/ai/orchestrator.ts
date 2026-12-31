@@ -11,6 +11,7 @@ import { getPausedAiModelCodes } from "@/lib/ai/model-pauses";
 import { completeAiProviderAttempt, observeAiProviderAttemptStream, startAiProviderAttempt } from "@/lib/ai/observability";
 import { createProviderEventStream } from "@/lib/ai/provider";
 import { scoreAiCandidate, type AiCandidateScore } from "@/lib/ai/routing-score";
+import { openProviderStream } from "@/lib/ai/stream-opening";
 import type {
   AiDataClassification,
   AiModelDefinition,
@@ -80,7 +81,9 @@ async function rankCandidates(request: AiRouteRequest, estimatedInput: number | 
     )
   ).filter((candidate): candidate is RankedCandidate => Boolean(candidate));
 
+  const inReserve = (candidate: RankedCandidate) => Boolean(candidate.provider.backup && candidate.model.code !== requested?.code);
   return ranked.sort((left, right) => {
+    if (inReserve(left) !== inReserve(right)) return inReserve(left) ? 1 : -1;
     if (right.score.total !== left.score.total) return right.score.total - left.score.total;
     const leftCost = left.score.estimatedInputCost ?? Number.POSITIVE_INFINITY;
     const rightCost = right.score.estimatedInputCost ?? Number.POSITIVE_INFINITY;
@@ -214,7 +217,8 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
         signal: effectiveRequest.signal,
         reasoningEffort: model.capabilities.reasoning ? effectiveRequest.reasoningEffort : "AUTO",
       });
-      const observedStream = observeAiProviderAttemptStream({ source: providerStream, attemptId: attempt?.id, startedAt: attemptStartedAt });
+      const openedStream = await openProviderStream(providerStream, { providerCode: provider.code, modelCode: model.code });
+      const observedStream = observeAiProviderAttemptStream({ source: openedStream, attemptId: attempt?.id, startedAt: attemptStartedAt });
       const stream = withAiConcurrencyLease(observedStream, concurrencyLease);
       concurrencyLease = null;
       attempts.push({ providerCode: provider.code, modelCode: model.code, outcome: "SUCCESS" });

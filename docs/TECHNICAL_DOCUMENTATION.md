@@ -6,6 +6,8 @@
 
 Admission locale dans HealthAdmission, FK composite vers HealthPatient, index partiel d’unicité du séjour ouvert, idempotence ciblée, CAS de clôture, audit dans la transaction. Le handler réutilise la route patient et les droits Patients (aucune route supplémentaire), sans INS national. Le contrat pharmacien partage VALIDATED entre stock et adaptateur financier. Voir [contrats, rétention, limites et matrice des preuves](DTSC_SIH_3_ANICNS.md).
 
+> **OpenAI en secours · #1499** : `AiProviderDefinition.backup` passe après tout score, `currentOpenAiModelId()` remplace un modèle arrêté, `openProviderStream()` lève une erreur avant le premier mot. [Règles](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
+
 > **Modèle IA refusé · #1496** : `canTryAnotherModel()` décide du relais dans `lib/ai/orchestrator.ts`, jamais après un contenu refusé. Motif dans `AiProviderAttempt.upstreamReason`. [Règles](STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).
 
 > **Retail #1112 — registres commerciaux** : les trois listes annulent les GET remplacés via AbortController, actualisent les filtres courants après mutation, et sont remontées par utilisateur et entreprise. Tri de pagination déterministe par `id`. #1466 : état d'erreur de lecture propre à chaque registre, réessai conservant les filtres, absence de total antérieur et export désactivé jusqu'à nouvelle lecture réussie. `collectRetailRegisterPages` refuse les incohérences détectables (pagination, doublons, total changé, limite 5 000) avant génération de l’export professionnel ; il ne constitue pas un snapshot transactionnel. Permissions existantes inchangées. Voir `docs/RETAIL_REGISTER_CONVERGENCE_1112.md`.

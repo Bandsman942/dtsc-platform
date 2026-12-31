@@ -1,3 +1,13 @@
+## 2026-12-31 — v1.91.2 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
+
+- GPT-6 Luna (toutes les offres) et GPT-6.1 Terra (dès Business) remplacent `gpt-5-nano`, `gpt-5-mini` et, le 14 janvier 2027, `gpt-4.1-mini`. Le successeur prend la place même si `OPENAI_MODEL_IDS` nomme encore l’ancien modèle.
+- OpenAI direct répond si OpenRouter ne le peut pas, ou si la personne choisit un de ses modèles. Raison : OpenAI garde des journaux de sécurité jusqu’à 30 jours.
+- Une erreur du fournisseur avant le premier mot passe à un autre modèle. Avant, la réponse s’arrêtait.
+- Un crédit épuisé ou un plafond de dépense n’est plus confondu avec une limite de débit, pour les réponses comme pour les documents.
+- Entreprise, Sources internes : un document en échec l’explique en clair et propose « Relancer la préparation », sans nouvel envoi.
+- Console, Intelligence artificielle : rôle de secours d’OpenAI, successeur des modèles qui s’arrêtent, motifs des documents en échec.
+- Tarifs de Luna, Terra et `gpt-4.1-mini` connus du catalogue. Aucune migration. [Règles et recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
+
 ## 2026-12-31 — v1.91.1 candidate — Assistant IA : un modèle refusé laisse la place à un autre (#1496)
 
 - Un modèle refusé par son fournisseur (403) n’arrête plus la réponse : un autre modèle permis par l’offre et les règles de données répond. L’étape « Un autre modèle a répondu » l’indique, dans le chat, l’IA entreprise et l’Agent.
