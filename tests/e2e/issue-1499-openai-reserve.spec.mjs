@@ -142,7 +142,8 @@ test("a company prepares a failed document again, without sending it once more",
   await page.setViewportSize({ width: 390, height: 844 });
   const source = page.locator(`#enterprise-ai-source-${sourceId}`);
   await expect(source.locator("[data-enterprise-ai-source-failed]")).toHaveText("Ce document n’a pas pu être préparé, car le service était indisponible. Relancez la préparation.");
-  await expect(source).not.toContainText("EMBEDDING");
+  await expect(source).toContainText("En échec · Interne · FR · v1 · caisse.pdf");
+  await expect(source).not.toContainText(/EMBEDDING|FAILED|INTERNAL/);
 
   const retry = async () => { await source.getByRole("button").last().click(); await page.getByRole("menuitem", { name: "Relancer la préparation" }).click(); };
   const state = async () => { const row = await db.enterpriseAiKnowledgeSource.findUniqueOrThrow({ where: { id: sourceId }, include: { _count: { select: { chunks: true } } } }); return [row.status, row.errorMessage, row._count.chunks]; };
