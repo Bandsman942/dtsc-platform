@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { ENTERPRISE_APPROVAL_MODULE_BY_TARGET } from "@/lib/enterprise/approval-targets";
+import { storedDay } from "@/lib/enterprise/business-context";
 import { getBudgetLinePosition } from "@/lib/enterprise/finance/commitments";
 import { resolveEnterpriseModuleReadiness } from "@/lib/enterprise/module-access";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
@@ -26,7 +27,7 @@ function find<W>(filter: Filter, words: (match: Contains) => W[]) {
   return ("ids" in filter ? { id: { in: filter.ids } } : { OR: words({ contains: filter.text, mode: "insensitive" }) }) as { id?: { in: string[] }; OR?: W[] };
 }
 const take = (filter: Filter) => "ids" in filter ? undefined : FOUND;
-const day = (date: Date | null | undefined) => date?.toISOString().slice(0, 10) || null;
+const day = (date: Date | null | undefined) => date ? storedDay(date) : null;
 const partyNames = async (organizationId: string, ids: string[]) => new Map((ids.length ? await prisma.enterpriseBusinessParty.findMany({ where: { organizationId, id: { in: [...new Set(ids)] } }, select: { id: true, displayName: true, legalName: true } }) : []).map((party) => [party.id, party.displayName || party.legalName]));
 const supplierNames = async (organizationId: string, ids: string[]) => new Map((ids.length ? await prisma.enterpriseSupplier.findMany({ where: { organizationId, id: { in: [...new Set(ids)] } }, select: { id: true, displayName: true, legalName: true } }) : []).map((supplier) => [supplier.id, supplier.displayName || supplier.legalName]));
 

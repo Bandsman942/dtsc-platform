@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { formatEnterpriseBusinessDate, storedDay } from "@/lib/enterprise/business-context";
 import { TASK_OPEN } from "@/lib/enterprise/core-v2/work-rules";
 import { whoAnswers } from "@/lib/enterprise/core-v2/work-notices";
 import { DELIVERABLE_SETTLED, MILESTONE_DONE, PROJECT_FINISHED_STATUSES } from "@/lib/enterprise/projects-assets/project-rules";
@@ -17,7 +18,6 @@ const LIMIT = 500;
 /** Something late is recalled once, within this many days: the first run of the service does not bring back the whole past. */
 const LATE_WINDOW = 7;
 const addDays = (day: string, count: number) => { const date = new Date(`${day}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + count); return date; };
-const text = (date: Date) => date.toISOString().slice(0, 10);
 const link = (module: string, name: string, id: string) => `/enterprise-modules/${module}?${name}=${encodeURIComponent(id)}`;
 
 /** Dates without an hour, kept as midnight UTC. `late`: the kind is recalled again once its day is past. */
@@ -28,7 +28,7 @@ const standing = (day: string, clock: CompanyClock) => day < clock.today ? "LATE
 function recalled<R extends { id: string }>(rows: R[], clock: CompanyClock, entityType: string, date: (row: R) => Date | null, user: (row: R) => string | null, url: (row: R) => string, reference?: (row: R) => string | null): Reminder[] {
   return rows.flatMap((row) => {
     const at = date(row); const userId = user(row);
-    return at && userId ? [{ entityType, entityId: row.id, userId, when: text(at), stage: standing(text(at), clock), url: url(row), reference: reference?.(row) }] : [];
+    return at && userId ? [{ entityType, entityId: row.id, userId, when: storedDay(at), stage: standing(storedDay(at), clock), url: url(row), reference: reference?.(row) }] : [];
   });
 }
 
@@ -47,12 +47,12 @@ export const REMINDER_SOURCES: Record<ReminderKind, Read> = {
     for (const row of rows) {
       const key = row.departmentId || "";
       if (!row.assignedToUserId && !answers.has(key)) answers.set(key, await whoAnswers(organizationId, "INTERNAL_REQUESTS", row.departmentId, db));
-      for (const userId of row.assignedToUserId ? [row.assignedToUserId] : answers.get(key) || []) reminders.push({ entityType: "EnterpriseRequest", entityId: row.id, userId, when: text(row.updatedAt), stage: "WAITING", url: link("INTERNAL_REQUESTS", "request", row.id) });
+      for (const userId of row.assignedToUserId ? [row.assignedToUserId] : answers.get(key) || []) reminders.push({ entityType: "EnterpriseRequest", entityId: row.id, userId, when: formatEnterpriseBusinessDate(row.updatedAt, clock.timezone), stage: "WAITING", url: link("INTERNAL_REQUESTS", "request", row.id) });
     }
     return reminders;
   },
   APPROVAL: async (db, organizationId, clock, after) => (await db.enterpriseApproval.findMany({ where: { organizationId, archivedAt: null, status: "PENDING", requestedAt: waited(clock, after), targetEntityType: { not: "EnterpriseMeetingMinutesVersion" } }, orderBy: { requestedAt: "asc" }, take: LIMIT, select: { id: true, requestedAt: true, approverUserId: true } }))
-    .map((row) => ({ entityType: "EnterpriseApproval", entityId: row.id, userId: row.approverUserId, when: text(row.requestedAt), stage: "WAITING", url: link("VALIDATIONS", "approval", row.id) })),
+    .map((row) => ({ entityType: "EnterpriseApproval", entityId: row.id, userId: row.approverUserId, when: formatEnterpriseBusinessDate(row.requestedAt, clock.timezone), stage: "WAITING", url: link("VALIDATIONS", "approval", row.id) })),
   // The notice that the contract itself provides comes first when it is longer.
   CONTRACT: async (db, organizationId, clock, before) => {
     const rows = await db.enterpriseContract.findMany({ where: { organizationId, archivedAt: null, status: { in: ["ACTIVE", "SUSPENDED"] }, endDate: days(clock, 365, false), OR: [{ endDate: { lt: addDays(clock.today, before + 1) } }, { renewalNoticeDays: { gt: before } }] }, orderBy: { endDate: "asc" }, take: LIMIT, select: { id: true, reference: true, endDate: true, renewalNoticeDays: true, ownerUserId: true, createdByUserId: true } });

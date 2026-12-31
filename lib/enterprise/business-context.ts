@@ -42,6 +42,9 @@ export function formatEnterpriseBusinessDate(at: Date, timezone: string) {
   return `${year}-${month}-${day}`;
 }
 
+/** A day that was stored without an hour (midnight UTC): it reads the same for every company. An instant takes the zone of its company instead. */
+export const storedDay = (date: Date) => formatEnterpriseBusinessDate(date, "UTC");
+
 /** The calendar day it is now for the company, as it writes its dates. */
 export async function enterpriseBusinessToday(db: { organization: { findUnique(args: { where: { id: string }; select: { timezone: true } }): Promise<{ timezone: string } | null> } }, organizationId: string, now = new Date()) {
   const organization = await db.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });

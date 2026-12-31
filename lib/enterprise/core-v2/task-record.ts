@@ -1,4 +1,5 @@
 import type { EnterpriseTask, Prisma } from "@prisma/client";
+import { storedDay } from "@/lib/enterprise/business-context";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { enterpriseRequestVisibilityWhere, enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { companyClock, departmentNames, dueStanding, peopleNames, type CompanyClock } from "@/lib/enterprise/core-v2/work-record";
@@ -93,7 +94,7 @@ export async function readProjectWork(session: SessionPayload, organizationId: s
   ]);
   const line = (kind: "MILESTONE" | "DELIVERABLE" | "ISSUE", title: string, row: { id: string; reference: string; status: string; dueDate: Date | null; project: { name: string } }) => {
     // The dates of a project are days without an hour.
-    const dueDay = row.dueDate?.toISOString().slice(0, 10) || null;
+    const dueDay = row.dueDate ? storedDay(row.dueDate) : null;
     return { id: row.id, kind, title, reference: row.reference, status: row.status, project: row.project.name, dueDay, late: Boolean(dueDay && dueDay < clock.today), today: dueDay === clock.today, url: kind === "DELIVERABLE" ? `/enterprise-modules/TIME_DELIVERABLES?deliverable=${encodeURIComponent(row.id)}` : `/enterprise-modules/PROJECTS_SERVICES?${kind.toLowerCase()}=${encodeURIComponent(row.id)}` };
   };
   return [...milestones.map((row) => line("MILESTONE", row.name, row)), ...deliverables.map((row) => line("DELIVERABLE", row.name, row)), ...issues.map((row) => line("ISSUE", row.title, row))]

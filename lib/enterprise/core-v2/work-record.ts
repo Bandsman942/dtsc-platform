@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { enterpriseBusinessCalendarWindows, enterpriseBusinessDateStart, formatEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { enterpriseBusinessCalendarWindows, enterpriseBusinessDateStart, formatEnterpriseBusinessDate, storedDay } from "@/lib/enterprise/business-context";
 import { prisma } from "@/lib/prisma";
 import type { WorkAccess } from "@/lib/enterprise/core-v2/work-rules";
 
@@ -24,7 +24,7 @@ export async function companyClock(organizationId: string, now = new Date(), db:
   return { timezone: windows.timezone, today: windows.businessDate, start: windows.day.gte, end: windows.day.lt };
 }
 
-const nextDay = (day: string) => { const date = new Date(`${day}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + 1); return date.toISOString().slice(0, 10); };
+const nextDay = (day: string) => { const date = new Date(`${day}T00:00:00.000Z`); date.setUTCDate(date.getUTCDate() + 1); return storedDay(date); };
 /** A day is due until its last minute, for the company that writes it. */
 export const endOfDay = (day: string, timezone: string) => new Date(enterpriseBusinessDateStart(nextDay(day), timezone).getTime() - 60_000);
 /** `undefined` leaves the date as it is; an empty day takes it away. */
