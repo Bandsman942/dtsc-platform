@@ -48,7 +48,7 @@ const stream = read("lib/ai/stream.ts");
 assert.match(stream, /for \(const step of steps\) controller\.enqueue\(encoder\.encode\(assistantStepFrame\(step\)\)\)/);
 const chat = read("app/api/chat/v2/route.ts");
 assert.match(chat, /publicToolStep\(publicMcpAnswer\.toolCode, publicMcpAnswer\.status\)/); assert.match(chat, /steps: answerSteps/); assert.match(chat, /stepsJson: answerSteps/);
-assert.match(read("app/api/enterprise/ai/chat/route.ts"), /steps: \[\.\.\.replacedModelStep, \.\.\.enterpriseAnswerSteps\(\{ citations: knowledge\.citations, toolResults \}\)\]/);
+assert.match(read("app/api/enterprise/ai/chat/route.ts"), /steps: \[\.\.\.attachmentSteps, \.\.\.replacedModelStep, \.\.\.enterpriseAnswerSteps\(\{ citations: knowledge\.citations, toolResults \}\)\]/);
 for (const file of ["app/api/chat/agent/route.ts", "app/api/enterprise/ai/agent/route.ts", "lib/ai/agent/resume.ts"]) assert.match(read(file), /stepsJson: agentSteps/, `${file}: the final answer keeps the agent steps`);
 assert.match(read("app/api/enterprise/ai/conversations/route.ts"), /steps: message\.stepsJson/);
 const migration = readdirSync("prisma/migrations").find((name) => name.endsWith("_assistant_message_steps"));

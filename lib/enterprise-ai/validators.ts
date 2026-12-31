@@ -15,6 +15,8 @@ export const enterpriseAiChatSchema = z.object({
   editMessageId: z.string().min(1).max(160).optional(),
   /** Lot 8 1/4 (#1479): regenerate this last displayed answer; `content` is ignored. */
   regenerateMessageId: z.string().min(1).max(160).optional(),
+  /** Lot 8 4/4: uploads joined to this new question, outside Agent mode. */
+  attachmentIds: z.array(z.string().regex(/^att_[a-f0-9]{32}$/)).max(4).default([]),
 });
 
 export const enterpriseAiKnowledgeUploadSchema = z.object({

@@ -41,8 +41,11 @@ import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { setMessageVersionAside, versionGroupId } from "@/lib/ai/message-versions";
 import { enterpriseAnswerSteps, type AssistantStep } from "@/lib/ai/assistant-steps";
+import { linkAssistantAttachments, loadAssistantAttachmentContext } from "@/lib/ai/assistant-attachments";
+import { assistantAttachmentPrompt } from "@/lib/ai/assistant-attachment-contract";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+class AttachmentsUnavailable extends Error {}
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
@@ -71,6 +74,10 @@ export async function POST(req: Request) {
   // Agent mode keeps Retry and Continue; versions belong to the conversation mode only (lot 8 1/4, #1479).
   if (versionAction && (data.useTools || data.intelligenceProfile || !data.conversationId || (data.editMessageId && data.regenerateMessageId))) {
     return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
+  }
+  // Attachments join a new question of the conversation mode only (lot 8 4/4).
+  if (data.attachmentIds.length && (versionAction || data.useTools || data.intelligenceProfile)) {
+    return NextResponse.json({ error: "ATTACHMENTS_UNAVAILABLE", reasonCode: "ATTACHMENTS_UNAVAILABLE" }, { status: 409 });
   }
   if (data.useTools) {
     return enterpriseAgentPost(agentRequest);
@@ -216,7 +223,7 @@ export async function POST(req: Request) {
           await setMessageVersionAside(tx, "EnterpriseAiMessage", { conversationId: conversation.id, message: edited });
           versionOfId = versionGroupId(edited);
         }
-        return tx.enterpriseAiMessage.create({
+        const created = await tx.enterpriseAiMessage.create({
           data: {
             organizationId: data.organizationId,
             conversationId: conversation.id,
@@ -229,7 +236,15 @@ export async function POST(req: Request) {
           },
           select: { id: true },
         });
+        if (data.attachmentIds.length && !(await linkAssistantAttachments(tx, { ids: data.attachmentIds, userId: session.userId, organizationId: data.organizationId, surface: "ENTERPRISE", messageId: created.id }))) {
+          throw new AttachmentsUnavailable();
+        }
+        return created;
+      }).catch((error) => {
+        if (error instanceof AttachmentsUnavailable) return "attachments-unavailable" as const;
+        throw error;
       });
+      if (written === "attachments-unavailable") return NextResponse.json({ error: "ATTACHMENTS_UNAVAILABLE", reasonCode: "ATTACHMENTS_UNAVAILABLE" }, { status: 409 });
       if (!written) return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
     }
 
@@ -278,8 +293,12 @@ export async function POST(req: Request) {
       },
       orderBy: { createdAt: "desc" },
       take: 8,
-      select: { role: true, content: true },
+      select: { id: true, role: true, content: true, versionOfId: true },
     });
+    // Files joined to the displayed questions (lot 8 4/4): documents as data, images for a model that reads them.
+    const attachmentContext = await loadAssistantAttachmentContext("ENTERPRISE", previousMessages.filter((message) => message.role === "user").map((message) => versionGroupId(message)).reverse());
+    const attachmentPrompt = assistantAttachmentPrompt(attachmentContext.documents, locale);
+    const attachmentSteps: AssistantStep[] = attachmentContext.count ? [{ kind: "ATTACHMENTS", status: "done", count: attachmentContext.count }] : [];
     const baseInstructions = buildEnterpriseAiInstructions(access, {
       assistantProfileCode: preparedTurn.executionContext.profile.code,
       assistantProfileVersion: preparedTurn.executionContext.profile.version,
@@ -300,10 +319,12 @@ export async function POST(req: Request) {
       toolResults,
     });
     const messages = [
-      ...previousMessages.reverse().map((historyMessage) => ({
-        role: historyMessage.role === "assistant" ? ("assistant" as const) : ("user" as const),
-        content: historyMessage.content,
-      })),
+      ...(attachmentPrompt ? [{ role: "user" as const, content: attachmentPrompt }] : []),
+      ...previousMessages.reverse().map((historyMessage) => {
+        const role = historyMessage.role === "assistant" ? ("assistant" as const) : ("user" as const);
+        const images = role === "user" ? attachmentContext.images.filter((image) => image.groupId === versionGroupId(historyMessage)).map((image) => image.dataUrl) : [];
+        return images.length ? { role, content: historyMessage.content, images } : { role, content: historyMessage.content };
+      }),
       { role: "user" as const, content: prompt },
     ];
     const taskType = classifyAiTask(question);
@@ -329,6 +350,7 @@ export async function POST(req: Request) {
         ],
         signal: req.signal,
         reasoningEffort,
+        ...(attachmentContext.images.length ? { requiredCapabilities: { vision: true } } : {}),
       });
     } catch (error) {
       const reasonCode = toAiReasonCode(error);
@@ -414,7 +436,7 @@ export async function POST(req: Request) {
                 }))
               ),
               toolResultsJson: jsonValue(toolResults),
-              ...(replacedModelStep.length ? { stepsJson: replacedModelStep } : {}),
+              ...(attachmentSteps.length || replacedModelStep.length ? { stepsJson: jsonValue([...attachmentSteps, ...replacedModelStep]) } : {}),
               tokenHint: outputTokens,
             },
             });
@@ -499,7 +521,7 @@ export async function POST(req: Request) {
       source: routed.stream,
       format: streamFormat,
       // Sources read and business tools consulted, already stored with the answer (lot 8 2/4).
-      steps: [...replacedModelStep, ...enterpriseAnswerSteps({ citations: knowledge.citations, toolResults })],
+      steps: [...attachmentSteps, ...replacedModelStep, ...enterpriseAnswerSteps({ citations: knowledge.citations, toolResults })],
       signal: req.signal,
       interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
       onCompleted: (result) => persistAssistant(result, true),

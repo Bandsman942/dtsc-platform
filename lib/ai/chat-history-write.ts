@@ -4,13 +4,15 @@ import { truncate } from "@/lib/format";
 import { MODEL_CONTEXT_NOTICE, modelContextNotice } from "./chat-context-budget";
 import { GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_MAX_BYTES, globalChatHistoryState } from "./chat-history-window";
 import { displayedMessage, setMessageVersionAside, versionGroupId } from "./message-versions";
+import { linkAssistantAttachments } from "./assistant-attachments";
 
 class ConversationHistoryFull extends Error {}
+class AttachmentsUnavailable extends Error {}
 
 /** Serialize the history check and prompt insertion per owned conversation.
  * Never accept a prompt that would be silently excluded from the runtime projection.
  */
-export async function appendGlobalChatPrompt(input: { conversationId: string; userId: string; organizationId: string | null; content: string; model: string | null; editMessageId?: string | null }) {
+export async function appendGlobalChatPrompt(input: { conversationId: string; userId: string; organizationId: string | null; content: string; model: string | null; editMessageId?: string | null; attachmentIds?: readonly string[] }) {
   try {
     return await prisma.$transaction(async (tx) => {
       const scope = { id: input.conversationId, userId: input.userId, organizationId: input.organizationId };
@@ -29,6 +31,7 @@ export async function appendGlobalChatPrompt(input: { conversationId: string; us
         versionOfId = versionGroupId(edited);
       }
       const record = await tx.message.create({ data: { conversationId: input.conversationId, userId: input.userId, organizationId: input.organizationId, role: "user", content: input.content, model: input.model, versionOfId } });
+      if (input.attachmentIds?.length && !(await linkAssistantAttachments(tx, { ids: input.attachmentIds, userId: input.userId, organizationId: input.organizationId, surface: "CHAT", messageId: record.id }))) throw new AttachmentsUnavailable();
       await tx.conversation.updateMany({ where: scope, data: { updatedAt: new Date() } });
       if (count === 0) await tx.conversation.updateMany({ where: { ...scope, title: "Nouvelle conversation" }, data: { title: truncate(input.content.replace(/\s+/g, " ").trim(), 72) } });
       const history = await tx.message.findMany({ where: { conversationId: input.conversationId, noticeCode: null, ...displayedMessage }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: GLOBAL_CHAT_HISTORY_LIMIT + 1 });
@@ -38,6 +41,7 @@ export async function appendGlobalChatPrompt(input: { conversationId: string; us
     });
   } catch (error) {
     if (error instanceof ConversationHistoryFull) return { status: "full" as const };
+    if (error instanceof AttachmentsUnavailable) return { status: "attachments-unavailable" as const };
     throw error;
   }
 }

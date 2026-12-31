@@ -47,8 +47,11 @@ export const chatTurnRequestSchema = z.object({
   model: z.string().min(1).optional(),
   editMessageId: z.string().min(1).max(160).optional(),
   regenerateMessageId: z.string().min(1).max(160).optional(),
+  /** Uploads joined to this new question (lot 8 4/4); an edited question keeps those of its first version. */
+  attachmentIds: z.array(z.string().regex(/^att_[a-f0-9]{32}$/)).max(4).default([]),
 }).superRefine((value, context) => {
   if (value.editMessageId && value.regenerateMessageId) context.addIssue({ code: "custom", path: ["regenerateMessageId"], message: "ONE_VERSION_ACTION" });
+  if (value.attachmentIds.length && (value.editMessageId || value.regenerateMessageId)) context.addIssue({ code: "custom", path: ["attachmentIds"], message: "ATTACHMENTS_ON_NEW_QUESTION_ONLY" });
   if ((value.editMessageId || value.regenerateMessageId) && !value.conversationId) context.addIssue({ code: "custom", path: ["conversationId"], message: "CONVERSATION_REQUIRED" });
   if (!value.regenerateMessageId && !value.content.trim()) context.addIssue({ code: "custom", path: ["content"], message: "CONTENT_REQUIRED" });
 });

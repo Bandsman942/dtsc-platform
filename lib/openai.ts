@@ -99,6 +99,8 @@ export async function getDtscSystemPrompt() {
 export type OpenAIInputMessage = {
   role: "user" | "assistant" | "system";
   content: string;
+  /** Images joined to a question (data URLs), sent only to a model that reads images. */
+  images?: string[];
 };
 
 export function getOpenAIModel(model?: string) {
