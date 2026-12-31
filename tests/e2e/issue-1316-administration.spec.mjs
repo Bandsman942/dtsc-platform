@@ -171,7 +171,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const mailing = base + "/api/admin/newsletter-broadcast";
     expect((await ctx.request.post(mailing, { headers: { origin: "https://example.test" }, data: newsletter })).status()).toBe(403);
     await confirmIdentity(ctx);
-    expect((await ctx.request.post(mailing, { headers, data: newsletter })).status()).toBe(200);
+    // Queued, not sent yet: 202 since #1508. Without any subscriber there is nothing to queue.
+    expect([202, 409]).toContain((await ctx.request.post(mailing, { headers, data: newsletter })).status());
     const repeated = await ctx.request.post(mailing, { headers, data: newsletter });
     expect(repeated.status()).toBe(409);
     expect((await repeated.json()).reasonCode).toBe("NEWSLETTER_REPEAT_BLOCKED");

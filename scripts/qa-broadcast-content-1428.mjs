@@ -5,7 +5,7 @@ const read = (path) => readFileSync(path, "utf8");
 const worker = read("lib/mail/admin-broadcast-worker.ts");
 const content = read("lib/mail/sent-content.ts");
 const summary = read("lib/mail/broadcast-summary.ts");
-const history = read("components/admin/broadcast-history.tsx");
+const history = read("components/admin/mailings/broadcast-history.tsx");
 
 // 1. "Sent" and "erased" are one write; a sent row is never claimed again.
 assert.match(worker, /processingStatus: "PROCESSED",[^}]*payloadJson: Prisma\.DbNull/);
@@ -14,7 +14,7 @@ assert.doesNotMatch(content + summary, /DELETE FROM "EnterpriseDomainEvent"|ente
 
 // 2. The message waits for the last delivery that may still need it. Only the subject and a number stay.
 assert.match(content, /NOT EXISTS \([\s\S]*?"processingStatus" <> 'PROCESSED'\s+AND d\."payloadJson" IS NOT NULL/);
-assert.match(content, /jsonb_build_object\('subject', p\."payloadJson"->'subject', 'recipients', p\."payloadJson"->'recipients'\)/);
+assert.match(content, /jsonb_build_object\('subject', p\."payloadJson"->'subject', 'recipients', p\."payloadJson"->'recipients', 'kind', p\."payloadJson"->'kind'\)/);
 assert.match(content, /'DEAD' AND "updatedAt" < /);
 
 // 3. The nightly cleaning runs with the notifications, behind the same switch, and proves itself with numbers.

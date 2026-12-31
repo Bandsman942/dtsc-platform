@@ -42,19 +42,19 @@ export function BroadcastHistory({ broadcasts, canEdit }: { broadcasts: Broadcas
   }
 
   return (
-    <section data-broadcast-history aria-labelledby="broadcast-history" className="mt-6 min-w-0 border-t border-dtsc-border pt-5">
-      <h3 id="broadcast-history" className="font-semibold text-dtsc-ink">{tr("Dernières diffusions")}</h3>
+    <section data-broadcast-history aria-labelledby="broadcast-history" className="min-w-0">
+      <h3 id="broadcast-history" className="font-semibold text-dtsc-ink">{tr("Derniers envois")}</h3>
       <p className="mt-1 text-sm leading-6 text-dtsc-muted">{tr("Le message et les adresses sont effacés après l’envoi. Un envoi en échec les garde 7 jours, le temps de le relancer.")}</p>
       {broadcasts.length ? <ul className="mt-3 divide-y divide-dtsc-border border-y border-dtsc-border">
         {broadcasts.map((broadcast) => <li key={broadcast.id} data-broadcast={broadcast.id} className="grid min-w-0 gap-1 py-3">
-            <p className="line-clamp-2 min-w-0 break-words font-medium text-dtsc-ink [overflow-wrap:anywhere]">{broadcast.subject ?? tr("Diffusion sans objet")}</p>
-            <p className="text-sm text-dtsc-muted">{[formatUserDateTime(broadcast.sentAt, { locale }), broadcast.author].filter(Boolean).join(" · ")}</p>
+            <p className="line-clamp-2 min-w-0 break-words font-medium text-dtsc-ink [overflow-wrap:anywhere]">{broadcast.subject ?? tr("Envoi sans objet")}</p>
+            <p className="text-sm text-dtsc-muted">{[broadcast.kind === "NEWSLETTER" ? tr("Newsletter") : tr("Diffusion"), formatUserDateTime(broadcast.sentAt, { locale }), broadcast.author].filter(Boolean).join(" · ")}</p>
             <StatusBadge tone={TONES[broadcast.state]} className="justify-self-start">{outcome(broadcast)}</StatusBadge>
             {broadcast.state !== "FAILED" ? null : broadcast.retryable
               ? <Button type="button" variant="outline" className="mt-1 min-h-11 justify-self-start" disabled={!canEdit || pending !== null} onClick={() => void retry(broadcast.id)}><Send aria-hidden="true" />{pending === broadcast.id ? tr("Relance en cours…") : tr("Relancer l’envoi")}</Button>
-              : <p className="text-sm text-dtsc-muted">{tr("Le contenu a été effacé. Écrivez une nouvelle diffusion si le message reste utile.")}</p>}
+              : <p className="text-sm text-dtsc-muted">{tr("Le contenu a été effacé. Écrivez un nouveau message s’il reste utile.")}</p>}
           </li>)}
-      </ul> : <p className="mt-3 text-sm text-dtsc-muted">{tr("Aucune diffusion pour le moment.")}</p>}
+      </ul> : <p className="mt-3 text-sm text-dtsc-muted">{tr("Aucun envoi pour le moment.")}</p>}
     </section>
   );
 }

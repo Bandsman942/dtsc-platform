@@ -10,6 +10,7 @@ export const CONSOLE_SUBSECTION_REGISTRY: Partial<Record<ConsoleSectionId, reado
   "platform-settings": ["platform-identity", "platform-preferences", "platform-flags"],
   "public-site": ["site-registers", "site-logos", "site-testimonials", "site-questions", "site-services", "site-projects", "site-ideas", "site-team", "site-photos"],
   users: ["users-create", "users-newsletter", "users-list"],
+  mailings: ["mailings-broadcast", "mailings-newsletter", "mailings-subscribers"],
   subscriptions: ["billing-subscriptions", "billing-payments", "billing-manual", "billing-plans"],
   "security-audit": ["security-traces", "security-incidents", "security-access"],
 } as const;
@@ -25,6 +26,7 @@ const DEFAULT_VIEW: Partial<Record<ConsoleSectionId, string>> = {
   "ai-control-center": "ai-usage",
   "platform-settings": "platform-identity",
   users: "users-list",
+  mailings: "mailings-broadcast",
   subscriptions: "billing-subscriptions",
   "security-audit": "security-traces",
 };

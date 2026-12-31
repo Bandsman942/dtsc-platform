@@ -1,3 +1,15 @@
+## 2026-12-31 — v1.96.0 candidate — Console : messages, support, envois et contenus au nouveau design (#1508)
+
+- Tickets : la liste s’ouvre sur « À traiter », l’échéance la plus proche en premier. « Attend le client », « En retard », « À moi », « Sans responsable » et « Terminés » en un geste.
+- La réponse du client relance un délai suspendu et rouvre un ticket résolu. « Auto-clôture support » a maintenant un effet : passé ce nombre de jours, un ticket résolu est clos et le client ouvre une nouvelle demande.
+- Répondre, puis attendre le client, garder à traiter ou résoudre, en un seul envoi. « Prendre en charge » en un geste. DTSC peut joindre des fichiers ; dix au plus par ticket.
+- Notes de l’équipe dans la conversation, jamais envoyées au client. Un collègue cité est prévenu. Notifications dans la langue de chacun, pour la personne chargée du ticket ou, à défaut, pour l’équipe.
+- Nouvelle rubrique « Envois » (administrateurs) : diffusion, newsletter et abonnés. Aperçu, nombre de destinataires et essai avant l’envoi ; historique commun.
+- Newsletter : plus de limite à 5 000 abonnés, et qualifier un prospect ne le retire plus de la liste. Envoi par groupes de 90, comme la diffusion, car Zoho Mail refuse un e-mail trop chargé. Chaque newsletter dit comment ne plus la recevoir.
+- Publications : langue du texte, adresse proposée, « Mettre en ligne » et « Retirer du site ». L’archivage se défait. Deux modifications simultanées ne s’effacent plus. Reprendre une ancienne version ne retire plus une page du site.
+- Bannières : visible, prévue, terminée ou en pause, selon ce que voient les utilisateurs. Aperçu et mots courants.
+- Migration de données `20261231160000_newsletter_leavers_consent` : l’accord des personnes désabonnées est retiré. Aucun changement de structure. [Tickets](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508), [envois et contenus](STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508).
+
 ## 2026-12-31 — v1.95.0 candidate — Actifs et maintenance au nouveau design (#1501)
 
 - Une liste et une fiche par actif : « À récupérer », « Maintenance en retard » et « Hors service » en un geste, filtres par catégorie et par site. Une vue « Maintenances » pour les travaux de tous les actifs.

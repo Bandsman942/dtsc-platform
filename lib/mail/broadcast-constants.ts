@@ -16,3 +16,11 @@ export const ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS = {
   maxAttempts: 5,
   maxBackoffSeconds: 600,
 } as const;
+
+/** Zoho Mail refuses an e-mail with more than 100 outside addresses on a free account, 150 on a paid one, DTSC's own included. */
+export const BROADCAST_GROUP_SIZE = 90;
+
+export type BroadcastKind = "BROADCAST" | "NEWSLETTER";
+
+/** Whether the queue empties by itself. In Production the owner turns it on (docs/WORKFLOW_RUNTIME_RECOVERY.md). */
+export const broadcastDispatchActive = () => process.env.VERCEL_ENV !== "production" || process.env.ADMIN_BROADCAST_EMAIL_CRON_ENABLED === "true";

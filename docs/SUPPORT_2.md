@@ -8,7 +8,7 @@ Depuis Support, choisir Nouvelle demande, la rubrique, le degré d’urgence et 
 
 Dans la liste, rechercher une référence, un objet ou un commentaire. Les dates de création des filtres sont en UTC, le jour de fin est inclus. Les horaires du dossier utilisent le fuseau du profil. L’encart Guides recherche dans les publications disponibles dans la langue du compte. Le contact direct avec le support reste disponible.
 
-Ouvrir le ticket pour consulter le fil, retrouver la citation d’origine, actualiser ou envoyer une réponse. Le demandeur peut joindre des images JPEG, PNG, WebP et des PDF sur le ticket actif, au maximum cinq pièces, contrôle applicatif de 8 Mo par fichier. Une limite de transport plus basse peut être imposée par l’hébergement. Après résolution ou clôture, donner une note sur cinq et éventuellement un commentaire. La dernière note du dossier est conservée.
+Ouvrir le ticket pour consulter le fil, retrouver la citation d’origine, actualiser ou envoyer une réponse. Le demandeur peut joindre des images JPEG, PNG, WebP et des PDF sur le ticket actif, au maximum dix pièces, contrôle applicatif de 8 Mo par fichier. Une limite de transport plus basse peut être imposée par l’hébergement. Après résolution ou clôture, donner une note sur cinq et éventuellement un commentaire. La dernière note du dossier est conservée.
 
 ## Console et gestion
 
@@ -21,7 +21,7 @@ L’agent peut compléter le motif obligatoire, changer le responsable ou le ret
 ## Règles des délais
 
 - Première réponse et résolution en heures continues selon la priorité. Faible 24/120, normale 8/72, haute 4/24, urgente 1/8. Les nouveaux renouvellements utilisent la priorité haute.
-- Une précision du demandeur laisse le statut inchangé. La première réponse d’un agent passe le dossier en traitement. Un commentaire ne peut pas rouvrir une demande terminée.
+- Une précision du demandeur laisse le statut inchangé et relance un délai suspendu. La première réponse d’un agent passe le dossier en traitement. Depuis #1508, la réponse du demandeur rouvre une demande résolue, pas une demande close. [Règles](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508).
 - La pause conserve sa date de départ jusqu’à la reprise. Celle-ci décale les échéances non satisfaites du temps suspendu. Une réponse agent reprend les délais. Une nouvelle priorité conserve le temps actif écoulé.
 - Une réouverture explicite commence un nouveau cycle. Les événements antérieurs sont conservés. La résolution et la clôture ne sont pas datées une deuxième fois lors de la clôture d’une résolution. Une mise à jour obsolète renvoie un conflit au lieu d’écraser la version courante.
 

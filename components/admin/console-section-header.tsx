@@ -25,6 +25,7 @@ const guideMap: Record<ConsoleSectionId, Iteration07GuideCode> = {
   organizations: "CONSOLE_CLIENT_ENTERPRISES",
   subscriptions: "CONSOLE_SUBSCRIPTIONS",
   "site-messages": "CONSOLE_CONTENT",
+  mailings: "CONSOLE_CONTENT",
   support: "CONSOLE_SUPPORT",
   visits: "CONSOLE_VISITS",
   "security-audit": "CONSOLE_SECURITY_AUDIT",

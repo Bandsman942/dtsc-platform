@@ -48,7 +48,7 @@ test("the Console shows what became of each broadcast, and sends again only what
   test.setTimeout(150000);
   const signIn = await context.request.post(`${base}/api/auth/sign-in`, { headers: { origin: base, referer: `${base}/auth/sign-in`, "x-forwarded-for": "203.0.113.128" }, data: { email: `${admin}@example.test`, password: process.env.E2E_ADMIN_PASSWORD, organizationId: internal, next: "/admin" } });
   expect(signIn.ok(), await signIn.text()).toBeTruthy();
-  await page.goto(`${base}/admin/platform-settings?focus=platform-preferences`, { waitUntil: "load" });
+  await page.goto(`${base}/admin/mailings`, { waitUntil: "load" });
   const list = page.locator("[data-broadcast-history]");
   const item = (name) => list.locator(`[data-broadcast="${ids[name]}"]`);
   await expect(item("sent").getByText(/^E-mails envoyés : 1.240$/)).toBeVisible();

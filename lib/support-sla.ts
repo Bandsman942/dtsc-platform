@@ -1,5 +1,8 @@
 import type { TicketPriority } from "@prisma/client";
 
+/** Files of one ticket, from the customer and from DTSC together. */
+export const SUPPORT_FILE_LIMIT = 10;
+
 const firstResponseHours: Record<TicketPriority, number> = { LOW: 24, MEDIUM: 8, HIGH: 4, URGENT: 1 };
 const resolutionHours: Record<TicketPriority, number> = { LOW: 120, MEDIUM: 72, HIGH: 24, URGENT: 8 };
 
@@ -40,6 +43,23 @@ export function isCompleted(status: Timing["status"]) {
   return status === "RESOLVED" || status === "CLOSED";
 }
 
+/** A resolved ticket stays open to an answer for the number of days of the platform settings. */
+export function supportClosesAt(ticket: Pick<Timing, "status" | "resolvedAt">, autoCloseDays: number) {
+  return ticket.status === "RESOLVED" && ticket.resolvedAt ? new Date(ticket.resolvedAt.getTime() + autoCloseDays * 86_400_000) : null;
+}
+
+/** What the ticket is worth now: « Résolu » becomes « Clos » by itself once that time has passed. */
+export function supportStatusNow(ticket: Pick<Timing, "status" | "resolvedAt">, autoCloseDays: number, now = new Date()): Timing["status"] {
+  const closesAt = supportClosesAt(ticket, autoCloseDays);
+  return closesAt && closesAt <= now ? "CLOSED" : ticket.status;
+}
+
+/** The date the team has to respect first. */
+export function supportDueAt(ticket: Pick<Timing, "firstRespondedAt" | "slaFirstResponseDueAt" | "slaResolutionDueAt">) {
+  const dates = [ticket.firstRespondedAt ? null : ticket.slaFirstResponseDueAt, ticket.slaResolutionDueAt].filter((date) => date !== null);
+  return dates.length ? new Date(Math.min(...dates.map((date) => new Date(date).getTime()))) : null;
+}
+
 // Retain active time already spent when priority changes. A reopening starts a fresh cycle.
 export function transitionTiming(
   before: Timing,
@@ -65,12 +85,14 @@ export function transitionTiming(
   const slaFirstResponseDueAt = firstRespondedAt
     ? before.slaFirstResponseDueAt
     : move(before.slaFirstResponseDueAt, previous.firstResponseDueAt, target.firstResponseDueAt);
+  // A deadline already missed stays missed when the ticket is put on hold now.
+  const pausedAt = before.slaPausedAt ? slaPausedAt : null;
   const breached =
-    supportSlaBreached({ dueAt: slaResolutionDueAt, completedAt: resolvedAt, pausedAt: slaPausedAt, now }) ||
+    supportSlaBreached({ dueAt: slaResolutionDueAt, completedAt: resolvedAt, pausedAt, now }) ||
     supportSlaBreached({
       dueAt: slaFirstResponseDueAt,
       completedAt: firstRespondedAt ?? resolvedAt,
-      pausedAt: slaPausedAt,
+      pausedAt,
       now,
     });
   return {

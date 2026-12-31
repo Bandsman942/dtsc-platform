@@ -2,9 +2,8 @@ import { UserRole, UserStatus } from "@prisma/client";
 import { AdminDataTables } from "@/components/admin/admin-data-tables";
 import { ConsoleListTools } from "@/components/admin/console-list-tools";
 import { ConsoleServerPagination } from "@/components/admin/console-server-pagination";
-import { ConsoleSubsection, ConsoleViews } from "@/components/admin/console-subsection";
+import { ConsoleSubsection } from "@/components/admin/console-subsection";
 import { CreateUserForm } from "@/components/admin/create-user-form";
-import { NewsletterSubscribersManager } from "@/components/admin/newsletter-subscribers-manager";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { clientCompanyName } from "@/lib/console/console-client-record";
 import { exportHref } from "@/lib/console/console-export";
@@ -14,19 +13,7 @@ import type { ConsoleSectionContext } from "./context";
 import { companyFilter, enumOptions, enumValue } from "./section-utils";
 
 export default async function UsersSection(context: ConsoleSectionContext) {
-  const { section, user, t, view, canManage } = context;
-  const newsletter = user.role === UserRole.ADMIN && view === "users-newsletter";
-  return (
-    <div className="min-w-0 space-y-3">
-      {user.role === UserRole.ADMIN ? <ConsoleViews section={section} active={newsletter ? view : "users-list"} label={t("console.detailSections.jumpNav")} items={[
-        { id: "users-list", label: t("console.detailSections.userList") },
-        { id: "users-newsletter", label: t("console.detailSections.newsletter") },
-      ]} /> : null}
-      {newsletter
-        ? <ConsoleSubsection id="users-newsletter" quiet title={t("console.detailSections.newsletter")}><NewsletterSubscribersManager canManage={canManage} /></ConsoleSubsection>
-        : <ConsoleSubsection id="users-list" quiet title={t("console.detailSections.userList")}><Accounts {...context} /></ConsoleSubsection>}
-    </div>
-  );
+  return <ConsoleSubsection id="users-list" quiet title={context.t("console.detailSections.userList")}><Accounts {...context} /></ConsoleSubsection>;
 }
 
 async function Accounts({ user, locale, t, params, view, pathname, pageSize, canManage, can }: ConsoleSectionContext) {
