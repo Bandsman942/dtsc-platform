@@ -22,7 +22,7 @@ const enterpriseKnowledge = fs.readFileSync("lib/enterprise-ai/knowledge.ts", "u
 const embeddings = fs.readFileSync("lib/ai/embeddings.ts", "utf8");
 expect(!rag.includes("api.openai.com/v1/embeddings"), "Personal RAG must no longer call the OpenAI embedding endpoint directly");
 expect(!enterpriseKnowledge.includes("api.openai.com/v1/embeddings"), "Enterprise RAG must no longer call the OpenAI embedding endpoint directly");
-expect(embeddings.includes("api.openai.com/v1/embeddings"), "The current OpenAI embedding transport must live behind the canonical embedding provider abstraction");
+expect(embeddings.includes("env.OPENAI_BASE_URL") && embeddings.includes("/embeddings`"), "The current OpenAI embedding transport must live behind the canonical embedding provider abstraction");
 expect(embeddings.includes("EmbeddingProviderDefinition"), "Embedding provider abstraction contract must remain explicit");
 
 if (failures.length) {

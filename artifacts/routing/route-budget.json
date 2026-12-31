@@ -1,28 +1,29 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T12:35:31.297Z",
+  "generatedAt": "2026-12-25T11:07:11.023Z",
   "baselineCommit": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187",
   "baselineSourceFiles": 915,
-  "currentSourceFiles": 866,
-  "freedSourceFiles": 49,
+  "currentSourceFiles": 874,
+  "freedSourceFiles": 41,
   "pages": 86,
-  "routeHandlers": 780,
-  "apiHandlers": 779,
-  "enterpriseApiHandlers": 506,
+  "routeHandlers": 788,
+  "apiHandlers": 787,
+  "enterpriseApiHandlers": 515,
   "groupCounts": {
     "admin": 80,
     "enterprise/retail": 79,
     "collaborators": 48,
     "enterprise/pharmacy": 41,
     "enterprise/healthcare": 37,
-    "account": 20,
     "enterprise/administration": 20,
+    "account": 19,
     "calendar": 14,
     "ai": 12,
     "announcements": 12,
     "enterprise/reports": 12,
     "internal": 12,
     "activities": 10,
+    "enterprise/projects": 10,
     "auth": 9,
     "enterprise/documents": 8,
     "enterprise/education": 8,
@@ -38,8 +39,7 @@
     "enterprise/sector-convergence": 6,
     "enterprise/workflow-runs": 6,
     "enterprise/approvals": 5,
-    "enterprise/employment-contracts": 5,
-    "enterprise/expenses": 5
+    "enterprise/employment-contracts": 5
   },
   "buildArtifacts": {
     "nextAppPathsCount": null,
@@ -55,7 +55,7 @@
     "configuredCeiling": 900,
     "minimumFreed": 40,
     "effectiveCeiling": 875,
-    "remainingSourceFiles": 9
+    "remainingSourceFiles": 1
   },
   "vercelBuildCapacity": {
     "rules": null,

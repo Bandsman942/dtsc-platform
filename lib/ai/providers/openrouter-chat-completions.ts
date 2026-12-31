@@ -20,7 +20,8 @@ function classifyOpenRouterStreamError(chunk: OpenRouterChunk): AiProviderEvent 
   if (code === 413 || isProviderContextError(chunk.error?.code, errorType)) return { type: "ERROR", reasonCode: "CONTEXT_TOO_LARGE" };
   if (code === 429 || errorType.includes("rate")) return { type: "ERROR", reasonCode: "RATE_LIMITED" };
   const refusal = classifyOpenRouterRefusal(code, chunk);
-  if (refusal) return { type: "ERROR", reasonCode: refusal.reasonCode };
+  if (refusal) return { type: "ERROR", ...refusal };
+  if (/content_policy|refusal|moderation/.test(errorType)) return { type: "ERROR", reasonCode: "CONTENT_REJECTED", upstreamReason: "CONTENT" };
   if (errorType.includes("auth")) return { type: "ERROR", reasonCode: "AUTHENTICATION_FAILED" };
   if (code === 408 || code === 504 || errorType.includes("timeout")) return { type: "ERROR", reasonCode: "TIMEOUT" };
   if (code >= 500 || errorType.includes("provider")) return { type: "ERROR", reasonCode: "PROVIDER_UNAVAILABLE" };

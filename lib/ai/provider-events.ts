@@ -1,4 +1,5 @@
 import type { AiOpenAiResponsesContinuationItem } from "@/lib/ai/provider-continuation";
+import type { UpstreamRefusalReason } from "@/lib/ai/providers/openrouter-refusal";
 import type { AiProviderErrorCode } from "@/lib/ai/types";
 
 export type AiProviderEvent =
@@ -8,4 +9,4 @@ export type AiProviderEvent =
   | { type: "CONTINUATION_STATE_ITEM"; item: AiOpenAiResponsesContinuationItem }
   | { type: "USAGE"; inputTokens: number; outputTokens: number; totalTokens: number; cachedInputTokens: number }
   | { type: "COMPLETED" }
-  | { type: "ERROR"; reasonCode: AiProviderErrorCode };
+  | { type: "ERROR"; reasonCode: AiProviderErrorCode; upstreamReason?: UpstreamRefusalReason };

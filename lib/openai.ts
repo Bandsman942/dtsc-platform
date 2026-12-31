@@ -4,6 +4,7 @@ import { getDtscIdentity } from "@/lib/identity/get-dtsc-identity";
 import { env, requireEnv } from "@/lib/env";
 import { servicesForAssistant } from "@/lib/public-assistant-knowledge";
 import { getAiModelDefinition } from "@/lib/ai/catalog";
+import { currentOpenAiModelId } from "@/lib/ai/model-shutdowns";
 import { estimateAiCost } from "@/lib/ai/costs";
 
 const SYSTEM_PROMPT = [
@@ -104,7 +105,7 @@ export type OpenAIInputMessage = {
 };
 
 export function getOpenAIModel(model?: string) {
-  return model || env.OPENAI_MODEL || env.NEXT_PUBLIC_DEFAULT_MODEL || "gpt-5-nano";
+  return currentOpenAiModelId(model || env.OPENAI_MODEL);
 }
 
 export async function createOpenAIResponseStream({
@@ -116,7 +117,7 @@ export async function createOpenAIResponseStream({
   messages: OpenAIInputMessage[];
   instructions?: string;
 }) {
-  const response = await fetch("https://api.openai.com/v1/responses", {
+  const response = await fetch(`${env.OPENAI_BASE_URL.replace(/\/$/, "")}/responses`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${requireEnv("OPENAI_API_KEY")}`,
@@ -169,7 +170,7 @@ export async function createOpenAITextResponse({
   messages: OpenAIInputMessage[];
   instructions?: string;
 }) {
-  const response = await fetch("https://api.openai.com/v1/responses", {
+  const response = await fetch(`${env.OPENAI_BASE_URL.replace(/\/$/, "")}/responses`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${requireEnv("OPENAI_API_KEY")}`,

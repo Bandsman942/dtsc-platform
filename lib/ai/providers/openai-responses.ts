@@ -2,6 +2,7 @@ import { AiProviderError, classifyProviderHttpError } from "@/lib/ai/errors";
 import { isProviderContextError } from "@/lib/ai/chat-context-budget";
 import type { AiProviderEvent } from "@/lib/ai/provider-events";
 import { buildOpenAiResponsesInput } from "@/lib/ai/providers/message-format";
+import { classifyOpenAiFailure } from "@/lib/ai/providers/openai-refusal";
 import type { AiModelDefinition, AiProviderDefinition, AiProviderInputMessage, AiProviderToolDefinition, AiReasoningEffort } from "@/lib/ai/types";
 
 type NativeOpenAiEvent = {
@@ -12,6 +13,7 @@ type NativeOpenAiEvent = {
   name?: string;
   arguments?: string;
   code?: string;
+  error?: { code?: string; type?: string };
   output_index?: number;
   item?: {
     id?: string;
@@ -93,7 +95,11 @@ function normalizeNativeEvent(event: NativeOpenAiEvent, toolCallIds: Map<string,
     }
     return events;
   }
-  if (event.type === "error" || event.type === "response.failed") return [{ type: "ERROR", reasonCode: isProviderContextError(event.code, event.response?.error?.code, event.response?.error?.type) ? "CONTEXT_TOO_LARGE" : "UNKNOWN_PROVIDER_ERROR" }];
+  if (event.type === "error" || event.type === "response.failed") {
+    const codes = [event.code, event.error?.code, event.error?.type, event.response?.error?.code, event.response?.error?.type];
+    if (isProviderContextError(...codes)) return [{ type: "ERROR", reasonCode: "CONTEXT_TOO_LARGE" }];
+    return [{ type: "ERROR", ...(classifyOpenAiFailure(...codes) ?? { reasonCode: "UNKNOWN_PROVIDER_ERROR" }) }];
+  }
   if (event.type === "response.completed") {
     const usage = event.response?.usage;
     const events: AiProviderEvent[] = [];
@@ -190,7 +196,8 @@ export async function createOpenAiResponsesEventStream({
 
   if (!response.ok) {
     const fingerprint = await readProviderErrorFingerprint(response);
-    const classified = classifyProviderHttpError(response.status, fingerprint);
+    const known = classifyOpenAiFailure(fingerprint);
+    const classified = { ...classifyProviderHttpError(response.status, fingerprint), ...(known && !isProviderContextError(fingerprint) ? { ...known, retryable: ["RATE_LIMITED", "MODEL_UNAVAILABLE", "PROVIDER_UNAVAILABLE"].includes(known.reasonCode) } : {}) };
     throw new AiProviderError({
       ...classified,
       message: `${provider.code} response ${response.status}${fingerprint ? ` (${fingerprint})` : ""}`,

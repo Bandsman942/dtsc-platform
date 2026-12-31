@@ -1,3 +1,7 @@
+## OpenAI en secours · #1499
+
+- [ ] [Recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#recette-propriétaire-1499) : Luna choisi dans le chat, rôle de secours et motifs dans la Console, document relancé.
+
 ## Modèle IA refusé · #1496
 
 - [ ] [Recette](STANDARD_AI_OPENROUTER_INTEGRATION.md#recette-propriétaire-1496) : relais dans le chat et l’Agent, motif dans la Console, ticket préparé depuis le chat.

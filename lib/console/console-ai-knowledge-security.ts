@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { knowledgeFailureReason, type KnowledgeFailureReason } from "@/lib/ai/knowledge-failures";
 import { prisma } from "@/lib/prisma";
 
 export type ConsoleAiKnowledgeSecurity = {
@@ -9,6 +10,8 @@ export type ConsoleAiKnowledgeSecurity = {
     enterprise: Record<"READY" | "PROCESSING" | "FAILED" | "OTHER", number>;
     source: "KnowledgeDocument + EnterpriseAiKnowledgeSource";
   } | null;
+  /** Documents in failure by cause, personal and company together: a code from a closed list, never the stored message. */
+  knowledgeFailures: Array<{ reason: KnowledgeFailureReason; documents: number }> | null;
   indexing: { legacyPersonal: number; versionedPersonal: number; legacyEnterprise: number; versionedEnterprise: number; source: string } | null;
   reindexPreview: { maxPerDomain: 25; personalCandidates: number; enterpriseCandidates: number; executable: false } | null;
   modelFailures: Array<{ reasonCode: string; status: string; calls: number }> | null;
@@ -42,7 +45,7 @@ function safeReasonCode(value: string | null) {
 
 export async function getConsoleAiKnowledgeSecurity(input: { from: Date; to: Date }): Promise<ConsoleAiKnowledgeSecurity> {
   const where = { createdAt: { gte: input.from, lt: input.to } };
-  const [personal, enterprise, failedModels, deniedTools, personalLegacy, enterpriseLegacy, personalReindex, enterpriseReindex, citationAttachments, cagObservations] = await Promise.allSettled([
+  const [personal, enterprise, failedModels, deniedTools, personalLegacy, enterpriseLegacy, personalReindex, enterpriseReindex, citationAttachments, cagObservations, personalFailures, enterpriseFailures] = await Promise.allSettled([
     prisma.knowledgeDocument.groupBy({
       by: ["status"], where,
       _count: { _all: true },
@@ -97,7 +100,18 @@ export async function getConsoleAiKnowledgeSecurity(input: { from: Date; to: Dat
         AND "createdAt" >= ${input.from} AND "createdAt" < ${input.to}
         AND jsonb_typeof("metadata"->'cagCacheHit') = 'boolean'
     `),
+    prisma.knowledgeDocument.groupBy({ by: ["errorMessage"], where: { ...where, status: "FAILED" }, _count: { _all: true } }),
+    prisma.enterpriseAiKnowledgeSource.groupBy({ by: ["errorMessage"], where: { ...where, status: "FAILED", archivedAt: null }, _count: { _all: true } }),
   ]);
+
+  const failureCounts = (rows: Array<{ errorMessage: string | null; _count: { _all: number } }>) => {
+    const counts = new Map<KnowledgeFailureReason, number>();
+    for (const row of rows) {
+      const reason = knowledgeFailureReason(row.errorMessage ?? "");
+      counts.set(reason, (counts.get(reason) ?? 0) + row._count._all);
+    }
+    return [...counts].map(([reason, documents]) => ({ reason, documents })).sort((left, right) => right.documents - left.documents);
+  };
 
   const statusCounts = (rows: Array<{ status: string; _count: { _all: number } }>) => {
     const counts = { READY: 0, PROCESSING: 0, FAILED: 0, OTHER: 0 };
@@ -115,6 +129,9 @@ export async function getConsoleAiKnowledgeSecurity(input: { from: Date; to: Dat
           enterprise: statusCounts(enterprise.value),
           source: "KnowledgeDocument + EnterpriseAiKnowledgeSource",
         }
+      : null,
+    knowledgeFailures: personalFailures.status === "fulfilled" && enterpriseFailures.status === "fulfilled"
+      ? failureCounts([...personalFailures.value, ...enterpriseFailures.value])
       : null,
     indexing: personal.status === "fulfilled" && enterprise.status === "fulfilled"
       && personalLegacy.status === "fulfilled" && enterpriseLegacy.status === "fulfilled"

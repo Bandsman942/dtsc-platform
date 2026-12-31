@@ -1,3 +1,5 @@
+import { currentOpenAiModelId } from "@/lib/ai/model-shutdowns";
+import { getOpenAiModelProfile } from "@/lib/ai/openai-model-profiles";
 import { DEFAULT_MODEL, DEFAULT_OPENAI_MODELS } from "@/lib/constants";
 
 function parseModelIds(value: string | undefined): string[] {
@@ -15,7 +17,8 @@ export function getConfiguredOpenAIModels() {
     ? configuredModels
     : DEFAULT_OPENAI_MODELS;
 
-  return Array.from(new Set(models));
+  // A model ended by OpenAI gives its place to its successor, whatever the server still names (#1499).
+  return Array.from(new Set(models.map((modelId) => currentOpenAiModelId(modelId))));
 }
 
 export function getDefaultOpenAIModel() {
@@ -28,7 +31,7 @@ export function isConfiguredOpenAIModel(modelId: string) {
 }
 
 export function getDisplayName(modelId: string) {
-  return modelId
+  return getOpenAiModelProfile(modelId)?.label ?? modelId
     .replace(/^ft:/, "fine-tuned: ")
     .replace(/-/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());

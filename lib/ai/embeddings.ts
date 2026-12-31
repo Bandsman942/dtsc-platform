@@ -1,3 +1,5 @@
+import { embeddingFailureCode } from "@/lib/ai/knowledge-failures";
+import { classifyOpenAiFailure } from "@/lib/ai/providers/openai-refusal";
 import { env, requireEnv } from "@/lib/env";
 
 export type EmbeddingProviderDefinition = {
@@ -39,7 +41,7 @@ async function createOpenAiEmbeddings(inputs: string[]): Promise<EmbeddingBatchR
   if (inputs.length > definition.maximumBatchSize) throw new Error("EMBEDDING_BATCH_TOO_LARGE");
   if (inputs.some((input) => input.length > definition.maximumInputCharacters)) throw new Error("EMBEDDING_INPUT_TOO_LARGE");
 
-  const response = await fetch("https://api.openai.com/v1/embeddings", {
+  const response = await fetch(`${env.OPENAI_BASE_URL.replace(/\/$/, "")}/embeddings`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${requireEnv("OPENAI_API_KEY")}`,
@@ -48,7 +50,7 @@ async function createOpenAiEmbeddings(inputs: string[]): Promise<EmbeddingBatchR
     body: JSON.stringify({ model: definition.modelCode, input: inputs }),
   });
   const payload = await response.json().catch(async () => ({ raw: await response.text().catch(() => "") }));
-  if (!response.ok) throw new Error(`EMBEDDING_PROVIDER_FAILED:${response.status}`);
+  if (!response.ok) throw new Error(embeddingFailureCode(response.status, classifyOpenAiFailure(payload?.error?.type, payload?.error?.code)?.upstreamReason));
   const rows = Array.isArray(payload?.data)
     ? [...payload.data].sort((left, right) => Number(left?.index ?? 0) - Number(right?.index ?? 0))
     : [];

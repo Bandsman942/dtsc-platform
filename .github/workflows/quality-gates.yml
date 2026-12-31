@@ -962,6 +962,36 @@ jobs:
           done
           cat /tmp/dtsc-qa1496.log
           exit 1
+      - name: OpenAI in reserve acceptance with local providers
+        env:
+          OPENAI_API_KEY: synthetic-local-reserve-test-only
+          OPENAI_BASE_URL: http://127.0.0.1:4399/v1
+          OPENAI_MODEL_IDS: gpt-5-nano,gpt-5-mini
+          OPENROUTER_API_KEY: synthetic-local-reserve-test-only
+          OPENROUTER_BASE_URL: http://127.0.0.1:4399/router
+          AI_OPENROUTER_CERTIFIED_MODELS_JSON: '[{"code":"qa1499-router","providerCode":"OPENROUTER","providerModelId":"qa1499-router","labelKey":"QA1499","descriptionKey":"QA1499","status":"ACTIVE","certificationVersion":"QA1499","profileCodes":["BALANCED","TOOLS"],"capabilities":{"text":true,"tools":true,"structuredOutput":true},"supportsStreaming":true,"allowedContexts":["PERSONAL","DTSC_INTERNAL"],"allowedLocales":["fr","en"],"minimumPlan":null,"dataPolicyCode":"INHERIT_PROVIDER","fallbackModelCodes":[]}]'
+          APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_CONSOLE_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3001
+          E2E_BASE_URL: http://127.0.0.1:3001
+        run: |
+          test "$CI" = "true"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          pnpm exec next start -H 127.0.0.1 -p 3001 >/tmp/dtsc-qa1499.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3001/auth/sign-in >/dev/null; then
+              if pnpm exec playwright test tests/e2e/issue-1499-openai-reserve.spec.mjs --browser=chromium --workers=1; then exit 0; fi
+              cat /tmp/dtsc-qa1499.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/dtsc-qa1499.log
+          exit 1
       - name: Reset disposable Redis after Chatbot IA 2.0 acceptance
         run: |
           test "$CI" = "true"
