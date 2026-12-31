@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { healthIdentityHttp } from "@/lib/health-ward-http";
 import { healthAdmissionsHttp } from "@/lib/health-admission-http";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -20,6 +21,7 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId, patientId } = await params;
   const sihOperation = new URL(req.url).searchParams.get("sihOperation");
   if (sihOperation === "admissions") return healthAdmissionsHttp({ req, session, organizationId, patientId, startedAt });
+  if (sihOperation === "identity") return healthIdentityHttp({ req, session, organizationId, patientId, startedAt });
   if (sihOperation !== null) return NextResponse.json({ error: "INVALID_OPERATION" }, { status: 400 });
   const access = await getHealthPatientAccess({ session, organizationId, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });

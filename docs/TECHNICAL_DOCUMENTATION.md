@@ -1,3 +1,7 @@
+## SIH 3.0 — #1492, lot 1B
+
+`HealthBed` référence le département ERP par FK composite ; `HealthBedAssignment` référence le séjour et le lit du même tenant. Unicité des affectations ouvertes par lit et par séjour, clé de requête scoped au séjour, CAS et verrou patient puis lits ordonnés ; changement d’état d’un lit sous verrou ; fermeture du séjour et libération dans la même transaction. Routes Patients existantes : GET/POST `sihOperation=ward`, GET `sihOperation=identity`, détail admission PATCH `assignBed` et GET `placementAdmissionId`. Lecture privée sans cache ; permissions Patients read/submit/write/manage conservées. Les départements inactifs ne reçoivent pas de nouvelles affectations. Pas de fusion d’identité ni INS national. [Matrice, limites et recette](DTSC_SIH_3_ANICNS.md).
+
 ## SIH 3.0 — #1489, tranche initiale
 
 Admission locale dans HealthAdmission, FK composite vers HealthPatient, index partiel d’unicité du séjour ouvert, idempotence ciblée, CAS de clôture, audit dans la transaction. Le handler réutilise la route patient et les droits Patients (aucune route supplémentaire), sans INS national. Le contrat pharmacien partage VALIDATED entre stock et adaptateur financier. Voir [contrats, rétention, limites et matrice des preuves](DTSC_SIH_3_ANICNS.md).

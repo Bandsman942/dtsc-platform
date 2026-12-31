@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, CalendarPlus, CircleHelp, ClipboardPlus, Eye, FilePenLine, HeartPulse, Plus, ShieldAlert } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
+import { HealthWardWorkspace } from "@/components/enterprise/health-ward-workspace";
 import { HealthAdmissionsPanel } from "@/components/enterprise/health-admissions-panel";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -151,15 +152,17 @@ function localizedOptions(keys: Record<string, HealthClinicalKey>, t: Translator
   return Object.fromEntries(Object.entries(keys).map(([id, key]) => [id, t(key)]));
 }
 
-export function HealthPatientsWorkspace({
-  organizationId,
-  activeModuleCodes,
-  onOpenRelated,
-}: {
+type HealthPatientsWorkspaceProps = {
   organizationId: string;
   activeModuleCodes: Set<string>;
   onOpenRelated: (moduleCode: "APPOINTMENTS" | "CONSULTATIONS" | "MEDICAL_RECORDS" | "MEDICAL_DOCUMENTS", patientRecordId?: string) => void;
-}) {
+};
+
+export function HealthPatientsWorkspace(props: HealthPatientsWorkspaceProps) {
+  return <HealthPatientsWorkspaceInner key={props.organizationId} {...props} />;
+}
+
+function HealthPatientsWorkspaceInner({ organizationId, activeModuleCodes, onOpenRelated }: HealthPatientsWorkspaceProps) {
   const router = useRouter();
   const locale = useHealthClinicalLocale();
   const t = useCallback<Translator>((key, values) => healthClinicalT(locale, key, values), [locale]);
@@ -173,6 +176,9 @@ export function HealthPatientsWorkspace({
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   useToastMessage(notice);
   const [loading, setLoading] = useState(true);
+  const [wardOpen, setWardOpen] = useState(false);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), [organizationId]);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Patient | null>(null);
   const [form, setForm] = useState<Form>(() => emptyForm());
@@ -243,15 +249,23 @@ export function HealthPatientsWorkspace({
     if (page > pageCount) setPage(pageCount);
   }, [page, pageCount]);
 
-  async function openDetail(patient: Patient) {
-    const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients/${patient.id}`, { cache: "no-store" });
-    const body = (await response.json().catch(() => null)) as { patient?: Patient; related?: Related[]; dispensations?: Dispensation[]; message?: string } | null;
-    if (response.ok && body?.patient) {
-      setDetail(body.patient);
-      setRelated(body.related || []);
-      setDispensations(body.dispensations || []);
-    } else {
-      setNotice({ description: body?.message || t("patient.detailUnavailable"), tone: "error" });
+  async function openDetail(patient: Pick<Patient, "id">) {
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    try {
+      const response = await fetch(`/api/enterprise/${organizationId}/healthcare/patients/${patient.id}`, { cache: "no-store", signal: controller.signal });
+      const body = (await response.json().catch(() => null)) as { patient?: Patient; related?: Related[]; dispensations?: Dispensation[]; message?: string } | null;
+      if (controller.signal.aborted) return;
+      if (response.ok && body?.patient) {
+        setDetail(body.patient);
+        setRelated(body.related || []);
+        setDispensations(body.dispensations || []);
+      } else {
+        setNotice({ description: body?.message || t("patient.detailUnavailable"), tone: "error" });
+      }
+    } catch {
+      if (!controller.signal.aborted) setNotice({ description: t("patient.detailUnavailable"), tone: "error" });
     }
   }
 
@@ -299,11 +313,14 @@ export function HealthPatientsWorkspace({
           <h3 className="text-xl font-black text-dtsc-ink">{t("patient.title")}</h3>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{t("patient.description")}</p>
         </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto" data-responsive-actions>
+        <Button variant="outline" className="w-full sm:w-auto" onClick={() => { detailRequest.current?.abort(); setDetail(null); setWardOpen(true); }}>{t("ward.title")}</Button>
         {permissions.canCreate && (
           <Button className="w-full sm:w-auto" onClick={openCreate}>
             <Plus className="h-4 w-4" />{t("patient.new")}
           </Button>
         )}
+        </div>
       </div>
 
       <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -379,6 +396,9 @@ export function HealthPatientsWorkspace({
         statusOptions={statusOptions}
         sourceOptions={sourceOptions}
       />
+      <Dialog open={wardOpen} onClose={() => setWardOpen(false)} title={t("ward.title")} description={t("ward.description")} className="h-[94dvh] max-w-6xl">
+        {wardOpen && <HealthWardWorkspace key={organizationId} organizationId={organizationId} locale={locale} openPatient={(id) => { setWardOpen(false); void openDetail({ id }); }} />}
+      </Dialog>
       <Dialog
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
