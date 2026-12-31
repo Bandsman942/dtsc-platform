@@ -50,7 +50,7 @@ export async function getAiRuntimeHealth({
           // evidence that the model is unavailable for ordinary chat.
           OR: [
             { reasonCode: null },
-            { reasonCode: { notIn: ["PROVIDER_PROTOCOL_INVALID", "TOOL_CALL_INVALID", "INVALID_REQUEST"] } },
+            { reasonCode: { notIn: ["PROVIDER_PROTOCOL_INVALID", "TOOL_CALL_INVALID", "INVALID_REQUEST", "CONTENT_REJECTED"] } },
           ],
         },
         orderBy: { startedAt: "desc" },

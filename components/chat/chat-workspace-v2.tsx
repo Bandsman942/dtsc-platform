@@ -54,6 +54,8 @@ function getAssistantRequestError(body: AssistantErrorBody, en: boolean) {
   if (["ORGANIZATION_CONTEXT_REQUIRED", "ORGANIZATION_ACCESS_DENIED", "MODULE_CONTEXT_FORBIDDEN"].includes(reasonCode)) {
     return en ? "This assistant context is not available for your current session." : "Ce contexte de l’assistant n’est pas disponible pour votre session actuelle.";
   }
+  if (["MODEL_ACCESS_DENIED", "PROVIDER_LIMIT_REACHED", "AUTHENTICATION_FAILED"].includes(reasonCode)) return en ? "No AI model can answer right now. Try again in a few minutes." : "Aucun modèle IA ne peut répondre pour le moment. Réessayez dans quelques minutes.";
+  if (reasonCode === "CONTENT_REJECTED") return en ? "This request was refused because of its content. Change it, then send it again." : "Cette demande a été refusée à cause de son contenu. Modifiez-la, puis renvoyez-la.";
   if (reasonCode === "PROVIDER_UNAVAILABLE") return en ? "The AI service is temporarily unavailable." : "Le service IA est temporairement indisponible.";
   if (reasonCode === "CONTEXT_TOO_LARGE") return en ? "This conversation is too large for the selected model." : "Cette conversation est trop volumineuse pour le modèle sélectionné.";
   if (reasonCode === "STREAM_INTERRUPTED") return en ? "The AI response was interrupted. Please try again." : "La réponse de l’IA a été interrompue. Réessayez.";

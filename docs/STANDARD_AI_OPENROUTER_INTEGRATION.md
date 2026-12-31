@@ -111,6 +111,30 @@ Comportement :
 
 Le script ne modifie jamais automatiquement le catalogue DTSC.
 
+## Refus d'un modèle (#1496)
+
+`lib/ai/providers/openrouter-refusal.ts` lit la réponse d'OpenRouter et en tire un code. Le texte, qui peut citer la personne, n'est ni enregistré ni affiché.
+
+| Réponse | `reasonCode` | Suite |
+| --- | --- | --- |
+| 401 | `AUTHENTICATION_FAILED` | Autre fournisseur |
+| 402, ou 403 de budget | `PROVIDER_LIMIT_REACHED` | Autre fournisseur |
+| 403 de contenu | `CONTENT_REJECTED` | Aucun autre essai |
+| Autre 403 | `MODEL_ACCESS_DENIED` | Autre modèle |
+
+- `upstreamReason` vaut `PROVIDER_TERMS`, `REGION`, `ACCOUNT_RULE`, `KEY_BUDGET`, `ACCOUNT_CREDIT`, `CONTENT`, `KEY` ou `UNSPECIFIED`.
+- Le relais ne choisit que parmi les modèles déjà permis par `listAvailableAiModels()`. `zdr` et `data_collection` ne changent pas.
+- `lib/ai/model-pauses.ts` : deux refus sans réponse depuis, dans l'heure, mettent le modèle en pause pour tous. Si la lecture échoue, aucun modèle n'est mis en pause.
+- `lib/ai/model-shutdowns.ts` : jours d'arrêt annoncés par OpenAI. Le modèle quitte le catalogue ce jour-là. Retirer un modèle n'ouvre pas le suivant à une offre plus basse.
+
+### Recette propriétaire (#1496)
+
+1. Console, Centre IA, « Modèles » : GPT-6 Luna apparaît dans « Modèles à surveiller » s'il a été refusé dans les sept jours.
+2. Dans le chat, choisir GPT-6 Luna et envoyer « Bonjour » : une réponse arrive, avec l'étape « Un autre modèle a répondu ».
+3. Recommencer en mode Agent.
+4. Revenir à la Console : le motif du refus est écrit en clair.
+5. Écrire « Crée un ticket support : la caisse ne démarre plus depuis ce matin » : la carte de validation apparaît. La refuser.
+
 ## Fallback et rollback
 
 OpenAI direct reste disponible selon son propre catalogue et sa policy. Un modèle OpenRouter peut déclarer un fallback DTSC compatible ; l'orchestrateur ne tente que les candidats déjà passés par `listAvailableAiModels()`.

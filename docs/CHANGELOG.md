@@ -1,3 +1,14 @@
+## 2026-12-31 — v1.91.1 candidate — Assistant IA : un modèle refusé laisse la place à un autre (#1496)
+
+- Un modèle refusé par son fournisseur (403) n’arrête plus la réponse : un autre modèle permis par l’offre et les règles de données répond. L’étape « Un autre modèle a répondu » l’indique, dans le chat, l’IA entreprise et l’Agent.
+- Clé invalide (401) ou crédit épuisé (402) : on passe directement à un autre fournisseur. Demande refusée pour son contenu : elle n’est envoyée à aucun autre modèle.
+- Deux refus de suite mettent le modèle en pause une heure, pour toutes les entreprises.
+- Le motif est gardé sous forme de code (`upstreamReason`) avec le statut HTTP. Le texte du fournisseur n’est ni enregistré ni affiché.
+- Console, Modèles : « Modèles à surveiller », réponses et échecs sur sept jours. L’alerte « Échecs des appels IA » compte aussi les demandes sans réponse.
+- Modèles arrêtés par OpenAI (`gpt-5-nano`, `gpt-5-mini`…) retirés à la date annoncée ; `gpt-4.1-mini` partira le 14 janvier 2027.
+- Correction : « crée un ticket » dans le chat passe par le même choix de modèle que le reste.
+- Migration additive : deux colonnes facultatives. [Règles et recette](STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).
+
 ## 2026-12-31 — v1.91.0 candidate — SIH 3.0 lot 1B : séjours, lits et transferts (#1492)
 
 - Registre hospitalier et lits paginés, recherche serveur, compteurs d’occupation, états techniques, unités actives du référentiel départements ERP.

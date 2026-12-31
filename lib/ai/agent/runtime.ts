@@ -116,6 +116,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       let usage: AiAgentUsage = { ...input.usage };
       let lastProviderCode: string | null = null;
       let lastModelCode: string | null = null;
+      let modelReplaced = false;
       let lastContextWindowNear: boolean | null = null;
       let hasStructuredToolContext = messages.some((message) => message.role === "tool");
       const successfulPlannedReads = new Set<string>();
@@ -216,6 +217,10 @@ async function createAgentLoopStream(input: AgentLoopInput) {
             }
           }
 
+          if (routed.requestedModelReplaced && !modelReplaced) {
+            modelReplaced = true;
+            await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep + 1, kind: "SYSTEM", status: "MODEL_REPLACED", modelCode: turn.modelCode });
+          }
           lastProviderCode = turn.providerCode;
           lastModelCode = turn.modelCode;
           lastContextWindowNear = routed.contextWindowNear ?? null;

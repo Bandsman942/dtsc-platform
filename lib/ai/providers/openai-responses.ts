@@ -196,6 +196,7 @@ export async function createOpenAiResponsesEventStream({
       message: `${provider.code} response ${response.status}${fingerprint ? ` (${fingerprint})` : ""}`,
       providerCode: provider.code,
       modelCode: model.code,
+      upstreamStatusCode: response.status,
     });
   }
   if (!response.body) {

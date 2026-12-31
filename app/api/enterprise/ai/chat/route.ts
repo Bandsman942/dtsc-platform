@@ -40,7 +40,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { setMessageVersionAside, versionGroupId } from "@/lib/ai/message-versions";
-import { enterpriseAnswerSteps } from "@/lib/ai/assistant-steps";
+import { enterpriseAnswerSteps, type AssistantStep } from "@/lib/ai/assistant-steps";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const maxDuration = 60;
@@ -350,6 +350,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode });
     }
 
+    const replacedModelStep: AssistantStep[] = routed.requestedModelReplaced ? [{ kind: "MODEL_REPLACED", status: "done" }] : [];
     const sessionUserId = session.userId;
     const authorizedAccess = access;
     const conversationId = conversation.id;
@@ -412,6 +413,7 @@ export async function POST(req: Request) {
                 }))
               ),
               toolResultsJson: jsonValue(toolResults),
+              ...(replacedModelStep.length ? { stepsJson: replacedModelStep } : {}),
               tokenHint: outputTokens,
             },
             });
@@ -496,7 +498,7 @@ export async function POST(req: Request) {
       source: routed.stream,
       format: streamFormat,
       // Sources read and business tools consulted, already stored with the answer (lot 8 2/4).
-      steps: enterpriseAnswerSteps({ citations: knowledge.citations, toolResults }),
+      steps: [...replacedModelStep, ...enterpriseAnswerSteps({ citations: knowledge.citations, toolResults })],
       signal: req.signal,
       interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
       onCompleted: (result) => persistAssistant(result, true),

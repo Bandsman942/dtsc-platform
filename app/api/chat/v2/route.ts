@@ -341,6 +341,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode });
   }
 
+  if (routed.requestedModelReplaced) answerSteps.push({ kind: "MODEL_REPLACED", status: "done" });
+
   const sessionUserId = session.userId;
   const conversationId = conversation.id;
 

@@ -40,7 +40,8 @@ export function runStandardAiIteration05Audit(scope = "all") {
       requireText("app/api/enterprise/ai/chat/route.ts", ["routeAiStream", "context: \"ORGANIZATION\"", "X-AI-Fallback", "prepareAiTurn"]);
     },
     fallbacks: () => {
-      requireText("lib/ai/orchestrator.ts", ["error.retryable", "attempts.push", "fallbackModelCodes"]);
+      requireText("lib/ai/orchestrator.ts", ["canTryAnotherModel(error)", "attempts.push", "fallbackModelCodes"]);
+      requireText("lib/ai/errors.ts", ["error.retryable", "MODEL_ACCESS_DENIED"]);
       requireText("lib/ai/errors.ts", ["RATE_LIMITED", "TIMEOUT", "MODEL_UNAVAILABLE", "PROVIDER_UNAVAILABLE"]);
     },
     "conversation-isolation": () => {
