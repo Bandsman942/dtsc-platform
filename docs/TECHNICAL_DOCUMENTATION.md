@@ -10,6 +10,8 @@ Les routes existantes `/api/enterprise/{organizationId}/healthcare/medical-recor
 
 Admission locale dans HealthAdmission, FK composite vers HealthPatient, index partiel d’unicité du séjour ouvert, idempotence ciblée, CAS de clôture, audit dans la transaction. Le handler réutilise la route patient et les droits Patients (aucune route supplémentaire), sans INS national. Le contrat pharmacien partage VALIDATED entre stock et adaptateur financier. Voir [contrats, rétention, limites et matrice des preuves](DTSC_SIH_3_ANICNS.md).
 
+> **Secours en dernier · #1503** : `listAvailableAiModels()` rend les modèles de secours en dernier. L’assistant du site public appelle deux modèles habituels, puis un modèle de secours. [Règles](STANDARD_AI_PROVIDER_MODEL_CATALOG.md)
+
 > **OpenAI en secours · #1499** : `AiProviderDefinition.backup` passe après tout score, `currentOpenAiModelId()` remplace un modèle arrêté, `openProviderStream()` lève une erreur avant le premier mot. [Règles](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#openai-en-secours-1499).
 
 > **Modèle IA refusé · #1496** : `canTryAnotherModel()` décide du relais dans `lib/ai/orchestrator.ts`, jamais après un contenu refusé. Motif dans `AiProviderAttempt.upstreamReason`. [Règles](STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).

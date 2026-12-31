@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { writeApiLog } from "@/lib/audit";
 import { formatPublishedBillingCatalogForAi, getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
-import { getAiProviderDefinition, listAvailableAiModels } from "@/lib/ai/catalog";
+import { getAiProviderDefinition, isReserveAiModel, listAvailableAiModels } from "@/lib/ai/catalog";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { createProviderEventStream } from "@/lib/ai/provider";
 import { AiProviderError } from "@/lib/ai/errors";
@@ -334,7 +334,8 @@ export async function POST(req: Request) {
     const allowedByCode = new Map(available.map((model) => [model.code, model]));
     const selected = policy.assistantSettings.landingModelCodes.length
       ? policy.assistantSettings.landingModelCodes.map((code) => allowedByCode.get(code)).filter((model): model is AiModelDefinition => Boolean(model))
-      : available.slice(0, 3);
+      // Two usual models, then one in reserve: three attempts at most, OpenAI never first (#1503).
+      : [...available.filter((model) => !isReserveAiModel(model)).slice(0, 2), ...available.filter(isReserveAiModel).slice(0, 1)];
     if (!selected.length) throw new Error("PUBLIC_NO_CERTIFIED_MODEL");
 
     const allowLeadCreation = !parsed.data.leadSubmitted && hasExplicitPublicLeadConfirmation(parsed.data.messages);

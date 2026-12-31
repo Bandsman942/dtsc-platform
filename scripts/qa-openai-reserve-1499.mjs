@@ -81,6 +81,11 @@ assert.match(orchestrator, /candidate\.provider\.backup && candidate\.model\.cod
 assert.ok(orchestrator.indexOf("inReserve(left) !== inReserve(right)") < orchestrator.indexOf("right.score.total - left.score.total"), "The reserve comes before any score.");
 assert.ok(orchestrator.indexOf("openProviderStream(providerStream") < orchestrator.indexOf("source: openedStream"));
 
+const available = catalog.slice(catalog.indexOf("export function listAvailableAiModels"), catalog.indexOf("export function listCatalogAiModelsForUi"));
+assert.match(available, /return \[\.\.\.allowed\.filter\(\(model\) => !inReserve\(model\)\), \.\.\.allowed\.filter\(inReserve\)\];/, "Every list of models ends with the reserve (#1503).");
+const publicAssistant = read("app/api/public/dtsc-agent/route.ts");
+assert.match(publicAssistant, /!isReserveAiModel\(model\)\)\.slice\(0, 2\), \.\.\.available\.filter\(isReserveAiModel\)\.slice\(0, 1\)/, "The assistant of the public site calls the reserve last (#1503).");
+
 // 6. A failed document says why to DTSC, in plain words to the company, and can be prepared again.
 assert.equal(knowledgeFailureReason(embeddingFailureCode(429, "ACCOUNT_CREDIT")), "ACCOUNT_CREDIT");
 assert.equal(knowledgeFailureReason(embeddingFailureCode(500)), "SERVICE");
