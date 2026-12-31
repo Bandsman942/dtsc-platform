@@ -24,11 +24,11 @@ const SUBJECTS: Record<string, Subject> = {
   EnterpriseLeaveRequest: { fr: "Congé", en: "Leave", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseLeaveRequest.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseTimesheet: { fr: "Feuille de temps", en: "Timesheet", feminine: true, discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseTimesheet.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterprisePayrollRun: { fr: "Paie", en: "Payroll", feminine: true, discreet: true, number: async (tx, organizationId, id) => (await tx.enterprisePayrollRun.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
-  EnterpriseProject: { fr: "Projet", en: "Project", number: async (tx, organizationId, id) => (await tx.enterpriseProject.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
-  EnterpriseProjectMilestone: { fr: "Jalon", en: "Milestone", number: async (tx, organizationId, id) => (await tx.enterpriseProjectMilestone.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
-  EnterpriseProjectDeliverable: { fr: "Livrable", en: "Deliverable", number: async (tx, organizationId, id) => (await tx.enterpriseProjectDeliverable.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
-  EnterpriseProjectRisk: { fr: "Risque", en: "Risk", number: async (tx, organizationId, id) => (await tx.enterpriseProjectRisk.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
-  EnterpriseProjectIssue: { fr: "Incident", en: "Issue", number: async (tx, organizationId, id) => (await tx.enterpriseProjectIssue.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProject: { fr: "Projet", en: "Project", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProject.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectMilestone: { fr: "Jalon", en: "Milestone", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectMilestone.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectDeliverable: { fr: "Livrable", en: "Deliverable", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectDeliverable.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectRisk: { fr: "Risque", en: "Risk", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectRisk.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseProjectIssue: { fr: "Incident", en: "Issue", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectIssue.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseOpeningBalanceApproval: { fr: "Soldes d’ouverture", en: "Opening balances", number: async () => null },
   EnterpriseSalesCreditNoteApproval: { fr: "Avoir client", en: "Customer credit note", number: async (tx, organizationId, id) => (await tx.enterpriseSalesCreditNote.findFirst({ where: { id, organizationId }, select: { number: true } }))?.number },
   EnterpriseSupplierCreditNoteApproval: { fr: "Avoir fournisseur", en: "Supplier credit note", number: async (tx, organizationId, id) => (await tx.enterpriseSupplierCreditNote.findFirst({ where: { id, organizationId }, select: { number: true } }))?.number },
@@ -82,7 +82,7 @@ async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, re
       title: titles[kind],
       body: kind === "decide"
         ? (en ? "It waits for your decision." : "Votre décision est attendue.")
-        : (!subject.discreet && reason?.trim()) || (en ? "Open the record to read the decision." : "Ouvrez la fiche pour lire la décision."),
+        : ((!subject.discreet || kind === "assigned") && reason?.trim()) || (en ? "Open the record to read the decision." : "Ouvrez la fiche pour lire la décision."),
       targetUrl: notice.targetUrl ?? OWN_SCREENS[notice.targetEntityType]?.(notice.targetEntityId) ?? enterpriseApprovalTargetDeepLink(notice.targetEntityType, notice.targetEntityId, notice.approvalId),
     },
   });

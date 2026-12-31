@@ -207,6 +207,10 @@ for (const path of new Set([...PROJECT_SCREENS, ...DELIVERABLE_SCREENS])) {
   assert.doesNotMatch(read(path), /locale === "en" \? "(?!en)/, `${path}: words outside the catalogue`);
 }
 for (const link of ["?milestone=", "?deliverable="]) assert.ok((read("lib/enterprise/approval-targets.ts") + read("lib/enterprise/projects-assets/project-notices.ts")).includes(link), link);
+// A phone shows a notice while it is locked: a refusal gives no reason there, and an assignment still says of what.
+const notices = read("lib/enterprise/accounting/finance-notices.ts");
+assert.equal([...notices.matchAll(/^  EnterpriseProject\w*: \{[^}]*?discreet: true/gm)].length, 5);
+assert.match(notices, /!subject\.discreet \|\| kind === "assigned"/);
 // Validations refuses a decision that does not name the version that was read.
 assert.match(read("components/enterprise/professional/project-acts.tsx"), /PREPARE_REVIEW[\s\S]{0,240}reviewedVersionId: submissionVersion\?\.id/);
 console.log("PASS #1440 projects and deliverables: editing, decisions, end of a project, team, notices, rights, messages and screens");
