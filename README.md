@@ -8,7 +8,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 ## Version du dépôt · v1.91.0
 
-SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
+SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. Mise à jour de sécurité ciblée de ws 7.5.15 vers 7.5.16 (analyseur de bundle ; deux avis de déni de service élevés), sans changement d’API ni exception au contrôle des dépendances. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
 
 Santé : les deux motifs d’une consultation sont chiffrés au stockage et réservés à une habilitation clinique explicite. Les lecteurs administratifs conservent les références et les états autorisés, sans les motifs, allergies, traitements ni notes de rendez-vous dans les réponses Consultations ; les activités des soignants respectent aussi les droits cliniques. La reprise des anciens motifs utilise le traitement existant ; ce correctif ciblé ne certifie pas tout le secteur Santé (#1146/#1456).
 

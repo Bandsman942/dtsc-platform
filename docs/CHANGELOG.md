@@ -4,6 +4,7 @@
 - Affectation, transfert et libération automatique à la clôture : historique immuable dans le parcours, révision de séjour, clé de requête, verrous ordonnés, contraintes uniques partielles et FK composites ; audit transactionnel.
 - Fiche patient : recherche de correspondances exactes locales, sans fusion ni validation INS ; UI FR/EN, navigation contextuelle, erreurs et réessai.
 - Migration additive et QA de concurrence sur PostgreSQL isolé. Recette propriétaire et CI sur SHA final requises. [Dossier de preuve](DTSC_SIH_3_ANICNS.md).
+- Sécurité de la chaîne de dépendances : verrouillage de ws 7.x à 7.5.16 (dépendance transitive de webpack-bundle-analyzer 4.10.1, compatible avec ^7.3.1). Corrige [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) et [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525). Aucun changement du contrôle ni des exceptions.
 
 ## 2026-12-31 — v1.90.0 candidate — SIH 3.0, tranche initiale (#1489)
 
