@@ -453,7 +453,7 @@ function PatientCard({
   const actions: ActionMenuItem[] = [{ key: "detail", label: t("patient.action.viewDetail"), icon: Eye, onSelect: () => void openDetail(patient) }];
   if (permissions.canUpdate) actions.push({ key: "edit", label: t("patient.action.edit"), icon: FilePenLine, onSelect: () => openEdit(patient) });
   if (permissions.canUpdate && activeModuleCodes.has("APPOINTMENTS")) actions.push({ key: "appointment", label: t("patient.action.createAppointment"), icon: CalendarPlus, onSelect: () => onOpenRelated("APPOINTMENTS", patient.legacyRecordId || undefined) });
-  if (permissions.canUpdate && activeModuleCodes.has("CONSULTATIONS")) actions.push({ key: "consultation", label: t("patient.action.createConsultation"), icon: ClipboardPlus, onSelect: () => onOpenRelated("CONSULTATIONS", patient.legacyRecordId || undefined) });
+  if (permissions.canUpdate && activeModuleCodes.has("CONSULTATIONS")) actions.push({ key: "consultation", label: t("patient.action.createConsultation"), icon: ClipboardPlus, onSelect: () => onOpenRelated("CONSULTATIONS", patient.id) });
   if (permissions.canArchive && patient.status !== "ARCHIVED") actions.push({ key: "archive", label: t("patient.action.archive"), icon: Archive, destructive: true, onSelect: () => openEdit(patient, "ARCHIVED") });
 
   const created = healthClinicalDateTime(patient.createdAt, locale);
@@ -616,9 +616,9 @@ function PatientDetail({
       <div className="flex flex-wrap gap-2">
         {permissions.canUpdate && <Button onClick={() => openEdit(patient)}><FilePenLine />{t("patient.action.edit")}</Button>}
         {permissions.canUpdate && activeModuleCodes.has("APPOINTMENTS") && <Button variant="outline" onClick={() => onOpenRelated("APPOINTMENTS", patient.legacyRecordId || undefined)}><CalendarPlus />{t("patient.action.createAppointment")}</Button>}
-        {permissions.canUpdate && activeModuleCodes.has("CONSULTATIONS") && <Button variant="outline" onClick={() => onOpenRelated("CONSULTATIONS", patient.legacyRecordId || undefined)}><ClipboardPlus />{t("patient.action.createConsultation")}</Button>}
+        {permissions.canUpdate && activeModuleCodes.has("CONSULTATIONS") && <Button variant="outline" onClick={() => onOpenRelated("CONSULTATIONS", patient.id)}><ClipboardPlus />{t("patient.action.createConsultation")}</Button>}
         {permissions.canUpdate && activeModuleCodes.has("MEDICAL_DOCUMENTS") && <Button variant="outline" onClick={() => onOpenRelated("MEDICAL_DOCUMENTS", patient.legacyRecordId || undefined)}><Plus />{t("patient.action.addDocument")}</Button>}
-        {permissions.canUpdate && activeModuleCodes.has("MEDICAL_RECORDS") && <Button variant="outline" onClick={() => onOpenRelated("MEDICAL_RECORDS", patient.legacyRecordId || undefined)}><HeartPulse />{t("patient.action.viewMedicalRecord")}</Button>}
+        {permissions.canUpdate && activeModuleCodes.has("MEDICAL_RECORDS") && <Button variant="outline" onClick={() => onOpenRelated("MEDICAL_RECORDS", patient.id)}><HeartPulse />{t("patient.action.viewMedicalRecord")}</Button>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

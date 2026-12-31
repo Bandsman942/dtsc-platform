@@ -38,10 +38,11 @@ assert.doesNotMatch(auth,/canCreate:\s*canManage/,"Manager must not automaticall
 assert.match(patient,/medicalPermissions\.includes/,"Patient sensitive read requires clinical permissions");
 assert.match(patientUpdate,/CLINICAL_PERMISSION_REQUIRED/,"Administrative updates cannot write clinical fields");
 assert.match(patientUpdate,/related\.map\(\(item\) => safeHealthLegacyProjection\(item\)\)/,"Patient activity must redact legacy text for all readers");
-for(const [file,code] of [["lib/health-appointments.ts","Rendez-vous"],["lib/health-consultations.ts","Consultation"],["lib/health-medical-records.ts","Dossier médical"],["lib/health-laboratory.ts","Examen"]]){
+for(const [file,code] of [["lib/health-appointments.ts","Rendez-vous"],["lib/health-medical-records.ts","Dossier médical"],["lib/health-laboratory.ts","Examen"]]){
   const source=read(file);
   assert.ok(source.includes(code+" · ${number}"),file+" must minimize mirrored clinical titles");
 }
+assert.doesNotMatch(consultation,/enterpriseSectorRecord\.(create|update)\(/,"Canonical consultations must not create or update legacy mirrors");
 assert.match(kpi,/prisma\.healthPatient\.count/,"Canonical patient KPI required");
 assert.match(kpi,/prisma\.healthLabRequest\.count/,"Canonical laboratory KPI required");
 assert.match(kpi,/prisma\.healthMedicalInvoice\.count/,"Canonical billing KPI required");

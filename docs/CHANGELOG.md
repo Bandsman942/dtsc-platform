@@ -1,3 +1,10 @@
+## 2026-12-31 — v1.95.0 candidate — SIH 3.0 lot 3 : Consultations (#1506)
+
+- Patient canonique sans dépendance historique, navigation vers le DPI et retour à l’acte, projections Patients actualisées sur la source canonique. Les nouvelles consultations ne créent plus de fiche sectorielle legacy.
+- Recherche et filtres serveur, pagination (12), compteurs globaux, sélection patients et rendez-vous (30), interface compacte FR/EN, reprise réseau et actions contextuelles.
+- Conversion unique atomique, rattachements patient/rendez-vous immuables, révision attendue et verrou avant édition ou transition. Motifs et événements chiffrés, accès minimal et résultat laboratoire validé soumis au droit source. Les motifs libres ne vont pas dans AuditLog.
+- Aucun nouveau modèle ni migration, aucun nouveau flux financier. Tests ciblés et PostgreSQL isolé ; recette navigateur propriétaire à effectuer. Aucune homologation déclarée.
+
 ## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
 
 - Registre DPI compact FR/EN, recherche et pagination serveur, patient éligible recherché et parcours direct depuis la fiche patient, sans dupliquer le dossier principal.

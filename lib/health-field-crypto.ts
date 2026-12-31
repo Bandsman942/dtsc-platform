@@ -68,7 +68,10 @@ export const HEALTH_ENCRYPTED_FIELDS: Readonly<Record<string, readonly string[]>
     "warningSigns",
     "lifestyleRecommendations",
     "returnInstructions",
+    "reopenReason",
+    "cancellationReason",
   ],
+  HealthConsultationEvent: ["summary"],
   HealthLabRequest: ["clinicalIndication", "medicalNotes", "sampleNotes", "resultText", "resultInterpretation", "internalNotes", "laboratoryNotes"],
   HealthLabRequestItem: ["resultText", "interpretation"],
   // Lot 8 4/4: the text read from a document joined to an assistant question.

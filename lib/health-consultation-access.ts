@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getHealthStaffMedicalPermissions } from "@/lib/health-staff-access";
 
 export async function getHealthConsultationAccess({ session, organizationId, action }: { session: SessionPayload; organizationId: string; action: "read" | "submit" | "write" | "manage" }) {
+  if (session.activeOrganizationId !== organizationId) return null;
   const membership = await requireEnterpriseMembership(session, organizationId);
   if (!membership || membership.organization.sectorCode !== "HEALTH_CARE") return null;
   if (!(await canAccessEnterpriseModule(session.userId, organizationId, "CONSULTATIONS", action))) return null;

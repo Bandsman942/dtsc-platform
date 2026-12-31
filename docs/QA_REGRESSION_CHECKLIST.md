@@ -1,3 +1,9 @@
+## SIH 3.0 — #1506, lot 3 Consultations
+
+- [ ] `qa-health-consultations-1506.mjs`, i18n 457, régression complète, type-check, lint, build et design drift ; `qa-health-consultations-1506-postgres.mjs` sur localhost `dtsc_quality_test` migrée (jamais Production).
+- [ ] OWNER_E2E : [parcours synthétique détaillé](ERP_PROFESSIONAL_HEALTH_CONSULTATIONS.md#recette-propriétaire-sur-données-fictives-uniquement) : patient sans legacy, RDV unique, cycle, conflit de révision, DPI, droits sources, FR/EN/mobile/sombre, Finance inchangée.
+- [ ] Après OWNER_E2E BON et CI verte au SHA final, fusion et Production READY via main uniquement. Release et README déployé vérifiés ; aucune homologation ANICNS revendiquée.
+
 ## SIH 3.0 — #1494, lot 2 DPI
 
 - Exécuter `node --experimental-strip-types scripts/qa-health-dpi-1494.mjs`, puis `node scripts/qa-health-dpi-1494-postgres.mjs` uniquement sur `dtsc_quality_test` migrée. Fixture synthétique : route réelle, staff actif / droits explicites, limites des frontières session et entitlements substituées, isolation, notes, refus d’écriture, concurrence, chiffrement, pagination.

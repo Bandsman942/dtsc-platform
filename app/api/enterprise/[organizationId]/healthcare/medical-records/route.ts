@@ -26,7 +26,8 @@ export async function GET(req: Request, { params }: Params) {
   const page = Number(url.searchParams.get("page") ?? "1"), query = (url.searchParams.get("q") ?? "").trim(), status = url.searchParams.get("status") ?? "";
   const patientQuery = (url.searchParams.get("patientQuery") ?? "").trim();
   const patientLegacyId = url.searchParams.get("patientLegacyId");
-  if (!Number.isSafeInteger(page) || page < 1 || page > 10000 || query.length > 120 || patientQuery.length > 120 || !["", "ACTIVE", "ARCHIVED"].includes(status) || (patientLegacyId !== null && (!patientLegacyId || patientLegacyId.length > 128))) return reply({ error: "INVALID_INPUT" }, 400);
+  const patientId = url.searchParams.get("patientId");
+  if (!Number.isSafeInteger(page) || page < 1 || page > 10000 || query.length > 120 || patientQuery.length > 120 || !["", "ACTIVE", "ARCHIVED"].includes(status) || (patientId !== null && (!patientId || patientId.length > 128 || patientLegacyId !== null)) || (patientLegacyId !== null && (!patientLegacyId || patientLegacyId.length > 128))) return reply({ error: "INVALID_INPUT" }, 400);
   const patientFilter = (value: string): Prisma.HealthPatientWhereInput => ({ OR: [{ fullName: { contains: value, mode: "insensitive" } }, { patientNumber: { contains: value, mode: "insensitive" } }] });
   const where: Prisma.HealthMedicalRecordWhereInput = { organizationId, ...(status ? { status } : {}), ...(query ? { OR: [{ recordNumber: { contains: query, mode: "insensitive" } }, { patient: patientFilter(query) }] } : {}) };
   const create = await getHealthMedicalRecordAccess({ session, organizationId, action: "submit" });
@@ -37,7 +38,7 @@ export async function GET(req: Request, { params }: Params) {
     prisma.healthMedicalRecord.findMany({ where, select: recordSelect, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: (page - 1) * DPI_PAGE_SIZE, take: DPI_PAGE_SIZE }),
     prisma.healthMedicalRecord.count({ where }), prisma.healthMedicalRecord.count({ where: { organizationId } }),
     prisma.healthPatient.findMany({ where: { organizationId, ...(create?.canCreate ? { status: { notIn: ["ARCHIVED", "DECEASED"] }, medicalRecord: null, ...(patientQuery ? patientFilter(patientQuery) : {}) } : { id: { in: [] } }) }, select: patientSelect, orderBy: [{ fullName: "asc" }, { id: "asc" }], take: 30 }),
-    prisma.healthPatient.findFirst({ where: { organizationId, ...(patientLegacyId ? { legacyRecordId: patientLegacyId } : { id: { in: [] } }) }, select: { ...patientSelect, status: true, medicalRecord: { select: recordSelect } } }),
+    prisma.healthPatient.findFirst({ where: { organizationId, ...(patientId ? { id: patientId } : patientLegacyId ? { legacyRecordId: patientLegacyId } : { id: { in: [] } }) }, select: { ...patientSelect, status: true, medicalRecord: { select: recordSelect } } }),
   ], { isolationLevel: "RepeatableRead" });
   const target = targetPatient ? { patient: targetPatient.medicalRecord || (create?.canCreate && !["ARCHIVED", "DECEASED"].includes(targetPatient.status)) ? { id: targetPatient.id, legacyRecordId: targetPatient.legacyRecordId, patientNumber: targetPatient.patientNumber, fullName: targetPatient.fullName } : null, record: targetPatient.medicalRecord ? decorate(targetPatient.medicalRecord) : null } : null;
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "MEDICAL_RECORDS" } });

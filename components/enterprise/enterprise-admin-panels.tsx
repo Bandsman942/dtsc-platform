@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useAppLocale } from "@/components/i18n/locale-provider";
+import { CONSULTATION_PERMISSIONS } from "@/lib/health-consultation-contract";
+import { healthClinicalT, type HealthClinicalKey, type HealthClinicalLocale } from "@/components/enterprise/health-clinical-i18n";
 import { EnterpriseAdminListToolbar, EnterpriseAdminPagination } from "@/components/enterprise/enterprise-admin-list-toolbar";
 import { Ban, Building2, CalendarDays, Edit3, ExternalLink, MailPlus, Plus, RotateCcw, Route, Save, ShieldCheck, SlidersHorizontal, ToggleLeft, ToggleRight, Trash2, UserCog } from "lucide-react";
 import { HealthcareAdminWorkspace } from "@/components/enterprise/healthcare-admin-workspace";
@@ -69,9 +71,7 @@ const healthcarePermissions = [
   "health.appointments.complete",
   "health.appointments.convert_to_consultation",
   "health.appointments.view_sensitive",
-  "health.consultations.view",
-  "health.consultations.create",
-  "health.consultations.close",
+  ...CONSULTATION_PERMISSIONS,
   "health.medical_records.view",
   "health.lab.validate",
   "health.pharmacy.view", "health.pharmacy.view_sensitive", "health.pharmacy.create_product", "health.pharmacy.update_product", "health.pharmacy.archive_product", "health.pharmacy.manage_batches", "health.pharmacy.stock_entry", "health.pharmacy.stock_exit", "health.pharmacy.dispense", "health.pharmacy.adjust_stock", "health.pharmacy.manage_inventory", "health.pharmacy.authorize_sensitive_exit", "health.pharmacy.view_movements",
@@ -155,7 +155,8 @@ function humanizeCode(value: string | null | undefined) {
     .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
 }
 
-function permissionLabel(permission: string) {
+function permissionLabel(permission: string, locale: HealthClinicalLocale) {
+  if (CONSULTATION_PERMISSIONS.some(code => code === permission)) return healthClinicalT(locale, `staff.permission.${permission}` as HealthClinicalKey);
   return permissionLabels[permission] || humanizeCode(permission);
 }
 
@@ -751,6 +752,7 @@ export function EnterprisePositionsPanel({
   positions: EnterprisePositionItem[];
   submitAdminMutation: AdminMutationHandler;
 }) {
+  const permissionLocale = useAppLocale() === "en" ? "en" : "fr";
   const [formOpen, setFormOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState<EnterprisePositionItem | null>(null);
   const permissionOptions = permissionsForSector(sectorCode);
@@ -813,7 +815,7 @@ export function EnterprisePositionsPanel({
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {positionPermissions(position).slice(0, 4).map((permission) => (
-                <span key={permission} className="rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">{permissionLabel(permission)}</span>
+                <span key={permission} className="rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">{permissionLabel(permission, permissionLocale)}</span>
               ))}
               {positionPermissions(position).length > 4 && <span className="rounded-full bg-dtsc-page px-2 py-1 text-[0.68rem] font-black text-dtsc-muted">+{positionPermissions(position).length - 4}</span>}
             </div>
@@ -864,7 +866,7 @@ export function EnterprisePositionsPanel({
               {permissionOptions.map((permission) => (
                 <label key={permission} className="flex items-start gap-2 rounded-xl bg-dtsc-page px-3 py-2 text-xs font-bold leading-5 text-dtsc-ink">
                   <input name="permissions" value={permission} type="checkbox" defaultChecked={positionPermissions(editingPosition).includes(permission)} className="mt-0.5" />
-                  <span>{permissionLabel(permission)}</span>
+                  <span>{permissionLabel(permission, permissionLocale)}</span>
                 </label>
               ))}
             </div>
@@ -1123,6 +1125,7 @@ function MemberCard({
   onRestore: () => void;
   onRemove: () => void;
 }) {
+  const permissionLocale = useAppLocale() === "en" ? "en" : "fr";
   return (
     <article className="relative rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 pr-16">
       <div className="absolute right-3 top-3">
@@ -1151,7 +1154,7 @@ function MemberCard({
       {position && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {positionPermissions(position).slice(0, 3).map((permission) => (
-            <span key={permission} className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">{permissionLabel(permission)}</span>
+            <span key={permission} className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">{permissionLabel(permission, permissionLocale)}</span>
           ))}
           {positionPermissions(position).length > 3 && <span className="rounded-full bg-cyan-400/10 px-2 py-1 text-[0.68rem] font-black text-cyan-700 dark:text-cyan-300">+{positionPermissions(position).length - 3}</span>}
         </div>
