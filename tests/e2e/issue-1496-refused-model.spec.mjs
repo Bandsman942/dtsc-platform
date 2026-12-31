@@ -150,6 +150,37 @@ test("a refused content goes nowhere else, and a spent account stops all its mod
   expect(kept).not.toContain(SECRET_WORDS);
 });
 
+test("a refused question stays ready to change, and the floating button leaves the notice free", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 780 });
+  await signIn(context, "/chat");
+  const conversation = await newConversation(context);
+  mode = { [REFUSED]: "content" };
+  await page.goto(`${base}/chat?conversationId=${conversation.id}`, { waitUntil: "load" });
+  const pane = page.locator("[data-assistant-message-pane]");
+  const composer = pane.locator("[data-chat-writing-area] textarea:visible").first();
+  await composer.fill("Une demande à reformuler");
+  await composer.press("Enter");
+  await expect(page.getByText("Cette demande a été refusée à cause de son contenu. Modifiez-la, puis renvoyez-la.").first()).toBeVisible({ timeout: 30_000 });
+  await expect(pane.locator("[data-assistant-history-recovery]")).toHaveCount(0);
+  await expect(pane.locator("[data-assistant-edit-prompt]")).toBeVisible();
+  // Another question can be sent at once.
+  mode = {};
+  await composer.fill("Une autre question");
+  await composer.press("Enter");
+  await expect(pane).toContainText(ANSWER, { timeout: 30_000 });
+  await expect(pane.locator("[data-assistant-edit-prompt]").nth(1)).toBeEnabled();
+
+  // When nobody knows whether the answer was kept, the notice asks to check, and its button stays free.
+  await page.route("**/api/chat/v2", (route) => route.abort());
+  await composer.fill("Une question sans réseau");
+  await composer.press("Enter");
+  const notice = pane.locator("[data-assistant-history-recovery]");
+  await expect(notice).toBeVisible();
+  const hub = page.locator("[data-floating-action-hub]");
+  await expect.poll(async () => { const [button, floating] = [await notice.getByRole("button").boundingBox(), await hub.boundingBox()]; return !floating || floating.y + floating.height <= button.y; }).toBe(true);
+});
+
 test("the chat still prepares a ticket when the chosen model is refused", async ({ context }) => {
   await signIn(context, "/chat");
   const conversation = await newConversation(context);

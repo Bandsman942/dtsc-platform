@@ -71,4 +71,8 @@ assert.match(read("lib/ai/governance-alerts.ts"), /aiProviderAttempt\.count\(\{ 
 const actions = read("lib/private-chat-actions.ts");
 assert.match(actions, /routeAiStream\(/);
 assert.doesNotMatch(actions, /api\.openai\.com|OPENAI_API_KEY/);
+
+// 7. A turn closed without an answer keeps the question ready to change.
+for (const route of ["app/api/chat/v2/route.ts", "app/api/enterprise/ai/chat/route.ts"]) assert.match(read(route), /status: statusCode, headers: \{ "X-Conversation-Id": conversation\.id \}/, route);
+for (const page of ["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]) assert.match(read(page), /const keptId = response\.headers\.get\("X-Conversation-Id"\)/, page);
 console.log("PASS refused AI model #1496 — another model answers, a refused content goes nowhere else, and the reason is known.");

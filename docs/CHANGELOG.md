@@ -6,6 +6,7 @@
 - Le motif est gardé sous forme de code (`upstreamReason`) avec le statut HTTP. Le texte du fournisseur n’est ni enregistré ni affiché.
 - Console, Modèles : « Modèles à surveiller », réponses et échecs sur sept jours. L’alerte « Échecs des appels IA » compte aussi les demandes sans réponse.
 - Modèles arrêtés par OpenAI (`gpt-5-nano`, `gpt-5-mini`…) retirés à la date annoncée ; `gpt-4.1-mini` partira le 14 janvier 2027.
+- Question restée sans réponse : elle peut être modifiée ou suivie d’une autre aussitôt. Sur téléphone, le bouton flottant ne couvre plus « Vérifier l’historique ».
 - Correction : « crée un ticket » dans le chat passe par le même choix de modèle que le reste.
 - Migration additive : deux colonnes facultatives. [Règles et recette](STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).
 

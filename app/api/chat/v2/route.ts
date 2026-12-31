@@ -338,7 +338,8 @@ export async function POST(req: Request) {
     }
     console.error("AI orchestration failed", reasonCode);
     await writeApiLog({ request: req, statusCode, userId: session.userId, startedAt, metadata: { reasonCode, taskType, requestedModel, ...preparedTurn.auditMetadata } });
-    return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode });
+    // The question is kept and no answer will come: the page can say so instead of asking to check.
+    return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode, headers: { "X-Conversation-Id": conversation.id } });
   }
 
   if (routed.requestedModelReplaced) answerSteps.push({ kind: "MODEL_REPLACED", status: "done" });

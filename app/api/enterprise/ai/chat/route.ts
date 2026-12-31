@@ -347,7 +347,8 @@ export async function POST(req: Request) {
           ...preparedTurn.auditMetadata,
         },
       });
-      return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode });
+      // The question is kept and no answer will come: the page can say so instead of asking to check.
+      return NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode, headers: { "X-Conversation-Id": conversation.id } });
     }
 
     const replacedModelStep: AssistantStep[] = routed.requestedModelReplaced ? [{ kind: "MODEL_REPLACED", status: "done" }] : [];

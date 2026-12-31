@@ -124,6 +124,7 @@ Le script ne modifie jamais automatiquement le catalogue DTSC.
 
 - `upstreamReason` vaut `PROVIDER_TERMS`, `REGION`, `ACCOUNT_RULE`, `KEY_BUDGET`, `ACCOUNT_CREDIT`, `CONTENT`, `KEY` ou `UNSPECIFIED`.
 - Le relais ne choisit que parmi les modèles déjà permis par `listAvailableAiModels()`. `zdr` et `data_collection` ne changent pas.
+- Quand aucun modèle ne répond, la réponse d'erreur porte `X-Conversation-Id` : la question est gardée et l'écran la propose à la modification. Sans cet en-tête, le résultat reste incertain et l'écran demande de vérifier l'historique.
 - `lib/ai/model-pauses.ts` : deux refus sans réponse depuis, dans l'heure, mettent le modèle en pause pour tous. Si la lecture échoue, aucun modèle n'est mis en pause.
 - `lib/ai/model-shutdowns.ts` : jours d'arrêt annoncés par OpenAI. Le modèle quitte le catalogue ce jour-là. Retirer un modèle n'ouvre pas le suivant à une offre plus basse.
 

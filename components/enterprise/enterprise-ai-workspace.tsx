@@ -259,6 +259,12 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, models
       if (!response.ok || !response.body) {
         const body = await response.json().catch(() => null);
         if (body?.reasonCode === "VERSION_UNAVAILABLE" && historyEpochRef.current === epoch) { requestRef.current = null; await loadConversations(activeConversationId).catch(() => false); toastError(translate(locale, "aiHarness.versionError")); return; }
+        // The server closed the turn: the question is kept without an answer, ready to be changed or sent again.
+        const keptId = response.headers.get("X-Conversation-Id");
+        if (keptId && body?.message && historyEpochRef.current === epoch && !controller.signal.aborted) {
+          turnConversationId = keptId; activeConversationIdRef.current = keptId;
+          if (await loadConversations(keptId, controller).catch(() => false)) { toastError(body.message); return; }
+        }
         throw new Error(body?.message || (en ? "AI response unavailable." : "Réponse IA impossible."));
       }
       controller.signal.throwIfAborted();
