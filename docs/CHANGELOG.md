@@ -1,4 +1,4 @@
-## 2026-12-31 — v1.94.0 candidate — Actifs et maintenance au nouveau design (#1501)
+## 2026-12-31 — v1.95.0 candidate — Actifs et maintenance au nouveau design (#1501)
 
 - Une liste et une fiche par actif : « À récupérer », « Maintenance en retard » et « Hors service » en un geste, filtres par catégorie et par site. Une vue « Maintenances » pour les travaux de tous les actifs.
 - Modifier un actif, une maintenance ou un incident, avec les anciennes valeurs dans l’historique. Rouvrir un incident. Créer, renommer ou ne plus proposer une catégorie.
@@ -8,6 +8,13 @@
 - La personne nommée responsable d’une maintenance ou d’un incident peut le traiter sans diriger le module. Elle est prévenue, comme la personne qui reçoit un actif et celle qui a déclaré un incident résolu.
 - Mon espace RH montre le « Matériel confié ».
 - Aucune migration. [Règles et recette](ERP_PROFESSIONAL_ASSETS.md#règles-1501).
+
+## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
+
+- Registre DPI compact FR/EN, recherche et pagination serveur, patient éligible recherché et parcours direct depuis la fiche patient, sans dupliquer le dossier principal.
+- Chronologie à curseur et références canoniques des sources médicales autorisées, masquage des résultats laboratoire non validés, lecture minimale administrative ; pas de copie clinique dans ERP Finance.
+- Classification du dossier appliquée dans les routes DPI, note direction médicale uniquement, droits création/modification/archivage assignables explicitement. Version attendue, verrou du dossier, protection des transitions, historique des actes et audit des lectures.
+- Chiffrement étendu aux nouveaux motifs d’archivage et résumés d’événements ; reprise éventuelle des anciens contenus par le mécanisme #1455 autorisé, pas de backfill automatique. Aucun changement de schéma ni dépendance. QA dédiée et PostgreSQL isolé ; recette propriétaire requise.
 
 ## 2026-12-31 — v1.93.1 candidate — IA : OpenAI de nouveau en secours, avec GPT-6 Luna et Terra (#1499)
 

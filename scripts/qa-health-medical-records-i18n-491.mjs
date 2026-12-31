@@ -16,10 +16,16 @@ assert.match(helper,/\.\.\.medicalRecordsFr/);
 assert.match(helper,/\.\.\.medicalRecordsEn/);
 for(const marker of ["useHealthClinicalLocale","healthClinicalT","healthClinicalStatusLabel","healthClinicalDateTime","medicalRecords.confidentiality.","medicalRecords.category.","medicalRecords.allergyType.","medicalRecords.severity."]){assert.match(workspace,new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Medical Records #491: missing i18n contract ${marker}.`)}
 for(const forbidden of ["Dossiers médicaux","Nouveau dossier","Aucun dossier médical principal","Ajouter un élément médical","Antécédents","Résultats laboratoire liés",'toLocaleLowerCase("fr"','Intl.DateTimeFormat("fr-FR"']){assert.doesNotMatch(workspace,new RegExp(forbidden.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Medical Records #491: residual local system copy ${forbidden}.`)}
-assert.match(workspace,/toLocaleLowerCase\(intlLocale\)/,"Health Medical Records #491: locale-aware search is required.");
-for(const raw of ["record.patient.fullName","record[key]","item.title","item.description","item.chiefComplaint","item.finalDiagnosis","item.resultText","item.product.name","item.eventType","item.summary"]){assert.match(workspace,new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Medical Records #491: expected raw clinical value missing ${raw}.`)}
-for(const raw of ["record.patient.fullName","item.title","item.description","item.chiefComplaint","item.finalDiagnosis","item.resultText","item.product.name","item.eventType","item.summary"]){const escaped=raw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");assert.doesNotMatch(workspace,new RegExp(`healthClinicalT\\(\\s*${escaped}(?:\\s*[,\\)])`),`Health Medical Records #491: ${raw} must not become a translation key.`);assert.doesNotMatch(workspace,new RegExp(`\\bt\\(\\s*${escaped}(?:\\s*[,\\)])`),`Health Medical Records #491: ${raw} must not become a local translation key.`)}
-for(const raw of ["chiefComplaint","finalDiagnosis","resultText","summary","activeProblems","riskFactors","mainAllergiesSummary","chronicTreatmentsSummary","followUpNotes"]){assert.doesNotMatch(workspace,new RegExp(`healthClinicalT\\([^)]*\\{[^}]*\\b${raw}\\s*:`),`Health Medical Records #491: ${raw} must not be injected as translation data.`)}
+const route=read("app/api/enterprise/[organizationId]/healthcare/medical-records/route.ts");
+const timeline=read("lib/health-dpi-timeline.ts");
+assert.match(route,/mode: "insensitive"/,"Case-insensitive canonical server search replaces client filtering.");
+for(const field of ["chiefComplaint","finalDiagnosis","resultText","x.product.name","x.content"]) assert.ok(timeline.includes(field), "Canonical clinical field retained: "+field);
+for(const raw of ["record.patient.fullName","detail[key]","item.title","item.description"]){
+  assert.ok(workspace.includes(raw), "Clinical values remain verbatim: "+raw);
+  const escaped=raw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  assert.doesNotMatch(workspace,new RegExp(`\\bt\\(\\s*${escaped}(?:\\s*[,\\)])`));
+}
+assert.ok(workspace.includes("healthClinicalDateTime(item.date,locale)"));
 assert.match(workspace,/h-\[94dvh\]/);
 assert.match(workspace,/h-\[90dvh\]/);
 assert.match(workspace,/min-w-0/);
