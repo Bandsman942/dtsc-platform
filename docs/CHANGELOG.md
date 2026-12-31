@@ -1,3 +1,11 @@
+## 2027-01-01 — v1.96.2 candidate — Documents d’entreprise sensibles : plus d’envoi à OpenAI (#1514)
+
+- Un document classé santé, paie, finance ou juridique est refusé avant stockage. Le contrôle se répète au dernier point avant le fournisseur, pour l’ajout, la relance et la question.
+- Le sujet se choisit dans une liste, avec l’explication avant l’envoi. Les anciens modules écrits en français sont reconnus : paie, RH, comptabilité, juridique.
+- Un document sensible déjà enregistré ne se relance plus. Un document restauré est « prêt » seulement s’il a un contenu préparé.
+- Corrigé : après l’envoi d’un document, la confirmation s’affiche et la liste se met à jour.
+- Aucune migration.
+
 ## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
