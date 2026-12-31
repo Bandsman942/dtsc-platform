@@ -133,7 +133,7 @@ export function HandoverForm({ organizationId, lookups, asset, returning, onClos
     }
     void save(() => professionalMutation(`${base}/assets/${asset.id}/assignments`, { employeeId: orNull(data, "employeeId"), departmentId: orNull(data, "departmentId"), assignedAt: given, expectedReturnAt: orNull(data, "expectedReturnAt"), initialCondition: text(data, "initialCondition"), notes: orNull(data, "notes") }), t("as.done.given"), onClose);
   }
-  return <FinanceFormDialog open locale={locale} title={t(returning ? "assets.returnAsset" : "as.giveTo")} formId="asset-handover" submitLabel={t(returning ? "assets.returnAsset" : "assets.assign")} busy={saving} error={error} disabled={!today} editor={false} className="max-w-xl" onClose={onClose} onSubmit={submit}>
+  return <FinanceFormDialog open locale={locale} title={t(returning ? "assets.returnAsset" : "as.giveTo")} formId="asset-handover" submitLabel={t(returning ? "assets.returnAsset" : "as.give")} busy={saving} error={error} disabled={!today} editor={false} className="max-w-xl" onClose={onClose} onSubmit={submit}>
     <p className="text-body font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{asset.name} · {asset.code}{returning && holder ? ` · ${t("as.since", { name: holderName(locale, holder), date: professionalErpDate(holder.assignedAt, locale) })}` : ""}</p>
     {!today ? <ProfessionalLoading rows={2} /> : <div className="grid min-w-0 gap-4 sm:grid-cols-2">
       {returning ? <>

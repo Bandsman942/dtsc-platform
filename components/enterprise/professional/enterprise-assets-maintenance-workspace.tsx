@@ -116,7 +116,7 @@ export function EnterpriseAssetsMaintenanceWorkspace({ organizationId, organizat
   ];
   const recordActions: BusinessContextAction[] = asset ? [
     ...(asset.canReturn ? [{ id: "return", label: t("assets.returnAsset"), icon: PackageCheck, onSelect: edit({ kind: "handover", returning: true }) }] : []),
-    ...(asset.canAssign ? [{ id: "assign", label: t("assets.assign"), icon: UserPlus, onSelect: edit({ kind: "handover", returning: false }) }] : []),
+    ...(asset.canAssign ? [{ id: "assign", label: t("as.give"), icon: UserPlus, onSelect: edit({ kind: "handover", returning: false }) }] : []),
     ...(asset.canEdit ? [{ id: "edit", label: t("as.edit"), icon: Pencil, onSelect: edit({ kind: "asset", editing: asset }) }] : []),
     ...assetActions(locale, base, asset, start),
   ] : [];
@@ -166,7 +166,7 @@ export function EnterpriseAssetsMaintenanceWorkspace({ organizationId, organizat
     <ProfessionalTabs value={works ? "MAINTENANCE" : "ASSETS"} onChange={(id) => changeAddress((params) => { if (id === "MAINTENANCE") params.set("tab", id); else params.delete("tab"); })} items={[{ id: "ASSETS", label: t("as.tab.assets") }, { id: "MAINTENANCE", label: t("as.tab.maintenance") }]} label={t("as.views")} />
     {error ? <ProfessionalError message={error} /> : null}
     {works ? <HrRegister<ListedWork> key="works" kind={{ id: "asset-maintenance", columns: workColumns }} endpoint={`${base}/asset-maintenance`} organizationId={organizationId} organizationName={organizationName} refreshKey={refreshKey}
-      title={t("as.tab.maintenance")} searchLabel={t("as.searchWork")} onRead={onRead} scopes={[{ id: "LATE", label: t("pj.late") }, { id: "MINE", label: t("pj.mine") }]} statuses={statuses(WORK_STATUSES)} quick={["LATE", "MINE", "PLANNED"]}
+      title={t("as.tab.maintenance")} searchLabel={t("as.searchWork")} onRead={onRead} scopes={[{ id: "LATE", label: t("pj.late") }, { id: "MINE", label: t("as.mine") }]} statuses={statuses(WORK_STATUSES)} quick={["LATE", "MINE", "PLANNED"]}
       narrowed={{ params: { maintenanceType: workType }, applied: workType ? [{ key: "type", label: workTypeLabel(workType), onRemove: () => setWorkType("") }] : [],
         fields: <Field label={t("assets.maintenanceType")} help=""><NativeSelect value={workType} onChange={setWorkType} items={[{ id: "", label: t("as.allKinds") }, ...WORK_TYPES.map((id) => ({ id, label: workTypeLabel(id) }))]} /></Field> }}
       empty={{ title: t("as.none.works"), description: t("as.none.worksHelp") }}

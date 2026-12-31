@@ -38,7 +38,9 @@ const canonicalImplementations = [
   ["components/enterprise/professional/enterprise-catalog-workspace.tsx", ["export function EnterpriseCatalogWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-crm-workspace.tsx", ["export function EnterpriseCrmWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
   ["components/enterprise/professional/enterprise-contracts-workspace.tsx", ["export function EnterpriseContractsWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
-  ["components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", ["export function EnterpriseAssetsMaintenanceWorkspace", "useProfessionalErpLocale", 'presentation="editor"']],
+  ["components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", ["export function EnterpriseAssetsMaintenanceWorkspace", "useProfessionalErpLocale", "<AssetForm"]],
+  // #1501: the forms of the assets stand in their own file, in the shared editor dialog.
+  ["components/enterprise/professional/asset-forms.tsx", ["useProfessionalErpLocale", "<FinanceFormDialog"]],
   ["components/enterprise/enterprise-ai-workspace.tsx", ["export function EnterpriseAiWorkspace", "useCallback", "ContextualUserGuide"]],
   ["components/enterprise/professional/enterprise-finance-accounting-workspace.tsx", ["export function EnterpriseFinanceAccountingWorkspace", "<ModuleWorkspace", "<AccountingEntriesRegister"]],
   ["components/enterprise/professional/enterprise-finance-advanced-workspace.tsx", ["export function EnterpriseFinanceAdvancedWorkspace", "EnterpriseFinanceTaxWorkspace", "EnterpriseFinanceAssetsWorkspace"]],

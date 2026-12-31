@@ -29,7 +29,8 @@ for (const [name, path, endpoint] of models) {
   // #1366: Stock shows its three scopes of totals in a dialog, instead of a band of indicators above the list.
   // #1373: Suppliers counts its statuses in its quick filters, from the server.
   // #1440: Projects and Deliverables share the register of time and pay. It counts their filters, opens their dates and exports them.
-  if (name === "Projects" || name === "Deliverables") {
+  // #1501: so do Assets.
+  if (["Projects", "Deliverables", "Assets"].includes(name)) {
     check(name + " register", path, "<HrRegister<", endpoint, "scopes={[", "statuses={", "quick={[", "columns }}", "labelEn:");
     continue;
   }
