@@ -51,7 +51,7 @@ assert.equal(isOpenAiModelShutDown("gpt-4.1-mini", new Date("2027-01-14T00:00:00
 for (const unknown of ["gpt-6-luna", "toString", ""]) assert.equal(isOpenAiModelShutDown(unknown), false, unknown);
 for (const day of Object.values(OPENAI_MODEL_SHUTDOWNS)) assert.match(day, /^20\d\d-\d\d-\d\d$/);
 const catalog = read("lib/ai/catalog.ts");
-assert.match(catalog, /minimumPlan: index === 0 \? null : "BUSINESS"/, "The end of a model must not open the next one to a lower plan.");
+assert.match(catalog, /minimumPlan: profile \? profile\.minimumPlan : index === 0 \? null : "BUSINESS"/, "The end of a model must not open the next one to a lower plan.");
 assert.match(catalog, /model\.providerCode === "OPENAI" && isOpenAiModelShutDown/);
 
 // 5. What is kept: a status and a code. What is shown: words, never a code.

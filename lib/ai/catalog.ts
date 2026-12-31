@@ -1,5 +1,6 @@
 import { getConfiguredOpenAIModels, getDefaultOpenAIModel, getDisplayName } from "@/lib/openai-config";
 import { isOpenAiModelShutDown } from "@/lib/ai/model-shutdowns";
+import { getOpenAiModelProfile } from "@/lib/ai/openai-model-profiles";
 import { evaluateAiModelPolicy } from "@/lib/ai/policy";
 import type {
   AiContextCode,
@@ -52,12 +53,14 @@ const defaultProvider: AiProviderDefinition = {
   labelKey: "ai.providers.openai.label",
   descriptionKey: "ai.providers.openai.description",
   protocol: "OPENAI_RESPONSES",
-  baseUrl: "https://api.openai.com/v1",
+  baseUrl: env.OPENAI_BASE_URL,
   apiKeyEnv: "OPENAI_API_KEY",
   status: "ACTIVE",
   regions: [],
   dataPolicyCode: "OPENAI_STANDARD",
   supportsStreaming: true,
+  // OpenAI keeps safety logs up to 30 days, OpenRouter is called without retention: it stays in reserve (#1499).
+  backup: true,
 };
 
 const openRouterProvider: AiProviderDefinition = {
@@ -76,33 +79,38 @@ const openRouterProvider: AiProviderDefinition = {
 function defaultOpenAiModels(): AiModelDefinition[] {
   const configured = getConfiguredOpenAIModels();
   const fallback = configured.filter((model) => model !== getDefaultOpenAIModel());
-  return configured.map((modelId, index) => ({
-    code: modelId,
-    providerCode: "OPENAI",
-    providerModelId: modelId,
-    labelKey: `ai.models.${modelId.replace(/[^a-zA-Z0-9]+/g, "_")}.label`,
-    descriptionKey: "ai.models.generic.description",
-    status: isOpenAiModelShutDown(modelId) ? "RETIRED" : "ACTIVE",
-    profileCodes: index === 0 ? ["FAST", "BALANCED"] : ["BALANCED"],
-    capabilities: {
-      text: true,
-      vision: false,
-      audioInput: false,
-      audioOutput: false,
-      tools: true,
-      structuredOutput: true,
-      embeddings: false,
-      reasoning: /reason|o\d|gpt-5/i.test(modelId),
-    },
-    supportsStreaming: true,
-    costProfile: undefined,
-    allowedContexts: ALL_CONTEXTS,
-    allowedLocales: ["fr", "en"],
-    minimumPlan: index === 0 ? null : "BUSINESS",
-    dataPolicyCode: "OPENAI_STANDARD",
-    fallbackModelCodes: index === 0 ? fallback : configured.filter((candidate) => candidate !== modelId).slice(0, 2),
-    taskTypes: TEXT_TASKS,
-  }));
+  return configured.map((modelId, index) => {
+    const profile = getOpenAiModelProfile(modelId);
+    return {
+      code: modelId,
+      providerCode: "OPENAI",
+      providerModelId: modelId,
+      labelKey: `ai.models.${modelId.replace(/[^a-zA-Z0-9]+/g, "_")}.label`,
+      descriptionKey: "ai.models.generic.description",
+      status: isOpenAiModelShutDown(modelId) ? "RETIRED" : "ACTIVE",
+      profileCodes: profile?.profileCodes ?? (index === 0 ? ["FAST", "BALANCED"] : ["BALANCED"]),
+      capabilities: {
+        text: true,
+        vision: false,
+        audioInput: false,
+        audioOutput: false,
+        tools: true,
+        structuredOutput: true,
+        embeddings: false,
+        reasoning: profile?.reasoning ?? /reason|o\d|gpt-5/i.test(modelId),
+      },
+      supportsStreaming: true,
+      costProfile: profile?.costProfile,
+      contextWindow: profile?.contextWindow,
+      maximumOutputTokens: profile?.maximumOutputTokens,
+      allowedContexts: ALL_CONTEXTS,
+      allowedLocales: ["fr", "en"],
+      minimumPlan: profile ? profile.minimumPlan : index === 0 ? null : "BUSINESS",
+      dataPolicyCode: "OPENAI_STANDARD",
+      fallbackModelCodes: index === 0 ? fallback : configured.filter((candidate) => candidate !== modelId).slice(0, 2),
+      taskTypes: TEXT_TASKS,
+    };
+  });
 }
 
 function isProviderDefinition(value: unknown): value is AiProviderDefinition {
@@ -210,9 +218,12 @@ export function listAvailableAiModels(input: AiAvailabilityInput) {
 }
 
 export function listCatalogAiModelsForUi(input: AiAvailabilityInput) {
-  return listAvailableAiModels(input).map((model) => ({
+  // The models in reserve come last: the first one of the list is offered by default.
+  const inReserve = new Set(getAiProviderCatalog().filter((provider) => provider.backup).map((provider) => provider.code));
+  const models = listAvailableAiModels(input);
+  return [...models.filter((model) => !inReserve.has(model.providerCode)), ...models.filter((model) => inReserve.has(model.providerCode))].map((model) => ({
     id: model.code,
-    label: model.providerCode === "OPENAI" ? getDisplayName(model.providerModelId) : model.providerModelId || model.code,
+    label: model.providerCode === "OPENAI" ? `${getDisplayName(model.providerModelId)} · OpenAI` : model.providerModelId || model.code,
     providerCode: model.providerCode,
     status: model.status,
     minimumPlan: model.minimumPlan || null,

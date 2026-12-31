@@ -69,10 +69,10 @@ export function observeAiProviderAttemptStream({ source, attemptId, startedAt }:
   let reader: ReadableStreamDefaultReader<AiProviderEvent> | null = null;
   let terminalRecorded = false;
   let consumerCancelled = false;
-  const finish = async (status: "SUCCESS" | "FAILED" | "CANCELLED", reasonCode?: string | null) => {
+  const finish = async (status: "SUCCESS" | "FAILED" | "CANCELLED", reasonCode?: string | null, upstreamReason?: string) => {
     if (terminalRecorded) return;
     terminalRecorded = true;
-    await completeAiProviderAttempt({ attemptId, status, reasonCode, durationMs: Date.now() - startedAt });
+    await completeAiProviderAttempt({ attemptId, status, reasonCode, upstreamReason, durationMs: Date.now() - startedAt });
   };
   return new ReadableStream<AiProviderEvent>({
     async start(controller) {
@@ -86,7 +86,7 @@ export function observeAiProviderAttemptStream({ source, attemptId, startedAt }:
             break;
           }
           if (value.type === "COMPLETED") await finish("SUCCESS");
-          if (value.type === "ERROR") await finish("FAILED", value.reasonCode);
+          if (value.type === "ERROR") await finish("FAILED", value.reasonCode, value.upstreamReason);
           if (!consumerCancelled) controller.enqueue(value);
         }
       } catch (error) {
