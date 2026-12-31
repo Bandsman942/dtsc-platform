@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { invalidRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { prisma } from "@/lib/prisma";
 import { ctoSchemas } from "@/lib/validators";
 
@@ -24,11 +25,9 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown CTO entity", message: "Module CTO introuvable." }, { status: 404 });
   }
 
+  const input = { req, session, register: entity, startedAt };
   const parsed = ctoSchemas[entity].safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
-    return NextResponse.json({ error: "Invalid CTO payload", message: "Les données CTO sont invalides." }, { status: 400 });
-  }
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid CTO payload" }, parsed.error.issues);
 
   try {
     const record = await createRecord(entity, { ...parsed.data, createdById: session.userId });
@@ -37,9 +36,7 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { entity } });
     return NextResponse.json({ ok: true, record }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Création CTO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "CTO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "CTO_RULE_FAILED" }, error);
   }
 }
 

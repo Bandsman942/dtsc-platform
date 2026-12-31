@@ -139,7 +139,7 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
       fields: [
         { name: "name", label: "Nom du compte", type: "text", required: true },
         selectField("accountType", "Type de compte", ["CASH", "BANK", "MOBILE_MONEY", "PROJECT", "OPERATIONS"]),
-        selectField("currency", "Devise du compte", ["USD", "CDF", "EUR"]),
+        { ...selectField("currency", "Devise du compte", ["USD", "CDF", "EUR"]), required: true },
         { name: "openingBalance", label: "Solde initial", type: "number" },
         selectField("status", "Statut", hrStatus.references),
         { name: "description", label: "Description", type: "textarea" },
@@ -266,7 +266,7 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
       endpoint: "/api/admin/hr-cfo/transactions",
       fields: [
         selectField("transactionType", "Type de transaction", ["MANUAL", "SUBSCRIPTION", "PAYROLL", "SCO"]),
-        selectField("transactionCategory", "Catégorie", ["IN", "OUT"]),
+        { ...selectField("transactionCategory", "Sens", ["IN", "OUT"]), required: true },
         { name: "title", label: "Libellé", type: "text", required: true, placeholder: "Paiement client, achat matériel, salaire..." },
         { name: "amount", label: "Montant", type: "number", required: true },
         selectField("currency", "Devise", ["USD", "CDF", "EUR"]),
@@ -275,7 +275,7 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
         { name: "departmentId", label: "Département", type: "select", options: departmentOptions },
         { name: "budgetId", label: "Budget concerné", type: "select", options: budgetOptions, helperText: "Obligatoire pour une sortie validée." },
         { name: "paymentMethod", label: "Moyen de paiement", type: "text", placeholder: "Espèces, banque, mobile money..." },
-        { name: "attachmentUrl", label: "Pièce justificative", type: "file", helperText: "Import PDF, image ou document. Le fichier est stocké côté serveur dans Supabase." },
+        { name: "attachmentUrl", label: "Pièce justificative", type: "file" },
         selectField("status", "Statut", hrStatus.transactions),
         { name: "notes", label: "Notes / commentaires", type: "textarea" },
       ],
@@ -291,7 +291,7 @@ export function buildHrcfoDatasets(data: HrcfoData): OperationDataset[] {
         createdAt: stringOf(item.createdAt),
         href: stringOf(item.invoiceId) ? `/api/invoices/${stringOf(item.invoiceId)}/pdf` : null,
         meta: compactStrings([formatEnumLabel(stringOf(item.transactionType)), stringOf(item.accountName), stringOf(item.budgetName), stringOf(item.departmentName)]),
-        values: fieldValues(item, ["transactionType", "transactionCategory", "title", "amount", "transactionDate", "accountId", "departmentId", "budgetId", "paymentMethod", "attachmentUrl", "status", "notes"]),
+        values: fieldValues(item, ["transactionType", "transactionCategory", "title", "amount", "currency", "transactionDate", "accountId", "departmentId", "budgetId", "paymentMethod", "attachmentUrl", "status", "notes"]),
       })),
     },
     {
@@ -673,7 +673,7 @@ export function buildMpoDatasets(data: {
       description: "Cadrage, cahiers de charges, livrables, risques, rapports, workflows, documentation, besoins budgétaires et matériels.",
       endpoint: "/api/admin/mpo/records",
       fields: [
-        selectField("recordType", "Bloc MPO", ["NEEDS_ASSESSMENT", "SPECIFICATION", "DELIVERABLE", "RISK_BLOCKER", "CTO_COLLABORATION", "COO_COORDINATION", "BUDGET_REQUEST", "SCO_MATERIAL_REQUEST", "DIGITAL_HEALTH", "PROJECT_REPORT", "PROJECT_WORKFLOW", "PROJECT_DOCUMENTATION", "DIGITAL_OPPORTUNITY"]),
+        { ...selectField("recordType", "Type de suivi", ["NEEDS_ASSESSMENT", "SPECIFICATION", "DELIVERABLE", "RISK_BLOCKER", "CTO_COLLABORATION", "COO_COORDINATION", "BUDGET_REQUEST", "SCO_MATERIAL_REQUEST", "DIGITAL_HEALTH", "PROJECT_REPORT", "PROJECT_WORKFLOW", "PROJECT_DOCUMENTATION", "DIGITAL_OPPORTUNITY"]), required: true },
         { name: "projectId", label: "Projet lié", type: "select", options: projectOptions },
         { name: "title", label: "Titre", type: "text", required: true },
         selectField("status", "Statut", mpoStatus.records),
@@ -768,7 +768,7 @@ export function buildCtoDatasets(data: {
       description: "Architecture, tâches techniques, APIs, bases de données, déploiements, sécurité, bugs, documentation, qualité et rapports CTO.",
       endpoint: "/api/admin/cto/records",
       fields: [
-        selectField("recordType", "Bloc CTO", ["ARCHITECTURE", "TECH_TASK", "API_INTEGRATION", "DATABASE_MODEL", "DEPLOYMENT", "SECURITY_REVIEW", "BUG_INCIDENT", "TECH_DOCUMENTATION", "QUALITY_REVIEW", "MPO_COLLABORATION", "COO_COORDINATION", "BUDGET_NEED", "SCO_MATERIAL_NEED", "INNOVATION", "CTO_REPORT"]),
+        { ...selectField("recordType", "Type de suivi", ["ARCHITECTURE", "TECH_TASK", "API_INTEGRATION", "DATABASE_MODEL", "DEPLOYMENT", "SECURITY_REVIEW", "BUG_INCIDENT", "TECH_DOCUMENTATION", "QUALITY_REVIEW", "MPO_COLLABORATION", "COO_COORDINATION", "BUDGET_NEED", "SCO_MATERIAL_NEED", "INNOVATION", "CTO_REPORT"]), required: true },
         { name: "technicalProjectId", label: "Projet technique lié", type: "select", options: technicalProjectOptions },
         { name: "mpoProjectId", label: "Projet MPO lié", type: "select", options: mpoProjectOptions },
         { name: "title", label: "Titre", type: "text", required: true },

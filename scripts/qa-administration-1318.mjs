@@ -1,20 +1,10 @@
 import assert from "node:assert/strict";
 import { readConsolePages } from "./lib/console-pages.mjs";
 import { readFileSync } from "node:fs";
-import { summarizeRegister, sumRegisters, taskExecution } from "../lib/console/register-totals.ts";
 import { newsletterAttemptKey } from "../lib/mail/newsletter-guard.ts";
 import { formatUserDateTime } from "../lib/user-format.ts";
 
 const read = (path) => readFileSync(path, "utf8");
-const rows = [{ status: "ACTIVE", count: 180 }, { status: "BLOCKED", count: 7 }, { status: "ARCHIVED", count: 13 }];
-assert.deepEqual(summarizeRegister(rows), { total: 200, active: 187, attention: 7 });
-assert.deepEqual(summarizeRegister([]), { total: 0, active: 0, attention: 0 });
-assert.deepEqual(sumRegisters({ a: summarizeRegister(rows), payrolls: { total: 9, active: 9, attention: 9 } }, ["a", "missing"]),
-  { total: 200, active: 187, attention: 7 }, "only displayed registers are counted");
-assert.equal(taskExecution(undefined), null);
-assert.equal(taskExecution([]), null, "no task is not 0 %");
-assert.equal(taskExecution([{ status: "COMPLETED", count: 1 }, { status: "VALIDATED", count: 1 }, { status: "TODO", count: 1 }]), 67);
-
 const mail = { subject: "Bonjour", content: "Un contenu" };
 assert.equal(newsletterAttemptKey(mail), newsletterAttemptKey({ subject: " Bonjour ", content: "Un contenu ", contentHtml: "" }));
 assert.notEqual(newsletterAttemptKey(mail), newsletterAttemptKey({ ...mail, content: "Un autre contenu" }));
@@ -23,10 +13,12 @@ assert.ok(!newsletterAttemptKey(mail).includes("contenu"));
 
 assert.match(formatUserDateTime("2026-12-23T23:30:00.000Z", { locale: "fr", timezone: "Africa/Kinshasa" }), /24\/12\/2026.*00:30/);
 
-const panel = read("components/admin/operations-admin-panel.tsx");
-assert.doesNotMatch(panel, /aperçu|dataset\.records|reduce\(/, "register header never totals loaded rows in the browser");
-const page = readConsolePages();
-assert.equal(page.match(/<OperationsAdminPanel totals=\{data\.registerTotals\}/g)?.length, 7);
+// The numbers of a register are counted by the server over every row; the screen only writes them (#1512).
+const board = read("components/admin/registers/register-board.tsx");
+assert.doesNotMatch(board, /rows\.length\s*[}+]|reduce\(/, "the screen never totals the rows of one page");
+const dataset = read("lib/console/console-department.ts");
+assert.match(dataset, /count: page\.statusCounts\[value\] \?\? 0/);
+assert.match(readConsolePages(), /total=\{dataset\.pagination\.total\}/);
 const route = read("app/api/admin/newsletter-broadcast/route.ts");
 assert.ok(route.includes("isSameOriginRequest(req)"));
 assert.ok(route.indexOf("await rateLimit(newsletterAttemptKey") > 0 && route.indexOf("await rateLimit(newsletterAttemptKey") < route.indexOf("await enqueueNewsletter("), "claim precedes delivery");

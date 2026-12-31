@@ -130,7 +130,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Double envoi"}})).status()).toBe(409);
     await visit("/admin/visits?period=200");
     await visit("/admin/ceo?panel=executive&ceoStart=2024-03-01&ceoEnd=2024-03-01");
-    await page.getByRole("listitem").filter({ hasText:"Vue financière synthétique" }).first().click();
+    await expect(page.locator("[data-console-views] [aria-current]")).toHaveText("Synthèse");
     await expect(page.getByText("23456.78 CDF · 1234.56 USD", { exact:true }).first()).toBeVisible();
     for (const [route, key, pending, approvedStatus] of [["work-submissions","submissions","SUBMITTED","APPROVED"], ["payroll-approvals","payrolls","PENDING_APPROVAL","VALIDATED"]]) {
       const endpoint = base+"/api/admin/ceo/"+route+"?search="+prefix;
@@ -154,10 +154,11 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       db.hrcfoPayroll.aggregate({ where: paid, _sum: { netAmount: true } }),
     ]);
     expect(expenseCount).toBeGreaterThanOrEqual(72);
-    await visit("/admin/hr-cfo?panel=operations");
-    await expect(page.locator('[data-register-count="transactions"]')).toHaveText(String(expenseCount));
-    const finance = page.locator("[data-register-finance]");
-    await finance.locator("summary").click();
+    // #1512: the total of a register counts every row, and the money has its own view.
+    await visit("/admin/hr-cfo?focus=transactions");
+    await expect(page.locator("[data-console-server-pagination] p")).toContainText(new RegExp("^\\s*" + expenseCount.toLocaleString("fr-FR") + " élément"));
+    await visit("/admin/hr-cfo?panel=treasury");
+    const finance = page.locator("[data-dtsc-treasury-workspace]");
     await expect(finance).toContainText(eur._sum.amount.toFixed(2) + " EUR");
     await expect(finance).toContainText(payrollSum._sum.netAmount.toFixed(2) + " USD");
     await visit("/admin/subscriptions?paymentStatus=FAILED&from=2026-12-01T00:00:00.000Z&until=2026-12-20T22:59:59.999Z");
@@ -250,28 +251,20 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.getByRole("button", { name: "Fermer la vue plein écran" }).click();
     await expect(account).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await visit("/admin/hr-cfo");
-    const panel = page.locator('[data-dtsc-fullscreen-level="1"]');
-    const register = page.locator('[data-dtsc-fullscreen-level="2"]');
-    await page.getByRole("button", { name: "Ouvrir en plein écran: Opérations et dossiers", exact: true }).click();
-    await expect(panel).toBeVisible();
-    await panel.locator('[data-register-count="transactions"]').click();
-    await expect(register).toBeVisible();
-    await register.getByRole("button", { name: "Nouveau", exact: true }).click();
-    const form = page.getByRole("dialog").last();
-    const field = form.locator('input[type="text"]:visible, input:not([type]):visible, textarea:visible').first();
+    // #1512: the list of a register, its form in one step, and Back that never loses what was typed.
+    await visit("/admin/hr-cfo?focus=transactions");
+    await page.getByRole("button", { name: "Ajouter", exact: true }).first().click();
+    const form = page.getByRole("dialog", { name: /Transactions/ });
+    const field = form.getByLabel(/Libellé/);
     await field.fill("Saisie en cours " + prefix);
     await page.goBack();
+    const leaving = page.getByRole("dialog", { name: "Quitter le formulaire ?" });
+    await leaving.getByRole("button", { name: "Continuer la saisie" }).click();
     await expect(field).toHaveValue("Saisie en cours " + prefix);
-    await expect(register).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(field).toHaveCount(0);
     await page.goBack();
-    await expect(register).toHaveCount(0);
-    await expect(panel).toBeVisible();
-    await page.goBack();
-    await expect(panel).toHaveCount(0);
-    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo");
+    await leaving.getByRole("button", { name: "Quitter sans enregistrer" }).click();
+    await expect(form).toHaveCount(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo?focus=transactions");
     await visit("/admin/users?search=" + email);
     const apply = page.getByRole("button", { name: "Créer un compte", exact: true });
     for (const colorScheme of ["dark", "light"]) {

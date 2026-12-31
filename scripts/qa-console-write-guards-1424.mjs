@@ -70,7 +70,9 @@ function load(path) {
 const EXTRA = {
   // The second approval (#1434) is off here: access, limit and identity come before it. Its own check is qa-console-approvals-1434.
   "@/lib/console/approvals/service": { approvalsActive: async () => false, holdForSecondApproval: async () => null, missingApprovalReason: async () => null, tellAccessCut: async () => undefined, startApprovals: async () => true, decideApproval: async () => ({ status: "DENIED" }) },
-  "@/lib/console/approvals/staff": { holdStaffChange: async () => null, protectsApprover: async () => false },
+  "@/lib/console/approvals/staff": { holdStaffChange: async () => null, changesOwnRecord: async () => false },
+  // What a record accepts (#1512) comes after access, limit and identity. Its own check is qa-console-team-1512.
+  "@/lib/console/registers/record-service": { openRecord: async () => ({ before: {} }), invalidRecord: async () => reply({}, { status: 400 }), recordFailure: async () => reply({}, { status: 409 }), logRecordChange: async () => undefined },
   "@/lib/commercial-maturity-governance": { COMMERCIAL_MATURITY_LEVELS: ["PLANNED", "BETA"] },
 };
 
@@ -159,7 +161,8 @@ for (const [profile, status] of [["client", 403], ["administrator in a client co
   assert.equal((await call(load("app/api/admin/access/route.ts").POST)).status, status, `${BY_POST} · ${profile}`);
 }
 
-assert.ok(writes.length >= 78, `${writes.length} write handlers found`);
+assert.ok(writes.length >= 71, `${writes.length} write handlers found`);
+assert.deepEqual(writes.filter((name) => name.includes("[entity]") && name.endsWith("DELETE")), [], "no internal register erases a record");
 for (const name of [...OPEN_TO_READERS, ...ADMINISTRATORS_ONLY]) assert.ok(writes.includes(name), `${name}: still there`);
 
 // Sensitive actions stop at the identity check and leave a trace; nothing is written.
@@ -169,7 +172,7 @@ const SENSITIVE = [
   ["broadcast POST"], ["broadcast PATCH", { broadcastId: `broadcast_${"0".repeat(32)}` }], ["newsletter-broadcast POST"], ["billing-plans/[id] PATCH", anything], ["organization-subscriptions POST", anything], ["organization-subscriptions/[id] PATCH", anything],
   ["users/[id]/role PATCH"], ["users/[id]/status PATCH"], ["users POST", { role: "ADMIN" }],
   ...["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"].map((action) => ["client-organizations/[id] PATCH", { action }]),
-  ...Object.keys(ENTITY).map((area) => [`${area}/[entity]/[id] DELETE`]),
+  ["hr-cfo/[entity]/[id] PATCH", { action: "ARCHIVE" }, "transactions"], ["hr-cfo/[entity]/[id] PATCH", { status: "CANCELED" }, "transactions"],
   ...["employees", "positions", "accounts"].flatMap((entity) => [["hr-cfo/[entity] POST", null, entity], ["hr-cfo/[entity]/[id] PATCH", null, entity]]),
 ];
 for (const [name, body = null, entity] of SENSITIVE) {
@@ -229,8 +232,9 @@ assert.equal(store.grantReads, 1);
 const page = readConsolePages();
 assert.match(page, /<ConsoleIdentityDialog \/>/);
 assert.match(page, /canManageAdminSection\(user, CONSOLE_SECTION_ADMIN_BLOCK/);
-assert.match(page, /<PayrollWorkflowPanel locale=\{locale\} canManage=\{canManage\} embedded \/>/);
-assert.equal((page.match(/\.\.\.\(canManage \? \[\n\s+\{ id: "payroll-approvals"/g) || []).length, 2);
+assert.match(page, /<PayrollWorkflowPanel locale=\{user\.locale\} canManage=\{canManage\} embedded \/>/);
+assert.match(page, /panel === "payroll-approvals" \|\| panel === "work-approvals" \? canManage && holdsPost/);
+assert.match(page, /<RegisterBoard\s+dataset=\{dataset\} canEdit=\{canManage\}/);
 const copy = JSON.parse(read("locales/console-admin-copy.en.json"));
 for (const [, source] of read("components/admin/console-identity-dialog.tsx").matchAll(/\btr\("([^"]+)"\)/g)) assert.ok(copy[source], source);
 

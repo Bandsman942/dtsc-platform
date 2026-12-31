@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
-import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { writeApiLog } from "@/lib/audit";
+import { invalidRecord, logRecordChange, openRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { prisma } from "@/lib/prisma";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
 import { scoSchemas } from "@/lib/validators";
@@ -44,11 +45,12 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown SCO entity" }, { status: 404 });
   }
 
-  const body = parseScoPatch(entity, await req.json());
-  if (!body.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Invalid SCO update" }, { status: 400 });
-  }
+  const raw = await req.json().catch(() => null);
+  const input = { req, session, section: "sco" as const, register: entity, id, startedAt };
+  const opened = await openRecord(input, raw);
+  if (opened.response) return opened.response;
+  const body = parseScoPatch(entity, raw);
+  if (!body.success) return invalidRecord({ ...input, error: "Invalid SCO update" }, body.error.issues);
 
   try {
     const updateData = body.data as Record<string, unknown>;
@@ -57,88 +59,47 @@ export async function PATCH(req: Request, { params }: Params) {
       const closureError = await validateOperationalClosure(checklistType, id, updateData.status);
       if (closureError) throw new Error(closureError);
     }
-    const record = await updateRecord(entity, id, updateData);
+    const record = await updateRecord(entity, id, updateData, opened.before.updatedAt);
     if (checklistType) await syncDerivedOperationalProgress(checklistType, id);
     await notifyScoFlow(entity, id, session.userId);
-    await writeAuditLog({
-      userId: session.userId,
-      action: `SCO_${entity.toUpperCase()}_UPDATED`,
-      entity,
-      entityId: id,
-      metadata: JSON.parse(JSON.stringify(body.data)),
-      request: req,
-    });
+    await logRecordChange(input, opened.before, body.data as Record<string, unknown>);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity } });
 
     return NextResponse.json({ ok: true, record });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Mise à jour SCO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "SCO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "SCO_RULE_FAILED" }, error);
   }
 }
 
-export async function DELETE(req: Request, { params }: Params) {
-  const startedAt = Date.now();
-  const { session, response } = await requireConsoleWrite(req, { block: "sco" }, { identity: "RECORD_DELETION" });
-  if (!session) {
-    return response || NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const { entity, id } = await params;
-  if (!isScoEntity(entity)) {
-    await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Unknown SCO entity" }, { status: 404 });
-  }
-
-  try {
-    await deleteRecord(entity, id);
-    await writeAuditLog({
-      userId: session.userId,
-      action: `SCO_${entity.toUpperCase()}_DELETED`,
-      entity,
-      entityId: id,
-      request: req,
-    });
-    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity } });
-
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Suppression SCO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "SCO_RULE_FAILED", message }, { status: 400 });
-  }
-}
-
-async function updateRecord(entity: ScoEntity, id: string, data: Record<string, unknown>) {
+async function updateRecord(entity: ScoEntity, id: string, data: Record<string, unknown>, updatedAt: Date) {
   if (entity === "materialItems") {
     await assertOptionalEmployeeName(data.currentOwnerName, "Le responsable actuel doit être un collaborateur DTSC enregistré.");
-    return prisma.materialItem.update({ where: { id }, data: await enrichScoData(normalizeOptionalStrings(data, ["sku", "description", "condition", "location", "currentOwnerName", "vendorName", "comments"])) as never });
+    return prisma.materialItem.update({ where: { id, updatedAt }, data: await enrichScoData(normalizeOptionalStrings(data, ["sku", "description", "condition", "location", "currentOwnerName", "vendorName", "comments"])) as never });
   }
   if (entity === "vendors") {
-    return prisma.scoVendor.update({ where: { id }, data: normalizeOptionalStrings(data, ["vendorType", "address", "productsServices", "serviceQuality", "documentUrl", "criticality", "notes"]) as never });
+    return prisma.scoVendor.update({ where: { id, updatedAt }, data: normalizeOptionalStrings(data, ["vendorType", "address", "productsServices", "serviceQuality", "documentUrl", "criticality", "notes"]) as never });
   }
   if (entity === "purchaseRequests") {
     await assertOptionalEmployeeName(data.requesterName, "Le demandeur doit être un collaborateur DTSC enregistré.");
     await assertVendorName(data.selectedVendorName);
     await assertVendorName(data.proposedVendorName);
-    return prisma.scoPurchaseRequest.update({ where: { id }, data: await enrichScoData(data) as never });
+    return prisma.scoPurchaseRequest.update({ where: { id, updatedAt }, data: await enrichScoData(data) as never });
   }
   if (entity === "inventory") {
     await assertOptionalEmployeeName(data.ownerName, "Le responsable doit être un collaborateur DTSC enregistré.");
     await assertVendorName(data.usualVendorName);
     const materialData = await getMaterialDefaults(data.materialItemId);
-    return prisma.scoInventoryItem.update({ where: { id }, data: await enrichScoData(mergeMaterialDefaults(data, materialData)) as never });
+    return prisma.scoInventoryItem.update({ where: { id, updatedAt }, data: await enrichScoData(mergeMaterialDefaults(data, materialData)) as never });
   }
   if (entity === "assets") {
     await assertOptionalEmployeeName(data.assignedTo, "La personne assignée doit être un collaborateur DTSC enregistré.");
     await assertVendorName(data.vendorName);
     const materialData = await getMaterialDefaults(data.materialItemId);
-    return prisma.scoAsset.update({ where: { id }, data: await enrichScoData(mergeMaterialDefaults(data, materialData)) as never });
+    return prisma.scoAsset.update({ where: { id, updatedAt }, data: await enrichScoData(mergeMaterialDefaults(data, materialData)) as never });
   }
   await assertOptionalEmployeeName(data.ownerName, "Le responsable doit être un collaborateur DTSC enregistré.");
   await assertOptionalEmployeeName(data.requesterName, "Le demandeur doit être un collaborateur DTSC enregistré.");
-  return prisma.scoLogisticsEvent.update({ where: { id }, data: await enrichScoData(data) as never });
+  return prisma.scoLogisticsEvent.update({ where: { id, updatedAt }, data: await enrichScoData(data) as never });
 }
 
 async function enrichScoData(data: Record<string, unknown>) {
@@ -162,32 +123,6 @@ async function departmentName(id: unknown) {
     throw new Error("Le département sélectionné est inactif ou introuvable.");
   }
   return department.name;
-}
-
-async function deleteRecord(entity: ScoEntity, id: string) {
-  if (entity === "materialItems") {
-    const linked = await prisma.materialItem.findUnique({
-      where: { id },
-      include: { _count: { select: { inventoryItems: true, assets: true } } },
-    });
-    if (linked && (linked._count.inventoryItems || linked._count.assets)) {
-      throw new Error("Ce bien matériel est utilisé par le stock ou les actifs. Désactivez-le au lieu de le supprimer.");
-    }
-    return prisma.materialItem.delete({ where: { id } });
-  }
-  if (entity === "vendors") {
-    return prisma.scoVendor.delete({ where: { id } });
-  }
-  if (entity === "purchaseRequests") {
-    return prisma.scoPurchaseRequest.delete({ where: { id } });
-  }
-  if (entity === "inventory") {
-    return prisma.scoInventoryItem.delete({ where: { id } });
-  }
-  if (entity === "assets") {
-    return prisma.scoAsset.delete({ where: { id } });
-  }
-  return prisma.scoLogisticsEvent.delete({ where: { id } });
 }
 
 function normalizeOptionalStrings(data: Record<string, unknown>, keys: string[]) {

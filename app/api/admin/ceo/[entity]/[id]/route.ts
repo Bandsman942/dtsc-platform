@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
-import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { writeApiLog } from "@/lib/audit";
+import { invalidRecord, logRecordChange, openRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
 import { prisma } from "@/lib/prisma";
 import { ceoSchemas } from "@/lib/validators";
@@ -24,11 +25,12 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown CEO entity", message: "Module CEO introuvable." }, { status: 404 });
   }
 
-  const parsed = parseCeoPatch(entity, await req.json().catch(() => null));
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
-    return NextResponse.json({ error: "Invalid CEO update", message: "La mise à jour CEO est invalide." }, { status: 400 });
-  }
+  const raw = await req.json().catch(() => null);
+  const input = { req, session, section: "ceo" as const, register: entity, id, startedAt };
+  const opened = await openRecord(input, raw);
+  if (opened.response) return opened.response;
+  const parsed = parseCeoPatch(entity, raw);
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid CEO update" }, parsed.error.issues);
 
   try {
     const nextStatus = typeof parsed.data.status === "string" ? parsed.data.status : null;
@@ -37,17 +39,15 @@ export async function PATCH(req: Request, { params }: Params) {
       const closureError = await validateOperationalClosure(objectType, id, nextStatus);
       if (closureError) throw new Error(closureError);
     }
-    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>);
+    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>, opened.before.updatedAt);
     const derived = await syncDerivedOperationalProgress(objectType, id);
     const synchronizedRecord = entity === "objectives" ? { ...record, progress: derived.progress } : record;
     await notifyCeoRecipients(entity, id, session.userId);
-    await writeAuditLog({ userId: session.userId, action: `CEO_${entity.toUpperCase()}_UPDATED`, entity, entityId: id, metadata: JSON.parse(JSON.stringify(parsed.data)), request: req });
+    await logRecordChange(input, opened.before, parsed.data as Record<string, unknown>);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity } });
     return NextResponse.json({ ok: true, record: synchronizedRecord });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Mise à jour CEO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "CEO_UPDATE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "CEO_UPDATE_FAILED" }, error);
   }
 }
 
@@ -58,33 +58,11 @@ function parseCeoPatch(entity: CeoEntity, body: unknown) {
   return ceoSchemas.supervisionLogs.partial().safeParse(body);
 }
 
-export async function DELETE(req: Request, { params }: Params) {
-  const startedAt = Date.now();
-  const { session, response } = await requireConsoleWrite(req, { block: "ceo" }, { identity: "RECORD_DELETION" });
-  if (!session) {
-    return response || NextResponse.json({ error: "Forbidden", message: "Accès CEO refusé." }, { status: 403 });
-  }
-  const { entity, id } = await params;
-  if (!isCeoEntity(entity)) {
-    await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Unknown CEO entity", message: "Module CEO introuvable." }, { status: 404 });
-  }
-
-  if (entity === "objectives") {
-    await prisma.ceoObjective.delete({ where: { id } });
-  } else {
-    await prisma.ceoSupervisionLog.delete({ where: { id } });
-  }
-  await writeAuditLog({ userId: session.userId, action: `CEO_${entity.toUpperCase()}_DELETED`, entity, entityId: id, request: req });
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity } });
-  return NextResponse.json({ ok: true });
-}
-
-async function updateRecord(entity: CeoEntity, id: string, data: Record<string, unknown>) {
+async function updateRecord(entity: CeoEntity, id: string, data: Record<string, unknown>, updatedAt: Date) {
   if (entity === "objectives") {
     const references = await resolveReferences(data.departmentId, data.responsibleEmployeeId);
     return prisma.ceoObjective.update({
-      where: { id },
+      where: { id, updatedAt },
       data: {
         title: data.title ? String(data.title) : undefined,
         description: data.description ? String(data.description) : data.description === "" ? null : undefined,
@@ -107,7 +85,7 @@ async function updateRecord(entity: CeoEntity, id: string, data: Record<string, 
   const references = await resolveReferences(data.departmentId, data.employeeId);
   const followUp = await resolveEmployee(data.followUpResponsibleId);
   return prisma.ceoSupervisionLog.update({
-    where: { id },
+    where: { id, updatedAt },
     data: {
       title: data.title ? String(data.title) : undefined,
       entryType: data.entryType ? String(data.entryType) : undefined,

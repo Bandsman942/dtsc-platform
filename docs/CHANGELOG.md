@@ -1,3 +1,16 @@
+## 2027-01-01 — v1.97.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
+
+- Une page commune pour les sept directions : registres en onglets, recherche, filtres « Échéance passée » et « Archivés » dans l’adresse, liste paginée, fiche à côté sur ordinateur et à la place de la liste sur téléphone.
+- La suppression définitive disparaît des registres internes et de leurs routes. Un dossier s’archive, puis revient dans son état d’avant. Ce qui sert encore ne s’archive pas : la raison est donnée.
+- Transactions : une écriture validée ne change plus de montant. « Annuler la transaction » demande un motif et l’identité, garde l’écriture et recalcule les soldes. Une écriture de la paie ou d’un abonnement se corrige à sa source.
+- Collaborateurs : « Mettre fin à la collaboration » demande un motif, coupe l’accès interne et garde le dossier, les paies et les prestations. La reprise est possible.
+- Personne ne change son propre salaire, son poste ou son dossier, administrateur compris. La liste ne montre pas les salaires, et le journal ne garde que le nom des champs modifiés.
+- Deux modifications simultanées ne s’effacent plus : la seconde personne garde sa saisie et choisit.
+- Formulaires : l’essentiel d’abord, le reste dans « Plus de détails ». Seuls les champs changés sont envoyés. Un refus montre le champ à corriger, et le retour du téléphone demande avant de perdre une saisie.
+- Paie et validations : proposées seulement au titulaire du poste. La masse salariale ne compte plus les personnes parties.
+- Libellés : les 338 états et choix des formulaires ont leurs mots en français et en anglais ; 248 en manquaient.
+- Migration `20270101100000_dtsc_record_archive` : une table nouvelle, aucune donnée existante modifiée. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
+
 ## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.

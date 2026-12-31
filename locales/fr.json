@@ -1207,6 +1207,26 @@
     "exportApprovalRequired": "Une approbation est requise pour cet export sensible."
   },
   "console": {
+    "team": {
+      "linked": "Lié",
+      "late": "Échéance passée",
+      "archived": "Archivés",
+      "left": "Partis",
+      "canceled": "Annulées",
+      "search": "Chercher : {0}",
+      "shown": "Afficher",
+      "since": "Depuis",
+      "until": "Jusqu’au",
+      "from": "Du",
+      "to": "Au",
+      "apply": "Afficher",
+      "clear": "Toute la période",
+      "toReconcile": "Comptes à vérifier",
+      "reconcile": "À rapprocher",
+      "noCurrency": "Devise manquante",
+      "mixedCurrencies": "Plusieurs devises",
+      "allReconciled": "Tous les comptes sont en ordre."
+    },
     "approvals": {
       "noApprover": "Personne ne peut donner le second accord. Le CEO ou le COO doit avoir un compte actif, et ne peut pas décider pour lui-même.",
       "reasonRequired": "Indiquez le motif de cette demande.",
@@ -1361,20 +1381,6 @@
       "networkAccess": "Connexion interrompue. Les droits d’administration n’ont pas été confirmés. Vérifiez votre réseau, puis réessayez.",
       "saving": "Enregistrement…",
       "cancel": "Annuler"
-    },
-    "internalSections": {
-      "navigation": "Naviguer entre les activités du département",
-      "payroll": "Paie opérationnelle",
-      "invoices": "Factures RH et finances",
-      "operations": "Opérations et dossiers",
-      "supplyChain": "Approvisionnement, stocks et logistique",
-      "payrollApprovals": "Approbation de la paie",
-      "workApprovals": "Validation des prestations",
-      "executive": "Indicateurs de direction",
-      "projects": "Projets et livrables",
-      "technology": "Projets techniques et qualité",
-      "legalOverview": "Tableau de bord juridique",
-      "legalOperations": "Dossiers, contrats et conformité"
     },
     "detailSections": {
       "publicationsAll": "Toutes",
