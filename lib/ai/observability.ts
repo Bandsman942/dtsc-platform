@@ -46,16 +46,18 @@ export async function startAiProviderAttempt({
   }).catch(() => null);
 }
 
-export async function completeAiProviderAttempt({ attemptId, status, reasonCode, durationMs }: {
+export async function completeAiProviderAttempt({ attemptId, status, reasonCode, durationMs, upstreamStatusCode, upstreamReason }: {
   attemptId?: string | null;
   status: "SUCCESS" | "FAILED" | "CANCELLED";
   reasonCode?: string | null;
   durationMs: number;
+  upstreamStatusCode?: number;
+  upstreamReason?: string;
 }) {
   if (!attemptId) return null;
   return prisma.aiProviderAttempt.update({
     where: { id: attemptId },
-    data: { status, reasonCode: reasonCode || null, durationMs, completedAt: new Date() },
+    data: { status, reasonCode: reasonCode || null, durationMs, upstreamStatusCode, upstreamReason, completedAt: new Date() },
   }).catch(() => null);
 }
 

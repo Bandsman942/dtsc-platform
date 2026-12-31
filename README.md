@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.91.0
+## Version du dépôt · v1.91.1
+
+Les assistants IA répondent même quand un fournisseur refuse un modèle (#1496). Un autre modèle permis par l’offre et les règles de données prend le relais, et l’étape « Un autre modèle a répondu » l’indique. Une demande refusée pour son contenu n’est envoyée à aucun autre modèle. La Console montre les modèles refusés avec leur motif. Les modèles arrêtés par OpenAI quittent la liste à la date annoncée. [Règles et recette](docs/STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).
 
 SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. Mise à jour de sécurité ciblée de ws 7.5.15 vers 7.5.16 (analyseur de bundle ; deux avis de déni de service élevés), sans changement d’API ni exception au contrôle des dépendances. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
 

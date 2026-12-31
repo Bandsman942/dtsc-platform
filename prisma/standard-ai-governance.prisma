@@ -51,6 +51,9 @@ model AiProviderAttempt {
   attemptIndex    Int
   status          String   @default("STARTED")
   reasonCode      String?
+  /// HTTP status and refusal code of the provider (#1496). Never its text.
+  upstreamStatusCode Int?
+  upstreamReason  String?
   durationMs      Int?
   startedAt       DateTime @default(now())
   completedAt     DateTime?

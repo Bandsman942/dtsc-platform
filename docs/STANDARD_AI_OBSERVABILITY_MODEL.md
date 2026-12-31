@@ -17,7 +17,7 @@ Un run peut donc référencer plusieurs appels modèle/provider et plusieurs out
 
 ## Cycle de vie provider
 
-`lib/ai/orchestrator.ts` crée l'observation avant l'appel provider. Les erreurs HTTP ou de connexion survenues avant la remise du stream sont clôturées immédiatement et peuvent déclencher un fallback uniquement lorsqu'elles sont retryables et toujours compatibles avec la policy.
+`lib/ai/orchestrator.ts` crée l'observation avant l'appel provider. Les erreurs HTTP ou de connexion survenues avant la remise du stream sont clôturées immédiatement et peuvent déclencher un fallback uniquement lorsque `canTryAnotherModel()` l'admet (erreur passagère, modèle refusé, clé ou crédit en cause, jamais un contenu refusé) et que le candidat reste compatible avec la policy. Le statut HTTP et le code du refus sont gardés dans `upstreamStatusCode` et `upstreamReason` (#1496).
 
 Lorsqu'un stream OpenAI ou OpenRouter est obtenu, `observeAiProviderAttemptStream()` conserve la tentative en cours jusqu'à son vrai terminal :
 

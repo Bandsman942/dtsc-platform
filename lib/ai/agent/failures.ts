@@ -9,6 +9,7 @@ export type AiAgentClientFailureCategory =
   | "ACTION_REFUSED"
   | "REQUEST_INVALID"
   | "CANCELLED"
+  | "NO_MODEL_AVAILABLE"
   | "UNAVAILABLE";
 
 const RETRYABLE_PROVIDER_REASONS = new Set<AiProviderErrorCode>([
@@ -68,6 +69,9 @@ export function getAiAgentInternalReasonCode(error: unknown) {
 
 export function classifyAiAgentFailure(reasonCode?: string | null, status?: string | null): AiAgentClientFailureCategory | null {
   if (status === "CANCELLED" || reasonCode?.includes("CANCELLED")) return "CANCELLED";
+  // Before the generic words below: these two say what the provider refuses to DTSC, not what the person may do.
+  if (reasonCode && ["MODEL_ACCESS_DENIED", "PROVIDER_LIMIT_REACHED", "AUTHENTICATION_FAILED"].includes(reasonCode)) return "NO_MODEL_AVAILABLE";
+  if (reasonCode === "CONTENT_REJECTED") return "REQUEST_INVALID";
   if (status === "BUDGET_EXHAUSTED" || reasonCode?.startsWith("MAX_") || reasonCode?.includes("LIMIT_REACHED") || reasonCode === "RATE_LIMITED") return "LIMIT_REACHED";
   if (reasonCode === "FORBIDDEN" || reasonCode === "UNAUTHORIZED" || reasonCode?.includes("NOT_ALLOWED") || reasonCode?.includes("DENIED") || reasonCode?.includes("NOT_READY")) return "ACTION_REFUSED";
   if (reasonCode === "CONTEXT_TOO_LARGE") return "CONTEXT_LIMIT";
@@ -90,6 +94,8 @@ export function getAiAgentClientFailureMessage(category: AiAgentClientFailureCat
       return en ? "This action could not be performed with the current access or state." : "Cette action n’a pas pu être exécutée avec les accès ou l’état actuels.";
     case "REQUEST_INVALID":
       return en ? "The agent could not continue with the current request. Please adjust it and retry." : "L’agent n’a pas pu continuer avec cette demande. Ajustez-la puis réessayez.";
+    case "NO_MODEL_AVAILABLE":
+      return en ? "No AI model can answer right now. Try again in a few minutes." : "Aucun modèle IA ne peut répondre pour le moment. Réessayez dans quelques minutes.";
     case "CANCELLED":
       return en ? "The agent run was cancelled." : "L’exécution de l’agent a été annulée.";
     default:

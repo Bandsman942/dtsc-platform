@@ -5,8 +5,9 @@ import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { estimateAiCost } from "@/lib/ai/costs";
 import { filterChatContextModels, estimateChatContextInput, chatContextNear } from "@/lib/ai/chat-context-budget";
 import { acquireAiConcurrencyLease, releaseAiConcurrencyLease, withAiConcurrencyLease, type AiConcurrencyLease } from "@/lib/ai/concurrency";
-import { AiProviderError, toAiReasonCode } from "@/lib/ai/errors";
+import { AiProviderError, canTryAnotherModel, stopsWholeProvider, toAiReasonCode } from "@/lib/ai/errors";
 import { getAiRuntimeHealth, type AiRuntimeHealth } from "@/lib/ai/health";
+import { getPausedAiModelCodes } from "@/lib/ai/model-pauses";
 import { completeAiProviderAttempt, observeAiProviderAttemptStream, startAiProviderAttempt } from "@/lib/ai/observability";
 import { createProviderEventStream } from "@/lib/ai/provider";
 import { scoreAiCandidate, type AiCandidateScore } from "@/lib/ai/routing-score";
@@ -62,9 +63,11 @@ async function rankCandidates(request: AiRouteRequest, estimatedInput: number | 
   if (rejected) {
     throw new AiProviderError({ reasonCode: "CONTEXT_TOO_LARGE", message: "Estimated general-chat context exceeds the available model window", statusCode: 413 });
   }
+  const paused = await getPausedAiModelCodes();
   const ranked = (
     await Promise.all(
       available.map(async (model) => {
+        if (paused.has(model.code)) return null;
         const provider = getAiProviderDefinition(model.providerCode);
         if (!provider) return null;
         const health = await getAiRuntimeHealth({ provider, model, context: request.context, taskType: request.taskType });
@@ -155,8 +158,10 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
   const attempts: AiStreamResult["attempts"] = [];
   const routeRequestId = randomUUID();
   let lastError: unknown;
+  const refusedProviders = new Set<string>();
   for (const [index, candidate] of candidates.entries()) {
     const { model, provider } = candidate;
+    if (refusedProviders.has(provider.code)) continue;
     const attemptStartedAt = Date.now();
     const attempt = await startAiProviderAttempt({
       routeRequestId,
@@ -222,6 +227,7 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
         providerModelId: model.providerModelId,
         contextWindowNear: estimatedInput === null ? null : chatContextNear(estimatedInput, model),
         fallbackUsed: index > 0 || requestedBypassed,
+        requestedModelReplaced: requestedBypassed,
         attempts,
       };
     } catch (error) {
@@ -236,6 +242,7 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
           modelCode: model.code,
           reasonCode,
           upstreamStatusCode: error.upstreamStatusCode ?? null,
+          upstreamReason: error.upstreamReason ?? null,
           contextCode: effectiveRequest.context,
           taskType: effectiveRequest.taskType,
         });
@@ -243,9 +250,10 @@ export async function routeAiStream(request: AiRouteRequest): Promise<AiStreamRe
       const alreadyRecordedAdmissionFailure = error instanceof AiProviderError && reasonCode === "RATE_LIMITED" && !concurrencyLease;
       if (!alreadyRecordedAdmissionFailure) {
         attempts.push({ providerCode: provider.code, modelCode: model.code, outcome: "FAILED", reasonCode });
-        await completeAiProviderAttempt({ attemptId: attempt?.id, status: reasonCode === "STREAM_INTERRUPTED" ? "CANCELLED" : "FAILED", reasonCode, durationMs: Date.now() - attemptStartedAt });
+        await completeAiProviderAttempt({ attemptId: attempt?.id, status: reasonCode === "STREAM_INTERRUPTED" ? "CANCELLED" : "FAILED", reasonCode, durationMs: Date.now() - attemptStartedAt, ...(error instanceof AiProviderError ? { upstreamStatusCode: error.upstreamStatusCode, upstreamReason: error.upstreamReason } : {}) });
       }
-      if (!(error instanceof AiProviderError) || !error.retryable) throw error;
+      if (!canTryAnotherModel(error)) throw error;
+      if (stopsWholeProvider(error)) refusedProviders.add(provider.code);
     }
   }
 

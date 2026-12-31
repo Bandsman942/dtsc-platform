@@ -49,7 +49,7 @@ assert(schema.includes("@@index([role, deletedAt, createdAt])") && citationIndex
 assert(!/DROP TABLE|DROP COLUMN|TRUNCATE|DELETE FROM/i.test(citationIndexMigration), "Citation observability migration cannot remove historical messages");
 
 assert(alerts.includes('import "server-only"') && alerts.includes('AI_ALERT_CODES') && alerts.includes("Promise.allSettled"), "Alert counts must read from server-only governed sources");
-assert(alerts.includes("prisma.aiModelCall.count") && alerts.includes("prisma.aiToolExecution.count") && alerts.includes("prisma.knowledgeDocument.count"), "Alert thresholds must use actual count queries, not a truncated top-ten table");
+assert(alerts.includes("prisma.aiProviderAttempt.count") && alerts.includes("prisma.aiToolExecution.count") && alerts.includes("prisma.knowledgeDocument.count"), "Alert thresholds must use actual count queries, not a truncated top-ten table");
 assert(alerts.includes('"TRIGGERED"') && alerts.includes('"UNAVAILABLE"') && alerts.includes('"NOT_CONFIGURED"'), "An unmeasured signal must never be shown below threshold");
 assert(alerts.includes("records !== null && !raw ? 0 : null"), "An unconfigured rule must start at revision zero and remain configurable");
 assert(alertsApi.includes("requireConsoleCapability(CONSOLE_CAPABILITIES.AI_MANAGE)") && alertsApi.includes("isSameOriginRequest") && alertsApi.includes("await rateLimit"), "Alert mutation requires RBAC, same-origin and async rate limiting");

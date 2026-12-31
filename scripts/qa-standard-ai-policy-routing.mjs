@@ -30,7 +30,9 @@ expect(orchestrator.includes('return ["CONFIDENTIAL"]'), "Organization-bound AI 
 expect(orchestrator.includes("allowSensitiveExternalModel: false"), "AI00 must not permit a caller to weaken sensitive external policy");
 expect(orchestrator.includes("listAvailableAiModels"), "Policy Router V2 must rank only candidates already allowed by the canonical policy-filtered catalog");
 expect(orchestrator.includes('strategyCode: "POLICY_CAPABILITY_COST_HEALTH_V2"'), "Routing strategy must expose the current policy/capability/cost/health strategy code");
-expect(orchestrator.includes("if (!(error instanceof AiProviderError) || !error.retryable) throw error"), "Fallback must only continue for retryable provider failures");
+expect(orchestrator.includes("if (!canTryAnotherModel(error)) throw error"), "Fallback must only continue when the shared rule allows it");
+const fallbackRule = fs.readFileSync("lib/ai/errors.ts", "utf8").split("export function canTryAnotherModel")[1]?.split("\n}")[0] || "";
+expect(fallbackRule.includes("error instanceof AiProviderError && (error.retryable ||") && !fallbackRule.includes("CONTENT_REJECTED"), "Fallback covers passing failures and refusals made to DTSC (#1496), never a request refused for its content");
 
 for (const [label, route] of [
   ["global chat", globalChatRoute],
@@ -42,7 +44,7 @@ for (const [label, route] of [
     `${label} must preserve policy/provider HTTP status instead of forcing 502`,
   );
   expect(
-    route.includes("NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode })"),
+    route.includes("NextResponse.json({ error: reasonCode, reasonCode, message: getAiErrorMessage(reasonCode, locale) }, { status: statusCode, headers: { \"X-Conversation-Id\": conversation.id } })"),
     `${label} must return the resolved AI error status to the client`,
   );
 }

@@ -919,6 +919,33 @@ jobs:
           done
           cat /tmp/dtsc-qa1306-context.log
           exit 1
+      - name: Refused AI model acceptance with a local provider
+        env:
+          OPENROUTER_API_KEY: synthetic-local-refusal-test-only
+          OPENROUTER_BASE_URL: http://127.0.0.1:4396/api/v1
+          AI_OPENROUTER_CERTIFIED_MODELS_JSON: '[{"code":"qa1496-refused","providerCode":"OPENROUTER","providerModelId":"qa1496-refused","labelKey":"QA1496","descriptionKey":"QA1496","status":"ACTIVE","certificationVersion":"QA1496","profileCodes":["FAST","BALANCED","TOOLS"],"capabilities":{"text":true,"tools":true,"structuredOutput":true},"supportsStreaming":true,"allowedContexts":["PERSONAL","DTSC_INTERNAL"],"allowedLocales":["fr","en"],"minimumPlan":null,"dataPolicyCode":"INHERIT_PROVIDER","fallbackModelCodes":["qa1496-answers"]},{"code":"qa1496-answers","providerCode":"OPENROUTER","providerModelId":"qa1496-answers","labelKey":"QA1496","descriptionKey":"QA1496","status":"ACTIVE","certificationVersion":"QA1496","profileCodes":["BALANCED","TOOLS"],"capabilities":{"text":true,"tools":true,"structuredOutput":true},"supportsStreaming":true,"allowedContexts":["PERSONAL","DTSC_INTERNAL"],"allowedLocales":["fr","en"],"minimumPlan":null,"dataPolicyCode":"INHERIT_PROVIDER","fallbackModelCodes":[]}]'
+          APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_PUBLIC_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_APP_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_CONSOLE_URL: http://127.0.0.1:3001
+          NEXT_PUBLIC_ACCOUNT_URL: http://127.0.0.1:3001
+          E2E_BASE_URL: http://127.0.0.1:3001
+        run: |
+          test "$CI" = "true"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          pnpm exec next start -H 127.0.0.1 -p 3001 >/tmp/dtsc-qa1496.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3001/auth/sign-in >/dev/null; then
+              if pnpm exec playwright test tests/e2e/issue-1496-refused-model.spec.mjs --browser=chromium --workers=1; then exit 0; fi
+              cat /tmp/dtsc-qa1496.log
+              exit 1
+            fi
+            sleep 2
+          done
+          cat /tmp/dtsc-qa1496.log
+          exit 1
       - name: Reset disposable Redis after Chatbot IA 2.0 acceptance
         run: |
           test "$CI" = "true"
