@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: Params) {
   const access = await assetAccess(session, organizationId);
   if (!access.read) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!await prisma.enterpriseAsset.count({ where: { id: assetId, organizationId, archivedAt: null } })) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const events = await readAssetHistory(organizationId, assetId);
+  const items = await readAssetHistory(organizationId, assetId);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "asset-history", assetId } });
-  return NextResponse.json({ events }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "private, no-store" } });
 }

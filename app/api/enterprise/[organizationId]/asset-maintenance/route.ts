@@ -39,16 +39,21 @@ export async function GET(req: Request, { params }: Params) {
       where,
       // What is still to do first, the nearest day at the top.
       orderBy: [{ completedAt: { sort: "desc", nulls: "first" } }, { cancelledAt: { sort: "desc", nulls: "first" } }, { dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
-      skip: (page - 1) * pageSize, take: pageSize, include: { asset: { select: { id: true, code: true, name: true, status: true, condition: true, site: { select: { name: true } } } } },
+      skip: (page - 1) * pageSize, take: pageSize, include: { asset: { select: { id: true, code: true, name: true, status: true, condition: true, currency: true, site: { select: { name: true } } } } },
     }),
     prisma.enterpriseAssetMaintenance.count({ where }),
     prisma.enterpriseAssetMaintenance.groupBy({ by: ["status"], where: base, _count: { _all: true }, orderBy: { status: "asc" } }),
     Promise.all(Object.values(views).map((view) => prisma.enterpriseAssetMaintenance.count({ where: { AND: [base, view] } }))),
   ]);
-  const [names, suppliers] = await Promise.all([accountNames(rows.map((row) => row.responsibleUserId)), supplierNames(session, organizationId, rows.map((row) => row.supplierId))]);
+  const [names, suppliers, incidents] = await Promise.all([
+    accountNames(rows.map((row) => row.responsibleUserId)), supplierNames(session, organizationId, rows.map((row) => row.supplierId)),
+    // The issue that a work repairs can be resolved with it.
+    prisma.enterpriseAssetIncident.findMany({ where: { organizationId, archivedAt: null, maintenanceId: { in: rows.map((row) => row.id) } }, select: { id: true, title: true, status: true, maintenanceId: true } }),
+  ]);
   const items = rows.map((row) => ({
     ...row, supplierId: suppliers.access ? row.supplierId : null, supplierName: (row.supplierId && suppliers.names.get(row.supplierId)) || null,
-    responsibleName: (row.responsibleUserId && names.get(row.responsibleUserId)) || null, ...maintenanceRights(row, row.asset.status, session.userId, access, today),
+    responsibleName: (row.responsibleUserId && names.get(row.responsibleUserId)) || null, supplierHidden: Boolean(row.supplierId && !suppliers.names.has(row.supplierId)),
+    incident: incidents.find((incident) => incident.maintenanceId === row.id) || null, ...maintenanceRights(row, row.asset.status, session.userId, access, today),
   }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "asset-maintenance", page } });
   return NextResponse.json({
