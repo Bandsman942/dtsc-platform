@@ -26,3 +26,10 @@ assert.match(read(base+"[consultationId]/route.ts"),/item.validatedAt && \["VALI
 assert.match(read(base+"[consultationId]/route.ts"),/confidentialityLevel: \{ in: labLevels \}/);
 assert.doesNotMatch(read(base+"[consultationId]/actions/route.ts"),/metadata: \{[^}]*reason/);
 console.log("SIH L3 #1506 lifecycle, revision, confidentiality, idempotency contract PASS");
+
+const { CONSULTATION_PERMISSIONS } = await import("../lib/health-consultation-contract.ts");
+for(const permission of CONSULTATION_PERMISSIONS) {
+  for(const locale of ["fr","en"]) assert.ok(JSON.parse(read(`locales/health-staff.${locale}.json`))[`staff.permission.${permission}`],permission);
+}
+assert.match(read("lib/health-staff.ts"),/\.\.\.CONSULTATION_PERMISSIONS/);
+assert.match(read("components/enterprise/enterprise-admin-panels.tsx"),/\.\.\.CONSULTATION_PERMISSIONS/);

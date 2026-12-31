@@ -7,6 +7,7 @@ const graph: Record<string, Record<string, string>> = {
   REVIEW: { resume: "IN_PROGRESS", close: "CLOSED", cancel: "CANCELLED" },
   CLOSED: { reopen: "IN_PROGRESS" },
 };
+export const CONSULTATION_PERMISSIONS = ["health.consultations.view", "health.consultations.view_sensitive", "health.consultations.create", "health.consultations.update", "health.consultations.close", "health.consultations.reopen", "health.consultations.cancel"] as const;
 export const CONSULTATION_STATUSES = Object.keys(graph).concat("CANCELLED");
 export const CONVERTIBLE_APPOINTMENT_STATUSES = ["SCHEDULED", "CONFIRMED", "IN_PROGRESS", "DONE"];
 export const CONSULTATION_PAGE_SIZE = 12;

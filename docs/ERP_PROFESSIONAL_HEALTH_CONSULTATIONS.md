@@ -47,3 +47,5 @@ E2E propriétaire : scénario `I06-H-002` et confidentialité `I06-H-005`.
 6. Comparer données ERP Finance avant/après : aucun flux financier ajouté. Pas de preview ni saisie patient réel ; autorisation propriétaire avant fusion.
 
 QA : `node --experimental-strip-types scripts/qa-health-consultations-1506.mjs`, `node scripts/qa-health-consultations-i18n-457.mjs`, `node scripts/qa-health-consultations-1506-postgres.mjs` uniquement sur DB qualité migrée `dtsc_quality_test` localhost, contrôles de régression et CI. Le test PostgreSQL substitue session/entitlements/journaux et autorisations sources, pas les services/transactions. Aucun nouveau schéma ni dépendance.
+
+Les sept permissions Consultations figurent dans les catalogues de postes et d’affectation Santé (FR/EN). Aucun droit nouveau n’est accordé automatiquement : l’administrateur habilité doit vérifier les permissions de l’affectation et les droits ERP du professionnel.
