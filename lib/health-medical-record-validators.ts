@@ -17,7 +17,8 @@ export const healthMedicalRecordBaseSchema = z.object({
 });
 
 export const healthMedicalRecordCreateSchema = healthMedicalRecordBaseSchema;
-export const healthMedicalRecordUpdateSchema = healthMedicalRecordBaseSchema.partial();
+// Zod applies defaults within optional fields; a PATCH must never lower confidentiality by omission.
+export const healthMedicalRecordUpdateSchema = healthMedicalRecordBaseSchema.partial().extend({ confidentialityLevel: z.enum(["MEDICAL_STANDARD", "MEDICAL_RESTRICTED", "HIGHLY_CONFIDENTIAL"]).optional() });
 export const healthMedicalRecordActionSchema = z.object({
   action: z.enum(["archive", "reactivate"]),
   reason: optionalText(2000),

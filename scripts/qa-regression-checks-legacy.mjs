@@ -78,6 +78,7 @@ const healthConsultationsService = read("lib/health-consultations.ts");
 const healthConsultationAccess = read("lib/health-consultation-access.ts");
 const healthMedicalRecordsApi = read("app/api/enterprise/[organizationId]/healthcare/medical-records/route.ts");
 const healthMedicalRecordApi = read("app/api/enterprise/[organizationId]/healthcare/medical-records/[recordId]/route.ts");
+const healthDpiTimeline = read("lib/health-dpi-timeline.ts");
 const healthMedicalRecordItemsApi = read("app/api/enterprise/[organizationId]/healthcare/medical-records/[recordId]/items/route.ts");
 const healthMedicalRecordsWorkspace = read("components/enterprise/health-medical-records-workspace.tsx");
 const healthMedicalRecordsService = read("lib/health-medical-records.ts");
@@ -465,8 +466,9 @@ check(
 check(
   "HEALTH_CARE Dossiers médicaux: routes privées, confidentialité, relations tenant et audit",
   containsAll(healthMedicalRecordsApi, ["getHealthMedicalRecordAccess", "healthMedicalRecordCreateSchema.safeParse", "validateHealthMedicalRecordPatient", "isSameOriginRequest", "await rateLimit", "writeAuditLog", "organizationId"])
-    && containsAll(healthMedicalRecordApi, ["canViewSensitive", "confidentialNotes", "healthConsultation.findMany", "writeAuditLog", "organizationId"])
-    && containsAll(healthMedicalRecordItemsApi, ["canManageConfidentialNotes", "healthMedicalRecordItemSchema.safeParse", "isSameOriginRequest", "await rateLimit", "writeAuditLog"])
+    && containsAll(healthMedicalRecordApi, ["clinicalVisible", "dpiLevels", "readHealthDpiTimeline", "private, no-store", "writeAuditLog", "organizationId"])
+    && containsAll(healthDpiTimeline, ["getHealthConsultationAccess", "healthConsultation.findMany", "healthConfidentialNote.findMany", "dpiNoteVisibility", "patientId"])
+    && containsAll(healthMedicalRecordItemsApi, ["dpiNoteVisibility", "healthMedicalRecordItemSchema.safeParse", "isSameOriginRequest", "await rateLimit", "writeAuditLog"])
     && containsAll(healthMedicalRecordAccess, ["requireEnterpriseMembership", "canAccessEnterpriseModule", '"HEALTH_CARE"', '"MEDICAL_RECORDS"'])
     && containsAll(enterpriseHealthcareApi, ['data.moduleCode === "MEDICAL_RECORDS"', '"Dedicated module"'])
     && containsAll(enterpriseHealthcareRecordApi, ['existingRecord.moduleCode === "MEDICAL_RECORDS"', '"Dedicated module"'])
@@ -474,7 +476,7 @@ check(
 
 check(
   "HEALTH_CARE Dossiers médicaux: liste, détail, formulaires, aides et mobile",
-  containsAll(healthMedicalRecordsWorkspace, ["ListControls", "ActionMenu", "Alertes médicales actives", "Consultations liées", "Notes confidentielles", "Aucun dossier médical principal", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])
+  containsAll(healthMedicalRecordsWorkspace, ["ListControls", "ActionMenu", "medicalRecords.section.activeAlerts", "medicalRecords.section.consultations", "medicalRecords.section.confidentialNotes", "medicalRecords.empty", "data-dpi-timeline", "h-[94dvh]", "CircleHelp", "min-w-0", "overflow-x-hidden"])
     && !healthMedicalRecordsWorkspace.includes("window.prompt")
     && !healthMedicalRecordsWorkspace.includes("window.confirm")
     && !healthMedicalRecordsWorkspace.includes('CircleHelp className="h-3.5 w-3.5" title=')
