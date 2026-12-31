@@ -48,6 +48,7 @@ import type { SessionPayload } from "@/lib/session";
 import { dashboardModuleDependencies, dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
 import { resolveDashboardPeriod, type DashboardFilters } from "./period";
+import { ASSET_RETIRED } from "@/lib/enterprise/projects-assets/asset-rules";
 import { DELIVERABLE_SETTLED, PROJECT_OPEN_STATUSES } from "@/lib/enterprise/projects-assets/project-rules";
 
 type Metric = DashboardMetrics["metrics"][number];
@@ -604,7 +605,7 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
     }
     case "assets": {
       const [assets, incidents] = await Promise.all([
-        prisma.enterpriseAsset.count({ where: { organizationId, archivedAt: null } }),
+        prisma.enterpriseAsset.count({ where: { organizationId, archivedAt: null, status: { not: ASSET_RETIRED } } }),
         prisma.enterpriseAssetIncident.count({ where: {
           organizationId, archivedAt: null, status: { in: ["OPEN", "IN_PROGRESS"] }, asset: { archivedAt: null },
         } }),

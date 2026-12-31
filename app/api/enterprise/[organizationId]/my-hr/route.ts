@@ -81,6 +81,11 @@ export async function GET(req: Request, { params }: Params) {
     timeAccess && named("leave") ? prisma.enterpriseLeaveRequest.findFirst({ where: { AND: [leaveWhere, { id: named("leave") }] }, select: leaveSelect }) : Promise.resolve(null),
     timeAccess && named("report") ? prisma.enterpriseTimesheet.findFirst({ where: { AND: [timesheetWhere, { id: named("report") }] }, select: sheetSelect }) : Promise.resolve(null),
   ]);
+  // What the company has given them, and until when. Nothing else of the assets is read here.
+  const equipment = await prisma.enterpriseAssetAssignment.findMany({
+    where: { organizationId, employeeId: employee.id, status: "ACTIVE" }, orderBy: [{ expectedReturnAt: { sort: "asc", nulls: "last" } }, { assignedAt: "desc" }], take: 50,
+    select: { id: true, assignedAt: true, expectedReturnAt: true, asset: { select: { code: true, name: true, serialNumber: true } } },
+  });
   const withRights = (leave: (typeof leaves)[number]) => ({ ...leave, canCancel: leaveCanBeCancelled(leave, { userId: session.userId, employeeId: employee.id, canManage: false }, today) });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "my-hr", page, reportPage, clockPage } });
   return NextResponse.json({
@@ -91,6 +96,7 @@ export async function GET(req: Request, { params }: Params) {
     clockSessions, clockSessionsPagination: { page: clockPage, pageSize, total: totalClockSessions, pages: Math.max(1, Math.ceil(totalClockSessions / pageSize)) },
     activeClockSession,
     leaves: leaves.map(withRights), namedLeave: namedLeave && withRights(namedLeave), namedReport,
+    equipment: equipment.map((item) => ({ ...item, late: Boolean(item.expectedReturnAt && item.expectedReturnAt < new Date(`${today}T00:00:00.000Z`)) })),
     leavesPagination: { page: leavePage, pageSize, total: totalLeaves, pages: Math.max(1, Math.ceil(totalLeaves / pageSize)) },
   }, { headers: privateHeaders });
 }

@@ -421,6 +421,8 @@ test.describe.serial("Accounting C5 closing FX, year-end and asset disposal", ()
     expect(disposalDb.netBookValue.toString()).toBe("80000");
     expect(disposalDb.gainLoss.toString()).toBe("10000");
     expect((await prisma.enterpriseAssetAccountingProfile.findUniqueOrThrow({ where: { id: profile.id } })).status).toBe("DISPOSED");
+    // #1501: what the accounts have sold leaves the register in the same transaction.
+    expect((await prisma.enterpriseAsset.findUniqueOrThrow({ where: { id: asset.id } })).status).toBe("DISPOSED");
     expect((await prisma.enterpriseAssetDepreciationSchedule.findUniqueOrThrow({ where: { id: postedSchedule.id } })).status).toBe("POSTED");
     expect((await prisma.enterpriseAssetDepreciationSchedule.findUniqueOrThrow({ where: { id: sameDaySchedule.id } })).status).toBe("CANCELLED");
     expect((await prisma.enterpriseAssetDepreciationSchedule.findUniqueOrThrow({ where: { id: futureSchedule.id } })).status).toBe("CANCELLED");

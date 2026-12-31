@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.94.0
+## Version du dépôt · v1.95.0
+
+Actifs et maintenance passent au nouveau design (#1501). Un actif s’ouvre sur une seule fiche : qui le détient, où il se trouve, sa garantie, ses incidents, ses maintenances, ses anciens détenteurs et son historique. On peut désormais corriger un actif, une maintenance ou un incident, sortir un actif du parc avec un motif puis le remettre, planifier la réparation d’un incident et prévoir l’entretien suivant. Une vue « Maintenances » réunit les travaux de tous les actifs. La personne qui reçoit un actif est prévenue et le retrouve dans « Matériel confié » de Mon espace RH. Une cession comptabilisée dans Immobilisations sort l’actif du parc. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 SIH 3.0 — lot 2 DPI (#1494) : registre compact et paginé, recherche serveur, synthèse clinique protégée et chronologie des séjours, consultations, résultats validés, pharmacie, documents et éléments structurés selon les droits sources. Habilitations explicites dans Équipe médicale, notes réservées à la direction médicale, écritures à version contrôlée et audit de lecture. Aucun nouveau référentiel ni donnée clinique dans Finance. [Matrice SIH et limites](docs/DTSC_SIH_3_ANICNS.md).
 

@@ -26,5 +26,5 @@ export async function POST(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_ASSET_RETURNED", entity: "EnterpriseAssetAssignment", entityId: assignment.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "asset-assignments", action: "return" } });
     return NextResponse.json({ ok: true, assignment });
-  } catch (error) { return enterpriseDomainErrorResponse(error, "ASSET_RETURN_FAILED"); }
+  } catch (error) { return enterpriseDomainErrorResponse(error, "ASSET_RETURN_FAILED", req); }
 }

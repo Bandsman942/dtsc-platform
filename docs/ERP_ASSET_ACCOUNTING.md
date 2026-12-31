@@ -18,6 +18,8 @@ La méthode minimale est `STRAIGHT_LINE`, fréquence mensuelle. Le service gén�
 
 Une cession conserve l’actif et calcule : valeur brute, amortissement cumulé, valeur nette, produit et gain/perte. Elle reste en brouillon avant validation et comptabilisation. La devise du produit doit être compatible avec le profil ou passer par un flux multidevise contrôlé.
 
+Depuis #1501, la comptabilisation sort aussi l’actif du parc opérationnel, dans la même transaction : motif « Vendu » avec un produit, « Hors d’usage » sans produit. Si l’écriture échoue, l’actif reste au parc.
+
 ## Sécurité
 
 Les comptes et profils sont isolés par organisation. Une modification après comptabilisation utilise une procédure contrôlée, pas un CRUD libre. Les détails sensibles de prix d’acquisition exigent la permission Finance Assets.

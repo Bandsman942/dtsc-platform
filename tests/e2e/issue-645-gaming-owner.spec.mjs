@@ -193,10 +193,11 @@ test.describe.serial("Issue #645 Gaming OWNER_E2E", () => {
 
   test("deep-link Actifs ouvre directement l’actif Gaming ciblé", async () => {
     await page.goto(`${baseUrl}/enterprise-modules/ASSETS_MAINTENANCE?assetId=${encodeURIComponent(assetId)}`, { waitUntil: "networkidle" });
-    const assetDialog = page.locator('div[role="dialog"]').filter({ hasText: "E2E-GAME-645 · Poste Gaming OWNER E2E #645" });
+    const assetDialog = page.locator('div[role="dialog"]').filter({ hasText: "Poste Gaming OWNER E2E #645" });
     await expect(assetDialog).toBeVisible();
-    await expect(assetDialog.getByRole("heading", { name: "E2E-GAME-645 · Poste Gaming OWNER E2E #645", exact: true })).toBeVisible();
-    await assetDialog.getByRole("button", { name: "Incidents", exact: true }).click();
+    await expect(assetDialog.getByRole("heading", { name: "Poste Gaming OWNER E2E #645", exact: true })).toBeVisible();
+    // #1501: the code stands under the name, and the issues of an asset are in sight as soon as it opens.
+    await expect(assetDialog).toContainText("E2E-GAME-645");
     await expect(assetDialog.getByText("OWNER E2E #645 incident Gaming", { exact: false })).toBeVisible();
   });
 

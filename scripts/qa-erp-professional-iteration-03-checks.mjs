@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { hrDialogs, hrScreens, payrollScreens, timeScreens } from "./lib/hr-screens.mjs";
+import { assetDialogs, assetHandler, assetScreens } from "./lib/asset-screens.mjs";
 import { deliverableScreens, projectDialogs, projectScreens } from "./lib/project-screens.mjs";
 
 const root = process.cwd();
@@ -80,7 +81,7 @@ const files = {
   lookups: "app/api/enterprise/[organizationId]/operational-lookups/route.ts",
   projectOverview: "app/api/enterprise/[organizationId]/projects/[projectId]/overview/handler.ts",
   projectMembers: "app/api/enterprise/[organizationId]/projects/[projectId]/members/handler.ts",
-  assetOverview: "app/api/enterprise/[organizationId]/assets/[assetId]/overview/route.ts",
+  assetOverview: assetHandler("overview"),
   input: "components/ui/input.tsx",
   nativeSelect: "components/enterprise/core-v2/erp-v2-ui.tsx",
   dialog: "components/ui/dialog.tsx",
@@ -104,10 +105,9 @@ content.projects = [
 ].join("\n");
 // #1440: the address of the record checks who asks; what it answers is built in one place.
 content.projectOverview += read("lib/enterprise/projects-assets/project-record.ts");
-content.assets = [
-  content.assets,
-  read("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx"),
-].join("\n");
+// #1501: the asset screens stand in several files and share the common dialogs; what a record answers is built in one place.
+content.assets = [content.assets, assetScreens(), assetDialogs()].join("\n");
+content.assetOverview += read("lib/enterprise/projects-assets/asset-record.ts");
 
 const iterationModules = [
   "SALES_QUOTES_ORDERS",
@@ -212,10 +212,10 @@ const checks = {
     for (const marker of ["isSameOriginRequest", "rateLimit", "organizationId", "employeeId", "ENTERPRISE_PROJECT_MEMBER_REMOVED"]) need(content.projectMembers, marker, "Membres projet");
   },
   assets() {
-    for (const marker of ["/asset-incidents/${review.item.id}/resolve", "<form"]) need(content.assets, marker, "Actifs professionnels — invariants métier");
+    for (const marker of ["/asset-incidents/${incident.id}/resolve", "<form"]) need(content.assets, marker, "Actifs professionnels — invariants métier");
     for (const localized of [
       ["assets.newAsset", "Nouvel actif", "New asset"],
-      ["assets.assign", "Affecter", "Assign"],
+      ["as.give", "Confier", "Assign"],
       ["assets.returnAsset", "Enregistrer le retour", "Record return"],
       ["assets.planMaintenance", "Planifier une maintenance", "Plan maintenance"],
       ["assets.reportIncident", "Déclarer un incident", "Report incident"],
@@ -311,7 +311,7 @@ const checks = {
       if (key === "sales") {
         need(content[key], 'presentation="editor"', "Actions mobiles sales — présentation editor");
         need(content[key], "footer={<", "Actions mobiles sales — footer persistant");
-      } else if (["hr", "time", "payroll", "projects"].includes(key)) {
+      } else if (["hr", "time", "payroll", "projects", "assets"].includes(key)) {
         need(content[key], "<FinanceFormDialog", `Formulaires ${key} — dialogue commun`);
         need(content[key], "footer={<", `Actions mobiles ${key} — footer persistant`);
       } else {
