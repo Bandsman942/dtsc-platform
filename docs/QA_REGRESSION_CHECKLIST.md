@@ -1,3 +1,7 @@
+## Assistant du site public et secours · #1503
+
+- [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.
+
 ## OpenAI en secours · #1499
 
 - [ ] [Recette](STANDARD_AI_PROVIDER_MODEL_CATALOG.md#recette-propriétaire-1499) : Luna choisi dans le chat, rôle de secours et motifs dans la Console, document relancé.

@@ -192,9 +192,15 @@ type AiAvailabilityInput = {
   allowSensitiveExternalModel?: boolean;
 };
 
+/** The model of a provider in reserve (#1499). */
+export function isReserveAiModel(model: Pick<AiModelDefinition, "providerCode">) {
+  return getAiProviderDefinition(model.providerCode)?.backup === true;
+}
+
+/** Models allowed for this request. Those in reserve come last, for every caller that takes the first ones (#1503). */
 export function listAvailableAiModels(input: AiAvailabilityInput) {
   const providers = new Map(getAiProviderCatalog().map((provider) => [provider.code, provider]));
-  return getAiModelCatalog().filter((model) => {
+  const allowed = getAiModelCatalog().filter((model) => {
     const provider = providers.get(model.providerCode);
     if (!provider || provider.status === "DISABLED" || model.status === "DISABLED") return false;
     if (!process.env[provider.apiKeyEnv]) return false;
@@ -215,13 +221,12 @@ export function listAvailableAiModels(input: AiAvailabilityInput) {
     });
     return decision.allowed;
   });
+  const inReserve = (model: AiModelDefinition) => providers.get(model.providerCode)?.backup === true;
+  return [...allowed.filter((model) => !inReserve(model)), ...allowed.filter(inReserve)];
 }
 
 export function listCatalogAiModelsForUi(input: AiAvailabilityInput) {
-  // The models in reserve come last: the first one of the list is offered by default.
-  const inReserve = new Set(getAiProviderCatalog().filter((provider) => provider.backup).map((provider) => provider.code));
-  const models = listAvailableAiModels(input);
-  return [...models.filter((model) => !inReserve.has(model.providerCode)), ...models.filter((model) => inReserve.has(model.providerCode))].map((model) => ({
+  return listAvailableAiModels(input).map((model) => ({
     id: model.code,
     label: model.providerCode === "OPENAI" ? `${getDisplayName(model.providerModelId)} · OpenAI` : model.providerModelId || model.code,
     providerCode: model.providerCode,
