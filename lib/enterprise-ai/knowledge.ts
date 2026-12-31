@@ -6,6 +6,7 @@ import {
   createEmbeddings,
   getEmbeddingIndexVersion,
 } from "@/lib/ai/embeddings";
+import { mayBeEmbedded, NEVER_EMBEDDED_CLASSIFICATIONS } from "@/lib/ai/data-sensitivity";
 import { rerankKnowledgeCandidates } from "@/lib/ai/reranking";
 import {
   chunkKnowledgeText,
@@ -18,6 +19,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { uploadEnterpriseAiKnowledgeFileToSupabase } from "@/lib/supabase-storage";
 import type { EnterpriseAiAccess } from "@/lib/enterprise-ai/access";
+import { KNOWLEDGE_SENSITIVE_REFUSED, resolveKnowledgeDataClassification } from "@/lib/enterprise-ai/knowledge-classification";
 
 export type EnterpriseAiKnowledgeCitation = {
   sourceId: string;
@@ -54,31 +56,6 @@ type EnterpriseIndexMetadata = {
 function normalizeOptional(value?: string | null) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
-}
-
-export function resolveKnowledgeDataClassification({
-  confidentiality,
-  sectorCode,
-  moduleCode,
-}: {
-  confidentiality: string;
-  sectorCode?: string | null;
-  moduleCode?: string | null;
-}): AiDataClassification {
-  if (confidentiality === "PUBLIC") return "PUBLIC";
-  if (sectorCode === "HEALTH_CARE" || sectorCode === "PHARMACY") return "HEALTH_SENSITIVE";
-  const moduleCodeUpper = String(moduleCode || "").toUpperCase();
-  if (moduleCodeUpper.includes("HR") || moduleCodeUpper.includes("PAYROLL")) return "HR_SENSITIVE";
-  if (
-    moduleCodeUpper.includes("FINANCE") ||
-    moduleCodeUpper.includes("ACCOUNT") ||
-    moduleCodeUpper.includes("BUDGET")
-  ) {
-    return "FINANCIAL_SENSITIVE";
-  }
-  if (moduleCodeUpper.includes("LEGAL") || moduleCodeUpper.includes("CONTRACT")) return "LEGAL_SENSITIVE";
-  if (confidentiality === "CONFIDENTIAL" || confidentiality === "MANAGERS_ONLY") return "CONFIDENTIAL";
-  return "INTERNAL";
 }
 
 export function canIndexEnterpriseAiFile(file: File) {
@@ -131,7 +108,7 @@ async function indexEnterpriseChunks({
   const batchSize = 48;
   for (let offset = 0; offset < chunks.length; offset += batchSize) {
     const batch = chunks.slice(offset, offset + batchSize);
-    const embedded = await createEmbeddings(batch.map((chunk) => chunk.content));
+    const embedded = await createEmbeddings(batch.map((chunk) => chunk.content), [dataClassification]);
     const indexVersion = getEmbeddingIndexVersion(embedded.definition);
     for (let index = 0; index < batch.length; index += 1) {
       const chunk = batch[index];
@@ -190,6 +167,8 @@ export async function prepareEnterpriseAiKnowledgeSource({
   file: File;
 }) {
   const dataClassification = resolveKnowledgeDataClassification({ confidentiality, sectorCode, moduleCode });
+  // Nothing is stored: neither the file, nor its text (#1514).
+  if (!mayBeEmbedded([dataClassification])) throw new Error(KNOWLEDGE_SENSITIVE_REFUSED);
   const source = await prisma.enterpriseAiKnowledgeSource.create({
     data: {
       organizationId,
@@ -213,7 +192,7 @@ export async function prepareEnterpriseAiKnowledgeSource({
       uploadEnterpriseAiKnowledgeFileToSupabase({ organizationId, sourceId: source.id, file }),
       extractKnowledgeText(file),
     ]);
-    const definition = (await createEmbeddings([])).definition;
+    const definition = (await createEmbeddings([], [dataClassification])).definition;
     const indexVersion = getEmbeddingIndexVersion(definition);
     await prisma.enterpriseAiKnowledgeSource.update({
       where: { id: source.id },
@@ -333,6 +312,7 @@ export async function retrieveEnterpriseAiKnowledge({
   moduleCode,
   canReadSensitive,
   queryLocale,
+  dataClassifications,
 }: {
   organizationId: string;
   question: string;
@@ -340,15 +320,18 @@ export async function retrieveEnterpriseAiKnowledge({
   moduleCode?: string | null;
   canReadSensitive: boolean;
   queryLocale?: string | null;
+  /** What the question itself may contain: it is sent to be compared with the documents. */
+  dataClassifications: AiDataClassification[];
 }) {
   const allowedConfidentialities = canReadSensitive
     ? ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "MANAGERS_ONLY"]
     : ["PUBLIC", "INTERNAL"];
-  const readySources = await prisma.enterpriseAiKnowledgeSource.count({
+  const readySources = !mayBeEmbedded(dataClassifications) ? 0 : await prisma.enterpriseAiKnowledgeSource.count({
     where: {
       organizationId,
       status: "READY",
       archivedAt: null,
+      dataClassification: { notIn: [...NEVER_EMBEDDED_CLASSIFICATIONS] },
       confidentiality: { in: allowedConfidentialities },
     },
   });
@@ -360,7 +343,7 @@ export async function retrieveEnterpriseAiKnowledge({
     };
   }
 
-  const embedded = await createProviderEmbedding(question);
+  const embedded = await createProviderEmbedding(question, dataClassifications);
   const indexVersion = getEmbeddingIndexVersion(embedded.definition);
   const rows = await prisma.$queryRawUnsafe<EnterpriseKnowledgeRetrievalRow[]>(
     `SELECT kc."id" AS "chunkId", kc."sourceId", ks."title", ks."confidentiality", kc."dataClassification", kc."sourceVersion", kc."indexVersion",
@@ -376,6 +359,7 @@ export async function retrieveEnterpriseAiKnowledge({
        AND ks."confidentiality" = ANY($3::text[])
        AND ($4::text IS NULL OR kc."sectorCode" IS NULL OR kc."sectorCode" = $4)
        AND ($5::text IS NULL OR kc."moduleCode" IS NULL OR kc."moduleCode" = $5)
+       AND kc."dataClassification" <> ALL($8::text[])
        AND kc."indexVersion" = ks."indexVersion"
        AND (kc."indexVersion" = $7 OR kc."indexVersion" = 'legacy-openai-1536-v1')
        AND ((kc."embedding" <=> $1::vector) <= 0.55 OR to_tsvector('simple', kc."content") @@ plainto_tsquery('simple', $6))
@@ -387,7 +371,8 @@ export async function retrieveEnterpriseAiKnowledge({
     sectorCode || null,
     moduleCode || null,
     question,
-    indexVersion
+    indexVersion,
+    [...NEVER_EMBEDDED_CLASSIFICATIONS]
   );
 
   const reranked = await rerankKnowledgeCandidates({

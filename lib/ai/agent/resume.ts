@@ -250,7 +250,7 @@ export async function resumeAiAgentRun(input: {
     const preparedTurn = await prepareAiTurn({ userId: input.session.userId, contextCode: "ORGANIZATION", organizationId: input.organizationId, assistantCode: run.assistantCode || undefined });
     const useKnowledge = preference?.useKnowledge ?? true;
     const useTools = preference?.useTools ?? true;
-    const knowledge = useKnowledge ? await retrieveEnterpriseAiKnowledge({ organizationId: input.organizationId, question: latestUserContent, sectorCode: access.sectorCode, moduleCode: null, canReadSensitive: access.canManageSources, queryLocale: locale }) : { context: "", citations: [], dataClassifications: [] };
+    const knowledge = useKnowledge ? await retrieveEnterpriseAiKnowledge({ organizationId: input.organizationId, question: latestUserContent, sectorCode: access.sectorCode, moduleCode: null, canReadSensitive: access.canManageSources, queryLocale: locale, dataClassifications: preparedTurn.routePolicy.dataClassifications }) : { context: "", citations: [], dataClassifications: [] };
     const dataClassifications = Array.from(new Set([...preparedTurn.routePolicy.dataClassifications, ...knowledge.dataClassifications]));
     const baseInstructions = buildEnterpriseAiInstructions(access, { assistantProfileCode: preparedTurn.executionContext.profile.code, assistantProfileVersion: preparedTurn.executionContext.profile.version, cagContent: preparedTurn.cag.content, cagVersion: preparedTurn.cag.version });
     const preferenceInstructions = buildAssistantResponsePreferencePrompt({ style: preference?.responseStyle, length: preference?.responseLength, customInstructions: preference?.customInstructions });

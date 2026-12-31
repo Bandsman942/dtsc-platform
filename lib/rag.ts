@@ -107,8 +107,11 @@ export function chunkText(text: string) {
   return chunkKnowledgeText(text).map((chunk) => chunk.content);
 }
 
+/** A personal document has no classification: its owner chooses to add it, and the privacy policy says where its text goes. */
+const PERSONAL_DOCUMENT = ["INTERNAL"] as const;
+
 export async function createEmbedding(input: string) {
-  return (await createProviderEmbedding(input)).embedding;
+  return (await createProviderEmbedding(input, PERSONAL_DOCUMENT)).embedding;
 }
 
 export function toVectorLiteral(embedding: number[]) {
@@ -133,7 +136,7 @@ async function indexPersonalChunks({
   const batchSize = 48;
   for (let offset = 0; offset < chunks.length; offset += batchSize) {
     const batch = chunks.slice(offset, offset + batchSize);
-    const embedded = await createEmbeddings(batch.map((chunk) => chunk.content));
+    const embedded = await createEmbeddings(batch.map((chunk) => chunk.content), PERSONAL_DOCUMENT);
     const indexVersion = getEmbeddingIndexVersion(embedded.definition);
     for (let index = 0; index < batch.length; index += 1) {
       const chunk = batch[index];
@@ -198,7 +201,7 @@ export async function prepareKnowledgeDocument({
       uploadKnowledgeFileToSupabase({ userId, documentId: document.id, file }),
       extractKnowledgeText(file),
     ]);
-    const definition = (await createEmbeddings([])).definition;
+    const definition = (await createEmbeddings([], PERSONAL_DOCUMENT)).definition;
     const indexVersion = getEmbeddingIndexVersion(definition);
     await prisma.knowledgeDocument.update({
       where: { id: document.id },
@@ -255,7 +258,7 @@ export async function indexPreparedKnowledgeDocument({
   });
   if (!document?.extractedText) throw new Error("KNOWLEDGE_DOCUMENT_NOT_PREPARED");
   try {
-    const definition = (await createEmbeddings([])).definition;
+    const definition = (await createEmbeddings([], PERSONAL_DOCUMENT)).definition;
     const indexVersion = getEmbeddingIndexVersion(definition);
     await prisma.knowledgeDocument.update({
       where: { id: documentId },
@@ -322,7 +325,7 @@ export async function retrieveKnowledgeContext(
   });
   if (!readyDocuments) return focusDocumentId ? "Le document choisi est indisponible. Ne lui attribue aucune information." : "";
 
-  const embedded = await createProviderEmbedding(question);
+  const embedded = await createProviderEmbedding(question, PERSONAL_DOCUMENT);
   const vector = toVectorLiteral(embedded.embedding);
   const indexVersion = getEmbeddingIndexVersion(embedded.definition);
   const rows = await prisma.$queryRawUnsafe<

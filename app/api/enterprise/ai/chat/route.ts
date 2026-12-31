@@ -257,6 +257,7 @@ export async function POST(req: Request) {
             moduleCode: null,
             canReadSensitive: access.canManageSources,
             queryLocale: locale,
+            dataClassifications: preparedTurn.routePolicy.dataClassifications,
           })
         : Promise.resolve({ context: "", citations: [], dataClassifications: [] }),
       useTools && access.canUseReadTools && access.sectorCode === "PHARMACY"

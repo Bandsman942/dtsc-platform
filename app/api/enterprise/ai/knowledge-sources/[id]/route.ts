@@ -3,6 +3,7 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAiAccess } from "@/lib/enterprise-ai/access";
+import { isKnowledgePreparationRefused, KNOWLEDGE_SENSITIVE_REFUSED } from "@/lib/enterprise-ai/knowledge-classification";
 import { reindexEnterpriseAiKnowledgeSource } from "@/lib/enterprise-ai/knowledge-reindex";
 import { enterpriseAiKnowledgeActionSchema } from "@/lib/enterprise-ai/validators";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +50,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   const source = await prisma.enterpriseAiKnowledgeSource.findFirst({
     where: { id, organizationId: parsed.data.organizationId },
-    select: { id: true, title: true, status: true, archivedAt: true, extractedText: true },
+    select: { id: true, title: true, status: true, archivedAt: true, extractedText: true, confidentiality: true, sectorCode: true, moduleCode: true, _count: { select: { chunks: true } } },
   });
   if (!source) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
@@ -76,6 +77,10 @@ export async function PATCH(req: Request, { params }: Params) {
         metadata: { organizationId: parsed.data.organizationId, sourceId: id, reason: "SOURCE_ARCHIVED" },
       });
       return NextResponse.json({ error: "Archived source cannot be reindexed" }, { status: 409 });
+    }
+    if (isKnowledgePreparationRefused(source)) {
+      await writeApiLog({ request: req, statusCode: 422, userId: session.userId, startedAt, metadata: { organizationId: parsed.data.organizationId, sourceId: id, reasonCode: KNOWLEDGE_SENSITIVE_REFUSED } });
+      return NextResponse.json({ error: KNOWLEDGE_SENSITIVE_REFUSED, reasonCode: KNOWLEDGE_SENSITIVE_REFUSED }, { status: 422 });
     }
     await prisma.enterpriseAiKnowledgeSource.update({
       where: { id },
@@ -123,7 +128,8 @@ export async function PATCH(req: Request, { params }: Params) {
     data:
       parsed.data.action === "archive"
         ? { status: "ARCHIVED", archivedAt: new Date() }
-        : { status: "READY", archivedAt: null },
+        // Ready only when its content is prepared: otherwise it can be prepared again.
+        : { status: source._count.chunks ? "READY" : "FAILED", archivedAt: null },
     select: { id: true, title: true, status: true, archivedAt: true },
   });
   await writeAuditLog({

@@ -53,6 +53,17 @@ Règles conservatrices initiales :
 - autre source `CONFIDENTIAL` ou `MANAGERS_ONLY` → `CONFIDENTIAL` ;
 - autre source → `INTERNAL`.
 
+### Préparation des documents (#1514)
+
+Le texte d’un document quitte DTSC quand il est préparé. Une source `RESTRICTED`, `HEALTH_SENSITIVE`, `HR_SENSITIVE`, `FINANCIAL_SENSITIVE`, `LEGAL_SENSITIVE` ou `SECRET` est donc refusée :
+
+- à l’ajout, avant tout stockage : `422 KNOWLEDGE_SENSITIVE_REFUSED` ;
+- à la relance, sans changer son état ;
+- dans `createEmbeddings()`, dernier point avant le fournisseur : l’appelant donne toujours la classification, et une classification absente est refusée ;
+- à la recherche : une question sensible n’est pas envoyée, et une ancienne source sensible n’est pas lue.
+
+`lib/enterprise-ai/knowledge-classification.ts` classe une source. `lib/ai/data-sensitivity.ts` tient la liste unique des classes sensibles, pour le chat, l’agent et les documents. Le sujet se choisit dans une liste ; les anciens modules saisis en français sont reconnus. Un document personnel n’a pas de classification métier : il est traité comme `INTERNAL`.
+
 Cette première résolution privilégie une sur-classification sûre à une sous-classification risquée. Une future règle plus fine ne pourra réduire cette classification qu'à partir de métadonnées canoniques et d'une QA dédiée.
 
 Le retrieval renvoie les classifications des chunks réellement sélectionnés. La route Enterprise fusionne ces classes avec celles du Context Engine, puis transmet l'ensemble au Policy Router avant tout appel modèle. Une question qui devient sensible après retrieval ne continue donc pas avec une classification initiale trop faible.

@@ -90,7 +90,7 @@ assert.equal(knowledgeFailureReason("EMPTY_DOCUMENT"), "DOCUMENT");
 assert.equal(knowledgeFailureReason("Invalid `prisma` invocation"), "INTERNAL");
 const workspace = read("components/enterprise/enterprise-ai-workspace.tsx");
 assert.doesNotMatch(workspace, /\{source\.errorMessage\}/, "A stored code is never shown to a company.");
-assert.match(workspace, /source\.status === "FAILED" \? \[\{ key: "retry"/);
+assert.match(workspace, /source\.status === "FAILED" && !source\.preparationRefused \? \[\{ key: "retry"/);
 for (const locale of ["fr", "en"]) {
   const words = JSON.parse(read(`locales/${locale}.json`)).aiHarness;
   for (const key of ["sourceNotRead", "sourceUnreadable", "sourceInterrupted", "sourceRetry", "sourceRetryStarted", "sourceRetryMissing", "sourceRetryError"]) assert.ok(words[key], `${locale} ${key}`);
