@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.96.0
+## Version du dépôt · v1.96.1
+
+L’assistant du site public garde lui aussi OpenAI en secours (#1503) : il appelle d’abord les modèles sans conservation des données.
 
 Messages, support, envois et contenus de la Console passent au nouveau design (#1508). La liste des tickets s’ouvre sur ce que DTSC doit traiter. La réponse d’un client relance le délai et rouvre une demande résolue ; l’équipe répond et résout en un seul envoi, et garde ses notes internes dans la conversation. Une rubrique « Envois » réunit la diffusion, la newsletter et les abonnés, avec un aperçu et le nombre de destinataires avant chaque envoi. La newsletter part à tous les abonnés qui ont donné leur accord, par groupes. Une publication archivée peut revenir, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Tickets](docs/STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508), [envois et contenus](docs/STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508).
 

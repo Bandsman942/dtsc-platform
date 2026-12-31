@@ -1,3 +1,7 @@
+## Assistant du site public et secours · #1503
+
+- [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.
+
 ## Messages, support, envois et contenus · #1508
 
 - [ ] `pnpm qa:console-messages-content`, puis `tests/e2e/issue-1508-console-messages-content.spec.mjs`.

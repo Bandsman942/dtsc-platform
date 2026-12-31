@@ -1,3 +1,9 @@
+## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
+
+- L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
+- `listAvailableAiModels()` place les modèles de secours à la fin, pour tous ses usages. Un modèle choisi dans la Console pour le site public garde sa place.
+- Aucune migration.
+
 ## 2026-12-31 — v1.96.0 candidate — Console : messages, support, envois et contenus au nouveau design (#1508)
 
 - Tickets : la liste s’ouvre sur « À traiter », l’échéance la plus proche en premier. « Attend le client », « En retard », « À moi », « Sans responsable » et « Terminés » en un geste.
