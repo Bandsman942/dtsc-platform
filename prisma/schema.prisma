@@ -281,6 +281,7 @@ model User {
   personalAgendaEntries PersonalAgendaEntry[]
   assistantMemoryNotes AssistantMemoryNote[]
 
+  assistantAttachments AssistantAttachment[]
   @@index([role])
   @@index([status])
   @@index([createdAt])
@@ -677,6 +678,7 @@ model Message {
   artifactVersions  AssistantArtifactVersion[]
   artifactDraft AssistantArtifactDraft?
   researchRun       AssistantResearchRun?
+  attachments       AssistantAttachment[]
 
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
@@ -806,6 +808,7 @@ model EnterpriseAiMessage {
   researchRun      AssistantResearchRun?
   privateResearchCheckpoint AssistantPrivateResearchCheckpoint?
 
+  attachments     AssistantAttachment[]
   @@index([organizationId, conversationId, createdAt])
   @@index([organizationId, userId, createdAt])
   @@index([organizationId, conversationId, deletedAt])
@@ -7788,4 +7791,38 @@ model CollaborationMessageDelivery {
 
   @@unique([messageId, userId])
   @@index([groupId, userId, deliveredAt])
+}
+
+/// A file joined to a question of the Chatbot or of the enterprise assistant (lot 8 4/4).
+/// It belongs to the first version of the question, so that every version keeps it.
+/// The file stays in the private bucket; the text read from a document is sealed
+/// with the health data key, like clinical fields. A row whose question is gone is
+/// erased with its file by the sweep.
+model AssistantAttachment {
+  id                  String               @id @default(cuid())
+  userId              String
+  organizationId      String?
+  /// CHAT or ENTERPRISE.
+  surface             String
+  /// DOCUMENT or IMAGE.
+  kind                String
+  fileName            String
+  mimeType            String
+  sizeBytes           Int
+  storageBucket       String
+  storagePath         String
+  extractedText       String?
+  messageId           String?
+  enterpriseMessageId String?
+  /// When the file was joined to a sent question; a linked row whose question is gone is an orphan.
+  linkedAt            DateTime?
+  createdAt           DateTime             @default(now())
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message             Message?             @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  enterpriseMessage   EnterpriseAiMessage? @relation(fields: [enterpriseMessageId], references: [id], onDelete: SetNull)
+
+  @@index([userId, surface, createdAt])
+  @@index([messageId])
+  @@index([enterpriseMessageId])
+  @@index([createdAt])
 }

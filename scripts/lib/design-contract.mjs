@@ -45,6 +45,7 @@ export const AI_HARNESS = Object.freeze({
   shell: "components/chat/assistant-shell.tsx",
   files: Object.freeze([
     "components/chat/assistant-shell.tsx",
+    "components/chat/assistant-attachments.tsx",
     "components/chat/chat-workspace-v2.tsx",
     "components/chat/assistant-conversation-ui.tsx",
     "components/chat/assistant-immersive-workspace-shell.tsx",
@@ -164,6 +165,18 @@ export const AI_HARNESS = Object.freeze({
     keys: Object.freeze(["commands", "commandsEmpty", "commandGroupModes", "commandGroupSources", "commandGroupStyle", "commandGroupMemory", "commandAgent", "commandStudio", "commandStyle", "commandLength", "commandMemory", "commandSharedMemory", "styleProfessional", "styleDirect", "styleDetailed", "styleExecutive", "lengthShort", "lengthBalanced", "lengthDetailed", "citationOpen", "citationPage", "citedHere"]),
     /** The settings dialog used native lists and an untranslated « Executive ». */
     retired: /<select|>Executive</,
+  }),
+  /** Lot 8 4/4: files joined to a question, in the composer and on the sent message. */
+  attachments: Object.freeze({
+    contract: "lib/ai/assistant-attachment-contract.ts",
+    server: "lib/ai/assistant-attachments.ts",
+    upload: "app/api/ai/attachments/route.ts",
+    discard: "app/api/ai/attachments/[id]/route.ts",
+    client: "components/chat/assistant-attachments.tsx",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    migration: "prisma/migrations/20261231140000_assistant_attachments/migration.sql",
+    limits: Object.freeze({ perMessage: 4, documentBytes: 2 * 1024 * 1024, imageBytes: 4 * 1024 * 1024 }),
+    keys: Object.freeze(["stepAttachments", "stepAttachmentsOne", "attach", "attachHint", "attachments", "attachmentUploading", "attachmentReady", "attachmentLimit", "attachmentTooLarge", "attachmentType", "attachmentEmpty", "attachmentImageModel", "attachmentUnavailable", "attachmentSendError"]),
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
