@@ -7,6 +7,7 @@
 - Terminer une maintenance enregistre le coût final, l’état de l’actif, l’incident réparé et l’entretien suivant.
 - La personne nommée responsable d’une maintenance ou d’un incident peut le traiter sans diriger le module. Elle est prévenue, comme la personne qui reçoit un actif et celle qui a déclaré un incident résolu.
 - Mon espace RH montre le « Matériel confié ».
+- Finance : enregistrer une facture modifiée aussitôt après l’avoir ouverte n’envoie plus un fournisseur ou un client vide.
 - Aucune migration. [Règles et recette](ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 ## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)

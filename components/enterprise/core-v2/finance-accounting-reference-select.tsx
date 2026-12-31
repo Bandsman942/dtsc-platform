@@ -139,7 +139,7 @@ export function FinanceAccountingReferenceSelect({
       placeholder={en ? `Search ${label.toLowerCase()}…` : `Rechercher ${label.toLowerCase()}…`}
       className={compact ? "h-8 min-w-[10rem] px-2 text-xs" : undefined}
     />
-    <select name={name} aria-label={label} value={selected?.id || ""} required={required} disabled={disabled || loading} onChange={(event) => { const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className={selectClass}>
+    <select name={name} aria-label={label} value={selected?.id || ""} required={required} disabled={disabled || (loading && !selected)} onChange={(event) => { const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className={selectClass}>
       <option value="">{loading ? (en ? "Loading…" : "Chargement…") : emptyLabel || (en ? "Select…" : "Sélectionner…")}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>

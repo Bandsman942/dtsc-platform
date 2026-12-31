@@ -222,9 +222,10 @@ export function FinanceReferenceSelect({ organizationId, kind, name, label, loca
 
   const options = useMemo(() => !selected || items.some((item) => item.id === selected.id) ? items : [selected, ...items], [items, selected]);
 
+  // A choice already made stays in the form while the list is read: a field turned off would be sent empty.
   return <div className="grid min-w-0 gap-2">
     <Input value={search} onChange={(event) => { touched.current = true; setSearch(event.target.value); }} disabled={disabled} aria-label={en ? `Search ${label}` : `Rechercher ${label}`} placeholder={en ? `Search ${label.toLowerCase()}…` : `Rechercher ${label.toLowerCase()}…`} />
-    <select name={name} aria-label={en ? `Select ${label}` : `Sélectionner ${label}`} aria-busy={loading} value={selected?.id || ""} required={required} disabled={disabled || loading} onChange={(event) => { touched.current = true; const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm">
+    <select name={name} aria-label={en ? `Select ${label}` : `Sélectionner ${label}`} aria-busy={loading} value={selected?.id || ""} required={required} disabled={disabled || (loading && !selected)} onChange={(event) => { touched.current = true; const next = options.find((item) => item.id === event.target.value) || null; setSelected(next); onOptionChange?.(next); }} className="h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-base text-dtsc-ink outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus disabled:opacity-60 md:text-sm">
       <option value="">{loading ? (en ? "Loading…" : "Chargement…") : emptyLabel || (en ? "Select…" : "Sélectionner…")}</option>
       {options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
     </select>
