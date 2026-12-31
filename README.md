@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.91.0
+## Version du dépôt · v1.92.0
+
+Projets et livrables passent au nouveau design (#1440). Un projet s’ouvre sur une seule fiche : ce qui reste avant de le terminer, ses jalons, livrables, risques, équipe, factures par devise et historique. On peut désormais modifier un projet et tout ce qu’il contient, rouvrir un projet terminé, retirer un jalon ou un livrable avec un motif, corriger et renvoyer un livrable refusé. Les responsables et les validateurs sont prévenus, et la notification ouvre la bonne fiche. Personne ne juge son propre livrable ; les montants facturés suivent les droits Finance. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_PROJECTS.md#règles-1440).
 
 SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. Mise à jour de sécurité ciblée de ws 7.5.15 vers 7.5.16 (analyseur de bundle ; deux avis de déni de service élevés), sans changement d’API ni exception au contrôle des dépendances. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
 
