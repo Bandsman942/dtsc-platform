@@ -34,12 +34,12 @@ import { cancelEnterpriseProjectMilestoneApproval } from "@/lib/enterprise/proje
 import { ensureProjectMilestoneApprovalSubmissionVersion, recordProjectMilestoneApprovalDecision } from "@/lib/enterprise/projects-assets/milestone-approval-coordination";
 import { decideEnterpriseProjectMilestone } from "@/lib/enterprise/projects-assets/project-controls";
 import { decideEnterprisePurchaseApproval } from "@/lib/enterprise/procurement/purchase-service";
-import { notifyUser } from "@/lib/notifications";
+import { APPROVALS_TAKEN_BACK_HERE } from "@/lib/enterprise/core-v2/approval-record";
+import { tellWork, type WorkNotice } from "@/lib/enterprise/core-v2/work-notices";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { applyProfessionalApprovalAction, ApprovalCoordinationError, ensureApprovalSubmissionVersion, recordApprovalDecision } from "@/lib/standard-work-coordination/approval-coordination";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 type Params = { params: Promise<{ organizationId: string; id: string }> };
 type CurrentApproval = { id: string; organizationId: string; targetEntityType: string; targetEntityId: string; requestedByUserId: string; approverUserId: string; status: string; revision: number };
@@ -102,6 +102,8 @@ async function decideDomainApproval(organizationId: string, current: CurrentAppr
     if (current.targetEntityType === "EnterpriseTimesheet" && revision !== null) return withdrawEnterpriseTimesheet(organizationId, current.targetEntityId, actorUserId, { revision, reason }, { canManage });
     if (current.targetEntityType === "EnterprisePayrollRun" && revision !== null) return withdrawEnterprisePayrollRun(organizationId, current.targetEntityId, actorUserId, { revision }, { canManage });
     if (current.targetEntityType === "EnterpriseEmploymentContract") throw new ApprovalCoordinationError("TARGET_ACTION_NOT_SUPPORTED", 409, "Ce contrat se modifie depuis sa fiche, dans Ressources humaines.");
+    // The request alone would go, and its record would wait for a decision that nobody can take any more.
+    if (!APPROVALS_TAKEN_BACK_HERE.includes(current.targetEntityType)) throw new ApprovalCoordinationError("TARGET_ACTION_NOT_SUPPORTED", 409, "Cette demande se retire depuis la fiche concernée, dans son module.");
     return decideAssignedEnterpriseApproval(args);
   }
 
@@ -133,6 +135,8 @@ export async function POST(req: Request, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ error: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "La décision demandée est invalide." }, { status: 400 });
   const current = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } }); if (!current||current.targetEntityType==="EnterpriseMeetingMinutesVersion") return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
+  // The reason of a decision is read in the record: this notice says only that one was taken.
+  const tell = (notice: WorkNotice, people: string[], targetUrl?: string) => tellWork(prisma, { organizationId, actorUserId: session.userId, notice, people, id: current.id, revision: current.revision, targetEntityType: current.targetEntityType, targetUrl });
   try {
     if(current.targetEntityType==="EnterpriseMeeting"&&!await canReadMeetingSource({organizationId,userId:session.userId,meetingId:current.targetEntityId}))return NextResponse.json({error:"NOT_FOUND"},{status:404});
     if (current.targetEntityType === SUPPLIER_RETURN_TARGET) await assertSupplierReturnReviewAccess(organizationId, session.userId, current);
@@ -161,14 +165,14 @@ export async function POST(req: Request, { params }: Params) {
         if (revision === null) throw new ApprovalCoordinationError("TARGET_NOT_FOUND", 404, "Cette facture est introuvable.");
         await decideSalesInvoiceAssignedApproval(organizationId, current.targetEntityId, session.userId, { action: "REQUEST_CORRECTION", revision, reason: data.decisionComment });
         const updated = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } });
-        if (current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title: "Correction de facture demandée", body: data.decisionComment || "Corrigez puis soumettez de nouveau la facture.", targetUrl: `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(current.targetEntityId)}` });
+        await tell("approval.changes", [current.requestedByUserId], enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId));
         await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_APPROVAL_REQUEST_CORRECTION", entity: "EnterpriseApproval", entityId: id, request: req, metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId } });
         await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action: data.action } });
         return NextResponse.json({ ok: true, approval: updated });
       }
       const result = await applyProfessionalApprovalAction({ organizationId, approvalId: id, actorUserId: session.userId, canManage: access.canManage, action: data.action, reason: data.decisionComment, delegateUserId: data.delegateUserId, revision: data.revision });
-      const recipientId = data.action === "REQUEST_CORRECTION" ? current.requestedByUserId : data.action === "DELEGATE" ? result.approval.approverUserId : current.approverUserId;
-      if (recipientId !== session.userId) await notifyUser({ userId: recipientId, organizationId, type: "ENTERPRISE_APPROVAL", title: data.action === "REQUEST_CORRECTION" ? "Correction demandée" : data.action === "DELEGATE" ? "Validation déléguée" : "Correction soumise", body: data.decisionComment || "Une action est attendue sur cette validation.", targetUrl: workCoordinationDeepLink("APPROVAL", id) });
+      const step = { REQUEST_CORRECTION: ["approval.changes", current.requestedByUserId], DELEGATE: ["approval.delegated", result.approval.approverUserId], RESUBMIT: ["approval.resent", current.approverUserId] } as const;
+      await tell(step[data.action][0], [step[data.action][1]]);
       await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_APPROVAL_${data.action}`, entity: "EnterpriseApproval", entityId: id, request: req, metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId, fromStatus: current.status, toStatus: result.approval.status } });
       await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action: data.action } });
       return NextResponse.json({ ok: true, ...result });
@@ -196,7 +200,7 @@ export async function POST(req: Request, { params }: Params) {
     const approval = await prisma.enterpriseApproval.findFirst({ where: { id, organizationId, archivedAt: null } });
     // A Finance refusal, or a decision on time and pay, has already told its author in its own transaction.
     const told = financeDecisionIsTold(current.targetEntityType, data.action);
-    if (!told && current.requestedByUserId !== session.userId) await notifyUser({ userId: current.requestedByUserId, organizationId, type: "ENTERPRISE_APPROVAL", title: data.action === "APPROVE" ? "Validation approuvée" : data.action === "REJECT" ? "Validation rejetée" : "Validation annulée", body: data.decisionComment || "Une décision a été prise sur votre demande de validation.", targetUrl: current.targetEntityType === "EnterpriseSalesInvoice" ? `/enterprise-modules/FINANCE_RECEIVABLES?invoiceId=${encodeURIComponent(current.targetEntityId)}` : current.targetEntityType === "EnterprisePurchase" ? enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId) : workCoordinationDeepLink("APPROVAL", id) });
+    if (!told) await tell(data.action === "APPROVE" ? "approval.approved" : data.action === "REJECT" ? "approval.refused" : "approval.cancelled", [current.requestedByUserId, ...(data.action === "CANCEL" ? [current.approverUserId] : [])], ["EnterpriseSalesInvoice", "EnterprisePurchase"].includes(current.targetEntityType) ? enterpriseApprovalTargetDeepLink(current.targetEntityType, current.targetEntityId) : undefined);
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_APPROVAL_${data.action}`, entity: "EnterpriseApproval", entityId: id, request: req, metadata: { organizationId, targetEntityType: current.targetEntityType, targetEntityId: current.targetEntityId, fromStatus: current.status, toStatus: approval?.status, reviewedVersionId: data.reviewedVersionId || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id, action: data.action } });
     return NextResponse.json({ ok: true, approval });

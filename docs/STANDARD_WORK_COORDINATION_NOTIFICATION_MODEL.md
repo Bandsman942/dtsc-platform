@@ -76,3 +76,22 @@ Les logs peuvent inclure le type, le destinataire, l'organisation, l'objet, la c
 Le formulaire expose un rappel facultatif 15/30/60 min ou 24 h. EnterpriseWorkReminder (type MEETING_START_1270) utilise la clé tenant/réunion/destinataire/début/délai, et l'envoi atomique avec Notification + Web Push outbox ne contient aucun titre de réunion. Réévaluation des droits et annulation si obsolète. Le transport interne /api/internal/workflows/process?meetingReminders=1 exige MEETING_REMINDER_WORKER_SECRET et MEETING_REMINDER_WORKER_ENABLED=true. Planification effective à configurer et certifier avant commercialisation ; aucune reprise des rappels historiques.
 
 Cron Vercel candidat : /api/internal/workflows/process?meetingReminders=1 toutes les minutes, exige les deux flags MEETING_REMINDER_WORKER_ENABLED et MEETING_REMINDER_CRON_ENABLED et CRON_SECRET pour GET. Ne pas activer sans validation ; secret manuel distinct pour dispatch contrôlé. Les rappels déjà dus restent valides jusqu'au début, aucune création tardive.
+
+## Règles depuis #1513
+
+### Notices de travail
+
+`tellWork` écrit la notification et l’envoi au téléphone dans la même transaction, dans la langue de la personne, avec un lien vers la fiche. Une même étape n’est dite qu’une fois. Un motif, un client ou un montant n’y figure jamais.
+
+### Service de rappels
+
+`lib/enterprise/reminders` rappelle douze sortes de dates : tâche, demande sans réponse, validation en attente, contrat, contrat de travail et essai, devis, facture à encaisser, facture à payer, entretien, retour de matériel, jalon ou livrable, lot proche de la péremption.
+
+- Passage toutes les 15 minutes (`/api/internal/workflows/process?workReminders=1`) ; une entreprise est lue une fois par jour, entre 7 h et 20 h chez elle.
+- Une date est dite une fois avant et, si elle est dépassée depuis moins de 7 jours, une fois après. Une attente est rappelée trois fois au plus. Une date qui change est rappelée de nouveau.
+- Plusieurs dates de même sorte font une seule notification. Les droits sont relus au moment de l’envoi.
+- `EnterpriseWorkReminder` garde ce qui est parti (`WORK_DATE_1513`) et le jour déjà lu (`WORK_DATE_DAY_1513`). Aucune migration.
+- Réglage par entreprise : `Organization.settingsJson.reminders`, par `GET` et `PATCH /administration/reminders`, réservé au propriétaire et aux administrateurs.
+- Réunions et calendrier gardent leurs rappels à l’heure. L’alerte quotidienne des lots à moins de 30 jours reste en place.
+
+Désactivé par défaut. Pour l’activer en Production : `WORK_REMINDER_WORKER_ENABLED=true` et `WORK_REMINDER_CRON_ENABLED=true`, avec le `CRON_SECRET` existant. `WORK_REMINDER_WORKER_SECRET`, facultatif et différent, permet un passage manuel.

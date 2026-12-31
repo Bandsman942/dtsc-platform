@@ -18,6 +18,8 @@ import {
 const optionalId = z.union([z.literal(""), z.string().trim().min(1).max(160)]).optional();
 const optionalText = (max = 5000) => z.union([z.literal(""), z.string().trim().max(max)]).optional();
 const optionalDate = z.union([z.literal(""), z.coerce.date()]).optional();
+/** The day something is due, as the company writes it. It takes the place of an instant, which said another day abroad. */
+const optionalDay = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => !Number.isNaN(Date.parse(`${day}T00:00:00.000Z`)) && new Date(`${day}T00:00:00.000Z`).toISOString().startsWith(day))]).nullable().optional();
 const prioritySchema = z.enum(TASK_PRIORITIES).default("NORMAL");
 
 const sourceFields = {
@@ -35,6 +37,7 @@ const enterpriseTaskCreateBase = z.object({
   departmentId: optionalId,
   startAt: optionalDate,
   dueAt: optionalDate,
+  dueOn: optionalDay,
   parentTaskId: optionalId,
   ...sourceFields,
 });
@@ -56,6 +59,7 @@ export const enterpriseTaskUpdateSchema = z.object({
   departmentId: optionalId,
   startAt: optionalDate,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseTaskActionSchema = z.object({
@@ -72,6 +76,9 @@ export const enterpriseRequestCreateSchema = z.object({
   assignedToUserId: optionalId,
   departmentId: optionalId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
+  /** Sent as soon as it is written. Without it, the request is kept as a draft. */
+  submit: z.boolean().optional(),
   ...sourceFields,
 });
 
@@ -84,6 +91,7 @@ export const enterpriseRequestUpdateSchema = z.object({
   assignedToUserId: optionalId,
   departmentId: optionalId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseRequestActionSchema = z.object({
@@ -189,6 +197,7 @@ export const enterpriseMeetingDecisionTaskSchema = z.object({
   assignedToUserId: optionalId,
   departmentId: optionalId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseMeetingDecisionRequestSchema=enterpriseRequestCreateSchema.omit({sourceModule:true,sourceEntityType:true,sourceEntityId:true}).strict();

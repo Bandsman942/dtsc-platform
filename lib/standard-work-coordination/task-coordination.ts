@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { getEnterpriseCoreV2Access, canMutateOwnedObject, enterpriseTaskVisibilityWhere } from "@/lib/enterprise/core-v2/access";
+import { tellWork } from "@/lib/enterprise/core-v2/work-notices";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
@@ -18,7 +19,7 @@ export async function getTaskCoordinationContext(args: {
   session: SessionPayload;
   organizationId: string;
   taskId: string;
-  action: "read" | "write";
+  action: "read" | "submit";
 }) {
   const access = await getEnterpriseCoreV2Access({
     session: args.session,
@@ -78,6 +79,7 @@ export async function applyTaskCoordinationAction(args: {
   organizationId: string;
   taskId: string;
   actorUserId: string;
+  canSeeAll: boolean;
   payload: z.infer<typeof taskCoordinationActionSchema>;
 }) {
   const { organizationId, taskId, actorUserId, payload } = args;
@@ -86,7 +88,7 @@ export async function applyTaskCoordinationAction(args: {
       const item = await tx.enterpriseTaskChecklistItem.create({
         data: { organizationId, taskId, title: payload.title, position: payload.position, createdById: actorUserId },
       });
-      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_CHECKLIST_ITEM_ADDED", summary: `Élément de checklist ajouté : ${payload.title}.` });
+      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_CHECKLIST_ITEM_ADDED", summary: `Élément de checklist ajouté : ${payload.title}.`, subject: payload.title });
       return { item };
     });
   }
@@ -98,7 +100,7 @@ export async function applyTaskCoordinationAction(args: {
         where: { id: current.id },
         data: { isCompleted: payload.completed, completedAt: payload.completed ? new Date() : null, completedById: payload.completed ? actorUserId : null },
       });
-      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: payload.completed ? "TASK_CHECKLIST_ITEM_COMPLETED" : "TASK_CHECKLIST_ITEM_REOPENED", summary: payload.completed ? `Checklist terminée : ${item.title}.` : `Checklist rouverte : ${item.title}.` });
+      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: payload.completed ? "TASK_CHECKLIST_ITEM_COMPLETED" : "TASK_CHECKLIST_ITEM_REOPENED", summary: payload.completed ? `Checklist terminée : ${item.title}.` : `Checklist rouverte : ${item.title}.`, subject: item.title });
       return { item };
     });
   }
@@ -107,7 +109,7 @@ export async function applyTaskCoordinationAction(args: {
       const current = await tx.enterpriseTaskChecklistItem.findFirst({ where: { id: payload.checklistItemId, organizationId, taskId } });
       if (!current) throw new TaskCoordinationError("CHECKLIST_ITEM_NOT_FOUND", 404, "Élément de checklist introuvable.");
       await tx.enterpriseTaskChecklistItem.delete({ where: { id: current.id } });
-      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_CHECKLIST_ITEM_DELETED", summary: `Élément de checklist supprimé : ${current.title}.` });
+      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_CHECKLIST_ITEM_DELETED", summary: `Élément de checklist supprimé : ${current.title}.`, subject: current.title });
       return { deletedId: current.id };
     });
   }
@@ -115,7 +117,8 @@ export async function applyTaskCoordinationAction(args: {
     if (payload.predecessorTaskId === taskId) throw new TaskCoordinationError("DEPENDENCY_CYCLE", 409, "Une tâche ne peut pas dépendre d’elle-même.");
     return prisma.$transaction(async (tx) => {
       const tasks = await tx.enterpriseTask.findMany({
-        where: { organizationId, id: { in: [payload.predecessorTaskId, taskId] }, archivedAt: null },
+        // A task that this person cannot read is not named to them by linking it.
+        where: { AND: [enterpriseTaskVisibilityWhere({ organizationId, userId: actorUserId, canSeeAll: args.canSeeAll }), { id: { in: [payload.predecessorTaskId, taskId] } }] },
         select: { id: true, title: true },
       });
       if (tasks.length !== 2) throw new TaskCoordinationError("DEPENDENCY_TASK_NOT_FOUND", 404, "Une des tâches liées est introuvable dans cette entreprise.");
@@ -125,7 +128,7 @@ export async function applyTaskCoordinationAction(args: {
       const dependency = await tx.enterpriseTaskDependency.create({
         data: { organizationId, predecessorId: payload.predecessorTaskId, successorId: taskId, dependencyType: payload.dependencyType, createdById: actorUserId },
       });
-      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_DEPENDENCY_ADDED", summary: `Dépendance ajoutée avec la tâche ${payload.predecessorTaskId}.` });
+      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_DEPENDENCY_ADDED", summary: "Dépendance ajoutée.", subject: tasks.find((task) => task.id === payload.predecessorTaskId)?.title });
       return { dependency };
     });
   }
@@ -146,12 +149,14 @@ export async function applyTaskCoordinationAction(args: {
       const blocker = await tx.enterpriseTaskBlocker.create({
         data: { organizationId, taskId, reason: payload.reason, responsibleUserId: payload.responsibleUserId || null, createdById: actorUserId },
       });
-      const task = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId }, select: { status: true, revision: true } });
+      const task = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId }, select: { status: true, revision: true, title: true, createdByUserId: true, assignedToUserId: true } });
       if (!task) throw new TaskCoordinationError("TASK_NOT_FOUND", 404, "Tâche introuvable.");
       if (["TODO", "IN_PROGRESS"].includes(task.status)) {
         await tx.enterpriseTask.update({ where: { id: taskId }, data: { status: "BLOCKED", revision: { increment: 1 } } });
       }
-      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_BLOCKED", summary: `Blocage déclaré : ${payload.reason}.`, fromStatus: task.status, toStatus: "BLOCKED" });
+      await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_BLOCKED", summary: `Blocage déclaré : ${payload.reason}.`, comment: payload.reason, fromStatus: task.status, toStatus: "BLOCKED" });
+      await tellWork(tx, { organizationId, actorUserId, notice: "task.blocked", people: [task.createdByUserId, task.assignedToUserId].filter((person) => person !== payload.responsibleUserId), id: taskId, revision: task.revision + 1, name: task.title });
+      await tellWork(tx, { organizationId, actorUserId, notice: "task.blocker", people: [payload.responsibleUserId], id: taskId, revision: task.revision + 1, name: task.title });
       return { blocker };
     });
   }
@@ -165,8 +170,10 @@ export async function applyTaskCoordinationAction(args: {
     const remaining = await tx.enterpriseTaskBlocker.count({ where: { organizationId, taskId, status: "OPEN" } });
     if (!remaining) {
       await tx.enterpriseTask.updateMany({ where: { id: taskId, organizationId, status: "BLOCKED" }, data: { status: "IN_PROGRESS", revision: { increment: 1 } } });
+      const task = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId }, select: { title: true, revision: true, createdByUserId: true, assignedToUserId: true } });
+      if (task) await tellWork(tx, { organizationId, actorUserId, notice: "task.resumed", people: [task.createdByUserId, task.assignedToUserId], id: taskId, revision: task.revision, name: task.title });
     }
-    await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_BLOCKER_RESOLVED", summary: `Blocage résolu : ${payload.resolutionComment}.`, fromStatus: "BLOCKED", toStatus: remaining ? "BLOCKED" : "IN_PROGRESS" });
+    await addTaskEvent(tx, { organizationId, taskId, actorUserId, eventType: "TASK_BLOCKER_RESOLVED", summary: `Blocage résolu : ${payload.resolutionComment}.`, comment: payload.resolutionComment, fromStatus: "BLOCKED", toStatus: remaining ? "BLOCKED" : "IN_PROGRESS" });
     return { blocker };
   });
 }
@@ -193,7 +200,7 @@ async function requireActiveMember(tx: Prisma.TransactionClient, organizationId:
   if (!member) throw new TaskCoordinationError("ASSIGNEE_NOT_ALLOWED", 400, "Le responsable du blocage doit être membre actif de cette entreprise.");
 }
 
-async function addTaskEvent(tx: Prisma.TransactionClient, input: { organizationId: string; taskId: string; actorUserId: string; eventType: string; summary: string; fromStatus?: string; toStatus?: string }) {
+async function addTaskEvent(tx: Prisma.TransactionClient, input: { organizationId: string; taskId: string; actorUserId: string; eventType: string; summary: string; fromStatus?: string; toStatus?: string; subject?: string; comment?: string }) {
   await tx.enterpriseOperationalEvent.create({
     data: {
       organizationId: input.organizationId,
@@ -204,6 +211,7 @@ async function addTaskEvent(tx: Prisma.TransactionClient, input: { organizationI
       actorUserId: input.actorUserId,
       fromStatus: input.fromStatus || null,
       toStatus: input.toStatus || null,
+      ...(input.subject || input.comment ? { metadataJson: { ...(input.subject ? { subject: input.subject } : {}), ...(input.comment ? { comment: input.comment } : {}) } } : {}),
     },
   });
 }

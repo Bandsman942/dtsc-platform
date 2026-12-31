@@ -99,11 +99,13 @@ requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.
   "decideEnterpriseProjectMilestone",
   "cancelEnterpriseProjectMilestoneApproval",
 ]);
-requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", [
+// #1513: what an approval bears on is read from one table, whatever its kind.
+requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["presentApprovals("]);
+requireTokens("lib/enterprise/approval-facts.ts", [
   "EnterpriseProjectMilestone",
   "enterpriseProjectMilestone.findMany",
-  "project.reference",
-  "project.name",
+  "reference: true",
+  "row.project.name",
 ]);
 requireTokens("lib/enterprise/approval-targets.ts", [
   'EnterpriseProjectMilestone: "PROJECTS_SERVICES"',

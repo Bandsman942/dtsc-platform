@@ -1,3 +1,15 @@
+## 2027-01-01 — v1.97.0 candidate — Tâches, demandes et validations au nouveau design, et rappels (#1513)
+
+- Tâches : « Mes tâches », « Équipe » et « Projets ». En retard, aujourd’hui et bloquées en un geste. Tableau à glisser sur ordinateur. Une tâche terminée se rouvre.
+- Un membre peut cocher les points de sa tâche, signaler un blocage et répondre à une demande : le serveur le lui refusait.
+- Demandes : envoyées dès leur création. Sans destinataire, quelqu’un est toujours prévenu. Un brouillon n’est lu que par son auteur. Une validation en attente bloque aussi « Marquer comme traitée ».
+- Validations : nature, nom, montant, demandeur et ancienneté dans la liste. Quatre familles. La version à juger est figée à l’ouverture, sans étape de plus. Budget restant et collègues absents dans la fiche. Une facture client peut y être décidée.
+- Le détail d’une validation n’est plus lisible par une personne sans accès au module d’origine.
+- Retirer une demande d’argent ou de stock se fait dans son écran : la retirer ici laissait la fiche en attente.
+- Notifications dans la langue de chacun, avec un lien vers la fiche, sans motif ni montant.
+- Service de rappels pour douze sortes de dates, réglable par entreprise dans Administration › Paramètres. Désactivé tant que la plateforme ne l’active pas. Un devis s’ouvre depuis son rappel.
+- Aucune migration. [Règles](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#règles-depuis-1513).
+
 ## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.

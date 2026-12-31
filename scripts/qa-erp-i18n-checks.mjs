@@ -83,7 +83,7 @@ if (!i18nEngine.includes("translateEnterpriseCore") || !i18nEngine.includes("ent
 
 for (const surfacePath of enterpriseCoreSurfaces) {
   const source = read(surfacePath);
-  if (!source.includes("enterpriseCoreT") && surfacePath !== "components/enterprise/core-v2/erp-v2-ui.tsx") {
+  if (!source.includes("enterpriseCoreT") && !source.includes("workText(locale)") && surfacePath !== "components/enterprise/core-v2/erp-v2-ui.tsx") {
     failures.push(`${surfacePath} doit utiliser le helper Enterprise Core canonique.`);
   }
   if (source.includes('const en = locale === "en"') || /\ben\s*\?\s*["']/.test(source)) {

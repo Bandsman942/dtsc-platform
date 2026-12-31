@@ -7,13 +7,15 @@ Le module **Validations** centralise les décisions sans dupliquer l’objet mé
 
 ## Consulter la file
 
-La file présente le contexte de chaque validation, son statut et sa cible. Une validation en attente s’ouvre dans le détail : la liste ne propose plus d’action rapide permettant d’approuver ou de rejeter sans revue.
+**À décider** montre ce qui vous attend, le plus ancien en premier, avec le montant, le demandeur et l’ancienneté. **À corriger**, **Mes demandes**, **Traitées** et, pour les administrateurs, **Toute l’entreprise** complètent la vue. « Argent », « Personnel », « Stock » et « Travail » filtrent en un geste.
+
+Le détail se lit par le demandeur, le validateur et les personnes qui ont accès au module d’origine. Pour les autres, la ligne dit sa nature et son état, rien de plus.
 
 ## Préparer la revue
 
-Avant une décision finale, ouvrez la validation et préparez sa revue. Le serveur crée ou retourne la version immuable soumise avec son snapshot métier.
+La version à juger est figée dès que le validateur ouvre la fiche : il n’a rien à demander. La fiche montre ce qui est soumis et ce qui aide à décider : lignes, montants, budget restant, collègues absents.
 
-Le détail affiche les champs utiles du snapshot, le numéro de version et le lien vers la source. La version affichée devient la référence de la décision.
+Douze natures se décident dans leur propre écran, avec tous leurs éléments (paiement, écriture, facture fournisseur, clôture financière, rapprochement, avoirs, contrat commercial, ordre de production…). **Ouvrir pour décider** y mène.
 
 ## Approuver ou rejeter
 
@@ -51,7 +53,9 @@ Le serveur contrôle l’organisation, l’approbateur éligible, la version rel
 
 ## Expérience guidée
 
-Le détail utilise un éditeur adapté au mobile. Les motifs invalides sont signalés localement avec conservation de la saisie. Aucun raccourci de liste ne contourne la revue versionnée.
+Le geste principal reste en bas de l’écran, les autres sont dans le menu. Chaque décision dit ce qu’elle entraîne avant d’être prise. La paie, la clôture de caisse et les transferts redemandent votre mot de passe.
+
+Une décision qui attend est rappelée après deux jours, trois fois au plus. L’entreprise règle ce délai dans **Administration entreprise › Paramètres › Rappels**.
 
 ## Dépannage
 

@@ -73,7 +73,8 @@ export function enterpriseRequestVisibilityWhere({
   return {
     organizationId,
     archivedAt: null,
-    ...(canSeeAll ? {} : { OR: [{ requestedByUserId: userId }, { assignedToUserId: userId }] }),
+    // A draft belongs to its author until it is sent, whoever it is written for.
+    OR: [{ requestedByUserId: userId }, { status: { not: "DRAFT" }, ...(canSeeAll ? {} : { assignedToUserId: userId }) }],
   };
 }
 

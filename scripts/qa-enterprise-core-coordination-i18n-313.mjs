@@ -29,7 +29,8 @@ for (const key of frKeys) {
 
 for (const file of targets) {
   const source = read(file);
-  check(source.includes("enterpriseCoreT"), `${file} must use the canonical Enterprise Core translator`);
+  // #1513: the requests and the approvals read the catalogue of the daily work, through the same engine.
+  check(source.includes("enterpriseCoreT") || source.includes("workText(locale)"), `${file} must use a canonical translator`);
   check(!/locale\s*===\s*["']en["']\s*\?\s*["'`]/.test(source), `${file} still contains a local locale===en customer-copy ternary`);
   check(!/\ben\s*\?\s*["'`]/.test(source), `${file} still contains a local en customer-copy ternary`);
   check(!source.includes('"en-GB"') && !source.includes('"fr-FR"') && !source.includes('"en-US"'), `${file} must not hardcode visible date locales`);
@@ -57,10 +58,10 @@ check(!meetingCoordination.includes(">{status}</button>"), "Raw agenda status mu
 check(!meetingCoordination.includes("{task.title} · {task.status}"), "Raw linked task status must not be rendered");
 
 const requests = read("components/enterprise/core-v2/enterprise-requests-workspace.tsx");
-check(requests.includes('searchParams.get("request")'), "Requests deep-link contract must remain intact");
-check(requests.includes("items={corePriorityChoices(locale)}"), "Request priority filter must use canonical locale-aware choices");
-check(requests.includes("actionsFor(requestRecord, canManage, locale"), "Request action helper must receive locale explicitly");
-check(requests.includes('enterpriseCoreT(locale, "requests.open.named", { title: requestRecord.title })'), "Request dynamic open label must be canonical i18n");
+check(requests.includes('address.get("request")'), "Requests deep-link contract must remain intact");
+check(requests.includes("...priorityItems(locale)]"), "Request priority filter must use canonical locale-aware choices");
+check(requests.includes("label: t(`r.act.${action}`)"), "Request action helper must receive locale explicitly");
+check(requests.includes('openLabel={t("open", { name: entry.title })}'), "Request dynamic open label must be canonical i18n");
 check(!requests.includes("priorityChoicesEn") && !requests.includes("priorityChoicesFr"), "Request workspace must not use parallel FR/EN priority arrays");
 check(!requests.includes("pendingAction?.action} ·"), "Raw request action code must not render in the confirmation dialog");
 
@@ -68,22 +69,23 @@ const requestForm = read("components/enterprise/core-v2/request-form.tsx");
 check(requestForm.includes("items={corePriorityChoices(locale)}"), "Request form must use canonical locale-aware priority choices");
 check(!requestForm.includes("priorityChoicesEn") && !requestForm.includes("priorityChoicesFr"), "Request form must not use parallel FR/EN priority arrays");
 
+const workParts = read("components/enterprise/professional/work-parts.tsx");
 const requestCoordination = read("components/enterprise/core-v2/request-coordination-panel.tsx");
-check(requestCoordination.includes("coreFormatEnterpriseDate(item.createdAt, locale)"), "Request coordination dates must use the locale-aware helper");
-check(requestCoordination.includes("requestCoordinationEventLabel(locale, event.eventType)"), "Request lifecycle event type must be projected through a localized label");
-check(requestCoordination.includes("coreStatusLabel(locale, event.fromStatus)"), "Request lifecycle source status must be localized");
-check(requestCoordination.includes("coreStatusLabel(locale, event.toStatus)"), "Request lifecycle destination status must be localized");
+check(requestCoordination.includes("dayAndHour(locale, comment.at)"), "Request coordination dates must use the locale-aware helper");
+check(workParts.includes("known(locale, `ev.${entry.type.replace(/^ENTERPRISE_/, \"\")}`) || t(\"ev.other\")") && requests.includes("{...workHistory(locale)}"), "Request lifecycle event type must be projected through a localized label");
+check(requestCoordination.includes("workStatus(locale, task.status)") && requestCoordination.includes("approvalStatus(locale, approval.status)"), "The statuses of the tasks and of the decisions of a request must be localized");
+check(requests.includes("workStatus(locale, id, true)") && workParts.includes("known(locale, `${many ? \"sts\" : \"st\"}.${status}`) || statusLabel(locale, status)"), "Request statuses must be localized");
 check(!requestCoordination.includes("<StatusBadge>{event.eventType}</StatusBadge>"), "Raw request lifecycle event type must not render");
 
 const approvals = read("components/enterprise/core-v2/enterprise-approvals-workspace.tsx");
-check(approvals.includes('searchParams.get("approval")'), "Approvals deep-link contract must remain intact");
-check(approvals.includes("approvalActions(approval, locale"), "Approval action helper must receive locale explicitly");
-check(approvals.includes("approvalTargetLabel(locale, approval.targetEntityType)"), "Approval target type must be localized in list projections");
+check(approvals.includes('address.get("approval")'), "Approvals deep-link contract must remain intact");
+check(approvals.includes("approvalActions(record, locale"), "Approval action helper must receive locale explicitly");
+check(approvals.includes("canonicalApprovalTargetLabel(approval.targetEntityType, locale)"), "Approval target type must be localized in list projections");
 check(!approvals.includes("pending?.approval.targetEntityType}>{"), "Approval confirmation must not rely on a raw target type label");
 
 const approvalCoordination = read("components/enterprise/core-v2/approval-coordination-panel.tsx");
-check(approvalCoordination.includes("coreFormatEnterpriseDate(version.submittedAt, locale)"), "Approval version date must use the locale-aware helper");
-check(approvalCoordination.includes("coreFormatEnterpriseDate(decision.createdAt, locale)"), "Approval decision date must use the locale-aware helper");
+check(approvalCoordination.includes("day(locale, version.submittedAt)"), "Approval version date must use the locale-aware helper");
+check(approvalCoordination.includes("day(locale, decision.createdAt)"), "Approval decision date must use the locale-aware helper");
 check(approvalCoordination.includes("approvalDecisionLabel(locale, decision.decision)"), "Approval decision codes must be projected through localized labels");
 check(!approvalCoordination.includes("<StatusBadge>{decision.decision}</StatusBadge>"), "Raw approval decision code must not render");
 
