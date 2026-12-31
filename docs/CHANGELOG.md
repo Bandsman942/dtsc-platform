@@ -6,6 +6,7 @@
 - Le modèle reçoit le texte des documents de la branche affichée comme donnée (48 000 caractères au plus) et, pour un modèle qui lit les images (`requiredCapabilities.vision`), les quatre dernières images. Étape `ATTACHMENTS` en tête de la réponse.
 - `AssistantAttachment.extractedText` ajouté à `HEALTH_ENCRYPTED_FIELDS` ; fichiers sous `assistant-attachments/` dans le bucket privé existant. Effacement des fichiers orphelins à la suppression d’une conversation, à l’envoi d’un fichier et pendant la rétention de l’IA entreprise.
 - Interface : « Joindre un fichier » dans le menu « + », puces dans la saisie et sous la question envoyée, statut annoncé poliment. Contrat `AI_HARNESS.attachments`, `scripts/qa-ai-attachments-lot8-4.mjs` dans la régression. Migration additive `20261231140000_assistant_attachments`.
+- CI : le job « Authenticated browser acceptance » passe de 30 à 40 minutes au plus ; il dure environ 26 minutes et a été coupé deux fois à sa limite sur un exécuteur plus lent, toutes ses étapes déjà réussies.
 
 ## 2026-12-31 — v1.91.1 candidate — Assistant IA : un modèle refusé laisse la place à un autre (#1496)
 
