@@ -8,6 +8,7 @@
  */
 
 export const ASSISTANT_STEP_KINDS = [
+  "ATTACHMENTS",
   "TIME",
   "WEB",
   "NEWS",

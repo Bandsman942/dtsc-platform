@@ -116,6 +116,7 @@ export function ToolCallRow({ label, status, tone = "neutral", icon, children, d
 }
 
 const STEP_LABEL_KEYS: Record<AssistantStep["kind"], string> = {
+  ATTACHMENTS: "stepAttachments",
   TIME: "stepTime",
   WEB: "stepWeb",
   NEWS: "stepNews",

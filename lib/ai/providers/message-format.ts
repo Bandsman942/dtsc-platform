@@ -58,6 +58,11 @@ export function buildOpenAiResponsesInput(messages: AiProviderInputMessage[]) {
       }
       continue;
     }
+    const images = message.role === "user" && "images" in message ? message.images : undefined;
+    if (images?.length) {
+      input.push({ role: "user", content: [{ type: "input_text", text: message.content }, ...images.map((url) => ({ type: "input_image", image_url: url }))] });
+      continue;
+    }
     input.push({ role: message.role, content: message.content });
   }
   return input;
@@ -81,6 +86,11 @@ export function buildChatCompletionsMessages(messages: AiProviderInputMessage[],
           function: { name: toolCall.name, arguments: serializeToolArguments(toolCall.arguments) },
         })),
       });
+      continue;
+    }
+    const images = message.role === "user" && "images" in message ? message.images : undefined;
+    if (images?.length) {
+      output.push({ role: "user", content: [{ type: "text", text: message.content }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))] });
       continue;
     }
     output.push({ role: message.role, content: message.content });

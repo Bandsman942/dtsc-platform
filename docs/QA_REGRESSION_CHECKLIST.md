@@ -35,6 +35,17 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 8 4/4 : pièces jointes
+
+- [ ] Chatbot puis IA entreprise, ordinateur puis iPhone, FR puis EN : « + », puis « Joindre un fichier », choisir un PDF et un CSV ; deux puces apparaissent, l’envoi attend la fin du chargement ; envoyer une question sur ces fichiers : la réponse les cite et commence par « 2 pièces jointes lues ».
+- [ ] Recharger la conversation : les puces restent sous la question ; Modifier puis envoyer la question : la nouvelle version garde ses fichiers ; Régénérer s’appuie encore sur eux.
+- [ ] Retirer une puce avant l’envoi ; essayer un fichier de 3 Mo, un fichier .docx et une image renommée en .png : chaque refus est annoncé sous la saisie et rien n’est envoyé.
+- [ ] Image : avec un modèle qui lit les images, la réponse la décrit ; sans modèle de ce type, l’envoi de l’image est refusé avec le message prévu.
+- [ ] Mode Agent : « Joindre un fichier » n’apparaît pas.
+- [ ] Supprimer la conversation : ses fichiers disparaissent du stockage.
+- [ ] Lecteur d’écran : chaque puce est nommée, le retrait annonce « Retirer … », le statut d’envoi est lu sans déplacer le focus.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA lot 8 3/4 : commandes « / », style et citations
 
 - [ ] Chatbot puis IA entreprise, ordinateur (clavier seul) puis iPhone, FR puis EN : « / » ouvre le menu, « /sty » ne garde que style et longueur, les flèches déplacent la sélection, Entrée prend, Échap ferme sans arrêter une réponse ; aucune commande n’envoie de message.

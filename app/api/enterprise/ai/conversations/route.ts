@@ -8,7 +8,8 @@ import { enterpriseAiConversationCreateSchema, enterpriseAiConversationListSchem
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { describeMessageVersions, versionMembersWhere } from "@/lib/ai/message-versions";
+import { describeMessageVersions, versionGroupId, versionMembersWhere } from "@/lib/ai/message-versions";
+import { listAssistantAttachmentViews } from "@/lib/ai/assistant-attachments";
 
 export async function GET(req: Request) {
   const startedAt = Date.now();
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
   const memberFilters = conversations.map((conversation) => versionMembersWhere(conversation.id, conversation.messages)).filter((where) => where !== null);
   const versionMembers = memberFilters.length ? await prisma.enterpriseAiMessage.findMany({ where: { organizationId, deletedAt: null, OR: memberFilters }, select: { id: true, versionOfId: true, createdAt: true } }) : [];
   const versions = describeMessageVersions(conversations.flatMap((conversation) => conversation.messages), versionMembers);
+  const attachments = await listAssistantAttachmentViews("ENTERPRISE", conversations.flatMap((conversation) => conversation.messages.filter((message) => message.role === "user").map((message) => versionGroupId(message))));
   const preferenceByConversationId = new Map(preferences.map((preference) => [preference.conversationId, preference]));
   const feedbackByMessageId = new Map(feedback.map((item) => [item.messageId, item.value]));
 
@@ -81,6 +83,7 @@ export async function GET(req: Request) {
         steps: message.stepsJson,
         feedbackValue: feedbackByMessageId.get(message.id) || null,
         version: versions.get(message.id) ?? null,
+        attachments: message.role === "user" ? attachments.get(versionGroupId(message)) ?? [] : [],
       })),
     })),
     projects: projects.map((project) => ({ id: project.id, name: project.name, updatedAt: project.updatedAt.toISOString(), _count: project._count })),

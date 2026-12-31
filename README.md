@@ -6,19 +6,15 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.91.1
+## Version du dépôt · v1.92.0
 
-Les assistants IA répondent même quand un fournisseur refuse un modèle (#1496). Un autre modèle permis par l’offre et les règles de données prend le relais, et l’étape « Un autre modèle a répondu » l’indique. Une demande refusée pour son contenu n’est envoyée à aucun autre modèle. La Console montre les modèles refusés avec leur motif. Les modèles arrêtés par OpenAI quittent la liste à la date annoncée. [Règles et recette](docs/STANDARD_AI_OPENROUTER_INTEGRATION.md#refus-dun-modèle-1496).
+Les assistants IA acceptent des pièces jointes (lot 8 du design 3.0, sous-lot 4/4, qui termine le lot). Dans le Chatbot et l’Assistant IA entreprise, « Joindre un fichier » dans le menu « + » ajoute jusqu’à quatre fichiers à la question : PDF, texte, CSV ou JSON jusqu’à 2 Mo, et images JPEG, PNG ou WebP jusqu’à 4 Mo quand un modèle disponible lit les images. Chaque fichier apparaît en puce dans la saisie, puis sous la question envoyée ; la réponse indique « N pièces jointes lues » dans ses étapes.
 
-SIH 3.0 — lot 1B (#1492) : registre paginé des séjours et lits, unités du référentiel ERP, affectations et transferts transactionnels, libération à la sortie, historique et revue locale des doublons potentiels. Le socle #1489 (admission locale, navigation sectorielle, validation pharmacien) reste en place. Préparation du dossier ANICNS, aucune homologation revendiquée. Mise à jour de sécurité ciblée de ws 7.5.15 vers 7.5.16 (analyseur de bundle ; deux avis de déni de service élevés), sans changement d’API ni exception au contrôle des dépendances. [Matrice et état des lots](docs/DTSC_SIH_3_ANICNS.md).
+Les fichiers restent dans le stockage privé existant. Le texte lu dans un document est chiffré comme les données de santé, avec la clé déjà en place. Toutes les versions d’une question gardent ses fichiers ; ils sont effacés avec la conversation, et ceux qui n’ont jamais été envoyés le sont après 24 heures. Le mode Agent ne prend pas de pièce jointe.
 
-Santé : les deux motifs d’une consultation sont chiffrés au stockage et réservés à une habilitation clinique explicite. Les lecteurs administratifs conservent les références et les états autorisés, sans les motifs, allergies, traitements ni notes de rendez-vous dans les réponses Consultations ; les activités des soignants respectent aussi les droits cliniques. La reprise des anciens motifs utilise le traitement existant ; ce correctif ciblé ne certifie pas tout le secteur Santé (#1146/#1456).
+Migration additive `20261231140000_assistant_attachments` (table `AssistantAttachment`). Aucune variable d’environnement ni réglage du stockage.
 
-Les assistants IA prennent des commandes « / » (lot 8 du design 3.0, sous-lot 3/4). Taper « / » au début de la saisie ouvre un menu que l’on filtre en écrivant : modes (Agent, Studio pour la dernière réponse), sources à activer, style et longueur de la réponse, notes de mémoire à insérer comme modèle de texte. Les flèches choisissent, Entrée prend, Échap ferme ; une commande prépare la saisie ou un réglage et n’envoie jamais rien. Les mêmes choix restent dans le menu « + » pour le tactile.
-
-Dans l’IA entreprise, chaque citation d’une réponse s’ouvre sur sa source dans la rubrique Sources, avec la page citée. Les réglages de la conversation utilisent le sélecteur commun au lieu des listes natives, et le style « Executive » devient « Synthèse pour la direction ».
-
-Les changements IA et de confidentialité précédents restent en place.
+Les changements précédents restent en place : relais vers un autre modèle quand un fournisseur en refuse un (#1496), SIH 3.0 lots 1A et 1B, confidentialité des consultations.
 
 ## Parcours
 

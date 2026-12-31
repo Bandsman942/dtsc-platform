@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { sweepAssistantAttachments } from "@/lib/ai/assistant-attachments";
 
 /**
  * Erases the conversations of the enterprise assistant (#1361).
@@ -120,5 +121,7 @@ export async function applyEnterpriseAiRetention(now = new Date()) {
       if (rows < BATCH) break;
     }
   }
-  return { companies: companies.size, expiredConversations: total.expired, deletedConversations: total.deleted, deletedMessages: total.messages, complete };
+  // Files of the assistants whose question was just erased, or never sent (lot 8 4/4).
+  const attachments = Date.now() < deadline ? await sweepAssistantAttachments({ now, limit: 500 }).catch(() => ({ erased: 0 })) : { erased: 0 };
+  return { companies: companies.size, expiredConversations: total.expired, deletedConversations: total.deleted, deletedMessages: total.messages, erasedAttachments: attachments.erased, complete };
 }

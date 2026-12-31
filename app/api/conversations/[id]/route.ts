@@ -12,7 +12,8 @@ import { getActiveOrganizationId } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { describeMessageVersions, displayedMessage, selectMessageVersion, versionMembersWhere } from "@/lib/ai/message-versions";
+import { describeMessageVersions, displayedMessage, selectMessageVersion, versionGroupId, versionMembersWhere } from "@/lib/ai/message-versions";
+import { listAssistantAttachmentViews, sweepAssistantAttachments } from "@/lib/ai/assistant-attachments";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -33,7 +34,9 @@ export async function GET(req: Request, { params }: Params) {
   const membersWhere = versionMembersWhere(id, conversation.messages);
   const members = membersWhere ? await prisma.message.findMany({ where: membersWhere, select: { id: true, versionOfId: true, createdAt: true } }) : [];
   const versions = describeMessageVersions(conversation.messages, members);
-  const messages = conversation.messages.map((message) => ({ ...message, version: versions.get(message.id) ?? null }));
+  // Files joined to each question belong to its first version (lot 8 4/4).
+  const attachments = await listAssistantAttachmentViews("CHAT", conversation.messages.filter((message) => message.role === "user").map((message) => versionGroupId(message)));
+  const messages = conversation.messages.map((message) => ({ ...message, version: versions.get(message.id) ?? null, attachments: message.role === "user" ? attachments.get(versionGroupId(message)) ?? [] : [] }));
   const preference = await getChatConversationPreference({ conversationId: id, userId: session.userId, organizationId });
   return NextResponse.json({ conversation: { ...conversation, messages, preference: chatPreferenceView(preference) } });
 }
@@ -183,6 +186,8 @@ export async function DELETE(req: Request, { params }: Params) {
     prisma.chatConversationPreference.deleteMany({ where: { conversationId: id, userId: session.userId, organizationId } }),
     prisma.conversation.deleteMany({ where: { id, userId: session.userId, organizationId } }),
   ]);
+  // The files joined to its questions go with the conversation (lot 8 4/4).
+  await sweepAssistantAttachments({ userId: session.userId, limit: 200 }).catch((error) => console.error("Assistant attachment sweep failed", error));
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { action: "conversation_delete", conversationId: id } });
   return NextResponse.json({ ok: true });

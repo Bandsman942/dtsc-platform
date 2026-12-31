@@ -1,3 +1,13 @@
+## 2026-12-31 — v1.92.0 candidate — Harnais IA lot 8 4/4 : pièces jointes (#1484)
+
+- `lib/ai/assistant-attachment-contract.ts` (limites, types, signature des images, `assistantAttachmentPrompt`) et `lib/ai/assistant-attachments.ts` (`uploadAssistantAttachment`, `linkAssistantAttachments`, `loadAssistantAttachmentContext`, `listAssistantAttachmentViews`, `discardAssistantAttachment`, `sweepAssistantAttachments`).
+- `POST /api/ai/attachments` (multipart, `surface` `CHAT` ou `ENTERPRISE`) et `DELETE /api/ai/attachments/[id]` : même origine, session, limite de débit, Zod, accès IA entreprise, ApiLog, AuditLog `ENTERPRISE_AI_ATTACHMENT_UPLOADED`. Documents lus par `extractKnowledgeText` ; images refusées si leurs premiers octets ne correspondent pas au type, ou si aucun modèle autorisé ne lit les images (`IMAGE_MODEL_UNAVAILABLE`).
+- `POST /api/chat/v2` et `POST /api/enterprise/ai/chat` acceptent `attachmentIds` (4 au plus, nouvelle question seulement, hors mode Agent) ; les fichiers sont joints dans la transaction qui écrit la question, tous ou aucun (`409 ATTACHMENTS_UNAVAILABLE`). Ils appartiennent à la première version de la question.
+- Le modèle reçoit le texte des documents de la branche affichée comme donnée (48 000 caractères au plus) et, pour un modèle qui lit les images (`requiredCapabilities.vision`), les quatre dernières images. Étape `ATTACHMENTS` en tête de la réponse.
+- `AssistantAttachment.extractedText` ajouté à `HEALTH_ENCRYPTED_FIELDS` ; fichiers sous `assistant-attachments/` dans le bucket privé existant. Effacement des fichiers orphelins à la suppression d’une conversation, à l’envoi d’un fichier et pendant la rétention de l’IA entreprise.
+- Interface : « Joindre un fichier » dans le menu « + », puces dans la saisie et sous la question envoyée, statut annoncé poliment. Contrat `AI_HARNESS.attachments`, `scripts/qa-ai-attachments-lot8-4.mjs` dans la régression. Migration additive `20261231140000_assistant_attachments`.
+- CI : le job « Authenticated browser acceptance » passe de 30 à 40 minutes au plus ; il dure environ 26 minutes et a été coupé deux fois à sa limite sur un exécuteur plus lent, toutes ses étapes déjà réussies.
+
 ## 2026-12-31 — v1.91.1 candidate — Assistant IA : un modèle refusé laisse la place à un autre (#1496)
 
 - Un modèle refusé par son fournisseur (403) n’arrête plus la réponse : un autre modèle permis par l’offre et les règles de données répond. L’étape « Un autre modèle a répondu » l’indique, dans le chat, l’IA entreprise et l’Agent.
@@ -29,6 +39,7 @@
 - Ajout de `HealthConsultation.reason` au chiffrement existant AES-256-GCM ; les deux motifs restent lisibles par les soignants habilités. Reprise idempotente par le worker existant, sans migration. Ne pas retirer la lecture chiffrée ou les clés lors d’un retour arrière.
 - Les GET Consultations liste/détail masquent les deux motifs, allergies et traitements pour un lecteur non clinique, et ne chargent pas les rendez-vous auxiliaires pour ce lecteur. Activité du personnel : les motifs sont sélectionnés uniquement avec les permissions cliniques des modules concernés. Réponses privées non mises en cache.
 - QA PostgreSQL #1468 renforcée : rôles, tenant voisin, révocation, conversion, écriture et reprise du motif détaillé ; données fictives uniquement. #1146/#1456/#1467 restent distincts.
+
 ## 2026-12-30 — v1.89.0 candidate — Harnais IA lot 8 3/4 : commandes « / », style dans la saisie, citations cliquables
 
 - `lib/ai/assistant-commands.ts` (`AssistantCommand`, `assistantCommandQuery`, `filterAssistantCommands`) et `components/chat/assistant-commands.tsx` (`buildAssistantCommands`, `useAssistantMemoryTemplates`) : quatre groupes (modes, sources, style et longueur, mémoire), filtre sans accents.
