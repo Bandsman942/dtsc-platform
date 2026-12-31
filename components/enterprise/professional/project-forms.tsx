@@ -207,5 +207,6 @@ export function TeamForm({ organizationId, lookups, project, editing, onClose, o
         : <p className="text-body text-dtsc-muted">{t("pj.team.everyone")}</p>}
     <Field label={t("projects.projectRole")} required help=""><NativeSelect name="role" defaultValue={editing?.role || "MEMBER"} items={keeping(memberRoles.choices(locale), editing?.role, editing?.role)} /></Field>
     <Field label={t("pj.team.share")} required help=""><Input name="allocationPercent" type="number" inputMode="numeric" min="1" max="100" defaultValue={editing?.allocationPercent || 100} required /></Field>
+    {editing ? null : <p className="text-meta text-dtsc-muted">{t("projects.descriptionSuffix")}</p>}
   </FinanceFormDialog>;
 }

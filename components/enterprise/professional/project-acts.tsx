@@ -11,7 +11,7 @@ import type { BusinessContextAction } from "@/components/workspace/context-actio
 import { PROJECT_REASONED_ACTIONS, type ProjectAction } from "@/lib/enterprise/projects-assets/project-rules";
 
 /** What a decision says before it is taken, and what it sends once it is. `reason`: read by the people concerned. */
-export type ProjectAct = Pick<FinanceDecision, "title" | "consequence" | "confirmLabel" | "destructive" | "reason" | "fields" | "approver" | "approverLabel"> & { about: string; done: string; write: (form: FormData) => Promise<unknown> };
+export type ProjectAct = Pick<FinanceDecision, "title" | "consequence" | "confirmLabel" | "destructive" | "reason" | "fields" | "approver" | "approverLabel" | "approverIndependent"> & { about: string; done: string; write: (form: FormData) => Promise<unknown> };
 type Start = (act: ProjectAct) => void;
 const said = (form: FormData, name = "reason") => String(form.get(name) || "").trim() || null;
 
@@ -93,7 +93,7 @@ export function itemActions(locale: ProfessionalErpLocale, base: string, project
         step("refuse", XCircle, "people.refuse", "pj.ms.refuseTold", `approvals/${approval.id}/actions`, (form) => ({ action: "REJECT", revision: approval.revision, decisionComment: said(form) || undefined }), { reason: "required", destructive: true }),
       ] : []),
       ...(item.canComplete ? [step("complete", CheckCircle2, "pj.act.complete", "pj.ms.completeTold", url, send("COMPLETE"))] : []),
-      ...(item.canSubmit ? [step("submit", Send, item.status === "REJECTED" ? "pj.dl.resend" : "pj.ms.submit", "pj.ms.submitTold", url, (form) => ({ action: "SUBMIT_APPROVAL", revision: item.revision, approverUserId: said(form, "approverUserId") }), { approver: "PROJECTS_SERVICES", approverLabel: t("pj.ms.approver") })] : []),
+      ...(item.canSubmit ? [step("submit", Send, item.status === "REJECTED" ? "pj.dl.resend" : "pj.ms.submit", "pj.ms.submitTold", url, (form) => ({ action: "SUBMIT_APPROVAL", revision: item.revision, approverUserId: said(form, "approverUserId") }), { approver: "PROJECTS_SERVICES", approverIndependent: true, approverLabel: t("pj.ms.approver") })] : []),
       ...change,
       ...(item.canWithdraw ? [step("withdraw", Undo2, "pj.withdraw", "pj.ms.withdrawTold", url, send("WITHDRAW"))] : []),
       ...(item.canReopen ? [step("reopen", RotateCcw, item.status === "CANCELLED" ? "pj.bringBack" : "pj.act.reopen", "pj.ms.reopenTold", url, send("REOPEN"), { reason: "required" })] : []),

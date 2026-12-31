@@ -31,6 +31,9 @@ export const PROJECT_MESSAGES: Record<string, Message> = {
   MILESTONE_APPROVER_REQUIRED: { fr: "Choisissez qui valide ce jalon.", en: "Choose who approves this milestone." },
   MILESTONE_REJECTION_REASON_REQUIRED: { fr: "Dites pourquoi le jalon est refusé.", en: "Say why the milestone is rejected." },
   PENDING_APPROVAL_EXISTS: { fr: "Ce jalon attend déjà une décision. Reprenez-le avant de l’envoyer à quelqu’un d’autre.", en: "This milestone is already waiting for a decision. Take it back before sending it to someone else." },
+  APPROVER_NOT_ELIGIBLE: { fr: "Cette personne ne peut plus valider ce jalon. Choisissez un autre validateur.", en: "This person can no longer approve this milestone. Choose another approver." },
+  APPROVAL_DECISION_DENIED: { fr: "Cette décision revient au validateur désigné.", en: "This decision belongs to the named approver." },
+  WRONG_APPROVER: { fr: "Cette décision revient au validateur désigné.", en: "This decision belongs to the named approver." },
   APPROVAL_CANCEL_DENIED: { fr: "Seuls l’auteur de la demande et un responsable du module peuvent la reprendre.", en: "Only the author of the request and a manager of the module can take it back." },
 
   PROJECT_DELIVERABLE_NOT_FOUND: { fr: "Ce livrable n’est plus disponible. Actualisez la liste.", en: "This deliverable is no longer available. Refresh the list." },
