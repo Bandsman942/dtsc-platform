@@ -1,10 +1,9 @@
 import { NONPROFIT_PROJECT_TYPES } from "@/lib/enterprise/sector-experience";
 import { z } from "zod";
 
-export const enterpriseProjectCreateSchema = z.object({
+const projectFields = {
   name: z.string().trim().min(2).max(240),
   description: z.string().trim().max(8000).optional().nullable(),
-  programId: z.string().trim().min(1).max(191).optional().nullable(),
   projectType: z.enum(["CLIENT", "INTERNAL", "SERVICE", "IMPLEMENTATION", ...NONPROFIT_PROJECT_TYPES]).default("CLIENT"),
   businessPartyId: z.string().trim().min(1).optional().nullable(),
   contractId: z.string().trim().min(1).optional().nullable(),
@@ -16,12 +15,8 @@ export const enterpriseProjectCreateSchema = z.object({
   indicativeBudget: z.coerce.number().nonnegative().max(1_000_000_000_000).optional().nullable(),
   startDate: z.coerce.date().optional().nullable(),
   targetEndDate: z.coerce.date().optional().nullable(),
-  members: z.array(z.object({
-    employeeId: z.string().trim().min(1),
-    role: z.string().trim().min(2).max(120).default("MEMBER"),
-    allocationPercent: z.coerce.number().int().min(1).max(100).default(100),
-  })).max(500).default([]),
-}).superRefine((value, ctx) => {
+};
+const clientNamed = (value: { projectType: string; businessPartyId?: string | null; contractId?: string | null }, ctx: z.RefinementCtx) => {
   if (value.projectType === "CLIENT" && !value.businessPartyId && !value.contractId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -29,14 +24,38 @@ export const enterpriseProjectCreateSchema = z.object({
       message: "Un projet client doit référencer un client ou un contrat client.",
     });
   }
+};
+
+export const enterpriseProjectCreateSchema = z.object({
+  ...projectFields,
+  programId: z.string().trim().min(1).max(191).optional().nullable(),
+  members: z.array(z.object({
+    employeeId: z.string().trim().min(1),
+    role: z.string().trim().min(2).max(120).default("MEMBER"),
+    allocationPercent: z.coerce.number().int().min(1).max(100).default(100),
+  })).max(500).default([]),
+}).superRefine(clientNamed);
+
+/** The whole record as it should read: a field left empty is emptied. The program of an NGO has its own operation. */
+export const enterpriseProjectUpdateSchema = z.object({
+  ...projectFields,
+  revision: z.coerce.number().int().positive(),
+}).superRefine((value, ctx) => {
+  clientNamed(value, ctx);
+  if (value.indicativeBudget != null && !value.currency) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["currency"], message: "Choisissez la devise du budget indicatif." });
 });
 
+export const projectMemberSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("ADD"), employeeId: z.string().trim().min(1), role: z.string().trim().min(2).max(120), allocationPercent: z.coerce.number().int().min(1).max(100).default(100) }),
+  z.object({ action: z.literal("REMOVE"), employeeId: z.string().trim().min(1) }),
+]);
+
 export const projectTransitionSchema = z.object({
-  action: z.enum(["PLAN", "START", "MARK_AT_RISK", "BLOCK", "RESUME", "COMPLETE", "CLOSE", "CANCEL"]),
+  action: z.enum(["PLAN", "START", "MARK_AT_RISK", "BLOCK", "RESUME", "COMPLETE", "REOPEN", "CLOSE", "CANCEL"]),
   revision: z.coerce.number().int().positive(),
   comment: z.string().trim().max(4000).optional().nullable(),
 }).superRefine((value, ctx) => {
-  if (["MARK_AT_RISK", "BLOCK", "CANCEL"].includes(value.action) && (!value.comment || value.comment.trim().length < 3)) {
+  if (["MARK_AT_RISK", "BLOCK", "REOPEN", "CANCEL"].includes(value.action) && (!value.comment || value.comment.trim().length < 3)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["comment"], message: "Un motif est requis pour cette transition." });
   }
 });
@@ -50,13 +69,16 @@ export const projectMilestoneCreateSchema = z.object({
 });
 
 export const projectMilestoneTransitionSchema = z.object({
-  action: z.enum(["COMPLETE", "SUBMIT_APPROVAL"]),
+  action: z.enum(["COMPLETE", "SUBMIT_APPROVAL", "WITHDRAW", "CANCEL", "REOPEN"]),
   revision: z.coerce.number().int().positive(),
   approverUserId: z.string().trim().min(1).optional().nullable(),
   comment: z.string().trim().max(4000).optional().nullable(),
 }).superRefine((value, ctx) => {
   if (value.action === "SUBMIT_APPROVAL" && !value.approverUserId) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["approverUserId"], message: "Un validateur est requis pour ce jalon." });
+  }
+  if (["CANCEL", "REOPEN"].includes(value.action) && (!value.comment || value.comment.trim().length < 3)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["comment"], message: "Un motif est requis pour cette action." });
   }
 });
 
@@ -70,11 +92,11 @@ export const projectDeliverableCreateSchema = z.object({
 });
 
 export const projectDeliverableTransitionSchema = z.object({
-  action: z.enum(["SUBMIT", "ACCEPT", "REQUEST_CHANGES", "REJECT"]),
+  action: z.enum(["SUBMIT", "ACCEPT", "REQUEST_CHANGES", "REJECT", "WITHDRAW", "CANCEL", "REOPEN"]),
   revision: z.coerce.number().int().positive(),
   comment: z.string().trim().max(4000).optional().nullable(),
 }).superRefine((value, ctx) => {
-  if (["REQUEST_CHANGES", "REJECT"].includes(value.action) && (!value.comment || value.comment.trim().length < 3)) {
+  if (["REQUEST_CHANGES", "REJECT", "CANCEL", "REOPEN"].includes(value.action) && (!value.comment || value.comment.trim().length < 3)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["comment"], message: "Un motif de revue est requis." });
   }
 });
@@ -109,6 +131,15 @@ export const projectIssueCreateSchema = z.object({
   ownerUserId: z.string().trim().min(1).optional().nullable(),
   dueDate: z.coerce.date().optional().nullable(),
 });
+
+const itemRevision = { revision: z.coerce.number().int().positive() };
+/** Each kind of record of a project is corrected with the fields it was created with. */
+export const projectItemUpdateSchema = z.discriminatedUnion("kind", [
+  projectMilestoneCreateSchema.extend({ kind: z.literal("MILESTONE"), itemId: z.string().trim().min(1).max(191), ...itemRevision }),
+  projectDeliverableCreateSchema.extend({ kind: z.literal("DELIVERABLE"), itemId: z.string().trim().min(1).max(191), ...itemRevision }),
+  projectRiskCreateSchema.extend({ kind: z.literal("RISK"), itemId: z.string().trim().min(1).max(191), ...itemRevision }),
+  projectIssueCreateSchema.extend({ kind: z.literal("ISSUE"), itemId: z.string().trim().min(1).max(191), ...itemRevision }),
+]);
 
 export const projectIssueTransitionSchema = z.object({
   action: z.enum(["RESOLVE", "CLOSE", "REOPEN"]),

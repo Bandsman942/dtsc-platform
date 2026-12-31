@@ -1,3 +1,12 @@
+## 2026-12-31 — v1.93.0 candidate — Projets et livrables au nouveau design (#1440)
+
+- Une liste et une fiche par projet : filtres en un geste, « Avant de terminer », jalons, livrables, risques, équipe, factures et historique. Livrables : mêmes gestes, même fiche.
+- Modifier un projet, un jalon, un livrable, un risque, un incident ou un rôle dans l’équipe, avec les anciennes valeurs dans l’historique. Rouvrir un projet terminé ; retirer un jalon ou un livrable avec un motif.
+- Un livrable refusé se corrige et se renvoie. Personne ne juge un livrable qu’il a créé ou envoyé. Un jalon envoyé peut être repris.
+- Responsables, chef de projet, auteurs et validateurs sont prévenus ; la notification ouvre la bonne fiche et ne contient jamais le motif.
+- Factures du projet par devise, selon les droits Finance. Totaux, retards et export calculés sur toute la sélection.
+- Aucune migration. [Projets](ERP_PROFESSIONAL_PROJECTS.md#règles-1440), [livrables](ERP_PROFESSIONAL_DELIVERABLES.md#écran-et-recette-1440).
+
 ## 2026-12-31 — v1.92.0 candidate — Harnais IA lot 8 4/4 : pièces jointes (#1484)
 
 - `lib/ai/assistant-attachment-contract.ts` (limites, types, signature des images, `assistantAttachmentPrompt`) et `lib/ai/assistant-attachments.ts` (`uploadAssistantAttachment`, `linkAssistantAttachments`, `loadAssistantAttachmentContext`, `listAssistantAttachmentViews`, `discardAssistantAttachment`, `sweepAssistantAttachments`).

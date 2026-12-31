@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
-import { prisma } from "@/lib/prisma";
+import { readProjectRecord } from "@/lib/enterprise/projects-assets/project-record";
 
 type Params = { params: Promise<{ organizationId: string; projectId: string }> };
 
@@ -22,25 +22,10 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId, projectId } = await params;
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "PROJECTS_SERVICES", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const project = await prisma.enterpriseProject.findFirst({
-    where: { id: projectId, organizationId, archivedAt: null },
-    include: {
-      program: { select: { id: true, reference: true, name: true } },
-      contract: { select: { id: true, reference: true, title: true, status: true } },
-      members: { where: { status: "ACTIVE" }, orderBy: { createdAt: "asc" }, include: { employee: { select: { id: true, employeeNumber: true, displayName: true, workEmail: true } } } },
-      milestones: { orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] },
-      deliverables: { orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }] },
-      risks: { orderBy: [{ severity: "desc" }, { dueDate: "asc" }, { createdAt: "desc" }] },
-      issues: { orderBy: [{ priority: "desc" }, { dueDate: "asc" }, { createdAt: "desc" }] },
-    },
-  });
+  const project = await readProjectRecord(session, organizationId, projectId);
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const accepted = project.deliverables.filter((item) => item.status === "ACCEPTED").length;
-  const progressPercent = project.deliverables.length > 0
-    ? Math.round((accepted / project.deliverables.length) * 100)
-    : project.progressPercent;
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "project-overview", projectId } });
-  return NextResponse.json({ project: { ...project, progressPercent }, canManage: access.canManage });
+  return NextResponse.json({ project, canManage: access.canManage }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PATCH(req: Request, { params }: Params) {

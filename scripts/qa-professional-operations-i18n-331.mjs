@@ -1,3 +1,4 @@
+import { deliverableScreens, projectScreens } from "./lib/project-screens.mjs";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -50,8 +51,9 @@ const files = {
   inventory: read("components/enterprise/professional/enterprise-inventory-operations-workspace.tsx"),
   sites: read("components/enterprise/professional/enterprise-sites-workspace.tsx"),
   projectsRouter: read("components/enterprise/professional/enterprise-projects-deliverables-workspace.tsx"),
-  projects: read("components/enterprise/professional/enterprise-projects-services-workspace.tsx"),
-  deliverables: read("components/enterprise/professional/enterprise-time-deliverables-workspace.tsx"),
+  // #1440: each of these two screens is written in several files.
+  projects: projectScreens(),
+  deliverables: deliverableScreens(),
   assets: read("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx"),
   helper: read("components/enterprise/professional/professional-erp-i18n.ts"),
   i18n: read("lib/i18n.ts"),
@@ -100,7 +102,7 @@ for (const marker of [
 const projectContract = `${files.projects}\n${files.deliverables}`;
 for (const marker of [
   "/projects", "/deliverables", '"SUBMIT"', '"ACCEPT"', '"REQUEST_CHANGES"', '"REJECT"',
-  "revision: review.item.revision", 'role: "MEMBER"', "allocationPercent: 100",
+  "revision: item.revision", "revision: project.revision", 'role: "MEMBER"', "allocationPercent: 100",
 ]) need(projectContract, marker, "projets — invariants");
 
 for (const marker of [

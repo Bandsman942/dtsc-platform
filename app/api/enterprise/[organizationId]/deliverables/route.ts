@@ -4,9 +4,32 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { financeBusinessDateRange } from "@/lib/enterprise/accounting/http";
+import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { deliverableRights, readableDocumentTitles } from "@/lib/enterprise/projects-assets/project-record";
+import { DELIVERABLE_EDITABLE, DELIVERABLE_SETTLED, PROJECT_OPEN_STATUSES, projectIsOpen } from "@/lib/enterprise/projects-assets/project-rules";
+import { deliverableSubmitters } from "@/lib/enterprise/projects-assets/projects";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
+
+/**
+ * What waits for this person, what is late, what they lead. A deliverable names no reviewer: it waits for whoever leads
+ * the module and neither made it nor sent it.
+ */
+async function deliverableViews(organizationId: string, userId: string, canReview: boolean, today: Date): Promise<Record<string, Prisma.EnterpriseProjectDeliverableWhereInput>> {
+  const open = { archivedAt: null, status: { in: PROJECT_OPEN_STATUSES } };
+  let toReview: Prisma.EnterpriseProjectDeliverableWhereInput = { id: { in: [] } };
+  if (canReview) {
+    const waiting = await prisma.enterpriseProjectDeliverable.findMany({ where: { organizationId, status: "SUBMITTED", project: open, createdByUserId: { not: userId } }, select: { id: true }, take: 2000 });
+    const submitters = await deliverableSubmitters(prisma, organizationId, waiting.map((item) => item.id));
+    toReview = { id: { in: waiting.map((item) => item.id).filter((id) => submitters.get(id) !== userId) } };
+  }
+  return {
+    TO_REVIEW: toReview,
+    LATE: { project: open, dueDate: { lt: today }, status: { notIn: DELIVERABLE_SETTLED } },
+    MINE: { project: open, ownerUserId: userId, status: { notIn: DELIVERABLE_SETTLED } },
+  };
+}
 
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -31,14 +54,16 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get("pageSize") || 25) || 25));
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim() || "";
+  const scope = (url.searchParams.get("scope") || "").toUpperCase();
+  const id = url.searchParams.get("id")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
   const projectId = url.searchParams.get("projectId")?.trim() || "";
-  const where: Prisma.EnterpriseProjectDeliverableWhereInput = {
+  const base: Prisma.EnterpriseProjectDeliverableWhereInput = {
     organizationId,
+    ...(id ? { id } : {}),
     project: { archivedAt: null },
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
-    ...(status ? { status } : {}),
     ...(projectId ? { projectId } : {}),
     ...(search
       ? {
@@ -51,10 +76,17 @@ export async function GET(req: Request, { params }: Params) {
       : {}),
   };
 
-  const [rawItems, total, submitted, accepted, overdue] = await Promise.all([
+  const today = new Date(`${await resolveEnterpriseBusinessDate(prisma, organizationId)}T00:00:00.000Z`);
+  const views = await deliverableViews(organizationId, session.userId, Boolean(manageAccess), today);
+  // An unknown view lists nothing: it must not pass for the whole list.
+  const where: Prisma.EnterpriseProjectDeliverableWhereInput = { AND: [base, ...(status ? [{ status }] : []), ...(scope ? [views[scope] ?? { id: { in: [] } }] : [])] };
+  const everywhere = { organizationId, project: { archivedAt: null } };
+
+  const [rawItems, total, submitted, accepted, overdue, byStatus, viewCounts] = await Promise.all([
     prisma.enterpriseProjectDeliverable.findMany({
       where,
-      orderBy: [{ status: "asc" }, { dueDate: "asc" }, { updatedAt: "desc" }],
+      // What is still expected first, the nearest day at the top.
+      orderBy: [{ acceptedAt: { sort: "asc", nulls: "first" } }, { dueDate: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
@@ -63,21 +95,14 @@ export async function GET(req: Request, { params }: Params) {
       },
     }),
     prisma.enterpriseProjectDeliverable.count({ where }),
-    prisma.enterpriseProjectDeliverable.count({
-      where: { organizationId, project: { archivedAt: null }, status: "SUBMITTED" },
-    }),
-    prisma.enterpriseProjectDeliverable.count({
-      where: { organizationId, project: { archivedAt: null }, status: "ACCEPTED" },
-    }),
-    prisma.enterpriseProjectDeliverable.count({
-      where: {
-        organizationId,
-        project: { archivedAt: null },
-        dueDate: { lt: new Date() },
-        status: { notIn: ["ACCEPTED", "REJECTED"] },
-      },
-    }),
+    prisma.enterpriseProjectDeliverable.count({ where: { ...everywhere, status: "SUBMITTED" } }),
+    prisma.enterpriseProjectDeliverable.count({ where: { ...everywhere, status: "ACCEPTED" } }),
+    prisma.enterpriseProjectDeliverable.count({ where: { AND: [everywhere, views.LATE] } }),
+    prisma.enterpriseProjectDeliverable.groupBy({ by: ["status"], where: base, _count: { _all: true }, orderBy: { status: "asc" } }),
+    Promise.all(Object.values(views).map((view) => prisma.enterpriseProjectDeliverable.count({ where: { AND: [base, view] } }))),
   ]);
+  // Each filter says how many deliverables it opens, under the same search and period.
+  const statusTotals: Record<string, number> = { ...Object.fromEntries(byStatus.map((group) => [group.status, group._count._all])), ...Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]])) };
 
   const deliverableIds = rawItems.map((item) => item.id);
   const approvedEntries = deliverableIds.length
@@ -100,17 +125,25 @@ export async function GET(req: Request, { params }: Params) {
     timeByDeliverable.set(entry.deliverableId, current);
   }
 
+  const ownerIds = [...new Set(rawItems.flatMap((item) => item.ownerUserId ? [item.ownerUserId] : []))];
+  const [owners, submitters, titles] = await Promise.all([
+    ownerIds.length ? prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, email: true } }) : [],
+    deliverableSubmitters(prisma, organizationId, deliverableIds),
+    readableDocumentTitles(session, organizationId, rawItems),
+  ]);
+  const names = new Map(owners.map((user) => [user.id, user.name || user.email]));
+
   const items = rawItems.map((item) => {
-    const independentReviewer = item.createdByUserId !== session.userId;
     const time = timeByDeliverable.get(item.id) || { approvedMinutes: 0, billableMinutes: 0 };
     return {
       ...item,
       approvedMinutes: time.approvedMinutes,
       billableMinutes: time.billableMinutes,
-      canSubmit: Boolean(writeAccess && ["DRAFT", "CHANGES_REQUESTED"].includes(item.status)),
-      canAccept: Boolean(manageAccess && independentReviewer && item.status === "SUBMITTED"),
-      canRequestChanges: Boolean(manageAccess && independentReviewer && item.status === "SUBMITTED"),
-      canReject: Boolean(manageAccess && independentReviewer && item.status === "SUBMITTED"),
+      ownerName: (item.ownerUserId && names.get(item.ownerUserId)) || null,
+      documentTitle: (item.documentId && titles.get(item.documentId)) || null, documentHidden: Boolean(item.documentId && !titles.has(item.documentId)),
+      canEdit: Boolean(writeAccess && projectIsOpen(item.project.status) && DELIVERABLE_EDITABLE.includes(item.status)),
+      late: Boolean(item.dueDate && item.dueDate < today && projectIsOpen(item.project.status) && !DELIVERABLE_SETTLED.includes(item.status)),
+      ...deliverableRights(item, item.project.status, submitters.get(item.id), session.userId, { write: Boolean(writeAccess), manage: Boolean(manageAccess) }),
     };
   });
 
@@ -124,8 +157,9 @@ export async function GET(req: Request, { params }: Params) {
   return NextResponse.json({
     items,
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
+    statusTotals,
     metrics: { submitted, accepted, overdue },
     canWrite: Boolean(writeAccess),
     canManage: Boolean(manageAccess),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

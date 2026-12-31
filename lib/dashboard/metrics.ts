@@ -48,6 +48,7 @@ import type { SessionPayload } from "@/lib/session";
 import { dashboardModuleDependencies, dashboardWidgets, listDashboardWidgets, organizationWideRetailWidgets, type DashboardMetrics, type DashboardWidgetId } from "./registry";
 import { getBusinessSubtypeSelection } from "@/lib/enterprise/business-subtype-selection";
 import { resolveDashboardPeriod, type DashboardFilters } from "./period";
+import { DELIVERABLE_SETTLED, PROJECT_OPEN_STATUSES } from "@/lib/enterprise/projects-assets/project-rules";
 
 type Metric = DashboardMetrics["metrics"][number];
 const ExactLedgerAmount = Prisma.Decimal.clone({ precision: 48 });
@@ -596,7 +597,7 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
         prisma.enterpriseProjectDeliverable.count({ where: { ...base, status: "SUBMITTED", submittedAt: range } }),
         prisma.enterpriseProjectDeliverable.count({ where: { ...base, status: "ACCEPTED", acceptedAt: range } }),
         prisma.enterpriseProjectDeliverable.count({ where: {
-          ...base, dueDate: { lt: now, ...businessRange }, status: { notIn: ["ACCEPTED", "REJECTED"] },
+          organizationId, project: { archivedAt: null, status: { in: PROJECT_OPEN_STATUSES } }, dueDate: { lt: today, ...businessRange }, status: { notIn: DELIVERABLE_SETTLED },
         } }),
       ]);
       return values({ deliverablesSubmitted: submitted, deliverablesAccepted: accepted, deliverablesOverdue: overdue });

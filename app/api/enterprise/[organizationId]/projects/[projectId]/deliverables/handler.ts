@@ -51,5 +51,5 @@ export async function POST(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_PROJECT_DELIVERABLE_CREATED", entity: "EnterpriseProjectDeliverable", entityId: deliverable.id, request: req, metadata: { organizationId, projectId } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, projectId, domain: "project-deliverables" } });
     return NextResponse.json({ ok: true, deliverable }, { status: 201 });
-  } catch (error) { return enterpriseDomainErrorResponse(error, "PROJECT_DELIVERABLE_CREATE_FAILED"); }
+  } catch (error) { return enterpriseDomainErrorResponse(error, "PROJECT_DELIVERABLE_CREATE_FAILED", req); }
 }

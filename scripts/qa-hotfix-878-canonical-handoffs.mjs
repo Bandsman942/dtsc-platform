@@ -58,8 +58,8 @@ assert.ok(lookupsApi.includes("canSubmit: Boolean(submitAccess && self)") && loo
 assert.ok(timesheetApi.includes('moduleCode: "TIME_ATTENDANCE", action: "submit"'), "GET must check same authorization as POST");
 assert.ok(timesheetApi.includes("canWrite: Boolean(submitAccess)"), "GET must expose actual submit entitlement");
 assert.ok(time.includes('params.set("tab", "TIMESHEETS")'));
-assert.ok(deliverables.includes('new URLSearchParams(window.location.search).get("activityAction") !== "SUBMIT_DELIVERABLE"'));
-assert.ok(deliverables.includes("if (deliverables.canWrite) setCreateOpen(true)"));
+assert.ok(deliverables.includes('address.get("activityAction") === "SUBMIT_DELIVERABLE"'));
+assert.ok(deliverables.includes("if (!submits || !canWrite) return;") && deliverables.includes("setForm({});"), "The form opens only once the server has said that this person can write");
 for (const code of ["DECLARE_TIME_WORKED", "SUBMIT_DELIVERABLE"]) assert.ok(contract.includes(code + ': { mode: "UNAVAILABLE"'), "Old fake form must remain blocked: " + code);
 assert.ok(requests.includes('"ENTERPRISE_ACTIVITY_ACTION_NOT_READY"') && requests.includes("status: 422"));
 assert.ok(read("docs/HOTFIX_878_WAVE1_CANONICAL_HANDOFFS.md").includes("#878"));

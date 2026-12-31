@@ -181,7 +181,7 @@ export type FinanceDecision = {
   consequence?: string;
   reason?: "required" | "optional"; reasonMin?: number; reasonMax?: number;
   /** The module whose approvers are proposed. */
-  approver?: Parameters<typeof EnterpriseApproverSelect>[0]["moduleCode"]; approverLabel?: string;
+  approver?: Parameters<typeof EnterpriseApproverSelect>[0]["moduleCode"]; approverLabel?: string; approverIndependent?: boolean;
   /** Asks for the password again before the decision. */
   stepUp?: string;
   /** What the decision needs besides its reason. */
@@ -197,7 +197,7 @@ export function FinanceDecisionDialog({ decision, organizationId, locale, rawLoc
     {decision ? <>
       {decision.description ? <p className="text-body font-semibold tabular-nums text-dtsc-ink">{decision.description}</p> : null}
       {decision.consequence ? <p className="text-meta text-dtsc-muted">{decision.consequence}</p> : null}
-      {decision.approver ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={decision.approver} locale={rawLocale} label={decision.approverLabel || t("approverField")} disabled={busy} /> : null}
+      {decision.approver ? <EnterpriseApproverSelect organizationId={organizationId} moduleCode={decision.approver} locale={rawLocale} label={decision.approverLabel || t("approverField")} independentOnly={decision.approverIndependent} disabled={busy} /> : null}
       {decision.fields}
       {decision.reason ? <Field label={t(decision.reason === "required" ? "reason" : "decisionReasonComment")}>
         <textarea name="reason" rows={3} minLength={decision.reason === "required" ? decision.reasonMin || 4 : undefined} maxLength={decision.reasonMax || 1000} required={decision.reason === "required"} disabled={busy} className={FINANCE_TEXTAREA} />

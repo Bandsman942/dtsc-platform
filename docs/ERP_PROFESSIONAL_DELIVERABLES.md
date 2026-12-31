@@ -43,7 +43,9 @@ Alternatives de revue :
 
 ```text
 Soumis → Corrections demandées → Soumis
-Soumis → Rejeté
+Soumis → Rejeté → Soumis (corrigé et renvoyé, même fiche)
+Soumis → Brouillon (repris par la personne qui l’a envoyé)
+Brouillon, à corriger ou rejeté → Retiré du projet → Brouillon
 ```
 
 La transition est versionnée côté serveur. Une décision obsolète échoue au lieu d’écraser silencieusement une révision plus récente.
@@ -53,7 +55,8 @@ La transition est versionnée côté serveur. Une décision obsolète échoue au
 Les capacités `canSubmit`, `canAccept`, `canRequestChanges` et `canReject` sont calculées côté serveur puis exposées à l’interface uniquement pour guider l’expérience.
 
 - Le créateur peut soumettre ou resoumettre selon l’état du livrable.
-- Le créateur ne peut pas accepter, rejeter ou demander lui-même les corrections de son propre livrable.
+- Le créateur, comme la personne qui a envoyé le livrable, ne peut ni l’accepter, ni le rejeter, ni demander des corrections.
+- Le chef de projet est prévenu d’un livrable à revoir. L’auteur et la personne qui l’a envoyé apprennent la décision ; le motif se lit sur la fiche.
 - Une demande de correction ou un rejet exige un motif explicite.
 - L’UI n’est jamais utilisée comme barrière d’autorisation : le backend revalide la transition, la révision et l’acteur.
 
@@ -63,6 +66,15 @@ Les capacités `canSubmit`, `canAccept`, `canRequestChanges` et `canReject` sont
 - `TIME_ATTENDANCE` / timesheets restent l’autorité du temps réalisé.
 - `DOCUMENTS` reste l’autorité des documents liés.
 - Une continuité de facturation éventuelle doit passer par le mécanisme cross-module prévu ; aucune création comptable implicite n’est déclenchée ici.
+
+## Écran et recette (#1440)
+
+Filtres en un geste : À décider par vous, En retard, Les miens. `?deliverable=` ouvre une fiche. Les actions sont les mêmes ici et depuis la fiche du projet.
+
+- [ ] Envoyer un livrable. Avec un autre compte, le refuser avec un motif : l’auteur est prévenu, corrige et renvoie la même fiche.
+- [ ] L’auteur ne voit ni Accepter ni Refuser sur son propre livrable.
+- [ ] Reprendre un livrable envoyé avant la décision.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
 
 ## UX
 

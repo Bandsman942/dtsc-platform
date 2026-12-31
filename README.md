@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.92.0
+## Version du dépôt · v1.93.0
+
+Projets et livrables passent au nouveau design (#1440). Un projet s’ouvre sur une seule fiche : ce qui reste avant de le terminer, ses jalons, livrables, risques, équipe, factures par devise et historique. On peut désormais modifier un projet et tout ce qu’il contient, rouvrir un projet terminé, retirer un jalon ou un livrable avec un motif, corriger et renvoyer un livrable refusé. Les responsables et les validateurs sont prévenus, et la notification ouvre la bonne fiche. Personne ne juge son propre livrable ; les montants facturés suivent les droits Finance. Aucune migration. [Règles et recette](docs/ERP_PROFESSIONAL_PROJECTS.md#règles-1440).
 
 Les assistants IA acceptent des pièces jointes (lot 8 du design 3.0, sous-lot 4/4, qui termine le lot). Dans le Chatbot et l’Assistant IA entreprise, « Joindre un fichier » dans le menu « + » ajoute jusqu’à quatre fichiers à la question : PDF, texte, CSV ou JSON jusqu’à 2 Mo, et images JPEG, PNG ou WebP jusqu’à 4 Mo quand un modèle disponible lit les images. Chaque fichier apparaît en puce dans la saisie, puis sous la question envoyée ; la réponse indique « N pièces jointes lues » dans ses étapes.
 

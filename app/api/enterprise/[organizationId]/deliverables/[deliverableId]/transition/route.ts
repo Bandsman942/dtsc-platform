@@ -23,10 +23,11 @@ export async function POST(req: Request, { params }: Params) {
   const action = ["ACCEPT", "REQUEST_CHANGES", "REJECT"].includes(parsed.data.action) ? "manage" : "write";
   const access = await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_DELIVERABLES", action });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const manage = action === "manage" ? access : await getEnterpriseCommonDomainAccess({ session, organizationId, moduleCode: "TIME_DELIVERABLES", action: "manage" });
   try {
-    const deliverable = await transitionEnterpriseProjectDeliverable(organizationId, deliverableId, session.userId, parsed.data);
+    const deliverable = await transitionEnterpriseProjectDeliverable(organizationId, deliverableId, session.userId, parsed.data, { canManage: Boolean(manage) });
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_DELIVERABLE_${parsed.data.action}`, entity: "EnterpriseProjectDeliverable", entityId: deliverable.id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "project-deliverables", action: parsed.data.action } });
     return NextResponse.json({ ok: true, deliverable });
-  } catch (error) { return enterpriseDomainErrorResponse(error, "PROJECT_DELIVERABLE_TRANSITION_FAILED"); }
+  } catch (error) { return enterpriseDomainErrorResponse(error, "PROJECT_DELIVERABLE_TRANSITION_FAILED", req); }
 }

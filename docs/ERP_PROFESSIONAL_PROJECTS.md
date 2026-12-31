@@ -22,21 +22,23 @@ Le projet suit un cycle versionné et audité :
 - `DRAFT -> PLANNED -> ACTIVE` ;
 - `ACTIVE` peut passer à `AT_RISK` ou `BLOCKED`, puis reprendre ;
 - `ACTIVE`/`AT_RISK` peuvent passer à `COMPLETED` seulement lorsque le travail métier restant est cohérent ;
-- `COMPLETED -> CLOSED` ;
-- l’annulation est motivée et conserve l’historique.
+- `COMPLETED -> CLOSED`, ou retour à `ACTIVE` par **Rouvrir**, avec un motif (#1440) ;
+- l’annulation est motivée, ferme les validations en attente et conserve l’historique. `CLOSED` et `CANCELLED` sont définitifs.
 
 La complétion est refusée tant qu’il existe :
 
-- un livrable non `ACCEPTED` ;
-- un jalon non `COMPLETED`/`APPROVED` ;
+- un livrable non `ACCEPTED`, sauf s’il est retiré du projet (`CANCELLED`) ;
+- un jalon non `COMPLETED`/`APPROVED`, sauf s’il est retiré du projet ;
 - un risque `OPEN` ;
 - un incident projet `OPEN`.
 
-La progression dérivée des livrables utilise les livrables acceptés comme source canonique lorsque le projet possède des livrables.
+Le serveur annonce toutes ces causes ensemble, avant l’essai. `project-rules.ts` porte cette règle pour la fiche, la liste, l’écriture et le tableau de bord.
+
+L’avancement est la part des livrables acceptés. Sans livrable, c’est la part des jalons terminés. Ce qui est retiré du projet ne compte plus.
 
 ## Équipe
 
-Les membres sont des collaborateurs actifs de la même entreprise. Chaque affectation possède un rôle, une capacité, une date de début et un retrait logique. Le retrait ne supprime pas l’historique.
+Les membres sont des collaborateurs actifs de la même entreprise. Chaque affectation possède un rôle, une part de temps, une date de début et un retrait logique. Le rôle et la part de temps se corrigent depuis la fiche du projet. Le retrait ne supprime pas l’historique.
 
 ## Jalons
 
@@ -48,7 +50,8 @@ Un jalon possède une échéance, un responsable, un statut et une révision.
 - `VALIDATIONS` conserve une version immuable de la soumission avant décision.
 - Une approbation fait passer le jalon à `APPROVED` ; un rejet à `REJECTED`, avec motif obligatoire côté file de validation.
 - Un jalon rejeté peut être resoumis avec une nouvelle validation.
-- L’annulation d’une validation en attente remet le jalon à `PLANNED` sans supprimer l’historique.
+- L’annulation d’une validation en attente, ou **Reprendre** depuis la fiche, remet le jalon à `PLANNED` sans supprimer l’historique. Le validateur est prévenu.
+- Un jalon terminé sans validation peut être rouvert. Un jalon approuvé ne se rouvre pas.
 
 Il n’existe pas de second moteur de validation spécifique aux projets : `EnterpriseApproval` reste l’unique file d’approbation.
 
@@ -78,6 +81,37 @@ Un compte global ou client ne reçoit jamais automatiquement l’accès au proje
 2. un partage explicite ;
 3. une permission serveur sur le projet ;
 4. une visibilité limitée aux éléments partagés.
+
+## Règles (#1440)
+
+| Geste | Qui | Quand |
+| --- | --- | --- |
+| Créer ou modifier un projet, son équipe et ce qu’il contient | Droit d’écriture sur Projets | Projet ouvert |
+| Terminer, rouvrir, retirer ou remettre un jalon | Droit d’écriture | Un motif est demandé pour retirer, remettre et rouvrir |
+| Reprendre un jalon envoyé | La personne qui l’a envoyé, ou droit de gestion | Avant la décision |
+| Changer l’état du projet | Droit de gestion sur Projets | Selon le cycle |
+| Décider d’un jalon | Le validateur choisi, jamais le demandeur | Jalon envoyé |
+| Décider d’un livrable | Droit de gestion sur Livrables ; ni l’auteur, ni la personne qui l’a envoyé | Livrable envoyé |
+
+- Modifier garde les anciennes valeurs dans l’historique, avec la personne et la date.
+- Les dates du projet doivent contenir celles de ses jalons, livrables, risques et incidents.
+- La personne à qui l’on confie un projet, un jalon, un livrable, un risque ou un incident est prévenue une fois. Le motif d’un refus se lit sur la fiche, jamais dans la notification.
+- **Factures du projet** : total, payé et reste par devise, avoirs déduits, brouillons et factures annulées exclus. Il faut le droit de lire ces factures. Une personne limitée à certaines boutiques ne voit aucun total. Ce n’est pas une marge.
+- Le titre d’un document lié n’est montré qu’à qui peut lire ce document.
+
+## Écran (#1440)
+
+Une liste, une fiche. Filtres en un geste : En retard, À risque, Les miens. `?project=`, `?milestone=`, `?deliverable=`, `?risk=` et `?issue=` ouvrent la bonne fiche, depuis une notification comme depuis Validations. L’export reprend tout ce que les filtres sélectionnent.
+
+## Recette (#1440)
+
+- [ ] Créer un projet client avec un collaborateur ; modifier son nom et sa fin prévue ; lire l’ancienne valeur dans Historique.
+- [ ] Essayer une fin prévue avant l’échéance d’un jalon : le refus dit pourquoi.
+- [ ] Envoyer un jalon à valider, le reprendre, le renvoyer. Le validateur ouvre la notification et approuve.
+- [ ] Lire « Avant de terminer » : le bouton Terminer reste fermé tant qu’il manque quelque chose.
+- [ ] Retirer un jalon avec un motif, terminer le projet, le rouvrir.
+- [ ] Rattacher une facture client au projet : la fiche montre le total et le reste. Avec un compte sans droit Finance : rien.
+- [ ] iPhone, ordinateur, clair, sombre, français, anglais, 320 px.
 
 ## UX
 

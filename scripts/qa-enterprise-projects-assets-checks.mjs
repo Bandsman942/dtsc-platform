@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { DELIVERABLE_SCREENS, deliverableScreens, PROJECT_SCREENS, projectAddresses, projectDialogs, projectScreens } from "./lib/project-screens.mjs";
 import { forbidTokens, requirePaths, requireTokens, success } from "./qa-enterprise-common-domain-lib.mjs";
 
 requirePaths([
@@ -9,18 +11,17 @@ requirePaths([
   "lib/enterprise/projects-assets/milestone-approval-cancel.ts",
   "lib/enterprise/projects-assets/assets.ts",
   "app/api/enterprise/[organizationId]/projects/route.ts",
-  "app/api/enterprise/[organizationId]/projects/[projectId]/transition/route.ts",
-  "app/api/enterprise/[organizationId]/projects/[projectId]/deliverables/route.ts",
-  "app/api/enterprise/[organizationId]/projects/[projectId]/milestones/[milestoneId]/transition/route.ts",
+  "app/api/enterprise/[organizationId]/projects/[projectId]/transition/handler.ts",
+  "app/api/enterprise/[organizationId]/projects/[projectId]/deliverables/handler.ts",
+  "app/api/enterprise/[organizationId]/projects/[projectId]/milestones/[milestoneId]/transition/handler.ts",
   "app/api/enterprise/[organizationId]/project-risks/[riskId]/transition/route.ts",
   "app/api/enterprise/[organizationId]/project-issues/[issueId]/transition/route.ts",
   "app/api/enterprise/[organizationId]/deliverables/route.ts",
   "app/api/enterprise/[organizationId]/assets/route.ts",
   "app/api/enterprise/[organizationId]/approvals/route.ts",
   "app/api/enterprise/[organizationId]/projects-assets-lookups/route.ts",
-  "components/enterprise/professional/enterprise-project-control-actions.tsx",
-  "components/enterprise/professional/enterprise-projects-services-workspace.tsx",
-  "components/enterprise/professional/enterprise-time-deliverables-workspace.tsx",
+  ...PROJECT_SCREENS,
+  ...DELIVERABLE_SCREENS,
   "components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx",
 ]);
 
@@ -85,11 +86,11 @@ requireTokens("lib/enterprise/projects-assets/milestone-approval-cancel.ts", [
   "approvalRevision",
 ]);
 for (const path of [
-  "app/api/enterprise/[organizationId]/projects/[projectId]/milestones/[milestoneId]/transition/route.ts",
+  "app/api/enterprise/[organizationId]/projects/[projectId]/milestones/[milestoneId]/transition/handler.ts",
   "app/api/enterprise/[organizationId]/project-risks/[riskId]/transition/route.ts",
   "app/api/enterprise/[organizationId]/project-issues/[issueId]/transition/route.ts",
 ]) requireTokens(path, ["isSameOriginRequest", "rateLimit", "writeAuditLog", 'moduleCode: "PROJECTS_SERVICES"', 'action: "write"']);
-requireTokens("app/api/enterprise/[organizationId]/projects/[projectId]/transition/route.ts", ['moduleCode: "PROJECTS_SERVICES"', 'action: "manage"']);
+requireTokens("app/api/enterprise/[organizationId]/projects/[projectId]/transition/handler.ts", ['moduleCode: "PROJECTS_SERVICES"', 'action: "manage"']);
 requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", [
   "EnterpriseProjectMilestone",
   "ensureProjectMilestoneApprovalSubmissionVersion",
@@ -113,13 +114,17 @@ requireTokens("app/api/enterprise/[organizationId]/deliverables/route.ts", [
   "approvedMinutes",
   "enterpriseTimesheetEntry.findMany",
   "timesheet: { status: \"APPROVED\", archivedAt: null }",
-  "canSubmit",
-  "canAccept",
-  "canRequestChanges",
-  "canReject",
-  "item.createdByUserId !== session.userId",
+  // #1440: the rule on who decides is shared by the list, the record of the project and the write.
+  "deliverableRights(item, item.project.status, submitters.get(item.id), session.userId",
 ]);
-requireTokens("app/api/enterprise/[organizationId]/projects/[projectId]/deliverables/route.ts", [
+requireTokens("lib/enterprise/projects-assets/project-rules.ts", ["deliverable.createdByUserId !== userId && submittedByUserId !== userId"]);
+requireTokens("lib/enterprise/projects-assets/project-record.ts", ["export function deliverableRights(", "canSubmit:", "canAccept:", "canRequestChanges:", "canReject:"]);
+for (const path of ["lib/enterprise/projects-assets/project-record.ts", "lib/enterprise/projects-assets/projects.ts"]) requireTokens(path, ["mayReviewDeliverable("]);
+// Every address of a project is still served, by one file.
+for (const operation of ["overview", "members", "milestones", '"milestones/:milestoneId/transition"', "deliverables", "risks", "issues", "transition"]) {
+  assert.match(projectAddresses(), new RegExp(`^  ${operation}: \\{ `, "m"), `The address ${operation} of a project is no longer served`);
+}
+requireTokens("app/api/enterprise/[organizationId]/projects/[projectId]/deliverables/handler.ts", [
   "getEnterpriseProcurementAccess",
   "canAccessEnterpriseDocument",
   "moduleCode: \"DOCUMENTS\"",
@@ -148,41 +153,18 @@ requireTokens("lib/enterprise/projects-assets/assets.ts", [
   "AVAILABLE",
   "ASSET_INCIDENT_RESOLVED",
 ]);
-requireTokens("components/enterprise/professional/enterprise-project-control-actions.tsx", [
-  "approval-candidates?moduleCode=PROJECTS_SERVICES",
-  "!candidate.isRequester",
-  "!candidate.selfApprovalOverride",
-  "SUBMIT_APPROVAL",
-  "project-risks/${control.item.id}/transition",
-  "project-issues/${control.item.id}/transition",
-  "revision: control.item.revision",
-  "presentation=\"editor\"",
-]);
-requireTokens("components/enterprise/professional/enterprise-projects-services-workspace.tsx", [
-  "EnterpriseProjectControlActions",
-  "PROJECT_EDITABLE_STATUSES",
-  "isProjectEditableStatus",
-  "projects.canWrite && isProjectEditableStatus(overview.status)",
-  "ProfessionalPager",
-  "presentation=\"editor\"",
-  "useToastMessage",
-  "busyAction",
-  "projects.canWrite",
-  "projects.canManage",
-  "budgetId",
-  "contractId",
-  "ISSUE",
-]);
-requireTokens("components/enterprise/professional/enterprise-time-deliverables-workspace.tsx", [
-  "ProfessionalPager",
-  "presentation=\"editor\"",
-  "useToastMessage",
-  "approvedMinutes",
-  "item.canSubmit",
-  "item.canAccept",
-  "item.canRequestChanges",
-  "item.canReject",
-]);
+requireTokens("components/enterprise/enterprise-approver-select.tsx", ["approval-candidates?moduleCode=", "!candidate.isRequester && !candidate.selfApprovalOverride"]);
+// #1440: the four families of decisions, each sent to its own address, live in one file for both screens.
+requireTokens("components/enterprise/professional/project-acts.tsx", ["project-risks/${item.id}/transition", "project-issues/${item.id}/transition", "milestones/${item.id}/transition", "deliverables/${item.id}/transition", 'approver: "PROJECTS_SERVICES", approverIndependent: true', "SUBMIT_APPROVAL", "revision: item.revision", "useProfessionalErpLocale"]);
+// #1440: what each person can do on a project and on each of its elements is computed by the server, then only shown.
+const need = (content, tokens, scope) => { for (const token of tokens) assert.ok(content.includes(token), `${scope}: missing ${token}`); };
+need(projectScreens(), [
+  "project.actions.map", "project.canEdit", "item.canComplete", "item.canSubmit", "item.canWithdraw", "item.canClose", "item.canReopen", "canWrite ?",
+  "RegisterPager", "useToastMessage", "FinanceFormDialog", "useHrSaver", "budgetId", "contractId", "ISSUE",
+], "projects");
+need(deliverableScreens(), ["RegisterPager", "useToastMessage", "FinanceFormDialog", "approvedMinutes", "item.canSubmit", "item.canAccept", "item.canRequestChanges", "item.canReject"], "deliverables");
+need(projectDialogs(), ['presentation={editor ? "editor"', "footer={<"], "project dialogs");
+requireTokens("lib/enterprise/projects-assets/project-record.ts", ["canEdit: canWrite", "manage ? PROJECT_TRANSITIONS[project.status]", "const canWrite = Boolean(write) && open"]);
 requireTokens("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", [
   "ProfessionalPager",
   "presentation=\"editor\"",
@@ -192,9 +174,7 @@ requireTokens("components/enterprise/professional/enterprise-assets-maintenance-
   "purchaseId",
   "assignmentTarget",
 ]);
-forbidTokens("components/enterprise/professional/enterprise-project-control-actions.tsx", ["window.prompt", "window.alert", "window.confirm"]);
-forbidTokens("components/enterprise/professional/enterprise-projects-services-workspace.tsx", ["window.prompt", "window.alert", "window.confirm"]);
-forbidTokens("components/enterprise/professional/enterprise-time-deliverables-workspace.tsx", ["window.prompt", "window.alert", "window.confirm"]);
+for (const path of new Set([...PROJECT_SCREENS, ...DELIVERABLE_SCREENS])) forbidTokens(path, ["window.prompt", "window.alert", "window.confirm"]);
 forbidTokens("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", ["window.prompt", "window.alert", "window.confirm"]);
 requireTokens("components/enterprise/enterprise-common-domain-workspace.tsx", ["PROJECTS_SERVICES", "TIME_DELIVERABLES", "ASSETS_MAINTENANCE"]);
 success("enterprise project, deliverable and asset professional lifecycles");
