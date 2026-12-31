@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Archive, CircleHelp, ClipboardList, Eye, Pencil, Plus } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,9 @@ import {
   PHARMACY_ADMINISTRATION_ROUTES, PHARMACY_CURRENCIES, PHARMACY_PRODUCT_CATEGORIES, PHARMACY_PRODUCT_FORMS,
   PHARMACY_PRODUCT_LABELS, PHARMACY_PRODUCT_STATUSES, PHARMACY_PRODUCT_UNITS, PHARMACY_STORAGE_TYPES,
 } from "@/lib/pharmacy-products";
-import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { confirmSensitiveAction } from "@/lib/client-confirmation";
 type Product = Record<string, unknown> & { id: string; name: string; internalCode: string; category: string; pharmaceuticalForm: string; status: string; createdAt: string };
 type ProductForm = Record<string, string | boolean>;
 
@@ -72,14 +72,14 @@ const FIELD_HELP: Record<string, { label: string; hint: string }> = {
   updatedAt: { label: "Dernière modification", hint: "Date de la dernière mise à jour de la fiche produit." },
 };
 
-function emptyForm(): ProductForm {
+function emptyForm(currency = ""): ProductForm {
   return {
     name: "", genericName: "", internalCode: "", barcode: "", manufacturer: "", brand: "", shortDescription: "", category: "MEDICINE",
     subcategory: "", pharmaceuticalForm: "TABLET", dosage: "", saleUnit: "UNIT", stockUnit: "UNIT", packaging: "", administrationRoute: "ORAL",
     prescriptionRequired: false, pharmacistValidationRequired: false, controlledProduct: false, otcAllowed: true, maxQuantityPerSale: "",
     genericSubstitutionAllowed: false, saleWarningMessage: "", stockTrackingEnabled: true, minStock: "0", maxStock: "", safetyStock: "",
     defaultLocation: "", shelf: "", unitsPerPackage: "", storageType: "AMBIENT", tempMin: "", tempMax: "", lightSensitive: false,
-    humiditySensitive: false, refrigerated: false, storageNotes: "", referencePurchasePrice: "", referenceSalePrice: "", currency: "USD",
+    humiditySensitive: false, refrigerated: false, storageNotes: "", referencePurchasePrice: "", referenceSalePrice: "", currency,
     targetMargin: "", taxRate: "", priceEditableAtSale: false, discountAllowed: true, maxDiscountRate: "", status: "ACTIVE",
     deactivationReason: "", notes: "",
   };
@@ -95,6 +95,8 @@ function productForm(product: Product): ProductForm {
   return form;
 }
 
+const PRODUCT_PAGE_SIZE = 24;
+
 export function PharmacyProductsWorkspace({ organizationId }: { organizationId: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,35 +105,56 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [detail, setDetail] = useState<Product | null>(null);
-  const [form, setForm] = useState<ProductForm>(emptyForm);
+  const [form, setForm] = useState<ProductForm>(() => emptyForm());
+  const [defaultCurrency, setDefaultCurrency] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [productFormFilter, setProductFormFilter] = useState("");
   const [flag, setFlag] = useState("");
   const [sort, setSort] = useState("name");
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/products?pageSize=100`);
-    const body = (await response.json().catch(() => null)) as { products?: Product[]; message?: string } | null;
-    setProducts(body?.products || []);
-    if (!response.ok) setMessage(body?.message || "Chargement des produits impossible.");
-    setLoading(false);
-  }, [organizationId]);
-  useEffect(() => { void load(); }, [load]);
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalUnfiltered, setTotalUnfiltered] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const filtered = useMemo(() => products.filter((product) =>
-    (!category || product.category === category)
-    && (!status || product.status === status)
-    && (!productFormFilter || product.pharmaceuticalForm === productFormFilter)
-    && (!flag || product[flag] === true)
-  ).sort((left, right) => {
-    const key = sort === "createdAt" ? "createdAt" : sort;
-    return String(left[key] || "").localeCompare(String(right[key] || ""), "fr", { sensitivity: "base" });
-  }), [category, flag, productFormFilter, products, sort, status]);
-  const list = useSmartList({ items: filtered, pageSize: 12, getSearchText: useCallback((product: Product) => `${product.name} ${String(product.genericName || "")} ${product.internalCode} ${String(product.barcode || "")}`, []) });
+  useEffect(() => {
+    const timeout = setTimeout(() => { setPage(1); setDebouncedQuery(query.trim()); }, 250);
+    return () => clearTimeout(timeout);
+  }, [query]);
+  useEffect(() => { setPage(1); }, [category, status, productFormFilter, flag, sort]);
+
+  // Search, filters, sort and pages run on the server, so every product of the catalogue stays reachable.
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PRODUCT_PAGE_SIZE), sort });
+    if (debouncedQuery) params.set("query", debouncedQuery);
+    if (category) params.set("category", category);
+    if (status) params.set("status", status);
+    if (productFormFilter) params.set("form", productFormFilter);
+    if (flag) params.set("flag", flag);
+    setLoading(true);
+    void fetch(`/api/enterprise/${organizationId}/pharmacy/products?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as { products?: Product[]; totalCount?: number; totalUnfiltered?: number; pageCount?: number; defaultCurrency?: string | null; message?: string } | null;
+        if (controller.signal.aborted) return;
+        if (!response.ok) { setMessage(body?.message || "Chargement des produits impossible."); return; }
+        setProducts(body?.products || []);
+        if (body?.defaultCurrency) setDefaultCurrency(body.defaultCurrency);
+        setTotalCount(body?.totalCount || 0);
+        setTotalUnfiltered(body?.totalUnfiltered ?? body?.totalCount ?? 0);
+        setPageCount(Math.max(1, body?.pageCount || 1));
+      })
+      .catch(() => { if (!controller.signal.aborted) setMessage("Impossible de charger les produits. Vérifiez votre connexion."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [organizationId, page, debouncedQuery, category, status, productFormFilter, flag, sort, reloadKey]);
+  const load = useCallback(async () => { setReloadKey((value) => value + 1); }, []);
   function change(key: string, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
-  function openCreate() { setEditing(null); setForm(emptyForm()); setFormOpen(true); setMessage(""); }
+  function openCreate() { setEditing(null); setForm(emptyForm(defaultCurrency)); setFormOpen(true); setMessage(""); }
   function openEdit(product: Product) { setEditing(product); setForm(productForm(product)); setFormOpen(true); setMessage(""); }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -142,6 +165,13 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
     if (response.ok) { setFormOpen(false); await load(); }
   }
   async function archive(product: Product) {
+    const confirmation = await confirmSensitiveAction({
+      title: `Archiver ${product.name} ?`,
+      description: "Le produit ne sera plus proposé à la vente ni dans les nouvelles réceptions. Vous pourrez le réactiver plus tard.",
+      confirmLabel: "Archiver le produit",
+      tone: "danger",
+    });
+    if (!confirmation.confirmed) return;
     const response = await fetch(`/api/enterprise/${organizationId}/pharmacy/products/${product.id}`, { method: "DELETE" });
     setMessage(response.ok ? "Produit archivé." : "Archivage impossible.");
     if (response.ok) await load();
@@ -155,10 +185,10 @@ export function PharmacyProductsWorkspace({ organizationId }: { organizationId: 
   return <section className="w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-dtsc-border bg-dtsc-page p-3 sm:p-4">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-black text-dtsc-ink">Produits & médicaments</h3><p className="text-sm text-dtsc-muted">Catalogue central des produits vendus, stockés ou dispensés par la pharmacie.</p></div><Button type="button" onClick={openCreate}><Plus className="h-4 w-4" />Nouveau produit</Button></div>
     <div className="mt-4 grid min-w-0 gap-2 md:grid-cols-3 xl:grid-cols-5"><Filter value={category} onChange={setCategory} options={PHARMACY_PRODUCT_CATEGORIES} label="Toutes les catégories" /><Filter value={productFormFilter} onChange={setProductFormFilter} options={PHARMACY_PRODUCT_FORMS} label="Toutes les formes" /><Filter value={status} onChange={setStatus} options={PHARMACY_PRODUCT_STATUSES} label="Tous les statuts" /><Filter value={flag} onChange={setFlag} options={["prescriptionRequired", "controlledProduct", "refrigerated"]} label="Toutes les règles" /><Filter value={sort} onChange={setSort} options={["name", "category", "status", "createdAt"]} label="Tri" /></div>
-    <div className="mt-3"><ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={list.totalCount} filteredCount={list.filteredCount} placeholder="Nom, DCI, code interne ou code-barres..." onPageChange={list.setPage} /></div>
+    <div className="mt-3"><ListControls query={query} onQueryChange={setQuery} page={page} pageCount={pageCount} totalCount={totalUnfiltered} filteredCount={totalCount} placeholder="Nom, DCI, code interne ou code-barres..." onPageChange={setPage} /></div>
     <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {list.paginatedItems.map((product) => <article key={product.id} className="dtsc-glass-list-item rounded-2xl p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300">{label(product.status)} · {label(product.category)}</p><h4 className="mt-1 truncate font-black text-dtsc-ink">{product.name}</h4><p className="mt-1 text-xs text-dtsc-muted">{String(product.genericName || "Sans DCI")} · {product.internalCode}</p></div><ActionMenu label="Actions" items={actions(product, setDetail, openEdit, archive, reactivate)} /></div><div className="mt-3 flex flex-wrap gap-2"><Tag value={label(product.pharmaceuticalForm)} /><Tag value={String(product.dosage || "")} />{product.prescriptionRequired === true && <Tag value="Ordonnance" />}{product.controlledProduct === true && <Tag value="Contrôlé" />}{product.refrigerated === true && <Tag value="Réfrigéré" />}</div></article>)}
-      {!loading && !list.filteredCount && <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucun produit ne correspond aux critères. Créez le premier produit ou ajustez les filtres.</p>}
+      {products.map((product) => <article key={product.id} className="dtsc-glass-list-item rounded-2xl p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300">{label(product.status)} · {label(product.category)}</p><h4 className="mt-1 truncate font-black text-dtsc-ink">{product.name}</h4><p className="mt-1 text-xs text-dtsc-muted">{String(product.genericName || "Sans DCI")} · {product.internalCode}</p></div><ActionMenu label="Actions" items={actions(product, setDetail, openEdit, archive, reactivate)} /></div><div className="mt-3 flex flex-wrap gap-2"><Tag value={label(product.pharmaceuticalForm)} /><Tag value={String(product.dosage || "")} />{product.prescriptionRequired === true && <Tag value="Ordonnance" />}{product.controlledProduct === true && <Tag value="Contrôlé" />}{product.refrigerated === true && <Tag value="Réfrigéré" />}</div></article>)}
+      {!loading && !products.length && <p className="rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 text-sm text-dtsc-muted">Aucun produit ne correspond aux critères. Créez le premier produit ou ajustez les filtres.</p>}
       {loading && <p className="text-sm font-bold text-dtsc-muted">Chargement du catalogue...</p>}
     </div>
 

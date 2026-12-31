@@ -64,7 +64,8 @@ console.log("QA #1246: static stock/site and finance isolation/precision wiring 
 
 const studio1246 = readFileSync("components/chat/assistant-artifact-studio.tsx", "utf8");
 const dialog1246 = readFileSync("components/ui/dialog.tsx", "utf8");
-assert.match(studio1246, /presentation="editor" mobileFullscreen/);
+// #1472: the Studio opens as the result panel, full screen on a phone.
+assert.match(studio1246, /presentation="panel" mobileFullscreen/);
 assert.match(studio1246, /data-horizontal-rail data-no-group-swipe/);
 assert.match(studio1246, /target\.scrollIntoView\(\{ block: "start", behavior: "auto" \}\)/);
 for (const id of ["document","versions","presentation","tables","widgets","forms","research","evidence","exports"]) assert.ok(studio1246.includes('data-studio-section="'+id+'"'),id);

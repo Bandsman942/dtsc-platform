@@ -234,7 +234,7 @@ const billingDefaults = read("lib/billing.ts");
 const billingEntitlements = read("lib/billing/entitlements.ts");
 const billingModuleEntitlements = read("lib/billing/module-entitlements.ts");
 const consoleBilling = read("lib/console/console-billing.ts");
-const adminBillingSubscriptions = read("components/admin/admin-billing-subscriptions.tsx");
+const adminBillingSubscriptions = read("components/admin/admin-billing-subscriptions.tsx") + read("components/admin/client-subscription-actions.tsx");
 const billingPlanManager = read("components/admin/billing-plan-manager.tsx");
 const clientOrganizationCreateRoute = read("app/api/admin/client-organizations/route.ts");
 const clientOrganizationUpdateRoute = read("app/api/admin/client-organizations/[id]/route.ts");
@@ -1253,7 +1253,7 @@ check(
       const labels = JSON.parse(read("locales/" + locale + ".json")).enterpriseAiShell;
       return ["chat", "sources", "history", "usage", "settings", "general", "tools", "privacy", "radar"].every(key => typeof labels?.[key] === "string" && labels[key].trim());
     })
-    && containsAll(enterpriseAiWorkspace, ["data-enterprise-ai-shell", "data-enterprise-ai-settings", "data-assistant-history-pane", 'role="switch"', 'aria-checked={value}', "EnterpriseAiRadar", "AssistantComposer"])
+    && containsAll(enterpriseAiWorkspace, ["data-enterprise-ai-shell", "data-enterprise-ai-settings", "<AssistantShell ", 'role="switch"', 'aria-checked={value}', "EnterpriseAiRadar", "AssistantComposer"])
     && !enterpriseAiWorkspace.includes("window.alert")
     && !enterpriseAiWorkspace.includes("window.confirm")
     && !enterpriseAiWorkspace.includes("window.prompt")

@@ -23,6 +23,10 @@ export function maskHealthConsultationSensitive<T extends Record<string, unknown
   if (canViewSensitive) return consultation;
   return {
     ...consultation,
+    chiefComplaint: null, reason: null,
+    ...(consultation.patient && typeof consultation.patient === "object" ? {
+      patient: { ...consultation.patient, knownAllergies: null, chronicTreatments: null },
+    } : {}),
     historyOfPresentIllness: null, symptoms: null, symptomDuration: null, aggravatingFactors: null, relievingFactors: null, relevantHistory: null,
     temperature: null, systolicBp: null, diastolicBp: null, heartRate: null, respiratoryRate: null, oxygenSaturation: null, weight: null, height: null, bmi: null, capillaryGlucose: null, painScore: null, vitalsNotes: null,
     generalCondition: null, cardiovascularExam: null, respiratoryExam: null, abdominalExam: null, neurologicalExam: null, entExam: null, dermatologicalExam: null, musculoskeletalExam: null, otherExamNotes: null, clinicalConclusion: null,

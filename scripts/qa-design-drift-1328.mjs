@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import ts from "typescript";
-import { DESIGN, cssRules, designColor, designRgb, hasClasses } from "./lib/design-contract.mjs";
+import { AI_HARNESS, DESIGN, cssRules, designColor, designRgb, hasClasses } from "./lib/design-contract.mjs";
 
 const REFERENCE = "docs/DTSC_FRONTEND_DESIGN_SYSTEM.md";
 const BASELINE = "config/design-drift-baseline.json";
@@ -111,6 +111,30 @@ const files = ["app", "components"].flatMap((root) => list(root, ".tsx"));
 assert.ok(files.length > 500);
 const totals = {};
 for (const file of files) for (const [key, count] of Object.entries(deviations(file, read(file)))) totals[key] = (totals[key] ?? 0) + count;
+
+// The AI harnesses (#1463) are counted apart: their cyan accent is gone, and the other deviations only go down.
+const CYAN = /(?:^|[-[(&_:])cyan-\d/;
+const cyanCount = (name, code) => {
+  let count = 0;
+  const source = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  (function walk(node) {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) count += node.text.split(/\s+/).filter((token) => CYAN.test(withoutVariants(token)) || CYAN.test(token)).length;
+    ts.forEachChild(node, walk);
+  })(source);
+  return count;
+};
+assert.equal(cyanCount("sample.tsx", 'const a = "bg-cyan-500/10 dark:text-cyan-300 [&_a]:text-cyan-700 text-dtsc-cyan bg-dtsc-page";'), 3);
+for (const file of AI_HARNESS.files) assert.ok(existsSync(file), `scripts/lib/design-contract.mjs: ${file} is listed as an AI harness file but does not exist`);
+totals.aiHarnessCyan = 0;
+for (const [key, name] of [["hexColors", "aiHarnessHex"], ["blackWeight", "aiHarnessBlackWeight"], ["textUnder12px", "aiHarnessTextUnder12px"]]) totals[name] = 0;
+for (const file of AI_HARNESS.files) {
+  const code = read(file);
+  const counts = deviations(file, code);
+  totals.aiHarnessCyan += cyanCount(file, code);
+  totals.aiHarnessHex += counts.hexColors;
+  totals.aiHarnessBlackWeight += counts.blackWeight;
+  totals.aiHarnessTextUnder12px += counts.textUnder12px;
+}
 
 /** Component classes repeated in a test: each one is a failure waiting for the next design change. */
 const VISUAL_CLASS = /(?<![\w-])(?:font-(?:black|extrabold|bold)|rounded-(?:lg|xl|2xl|3xl|\\?\[)|shadow-(?:sm|md|lg|xl|2xl|\\?\[)|text-\\?\[[\d.\\]+(?:rem|px)|border-l-\\?\[|tracking-\\?\[|ring-cyan-|border-cyan-)|\brgb\(\d/;

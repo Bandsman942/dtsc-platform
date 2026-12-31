@@ -56,7 +56,7 @@ export async function POST(req: Request, { params }: Params) {
       projectName: true,
       updatedAt: true,
       messages: {
-        where: { deletedAt: null },
+        where: { deletedAt: null, supersededAt: null },
         orderBy: { createdAt: "asc" },
         take: 300,
         select: { id: true, role: true, content: true, createdAt: true },

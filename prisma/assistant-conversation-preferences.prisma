@@ -9,6 +9,14 @@ model ChatConversationPreference {
   responseStyle      String?
   responseLength     String?
   reasoningEffort    String   @default("AUTO")
+  useAccountProfile        Boolean @default(false)
+  useProfessionalProfile   Boolean @default(false)
+  usePersonalActivities    Boolean @default(false)
+  usePersonalMemory      Boolean @default(false)
+  usePersonalAgenda      Boolean @default(false)
+  focusDocumentId        String?
+  useHistory               Boolean @default(true)
+  useConnectedApps         Boolean @default(true)
   useCompanyContext Boolean  @default(false)
   useKnowledge       Boolean  @default(true)
   customInstructions String?
@@ -49,4 +57,17 @@ model EnterpriseAiMessageFeedback {
   updatedAt      DateTime @updatedAt
 
   @@index([organizationId, userId, updatedAt])
+}
+
+model PersonalAgendaEntry {
+  id          String    @id
+  userId      String
+  title       String
+  startsAt    DateTime
+  endsAt      DateTime
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cancelledAt, startsAt])
 }

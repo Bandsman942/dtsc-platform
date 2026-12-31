@@ -11,8 +11,10 @@ function assert(condition, message) {
 const chatRoute = read("app/api/enterprise/ai/chat/route.ts");
 const agentRoute = read("app/api/enterprise/ai/agent/route.ts");
 const shell = read("components/chat/assistant-immersive-workspace-shell.tsx");
-const confirmationBridge = read("components/chat/enterprise-ai-tool-confirmation-bridge.tsx");
-const confirmationCopy = read("lib/enterprise-ai/i18n.ts");
+// #1470: the floating enterprise bridge became the shared approval card in the thread.
+const enterpriseWorkspace = read("components/enterprise/enterprise-ai-workspace.tsx");
+const confirmationBridge = read("components/chat/assistant-approvals.tsx");
+const confirmationCopy = JSON.stringify([JSON.parse(read("locales/fr.json")).aiHarness, JSON.parse(read("locales/en.json")).aiHarness]);
 const financeContract = read("lib/ai/tools/finance-contract.ts");
 const financeExecutor = read("lib/ai/tools/executors/finance.ts");
 const executorIndex = read("lib/ai/tools/executors/index.ts");
@@ -70,13 +72,13 @@ assert(execution.includes('status: "FAILED"') || execution.includes("'FAILED'"),
 assert(enterpriseContext.includes("appelle cet outil dans le même tour") && enterpriseContext.includes("je vais tenter") && enterpriseContext.includes("aucun appel d'outil réel"), "Enterprise prompt must prohibit fake or deferred backend execution claims");
 assert(enterpriseContext.includes("EMPTY signifie que la lecture backend a réussi") && enterpriseContext.includes("ne doit jamais être reformulée comme zéro"), "Enterprise prompt must distinguish successful empty reads from failures");
 
-assert(shell.includes("EnterpriseAiToolConfirmationBridge") && confirmationBridge.includes("/api/ai/tools/pending"), "Enterprise workspace must surface structural pending confirmations");
-assert(confirmationBridge.includes('import { createPortal } from "react-dom"') && confirmationBridge.includes("document.body"), "Enterprise confirmation UI must render outside the immersive shell layout contract");
+assert(enterpriseWorkspace.includes('<AssistantApprovals scope="enterprise"') && confirmationBridge.includes("/api/ai/tools/pending"), "Enterprise workspace must surface structural pending confirmations");
+assert(!shell.includes("ConfirmationBridge") && !confirmationBridge.includes("createPortal") && !confirmationBridge.includes("z-[970]"), "Enterprise confirmations sit in the thread, never over its content");
 assert(confirmationBridge.includes("/api/ai/tools/confirm") && confirmationBridge.includes("/api/ai/tools/cancel") && confirmationBridge.includes("/resume"), "Enterprise confirmation bridge must confirm/reject structurally and resume the linked agent run");
 assert(!confirmationBridge.includes('body: JSON.stringify({ content: "oui"') && !confirmationBridge.includes('body: JSON.stringify({ content: "yes"'), "Natural-language confirmation must never authorize a mutation");
-assert(confirmationBridge.includes("getEnterpriseAiToolConfirmationCopy") && confirmationCopy.includes("Validation requise") && confirmationCopy.includes("Approval required"), "Enterprise confirmation user copy must come from the domain i18n source");
+assert(confirmationBridge.includes('translate(locale, "aiHarness." + key)') && confirmationCopy.includes("À valider") && confirmationCopy.includes("To approve"), "Enterprise confirmation user copy must come from the shared i18n source");
 assert(!confirmationBridge.includes('locale === "en"') && !confirmationBridge.includes("error.message"), "Enterprise confirmation UI must not add local language ternaries or expose raw technical errors");
-assert(confirmationBridge.includes("POLL_INTERVAL_MS = 5_000") && confirmationBridge.includes('document.visibilityState === "hidden"') && confirmationBridge.includes("if (pending) return"), "Enterprise confirmation polling must stay bounded, suspend in background, and stop after a pending action is found");
+assert(confirmationBridge.includes("POLL_INTERVAL_MS = 5_000") && confirmationBridge.includes('document.visibilityState === "hidden"') && confirmationBridge.includes("if (busyRef.current"), "Enterprise confirmation polling must stay bounded, suspend in background and while a decision is being sent");
 
 assert(regressionRunner.includes("qa-hotfix-543-enterprise-ai-erp-tool-gateway.mjs"), "Hotfix #543 QA must run inside the CI regression gate");
 

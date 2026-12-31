@@ -5,6 +5,7 @@ import { CollaborationFormattedText } from "@/components/chat/collaboration-form
 import { AssistantEnterpriseRadar } from "@/components/chat/assistant-enterprise-radar";
 import { AssistantActionPreview } from "@/components/chat/assistant-action-preview";
 import { AssistantVisualDocument } from "@/components/chat/assistant-visual-document";
+import { AssistantRichDocument } from "@/components/chat/assistant-rich-document";
 import { AssistantArtifactRecovery } from "@/components/chat/assistant-artifact-recovery";
 import { AssistantArtifactSharePanel } from "@/components/chat/assistant-artifact-share-panel";
 import { AssistantArtifactPresentation } from "@/components/chat/assistant-artifact-presentation";
@@ -46,7 +47,8 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [visualMode,setVisualMode]=useState(false);
+  const [editorMode,setEditorMode]=useState<"rich"|"source"|"blocks">("rich");
+  const visualMode=editorMode!=="source";
   const [previewOpen,setPreviewOpen]=useState(false);
   const editorRef=useRef<HTMLTextAreaElement>(null);
   const studioRef = useRef<HTMLDivElement>(null);
@@ -278,7 +280,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     target.focus({ preventScroll: true });
   }
 
-  return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="editor" mobileFullscreen className="max-w-5xl">
+  return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="panel" mobileFullscreen className="max-w-5xl">
     <div ref={studioRef} data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 px-3 pb-4 text-sm sm:px-5">
       {snapshot ? <nav aria-label={t("studioNavigation")} data-horizontal-rail data-no-group-swipe className="sticky top-0 z-20 -mx-3 flex max-w-[calc(100%+1.5rem)] gap-1 overflow-x-auto border-b border-dtsc-border bg-dtsc-surface px-3 py-2 sm:-mx-5 sm:max-w-[calc(100%+2.5rem)] sm:px-5">
         {sections.filter(section => section.visible).map(({ id, label }) => <Button key={id} type="button" variant="ghost" size="sm" data-studio-nav={id} className="min-h-10 shrink-0 gap-1.5 whitespace-nowrap" onClick={() => goToSection(id)}><StudioSectionLabel kind={id} compact>{t(label)}</StudioSectionLabel></Button>)}
@@ -310,15 +312,16 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         <div data-studio-section="document" tabIndex={-1} className="grid min-w-0 scroll-mt-16 grid-cols-[minmax(0,1fr)] gap-2">
         <label className="grid min-w-0 gap-1 font-semibold">{t("documentTitle")}<Input data-artifact-title value={title} onChange={event => setTitle(event.target.value)} required maxLength={160} readOnly={!snapshot.canEdit || !latest || saving || loading} /></label>
         <AssistantArtifactRecovery key={scope+":"+messageId+":"+snapshot.latestRevision+":"+String(latest)} scope={scope} messageId={messageId} baseRevision={snapshot.latestRevision} baseFingerprint={snapshot.baseFingerprint} title={title} content={content} dirty={dirty} disabled={!snapshot.canEdit||!latest||saving||loading} locale={locale} onRestore={value=>{setTitle(value.title);setDraft(resetDraftHistory(value.content));}}/>
-        <div data-artifact-format-toolbar data-no-group-swipe className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dtsc-border bg-dtsc-surface p-1" role="group" aria-label={t("formatToolbar")}>
+        <div data-artifact-editor-mode className="flex flex-wrap gap-1" role="group" aria-label={translate(locale,"aiHarness.editorMode")}>{(["rich","source","blocks"] as const).map(mode=><Button key={mode} type="button" variant={editorMode===mode?"default":"outline"} size="sm" aria-pressed={editorMode===mode} onClick={()=>setEditorMode(mode)}>{translate(locale,"aiHarness."+({rich:"editorRich",source:"editorSource",blocks:"editorBlocks"} as const)[mode])}</Button>)}</div>
+        {editorMode==="source"?<div data-artifact-format-toolbar data-no-group-swipe className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-dtsc-border bg-dtsc-surface p-1" role="group" aria-label={t("formatToolbar")}>
           {(["undo","redo"] as const).map(direction=>{const Icon=direction==="undo"?Undo2:Redo2;const label=locale==="en"?(direction==="undo"?"Undo":"Redo"):(direction==="undo"?"Annuler":"Rétablir");return <Button key={direction} type="button" size="icon" variant="ghost" className="h-11 w-11 shrink-0" aria-label={label} title={label} disabled={!snapshot.canEdit||!latest||saving||loading||!(direction==="undo"?draft.past.length:draft.future.length)} onClick={()=>setDraft(current=>moveDraftHistory(current,direction))}><Icon className="h-4 w-4" aria-hidden="true"/></Button>;})}
           {([["formatBold","**","**",Bold],["formatItalic","*","*",Italic],["formatHeading","\n## ","\n",Heading2],["formatList","\n- ","",List],["formatCode","\n\x60\x60\x60\n","\n\x60\x60\x60\n",Code2]] as const).map(([key,before,after,Icon])=><Button key={key} type="button" size="icon" variant="ghost" className="h-11 w-11 min-h-11 min-w-11 shrink-0" aria-label={t(key)} title={t(key)} disabled={visualMode||!snapshot.canEdit||!latest||saving||loading} onMouseDown={event=>event.preventDefault()} onClick={()=>formatSelection(before,after)}><Icon className={"h-4 w-4 "+({formatCode:"text-dtsc-muted",formatBold:"text-blue-700 dark:text-blue-300",formatItalic:"text-violet-700 dark:text-violet-300",formatHeading:"text-orange-700 dark:text-orange-300",formatList:"text-teal-700 dark:text-teal-300"}[key])} aria-hidden="true"/></Button>)}
           <Button type="button" size="sm" variant="outline" className="min-h-11 max-w-full gap-1.5" aria-pressed={previewOpen} onClick={()=>setPreviewOpen(value=>!value)}><Eye className="h-4 w-4 text-dtsc-blue" aria-hidden="true"/>{t("preview")}</Button>
-        </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label={locale==="en"?"Editor mode":"Mode éditeur"}>{[false,true].map(visual=><Button key={String(visual)} type="button" variant={visualMode===visual?"default":"outline"} size="sm" aria-pressed={visualMode===visual} onClick={()=>setVisualMode(visual)}>{visual?(locale==="en"?"Visual blocks":"Blocs visuels"):(locale==="en"?"Source":"Source")}</Button>)}</div>
-        {visualMode?<AssistantVisualDocument content={content} onChange={setContent} readOnly={!snapshot.canEdit||!latest||saving||loading} locale={locale}/>:null}
+        </div>:null}
+        {editorMode==="blocks"?<AssistantVisualDocument content={content} onChange={setContent} readOnly={!snapshot.canEdit||!latest||saving||loading} locale={locale}/>:null}
+        {editorMode==="rich"?<AssistantRichDocument key={scope+":"+messageId+":"+(snapshot.selected?.revision??0)} content={content} onChange={setContent} readOnly={!snapshot.canEdit||!latest||saving||loading} locale={locale} limit={ARTIFACT_CONTENT_LIMIT}/>:null}
         <label className={visualMode?"hidden":"grid min-w-0 gap-1 font-semibold"}>{t("content")}<textarea ref={editorRef} data-artifact-content value={content} disabled={visualMode} onChange={event => setContent(event.target.value)} required maxLength={ARTIFACT_CONTENT_LIMIT} readOnly={!snapshot.canEdit || !latest || saving || loading} rows={14} className="min-h-52 w-full min-w-0 resize-y rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-normal text-dtsc-ink focus-visible:outline focus-visible:outline-2" /></label>
-        {previewOpen?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
+        {previewOpen&&editorMode==="source"?<section data-artifact-preview className="min-w-0 max-h-[36dvh] overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 [overflow-wrap:anywhere]"><h3 className="mb-2 font-semibold">{t("preview")}</h3><CollaborationFormattedText content={content}/></section>:null}
         </div>
         <div data-studio-section="presentation" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactPresentation content={content} title={title} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>
         <div data-studio-section="tables" tabIndex={-1} className="min-w-0 scroll-mt-16"><AssistantArtifactTables content={content} locale={locale} readOnly={!snapshot.canEdit||!latest||loading||saving} onChange={setContent}/></div>

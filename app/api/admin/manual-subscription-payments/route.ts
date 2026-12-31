@@ -48,7 +48,7 @@ const listSchema = z.object({
 const requestInclude = {
   user: { select: { id: true, name: true, email: true } },
   organization: { select: { id: true, name: true, email: true } },
-  plan: { select: { id: true, name: true, audience: true } },
+  plan: { select: { id: true, name: true, nameEn: true, audience: true } },
   requestedBy: { select: { id: true, name: true } },
   validator: { select: { id: true, name: true } },
   invoice: { select: { id: true, number: true, status: true, emailSentAt: true } },
@@ -98,7 +98,7 @@ export async function GET(req: Request) {
     assignedOnly ? Promise.resolve([]) : prisma.user.findMany({ where: { status: "ACTIVE", hrcfoEmployee: { is: { status: "ACTIVE" } } }, select: { id: true, name: true, email: true, jobTitle: true }, orderBy: { name: "asc" }, take: 200 }),
     assignedOnly ? Promise.resolve([]) : prisma.user.findMany({ where: { status: "ACTIVE" }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }),
     assignedOnly ? Promise.resolve([]) : prisma.organization.findMany({ where: { organizationType: "CLIENT", deletedAt: null }, select: { id: true, name: true, email: true }, orderBy: { name: "asc" }, take: 500 }),
-    assignedOnly ? Promise.resolve([]) : prisma.billingPlan.findMany({ where: { isActive: true }, select: { id: true, name: true, audience: true, priceUsd: true }, orderBy: { sortOrder: "asc" } }),
+    assignedOnly ? Promise.resolve([]) : prisma.billingPlan.findMany({ where: { isActive: true }, select: { id: true, name: true, nameEn: true, audience: true, priceUsd: true }, orderBy: { sortOrder: "asc" } }),
   ]);
   // Notification deep links may pin an assigned item on initial load; once the user
   // filters or paginates, the displayed rows must honor the selected criteria.
@@ -163,7 +163,7 @@ export async function POST(req: Request) {
     if (error instanceof Error && (error.message === "DUPLICATE_PAYMENT_REFERENCE" || error.message === "IDEMPOTENCY_PAYLOAD_CONFLICT")) return NextResponse.json({ error: error.message, message: error.message === "DUPLICATE_PAYMENT_REFERENCE" ? "Cette référence est déjà associée à une autre demande." : "Cet identifiant de demande a déjà été utilisé avec d'autres informations." }, { status: 409 });
     throw error;
   }
-  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
+  await writeAuditLog({ userId: access.session.userId, action: "MANUAL_SUBSCRIPTION_PAYMENT_REQUESTED", entity: "ManualSubscriptionPayment", entityId: manualPayment.id, request: req, metadata: { scope: manualPayment.scope, targetId: parsed.data.targetId, organizationId: manualPayment.organizationId, planId: plan.id, validatorUserId: validator.id, amount: parsed.data.amount, currency: parsed.data.currency } });
   try {
     await notifyUser({ userId: manualPayment.validatorUserId, title: "Paiement d'abonnement à vérifier", body: "Une demande de paiement manuel attend votre décision dans l'espace Abonnement.", type: "SUBSCRIPTION_PAYMENT_APPROVAL", targetUrl: manualSubscriptionApprovalNotificationTarget(manualPayment.id), idempotencyKey: `manual-subscription:${manualPayment.id}:assigned:${manualPayment.validatorUserId}` });
   } catch {

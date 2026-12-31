@@ -108,37 +108,95 @@ export async function createPharmacyPrescription(organizationId: string, userId:
   });
 }
 
-export async function getPharmacyPrescriptionsDataset(organizationId: string) {
-  const [prescriptions, products, batches, members, sales] = await Promise.all([
-    prisma.pharmacyPrescription.findMany({
-      where: { organizationId },
-      orderBy: { receivedAt: "desc" },
-      include: { lines: true, documents: true, auditEvents: { orderBy: { createdAt: "desc" }, take: 20 } },
-    }),
+export const PHARMACY_PRESCRIPTION_VIEWS = ["all", "validation", "validated", "partial", "dispensed", "rejected", "lines", "documents", "audit"] as const;
+export type PharmacyPrescriptionView = typeof PHARMACY_PRESCRIPTION_VIEWS[number];
+export type PharmacyPrescriptionListOptions = { view?: string | null; query?: string | null; page?: number; pageSize?: number };
+
+function prescriptionViewWhere(view: PharmacyPrescriptionView): Prisma.PharmacyPrescriptionWhereInput {
+  if (view === "validation") return { validationStatus: { in: ["PENDING", "MISSING_INFORMATION"] } };
+  if (view === "validated") return { status: "VALIDATED" };
+  if (view === "partial") return { status: "PARTIALLY_DISPENSED" };
+  if (view === "dispensed") return { status: "DISPENSED" };
+  if (view === "rejected") return { status: "REJECTED" };
+  if (view === "documents") return { documents: { some: {} } };
+  return {};
+}
+
+export async function getPharmacyPrescriptionsDataset(organizationId: string, options: PharmacyPrescriptionListOptions = {}) {
+  const view = PHARMACY_PRESCRIPTION_VIEWS.find((value) => value === options.view) || "all";
+  const query = options.query?.trim().slice(0, 120) || "";
+  const pageSize = Math.min(50, Math.max(1, Math.trunc(options.pageSize || 12)));
+  const requestedPage = Math.max(1, Math.trunc(options.page || 1));
+  const base = { organizationId };
+  // Search and status filters run in the database, so each tab stays fast and searchable as prescriptions accumulate.
+  const where: Prisma.PharmacyPrescriptionWhereInput = {
+    ...base,
+    ...prescriptionViewWhere(view),
+    ...(query ? { OR: [
+      { prescriptionNumber: { contains: query, mode: "insensitive" } },
+      { patientName: { contains: query, mode: "insensitive" } },
+      { prescriberName: { contains: query, mode: "insensitive" } },
+      { prescriberFacility: { contains: query, mode: "insensitive" } },
+      { status: { contains: query, mode: "insensitive" } },
+    ] } : {}),
+  };
+  const now = new Date();
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const noDocument: Prisma.PharmacyPrescriptionWhereInput = { documents: { none: {} }, OR: [{ mainDocumentUrl: null }, { mainDocumentUrl: "" }] };
+  const [total, totalUnfiltered, products, batches, members, metricCounts] = await Promise.all([
+    prisma.pharmacyPrescription.count({ where }),
+    prisma.pharmacyPrescription.count({ where: base }),
     prisma.pharmacyProduct.findMany({ where: { organizationId, status: "ACTIVE" }, orderBy: { name: "asc" } }),
     prisma.pharmacyBatch.findMany({ where: { organizationId, availableQuantity: { gt: 0 } }, orderBy: { expiryDate: "asc" } }),
     prisma.organizationMember.findMany({ where: { organizationId, status: "ACTIVE", removedAt: null }, select: { user: { select: { id: true, name: true } } } }),
-    prisma.pharmacySale.findMany({ where: { organizationId }, select: { id: true, saleNumber: true, prescriptionId: true, status: true } }),
+    Promise.all([
+      prisma.pharmacyPrescription.count({ where: { ...base, receivedAt: { gte: dayStart, lt: dayEnd } } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, receivedAt: { gte: monthStart } } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, validationStatus: { in: ["PENDING", "MISSING_INFORMATION"] } } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, validationStatus: "VALIDATED" } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, status: "PARTIALLY_DISPENSED" } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, status: "DISPENSED" } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, status: "REJECTED" } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, ...noDocument } }),
+      prisma.pharmacyPrescription.count({ where: { ...base, linkedSaleId: { not: null } } }),
+      prisma.pharmacyPrescriptionLine.count({ where: { organizationId, matchingStatus: "UNMATCHED" } }),
+      prisma.pharmacyPrescriptionLine.count({ where: { organizationId, dispensingStatus: "NOT_DISPENSED" } }),
+    ]),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
-  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const prescriptions = await prisma.pharmacyPrescription.findMany({
+    where,
+    orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+    include: { lines: true, documents: true, auditEvents: { orderBy: { createdAt: "desc" }, take: 20 } },
+  });
+  const linkedSaleIds = prescriptions.map((item) => item.linkedSaleId).filter((id): id is string => Boolean(id));
+  const sales = linkedSaleIds.length
+    ? await prisma.pharmacySale.findMany({ where: { organizationId, id: { in: linkedSaleIds } }, select: { id: true, saleNumber: true, prescriptionId: true, status: true } })
+    : [];
+  const [receivedToday, receivedMonth, pendingValidation, validated, partial, dispensed, rejected, withoutDocument, linkedSale, unmatchedLines, undispensedLines] = metricCounts;
   const metrics = {
-    receivedToday: prescriptions.filter((item) => item.receivedAt.toISOString().slice(0, 10) === today).length,
-    receivedMonth: prescriptions.filter((item) => item.receivedAt >= monthStart).length,
-    pendingValidation: prescriptions.filter((item) => ["PENDING", "MISSING_INFORMATION"].includes(item.validationStatus)).length,
-    validated: prescriptions.filter((item) => item.validationStatus === "VALIDATED").length,
-    partial: prescriptions.filter((item) => item.status === "PARTIALLY_DISPENSED").length,
-    dispensed: prescriptions.filter((item) => item.status === "DISPENSED").length,
-    rejected: prescriptions.filter((item) => item.status === "REJECTED").length,
-    withDocument: prescriptions.filter((item) => item.documents.length > 0 || item.mainDocumentUrl).length,
-    withoutDocument: prescriptions.filter((item) => item.documents.length === 0 && !item.mainDocumentUrl).length,
-    linkedSale: prescriptions.filter((item) => item.linkedSaleId).length,
-    unmatchedLines: prescriptions.flatMap((item) => item.lines).filter((line) => line.matchingStatus === "UNMATCHED").length,
-    undispensedLines: prescriptions.flatMap((item) => item.lines).filter((line) => line.dispensingStatus === "NOT_DISPENSED").length,
+    receivedToday,
+    receivedMonth,
+    pendingValidation,
+    validated,
+    partial,
+    dispensed,
+    rejected,
+    withDocument: totalUnfiltered - withoutDocument,
+    withoutDocument,
+    linkedSale,
+    unmatchedLines,
+    undispensedLines,
   };
   return {
     metrics,
     prescriptions,
+    pagination: { page, pageSize, pageCount, total, totalUnfiltered, view },
     products,
     batches: batches.filter((batch) => ["ACTIVE", "NEAR_EXPIRY"].includes(effectivePharmacyBatchStatus(batch))),
     members: members.map((item) => item.user),

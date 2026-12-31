@@ -87,3 +87,11 @@ Le traitement répond `503` tant que `NOTIFICATION_RETENTION_CRON_ENABLED` n'est
 - [ ] Console, Paramètres globaux : le nombre au-delà de la durée et le dernier effacement sont clairs.
 - [ ] Raccourcir la durée : le nombre est annoncé avant l'enregistrement. Annuler ne change rien.
 - [ ] Le lendemain de l'activation : « Dernier effacement » porte la date de la nuit.
+
+## Sélection de deux notifications en CI (#1372)
+
+Dans les traces des exécutions [51574651988](https://github.com/Bandsman942/dtsc-platform/actions/runs/51574651988) et [51783477167](https://github.com/Bandsman942/dtsc-platform/actions/runs/51783477167), `evaluateAll` renvoyait une liste vide juste après la navigation. La boucle ne cliquait sur aucune ligne. Les 30 cases apparaissaient ensuite, trop tard pour remplir la liste déjà lue.
+
+Dans `tests/e2e/issue-1288-notifications.spec.mjs`, `verifySelection` attend les 30 lignes de la première page. Après la sélection globale, Échap et la réouverture du mode de sélection, il attend les 30 cases avant de lire deux identifiants distincts et non vides. Chaque clic sur un titre doit cocher la case de sa ligne. Le compteur doit annoncer « 2 sélectionnées ». Le test marque ces deux notifications comme non lues, vérifie leurs identifiants en base, puis marque la page comme lue et vérifie le retour à zéro.
+
+Exécuter le scénario dans la base jetable du job `Authenticated browser acceptance`, étape `Notifications 2.0 authenticated filtering and mutation acceptance`. Conserver les contrôles du focus, de la barre de sélection, de l’accessibilité et des droits. Aucun délai fixe ni relance automatique.

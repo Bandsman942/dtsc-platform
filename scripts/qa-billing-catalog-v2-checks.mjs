@@ -115,17 +115,17 @@ containsAll(entitlements, [
 ], "projection des limites");
 expect(!entitlements.includes("maxDocuments: documents"), "projection des limites: le quota de sources IA ne doit jamais remplacer les documents métier");
 
-containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.filter((offer) => offer.audience === audience)", "offers.map((offer)", "formatStorage(limits.maxStorageMb", "offer.positioningFr"], "site public /tarifs");
+containsAll(pricingPage, ["getPublishedBillingCatalog", "catalog.offers.filter((offer) => offer.audience === audience)", "offers.map((offer)", "formatStorage(limits.maxStorageMb", "offerText(offer, locale)"], "site public /tarifs");
 // #1383: two separate limits, each under its own words. The documents of the company never stand for the documents read by the assistant.
 containsAll(pricingPage, ["[copy.documents, number(limits.maxDocuments)]", "[copy.sources, number(offer.maxKnowledgeSources)]", 'documents: "Documents"', 'sources: "Documents lus par l’assistant"', 'sources: "Documents read by the assistant"', "limits.supportLevel"], "site public /tarifs, limites");
 expect(!/registre canonique|\bworkflows?\b|source de connaissance|périmètre|\bquotas?\b/i.test(offerTexts.slice(offerTexts.indexOf("COMMERCIAL_COPY"), offerTexts.indexOf("export type PublishedBillingOffer"))), "textes des offres: mots du client, sans jargon interne");
-containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", 't("sources")', 't("businessDocuments")', "description: plan.positioningFr"], "/billing");
-containsAll(consoleBilling, ["getPublishedBillingCatalog({ includeInactive: true })", "publishedById", "catalogReleaseId", "aiModeFr", "publishedOffer?.positioningFr || plan.description"], "Console DTSC");
+containsAll(billingPage, ["getPublishedBillingCatalog", "catalog.releaseId", 't("sources")', 't("businessDocuments")', "...offerText(plan, user.locale)"], "/billing");
+containsAll(consoleBilling, ["getPublishedBillingCatalog({ includeInactive: true, locale: input.locale })", "publishedById", "catalogReleaseId", "publishedOffer?.aiModeFr", "publishedOffer?.positioningFr || plan.description"], "Console DTSC");
 containsAll(billingManager, [
   "catalogReleaseId",
   "sources de connaissance IA",
   "documents métier",
-  "aiModeFr",
+  "plan.aiMode",
   "Modules autorisés par le niveau de capacité",
   "flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between",
   "flex w-full items-center justify-between gap-2 sm:w-auto sm:shrink-0 sm:justify-end",

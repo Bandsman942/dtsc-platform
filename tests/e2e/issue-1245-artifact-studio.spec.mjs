@@ -143,7 +143,8 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await studio.locator("[data-artifact-evidence] summary").click();
       if(scope==="enterprise"){await expect(studio.getByText("QA1245 verified source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 changed source",{exact:true})).toBeVisible();await expect(studio.getByText("QA1245 hidden archived source",{exact:true})).toHaveCount(0);}
       await page.setViewportSize({width:320,height:844});
-      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="editor"]');
+      // #1472: the Studio is the result panel: a sheet on a phone, a panel on the right from 1024 px.
+      const panel=page.locator('[data-dtsc-dialog-panel][data-dtsc-dialog-presentation="panel"]');
       await expect(panel).toBeVisible();
       await expect.poll(async () => Math.abs((await panel.boundingBox())?.width - 320)).toBeLessThanOrEqual(2);
       await page.setViewportSize({ width: 320, height: 420 });
@@ -151,7 +152,16 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
         const bounds = await panel.boundingBox();
         return bounds ? Math.abs(bounds.y + bounds.height - 420) : Infinity;
       }).toBeLessThanOrEqual(2);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect.poll(async () => {
+        const bounds = await panel.boundingBox();
+        return bounds ? [Math.abs(bounds.x + bounds.width - 1440) <= 2, Math.abs(bounds.height - 900) <= 2, bounds.width < 1440] : null;
+      }).toEqual([true, true, true]);
       await page.setViewportSize({ width: 320, height: 844 });
+      // The Studio opens in the rich editor; the Markdown source is one tap away.
+      await expect(studio.getByRole("button",{name:/^(Mise en forme|Formatted)$/})).toHaveAttribute("aria-pressed","true");
+      await expect(studio.locator("[data-artifact-rich-editor] [data-artifact-rich-content]")).toBeVisible();
+      await studio.getByRole("button",{name:"Source",exact:true}).click();
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       for(const id of ["versions","presentation","widgets","forms","evidence","exports","document"]){
         await studio.locator('[data-studio-nav="'+id+'"]').click();
@@ -223,6 +233,21 @@ test("QA1245 real version save, conflict, source preservation and owner isolatio
       await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version");
       await studio.getByRole("button",{name:/Aperçu formaté|Formatted preview/}).click();
       await expect(studio.locator("[data-artifact-preview] strong")).toHaveText("Browser");
+      // Rich editor: it shows the bold word, formats a new line and writes Markdown back.
+      await studio.getByRole("button",{name:/^(Mise en forme|Formatted)$/}).click();
+      const rich=studio.locator("[data-artifact-rich-editor]");
+      await expect(rich.locator("[data-artifact-rich-content] strong")).toHaveText("Browser");
+      await expect(rich.locator("[data-rich-action]")).toHaveCount(14);
+      expect(await rich.locator("[data-rich-action]").evaluateAll(buttons=>buttons.every(button=>{const {width,height}=button.getBoundingClientRect();return width>=43&&height>=43;}))).toBe(true);
+      await rich.locator("[data-artifact-rich-content]").click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.press("Enter");
+      await rich.locator('[data-rich-action="h2"]').click();
+      await page.keyboard.type("Titre riche QA");
+      await expect(rich.locator("[data-artifact-rich-content] h2")).toHaveText("Titre riche QA");
+      await expect(studio.locator("[data-artifact-content]")).toHaveValue("**Browser** saved version\n\n## Titre riche QA");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(2);
+      await studio.getByRole("button",{name:"Source",exact:true}).click();
       await studio.locator("[data-artifact-content]").fill("Browser saved version");
       await studio.getByRole("button",{name:/Enregistrer une version|Save a version/}).click();
       await expect.poll(async()=>{const r=await owner.request.get(base+query);return (await r.json()).latestRevision;}).toBe(3);
@@ -599,7 +624,7 @@ test("QA1255 real enterprise assistant scroll, geometry and compact composer", a
       if(width<1024){
         await page.getByRole("button",{name:/Retour aux conversations|Back to conversations/}).click();
         const dialog=page.getByRole("dialog",{name:/IA Assistant Entreprise|Enterprise AI assistant/});
-        const scroll=dialog.locator("[data-enterprise-ai-sidebar-scroll]");
+        const scroll=dialog.locator("[data-assistant-rail-scroll]");
         await expect(dialog.getByRole("link",{name:/Retour aux modules ERP|Back to ERP modules/})).toBeVisible();
         await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight>el.clientHeight+20)).toBe(true);
         await scroll.evaluate(el=>{el.scrollTop=0;});
@@ -607,11 +632,11 @@ test("QA1255 real enterprise assistant scroll, geometry and compact composer", a
         await page.mouse.wheel(0,900);
         await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
         await expect.poll(()=>dialog.evaluate(el=>{
-          const body=el.querySelector("[data-enterprise-ai-sidebar-scroll]").getBoundingClientRect();
-          const footer=el.querySelector("[data-enterprise-ai-sidebar-footer]").getBoundingClientRect();
+          const body=el.querySelector("[data-assistant-rail-scroll]").getBoundingClientRect();
+          const footer=el.querySelector("[data-assistant-rail-footer]").getBoundingClientRect();
           return body.bottom<=footer.top+1 && footer.bottom<=el.getBoundingClientRect().bottom+1 && footer.height>0;
         })).toBe(true);
-        await dialog.getByRole("button",{name:/^(Fermer|Close)$/}).click();
+        await dialog.getByRole("button",{name:/^(Fermer les conversations|Close conversations)$/}).click();
         await expect(dialog).not.toBeVisible();
       }
     }

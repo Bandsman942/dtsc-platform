@@ -10,6 +10,8 @@ import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
 import { eraseUsedMailContent } from "@/lib/mail/sent-content";
 import { applyNotificationRetention } from "@/lib/notification-retention";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
+import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
+import { healthEncryptionBackfillAvailable, processHealthEncryptionBackfill } from "@/lib/health-encryption-backfill";
 import { readMeetingWebhookBody,verifyMeetingMediaWebhook,recordMeetingMediaFact } from "@/lib/enterprise/core-v2/meeting-media-webhook";
 import { isSharedCronDispatchPaused } from "@/lib/scheduled-cron-activation";
 
@@ -54,6 +56,27 @@ async function handle(request: NextRequest) {
     const auth=authorizeMeetingMaintenance(request,process.env.CALENDAR_REMINDER_WORKER_SECRET,process.env.CALENDAR_REMINDER_WORKER_ENABLED==="true",process.env.CALENDAR_REMINDER_CRON_ENABLED==="true");
     if(!auth.ok)return NextResponse.json({error:auth.status===503?"CALENDAR_REMINDER_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
     return NextResponse.json({ok:true,reminders:await processCalendarReminders()},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Data retention (#1408) is off until DATA_RETENTION_WORKER_ENABLED, and the
+  // daily Vercel cron also needs DATA_RETENTION_CRON_ENABLED.
+  if(request.nextUrl.searchParams.get("dataRetention")==="1"){
+    const auth=authorizeMeetingMaintenance(request,process.env.DATA_RETENTION_WORKER_SECRET,dataRetentionAvailable(),process.env.DATA_RETENTION_CRON_ENABLED==="true");
+    if(!auth.ok)return NextResponse.json({error:auth.status===503?"DATA_RETENTION_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
+    const startedAt=Date.now();
+    const result=await processDataRetention();
+    console.info("data_retention",{durationMs:Date.now()-startedAt,...result});
+    return NextResponse.json({ok:true,durationMs:Date.now()-startedAt,...result},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // Clinical values written before field encryption (#1455) are sealed in batches,
+  // only once HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED is true; dryRun=1 only counts them.
+  if(request.nextUrl.searchParams.get("healthEncryption")==="1"){
+    const enabled=healthEncryptionBackfillAvailable();
+    const auth=authorizeMeetingMaintenance(request,process.env.HEALTH_DATA_ENCRYPTION_WORKER_SECRET,enabled,enabled);
+    if(!auth.ok)return NextResponse.json({error:auth.status===503?"HEALTH_ENCRYPTION_BACKFILL_DISABLED":"Unauthorized."},{status:auth.status});
+    const startedAt=Date.now();
+    const result=await processHealthEncryptionBackfill({dryRun:request.nextUrl.searchParams.get("dryRun")==="1"});
+    console.info("health_encryption_backfill",{durationMs:Date.now()-startedAt,...result,byField:undefined});
+    return NextResponse.json({ok:true,durationMs:Date.now()-startedAt,...result},{headers:{"Cache-Control":"private, no-store"}});
   }
   // Conversations of the enterprise assistant past the duration chosen by the company (#1361).
   if (request.nextUrl.searchParams.get("aiRetention") === "1") {

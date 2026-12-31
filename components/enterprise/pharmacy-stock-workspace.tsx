@@ -12,6 +12,7 @@ import { translate } from "@/lib/i18n";
 import { useSmartList } from "@/lib/hooks/use-smart-list";
 
 import { useToastMessage } from "@/components/ui/use-toast-message";
+import { pharmacyLocalDate } from "@/components/enterprise/pharmacy-ui";
 type ProductStock = { id: string; name: string; genericName: string | null; category: string; stockUnit: string; available: number; reserved: number; damaged: number; value: number; minStock: number; maxStock: number | null; status: string; location: string | null; nearestExpiry: string | null; activeLots: number };
 type BatchStock = { id: string; productId: string; batchNumber: string; effectiveStatus: string; availableQuantity: string; reservedQuantity: string; damagedQuantity: string; expiryDate: string; location: string | null; product: { name: string; internalCode: string }; stockMovements: Array<{ createdAt: string }> };
 type Movement = { id: string; movementType: string; direction: string; quantity: string; quantityBefore: string | null; quantityAfter: string | null; reason: string; createdAt: string; product: { name: string }; batch: { batchNumber: string } | null; createdBy: { name: string } };
@@ -135,7 +136,7 @@ export function PharmacyStockWorkspace({ organizationId }: { organizationId: str
 
   function openForm(kind: FormKind) {
     setFormKind(kind);
-    setForm(kind === "session" ? { title: "", inventoryDate: new Date().toISOString().slice(0, 10), inventoryType: "FULL", departmentId: "", locationId: "", responsibleUserId: dataset?.members[0]?.id || "", scopeType: "ALL_PRODUCTS", scopeValue: "", notes: "" } : kind === "adjustment" ? { productId: dataset?.productStock[0]?.id || "", batchId: "", adjustmentType: "INVENTORY_CORRECTION", direction: "IN", quantity: "1", reason: "", notes: "" } : { name: "", code: "", locationType: "SHELF", parentLocationId: "", responsibleUserId: "", temperatureControlled: false, refrigerated: false, description: "" });
+    setForm(kind === "session" ? { title: "", inventoryDate: pharmacyLocalDate(), inventoryType: "FULL", departmentId: "", locationId: "", responsibleUserId: dataset?.members[0]?.id || "", scopeType: "ALL_PRODUCTS", scopeValue: "", notes: "" } : kind === "adjustment" ? { productId: dataset?.productStock[0]?.id || "", batchId: "", adjustmentType: "INVENTORY_CORRECTION", direction: "IN", quantity: "1", reason: "", notes: "" } : { name: "", code: "", locationType: "SHELF", parentLocationId: "", responsibleUserId: "", temperatureControlled: false, refrigerated: false, description: "" });
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

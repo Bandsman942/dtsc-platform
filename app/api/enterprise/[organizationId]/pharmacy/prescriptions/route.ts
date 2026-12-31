@@ -21,7 +21,13 @@ export async function GET(request: Request, { params }: Params) {
   if (!(await canAccessPharmacyPrescriptions(session.userId, organizationId, "view"))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const dataset = await getPharmacyPrescriptionsDataset(organizationId);
+  const url = new URL(request.url);
+  const dataset = await getPharmacyPrescriptionsDataset(organizationId, {
+    view: url.searchParams.get("view"),
+    query: url.searchParams.get("q"),
+    page: Number(url.searchParams.get("page")) || 1,
+    pageSize: Number(url.searchParams.get("pageSize")) || 12,
+  });
   await writeApiLog({ request, statusCode: 200, userId: session.userId, startedAt });
   return NextResponse.json(dataset);
 }

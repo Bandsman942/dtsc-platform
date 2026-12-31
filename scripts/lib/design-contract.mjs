@@ -37,6 +37,138 @@ export const DESIGN = Object.freeze({
   mobileHeaderControl: "h-11 w-11 shrink-0 rounded-control",
 });
 
+/**
+ * Design 3.0, lot 7 (#1463): the AI harnesses. `files` are counted apart by qa-design-drift-1328 (aiHarness* counters),
+ * and the shared shell of the general and the enterprise assistant carries `classes`.
+ */
+export const AI_HARNESS = Object.freeze({
+  shell: "components/chat/assistant-shell.tsx",
+  files: Object.freeze([
+    "components/chat/assistant-shell.tsx",
+    "components/chat/chat-workspace-v2.tsx",
+    "components/chat/assistant-conversation-ui.tsx",
+    "components/chat/assistant-immersive-workspace-shell.tsx",
+    "components/enterprise/enterprise-ai-workspace.tsx",
+    "components/chat/ai-agent-run-dock.tsx",
+    "components/chat/assistant-thread-ui.tsx",
+    "components/chat/assistant-approvals.tsx",
+    "components/chat/ai-tool-action-history.tsx",
+    "components/chat/assistant-agent-panel.tsx",
+    "components/chat/assistant-artifact-studio.tsx",
+    "components/chat/assistant-rich-content.tsx",
+    "components/chat/assistant-markdown.tsx",
+    "components/chat/assistant-thinking-indicator.tsx",
+    "components/enterprise/enterprise-ai-radar.tsx",
+    "components/chat/VoiceConversationComposer.tsx",
+    "components/chat/assistant-commands.tsx",
+  ]),
+  classes: Object.freeze({
+    shell: "bg-dtsc-page",
+    rail: "border-r border-dtsc-border bg-dtsc-surface",
+    railRowOpen: "bg-dtsc-selected",
+    railRowTarget: "flex min-h-11 min-w-0 flex-1",
+    railGroupTitle: "text-meta font-semibold text-dtsc-muted",
+    railSectionOpen: "bg-dtsc-selected font-semibold text-dtsc-ink",
+    threadTitle: "text-heading text-dtsc-ink",
+    companyMark: "bg-dtsc-accent text-dtsc-accent-text",
+    linkInAnswer: "[&_a]:text-dtsc-blue",
+  }),
+  /** AI harness 2/3 (#1470): the thread files, the classes they hold and the floating confirmations they replaced. */
+  thread: Object.freeze({
+    ui: "components/chat/assistant-thread-ui.tsx",
+    conversation: "components/chat/assistant-conversation-ui.tsx",
+    approvals: "components/chat/assistant-approvals.tsx",
+    classes: Object.freeze({
+      userBubble: "rounded-group bg-dtsc-soft px-4 py-3 text-body text-dtsc-ink",
+      answer: "dtsc-assistant-markdown mt-2 min-w-0 text-body text-dtsc-ink",
+      identityMark: "h-6 w-6 shrink-0 items-center justify-center rounded-full bg-dtsc-accent text-dtsc-accent-text",
+      threadWidth: "max-w-[45rem]",
+      composer: "rounded-group border border-input bg-dtsc-surface",
+      composerFocus: "focus-within:border-dtsc-focus",
+      messageAction: "inline-flex h-11 w-11 shrink-0",
+      contextChip: "min-h-11 max-w-full shrink-0 items-center gap-1 rounded-full border border-dtsc-border bg-dtsc-soft",
+      toolCallRow: "flex min-h-11 min-w-0 cursor-pointer list-none items-center gap-2",
+      toolCallDetail: "rounded-control bg-dtsc-soft p-3 font-mono",
+      approvalCard: "rounded-group border border-dtsc-border bg-dtsc-surface p-4",
+    }),
+    retired: Object.freeze(["components/chat/ai-tool-confirmation-dock.tsx", "components/chat/enterprise-ai-tool-confirmation-bridge.tsx"]),
+    /** The look of the old thread: navy bubble, raw shadows and radii, gradients. */
+    retiredLook: /#002b5b|shadow-\[|rounded-\[|bg-gradient-to/,
+  }),
+  /** AI harness 3/3 (#1472): one agent panel for the three agent modes, the result panel and the chart palette. */
+  agent: Object.freeze({
+    panel: "components/chat/assistant-agent-panel.tsx",
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
+    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
+    classes: Object.freeze({
+      panel: "rounded-group border border-dtsc-border bg-dtsc-surface",
+      gauge: "h-1.5 overflow-hidden rounded-full bg-dtsc-soft",
+      gaugeFill: "h-full rounded-full bg-dtsc-info",
+    }),
+    resultPanel: "lg:!h-dvh lg:!max-h-dvh lg:w-[min(100vw,56rem)]",
+    chartTokens: 6,
+    chartMinContrast: 3,
+    /** What the agent of Design 2.0 drew: ambers, roses, small text, black weight and native lists. */
+    retiredLook: /amber-|rose-|emerald-|text-\[0\.|font-black|<select/,
+  }),
+  /** Follow-up of the owner's review (#1474): a compact agent composer and a rich Studio editor. */
+  followup: Object.freeze({
+    composer: "rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus",
+    inlineBodyMax: "max-h-[45dvh]",
+    retiredInline: /max-h-\[55dvh\]/,
+    richEditor: "components/chat/assistant-rich-document.tsx",
+    richMarkdown: "lib/ai/assistant-rich-markdown.ts",
+    richShell: "rounded-group border border-input bg-dtsc-surface",
+    richActions: Object.freeze(["undo", "redo", "bold", "italic", "strike", "h2", "h3", "bullet", "ordered", "quote", "code", "codeBlock", "rule", "link"]),
+    editorModes: Object.freeze(["rich", "source", "blocks"]),
+    /** Colours of Design 2.0 the rich toolbar must not bring back. */
+    retiredLook: /text-(cyan|blue|violet|emerald|rose|amber)-\d|text-\[|font-black|<select/,
+  }),
+  /** Lot 8 (#1478): conversation functions. 1/4 (#1479): regenerate, edit in place and versions « ‹ 2/3 › ». */
+  conversation: Object.freeze({
+    library: "lib/ai/message-versions.ts",
+    assistants: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    markers: Object.freeze({ edit: "data-assistant-edit-prompt", regenerate: "data-assistant-regenerate", versions: "data-assistant-version-switcher", inlineEdit: "data-assistant-inline-edit" }),
+    classes: Object.freeze({
+      inlineEditInput: "rounded-control border border-dtsc-border bg-dtsc-surface",
+      versionPosition: "text-caption font-semibold tabular-nums text-dtsc-muted",
+    }),
+    keys: Object.freeze(["regenerate", "versions", "versionPrevious", "versionNext", "versionOf", "editLabel", "editHint", "editCancel", "versionError"]),
+    /** « Réutiliser » copied a question into the composer; editing now creates a version in place. */
+    retired: /AssistantReusePrompt|data-assistant-reuse-prompt|saveMessageEdit|messageDialog === "edit"/,
+  }),
+  /** Lot 8 2/4: steps at the head of an answer, written by the server only, folded once the answer ends. */
+  steps: Object.freeze({
+    library: "lib/ai/assistant-steps.ts",
+    block: "components/chat/assistant-thread-ui.tsx",
+    marker: "data-assistant-steps",
+    classes: Object.freeze({
+      summary: "min-h-11 items-center gap-1 rounded-control px-1 text-meta font-semibold text-dtsc-muted",
+      list: "grid min-w-0 gap-0.5 border-l border-dtsc-border pl-3",
+    }),
+    keys: Object.freeze(["stepsCount", "stepsCountOne", "viewDetail", "stepTime", "stepWeb", "stepNews", "stepDocuments", "stepSources", "stepSourcesOne", "stepBusinessTools", "stepBusinessToolsOne", "stepAgentModel", "stepAgentTool", "stepAgentApproval"]),
+    /** The after-the-fact line the steps block replaces in the enterprise assistant. */
+    retired: /outil\(s\) métier consulté\(s\)|business tool\(s\) read/,
+  }),
+  /** Lot 8 3/4: the « / » menu, style and length from the input, clickable citations (interface only). */
+  commands: Object.freeze({
+    library: "lib/ai/assistant-commands.ts",
+    builder: "components/chat/assistant-commands.tsx",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    groups: Object.freeze(["modes", "sources", "style", "memory"]),
+    classes: Object.freeze({
+      menu: "max-h-64 min-w-0 overflow-y-auto rounded-control border border-dtsc-border bg-dtsc-surface p-1",
+      option: "flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-meta text-dtsc-ink",
+      citation: "inline-flex min-h-11 max-w-full shrink-0 items-center gap-1 rounded-full border border-dtsc-border bg-dtsc-soft",
+    }),
+    keys: Object.freeze(["commands", "commandsEmpty", "commandGroupModes", "commandGroupSources", "commandGroupStyle", "commandGroupMemory", "commandAgent", "commandStudio", "commandStyle", "commandLength", "commandMemory", "commandSharedMemory", "styleProfessional", "styleDirect", "styleDetailed", "styleExecutive", "lengthShort", "lengthBalanced", "lengthDetailed", "citationOpen", "citationPage", "citedHere"]),
+    /** The settings dialog used native lists and an untranslated « Executive ». */
+    retired: /<select|>Executive</,
+  }),
+  /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
+  retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
+});
+
 /** The vertical coloured rail of Design 2.0. Size and space carry the hierarchy instead. */
 export const RETIRED_RAIL = /border-l-\[3px\]/;
 

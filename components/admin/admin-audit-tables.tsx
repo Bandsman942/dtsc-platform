@@ -13,10 +13,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { confirmSensitiveAction } from "@/lib/client-confirmation";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 
-type PaymentAuditItem = { id: string; reference: string; userEmail: string; status: string; amount: number; currency: string; planName: string | null; createdAt: string };
 type LogAuditItem = { id: string; source: "API" | "Webhook" | "Audit"; title: string; detail: string; status: string; createdAt: string; requestId?: string | null; metadata?: unknown };
 
-export function AdminAuditTables({ payments, logs, canRetryWebhooks = false, mode = "all" }: { mode?: "all" | "logs" | "payments"; payments: PaymentAuditItem[]; logs: LogAuditItem[]; canRetryWebhooks?: boolean }) {
+export function AdminAuditTables({ logs, canRetryWebhooks = false }: { logs: LogAuditItem[]; canRetryWebhooks?: boolean }) {
   const { tr, trStatus, dateLocale } = useConsoleCopy();
   const formatDateTime = (value: string) => new Date(value).toLocaleString(dateLocale);
   const router = useRouter();
@@ -46,12 +45,7 @@ export function AdminAuditTables({ payments, logs, canRetryWebhooks = false, mod
   }
 
   return <section className="min-w-0 space-y-4">
-    {mode !== "logs" && (payments.length ? (
-      <BusinessList ariaLabel={tr("Paiements")}>
-        {payments.map((payment) => <BusinessListItem key={payment.id} title={`${payment.amount.toFixed(2)} ${payment.currency}`} status={<StatusBadge tone={consoleStatusTone(payment.status)}>{trStatus(payment.status)}</StatusBadge>} meta={[payment.userEmail, payment.planName, formatDateTime(payment.createdAt)].filter(Boolean).join(" · ")} description={payment.reference} />)}
-      </BusinessList>
-    ) : <EmptyState compact title={tr("Aucun paiement trouvé.")} />)}
-    {mode !== "payments" && (logs.length ? (
+    {logs.length ? (
       <BusinessList ariaLabel={tr("Journal")}>
         {logs.map((event) => {
           const retryable = canRetryWebhooks && event.source === "Webhook" && /FAILED|ERROR|RETRY_REQUIRED|UNMATCHED/i.test(event.status);
@@ -66,7 +60,7 @@ export function AdminAuditTables({ payments, logs, canRetryWebhooks = false, mod
           />;
         })}
       </BusinessList>
-    ) : <EmptyState compact title={tr("Aucun journal récent.")} />)}
+    ) : <EmptyState compact title={tr("Aucun journal récent.")} />}
     <Dialog open={Boolean(selectedLog)} title={tr("Détail du journal")} onClose={() => setSelectedLog(null)}>{selectedLog && <div className="space-y-3 text-sm"><AuditInfoLine label={tr("Source")} value={trStatus(selectedLog.source.toUpperCase())} /><AuditInfoLine label={tr("Action")} value={selectedLog.title} /><AuditInfoLine label={tr("Sévérité / statut")} value={trStatus(selectedLog.status)} /><AuditInfoLine label={tr("Date")} value={formatDateTime(selectedLog.createdAt)} />{selectedLog.requestId ? <AuditInfoLine label={tr("Request ID")} value={selectedLog.requestId} /> : null}<AuditInfoLine label={tr("Détail")} value={selectedLog.detail} />{selectedLog.metadata !== undefined ? <div className="rounded-group border border-dtsc-border bg-dtsc-page p-3"><p className="text-meta text-dtsc-muted">{tr("Métadonnées masquées")}</p><pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all text-xs text-dtsc-ink">{JSON.stringify(selectedLog.metadata, null, 2)}</pre></div> : null}</div>}</Dialog>
   </section>;
 }

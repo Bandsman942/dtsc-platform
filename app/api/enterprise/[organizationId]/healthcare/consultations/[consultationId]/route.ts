@@ -29,7 +29,7 @@ export async function GET(req: Request, { params }: Params) {
   const pharmacyAccess = await getHealthPharmacyAccess({ session, organizationId, action: "read" });
   const pharmacyDispensations = pharmacyAccess ? await prisma.healthPharmacyDispensation.findMany({ where: { organizationId, consultationId, ...(pharmacyAccess.canViewSensitive ? {} : { product: { isSensitive: false } }) }, orderBy: { dispensedAt: "desc" }, take: 30, select: { id: true, quantity: true, dispensedAt: true, billingStatus: true, product: { select: { name: true, productCode: true, unit: true } }, dispensedBy: { select: { name: true } } } }) : [];
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "CONSULTATIONS" } });
-  return NextResponse.json({ consultation: { ...maskHealthConsultationSensitive(consultation, access.canViewSensitive), pharmacyDispensations: pharmacyDispensations.map((item) => ({ ...item, quantity: Number(item.quantity) })) }, permissions: { canUpdate: access.canUpdate, canClose: access.canClose, canReopen: access.canReopen, canCancel: access.canCancel, canViewSensitive: access.canViewSensitive } });
+  return NextResponse.json({ consultation: { ...maskHealthConsultationSensitive(consultation, access.canViewSensitive), pharmacyDispensations: pharmacyDispensations.map((item) => ({ ...item, quantity: Number(item.quantity) })) }, permissions: { canUpdate: access.canUpdate, canClose: access.canClose, canReopen: access.canReopen, canCancel: access.canCancel, canViewSensitive: access.canViewSensitive } }, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function PATCH(req: Request, { params }: Params) {

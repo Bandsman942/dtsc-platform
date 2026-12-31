@@ -45,6 +45,8 @@ Rollback = revenir au dernier SHA/Deployment Production sain via une PR/hotfix t
 
 Depuis #1037, le tag de livraison est `vMAJOR.MINOR.PATCH`, dérivé de `package.json` du SHA Production exact, créé après preuve native `Production/success`. La création est idempotente par SHA/tag et refuse toute collision de version ou régression SemVer. Les anciens tags `prod-YYYYMMDD-HHmm-<sha7>` sont conservés et servent à retrouver les releases historiques. Voir [le contrat SemVer](RELEASE_VERSIONING.md).
 
+Le [README](../README.md) fait partie des documents obligatoires pour chaque livraison. La PR l’adapte et Delivery governance contrôle sa note versionnée. Après chaque succès Vercel Production, le workflow vérifie le README du SHA déployé avant publication. La revue finale rapproche le contenu du résultat réel et consigne la preuve dans la PR. Voir [le contrat et le traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
 ## Commandes
 
 - `pnpm delivery:governance:check` : audit dry-run.

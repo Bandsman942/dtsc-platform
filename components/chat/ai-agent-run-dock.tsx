@@ -2,30 +2,27 @@
 
 import {
   Bot,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  CircleStop,
-  Coins,
   Loader2,
   Play,
   RefreshCw,
   ShieldCheck,
-  Wrench,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
+import { ApprovalCard } from "@/components/chat/assistant-thread-ui";
+import { AgentRunPanel } from "@/components/chat/assistant-agent-panel";
+import { approvalPreview } from "@/components/chat/assistant-approvals";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getAiAgentClientFailureMessage, type AiAgentClientFailureCategory } from "@/lib/ai/agent/failures";
 import { toastError, toastSuccess } from "@/lib/client-toast";
 import type { AvailableIntelligenceProfile, IntelligenceProfileCode } from "@/lib/ai/agent/intelligence-profiles";
-import { cn } from "@/lib/utils";
 
 type AgentVariant = "chatbot" | "enterprise";
 
@@ -78,9 +75,8 @@ type AgentFailureResponse = {
   failureCategory?: AiAgentClientFailureCategory | null;
 };
 
+const NO_PROFILE = "__general__";
 const TERMINAL_STATUSES = new Set(["COMPLETED", "FAILED", "CANCELLED", "BUDGET_EXHAUSTED"]);
-const SUCCESS_STEP_STATUSES = new Set(["SUCCESS", "COMPLETED", "CONSUMED"]);
-const ACTIVE_STEP_STATUSES = new Set(["RUNNING", "PENDING", "RETRYING", "STARTED"]);
 
 function budgetExplanation(reason: AgentSnapshot["budgetReason"], en: boolean) {
   const explanations: Record<NonNullable<AgentSnapshot["budgetReason"]>, [string, string]> = {
@@ -167,7 +163,7 @@ async function readTextStream(response: Response, onChunk: (chunk: string) => vo
   }
 }
 
-export function AiAgentRunDock({ variant, inline = false, selectedConversationId, onRefreshHistory, onHistoryLimit, onOpenConversation, onActiveChange, disabled = false }: {
+export function AiAgentRunDock({ variant, inline = false, selectedConversationId, onRefreshHistory, onHistoryLimit, onOpenConversation, onActiveChange, onViewResult, disabled = false }: {
   variant: AgentVariant;
   inline?: boolean;
   selectedConversationId?: string;
@@ -175,17 +171,26 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   onHistoryLimit?: (id: string, prompt: string) => void;
   onOpenConversation?: (id: string) => void;
   onActiveChange?: (active: boolean) => void;
+  /** Leads to the agent's final answer once the run is done. */
+  onViewResult?: () => void;
   disabled?: boolean;
 }) {
   const locale = useAppLocale() || "fr";
   const en = locale === "en";
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(true);
   const [localPrompt, setLocalPrompt] = useState("");
   const [scopedPrompt, setScopedPrompt] = useScopedAssistantDraft(selectedConversationId || "");
   const prompt = inline ? scopedPrompt : localPrompt;
   const setPrompt = inline ? setScopedPrompt : setLocalPrompt;
+  const goalRef = useRef<HTMLTextAreaElement>(null);
+  // The inline goal grows with its text, up to the max-h-40 cap, like the chat composer.
+  useLayoutEffect(() => {
+    const node = goalRef.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = Math.min(node.scrollHeight, 160) + "px";
+  }, [prompt, mounted]);
   const [answer, setAnswer] = useState("");
   const [runId, setRunId] = useState("");
   const [conversationId, setConversationId] = useState("");
@@ -199,6 +204,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const [busy, setBusy] = useState(false);
   const [awaitingResponse, setAwaitingResponse] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [lastPrompt, setLastPrompt] = useState("");
+  const [startedAt, setStartedAt] = useState<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -291,8 +298,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     onSelect: () => setOpen(true),
   });
 
-  async function startAgent() {
-    const content = prompt.trim();
+  async function startAgent(retryContent?: string) {
+    const content = (retryContent ?? prompt).trim();
     if (!content || isActive) return;
     if (!canStart || (inline && otherConversation)) return toastError(en ? "The agent is not available in this conversation." : "L’agent n’est pas disponible dans cette conversation.");
 
@@ -301,6 +308,9 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     setAnswer("");
     setSnapshot(null);
     setConfirmation(null);
+    setRunId("");
+    setLastPrompt(content);
+    setStartedAt(Date.now());
     try {
       const payload = variant === "enterprise"
         ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}) }
@@ -431,140 +441,114 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     const value = translate(locale, key);
     return !value || value === key ? fallback : value;
   };
-  if (inline && otherConversation) return <div role="status" className="flex flex-wrap items-center gap-2 border-t border-dtsc-border p-3 text-sm text-dtsc-muted">
+  if (inline && otherConversation) return <div role="status" className="flex flex-wrap items-center gap-2 border-t border-dtsc-border p-3 text-body text-dtsc-muted">
     {en ? "Another conversation holds the agent session." : "Une autre conversation contient la session Agent."}
     <Button type="button" size="sm" onClick={() => onOpenConversation?.(conversationId)}>{en ? "Open conversation" : "Ouvrir la conversation"}</Button>
   </div>;
+  const showSuggestions = !isActive && snapshot?.status !== "READY_TO_RESUME" && (!inline || !prompt.trim());
+  const chip = "inline-flex min-h-11 shrink-0 items-center rounded-full border border-dtsc-border px-3 py-2 text-left text-meta font-semibold text-dtsc-ink hover:bg-dtsc-soft focus-visible:outline-2 focus-visible:outline-dtsc-focus";
+  const suggestions = showSuggestions ? (
+    <div className={inline ? "-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1" : "flex flex-wrap gap-2"} data-responsive-actions data-agent-suggestions role="group" aria-label={translate(locale, "aiHarness.agentSuggestions")}>
+      <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className={chip}>{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
+      <a href="/ai/apps" className={chip}>{en ? "Manage connections" : "Gérer les connexions"}</a>
+    </div>
+  ) : null;
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
           {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
            {snapshot?.status === "READY_TO_RESUME" ? (
-            <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-xl">
+            <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-control">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}
             </Button><Button type="button" variant="outline" onClick={() => void cancelRun()} disabled={busy || confirmBusy}>{en ? "Stop agent" : "Arrêter l’agent"}</Button></div>
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-              <label className="text-xs font-semibold text-dtsc-ink" htmlFor="dtsc-agent-goal">{copy("goal")}</label>
-              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-xl border border-dtsc-border bg-dtsc-surface px-3 py-2 text-base text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
+              {inline ? suggestions : null}
+              <label className={inline ? "sr-only" : "text-meta font-semibold text-dtsc-ink"} htmlFor="dtsc-agent-goal">{copy("goal")}</label>
+              {inline ? <div data-agent-composer className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
+                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={1} maxLength={10000} disabled={isActive}
+                  onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); if (prompt.trim() && !busy && !isActive && canStart) void startAgent(); } }}
+                  placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"}
+                  className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-dtsc-ink outline-none placeholder:text-dtsc-muted" />
+                <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+                </Button>
+              </div> : <>
+              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <div className="flex items-center gap-2">
-                <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-xl">
+                <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{copy("start")}
                 </Button>
-                {isActive && runId ? <Button type="button" variant="outline" size="icon" onClick={() => void cancelRun()} disabled={confirmBusy} className="min-h-11 min-w-11 rounded-xl" aria-label={en ? "Stop agent" : "Arrêter l’agent"}><CircleStop className="h-4 w-4" /></Button> : null}
-              </div>
+              </div></>}
+              {inline ? <details data-agent-safety className="text-meta text-dtsc-muted">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden"><ShieldCheck className="h-4 w-4 shrink-0 text-dtsc-success" aria-hidden="true" />{translate(locale, "aiHarness.agentSafety")}</summary>
+                <p className="px-1 pb-1">{translate(locale, "aiHarness.agentSafetyMore")}</p>
+              </details> : null}
             </div>
           )}
       </div>
   );
   const content = (
       <div data-ai-agent-run-dock data-no-group-swipe className="min-w-0 max-w-full space-y-3 p-3 sm:p-4">
-        {!canStart && !runId ? <p role="status" className="rounded-lg border border-dtsc-border p-3 text-sm text-dtsc-muted">{copy(recoveryLoaded && (variant === "chatbot" || contextLoaded) ? "unavailable" : "loading")}</p> : null}
-          <div className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm leading-relaxed text-dtsc-muted">
-            <ShieldCheck className="mr-1 inline h-4 w-4 text-emerald-500" aria-hidden="true" />
+        {!canStart && !runId ? <p role="status" className="rounded-control border border-dtsc-border p-3 text-body text-dtsc-muted">{copy(recoveryLoaded && (variant === "chatbot" || contextLoaded) ? "unavailable" : "loading")}</p> : null}
+          {!inline ? <div className="rounded-control border border-dtsc-border bg-dtsc-page p-3 text-body leading-relaxed text-dtsc-muted">
+            <ShieldCheck className="mr-1 inline h-4 w-4 text-dtsc-success" aria-hidden="true" />
             <strong className="text-dtsc-ink">{en ? "Human-controlled by design." : "Contrôlé par l’humain par conception."}</strong>{" "}
             {en ? "The agent can analyze and use certified tools, but sensitive mutations require an explicit approval control. Private chain-of-thought is never displayed." : "L’agent peut analyser et utiliser des outils certifiés, mais les mutations sensibles exigent une validation explicite. La chaîne de pensée privée n’est jamais affichée."}
-          </div>
+          </div> : null}
           {variant==="enterprise"?<div className="min-w-0 space-y-2">
-            <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-sm font-semibold text-dtsc-ink">{en?"Business specialist (read only)":"Assistant métier spécialisé (lecture seule)"}
-              <select data-agent-intelligence-profile value={profile} disabled={!canStart||isActive||Boolean(conversationId)} onChange={event=>setProfile(event.target.value as IntelligenceProfileCode|"")} className="min-h-11 min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-page px-3 text-sm text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">
-                <option value="">{conversationId&&!profile?(en?"Existing conversation scope":"Périmètre de la conversation existante"):(en?"General assistant":"Assistant général")}</option>
-                {profiles.map(item=><option key={item.code} value={item.code}>{en?item.labelEn:item.labelFr} ({item.toolCount})</option>)}
-              </select>
-            </label>
-            {chosenProfile?<details data-agent-tool-details className="rounded-xl border border-dtsc-border p-3 text-sm"><summary className="cursor-pointer font-semibold">{en?"Eligible tools and limits":"Outils éligibles et limites"} · {chosenProfile.toolCount}</summary><p className="mt-1 text-dtsc-muted">{en?chosenProfile.limitationEn:chosenProfile.limitationFr} · {en?"Current module eligibility, not a guarantee of data availability.":"Éligibilité actuelle des modules, sans garantie de disponibilité des données."}</p><p className="mt-1 text-dtsc-muted">{en?"Excluded capabilities":"Capacités exclues"} : {chosenProfile.excludedCount}</p><ul className="mt-2 space-y-1">{chosenProfile.tools?.map(tool=><li key={tool.code} className="break-words rounded bg-dtsc-soft p-1"><span className="font-semibold text-dtsc-ink">{toolCopy("assistantPrivateResearch.source_" + tool.code, toolCopy(tool.labelKey, copy("authorizedTool")))}</span><span className="block text-dtsc-muted">{toolCopy(tool.descriptionKey, copy("scopeNotice"))}</span></li>)}</ul></details>:null}
-            {conversationId?<div className="flex flex-wrap items-center gap-2"><span className="text-xs text-dtsc-muted">{en?"Scope locked to this conversation.":"Périmètre verrouillé pour cette conversation."}</span><Button type="button" size="sm" variant="outline" disabled={isActive||!snapshot||!TERMINAL_STATUSES.has(snapshot.status)} onClick={()=>{setConversationId("");setRunId("");setSnapshot(null);setAnswer("");setConfirmation(null);setPrompt("");setProfile("");}}>{en?"New conversation":"Nouvelle conversation"}</Button></div>:null}
+            <div className="grid min-w-0 gap-1">
+              <span id="dtsc-agent-profile-label" className="text-meta font-semibold text-dtsc-ink">{translate(locale, "aiHarness.profile")}</span>
+              <Select value={profile || NO_PROFILE} disabled={!canStart||isActive||Boolean(conversationId)} onValueChange={value=>setProfile(value===NO_PROFILE?"":value as IntelligenceProfileCode)}>
+                <SelectTrigger data-agent-intelligence-profile aria-labelledby="dtsc-agent-profile-label" className="min-h-11 w-full min-w-0 max-w-full"><SelectValue /></SelectTrigger>
+                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
+                  <SelectItem value={NO_PROFILE}>{translate(locale, conversationId&&!profile ? "aiHarness.existingScope" : "aiHarness.generalProfile")}</SelectItem>
+                  {profiles.map(item=><SelectItem key={item.code} value={item.code} data-agent-profile-option={item.code}>{en?item.labelEn:item.labelFr} ({item.toolCount})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            {chosenProfile?<details data-agent-tool-details className="rounded-control border border-dtsc-border p-3 text-body"><summary className="cursor-pointer font-semibold">{en?"Eligible tools and limits":"Outils éligibles et limites"} · {chosenProfile.toolCount}</summary><p className="mt-1 text-dtsc-muted">{en?chosenProfile.limitationEn:chosenProfile.limitationFr} · {en?"Current module eligibility, not a guarantee of data availability.":"Éligibilité actuelle des modules, sans garantie de disponibilité des données."}</p><p className="mt-1 text-dtsc-muted">{en?"Excluded capabilities":"Capacités exclues"} : {chosenProfile.excludedCount}</p><ul className="mt-2 space-y-1">{chosenProfile.tools?.map(tool=><li key={tool.code} className="break-words rounded bg-dtsc-soft p-1"><span className="font-semibold text-dtsc-ink">{toolCopy("assistantPrivateResearch.source_" + tool.code, toolCopy(tool.labelKey, copy("authorizedTool")))}</span><span className="block text-dtsc-muted">{toolCopy(tool.descriptionKey, copy("scopeNotice"))}</span></li>)}</ul></details>:null}
+            {conversationId?<div className="flex flex-wrap items-center gap-2"><span className="text-meta text-dtsc-muted">{en?"Scope locked to this conversation.":"Périmètre verrouillé pour cette conversation."}</span><Button type="button" size="sm" variant="outline" disabled={isActive||!snapshot||!TERMINAL_STATUSES.has(snapshot.status)} onClick={()=>{setConversationId("");setRunId("");setSnapshot(null);setAnswer("");setConfirmation(null);setPrompt("");setProfile("");}}>{en?"New conversation":"Nouvelle conversation"}</Button></div>:null}
           </div>:null}
-          {!isActive && snapshot?.status !== "READY_TO_RESUME" ? (
-             <div className="flex flex-wrap gap-2" data-responsive-actions aria-label={en ? "Suggested agent goals" : "Objectifs suggérés pour l’agent"}>
-               <button type="button" onClick={() => setPrompt(en ? "Check which applications are connected in my current account and which I can configure. Use verified status only; do not claim remote actions were executed." : "Vérifie quelles applications sont connectées dans mon espace actif et lesquelles je peux configurer. Utilise uniquement leurs états vérifiés, sans prétendre avoir exécuté d’action distante.")} className="min-h-11 rounded-xl border border-dtsc-border px-3 py-2 text-left text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Check my connected apps" : "Vérifier mes applications"}</button>
-               <a href="/ai/apps" className="inline-flex min-h-11 items-center rounded-xl border border-dtsc-border px-3 py-2 text-xs font-semibold text-dtsc-ink hover:border-cyan-500 focus-visible:outline-2 focus-visible:outline-dtsc-focus">{en ? "Manage connections" : "Gérer les connexions"}</a>
-             </div>
-           ) : null}
+          {!inline ? suggestions : null}
 
           {answer ? (
-            <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-ink">
+            <div className="rounded-group border border-dtsc-border bg-dtsc-page p-3 text-body text-dtsc-ink">
               <Streamdown>{answer}</Streamdown>
             </div>
           ) : null}
 
-          {snapshot?.status === "BUDGET_EXHAUSTED" ? (
-            <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-xs leading-5 text-dtsc-muted" role="status">
-              <strong className="block text-dtsc-ink">{en ? "Execution limit reached" : "Limite d'exécution atteinte"}</strong>
-              <p>{budgetExplanation(snapshot.budgetReason, en)}</p>
-              <p className="mt-1">{en ? "The agent has stopped. To continue, start a new run with a smaller request or review the plan's available quotas. A completed external action is never retried automatically." : "L'agent est arrêté. Pour poursuivre, lancez une nouvelle demande plus courte ou vérifiez les quotas du forfait. Une action externe déjà effectuée n'est jamais rejouée automatiquement."}</p>
-            </div>
-          ) : null}
-
-          {snapshot?.status === "FAILED" ? (
-            <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.06] p-3 text-xs leading-5 text-dtsc-muted" role="alert">
-              <strong className="block text-dtsc-ink">{en ? "The analysis stopped" : "L’analyse s’est interrompue"}</strong>
-              <span>{getAiAgentClientFailureMessage(snapshot.failureCategory || "UNAVAILABLE", locale)}</span>
-            </div>
-          ) : null}
-
-          {snapshot ? (
-            <div className="rounded-2xl border border-dtsc-border bg-dtsc-page/80">
-              <button type="button" onClick={() => setDetailsOpen((value) => !value)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
-                <span className={cn("h-2.5 w-2.5 rounded-full", snapshot.status === "FAILED" || snapshot.status === "BUDGET_EXHAUSTED" ? "bg-rose-500" : snapshot.status === "COMPLETED" ? "bg-emerald-500" : "bg-cyan-500")} />
-                <span className="flex-1 text-xs font-black text-dtsc-ink">{statusLabel(snapshot.status, en)}</span>
-                <span className="text-[0.68rem] font-semibold text-dtsc-muted">{snapshot.currentStep}/{snapshot.limits.maxSteps}</span>
-                {detailsOpen ? <ChevronUp className="h-4 w-4 text-dtsc-muted" /> : <ChevronDown className="h-4 w-4 text-dtsc-muted" />}
-              </button>
-              {detailsOpen ? (
-                <div className="border-t border-dtsc-border/70 p-3">
-                  <div className="grid grid-cols-2 gap-2 text-[0.68rem] font-semibold text-dtsc-muted">
-                    <span className="inline-flex items-center gap-1.5"><Coins className="h-3.5 w-3.5" /> {snapshot.usage.totalTokens}/{snapshot.limits.maxTokens} tokens</span>
-                    <span className="inline-flex items-center gap-1.5"><Wrench className="h-3.5 w-3.5" /> {snapshot.toolCallCount}/{snapshot.limits.maxToolCalls} {en ? "tools" : "outils"}</span>
-                  </div>
-                  {latestSteps.length ? (
-                    <div className="mt-3 grid gap-1.5">
-                      {latestSteps.map((step) => (
-                        <div key={step.id} className="flex items-center gap-2 rounded-xl bg-dtsc-surface px-2.5 py-2 text-[0.7rem]">
-                          {SUCCESS_STEP_STATUSES.has(step.status) ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          ) : ACTIVE_STEP_STATUSES.has(step.status) ? (
-                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-cyan-500" />
-                          ) : (
-                            <CircleStop className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-                          )}
-                          <span className="min-w-0 flex-1 truncate font-bold text-dtsc-ink">{stepLabel(step, en)}</span>
-                          {step.totalTokens ? <span className="text-dtsc-muted">{step.totalTokens} t</span> : null}
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+          {snapshot || (busy && !runId) ? (
+            <AgentRunPanel locale={locale} title={chosenProfile ? (en ? chosenProfile.labelEn : chosenProfile.labelFr) : copy("title")}
+              waiting={busy && !snapshot} startedAt={startedAt}
+              run={snapshot ? {
+                status: snapshot.status, currentStep: snapshot.currentStep, maxSteps: snapshot.limits.maxSteps,
+                toolCallCount: snapshot.toolCallCount, maxToolCalls: snapshot.limits.maxToolCalls,
+                totalTokens: snapshot.usage.totalTokens, maxTokens: snapshot.limits.maxTokens,
+                steps: latestSteps.map((step) => ({ id: step.id, label: stepLabel(step, en), status: step.status, totalTokens: step.totalTokens, durationMs: step.durationMs })),
+              } : null}
+              onStop={runId ? () => void cancelRun() : undefined} stopDisabled={confirmBusy}
+              explanation={snapshot?.status === "BUDGET_EXHAUSTED" ? <div role="status">
+                <p className="font-semibold text-dtsc-ink">{budgetExplanation(snapshot.budgetReason, en)}</p>
+                <p className="mt-1">{en ? "The agent has stopped. To continue, start a new run with a smaller request or review the plan's available quotas. A completed external action is never retried automatically." : "L'agent est arrêté. Pour poursuivre, lancez une nouvelle demande plus courte ou vérifiez les quotas du forfait. Une action externe déjà effectuée n'est jamais rejouée automatiquement."}</p>
+              </div> : snapshot?.status === "FAILED" ? <p role="alert"><span className="font-semibold text-dtsc-ink">{en ? "The analysis stopped." : "L’analyse s’est interrompue."}</span> {getAiAgentClientFailureMessage(snapshot.failureCategory || "UNAVAILABLE", locale)}</p> : null}
+              action={snapshot?.status === "FAILED" && lastPrompt ? <Button type="button" onClick={() => void startAgent(lastPrompt)} disabled={busy || !canStart}><RefreshCw aria-hidden="true" />{translate(locale, "aiHarness.retry")}</Button>
+                : snapshot?.status === "BUDGET_EXHAUSTED" && lastPrompt ? <Button type="button" variant="outline" onClick={() => { setPrompt(lastPrompt); window.requestAnimationFrame(() => document.getElementById("dtsc-agent-goal")?.focus()); }}>{translate(locale, "aiHarness.continueRun")}</Button>
+                : snapshot?.status === "COMPLETED" && onViewResult ? <Button type="button" onClick={onViewResult}>{translate(locale, "aiHarness.viewResult")}</Button>
+                : null} />
           ) : null}
 
           {confirmation ? (
-            <div className="rounded-2xl border border-amber-400/35 bg-amber-400/10 p-3">
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div className="min-w-0 flex-1">
-                  <strong className="block text-xs font-black text-dtsc-ink">{en ? "Sensitive action awaiting your approval" : "Action sensible en attente de votre validation"}</strong>
-                  <p className="mt-1 text-xs leading-5 text-dtsc-muted">{humanToolLabel(confirmation.toolCode, en)}</p>
-                  {canApprovePreview && confirmation.preview ? (
-                    <div className="mt-2 space-y-2 text-xs text-dtsc-ink">
-                      <p><strong>{en ? "Subject:" : "Objet : "}</strong> {confirmation.preview.subject}</p>
-                      {humanPriorityLabel(confirmation.preview.priority, en) ? <p><strong>{en ? "Priority:" : "Priorité : "}</strong> {humanPriorityLabel(confirmation.preview.priority, en)}</p> : null}
-                      <p className="font-bold">{en ? "Full message to send:" : "Message intégral à envoyer :"}</p>
-                      <p className="whitespace-pre-wrap break-words rounded-xl border border-dtsc-border bg-dtsc-surface p-2" aria-label={en ? "Full text to approve" : "Texte intégral à valider"}>{confirmation.preview.message}</p>
-                    </div>
-                  ) : <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" role="alert">{en ? "This action has no complete, verifiable preview. Approval is disabled; reject it and submit a new request." : "Cette action ne possède pas d’aperçu complet vérifiable. La validation est désactivée ; refusez l’action et reformulez votre demande."}</p>}
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={() => void confirmAction()} disabled={confirmBusy || !canApprovePreview}>{confirmBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}{en ? "Approve" : "Valider"}</Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => void rejectAction()} disabled={confirmBusy}>{en ? "Reject" : "Refuser"}</Button>
-              </div>
-            </div>
+            <ApprovalCard locale={locale} title={humanToolLabel(confirmation.toolCode, en)}
+              fields={canApprovePreview && confirmation.preview ? approvalPreview({ ...confirmation, conversationId: null, turnId: null, expiresAt: "", createdAt: "" }, locale).fields : []}
+              consequence={translate(locale, "aiHarness.consequenceAgent")}
+              incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}
+              busy={confirmBusy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()} />
           ) : null}
       </div>
 
   );
-  if (inline) return <section data-agent-inline className="flex min-h-0 max-h-[55dvh] shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface"><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{content}</div><div className="shrink-0 border-t border-dtsc-border px-3 py-2">{footer}</div></section>;
+  const inlineBody = variant === "enterprise" || Boolean(answer || snapshot || confirmation || (busy && !runId) || (!canStart && !runId));
+  if (inline) return <section data-agent-inline className="flex min-h-0 shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface">{inlineBody ? <div className="min-h-0 max-h-[45dvh] overflow-y-auto overscroll-contain border-b border-dtsc-border">{content}</div> : null}<div className="shrink-0 px-3 pb-2 pt-2">{footer}</div></section>;
   return (
     <Dialog
       open={open}

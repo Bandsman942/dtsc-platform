@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,8 @@ export function BusinessList({ children, className, ariaLabel }: { children: Rea
   );
 }
 
+const OPENABLE = "-m-1 flex w-[calc(100%+0.5rem)] min-w-0 items-start gap-3 rounded-xl p-1.5 text-left outline-none transition-colors hover:bg-dtsc-page/75 focus-visible:ring-2 focus-visible:ring-dtsc-focus";
+
 export function BusinessListItem({
   title,
   status,
@@ -25,6 +28,7 @@ export function BusinessListItem({
   leading,
   actions,
   onOpen,
+  href,
   openLabel,
   className,
 }: {
@@ -35,6 +39,8 @@ export function BusinessListItem({
   leading?: ReactNode;
   actions?: ReactNode;
   onOpen?: () => void;
+  /** The record has its own address: a real link, that opens in a new tab as well. */
+  href?: string;
   openLabel?: string;
   className?: string;
 }) {
@@ -72,12 +78,16 @@ export function BusinessListItem({
     </>
   );
 
-  const main = onOpen ? (
+  const main = href ? (
+    <Link href={href} prefetch={false} aria-label={openLabel} className={OPENABLE}>
+      {content}
+    </Link>
+  ) : onOpen ? (
     <button
       type="button"
       onClick={onOpen}
       aria-label={openLabel}
-      className="-m-1 flex w-[calc(100%+0.5rem)] min-w-0 items-start gap-3 rounded-xl p-1.5 text-left outline-none transition-colors hover:bg-dtsc-page/75 focus-visible:ring-2 focus-visible:ring-dtsc-focus"
+      className={OPENABLE}
     >
       {content}
     </button>

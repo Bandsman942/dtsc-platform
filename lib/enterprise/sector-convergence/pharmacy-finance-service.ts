@@ -1,3 +1,4 @@
+import { hasRequiredPharmacistValidation } from "@/lib/pharmacy-validation-contract";
 import { Prisma } from "@prisma/client";
 import { financeReference, money, publishFinanceEvent, sumDecimals } from "@/lib/enterprise/accounting/helpers";
 import { createEnterprisePayment } from "@/lib/enterprise/accounting/payments-service";
@@ -108,7 +109,7 @@ export async function convergePharmacySaleInvoice(
   });
   if (!sale) throw new EnterpriseSectorConvergenceError("PHARMACY_SALE_NOT_FOUND", 404);
   if (["DRAFT", "CANCELLED"].includes(sale.status)) throw new EnterpriseSectorConvergenceError("PHARMACY_SALE_NOT_INVOICEABLE", 409, { status: sale.status });
-  if (sale.validationRequired && sale.pharmacistValidationStatus !== "APPROVED") throw new EnterpriseSectorConvergenceError("PHARMACIST_VALIDATION_REQUIRED", 409);
+  if (!hasRequiredPharmacistValidation(sale.validationRequired, sale.pharmacistValidationStatus)) throw new EnterpriseSectorConvergenceError("PHARMACIST_VALIDATION_REQUIRED", 409);
   if (!sale.lines.length || !sale.totalAmount.isPositive()) throw new EnterpriseSectorConvergenceError("PHARMACY_SALE_TOTAL_INVALID", 409);
 
   const productMappings = await prisma.pharmacyProductExtension.findMany({ where: { organizationId, pharmacyProductId: { in: sale.lines.map((line) => line.productId) } } });

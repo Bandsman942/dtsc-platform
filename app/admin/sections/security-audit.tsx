@@ -56,7 +56,7 @@ async function Log({ user, locale, t, params, pathname, pageSize, can }: Console
       >
         <ConsoleActivePeriod from={params.from} until={params.until} label={t("console.reliability.auditPeriod")} locale={locale} timezone={user.timezone} />
       </ConsoleListTools>
-      <AdminAuditTables mode="logs" payments={[]} logs={toJsonSafe(dataset.logAuditItems)} canRetryWebhooks={canRetry} />
+      <AdminAuditTables logs={toJsonSafe(dataset.logAuditItems)} canRetryWebhooks={canRetry} />
       <ConsoleServerPagination locale={locale} pagination={dataset.pagination} pathname={pathname} searchParams={{ from: params.from, until: params.until, search: params.search, source, result: params.result, organizationId: params.organizationId, userId: params.userId, statusCode: params.statusCode, provider: params.provider, requestId: params.requestId }} />
     </div>
   );

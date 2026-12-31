@@ -1,3 +1,118 @@
+## SIH 3.0 — #1492, lot 1B
+
+- [ ] Créer deux départements actifs ERP et trois lits ; vérifier création normalisée, code en double refusé, état technique et archivage sans suppression. Filtrer et paginer en FR/EN, mobile et sombre.
+- [ ] Ouvrir deux séjours hospitaliers synthétiques ; tenter le même lit simultanément, un seul gagne. Transférer le gagnant vers le deuxième lit, vérifier libération du premier et historique avec unités ; interdire transfert vers lit occupé/hors service/unité inactive, revision obsolète et affectation ambulatoire.
+- [ ] Faire une sortie et une annulation : libération automatique, registre par statut, historique consultable ; vérifier audit et rejeu d’une clé.
+- [ ] Rechercher des doublons exacts avec deux dossiers synthétiques ; aucune fusion ni INS ; entrée de tenant voisin invisible. Vérifier les rôles lecture, écriture et gestionnaire avec sessions réelles, absence de données sensibles dans les logs et absence de cache.
+- [ ] Exécuter la QA contrat et PostgreSQL sur DB qualité isolée après migration ; vérifier CI complète et OWNER_E2E sur SHA final, sans preview branche.
+
+## SIH 3.0 — #1489, tranche admission locale
+
+- [ ] Base migrée isolée : deux créations simultanées, même clé et types divergents, fermeture répétée, FK tenant, audit transactionnel et refus patient archivé (script postgres).
+- [ ] Navigateur FR/EN, clair/sombre, 320–1440 px : ouvrir fiche patient, admission, sortie, annulation, historique, filtre du registre ouvert/sans admission et libellés sectoriels, réessai et contrôle du focus ; mimer perte réseau et changement entreprise.
+- [ ] Authentifié : rôles lecture, admission, gestionnaire et tenant voisin ; refuser les actions interdites, vérifier données invisibles.
+- [ ] Pharmacie : valider une vente, tracer le stock puis produire la facture unique du socle avec les flags test, puis contrôler paiements et comptabilité ; refus vendeur non validé.
+- [ ] Ne pas déclarer le SIH homologué ; qualifier tous les lots et OWNER_E2E sur SHA final.
+
+## Retail #1466 (tranche #1112) — convergence registres commerciaux
+
+- [ ] Pour chaque registre, simuler un GET en échec : aucun faux vide, aucune ancienne pagination, export désactivé ; bouton Réessayer conserve le filtre et rétablit la liste. Vérifier téléchargement CSV réel et présence des lignes filtrées (`shop2-commercial.spec.mjs`).
+- [ ] Entreprise A : ralentir un GET et modifier deux fois le filtre ; seul le dernier résultat doit être visible, sans erreur tardive.
+- [ ] Enregistrer une règle/offre ou décider un retour en changeant les filtres pendant la mutation : relire la liste courante, sans rejouer le POST.
+- [ ] Exporter les trois listes FR/EN, CSV/XLSX/PDF, vérifier tous les filtres, montants et devises, pages complètes, aucun doublon ; provoquer une modification du total entre pages, aucun fichier ne doit être généré. Limite 5 000, changer d’entreprise pendant export : annulation.
+- [ ] Vérifier clair/sombre, mobile, clavier, deux entreprises et rôle non autorisé. Les critères matériels/offline/OMS #1112 restent distincts.
+
+> **#1413 — guide Finance/Retail.** Dans `issue-1226-financial-integrity.spec.mjs`, vérifier en FR/EN : région nommée, ouverture par Entrée, dialogue nommé, titre visible, Escape, focus sur l’ouverture, réouverture et lien exact vers chaque module. Conserver les diagnostics navigation et DOM à l’échec. Vérifier également les titres riches et sections inline, largeur 320–1440 px et zoom 200 %. CI et OWNER_E2E requis ; aucune relance réussie seule ne prouve la correction.
+
+## Harnais IA : saisie compacte du mode Agent et éditeur riche du Studio · #1474
+
+- [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
+- [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
+- [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 8 3/4 : commandes « / », style et citations
+
+- [ ] Chatbot puis IA entreprise, ordinateur (clavier seul) puis iPhone, FR puis EN : « / » ouvre le menu, « /sty » ne garde que style et longueur, les flèches déplacent la sélection, Entrée prend, Échap ferme sans arrêter une réponse ; aucune commande n’envoie de message.
+- [ ] Style et longueur choisis par « / » ou « + » : le réglage est enregistré (visible dans Réglages) et s’applique à la réponse suivante.
+- [ ] Note de mémoire : « / » puis la note la place dans la saisie, sans l’envoyer.
+- [ ] Réglages : modèle, style, longueur et raisonnement dans le sélecteur commun, au doigt et au clavier ; « Synthèse pour la direction » à la place de « Executive ».
+- [ ] IA entreprise : une citation ouvre Sources, la source est mise en évidence avec « page N ».
+- [ ] Lecteur d’écran : le champ annonce une liste déroulante et l’option active.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 8 2/4 : étapes visibles dans la réponse
+
+- [ ] Chatbot, ordinateur puis iPhone, FR puis EN : « Quelle heure est-il ? » et une recherche Web donnent un bloc « 1 étape » (Heure certifiée, Recherche Web) ; une question avec Documents personnels donne « Documents personnels lus ». Le bloc est ouvert pendant la réponse, replié après, et se rouvre au doigt et au clavier.
+- [ ] IA entreprise : une question qui cite des sources donne « N sources lues » ; une question pharmacie qui consulte les outils donne « N outils métier consultés » ; la ligne « N outil(s) métier consulté(s) » n’apparaît plus.
+- [ ] Mode Agent : la réponse finale porte les étapes de l’exécution ; dans le Chatbot, « Voir le détail » ouvre le panneau de l’agent.
+- [ ] Après rechargement, les étapes restent sur chaque réponse ; aucune ne montre un raisonnement du modèle.
+- [ ] Après Production READY, vérifier la migration, README et Release sur le même SHA.
+
+## Harnais IA lot 8 1/4 : régénérer et modifier, avec versions · #1479
+
+- [ ] Chatbot puis IA entreprise, ordinateur puis iPhone, FR puis EN : Régénérer sous la dernière réponse donne une nouvelle réponse et « ‹ 2/2 › » ; les flèches passent d’une version à l’autre, au doigt et au clavier.
+- [ ] Modifier une question envoyée : l’édition s’ouvre dans le message, Échap ou Annuler referme sans rien envoyer, Envoyer crée « ‹ 2/2 › » sur la question et une nouvelle réponse ; revenir à la version 1 rend toute la suite d’origine.
+- [ ] Après un changement de version, une nouvelle question ne tient compte que de la branche affichée (vérifier en citant un élément d’une autre branche).
+- [ ] Limite du jour (Chatbot) et quota (IA entreprise) : une régénération compte comme un message.
+- [ ] Rien pendant une réponse en cours, dans une conversation archivée ni en mode Agent (Réessayer et Continuer restent).
+- [ ] Après Production READY, vérifier la migration, README et Release sur le même SHA.
+
+## Harnais IA 3/3 : agent, résultats et graphiques · #1472
+
+- [ ] Agent de l’IA générale (bascule Agent) et agent de l’IA entreprise (actions rapides > Mode agent), ordinateur puis iPhone, thème clair puis sombre, FR puis EN : l’état s’écrit en mots, les étapes s’ajoutent une à une puis se replient à la fin, l’avancement et la durée bougent, Arrêter reste dans l’en-tête et arrête l’agent.
+- [ ] États : une action sensible affiche « À valider » et la carte de validation ; un refus donne « Arrêté » ; une erreur donne « Échec » et Réessayer ; une limite donne « Budget atteint », la raison et « Continuer avec une nouvelle demande » ; une fin donne « Terminé » et Voir le résultat, qui amène à la réponse dans le fil.
+- [ ] Profil métier de l’agent entreprise : le sélecteur commun s’ouvre au doigt et au clavier, la liste des outils éligibles suit le profil choisi.
+- [ ] Mes collaborateurs : le Copilote s’ouvre dans la page au-dessus de la saisie, la conversation reste lisible et utilisable, Échap et le bouton Fermer le referment et rendent le focus ; « Lancer l’agent » le referme et affiche le suivi sous la saisie avec ses étapes et Arrêter ; à la fin, le brouillon proposé est dans la saisie, jamais envoyé.
+- [ ] Studio d’une réponse : panneau à droite sur ordinateur (le fil reste visible derrière), feuille plein écran sur iPhone ; Échap le ferme.
+- [ ] Réponse riche avec graphique (barres, courbe, secteurs, anneau) : six couleurs distinctes et lisibles dans les deux thèmes, légende fidèle.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA 2/3 : fil, saisie, outils et validation · #1470
+
+- [ ] Chatbot et Assistant IA entreprise, ordinateur puis iPhone (Safari et application installée), thème clair puis sombre, FR puis EN : vos messages en bulle claire, réponses sans bulle, actions de 44 px au survol ou au focus (toujours visibles sur iPhone), copier et noter une réponse.
+- [ ] Saisie : menu « + » (Mémoire, sources, applications connectées), menu du modèle qui ouvre les réglages, puce de chaque contexte actif et son retrait, Entrée envoie, Maj + Entrée passe à la ligne, Arrêter au même endroit qu’Envoyer et Échap arrête la réponse ; la saisie grandit jusqu’à dix lignes puis défile.
+- [ ] Validation dans le fil (ticket support ou message à DTSC demandé à l’IA générale ; action métier demandée à l’IA entreprise) : badge « À valider », aperçu intégral, rappel dans l’en-tête qui y mène, Refuser puis Valider ; la carte devient « Refusé » ou « Validé à … » ; écrire « oui » dans la saisie ne valide rien.
+- [ ] Agent : une action sensible demandée par l’agent s’affiche avec la même carte ; Refuser arrête l’agent, Valider le laisse reprendre.
+- [ ] Renommer / classer et Partager dans un groupe : le sélecteur commun s’ouvre au clavier et au doigt ; « Sans projet » retire le projet.
+- [ ] Lecteur d’écran (VoiceOver) : la réponse n’est pas lue mot à mot ; « Réponse en cours » puis « Réponse terminée » sont annoncés ; chaque bouton icône a un nom. 320 px et zoom 200 % sans défilement horizontal.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA 1/3 : coquille, rail et couleurs · #1463
+
+- [ ] Chatbot sur ordinateur, thème clair puis sombre, FR puis EN : rail de conversations à gauche, « Nouvelle conversation » seule action principale, filtres Toutes / Épinglées / Archivées en puces, conversation ouverte marquée par la couleur de sélection, aucun cyan.
+- [ ] Chatbot sur iPhone (Safari et application installée), portrait et paysage : le retour de l’en-tête ouvre la feuille Conversations ; elle se ferme par son bouton ; une conversation choisie s’ouvre ; aucune zone n’est masquée par l’encoche ou la barre du bas.
+- [ ] Bascule Discussion / Agent : les deux vues s’ouvrent, Agent reste indisponible pendant une réponse, « Mon travail » et Sources restent dans la même barre.
+- [ ] Assistant IA entreprise : repère de l’entreprise dans sa couleur (et l’accent DTSC sans couleur choisie), rubriques Chat, Sources, Historique, Usage, Paramètres dans le rail, Actualiser de l’en-tête recharge les conversations, sources et réglages. Replier puis déplier le rail sur ordinateur.
+- [ ] État vide des deux assistants : titre, phrase, quatre suggestions de 44 px ; une suggestion remplit la saisie sans l’envoyer.
+- [ ] Clavier : Tab parcourt le rail, Échap ferme la feuille sur téléphone et rend le focus au bouton de retour ; 320 px et zoom 200 % sans défilement horizontal.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## IA generale 2.2 1458
+
+- [ ] Compte personnel A, nouvelle discussion. Enregistrer une note fictive dans Mon travail, activer Mémoire professionnelle dans Sources et vérifier la persistance après rechargement. Modifier puis supprimer la note, désactiver l’historique et comparer Discussion et Agent.
+- [ ] Indexer deux documents tests contenant des valeurs distinctes. Choisir une seule pièce et demander la valeur et sa référence. Vérifier la page si connue. Retirer la pièce et vérifier que la seconde ne prend pas sa place.
+- [ ] Renseigner une priorité et deux activités fictives dans Entreprise. Activer ces sources et Mon agenda puis demander la planification de la semaine. Vérifier les suggestions, modifier une heure et revenir en arrière sans créer de créneau.
+- [ ] Confirmer deux fois le même aperçu, confronter deux propositions qui se chevauchent. Contrôler un seul événement et un seul audit de création. Télécharger le .ics, le relire dans un agenda de test et confirmer le retrait. Contrôler la non-réactivation par rejeu.
+- [ ] Vérifier les quatre trames métier, la préservation du brouillon, l’éditeur et les exports. Vérifier les limites du plan, la langue, le clavier et les sept largeurs 320 à 1024 px.
+- [ ] Compte B et organisation de A. Aucun accès à la note, aux pièces ni aux créneaux de A. Tester aussi un changement d’espace entre aperçu et confirmation.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Assistant professionnel personnel 1444
+
+- [ ] Dans le compte personnel A sans organisation, enregistrer une fonction et un objectif fictifs. Déclarer une activité distincte. Ouvrir une conversation neuve. Vérifier que les trois nouvelles sources sont décochées.
+- [ ] Activer uniquement la fiche professionnelle. Enregistrer et recharger. Demander « Quels sont mes objectifs déclarés ? ». Vérifier la réponse et l’absence de l’activité. Activer les activités puis essayer la suggestion de plan de semaine dans les deux modes.
+- [ ] Modifier la fiche puis supprimer une activité. Couper l’historique, poser une nouvelle question et vérifier que les anciennes valeurs ne sont plus fournies. Décocher les sources, rouvrir les réglages et contrôler une nouvelle conversation.
+- [ ] Vérifier la séparation avec un compte B et avec une fiche privée d’organisation portant un autre objectif. Tester un changement d’espace entre l’ouverture et la sauvegarde. Aucun accès ERP, aucun outil de l’Agent quand un profil ou les activités sont sélectionnés.
+- [ ] FR/EN, clair/sombre, clavier, saisie longue, largeurs 320 à 1024 px. Vérifier les limites du plan, la lecture documentaire et les permissions des connexions. Valider le README au SHA déployé après Production READY.
+
+## README et livraison · #1442
+
+- [ ] Relire le rendu GitHub, ouvrir les liens de démarrage, des parcours et de livraison, comparer le texte aux changements de la PR.
+- [ ] Exécuter `pnpm qa:semver` et `pnpm qa:delivery-governance`. Contrôler le refus d’une note absente, dupliquée, vide, périmée ou seulement renumérotée.
+- [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
+- [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
 ## Congés, pointage, Mon espace RH et paie · #1431
 
 - [ ] [Recette congés et temps](ERP_PROFESSIONAL_TIME_AND_LEAVE.md#recette-1431) : demander, approuver, annuler ; refuser et renvoyer une feuille ; terminer un pointage oublié.
@@ -16,6 +131,10 @@
 ## Accord des comptes existants · #1411
 
 - [ ] [Recette](LEGAL_TEXTS.md#recette-propriétaire-1411) : fenêtre à l’ouverture, « Plus tard », accord, Paramètres, compte en anglais.
+
+## Offres en français et en anglais · #1339
+
+- [ ] [Recette](SAAS_PLANS_AND_ENTITLEMENTS.md#recette-propriétaire-1339) : saisie dans les deux langues, rappel, historique, Tarifs et Abonnement en anglais.
 
 ## Diffusions par e-mail · #1428
 
@@ -1125,6 +1244,19 @@ Documenter dans le ticket ou la PR:
 - [ ] Paie : préparation par HR & CFO, validation par le CEO ou le COO, inchangées.
 - [ ] 320, 390 et 1024 px, français et anglais, clair et sombre sur la fenêtre de confirmation.
 
+## #1438 · Console · Page d’une entreprise et paiements par devise
+
+- [ ] `pnpm qa:console-client-page` et `tests/e2e/issue-1438-console-client-page.spec.mjs`.
+- [ ] Clients, ouvrir une entreprise : jusqu’à quand elle est abonnée, son dernier paiement et sa facture, ses tickets, qui l’administre. Sans changer de rubrique.
+- [ ] Copier le lien, l’envoyer à un collègue : il voit seulement les blocs de ses rubriques.
+- [ ] Une personne du support, avec la lecture des entreprises, ne voit ni abonnement ni paiement.
+- [ ] L’activité ne montre aucun acte de l’entreprise dans son espace.
+- [ ] Paiements : chercher une entreprise, comparer les totaux par devise avec la somme de l’export.
+- [ ] Un ticket, un paiement, un abonnement et la recherche ouvrent la même page. « Toutes les entreprises » ramène à la liste filtrée.
+- [ ] Modifier la note interne. Dans un second onglet ouvert avant, modifier la ville : le changement est refusé et la page demande d’actualiser.
+- [ ] Archiver garde l’entreprise dans la liste. Supprimer la retire, arrête son abonnement et garde sa note.
+- [ ] Créer une entreprise avec son nom seul.
+
 ## #1434 · Console · Second accord et file de décisions
 
 - [ ] `pnpm qa:console-approvals` et `tests/e2e/issue-1434-console-approvals.spec.mjs`.
@@ -1151,3 +1283,20 @@ Documenter dans le ticket ou la PR:
 - [ ] Une ancienne notification de paie ou de blocage ouvre la bonne rubrique.
 - [ ] À traiter : une file à zéro ne prend pas de ligne.
 - [ ] 320, 390, 1024 et 1440 px, français et anglais, clair et sombre.
+
+
+## Banque / Rapprochements #989 (Design 3.0)
+
+- [ ] [Recette propriétaire](UX_FINANCE_BANK_FEEDBACK_989.md) : refus HTTP, lecture réseau hors service, écriture confirmée puis GET échoué, maintien de la saisie, FR/EN, clair/sombre, deux organisations et droits différents. Aucun POST répété.
+
+
+## Gaming — feedback encaissement #985
+
+- [ ] [Recette](UX_GAMING_CHECKOUT_FEEDBACK_985.md) : refus de mutation, saisie maintenue, FR/EN, répétition de notification, écriture confirmée/GET échoué, contrôle de deux tenants et droits Finance/Gaming.
+
+
+## Santé #1487 — motifs de consultation
+
+- [ ] Sur PostgreSQL isolé, `pnpm qa:health-field-encryption-1468:postgres` : motif détaillé chiffré dès la création, lecture identique, reprise texte historique sans changer updatedAt, refus de recherche chiffrée ; conversion réelle d’un rendez-vous synthétique, les deux motifs sont chiffrés.
+- [ ] GET liste/détail et activité de soignant : acteur administratif lecture autorisée sans droit clinique, aucun motif ni allergie/traitement ni note clinique auxiliaire ; soignant habilité voit les textes ; suspension de son affectation retire les textes au prochain GET ; autre tenant 403/404.
+- [ ] Recette propriétaire avec données fictives, clinique et administrative, ordinateur et mobile : créer/convertir un rendez-vous, consulter avec droit clinique, relire avec rôle administratif et vérifier références/états sans texte clinique. Aucun test en production sur patient réel.

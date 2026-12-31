@@ -13,7 +13,8 @@ import { ModuleContent, ModuleHeader, ModuleSection, ModuleWorkspace } from "@/c
 import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import { toastError, toastSuccess } from "@/lib/client-toast";
-import { COMMERCIAL_MATURITY_LEVELS, canTransitionCommercialMaturity, type CommercialMaturity, type CommercialMaturityCard } from "@/lib/commercial-maturity-governance";
+import { COMMERCIAL_MATURITY_LEVELS, canTransitionCommercialMaturity, type CommercialMaturity } from "@/lib/commercial-maturity-levels";
+import type { CommercialMaturityCard } from "@/lib/commercial-maturity-governance";
 import { translate } from "@/lib/i18n";
 import { getIteration05UserGuide, type Iteration05GuideCode } from "@/lib/user-guides/iteration05-guides";
 

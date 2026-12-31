@@ -1,3 +1,4 @@
+import { isPersonalWorkspace } from "@/lib/company-context";
 import Link from "next/link";
 import Image from "next/image";
 import { cookies } from "next/headers";
@@ -156,6 +157,14 @@ export default async function CompanyPage({ searchParams }: { searchParams: Prom
           </div>
         </ModuleSection>}
         {org && (selected && directory ? <CompanyRecord item={selected} links={directory.links} relation={param("relation")} tab={param("tab")} active={selected.id === organizationId} locale={en ? "en" : "fr"} timezone={user.timezone} /> : <p role="status">{t("Cette fiche est indisponible.", "This record is unavailable.")}</p>)}
+        {view === "profile" && (
+          <p className="min-w-0 break-words text-sm leading-5 text-dtsc-muted">
+            {session && isPersonalWorkspace(session) ? <>
+              {t("Pour utiliser cette fiche ou vos activités dans une discussion, ouvrez ", "To use this profile or your activities in a conversation, open ")}
+              <Link href="/chat" className="font-semibold text-dtsc-ink underline">{t("IA générale → Sources", "General AI → Sources")}</Link>.
+            </> : t("Cette fiche reste dans cet espace. Pour personnaliser l’IA générale, passez dans votre compte personnel puis ouvrez Entreprise → Profil.", "This profile stays in this workspace. To personalize General AI, switch to your personal account and open Company → Profile.")}
+          </p>
+        )}
         {view === "profile" && <CompanyManager key={organizationId ?? "global"} profile={profile} activities={activities} total={total} name={user.name} avatar={user.avatarUrl} scope={organizationId} />}
         {view === "documents" && <DocumentManager key={organizationId ?? "global"} documents={documents} total={total} timezone={user.timezone}
           ready={statusCount("READY")} pending={statusCount("PROCESSING")} failed={statusCount("FAILED")} maxDocuments={capacity?.plan.maxDocuments ?? 0} scope={organizationId} />}

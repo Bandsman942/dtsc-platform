@@ -53,6 +53,9 @@ function productData(data: ReturnType<typeof pharmacyProductSchema.parse>, userI
   };
 }
 
+const PRODUCT_LIST_FLAGS = ["prescriptionRequired", "controlledProduct", "refrigerated"] as const;
+const PRODUCT_LIST_SORTS = ["name", "category", "status", "createdAt"] as const;
+
 function duplicateMessage(error: unknown) {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") return null;
   const target = Array.isArray(error.meta?.target) ? error.meta.target.join(",") : String(error.meta?.target || "");
@@ -70,6 +73,8 @@ export async function GET(req: Request, { params }: Params) {
   const category = url.searchParams.get("category") || "";
   const form = url.searchParams.get("form") || "";
   const status = url.searchParams.get("status") || "";
+  const flag = PRODUCT_LIST_FLAGS.find((value) => value === url.searchParams.get("flag")) || "";
+  const sort = PRODUCT_LIST_SORTS.find((value) => value === url.searchParams.get("sort")) || "name";
   const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get("pageSize")) || 24));
   const where: Prisma.PharmacyProductWhereInput = {
@@ -77,6 +82,7 @@ export async function GET(req: Request, { params }: Params) {
     ...(category ? { category } : {}),
     ...(form ? { pharmaceuticalForm: form } : {}),
     ...(status ? { status } : {}),
+    ...(flag ? { [flag]: true } : {}),
     ...(query ? { OR: [
       { name: { contains: query, mode: "insensitive" } },
       { genericName: { contains: query, mode: "insensitive" } },
@@ -84,12 +90,18 @@ export async function GET(req: Request, { params }: Params) {
       { barcode: { contains: query, mode: "insensitive" } },
     ] } : {}),
   };
-  const [products, totalCount] = await Promise.all([
-    prisma.pharmacyProduct.findMany({ where, orderBy: [{ name: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
+  const orderBy: Prisma.PharmacyProductOrderByWithRelationInput[] = sort === "createdAt"
+    ? [{ createdAt: "desc" }, { name: "asc" }]
+    : sort === "name" ? [{ name: "asc" }] : [{ [sort]: "asc" }, { name: "asc" }];
+  const [products, totalCount, totalUnfiltered, setting] = await Promise.all([
+    prisma.pharmacyProduct.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.pharmacyProduct.count({ where }),
+    prisma.pharmacyProduct.count({ where: { organizationId } }),
+    prisma.pharmacySetting.findUnique({ where: { organizationId }, select: { currency: true } }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt });
-  return NextResponse.json({ products, totalCount, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
+  // New products start in the pharmacy's main currency rather than a fixed USD.
+  return NextResponse.json({ products, totalCount, totalUnfiltered, defaultCurrency: setting?.currency || null, page, pageCount: Math.max(1, Math.ceil(totalCount / pageSize)) });
 }
 
 export async function POST(req: Request, { params }: Params) {

@@ -9,6 +9,8 @@ import { translate } from "@/lib/i18n";
 import { assistantCalendarDays, splitAssistantResponse, type AssistantWidget } from "@/lib/ai/assistant-rich-response";
 import { assistantChartGeometry } from "@/lib/ai/assistant-rich-chart";
 import { parseCollaborationMath } from "@/lib/collaboration-math";
+
+export const ASSISTANT_CHART_COLORS = ["var(--dtsc-chart-1)", "var(--dtsc-chart-2)", "var(--dtsc-chart-3)", "var(--dtsc-chart-4)", "var(--dtsc-chart-5)", "var(--dtsc-chart-6)"] as const;
 import { formulaElement } from "@/components/chat/collaboration-formatted-text";
 
 export function AssistantRichContent({ content, className }: { content: string; className?: string }) {
@@ -48,7 +50,7 @@ function RichResponseWidget({ widget, locale }: { widget: AssistantWidget; local
   return <section data-assistant-rich-widget={widget.kind} className="min-w-0 max-w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm leading-normal [overflow-wrap:anywhere]">
     <div className="font-semibold text-dtsc-ink">{widget.title}</div>
     <div className="mt-1 text-xs text-dtsc-muted">{widget.context}</div>
-    <div className="mt-1 text-[0.68rem] text-dtsc-muted">{t("generated")}</div>
+    <div className="mt-1 text-caption text-dtsc-muted">{t("generated")}</div>
     {widget.kind === "kpi" ? <div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
       {widget.items.map((item, index) => <div key={index} className="min-w-0 rounded-lg border border-dtsc-border p-2">
         <div className="text-xs text-dtsc-muted">{item.label}</div>
@@ -84,7 +86,7 @@ function RichResponseWidget({ widget, locale }: { widget: AssistantWidget; local
       <summary className="cursor-pointer text-sm font-semibold text-dtsc-ink">{widget.label}</summary>
       <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-dtsc-soft p-2 text-sm text-dtsc-ink" tabIndex={0} aria-label={widget.label}>{widget.text}</div>
     </details> : null}
-    {widget.kind === "alert" ? <div className={cn("mt-3 rounded-lg border p-2", widget.tone === "danger" ? "border-rose-500/40 bg-rose-500/10" : widget.tone === "warning" ? "border-amber-500/40 bg-amber-500/10" : "border-cyan-500/40 bg-cyan-500/10")}>
+    {widget.kind === "alert" ? <div className={cn("mt-3 rounded-control border p-2", widget.tone === "danger" ? "border-dtsc-danger/30 bg-dtsc-danger-soft" : widget.tone === "warning" ? "border-dtsc-warning/30 bg-dtsc-warning-soft" : "border-dtsc-info/25 bg-dtsc-info-soft")}>
       <div className="text-xs font-semibold text-dtsc-ink">{t(widget.tone)}</div>
       <div className="mt-1 text-sm text-dtsc-ink">{widget.detail}</div>
     </div> : null}
@@ -106,15 +108,16 @@ function RichChartView({ widget, locale }: { widget: Extract<AssistantWidget, {k
   const composition = Boolean(geometry?.slices);
   const current = !composition && (mode==="pie"||mode==="donut") ? "bar" : mode;
   const labels = locale==="en" ? {bar:"Bars",line:"Line",pie:"Pie",donut:"Donut",warning:"Composition requires nonnegative values and a positive total."} : {bar:"Barres",line:"Courbe",pie:"Secteurs",donut:"Anneau",warning:"Une composition exige des valeurs positives ou nulles et un total positif."};
-  const colors = ["#0891b2","#2563eb","#059669","#d97706","#9333ea","#e11d48","#64748b","#0f766e"];
+  // The six series of the 3.0 chart palette, each at least 3 against the surface in both themes (#1472).
+  const colors = ASSISTANT_CHART_COLORS;
   return <div className="min-w-0">
     <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label={widget.title}>
       {(["bar","line","pie","donut"] as const).map(kind=><button key={kind} type="button" disabled={(kind==="pie"||kind==="donut")&&!composition} aria-pressed={current===kind} onClick={()=>setMode(kind)} className="min-h-11 rounded-lg border border-dtsc-border px-2 text-xs font-semibold text-dtsc-ink aria-pressed:bg-dtsc-soft disabled:opacity-50 focus-visible:outline focus-visible:outline-2">{labels[kind]}</button>)}
     </div>
     {!composition?<p className="mt-1 text-xs text-dtsc-muted">{labels.warning}</p>:null}
     {current==="bar"||!geometry?<RichBarChart widget={widget} locale={locale}/>:<>
-      {current==="line"?<svg viewBox="0 0 320 160" className="mt-2 w-full max-h-64 text-dtsc-ink" role="img" aria-label={widget.title}><line x1="20" x2="300" y1={geometry.zero} y2={geometry.zero} stroke="currentColor" strokeDasharray="4 3" opacity=".5"/><polyline points={geometry.points.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke="#0891b2" strokeWidth="2"/>{geometry.points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="4" fill="#0891b2"><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>)}</svg>:<svg viewBox="0 0 120 120" className="mx-auto mt-2 w-44 max-w-full" role="img" aria-label={widget.title}>{geometry.slices?.map((slice,i)=>slice.portion>0?<circle key={i} cx="60" cy="60" r={current==="pie"?30:44} fill="none" stroke={colors[i%colors.length]} strokeWidth={current==="pie"?60:22} pathLength="100" strokeDasharray={slice.portion+" "+(100-slice.portion)} strokeDashoffset={-slice.offset} transform="rotate(-90 60 60)"><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>:null)}</svg>}
-      <ul className="mt-2 space-y-1 text-xs text-dtsc-ink">{widget.items.map((item,i)=><li key={i} className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{backgroundColor:current==="line"?"#0891b2":colors[i%colors.length]}}/>{item.label}</span><span className="tabular-nums">{item.value} {widget.unit}</span></li>)}</ul>
+      {current==="line"?<svg viewBox="0 0 320 160" className="mt-2 w-full max-h-64 text-dtsc-ink" role="img" aria-label={widget.title}><line x1="20" x2="300" y1={geometry.zero} y2={geometry.zero} stroke="currentColor" strokeDasharray="4 3" opacity=".5"/><polyline points={geometry.points.map(p=>p.x+","+p.y).join(" ")} fill="none" stroke={ASSISTANT_CHART_COLORS[0]} strokeWidth="2"/>{geometry.points.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="4" fill={ASSISTANT_CHART_COLORS[0]}><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>)}</svg>:<svg viewBox="0 0 120 120" className="mx-auto mt-2 w-44 max-w-full" role="img" aria-label={widget.title}>{geometry.slices?.map((slice,i)=>slice.portion>0?<circle key={i} cx="60" cy="60" r={current==="pie"?30:44} fill="none" stroke={colors[i%colors.length]} strokeWidth={current==="pie"?60:22} pathLength="100" strokeDasharray={slice.portion+" "+(100-slice.portion)} strokeDashoffset={-slice.offset} transform="rotate(-90 60 60)"><title>{widget.items[i].label}: {widget.items[i].value} {widget.unit}</title></circle>:null)}</svg>}
+      <ul className="mt-2 space-y-1 text-xs text-dtsc-ink">{widget.items.map((item,i)=><li key={i} className="flex flex-wrap items-center justify-between gap-1"><span className="flex items-center gap-1"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{backgroundColor:current==="line"?ASSISTANT_CHART_COLORS[0]:colors[i%colors.length]}}/>{item.label}</span><span className="tabular-nums">{item.value} {widget.unit}</span></li>)}</ul>
     </>}
   </div>;
 }
@@ -134,7 +137,7 @@ function RichBarChart({ widget, locale }: { widget: Extract<AssistantWidget, {ki
         </div>
         <div aria-hidden="true" className="relative mt-1 h-3 rounded bg-dtsc-soft">
           <div className="absolute inset-y-0 w-px bg-dtsc-muted" style={{left: zero + "%"}} />
-          <div className="absolute inset-y-0 rounded-sm bg-cyan-600 dark:bg-cyan-400" style={{left: Math.min(zero, endpoint) + "%", width: Math.abs(endpoint - zero) + "%"}} />
+          <div className="absolute inset-y-0 rounded-sm bg-dtsc-info" style={{left: Math.min(zero, endpoint) + "%", width: Math.abs(endpoint - zero) + "%"}} />
         </div>
       </div>;
     })}
@@ -169,12 +172,12 @@ function RichCalendar({ widget, locale }: { widget: Extract<AssistantWidget,{kin
   return <div className="mt-3 min-w-0 space-y-2">
     <div className="font-semibold capitalize text-dtsc-ink">{monthLabel}</div>
     <div className="grid min-w-0 grid-cols-7 gap-0.5">
-      {week.map((day,index)=><div key={index} className="min-w-0 text-center text-[0.65rem] font-semibold text-dtsc-muted">{day}</div>)}
+      {week.map((day,index)=><div key={index} className="min-w-0 text-center text-caption font-semibold text-dtsc-muted">{day}</div>)}
       {days.map((date,index)=>{
         if (!date) return <span key={index} aria-hidden="true"/>;
         const count = widget.events.filter(event=>event.date===date).length;
-        return <button key={date} type="button" data-assistant-calendar-date={date} aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus",active===date?"border-cyan-500 bg-cyan-500/15 text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
-          <span>{Number(date.slice(-2))}</span>{count ? <span className="text-[0.6rem] font-bold text-cyan-700 dark:text-cyan-300">{count}</span> : null}
+        return <button key={date} type="button" data-assistant-calendar-date={date} aria-label={dateLabel(date)+" · "+count+" "+t("events")} aria-pressed={active===date} onClick={()=>setSelected(current=>current===date?null:date)} className={cn("flex min-h-10 min-w-0 flex-col items-center justify-center rounded-md border px-0.5 py-1 text-xs tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-dtsc-focus",active===date?"border-dtsc-ink bg-dtsc-selected text-dtsc-ink":"border-dtsc-border bg-dtsc-surface text-dtsc-ink")}>
+          <span>{Number(date.slice(-2))}</span>{count ? <span className="text-caption font-semibold text-dtsc-info">{count}</span> : null}
         </button>;
       })}
     </div>

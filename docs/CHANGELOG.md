@@ -1,3 +1,230 @@
+## 2026-12-31 — v1.91.0 candidate — SIH 3.0 lot 1B : séjours, lits et transferts (#1492)
+
+- Registre hospitalier et lits paginés, recherche serveur, compteurs d’occupation, états techniques, unités actives du référentiel départements ERP.
+- Affectation, transfert et libération automatique à la clôture : historique immuable dans le parcours, révision de séjour, clé de requête, verrous ordonnés, contraintes uniques partielles et FK composites ; audit transactionnel.
+- Fiche patient : recherche de correspondances exactes locales, sans fusion ni validation INS ; UI FR/EN, navigation contextuelle, erreurs et réessai.
+- Migration additive et QA de concurrence sur PostgreSQL isolé. Recette propriétaire et CI sur SHA final requises. [Dossier de preuve](DTSC_SIH_3_ANICNS.md).
+- Sécurité de la chaîne de dépendances : verrouillage de ws 7.x à 7.5.16 (dépendance transitive de webpack-bundle-analyzer 4.10.1, compatible avec ^7.3.1). Corrige [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) et [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525). Aucun changement du contrôle ni des exceptions.
+
+## 2026-12-31 — v1.90.0 candidate — SIH 3.0, tranche initiale (#1489)
+
+- Admission hospitalière locale, création idempotente, historique paginé et clôture à révision contrôlée, audit et FK tenant. UI FR/EN dans la fiche patient et filtre du registre, libellés de navigation sectoriels partagés avec la logique ONG/ASBL. INS non vérifié, pas de certification ANICNS.
+- Contrat commun de validation pharmacien VALIDATED dans le flux stock et la convergence financière. Flags inchangés.
+- [Matrice SIH et preuves restantes](DTSC_SIH_3_ANICNS.md). QA ciblée et intégration PostgreSQL ajoutées ; recette finale en attente.
+
+## 2026-12-30 — v1.89.1 candidate — Confidentialité des motifs de consultation (#1487)
+
+- Ajout de `HealthConsultation.reason` au chiffrement existant AES-256-GCM ; les deux motifs restent lisibles par les soignants habilités. Reprise idempotente par le worker existant, sans migration. Ne pas retirer la lecture chiffrée ou les clés lors d’un retour arrière.
+- Les GET Consultations liste/détail masquent les deux motifs, allergies et traitements pour un lecteur non clinique, et ne chargent pas les rendez-vous auxiliaires pour ce lecteur. Activité du personnel : les motifs sont sélectionnés uniquement avec les permissions cliniques des modules concernés. Réponses privées non mises en cache.
+- QA PostgreSQL #1468 renforcée : rôles, tenant voisin, révocation, conversion, écriture et reprise du motif détaillé ; données fictives uniquement. #1146/#1456/#1467 restent distincts.
+## 2026-12-30 — v1.89.0 candidate — Harnais IA lot 8 3/4 : commandes « / », style dans la saisie, citations cliquables
+
+- `lib/ai/assistant-commands.ts` (`AssistantCommand`, `assistantCommandQuery`, `filterAssistantCommands`) et `components/chat/assistant-commands.tsx` (`buildAssistantCommands`, `useAssistantMemoryTemplates`) : quatre groupes (modes, sources, style et longueur, mémoire), filtre sans accents.
+- `AssistantComposer` : `commands` et `onCommandsOpen`. Le champ devient `combobox` (`aria-expanded`, `aria-controls`, `aria-activedescendant`, `aria-autocomplete="list"`) et le menu `listbox` à options groupées ; flèches, Entrée ou Tab, Échap ; une commande efface « /… » et prépare la saisie ou un réglage, jamais d’envoi. Les mêmes commandes s’ajoutent au menu « + ».
+- Chatbot et IA entreprise : mode Agent, Studio de la dernière réponse, sources, style et longueur enregistrés comme réglages de la conversation, note de mémoire personnelle ou de l’entreprise et mémoire partagée insérées comme modèle.
+- Réglages de la conversation : modèle, style, longueur et raisonnement dans le sélecteur commun (`AssistantSettingSelect`) ; libellés traduits (`aiHarness.style*`, `aiHarness.length*`), « Executive » devient « Synthèse pour la direction ».
+- IA entreprise : chaque citation est un bouton de 44 px qui ouvre Sources sur la source citée, mise en évidence, avec la page et la section. Contrat `AI_HARNESS.commands`, `scripts/qa-ai-commands-lot8-3.mjs` dans la régression. Aucun changement de serveur ni de base.
+
+## 2026-12-30 — v1.88.0 candidate — Harnais IA lot 8 2/4 : étapes visibles dans la réponse
+
+- `lib/ai/assistant-steps.ts` : une étape est un enregistrement fermé (`kind`, `status`, `count` facultatif) écrit par le serveur : `TIME`, `WEB`, `NEWS`, `DOCUMENTS`, `SOURCES`, `BUSINESS_TOOLS`, `AGENT_MODEL`, `AGENT_TOOL`, `AGENT_APPROVAL`. Aucun texte du fournisseur, aucun raisonnement.
+- Flux v1 : nouvel événement `{"type":"step","step":{…}}`, envoyé avant le texte (`createAuditedAiTextStream({ steps })`, `completedAssistantResponse(…, steps)`), lu strictement par `readAssistantResponse(…, onStep)` ; une étape qui porterait du texte est refusée. Le format texte n’en porte pas.
+- Chatbot : l’outil public (heure, Web, actualités) et la lecture des documents personnels deviennent des étapes, enregistrées dans `Message.stepsJson`. IA entreprise : sources et outils métier, déjà enregistrés avec la réponse. Agents (Chatbot et IA entreprise, reprise comprise) : `stepsJson` reprend les étapes de l’exécution (`AiAgentStep`).
+- `AssistantStepsBlock` (`assistant-thread-ui.tsx`) en tête de `AssistantMessage` : bouton « N étapes » avec `aria-expanded`, une `ToolCallRow` par étape, ouvert pendant la réponse puis replié ; « Voir le détail » vers le panneau d’agent du Chatbot. Pas d’annonce supplémentaire.
+- Migration additive `20261230150000_assistant_message_steps` (`stepsJson` sur `Message` et `EnterpriseAiMessage`). Contrat `AI_HARNESS.steps`, `scripts/qa-ai-answer-steps-lot8-2.mjs` dans la régression.
+
+## 2026-12-30 — v1.87.0 candidate — Harnais IA lot 8 1/4 : régénérer et modifier, avec versions (#1479)
+
+- `lib/ai/message-versions.ts` : une nouvelle version pointe vers la première par `versionOfId` ; la version mise de côté et tout ce qui la suivait reçoivent `supersededAt` et `supersededBranchOfId` (la version dont c’est la branche). Afficher une autre version met de côté la version affichée et sa suite, puis rend exactement la branche de la version choisie, avec ses propres choix de versions imbriquées.
+- Chatbot : `/api/chat/v2` accepte `editMessageId` (nouvelle version de la question, transaction verrouillée sur la conversation) et `regenerateMessageId` (dernière réponse affichée seulement) ; toutes les réponses passent par `createGlobalChatAnswer`. Une régénération compte dans la limite quotidienne. `GET /api/conversations/[id]` ne renvoie que la branche affichée et `version` (`index`, `total`, `previousId`, `nextId`) ; `PATCH` accepte `action: "select-version"` (refusé si la conversation est archivée).
+- IA entreprise : `/api/enterprise/ai/chat` accepte les mêmes champs hors mode Agent ; `PATCH /api/enterprise/ai/messages/[id]` accepte `select-version` et répond `410 Gone` à l’ancienne action `edit` (réécriture silencieuse), après contrôle d’accès et audit. La liste des conversations renvoie la branche affichée et `version`.
+- Le modèle ne reçoit que la branche affichée : routes de discussion, agents, reprise d’agent, ancienne route `/api/chat` et partage de conversation filtrent `supersededAt: null`.
+- Interface commune : `AssistantVersionSwitcher` (« ‹ 2/3 › », boutons de 44 px nommés) et `AssistantInlineEdit` (édition dans le message, Entrée envoie, Échap annule) dans `assistant-conversation-ui.tsx`. « Réutiliser » (`AssistantReusePrompt`) et la fenêtre « Modifier le message » de l’IA entreprise sont retirés.
+- Migration additive `20261230140000_assistant_message_versions` (3 colonnes, 3 index et une clé étrangère `ON DELETE SET NULL` par table). Contrat `AI_HARNESS.conversation`, QA #1479 dans la régression, tests #1244 adaptés à la même intention.
+
+## 2026-12-30 — v1.86.1 candidate — Santé : une entreprise qui a des dossiers médicaux ne peut plus être supprimée (#1476)
+
+- Migration `20261230120000_health_retention_guard` : déclencheur `BEFORE DELETE` sur `Organization`, qui refuse la suppression (`HEALTH_DATA_RETENTION`, code SQL 23001) si l’entreprise a encore des lignes dans `HealthPatient` ou `HealthDocument`. Les 56 tables santé et pharmacie liées à `Organization` en `ON DELETE CASCADE` ne peuvent donc plus être vidées par une suppression manuelle.
+- L’application n’est pas modifiée : elle archive déjà les entreprises (`deletedAt`, statut `ARCHIVED`), les patients (`ARCHIVED`, `DECEASED`) et les dossiers médicaux, et ne supprime aucune entreprise.
+- Purge voulue : `SET LOCAL dtsc.allow_health_purge = 'on'` dans la transaction de suppression ; le réglage ne dure que cette transaction. Les tests `qa-health-field-encryption-postgres-1455` et `-1468` l’utilisent pour leur nettoyage.
+- Test : `qa-health-retention-guard-postgres-1476` (refus par Prisma et par SQL, réglage limité à sa transaction, entreprise sans données supprimée comme avant, purge voulue), ajouté aux Quality Gates.
+
+## 2026-12-29 — v1.86.0 candidate — Harnais IA : saisie compacte du mode Agent et éditeur riche du Studio (#1474)
+
+- Mode Agent intégré (`AiAgentRunDock inline`) : objectif dans une carte `rounded-group border-input` comme la saisie de la Discussion, champ d’une ligne qui grandit jusqu’à 160 px, lancement par un bouton rond de 44 px nommé (Entrée sur ordinateur, Maj+Entrée pour une nouvelle ligne), libellé gardé pour les lecteurs d’écran.
+- Suggestions (« Vérifier mes applications », « Gérer les connexions ») en puces sur une ligne, seulement quand le champ est vide ; rappel de sécurité sur une ligne dépliable (`data-agent-safety`) à la place de l’encart ; la zone de suivi n’existe que s’il y a une exécution, une réponse, une validation ou un message, plafonnée à 45 % de la hauteur (fin du bloc fixe de 55 %). La fenêtre de l’IA entreprise garde sa disposition.
+- Studio : `AssistantRichDocument` (Tiptap, déjà présent dans le dépôt) ouvert par défaut, barre de 14 actions de 44 px qui disent leur état, collage HTML nettoyé, taille maximale du document respectée. `lib/ai/assistant-rich-markdown.ts` convertit le Markdown du document dans les deux sens ; tableaux, HTML, images, code indenté et blocs `dtsc-*` restent des blocs conservés en lecture seule. Un document que l’éditeur réécrirait l’annonce avant toute modification. Source (barre Markdown et aperçu) et Blocs visuels restent disponibles.
+- Contrat `AI_HARNESS.followup`, QA #1474 dans la régression (dont les allers-retours Markdown exacts), test du Studio adapté et étendu à l’éditeur riche. Aucun changement d’API, de droits ni de schéma.
+
+## 2026-12-29 — v1.85.0 candidate — Harnais IA 3/3 : agent, résultats et graphiques du design 3.0 (#1472)
+
+- `AgentRunPanel` (`components/chat/assistant-agent-panel.tsx`) commun à l’agent général, à l’agent de l’IA entreprise et au Copilote des collaborateurs : `StatusBadge` des neuf états du cahier, Arrêter dans l’en-tête, étapes en `ToolCallRow` repliées à la fin de l’exécution, avancement en étapes, durée et jauge `dtsc-info`, jetons au lieu de « t » et « tokens », annonce polie de chaque état.
+- Une seule action par état : Reprendre, Réessayer (relance la même demande), Continuer avec une nouvelle demande (budget atteint), Voir le résultat (amène le fil à la réponse finale).
+- Copilote de Mes collaborateurs : la fenêtre bloquante devient un panneau dans la page (Échap le ferme et rend le focus) ; son agent se suit sous la saisie grâce à `X-AI-Agent-Run-Id` et `/api/ai/agent/runs/[id]`, déjà présents, et Arrêter interrompt le flux et annule l’exécution. Une seule action principale par vue.
+- Profil d’agent de l’IA entreprise avec le sélecteur commun ; plus d’ambre, de rose ni de petits textes dans l’agent.
+- `Dialog` accepte `presentation="panel"` : panneau à droite à partir de 1024 px, feuille sur téléphone. Le Studio d’artefacts l’utilise.
+- Tokens `--dtsc-chart-1` à `--dtsc-chart-6` (clair et sombre, contraste mesuré d’au moins 3 contre la surface) pour les graphiques des réponses riches ; alertes des réponses en rôles `dtsc-warning` et `dtsc-danger`.
+- Contrat `AI_HARNESS.agent`, QA #1472 dans la régression, tests adaptés à la même intention. Aucun changement d’API, de droits ni de schéma.
+
+## 2026-12-29 — v1.84.0 candidate — Harnais IA 2/3 : fil, saisie, outils et validation du design 3.0 (#1470)
+
+- Messages : bulle `dtsc-soft` sans ombre pour vos messages (fin de la bulle marine), réponses sans bulle en `text-body` sur 45 rem, repère de 24 px en `dtsc-accent`, chaque message est un article nommé « Vous » ou par l’assistant, actions de 44 px nommées et traduites, visibles au survol et au focus.
+- Saisie commune (`AssistantComposer`) : carte `dtsc-surface` au bord de champ, menu « + » (mémoire, sources, applications connectées), modèle et réglages en `ActionMenu`, contextes actifs en `ContextChip` avec retrait nommé, Envoyer de 44 px remplacé au même endroit par Arrêter, Échap arrête la réponse, hauteur jusqu’à 240 px.
+- Fil en `role="log"` silencieux ; une région polie annonce « Réponse en cours » puis « Réponse terminée ».
+- Validations : `ApprovalCard` dans le fil (badge « À valider », aperçu intégral, conséquence en une ligne, Valider désactivé si l’aperçu d’un ticket ou d’un message est incomplet), repli en « Validé à … » ou « Refusé », rappel dans l’en-tête. Suppression de `ai-tool-confirmation-dock.tsx` et de la carte flottante `enterprise-ai-tool-confirmation-bridge.tsx` ; l’encart ambre de l’agent utilise la même carte. Les actions préparées dans le Studio restent validées dans le Studio (le serveur les refusait déjà hors de lui).
+- `ToolCallRow` pour les actions réellement exécutées et les outils métier lus ; citations de l’IA entreprise en puces numérotées.
+- Renommer et Partager utilisent le sélecteur commun ; typographie des harnais à 12 px au moins et graisse 600 au plus (compteurs `aiHarnessBlackWeight` et `aiHarnessTextUnder12px` à zéro).
+- Contrat `AI_HARNESS.thread`, QA #1470 dans la régression, tests adaptés à la même intention. Aucun changement d’API, de droits ni de schéma.
+
+## 2026-12-29 — v1.83.0 candidate — Harnais IA 1/3 : coquille, rail et couleurs du design 3.0 (#1463)
+
+- Le Chatbot et l’Assistant IA entreprise partagent une seule coquille (`AssistantShell`) : rail de 280 px, fil au centre, feuille plein écran sur téléphone avec Échap et retour du focus.
+- Rail commun : « Nouvelle conversation » seule action principale, recherche, filtres en `FilterChip`, groupes sans capitales, lignes de 44 px, conversation ouverte en `dtsc-selected`.
+- IA entreprise : repère de l’entreprise dans son accent, rubriques en lignes du rail, en-tête `ModuleHeader` dont Actualiser recharge l’assistant ; l’accueil maison est remplacé par l’état vide commun.
+- Bascule Discussion / Agent en `ViewSwitch` ; plus de `bg-slate-900` ni de cyan dans les 14 fichiers des harnais, liens des réponses en `dtsc-blue`.
+- Suppression de `components/chat/chat-workspace.tsx`, qui n’était plus importé ; règles CSS fragiles de la coquille mobile retirées.
+- Contrat `AI_HARNESS` dans `scripts/lib/design-contract.mjs`, compteurs `aiHarness*` dans `config/design-drift-baseline.json`, QA #1463 dans la régression. Aucun changement d’API, de droits ni de schéma.
+
+## 2026-12-29 — v1.82.1 candidate — Santé : chiffrement des consultations et des résultats de laboratoire (#1468)
+
+- `HEALTH_ENCRYPTED_FIELDS` couvre désormais 31 champs cliniques de `HealthConsultation`, 7 de `HealthLabRequest` (indication, notes médicales, notes de prélèvement, résultat, interprétation, notes internes et du laboratoire) et 2 de `HealthLabRequestItem` (résultat, interprétation), avec la même extension et la même clé que #1455.
+- Restent lisibles pour les filtres et les statistiques : numéros, type, priorité, statut, motif administratif (`reason`), code et certitude du diagnostic, libellé de l’examen, unité, valeurs de référence, niveau d’anomalie.
+- La recherche de `GET /healthcare/consultations` ne filtre plus sur le motif chiffré, seulement sur le numéro, le nom et le numéro du patient. La recherche dans l’écran filtre toujours sur le motif des consultations chargées.
+- Les valeurs en clair existantes sont chiffrées par le traitement de nuit déjà activé (`HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED`). Aucune migration, aucune nouvelle variable, aucune nouvelle route.
+- Test : `qa-health-field-encryption-postgres-1468` (Postgres migré, écritures imbriquées, lecture par relation, reprise), ajouté aux Quality Gates.
+
+## 2026-12-28 — v1.82.0 candidate — registres commerciaux Retail (#1466, tranche #1112)
+
+- Recherche paginée : annulation des requêtes dépassées, relecture des filtres en cours après mutation, sélection Design 3.0 neutre. Lecture indisponible distincte d'un résultat vide, pagination et export désactivés jusqu'à reprise, filtre conservé.
+- Tri stable par identifiant en cas d’égalité, export borné avec refus des incohérences détectables, en-têtes et filtres FR/EN, montants source conservés et information absente non convertie en zéro.
+- QA ciblée `qa:retail-register-1112`. Les cinq lots et certifications matérielles restent ouverts. Aucun changement Prisma ou de déploiement.
+
+## 2026-12-28 — v1.81.3 candidate — Gaming : feedback fiable des encaissements (#985)
+
+- Refus de lecture et mutation selon le statut et le code HTTP, messages FR/EN, erreurs de champ adjacentes et résumé accessible, sans détails internes.
+- Le formulaire reste ouvert et les saisies restent disponibles sur refus ; un nouveau retour peut être annoncé à chaque tentative.
+- Une écriture confirmée ne devient pas un échec à cause du rafraîchissement : la fiche périmée est fermée et un avertissement distinct invite à consulter la liste avant de recommencer.
+- Reprise des rôles de couleur et de typographie Design 3.0 pour les retours d'encaissement ; aucun changement de droits, de transaction ni de schéma.
+- QA #985 dans la régression ; recette Gaming/Finance avec deux tenants requise.
+
+## 2026-12-28 — v1.81.2 candidate — fiabilité accessible des sections (#1413)
+
+- Les sections plein écran dont le titre est un texte localisé disposent d’un nom accessible stable en vue fermée et ouverte. Le guide Finance/Retail ne dépend plus de la correspondance d’identifiants de titre générés lors de l’hydratation.
+- Les titres ReactNode riches conservent la relation au titre visible. Aucun changement de navigation, style, données ou droit serveur.
+- Régression #1226 : nom accessible sur la section et le dialogue, retour clavier Escape/focus, réouverture puis retour au module exact, en FR/EN. Le test historique par rôle reste obligatoire ; preuve CI à acquérir.
+
+## 2026-12-28 — v1.81.1 candidate — Finance : fiabilité du rapprochement après confirmation (#989)
+
+- Le rapprochement, la libération d'une correspondance et la préparation restent confirmés si seule la relecture de la fiche échoue. Une information distincte invite à consulter la liste ; aucune répétition automatique.
+- Les lectures Banque et Rapprochement conservent les codes et statuts HTTP, sans message technique du serveur ; l'erreur réseau de lecture est distinguée d'une écriture incertaine.
+- Préservation du debounce, des totaux, de la pagination, de l'actualisation et de l'isolation des sources de Design 3.0 ; messages FR/EN avec locale explicite.
+- QA #989 intégrée à la régression ; pas de migration, de changement d'API ni de droits.
+
+## 2026-12-28 — v1.81.0 candidate — Offres : le nom et la description en anglais se modifient dans la Console (#1339)
+
+- « Modifier l’offre commerciale » montre les textes français et anglais côte à côte. Un rappel s’affiche si le français change sans l’anglais.
+- Tarifs, Abonnement, espace personnel, Console et assistant lisent les mêmes textes. Avant, une offre reformulée repassait en français sur la page anglaise, et Abonnement restait en français.
+- Sans texte anglais, le français s’affiche et reste déclaré comme français. La carte de l’offre porte « Anglais manquant ».
+- « Historique des versions » montre les dernières versions dans les deux langues, avec le prix et le motif.
+- Correction : le journal d’audit garde aussi la description modifiée.
+- Correction : en anglais, la Console traduit le public visé, le rôle de l’assistant et les modules de chaque offre.
+- Migration additive : quatre colonnes facultatives, remplies avec les traductions déjà affichées. [Règles et recette](SAAS_PLANS_AND_ENTITLEMENTS.md#deux-langues-1339).
+
+## 2026-12-28 — v1.80.2 candidate — Santé : chiffrement des données cliniques du patient et du dossier médical (#1455)
+
+- Nouveau module `lib/health-field-crypto.ts` : AES-256-GCM avec un IV par valeur, enveloppe `hfe1.<clé>.<iv>.<tag>.<texte chiffré>`, modèle et champ liés au chiffré (une valeur copiée ailleurs ne se déchiffre pas), rotation par `HEALTH_DATA_ENCRYPTION_PREVIOUS_KEYS`.
+- Extension du client Prisma partagé (`lib/health-field-encryption.ts`) : les champs listés sont scellés à l’écriture, y compris dans les écritures imbriquées, et ouverts à la lecture, y compris dans les relations incluses. Les services santé n’ont pas changé.
+- Champs chiffrés : `HealthPatient` (allergies, antécédents, traitements chroniques, notes médicales), `HealthMedicalRecord` (8 synthèses), antécédents, allergies, traitements en cours, alertes et notes confidentielles du dossier.
+- Une recherche, un tri ou un regroupement sur un champ chiffré est refusé (`HEALTH_DATA_ENCRYPTED_FIELD_NOT_QUERYABLE`) ; le contrôle d’absence de valeur reste permis. Aucun code actuel ne filtre sur ces champs.
+- En production, écrire sans clé est refusé, et `vercel.sh` arrête le build si `HEALTH_DATA_ENCRYPTION_KEY` manque ou n’a pas 32 octets (`scripts/check-health-encryption-key.mjs`).
+- Les valeurs en clair écrites avant restent lisibles. `?healthEncryption=1` sur `workflows/process` les scelle par lots (cron 03:50 UTC), éteint tant que `HEALTH_DATA_ENCRYPTION_BACKFILL_ENABLED` n’est pas `true` ; `dryRun=1` compte sans écrire. Aucune migration, aucune nouvelle route.
+- Le tableau de maturité commerciale (composant client) importait `lib/commercial-maturity-governance.ts`, qui lit la base : ses niveaux et sa règle de transition passent dans `lib/commercial-maturity-levels.ts`, et la QA vérifie qu’aucun composant client n’atteint `lib/prisma.ts`.
+- Tests : `qa-health-field-encryption-1455` (sans base, dans `qa:regression`) et `qa-health-field-encryption-postgres-1455` (Postgres migré, services réels, reprise et rotation).
+- Hors périmètre, PR suivantes : consultations, suppression logique, région des données.
+## 2026-12-28 — v1.80.1 candidate — Pharmacie : finitions (aide, devises, date locale) (#1460)
+
+- **Aide des champs** : le point d’interrogation est un bouton, qui s’ouvre au toucher, au clic ou au clavier, placé hors du libellé pour que toucher le libellé place toujours le curseur dans le champ. Les ordonnances n’affichent plus d’aide générique sur chaque champ, seulement là où un texte existe ; l’aide de la substitution générique est écrite sous la case.
+- **Date du jour** : la vente part du jour ouvré de l’organisation (fuseau de l’organisation), les ordonnances, la caisse, les achats, les réceptions et les inventaires de l’horloge locale. Avant, entre minuit et 1 h à Kinshasa, la veille était proposée.
+- **Devises** : la vente propose les devises actives de la pharmacie, devise principale en tête ; un nouveau produit part de la devise de la pharmacie au lieu de USD.
+- **Ordonnances** : « Demander une information » exige un motif.
+- Le menu « Plus » et le bouton d’aide sont traduits en anglais. Le reste des libellés codés en dur reste suivi dans #399.
+- Contrôle `scripts/qa-pharmacy-ux-lot3.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-28 — v1.80.0 candidate — IA générale 2.2 (#1458)
+
+- Mémoire volontaire et agenda autorisables par conversation, recherche ciblée sur une pièce indexée et références enrichies.
+- Mon travail regroupe six trames, les priorités issues de la fiche et des activités, un agenda individuel et son export iCalendar. Les trames utilisent la génération et l’éditeur existants.
+- Les créneaux suggérés restent des propositions. Aperçu valable cinq minutes, confirmation explicite, contrôle de conflit et journal d’audit sans intitulé.
+- Migration additive des préférences et de l’agenda. Aucun passage vers les données d’organisation. [Guide](user-guides/COMPANY_ACCOUNT.md#mon-travail) et [recette](QA_REGRESSION_CHECKLIST.md#ia-generale-22-1458).
+
+## 2026-12-27 — v1.79.0 candidate — Assistant professionnel personnel (#1444)
+
+- Discussion et Agent partagent six réglages par conversation. Le profil du compte, la fiche professionnelle et les activités exigent chacun une autorisation explicite dans le compte personnel.
+- Les suggestions s’adaptent aux choix. L’Agent suspend ses outils en présence de ces sources. Les notes de mémoire restent manuelles. L’ancien chat ne charge plus la fiche de l’espace actif.
+- Migration additive de cinq préférences. Aucune ancienne valeur du réglage entreprise ne vaut consentement. [Guide](user-guides/COMPANY_ACCOUNT.md#personnaliser-une-conversation) et [recette](QA_REGRESSION_CHECKLIST.md#assistant-professionnel-personnel-1444).
+
+## 2026-12-27 — v1.78.7 candidate — Stockage : un type précis pour chaque fichier envoyé (#1453)
+
+- Nouveau module `lib/storage-content-type.ts` : extensions acceptées et types autorisés dans le bucket, en un seul endroit.
+- Les envois de la base de connaissances, de l’IA d’entreprise et des documents pharmacie et santé ne partent plus en `application/octet-stream` : un type connu déclaré par le navigateur est gardé, sinon l’extension décide, sinon le fichier est refusé. La base enregistre ce type.
+- Aucun fichier accepté aujourd’hui n’est refusé : le test `qa-storage-content-type-1453` le vérifie sur les listes de la base de connaissances, de la pharmacie, de la santé, des activités et des échanges.
+- Étape suivante, sur accord : fixer la liste des types autorisés sur le bucket `dtsc-documents`. Aucune migration, aucune nouvelle route.
+
+## 2026-12-27 — v1.78.6 candidate — Pharmacie : vente au comptoir plus simple et écrans plus lisibles (#1451)
+
+- **Nouvelle vente** : les champs de taxe de chaque ligne sont repliés sous « Options fiscales », ouverts d’eux-mêmes quand une taxe est renseignée. Le produit s’affiche avec son dosage et sa forme. Un code-barres scanné, ou une recherche qui ne trouve qu’un produit, le sélectionne avec Entrée ; Entrée dans une recherche n’enregistre plus la vente par erreur.
+- **Onglets** : les ventes et les ordonnances gardent 4 ou 5 onglets visibles, les autres vues sont dans le menu « Plus ». Les onglets « Nouvelle vente / dispensation » et « Nouvelle ordonnance », qui doublaient le bouton de création, sont retirés.
+- **Tableaux de bord** : un groupe « À traiter » vient en tête (validations en attente, anomalies, ventes partiellement payées ; ordonnances en validation, lignes non rapprochées ou non servies, sans document), signalé tant qu’il n’est pas à zéro.
+- **Statuts** : la couleur suit l’état (vert validé ou payé, orange en attente, rouge annulé ou rejeté) avec le composant `StatusBadge` du design system.
+- **Montants** : montants et quantités formatés (12,50 USD au lieu de 12.5000). Le détail d’une vente montre le total, le payé, le reste, le paiement, le type, le client, l’ordonnance et la validation pharmacien.
+- Nouveau module partagé `components/enterprise/pharmacy-ui.tsx`. Contrôle `scripts/qa-pharmacy-ux-lot2.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-27 — v1.78.5 candidate — Pharmacie : recherche complète, ordonnances et ventes plus sûres
+
+- **Produits et lots** : la recherche, les filtres, le tri et les pages passent par le serveur. Avant, seules les 100 premières lignes étaient chargées et filtrées dans le navigateur, si bien qu’un produit ou un lot au-delà restait introuvable. Le filtre de statut des lots suit le statut affiché (péremption proche, expiré, épuisé), calculé côté serveur avant la mise en pages.
+- **Ordonnances** : l’onglet « Nouvelle ordonnance » ouvre un formulaire vide, comme le bouton du haut ; avant, il pouvait garder les données du patient précédent. Chaque onglet (en validation, validées, servies, rejetées, lignes, documents, historique) est filtré, cherché et paginé par la base ; les indicateurs sont des comptages. L’onglet actif est annoncé aux lecteurs d’écran et un onglet vide le dit, sans laisser croire qu’aucune ordonnance n’existe.
+- **Ventes** : « Enregistrer brouillon » se bloque pendant l’envoi, donc un double clic ne crée plus deux ventes. Le panier montre le montant de chaque ligne et un total estimé avant taxes, et une ligne se retire. « Valider et sortir du stock » demande une confirmation.
+- **Archivage** : archiver un produit ou une ordonnance passe par la fenêtre de confirmation commune.
+- Contrôle `scripts/qa-pharmacy-ux-lot1.mjs` ajouté à `qa:regression`. Aucune migration ni changement de droits.
+
+## 2026-12-27 — v1.78.4 candidate — Licence propriétaire DTSC (#1446)
+
+- `LICENSE` remplace la licence Apache 2.0 du modèle Vercel par une licence propriétaire DTSC, tous droits réservés, en français et en anglais (la version française prévaut).
+- `NOTICE` garde l’avis Apache 2.0 de Vercel pour les parties reprises du modèle, comme l’exige cette licence.
+- `package.json` déclare `"license": "UNLICENSED"`. Aucun changement de code applicatif, aucune migration.
+- Le code publié avant ce changement reste sous Apache 2.0 pour qui l’a déjà récupéré. Le texte reste à faire relire par un juriste.
+
+## 2026-12-27 — v1.78.3 candidate — Base : instantané avant migration et conservation des journaux d’API (#1408)
+
+- Avant chaque `prisma migrate deploy` de Production, `vercel.sh` lance `scripts/neon-pre-migration-guard.mjs`. S’il y a des migrations en attente, le script prend un instantané Neon de la branche de production, gardé 14 jours, et refuse toute migration qui supprime une table ou une colonne, change un type, vide une table ou supprime des lignes, sauf si son nom figure dans `ALLOW_DESTRUCTIVE_MIGRATIONS`. Sans `NEON_API_KEY`, `NEON_PROJECT_ID` et `NEON_BRANCH_ID`, le build s’arrête avant de migrer.
+- Nouvelle tâche quotidienne de conservation (`/api/internal/workflows/process?dataRetention=1`, 3 h 40 UTC), inactive tant que `DATA_RETENTION_WORKER_ENABLED` et `DATA_RETENTION_CRON_ENABLED` ne valent pas `true`. Après 30 jours, les journaux d’API ne gardent que les trois premiers octets de l’adresse IPv4 et perdent le navigateur ; après 90 jours, ils sont supprimés. Les jetons de réinitialisation expirés ou utilisés depuis plus de 7 jours sont supprimés. Travail par lots de 5 000, borné à 45 secondes par passage.
+- Migration additive `20261227030000_api_log_created_at_index` : index sur `ApiLog.createdAt`, utilisé par la tâche et par les filtres de période de la console.
+- Le 25 déc. 2026, la première activation supprimerait environ 295 000 journaux de plus de 90 jours et masquerait environ 540 000 adresses IP de 30 à 90 jours. La console d’administration n’affichera plus de journaux d’API de plus de 90 jours.
+
+## 2026-12-27 — v1.78.2 candidate — README et suivi des livraisons (#1442)
+
+- Le [README](../README.md) décrit les parcours actuels, les limites des intégrations et la configuration locale de Prisma.
+- Chaque PR adapte la note à la version du dépôt. Après chaque succès Vercel Production, le workflow contrôle le document au SHA déployé et le lie à la Release. La [revue après livraison](RELEASE_VERSIONING.md#readme-et-production) complète le contrôle automatique.
+- Aucun changement métier, de données ou de configuration de production.
+
+## 2026-12-26 — v1.78.1 candidate — Sélection de deux notifications (#1372)
+
+- Le test attend les 30 lignes de la page avant de sélectionner deux notifications distinctes. Il vérifie chaque case cochée, le compteur et les deux changements en base.
+- Le comportement de l’application et les délais de test restent inchangés.
+
+## 2026-12-26 — v1.78.0 candidate — Console : une page par entreprise cliente (#1438)
+
+- **Une page par entreprise**, avec son adresse : abonnement et périodes passées, paiements et factures, tickets, accès, note interne et activité de DTSC. On l’ouvre depuis la liste, un ticket, un paiement, un abonnement ou la recherche.
+- Chaque bloc suit le droit de sa rubrique. Sans ce droit, le serveur ne lit pas les données. L’activité ne montre que les actes de DTSC, jamais ceux de l’entreprise dans son espace.
+- Paiements : l’entreprise et son offre sont affichées, cherchées et exportées. Les totaux sont donnés par devise et par état ; leur somme est celle de l’export. Avant, l’offre d’une entreprise restait vide.
+- Paiements, tickets et comptes se filtrent sur une entreprise. Le filtre est nommé et se retire.
+- Correction : le nombre de membres était faux au-delà de 20 et un administrateur pouvait être déclaré absent.
+- Correction : le filtre par offre retenait les entreprises qui avaient quitté cette offre.
+- Correction : supprimer une entreprise remplaçait sa note interne par le motif. Le motif va au journal, la note reste.
+- Correction : une fiche modifiée par quelqu’un d’autre entre-temps n’est plus écrasée.
+- Un abonnement se modifie par un seul formulaire, toujours avec un motif.
+- Création d’une entreprise au nouveau design : le nom suffit, le reste est repliable.
+- Aucune migration. [Règles](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#page-dune-entreprise-1438), [recette](QA_REGRESSION_CHECKLIST.md#1438--console--page-dune-entreprise-et-paiements-par-devise).
 ## 2026-12-26 — v1.77.0 candidate — Congés, pointage, Mon espace RH et paie au nouveau design (#1431)
 
 - Mon espace RH : chacun demande son congé, suit la réponse et peut l’annuler jusqu’à la veille du premier jour. Le pointage vient en premier.

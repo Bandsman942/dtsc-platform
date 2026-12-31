@@ -18,6 +18,7 @@ import {
   statuses,
   type SupportLocale,
 } from "./support-copy";
+import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { SupportPagination } from "./support-pagination";
 import { TicketComments } from "./ticket-comments";
 
@@ -31,6 +32,9 @@ type Props = {
   locale: SupportLocale;
   timezone: string;
   consoleView?: boolean;
+  /** Console: the company the list is filtered on, and the page of the company of the open ticket. */
+  companyFilter?: string | null;
+  companyHref?: string;
   pageNavigation?: React.ReactNode;
 };
 
@@ -102,6 +106,8 @@ export function TicketBoard({
   locale,
   timezone,
   consoleView = false,
+  companyFilter,
+  companyHref,
   pageNavigation,
 }: Props) {
   const { tickets, pagination, detail, summary } = dataset;
@@ -138,6 +144,7 @@ export function TicketBoard({
     if (filters.overdueOnly) q.set("overdue", "true");
     return path + "?" + q.toString() + (ticketId ? "#support-detail" : "#tickets");
   }
+  const withoutCompany = href().replace(/([?&])organizationId=[^&#]*&?/, "$1");
   const field = (name: "priority" | "status" | "category", caption: string, items: string[]) => (
     <label className="grid min-w-0 gap-1">
       {caption}
@@ -236,6 +243,13 @@ export function TicketBoard({
         )}
         </div>
       </form>
+      {companyFilter && !detail ? (
+        <FilterRail label={en ? "Applied filters" : "Filtres appliqués"}>
+          <FilterChip href={withoutCompany} removeLabel={(en ? "Remove the company filter: " : "Retirer le filtre sur l’entreprise : ") + companyFilter}>
+            {(en ? "Company: " : "Entreprise : ") + companyFilter}
+          </FilterChip>
+        </FilterRail>
+      ) : null}
       {filters.ticketId && !detail && (
         <p role="alert">{en ? "Ticket unavailable." : "Ce ticket est indisponible."}</p>
       )}
@@ -275,7 +289,7 @@ export function TicketBoard({
                   </div>
                   <strong className="line-clamp-2 text-base">{ticket.subject}</strong>
                   <span className="text-xs text-slate-600 dark:text-slate-300">
-                    {staff ? ticket.user.name + " · " : ""}
+                    {staff ? [ticket.user.name, ticket.organization?.name, ""].filter((part) => part !== undefined).join(" · ") : ""}
                     {label(ticket.category, locale)} · #{ticket.id.slice(-8)}
                   </span>
                   <Deadline now={now} ticket={ticket} locale={locale} timezone={timezone} />
@@ -333,7 +347,8 @@ export function TicketBoard({
               </p>
               <h2 className="text-xl font-bold">{detail.subject}</h2>
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                {detail.user.name} {detail.organization?.name} · {time(detail.createdAt, locale, timezone)} ·{" "}
+                {detail.user.name}
+                {detail.organization ? <> · {companyHref ? <Link href={companyHref} className="font-semibold text-dtsc-blue underline">{detail.organization.name}</Link> : detail.organization.name}</> : null} · {time(detail.createdAt, locale, timezone)} ·{" "}
                 {detail.assignedName || (en ? "Awaiting assignment" : "En attente d’affectation")}
               </p>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{detail.description}</p>

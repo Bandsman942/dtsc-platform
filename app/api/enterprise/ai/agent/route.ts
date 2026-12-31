@@ -27,6 +27,7 @@ import {
 } from "@/lib/enterprise-ai/usage";
 import { enterpriseAiChatSchema } from "@/lib/enterprise-ai/validators";
 import { prisma } from "@/lib/prisma";
+import { agentAnswerSteps } from "@/lib/ai/agent-answer-steps";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -198,7 +199,7 @@ export async function POST(req: Request) {
       : { context: "", citations: [], dataClassifications: [] };
     const routeDataClassifications = Array.from(new Set([...preparedTurn.routePolicy.dataClassifications, ...knowledge.dataClassifications]));
     const previousMessages = specialist ? [] : await prisma.enterpriseAiMessage.findMany({
-      where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null },
+      where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null, supersededAt: null },
       orderBy: { createdAt: "desc" },
       take: 8,
       select: { role: true, content: true },
@@ -265,6 +266,7 @@ export async function POST(req: Request) {
         `locale:${locale}`,
       ],
       onFinished: async (result) => {
+        const agentSteps = await agentAnswerSteps(result.runId);
         const model = result.modelCode || requestedModel || "AGENT_V1";
         const inputTokens = result.usage.inputTokens || Math.ceil(prompt.length / 4);
         const outputTokens = result.usage.outputTokens || Math.ceil(result.content.length / 4);
@@ -309,6 +311,7 @@ export async function POST(req: Request) {
                 conversationId,
                 role: "assistant",
                 content: result.content,
+                stepsJson: agentSteps,
                 model,
                 citationsJson: jsonValue(
                   knowledge.citations.map((citation) => ({

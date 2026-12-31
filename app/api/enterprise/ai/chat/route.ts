@@ -39,6 +39,8 @@ import { enterpriseAiChatSchema } from "@/lib/enterprise-ai/validators";
 import { prisma } from "@/lib/prisma";
 import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
+import { setMessageVersionAside, versionGroupId } from "@/lib/ai/message-versions";
+import { enterpriseAnswerSteps } from "@/lib/ai/assistant-steps";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const maxDuration = 60;
@@ -65,6 +67,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "INVALID_REQUEST", reasonCode: "INVALID_REQUEST" }, { status: 400 });
   }
   const data = parsed.data;
+  const versionAction = Boolean(data.editMessageId || data.regenerateMessageId);
+  // Agent mode keeps Retry and Continue; versions belong to the conversation mode only (lot 8 1/4, #1479).
+  if (versionAction && (data.useTools || data.intelligenceProfile || !data.conversationId || (data.editMessageId && data.regenerateMessageId))) {
+    return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
+  }
   if (data.useTools) {
     return enterpriseAgentPost(agentRequest);
   }
@@ -181,23 +188,56 @@ export async function POST(req: Request) {
       organizationId: data.organizationId,
     });
 
-    await prisma.enterpriseAiMessage.create({
-      data: {
-        organizationId: data.organizationId,
-        conversationId: conversation.id,
-        userId: session.userId,
-        role: "user",
-        content: data.content,
-        model: requestedModel || null,
-        tokenHint: Math.ceil(data.content.length / 4),
-      },
-    });
+    // Regenerate the last displayed answer, or write the question (a new version when it is edited).
+    let replaces: { id: string; versionOfId: string | null; createdAt: Date } | null = null;
+    let question = data.content;
+    if (data.regenerateMessageId) {
+      const [answer, previous] = await prisma.enterpriseAiMessage.findMany({
+        where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null, supersededAt: null },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 2,
+        select: { id: true, role: true, content: true, versionOfId: true, createdAt: true },
+      });
+      if (!answer || answer.id !== data.regenerateMessageId || answer.role !== "assistant" || previous?.role !== "user") {
+        return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
+      }
+      replaces = { id: answer.id, versionOfId: answer.versionOfId, createdAt: answer.createdAt };
+      question = previous.content;
+    } else {
+      const written = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "EnterpriseAiConversation" WHERE id = ${conversation.id} FOR UPDATE`;
+        let versionOfId: string | null = null;
+        if (data.editMessageId) {
+          const edited = await tx.enterpriseAiMessage.findFirst({
+            where: { id: data.editMessageId, organizationId: data.organizationId, conversationId: conversation.id, userId: session.userId, role: "user", deletedAt: null, supersededAt: null },
+            select: { id: true, versionOfId: true, createdAt: true },
+          });
+          if (!edited) return null;
+          await setMessageVersionAside(tx, "EnterpriseAiMessage", { conversationId: conversation.id, message: edited });
+          versionOfId = versionGroupId(edited);
+        }
+        return tx.enterpriseAiMessage.create({
+          data: {
+            organizationId: data.organizationId,
+            conversationId: conversation.id,
+            userId: session.userId,
+            role: "user",
+            content: data.content,
+            model: requestedModel || null,
+            tokenHint: Math.ceil(data.content.length / 4),
+            versionOfId,
+          },
+          select: { id: true },
+        });
+      });
+      if (!written) return NextResponse.json({ error: "VERSION_UNAVAILABLE", reasonCode: "VERSION_UNAVAILABLE" }, { status: 409 });
+    }
 
     const [knowledge, toolResults] = await Promise.all([
       useKnowledge
         ? retrieveEnterpriseAiKnowledge({
             organizationId: data.organizationId,
-            question: data.content,
+            question,
             sectorCode: access.sectorCode,
             moduleCode: null,
             canReadSensitive: access.canManageSources,
@@ -205,7 +245,7 @@ export async function POST(req: Request) {
           })
         : Promise.resolve({ context: "", citations: [], dataClassifications: [] }),
       useTools && access.canUseReadTools && access.sectorCode === "PHARMACY"
-        ? runPharmacyReadTools(data.organizationId, data.content)
+        ? runPharmacyReadTools(data.organizationId, question)
         : Promise.resolve([]),
     ]);
     const routeDataClassifications = Array.from(
@@ -222,7 +262,7 @@ export async function POST(req: Request) {
           toolName: result.toolName,
           toolType: "READ",
           status: "SUCCESS",
-          inputJson: jsonValue({ question: data.content, locale }),
+          inputJson: jsonValue({ question, locale }),
           outputJson: jsonValue(result),
         })),
       });
@@ -233,6 +273,8 @@ export async function POST(req: Request) {
         organizationId: data.organizationId,
         conversationId: conversation.id,
         deletedAt: null,
+        supersededAt: null,
+        ...(replaces ? { id: { not: replaces.id } } : {}),
       },
       orderBy: { createdAt: "desc" },
       take: 8,
@@ -252,7 +294,7 @@ export async function POST(req: Request) {
     const governance = await getAiPlatformPolicy();
     const instructions = `${baseInstructions}\n\n${await buildLanguageInstruction(locale)}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (ne modifie aucune permission métier) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nPréférences de cette conversation:\n${preferenceInstructions}`;
     const prompt = buildEnterpriseAiPrompt({
-      question: data.content,
+      question,
       knowledgeContext: knowledge.context,
       citations: knowledge.citations,
       toolResults,
@@ -264,7 +306,7 @@ export async function POST(req: Request) {
       })),
       { role: "user" as const, content: prompt },
     ];
-    const taskType = classifyAiTask(data.content);
+    const taskType = classifyAiTask(question);
 
     let routed: Awaited<ReturnType<typeof routeAiStream>>;
     try {
@@ -342,9 +384,13 @@ export async function POST(req: Request) {
       });
       const writes: Promise<unknown>[] = [];
       if (result.content.trim()) {
+        const answerVersion = replaces;
         writes.push(
-          prisma.enterpriseAiMessage.create({
+          prisma.$transaction(async (tx) => {
+            if (answerVersion) await setMessageVersionAside(tx, "EnterpriseAiMessage", { conversationId, message: answerVersion });
+            return tx.enterpriseAiMessage.create({
             data: {
+              versionOfId: answerVersion ? versionGroupId(answerVersion) : null,
               organizationId: data.organizationId,
               conversationId,
               role: "assistant",
@@ -368,12 +414,13 @@ export async function POST(req: Request) {
               toolResultsJson: jsonValue(toolResults),
               tokenHint: outputTokens,
             },
+            });
           }),
           prisma.enterpriseAiConversation.update({
             where: { id: conversationId },
             data: {
               lastMessageAt: new Date(),
-              title: conversationTitle === "Nouvelle conversation" ? data.content.slice(0, 90) : undefined,
+              title: conversationTitle === "Nouvelle conversation" ? question.slice(0, 90) : undefined,
             },
           })
         );
@@ -418,6 +465,7 @@ export async function POST(req: Request) {
             fallbackUsed: routed.fallbackUsed,
             locale,
             interrupted: !completed,
+            versionAction: replaces ? "regenerate" : data.editMessageId ? "edit" : null,
             ...preparedTurn.auditMetadata,
           },
         })
@@ -447,6 +495,8 @@ export async function POST(req: Request) {
     const stream = createAuditedAiTextStream({
       source: routed.stream,
       format: streamFormat,
+      // Sources read and business tools consulted, already stored with the answer (lot 8 2/4).
+      steps: enterpriseAnswerSteps({ citations: knowledge.citations, toolResults }),
       signal: req.signal,
       interruptedMessage: getAiErrorMessage("STREAM_INTERRUPTED", locale),
       onCompleted: (result) => persistAssistant(result, true),

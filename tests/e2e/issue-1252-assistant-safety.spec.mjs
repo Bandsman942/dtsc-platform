@@ -444,10 +444,14 @@ test("QA1258 Agent dock keeps the composer reachable with expanded eligible tool
   await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
   const dialog=page.getByRole("dialog",{name:/Agent DTSC|DTSC Agent/});
   await expect(dialog).toBeVisible();
+  // #1472: the profile is the shared selector, no longer a native list.
   const profile=dialog.locator("[data-agent-intelligence-profile]");
-  await expect(profile.locator('option[value="FINANCE"]')).toHaveCount(1);
   await expect(profile).toBeEnabled();
-  await profile.selectOption("FINANCE");
+  await profile.click();
+  const finance=page.locator('[data-agent-profile-option="FINANCE"]');
+  await expect(finance).toHaveCount(1);
+  await finance.click();
+  await expect(profile).toContainText(/Finance/i);
   const details=dialog.locator("[data-agent-tool-details]");
   await details.locator("summary").click();
   await expect(details.locator("li").first()).toBeVisible();
@@ -482,7 +486,8 @@ test("QA1258 Agent dock keeps the composer reachable with expanded eligible tool
    await hub.click();await page.getByRole("menuitem",{name:/Mode agent|Agent mode/}).click();
    await expect(dialog).toBeVisible();
    await expect(dialog.locator("[data-agent-intelligence-profile]")).toBeEnabled();
-   await dialog.locator("[data-agent-intelligence-profile]").selectOption("FINANCE");
+   await dialog.locator("[data-agent-intelligence-profile]").click();
+   await page.locator('[data-agent-profile-option="FINANCE"]').click();
    await dialog.locator("[data-agent-tool-details] summary").click();
    await dialog.locator("[data-agent-goal]").fill("QA theme and reduced viewport");
    await page.setViewportSize({width:360,height:380});

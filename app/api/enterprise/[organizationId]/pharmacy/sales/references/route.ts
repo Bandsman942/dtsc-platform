@@ -44,7 +44,8 @@ export async function GET(req: Request, { params }: Params) {
         { barcode: { contains: q, mode: "insensitive" } },
       ] } : {}),
     };
-    const fields = { id: true, name: true, stockUnit: true, referenceSalePrice: true } as const;
+    // Strength and form are returned so the screen can tell apart products that share a name.
+    const fields = { id: true, name: true, dosage: true, pharmaceuticalForm: true, stockUnit: true, referenceSalePrice: true } as const;
     const [records, count, selectedRecord] = await Promise.all([
       prisma.pharmacyProduct.findMany({ where, select: fields, orderBy: [{ name: "asc" }, { id: "asc" }], skip, take: pageSize }),
       prisma.pharmacyProduct.count({ where }),

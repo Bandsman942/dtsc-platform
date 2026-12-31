@@ -20,6 +20,8 @@ import { getSession, requireUser } from "@/lib/auth";
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
 import { resolvePersonalCommercialContext } from "@/lib/billing/commercial-context";
 import { getOrganizationEntitlements } from "@/lib/billing/entitlements";
+import { offerText } from "@/lib/billing/offer-text";
+import { getSaasPlanLabel } from "@/lib/billing/plans";
 import { getExperienceCopy } from "@/lib/experience-i18n";
 import { translate } from "@/lib/i18n";
 import { formatEnumLabel } from "@/lib/labels";
@@ -41,6 +43,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
   const numberFormat = new Intl.NumberFormat(user.locale === "en" ? "en-US" : "fr-FR");
   const dateLabel = (value: Date | string | null | undefined) => value ? new Intl.DateTimeFormat(user.locale === "en" ? "en-US" : "fr-FR", { dateStyle: "medium" }).format(new Date(value)) : t("unknown");
   const storageLabel = (mb: number) => numberFormat.format(mb >= 1024 ? mb / 1024 : mb) + " " + t(mb >= 1024 ? "gb" : "mb");
+  const nameOf = (offer: { name: string; nameEn: string | null }) => { const { name, nameLang } = offerText(offer, user.locale); return <span lang={nameLang}>{name}</span>; };
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const paymentAvailable = isMaishaPayConfigured();
@@ -116,11 +119,11 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
     canViewInSupport: ticket.userId === user.id,
   }) : null;
   const contextualOfferLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.offerName || t("noOrganizationOffer")
-    : personalCommercialContext.offer?.name || t("personalAccess");
+    ? organizationEntitlements?.offerName ? nameOf({ name: organizationEntitlements.offerName, nameEn: organizationEntitlements.offerNameEn }) : t("noOrganizationOffer")
+    : personalCommercialContext.offer ? nameOf(personalCommercialContext.offer) : t("personalAccess");
   const contextualCapabilityLabel = hasClientOrganizationContext
-    ? organizationEntitlements?.capabilityLabel || t("unknown")
-    : personalCommercialContext.capabilityLabel;
+    ? organizationEntitlements ? getSaasPlanLabel(organizationEntitlements.planCode, user.locale) : t("unknown")
+    : getSaasPlanLabel(personalCommercialContext.capabilityCode, user.locale);
   const contextualStatus = hasClientOrganizationContext
     ? organizationEntitlements?.subscriptionStatus || "MISSING"
     : personalCommercialContext.subscriptionStatus;
@@ -204,7 +207,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
           {hasClientOrganizationContext && organizationEntitlements && activeOrganizationId ? <BillingEnterpriseAiUsage organizationId={activeOrganizationId} userId={user.id} limits={organizationEntitlements.limits} locale={user.locale} /> : null}
           <ModuleSection id="billing-comparison" presentation="inline" density="compact" title={t("compare")} className="rounded-none border-x-0 border-t-0 bg-transparent px-0">
             <BillingOfferComparison offers={catalog.offers.map(offer => ({
-              id: offer.id, name: offer.name, audience: offer.audience, priceUsd: offer.priceUsd,
+              id: offer.id, ...offerText(offer, user.locale), audience: offer.audience, priceUsd: offer.priceUsd,
               dailyMessageLimit: offer.dailyMessageLimit, dailyTokenLimit: offer.dailyTokenLimit, maxKnowledgeSources: offer.maxKnowledgeSources,
               maxUsers: offer.organizationLimits?.maxUsers ?? null, maxDocuments: offer.organizationLimits?.maxDocuments ?? null,
               maxStorageMb: offer.organizationLimits?.maxStorageMb ?? null,
@@ -216,7 +219,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                 <SubscriptionRenewalActions
                   key={activeOrganizationId}
                   scope="ORGANIZATION"
-                  paidPlan={lastPaidOrganization?.plan.name || null}
+                  paidPlan={lastPaidOrganization ? offerText(lastPaidOrganization.plan, user.locale).name : null}
                   expiresAt={orgExpiresAt}
                   status={organizationEntitlements.subscriptionStatus || lastPaidOrganization?.status || "MISSING"}
                   canManage={canManageOrganizationSubscription}
@@ -238,8 +241,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                     paymentAvailable={paymentAvailable}
                     plans={organizationPlans.map((plan) => ({
                       id: plan.id,
-                      name: plan.name,
-                      description: plan.positioningFr,
+                      ...offerText(plan, user.locale),
                       priceUsd: plan.priceUsd,
                       dailyMessageLimit: plan.dailyMessageLimit,
                       dailyTokenLimit: plan.dailyTokenLimit,
@@ -259,8 +261,7 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
               paymentAvailable={paymentAvailable}
               plans={personalPlans.map((plan) => ({
                 id: plan.id,
-                name: plan.name,
-                description: plan.positioningFr,
+                ...offerText(plan, user.locale),
                 priceUsd: plan.priceUsd,
                 dailyMessageLimit: plan.dailyMessageLimit,
                 dailyTokenLimit: plan.dailyTokenLimit,
@@ -270,16 +271,16 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
           </ModuleSection>
 
           <ModuleSection id="billing-personal" presentation="inline" density="compact" className="rounded-none border-x-0 border-t-0 bg-transparent px-0" title={t("personalSubscription")}>
-              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={lastPaidPersonal.plan.name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalLatestRenewal)} onlineOffersId="offres-renouvellement-personnel" /> : null}
+              {lastPaidPersonal ? <SubscriptionRenewalActions scope="PERSONAL" paidPlan={offerText(lastPaidPersonal.plan, user.locale).name} expiresAt={personalExpiresAt} status={lastPaidPersonal.status} canManage paymentAvailable={paymentAvailable} nowMs={nowMs} openRequest={toRenewalSummary(personalOpenRenewal)} latestRequest={toRenewalSummary(personalLatestRenewal)} onlineOffersId="offres-renouvellement-personnel" /> : null}
               {latestSubscription ? (
                 <BusinessList ariaLabel={t("personalSubscription")}>
-                  <BusinessListItem title={t("planLabel")} description={latestSubscription.plan.name} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
-                  <BusinessListItem title={t("capability")} description={personalCommercialContext.capabilityLabel} />
+                  <BusinessListItem title={t("planLabel")} description={nameOf(latestSubscription.plan)} status={<StatusBadge tone={statusTone(latestSubscription.status)}>{statusLabel(latestSubscription.status)}</StatusBadge>} />
+                  <BusinessListItem title={t("capability")} description={getSaasPlanLabel(personalCommercialContext.capabilityCode, user.locale)} />
                   <BusinessListItem title={t("periodStart")} description={dateLabel(latestSubscription.currentPeriodStart)} />
                   <BusinessListItem title={t("periodEnd")} description={dateLabel(latestSubscription.currentPeriodEnd)} />
                   <BusinessListItem title={t("renew")} description={latestSubscription.cancelAtPeriodEnd ? t("cancelScheduled") : t("renewalNotice")} status={<StatusBadge tone="warning">{t("followUp")}</StatusBadge>} />
                 </BusinessList>
-              ) : <EmptyState compact title={personalCommercialContext.offer?.name || t("personalAccess")} description={t("noPaidPersonal")} />}
+              ) : <EmptyState compact title={personalCommercialContext.offer ? offerText(personalCommercialContext.offer, user.locale).name : t("personalAccess")} description={t("noPaidPersonal")} />}
           </ModuleSection>
 
             {organizationEntitlements && !organizationEntitlements.isDtscInternal ? (
@@ -288,8 +289,8 @@ export default async function BillingPage({ searchParams }: { searchParams?: Pro
                   <p className="text-xs text-dtsc-muted">{t("commercialLimitsNote")}</p>
                   <BusinessList ariaLabel={t("organizationCapacity")}>
                     {[
-                      [t("planLabel"), organizationEntitlements.offerName || t("noOrganizationOffer")],
-                      [t("capability"), organizationEntitlements.capabilityLabel],
+                      [t("planLabel"), organizationEntitlements.offerName ? offerText({ name: organizationEntitlements.offerName, nameEn: organizationEntitlements.offerNameEn }, user.locale).name : t("noOrganizationOffer")],
+                      [t("capability"), getSaasPlanLabel(organizationEntitlements.planCode, user.locale)],
                       [t("historyStatus"), statusLabel(organizationEntitlements.subscriptionStatus)],
                       [t("allowedModules"), `${organizationEntitlements.modules.filter((enterpriseModule) => enterpriseModule.allowed).length}/${organizationEntitlements.modules.length}`],
                       [t("users"), String(organizationEntitlements.limits.maxUsers)],

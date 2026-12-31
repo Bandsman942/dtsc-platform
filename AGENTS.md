@@ -373,7 +373,8 @@ These rules are durable for every common or sector ERP change:
 
 - `package.json` est la source unique de version DTSC Platform (`MAJOR.MINOR.PATCH` stable).
 - Toute PR vers `main` incrémente exactement la version du dernier `origin/main` conformément à Conventional Commits : `feat` → MINOR, rupture `!` / `BREAKING CHANGE` → MAJOR, le reste → PATCH.
-- Changelog, documents métier/technique et checklist QA sont mis à jour dans la même PR, avant Production.
+- Dans chaque PR vers `main`, adapter `README.md` à la version et à ses effets réels, y compris pour une correction technique. Actualiser aussi le changelog, les documents métier/technique concernés et la checklist QA.
+- Après chaque déploiement Production réussi, contrôler le README du SHA déployé, son adéquation avec la livraison et son lien dans la Release. Corriger tout écart par PR, sans commit automatique sur `main`. Voir `docs/RELEASE_VERSIONING.md`.
 - Les GitHub Releases `vX.Y.Z` sont créées uniquement pour un SHA `main` dont le déploiement Vercel Production natif est réussi. Une version/tag existant ne se réutilise jamais pour un autre SHA ; anciens tags `prod-*` conservés.
 - Les PR concurrentes rebasent leur bump ; aucun contournement de la CI ou publication depuis une branche. Contrat détaillé : `docs/RELEASE_VERSIONING.md`.
 

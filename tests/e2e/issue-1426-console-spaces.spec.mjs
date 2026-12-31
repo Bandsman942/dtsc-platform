@@ -121,8 +121,9 @@ test("search, filters and record of a list", async ({ page, context }) => {
   await expect(rows).toHaveCount(12);
   expect(new URL(page.url()).searchParams.get("search"), "the search stays").toBe(prefix);
 
-  await page.getByRole("button", { name: `Ouvrir ${prefix} client 05` }).click();
-  const record = page.locator("[data-console-record]");
+  // #1438: a company has its own page. Back leads to the same list.
+  await page.getByRole("link", { name: `Ouvrir ${prefix} client 05` }).click();
+  const record = page.locator("[data-client-company]");
   await expect(record).toContainText(`${prefix} offre`);
   await page.goBack();
   await expect(record).toHaveCount(0);
@@ -148,7 +149,8 @@ test("the common search finds what the person can open, and nothing else", async
     }).toPass({ timeout: 30000 });
     await dialog.getByRole("searchbox").fill(`${prefix} client 07`);
     await dialog.getByRole("link", { name: new RegExp(`${prefix} client 07`) }).click();
-    await expect(page.locator("[data-business-list-item]")).toHaveCount(1);
+    // #1438: the company itself, not the list filtered on its name.
+    await expect(page.locator("[data-client-company]").getByRole("heading", { level: 2 })).toHaveText(`${prefix} client 07`);
     await expect(dialog).toHaveCount(0);
 
     await signIn(support, "support");

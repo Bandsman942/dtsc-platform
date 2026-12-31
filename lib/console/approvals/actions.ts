@@ -156,7 +156,7 @@ export const approvalActions: { [A in ApprovalAction]: Definition<A> } = {
     apply: async (db, id, { reason }, requester) => {
       const before = await company(db, id);
       if (!before) throw new ApprovalConflict("CLIENT_CHANGED");
-      await archiveClient(before, reason, requester.id, db);
+      await archiveClient(before, requester.id, db);
       return { audit: { action: "CLIENT_ORGANIZATION_SOFT_DELETED", entity: "Organization", entityId: id, riskLevel: "HIGH", metadata: { reason } } };
     },
   },

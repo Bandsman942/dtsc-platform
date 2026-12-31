@@ -278,6 +278,7 @@ model User {
   updatedPharmacyStockLocations         PharmacyStockLocation[]           @relation("PharmacyStockLocationUpdatedBy")
   pharmacyStockLocationResponsibilities PharmacyStockLocation[]           @relation("PharmacyStockLocationResponsible")
 
+  personalAgendaEntries PersonalAgendaEntry[]
   assistantMemoryNotes AssistantMemoryNote[]
 
   @@index([role])
@@ -346,8 +347,10 @@ model ProfessionalToolNote {
 model BillingPlan {
   id                        String                     @id
   name                      String
+  nameEn                    String?
   slug                      String                     @unique
   description               String
+  descriptionEn             String?
   audience                  String                     @default("BOTH")
   priceUsd                  Decimal                    @db.Decimal(10, 2)
   dailyMessageLimit         Int
@@ -657,9 +660,19 @@ model Message {
   contextWindowNear Boolean?
   feedbackValue     Int?
   feedbackUpdatedAt DateTime?
+  /// First version of this message when it is a regenerated answer or an edited question.
+  versionOfId       String?
+  /// Set while this message belongs to a version that is not displayed.
+  supersededAt      DateTime?
+  /// Version whose branch was set aside with this message; cleared when that version is shown again.
+  supersededBranchOfId String?
+  /// Visible steps of an answer (time, Web, documents, agent steps), written by the server only.
+  stepsJson         Json?
   createdAt         DateTime     @default(now())
   conversation      Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user              User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  versionOf         Message?     @relation("MessageVersions", fields: [versionOfId], references: [id], onDelete: SetNull)
+  versions          Message[]    @relation("MessageVersions")
 
   artifactVersions  AssistantArtifactVersion[]
   artifactDraft AssistantArtifactDraft?
@@ -667,6 +680,9 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([userId, organizationId])
+  @@index([conversationId, supersededAt, createdAt])
+  @@index([conversationId, supersededBranchOfId])
+  @@index([versionOfId])
 }
 
 model UsageLog {
@@ -771,9 +787,19 @@ model EnterpriseAiMessage {
   updatedAt       DateTime                 @updatedAt
   editedAt        DateTime?
   deletedAt       DateTime?
+  /// First version of this message when it is a regenerated answer or an edited question.
+  versionOfId     String?
+  /// Set while this message belongs to a version that is not displayed.
+  supersededAt    DateTime?
+  /// Version whose branch was set aside with this message; cleared when that version is shown again.
+  supersededBranchOfId String?
+  /// Visible steps of an agent answer, written by the server only.
+  stepsJson       Json?
   organization    Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   conversation    EnterpriseAiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user            User?                    @relation("EnterpriseAiMessageUser", fields: [userId], references: [id], onDelete: SetNull)
+  versionOf       EnterpriseAiMessage?     @relation("EnterpriseAiMessageVersions", fields: [versionOfId], references: [id], onDelete: SetNull)
+  versions        EnterpriseAiMessage[]    @relation("EnterpriseAiMessageVersions")
 
   artifactVersions AssistantArtifactVersion[]
   artifactDraft AssistantArtifactDraft?
@@ -784,6 +810,9 @@ model EnterpriseAiMessage {
   @@index([organizationId, userId, createdAt])
   @@index([organizationId, conversationId, deletedAt])
   @@index([role, deletedAt, createdAt])
+  @@index([conversationId, supersededAt, createdAt])
+  @@index([conversationId, supersededBranchOfId])
+  @@index([versionOfId])
 }
 
 model EnterpriseAiKnowledgeSource {
@@ -1333,6 +1362,7 @@ model EnterpriseDepartment {
   childDepartments        EnterpriseDepartment[]         @relation("EnterpriseDepartmentHierarchy")
   positions               EnterprisePosition[]
   healthAppointments      HealthAppointment[]
+  healthBeds              HealthBed[]
   healthConsultations     HealthConsultation[]
   healthStaffAssignments  HealthStaffAssignment[]
   healthPharmacyMovements HealthPharmacyStockMovement[]
@@ -1488,6 +1518,7 @@ model HealthPatient {
   organization                 Organization                     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy                    User                             @relation("HealthPatientCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedBy                    User?                            @relation("HealthPatientUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  admissions                   HealthAdmission[]
   events                       HealthPatientEvent[]
   appointments                 HealthAppointment[]
   consultations                HealthConsultation[]
@@ -1514,6 +1545,67 @@ model HealthPatient {
 
   // Relations already enforced in the database (lot 1b, issue #1405)
   healthPatientFinancialProfile HealthPatientFinancialProfile? @relation("HealthPatientFinancialProfile_healthPatientId")
+}
+
+model HealthAdmission {
+  id             String        @id @default(cuid())
+  organizationId String
+  patientId      String
+  requestKey     String
+  admissionType  String
+  status         String        @default("OPEN")
+  revision       Int           @default(1)
+  admittedAt     DateTime      @default(now())
+  closedAt       DateTime?
+  createdById    String
+  closedById     String?
+  patient        HealthPatient @relation(fields: [organizationId, patientId], references: [organizationId, id], onDelete: Restrict)
+
+  bedAssignments HealthBedAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, patientId, requestKey])
+  @@index([organizationId, patientId, admittedAt, id])
+  @@index([organizationId, status, admittedAt, id])
+}
+
+model HealthBed {
+  id             String               @id @default(cuid())
+  organizationId String
+  departmentId   String
+  code           String
+  status         String               @default("ACTIVE")
+  revision       Int                  @default(1)
+  createdAt      DateTime             @default(now())
+  createdById    String
+  department     EnterpriseDepartment @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  assignments    HealthBedAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status, code])
+  @@index([organizationId, departmentId])
+}
+
+model HealthBedAssignment {
+  id             String          @id @default(cuid())
+  organizationId String
+  admissionId    String
+  bedId          String
+  requestKey     String
+  unitLabelFr    String
+  unitLabelEn    String
+  startedAt      DateTime        @default(now())
+  releasedAt     DateTime?
+  releaseReason  String?
+  createdById    String
+  releasedById   String?
+  admission      HealthAdmission @relation(fields: [organizationId, admissionId], references: [organizationId, id], onDelete: Restrict)
+  bed            HealthBed       @relation(fields: [organizationId, bedId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, admissionId, requestKey], map: "HealthBedAssignment_org_admission_request_key")
+  @@index([organizationId, admissionId, startedAt, id], map: "HealthBedAssignment_org_admission_started_idx")
+  @@index([organizationId, bedId, startedAt, id], map: "HealthBedAssignment_org_bed_started_idx")
 }
 
 model HealthPatientEvent {
@@ -5692,6 +5784,7 @@ model ApiLog {
   @@index([path, createdAt])
   @@index([statusCode, createdAt])
   @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 
@@ -5700,7 +5793,9 @@ model BillingPlanVersion {
   planId               String
   version              Int
   name                 String
+  nameEn               String?
   description          String
+  descriptionEn        String?
   audience             String      @default("BOTH")
   priceUsd             Decimal     @db.Decimal(10, 2)
   dailyMessageLimit    Int

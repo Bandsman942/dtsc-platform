@@ -1,18 +1,71 @@
 import { consolePaymentWhere } from "./console-filters";
 import { currentSubscriptions } from "./current-subscriptions";
-import { PaymentStatus } from "@prisma/client";
+import { consolePaymentItem, paymentInclude, paymentTotals } from "./console-payments";
+import { type PaymentStatus, Prisma } from "@prisma/client";
 import { getPublishedBillingCatalog } from "@/lib/billing/commercial-catalog";
+import { offerText } from "@/lib/billing/offer-text";
 import { getPlanUsageLimits } from "@/lib/billing/plan-limits";
 import { getPlanModuleCatalog } from "@/lib/billing/plan-catalog";
 import { getSaasPlanLabel, resolveSaasPlanCode } from "@/lib/billing/plans";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
 import { prisma } from "@/lib/prisma";
 
-function audienceLabel(audience: string) {
-  if (audience === "PERSONAL") return "Compte personnel";
-  if (audience === "ORGANIZATION") return "Organisation cliente";
-  return "Personnel et organisation";
+function audienceLabel(audience: string, locale?: string) {
+  const english = locale === "en";
+  if (audience === "PERSONAL") return english ? "Personal account" : "Compte personnel";
+  if (audience === "ORGANIZATION") return english ? "Client organization" : "Organisation cliente";
+  return english ? "Personal and organization" : "Personnel et organisation";
 }
+
+type PublishedCatalog = Awaited<ReturnType<typeof getPublishedBillingCatalog>>;
+const offersById = (catalog: PublishedCatalog) => new Map(catalog.offers.map((offer) => [offer.id as string, offer]));
+
+export const organizationBillingInclude = {
+  _count: { select: { members: { where: { status: "ACTIVE", removedAt: null } } } },
+  enterpriseModules: { select: { id: true, isEnabled: true } },
+  billingRecords: { orderBy: { createdAt: "desc" }, take: 1 },
+  subscriptions: {
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    include: { plan: { select: { id: true, name: true, nameEn: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
+    take: 1,
+  },
+} satisfies Prisma.OrganizationInclude;
+
+/** The current contract of a company with its limits: the same reading for the list and for the page of the company. */
+export function organizationBillingItem(organization: Prisma.OrganizationGetPayload<{ include: typeof organizationBillingInclude }>, catalog: PublishedCatalog, locale?: "fr" | "en") {
+  const subscription = organization.subscriptions[0] || null;
+  const publishedOffer = subscription ? offersById(catalog).get(subscription.planId) : null;
+  const planCode = publishedOffer?.capabilityCode || (subscription ? resolveSaasPlanCode(subscription.plan) : null);
+  const limits = publishedOffer?.organizationLimits || (planCode ? getPlanUsageLimits(planCode) : null);
+  const latestBillingRecord = subscription?.billingRecords[0] || organization.billingRecords[0] || null;
+  return {
+    organizationId: organization.id,
+    organizationName: organization.name,
+    organizationSlug: organization.slug || organization.id,
+    organizationStatus: organization.status,
+    activeUsers: organization._count.members,
+    enabledModules: organization.enterpriseModules.filter((module) => module.isEnabled).length,
+    totalModules: organization.enterpriseModules.length,
+    subscription: subscription ? {
+      id: subscription.id,
+      planId: subscription.planId,
+      planName: offerText(subscription.plan, locale).name,
+      planCode: planCode || "STARTER",
+      capabilityLabel: getSaasPlanLabel(planCode || "STARTER", locale),
+      priceUsd: publishedOffer?.priceUsd ?? Number(subscription.plan.priceUsd),
+      status: subscription.status,
+      startedAt: subscription.startedAt?.toISOString() || null,
+      trialEndsAt: subscription.trialEndsAt?.toISOString() || null,
+      expiresAt: subscription.expiresAt?.toISOString() || null,
+      createdAt: subscription.createdAt.toISOString(),
+      updatedAt: subscription.updatedAt.toISOString(),
+      limits: limits || getPlanUsageLimits("STARTER"),
+    } : null,
+    latestBillingRecord: latestBillingRecord ? { id: latestBillingRecord.id, amount: Number(latestBillingRecord.amount), currency: latestBillingRecord.currency, status: latestBillingRecord.status, reference: latestBillingRecord.reference, createdAt: latestBillingRecord.createdAt.toISOString() } : null,
+  };
+}
+
+export type OrganizationBillingItem = ReturnType<typeof organizationBillingItem>;
 
 export async function getConsoleBillingDataset(input: {
   locale?: "fr" | "en";
@@ -23,12 +76,12 @@ export async function getConsoleBillingDataset(input: {
   status?: string | null;
   planId?: string | null;
   paymentStatus?: PaymentStatus;
-  from?: string; until?: string;
+  from?: string; until?: string; organizationId?: string | null;
 } = {}) {
   const paging = parseConsolePagination({ page: input.page, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const paymentPaging = parseConsolePagination({ page: input.paymentPage, pageSize: input.pageSize, defaultPageSize: 20, maxPageSize: 100 });
   const search = normalizeConsoleSearch(input.search);
-  const publishedCatalog = await getPublishedBillingCatalog({ includeInactive: true });
+  const publishedCatalog = await getPublishedBillingCatalog({ includeInactive: true, locale: input.locale });
   const totals = await currentSubscriptions({ ...paging, search, status: input.status, planId: input.planId,
     prices: Object.fromEntries(publishedCatalog.offers.map(offer => [offer.id, Number(offer.priceUsd)])) });
   const organizationWhere = { id: { in: totals.ids } };
@@ -36,41 +89,30 @@ export async function getConsoleBillingDataset(input: {
   const paymentWhere = consolePaymentWhere(input);
   const paymentTotal = await prisma.payment.count({ where: paymentWhere });
   const paymentPagination = buildConsolePagination(paymentTotal, paymentPaging.page, paymentPaging.pageSize);
-  const [payments, organizations, plans, revenueAggregate, failedPayments, invoiceCount] = await Promise.all([
+  const [payments, organizations, plans, totalsByCurrency] = await Promise.all([
     prisma.payment.findMany({
       where: paymentWhere,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: { user: { select: { id: true, name: true, email: true } }, subscription: { include: { plan: true } }, invoice: { select: { id: true, number: true, status: true } } },
+      include: paymentInclude,
       skip: (paymentPagination.page - 1) * paymentPagination.pageSize,
       take: paymentPaging.take,
     }),
     prisma.organization.findMany({
       where: organizationWhere,
       orderBy: [{ name: "asc" }, { id: "asc" }],
-      include: {
-        members: { where: { status: "ACTIVE", removedAt: null }, select: { id: true } },
-        enterpriseModules: { select: { id: true, isEnabled: true } },
-        billingRecords: { orderBy: { createdAt: "desc" }, take: 3 },
-        subscriptions: {
-          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-          include: { plan: { select: { id: true, name: true, slug: true, priceUsd: true } }, billingRecords: { orderBy: { createdAt: "desc" }, take: 1 } },
-          take: 1,
-        },
-      },
+      include: organizationBillingInclude,
       take: paging.take,
     }),
     prisma.billingPlan.findMany({
       orderBy: [{ sortOrder: "asc" }, { priceUsd: "asc" }],
       select: {
-        id: true, name: true, slug: true, description: true, audience: true, priceUsd: true, dailyMessageLimit: true, dailyTokenLimit: true,
+        id: true, name: true, nameEn: true, slug: true, description: true, descriptionEn: true, audience: true, priceUsd: true, dailyMessageLimit: true, dailyTokenLimit: true,
         maxDocuments: true, isActive: true, sortOrder: true, updatedAt: true,
         _count: { select: { subscriptions: true, organizationSubscriptions: true, versions: true } },
         versions: { orderBy: { version: "desc" }, take: 5 },
       },
     }),
-    prisma.payment.aggregate({ where: { status: { in: [PaymentStatus.ACCEPTED, PaymentStatus.PAID] } }, _sum: { amount: true }, _count: { _all: true } }),
-    prisma.payment.count({ where: { status: PaymentStatus.FAILED } }),
-    prisma.invoice.count(),
+    paymentTotals(paymentWhere),
   ]);
 
   const publishedById = new Map(publishedCatalog.offers.map((offer) => [offer.id, offer]));
@@ -80,11 +122,13 @@ export async function getConsoleBillingDataset(input: {
     const planCode = publishedOffer?.capabilityCode || resolveSaasPlanCode(plan);
     return {
       id: plan.id,
-      name: plan.name,
+      ...offerText(plan, input.locale),
       configuredName: plan.name,
+      configuredDescription: publishedOffer?.positioningFr || plan.description,
+      nameEn: plan.nameEn,
+      descriptionEn: plan.descriptionEn,
       slug: plan.slug,
-      description: publishedOffer?.positioningFr || plan.description,
-      audience: audienceLabel(plan.audience),
+      audience: audienceLabel(plan.audience, input.locale),
       audienceCode: (plan.audience === "PERSONAL" || plan.audience === "ORGANIZATION" ? plan.audience : "BOTH") as "PERSONAL" | "ORGANIZATION" | "BOTH",
       priceUsd: publishedOffer?.priceUsd ?? Number(plan.priceUsd),
       dailyMessageLimit: publishedOffer?.dailyMessageLimit ?? plan.dailyMessageLimit,
@@ -101,62 +145,17 @@ export async function getConsoleBillingDataset(input: {
       capabilityCode: planCode,
       capabilityLabel: getSaasPlanLabel(planCode, input.locale),
       limits: publishedOffer?.organizationLimits || getPlanUsageLimits(planCode),
-      moduleCatalog: publishedOffer?.moduleCatalog || getPlanModuleCatalog(planCode),
+      moduleCatalog: publishedOffer?.moduleCatalog || getPlanModuleCatalog(planCode, input.locale),
       catalogReleaseId: publishedOffer ? publishedCatalog.releaseId : null,
-      aiModeFr: publishedOffer?.aiModeFr || null,
+      aiMode: (input.locale === "en" ? publishedOffer?.aiModeEn : publishedOffer?.aiModeFr) || null,
     };
   });
 
-  const organizationSubscriptionItems = organizations.map((organization) => {
-    const subscription = organization.subscriptions[0] || null;
-    const publishedOffer = subscription ? publishedById.get(subscription.planId as typeof publishedCatalog.offers[number]["id"]) : null;
-    const planCode = publishedOffer?.capabilityCode || (subscription ? resolveSaasPlanCode(subscription.plan) : null);
-    const limits = publishedOffer?.organizationLimits || (planCode ? getPlanUsageLimits(planCode) : null);
-    const latestBillingRecord = subscription?.billingRecords[0] || organization.billingRecords[0] || null;
-    return {
-      organizationId: organization.id,
-      organizationName: organization.name,
-      organizationSlug: organization.slug || organization.id,
-      organizationStatus: organization.status,
-      activeUsers: organization.members.length,
-      enabledModules: organization.enterpriseModules.filter((module) => module.isEnabled).length,
-      totalModules: organization.enterpriseModules.length,
-      subscription: subscription ? {
-        id: subscription.id,
-        planId: subscription.planId,
-        planName: subscription.plan.name,
-        planCode: planCode || "STARTER",
-        capabilityLabel: getSaasPlanLabel(planCode || "STARTER", input.locale),
-        priceUsd: publishedOffer?.priceUsd ?? Number(subscription.plan.priceUsd),
-        status: subscription.status,
-        startedAt: subscription.startedAt?.toISOString() || null,
-        trialEndsAt: subscription.trialEndsAt?.toISOString() || null,
-        expiresAt: subscription.expiresAt?.toISOString() || null,
-        createdAt: subscription.createdAt.toISOString(),
-        updatedAt: subscription.updatedAt.toISOString(),
-        limits: limits || getPlanUsageLimits("STARTER"),
-      } : null,
-      latestBillingRecord: latestBillingRecord ? { id: latestBillingRecord.id, amount: Number(latestBillingRecord.amount), currency: latestBillingRecord.currency, status: latestBillingRecord.status, reference: latestBillingRecord.reference, createdAt: latestBillingRecord.createdAt.toISOString() } : null,
-    };
-  });
-
-  const paymentAuditItems = payments.map((payment) => ({
-    id: payment.id,
-    reference: payment.reference,
-    userEmail: payment.user.email,
-    status: payment.status,
-    amount: Number(payment.amount),
-    currency: payment.currency,
-    planName: payment.subscription?.plan.name || null,
-    provider: payment.provider,
-    providerReference: payment.providerReference,
-    invoiceNumber: payment.invoice?.number || null,
-    createdAt: payment.createdAt.toISOString(),
-    paidAt: payment.paidAt?.toISOString() || null,
-  }));
+  const organizationSubscriptionItems = organizations.map((organization) => organizationBillingItem(organization, publishedCatalog, input.locale));
 
   return {
-    payments,
+    payments: payments.map((payment) => consolePaymentItem(payment, input.locale)),
+    paymentTotals: totalsByCurrency,
     billingPlans,
     billingCatalog: {
       release: publishedCatalog.release,
@@ -172,12 +171,7 @@ export async function getConsoleBillingDataset(input: {
       organizations: organizationTotal,
       active: totals.active, trial: totals.trial, attention: totals.attention, withoutSubscription: totals.missing,
       monthlyRecurringRevenueUsd: Number(totals.mrr),
-      validatedRevenue: Number(revenueAggregate._sum.amount || 0),
-      validatedPaymentCount: revenueAggregate._count._all,
-      failedPayments,
-      invoices: invoiceCount,
     },
-    paymentAuditItems,
     organizationPagination: buildConsolePagination(organizationTotal, paging.page, paging.pageSize),
     paymentPagination,
     filters: { search, status: input.status || null, planId: input.planId || null, paymentStatus: input.paymentStatus || null },

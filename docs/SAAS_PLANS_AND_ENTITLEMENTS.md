@@ -20,6 +20,26 @@ Une offre commerciale est une ligne `BillingPlan`. Elle porte l’identité comm
 
 Dans Billing Catalog v2, ce champ historique `BillingPlan.maxDocuments` représente le **nombre de sources de connaissance IA** de l’offre. Il ne doit jamais être confondu avec `OrganizationUsageLimits.maxDocuments`, qui représente les **documents métier ERP**.
 
+### Deux langues (#1339)
+
+`BillingPlan` et chaque `BillingPlanVersion` gardent `name` et `description` (français, obligatoires) avec `nameEn` et `descriptionEn` (anglais, facultatifs).
+
+- Tout écran prend ses mots par `offerText(offer, locale)` (`lib/billing/offer-text.ts`) : site public, Abonnement, espace personnel et Console. Sans texte anglais, le français s'affiche et porte `lang="fr"`.
+- L'assistant reçoit les deux noms et les deux descriptions, avec la consigne de citer l'offre dans la langue de la réponse.
+- Console, « Offres » : les deux langues se saisissent côte à côte. « Anglais manquant » signale une offre incomplète. Changer le français sans l'anglais affiche un rappel, sans bloquer.
+- Chaque enregistrement crée une version dans les deux langues, lisible dans « Historique des versions » (les cinq dernières). L'audit garde l'ancien et le nouveau texte.
+- Une requête qui ne parle pas de l'anglais ne l'efface pas. Un champ vide l'efface.
+- Les factures, les écritures et les exports gardent le nom français du jour de la vente.
+- La migration `20261226170000_billing_offer_english` reprend les traductions affichées jusque-là. Une offre déjà reformulée reste sans anglais.
+
+#### Recette propriétaire (#1339)
+
+1. Console, Abonnements, « Offres » : ouvrir « Modifier l’offre commerciale ». Les textes français et anglais sont côte à côte.
+2. Changer un mot de la description française : le rappel de vérifier l'anglais apparaît.
+3. Changer aussi l'anglais, écrire un motif, enregistrer. « Historique des versions » montre les deux langues.
+4. Ouvrir `/en/tarifs`, puis Abonnement avec un compte en anglais : le nouveau texte s'affiche.
+5. Vider le nom anglais et enregistrer : la carte porte « Anglais manquant », et le nom français s'affiche en anglais. Remettre le texte.
+
 `config/billing-plans.bootstrap.json` initialise uniquement les offres absentes avec `createMany(..., skipDuplicates: true)`. Il ne remplace pas les valeurs administrées en base.
 
 Les sept identifiants commerciaux canoniques restent :

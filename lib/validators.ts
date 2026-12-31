@@ -40,6 +40,19 @@ export const chatRequestSchema = z.object({
   model: z.string().min(1).optional(),
 });
 
+/** Chatbot turn: a new question, an edited question (`editMessageId`) or a regenerated answer (`regenerateMessageId`). */
+export const chatTurnRequestSchema = z.object({
+  conversationId: z.string().optional(),
+  content: z.string().max(8_000).default(""),
+  model: z.string().min(1).optional(),
+  editMessageId: z.string().min(1).max(160).optional(),
+  regenerateMessageId: z.string().min(1).max(160).optional(),
+}).superRefine((value, context) => {
+  if (value.editMessageId && value.regenerateMessageId) context.addIssue({ code: "custom", path: ["regenerateMessageId"], message: "ONE_VERSION_ACTION" });
+  if ((value.editMessageId || value.regenerateMessageId) && !value.conversationId) context.addIssue({ code: "custom", path: ["conversationId"], message: "CONVERSATION_REQUIRED" });
+  if (!value.regenerateMessageId && !value.content.trim()) context.addIssue({ code: "custom", path: ["content"], message: "CONTENT_REQUIRED" });
+});
+
 export const conversationUpdateSchema = z.object({
   title: z.string().min(2).max(120).optional(),
   projectName: z.string().max(120).optional().or(z.literal("")),
@@ -132,6 +145,7 @@ export const enterpriseOrganizationCreateSchema = z.object({
 
 export const enterpriseOrganizationUpdateSchema = z.object({
   expectedStatus: z.string().optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
   expectedSubscriptionId: z.string().optional(),
   action: z.enum(["update", "set_status", "grant_admin", "revoke_admin", "apply_sector_template", "update_subscription", "soft_delete"]),
   name: z.string().trim().min(2).max(160).optional(),
@@ -160,6 +174,9 @@ export const enterpriseOrganizationUpdateSchema = z.object({
   }
   if (["set_status", "grant_admin", "revoke_admin", "soft_delete"].includes(value.action) && !value.reason?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reason"], message: "Un motif est obligatoire pour cette action sensible." });
+  }
+  if (value.action === "update_subscription" && (value.reason?.trim().length || 0) < 3) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["reason"], message: "Indiquez le motif de ce changement d’abonnement." });
   }
 });
 
@@ -197,6 +214,9 @@ export const billingPlanUpdateSchema = z.object({
   audience: z.enum(["PERSONAL", "ORGANIZATION", "BOTH"]),
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().min(10).max(1000),
+  /** Empty: no English text, the French one is shown. Absent: unchanged. */
+  nameEn: z.string().trim().max(120).refine((value) => !value || value.length >= 2, "Le nom en anglais est trop court.").optional(),
+  descriptionEn: z.string().trim().max(1000).refine((value) => !value || value.length >= 10, "La description en anglais est trop courte.").optional(),
   priceUsd: z.coerce.number().min(0).max(1_000_000).refine((value) => Math.round(value * 100) / 100 === value, "Le prix accepte au maximum deux décimales."),
   dailyMessageLimit: z.coerce.number().int().min(1).max(1_000_000),
   dailyTokenLimit: z.coerce.number().int().min(1_000).max(1_000_000_000),

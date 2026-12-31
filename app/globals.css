@@ -26,6 +26,12 @@
   --color-dtsc-danger-soft: var(--dtsc-danger-soft);
   --color-dtsc-info: var(--dtsc-info);
   --color-dtsc-info-soft: var(--dtsc-info-soft);
+  --color-dtsc-chart-1: var(--dtsc-chart-1);
+  --color-dtsc-chart-2: var(--dtsc-chart-2);
+  --color-dtsc-chart-3: var(--dtsc-chart-3);
+  --color-dtsc-chart-4: var(--dtsc-chart-4);
+  --color-dtsc-chart-5: var(--dtsc-chart-5);
+  --color-dtsc-chart-6: var(--dtsc-chart-6);
   --color-dtsc-on-accent: var(--dtsc-on-accent);
   --color-dtsc-action: var(--dtsc-action);
   --color-dtsc-action-hover: var(--dtsc-action-hover);
