@@ -1,3 +1,10 @@
+## 2026-12-31 — v1.91.0 candidate — SIH 3.0 lot 1B : séjours, lits et transferts (#1492)
+
+- Registre hospitalier et lits paginés, recherche serveur, compteurs d’occupation, états techniques, unités actives du référentiel départements ERP.
+- Affectation, transfert et libération automatique à la clôture : historique immuable dans le parcours, révision de séjour, clé de requête, verrous ordonnés, contraintes uniques partielles et FK composites ; audit transactionnel.
+- Fiche patient : recherche de correspondances exactes locales, sans fusion ni validation INS ; UI FR/EN, navigation contextuelle, erreurs et réessai.
+- Migration additive et QA de concurrence sur PostgreSQL isolé. Recette propriétaire et CI sur SHA final requises. [Dossier de preuve](DTSC_SIH_3_ANICNS.md).
+
 ## 2026-12-31 — v1.90.0 candidate — SIH 3.0, tranche initiale (#1489)
 
 - Admission hospitalière locale, création idempotente, historique paginé et clôture à révision contrôlée, audit et FK tenant. UI FR/EN dans la fiche patient et filtre du registre, libellés de navigation sectoriels partagés avec la logique ONG/ASBL. INS non vérifié, pas de certification ANICNS.

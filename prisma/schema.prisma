@@ -1362,6 +1362,7 @@ model EnterpriseDepartment {
   childDepartments        EnterpriseDepartment[]         @relation("EnterpriseDepartmentHierarchy")
   positions               EnterprisePosition[]
   healthAppointments      HealthAppointment[]
+  healthBeds              HealthBed[]
   healthConsultations     HealthConsultation[]
   healthStaffAssignments  HealthStaffAssignment[]
   healthPharmacyMovements HealthPharmacyStockMovement[]
@@ -1560,8 +1561,51 @@ model HealthAdmission {
   closedById     String?
   patient        HealthPatient @relation(fields: [organizationId, patientId], references: [organizationId, id], onDelete: Restrict)
 
+  bedAssignments HealthBedAssignment[]
+
+  @@unique([organizationId, id])
   @@unique([organizationId, patientId, requestKey])
   @@index([organizationId, patientId, admittedAt, id])
+  @@index([organizationId, status, admittedAt, id])
+}
+
+model HealthBed {
+  id             String               @id @default(cuid())
+  organizationId String
+  departmentId   String
+  code           String
+  status         String               @default("ACTIVE")
+  revision       Int                  @default(1)
+  createdAt      DateTime             @default(now())
+  createdById    String
+  department     EnterpriseDepartment @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  assignments    HealthBedAssignment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, code])
+  @@index([organizationId, status, code])
+  @@index([organizationId, departmentId])
+}
+
+model HealthBedAssignment {
+  id             String          @id @default(cuid())
+  organizationId String
+  admissionId    String
+  bedId          String
+  requestKey     String
+  unitLabelFr    String
+  unitLabelEn    String
+  startedAt      DateTime        @default(now())
+  releasedAt     DateTime?
+  releaseReason  String?
+  createdById    String
+  releasedById   String?
+  admission      HealthAdmission @relation(fields: [organizationId, admissionId], references: [organizationId, id], onDelete: Restrict)
+  bed            HealthBed       @relation(fields: [organizationId, bedId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, admissionId, requestKey], map: "HealthBedAssignment_org_admission_request_key")
+  @@index([organizationId, admissionId, startedAt, id], map: "HealthBedAssignment_org_admission_started_idx")
+  @@index([organizationId, bedId, startedAt, id], map: "HealthBedAssignment_org_bed_started_idx")
 }
 
 model HealthPatientEvent {

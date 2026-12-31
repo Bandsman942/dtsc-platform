@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { healthWardHttp } from "@/lib/health-ward-http";
 import type { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
@@ -16,6 +17,9 @@ export async function GET(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { organizationId } = await params;
+  const sihOperation = new URL(req.url).searchParams.get("sihOperation");
+  if (sihOperation === "ward") return healthWardHttp({ req, session, organizationId, startedAt });
+  if (sihOperation !== null) return NextResponse.json({ error: "INVALID_OPERATION" }, { status: 400 });
   const access = await getHealthPatientAccess({ session, organizationId, action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
@@ -85,6 +89,9 @@ export async function POST(req: Request, { params }: Params) {
   const limited = await rateLimit(getRateLimitKey(req, `health-patients:${session.userId}`), 80, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "Too many requests", message: "Trop d’enregistrements patients sur une courte période." }, { status: 429 });
   const { organizationId } = await params;
+  const sihOperation = new URL(req.url).searchParams.get("sihOperation");
+  if (sihOperation === "ward") return healthWardHttp({ req, session, organizationId, startedAt });
+  if (sihOperation !== null) return NextResponse.json({ error: "INVALID_OPERATION" }, { status: 400 });
   const access = await getHealthPatientAccess({ session, organizationId, action: "submit" });
   if (!access?.canCreate) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = healthPatientCreateSchema.safeParse(await req.json().catch(() => null));

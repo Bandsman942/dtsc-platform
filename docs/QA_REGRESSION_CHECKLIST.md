@@ -1,3 +1,11 @@
+## SIH 3.0 — #1492, lot 1B
+
+- [ ] Créer deux départements actifs ERP et trois lits ; vérifier création normalisée, code en double refusé, état technique et archivage sans suppression. Filtrer et paginer en FR/EN, mobile et sombre.
+- [ ] Ouvrir deux séjours hospitaliers synthétiques ; tenter le même lit simultanément, un seul gagne. Transférer le gagnant vers le deuxième lit, vérifier libération du premier et historique avec unités ; interdire transfert vers lit occupé/hors service/unité inactive, revision obsolète et affectation ambulatoire.
+- [ ] Faire une sortie et une annulation : libération automatique, registre par statut, historique consultable ; vérifier audit et rejeu d’une clé.
+- [ ] Rechercher des doublons exacts avec deux dossiers synthétiques ; aucune fusion ni INS ; entrée de tenant voisin invisible. Vérifier les rôles lecture, écriture et gestionnaire avec sessions réelles, absence de données sensibles dans les logs et absence de cache.
+- [ ] Exécuter la QA contrat et PostgreSQL sur DB qualité isolée après migration ; vérifier CI complète et OWNER_E2E sur SHA final, sans preview branche.
+
 ## SIH 3.0 — #1489, tranche admission locale
 
 - [ ] Base migrée isolée : deux créations simultanées, même clé et types divergents, fermeture répétée, FK tenant, audit transactionnel et refus patient archivé (script postgres).
