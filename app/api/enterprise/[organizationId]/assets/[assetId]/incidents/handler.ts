@@ -26,5 +26,5 @@ export async function POST(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_ASSET_INCIDENT_REPORTED", entity: "EnterpriseAssetIncident", entityId: incident.id, request: req, metadata: { organizationId, assetId, severity: incident.severity } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, assetId, domain: "asset-incidents" } });
     return NextResponse.json({ ok: true, incident }, { status: 201 });
-  } catch (error) { return enterpriseDomainErrorResponse(error, "ASSET_INCIDENT_CREATE_FAILED"); }
+  } catch (error) { return enterpriseDomainErrorResponse(error, "ASSET_INCIDENT_CREATE_FAILED", req); }
 }
