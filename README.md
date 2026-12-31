@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.94.0
+## Version du dépôt · v1.95.0
+
+SIH 3.0 — lot 3 Consultations (#1506) : recherche et pagination serveur, ouverture depuis le patient canonique et le DPI, conversion unique des rendez-vous, révisions des consultations, clôture et réouverture sécurisées, motifs chiffrés et interface compacte FR/EN. Les actes sont reliés aux modules sources autorisés ; aucune donnée clinique nouvelle dans Finance. [Recette et limites](docs/ERP_PROFESSIONAL_HEALTH_CONSULTATIONS.md).
 
 SIH 3.0 — lot 2 DPI (#1494) : registre compact et paginé, recherche serveur, synthèse clinique protégée et chronologie des séjours, consultations, résultats validés, pharmacie, documents et éléments structurés selon les droits sources. Habilitations explicites dans Équipe médicale, notes réservées à la direction médicale, écritures à version contrôlée et audit de lecture. Aucun nouveau référentiel ni donnée clinique dans Finance. [Matrice SIH et limites](docs/DTSC_SIH_3_ANICNS.md).
 

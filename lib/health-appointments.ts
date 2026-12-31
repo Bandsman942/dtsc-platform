@@ -164,8 +164,8 @@ export async function updateHealthAppointment(organizationId: string, appointmen
     const duration = data.estimatedDurationMinutes ?? existing.estimatedDurationMinutes ?? DEFAULT_APPOINTMENT_MINUTES;
     const professionalId=data.professionalId===undefined?existing.professionalId:nil(data.professionalId);
     await assertProfessionalSlotAvailable(tx,organizationId,professionalId,appointmentDate,duration,existing.id);
-    const appointment = await tx.healthAppointment.update({
-      where: { id: existing.id },
+    const changed = await tx.healthAppointment.updateMany({
+      where: { id: existing.id, organizationId, status: existing.status, updatedAt: existing.updatedAt, convertedConsultationId: existing.convertedConsultationId },
       data: {
         ...data,
         professionalId: data.professionalId === "" ? null : data.professionalId,
@@ -177,8 +177,9 @@ export async function updateHealthAppointment(organizationId: string, appointmen
         estimatedDurationMinutes: duration,
         updatedById: actorUserId,
       },
-      include: { patient: { select: { legacyRecordId: true, fullName: true } } },
     });
+    if (changed.count !== 1) throw new Error("STALE_APPOINTMENT");
+    const appointment = await tx.healthAppointment.findUniqueOrThrow({ where: { id: existing.id }, include: { patient: { select: { legacyRecordId: true, fullName: true } } } });
     if (existing.legacyRecordId && appointment.patient.legacyRecordId) {
       await tx.enterpriseSectorRecord.update({
         where: { id: existing.legacyRecordId },
@@ -222,15 +223,15 @@ export async function transitionHealthAppointment(organizationId: string, appoin
       chiefComplaint: existing.reason,
       reason: existing.description || existing.reason,
       relevantHistory: existing.administrativeNotes || undefined,
-    });
+    }, undefined, existing.updatedAt);
     const appointment = await prisma.healthAppointment.findUniqueOrThrow({ where: { id: existing.id } });
     return { appointment, consultationId: consultation.id };
   }
   return prisma.$transaction(async (tx) => {
     const consultationId = existing.convertedConsultationId;
     const now = new Date();
-    const appointment = await tx.healthAppointment.update({
-      where: { id: existing.id },
+    const changed = await tx.healthAppointment.updateMany({
+      where: { id: existing.id, organizationId, status: existing.status, updatedAt: existing.updatedAt, convertedConsultationId: existing.convertedConsultationId },
       data: {
         status: nextStatus,
         confirmedAt: action === "confirm" ? now : existing.confirmedAt,
@@ -242,7 +243,9 @@ export async function transitionHealthAppointment(organizationId: string, appoin
         updatedById: actorUserId,
       },
     });
-    if (existing.legacyRecordId) await tx.enterpriseSectorRecord.update({ where: { id: existing.legacyRecordId }, data: { status: nextStatus, updatedById: actorUserId } });
+    if (changed.count !== 1) throw new Error("STALE_APPOINTMENT");
+    const appointment = await tx.healthAppointment.findUniqueOrThrow({ where: { id: existing.id } });
+    if (existing.legacyRecordId) await tx.enterpriseSectorRecord.updateMany({ where: { id: existing.legacyRecordId, organizationId, moduleCode: "APPOINTMENTS" }, data: { status: nextStatus, updatedById: actorUserId } });
     await tx.healthAppointmentEvent.create({
       data: { organizationId, appointmentId: appointment.id, eventType: action.toUpperCase(), summary: reason?.trim() || `Statut modifié : ${existing.status} → ${nextStatus}.`, fromStatus: existing.status, toStatus: nextStatus, actorUserId, metadataJson: consultationId ? { consultationId } : undefined },
     });

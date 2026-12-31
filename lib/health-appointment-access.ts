@@ -12,7 +12,7 @@ export async function getHealthAppointmentAccess({ session, organizationId, acti
   const clinicalAccess = clinicalPermissions.includes("health.consultations.view_sensitive");
   // Conversion creates a clinical record. Require the target module and
   // professional authorization rather than a generic appointment role.
-  const consultationAccess = await getHealthConsultationAccess({session,organizationId,action:"read"});
+  const consultationAccess = await getHealthConsultationAccess({session,organizationId,action:"submit"});
   return {
     membership,
     canCreate: membership.role !== "GUEST",

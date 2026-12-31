@@ -664,9 +664,9 @@ export function HealthcareAdminWorkspace({
       ) : activeModuleCode === "APPOINTMENTS" ? (
         <HealthAppointmentsWorkspace organizationId={organizationId} initialPatientLegacyRecordId={appointmentPatientRecordId} activeModuleCodes={activeModuleCodes} onOpenPatients={() => setActiveModuleCode("PATIENTS")} />
       ) : activeModuleCode === "CONSULTATIONS" ? (
-        <HealthConsultationsWorkspace organizationId={organizationId} initialPatientLegacyRecordId={consultationPatientRecordId} onOpenPatients={() => setActiveModuleCode("PATIENTS")} />
+        <HealthConsultationsWorkspace organizationId={organizationId} key={organizationId} initialPatientId={consultationPatientRecordId} onOpenDpi={id=>openRelatedPatientModule("MEDICAL_RECORDS",id)} onOpenPatients={() => setActiveModuleCode("PATIENTS")} />
       ) : activeModuleCode === "MEDICAL_RECORDS" ? (
-        <HealthMedicalRecordsWorkspace organizationId={organizationId} initialPatientLegacyRecordId={medicalRecordPatientRecordId} />
+        <HealthMedicalRecordsWorkspace organizationId={organizationId} initialPatientId={medicalRecordPatientRecordId} />
       ) : activeModuleCode === "CARE_TEAM" ? (
         <HealthStaffWorkspace organizationId={organizationId} />
       ) : activeModuleCode === "LABORATORY" ? (

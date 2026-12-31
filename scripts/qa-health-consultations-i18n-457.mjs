@@ -16,7 +16,14 @@ assert.match(helper,/\.\.\.consultationsFr/,"Health Consultations #457: fusion F
 assert.match(helper,/\.\.\.consultationsEn/,"Health Consultations #457: fusion EN manquante.");
 for(const marker of ["useHealthClinicalLocale","healthClinicalT","healthClinicalStatusLabel","healthClinicalPriorityLabel","healthClinicalDateTime","consultation.type.","consultation.certainty."]){assert.match(workspace,new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Consultations #457: contrat i18n manquant ${marker}.`)}
 for(const forbidden of ["Nouvelle consultation","Aucune consultation enregistrée","Mettre en attente d’examens","Informations médicales protégées","Consultation générale","À réévaluer","toLocaleString(\"fr-FR\"","toLocaleDateString(\"fr-FR\""]){assert.doesNotMatch(workspace,new RegExp(forbidden.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Consultations #457: copie système locale résiduelle ${forbidden}.`)}
-assert.match(workspace,/toLocaleLowerCase\(intlLocale\)/,"Health Consultations #457: recherche locale-aware requise.");
+// L3 moves matching to PostgreSQL because local filtering silently omitted patients
+// beyond the first page. Keep locale-aware display and verify the real search contract.
+const route=read("app/api/enterprise/[organizationId]/healthcare/consultations/route.ts");
+assert.match(route,/fullName: \{ contains: value, mode: "insensitive" \}/);
+assert.match(route,/patientNumber: \{ contains: value, mode: "insensitive" \}/);
+assert.match(route,/skip: \(page - 1\) \* CONSULTATION_PAGE_SIZE/);
+assert.match(workspace,/URLSearchParams\(\{page:String\(page\),q:query.trim\(\)/);
+assert.doesNotMatch(workspace,/consultations.filter\(/);
 for(const raw of ["item.chiefComplaint","item.reason","clinical(\"historyOfPresentIllness\")","clinical(\"symptoms\")","clinical(\"provisionalDiagnosis\")","clinical(\"finalDiagnosis\")","clinical(\"prescriptionText\")","request.resultText","event.summary","event.eventType","selectedAppointment.reason","selectedPatient.knownAllergies","selectedPatient.chronicTreatments"]){assert.match(workspace,new RegExp(raw.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")),`Health Consultations #457: donnée clinique brute attendue absente ${raw}.`)}
 // A free clinical value may appear on the same compact source line as a translated label.
 // The safety contract is stricter and more precise: the clinical value itself must never be

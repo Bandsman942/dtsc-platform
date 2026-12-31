@@ -113,7 +113,7 @@ export function EnterpriseSectorModuleWorkspace(props: {
 
   function openHealthRelated(moduleCode: HealthRelatedModule, patientLegacyRecordId?: string) {
     const params = new URLSearchParams();
-    if (patientLegacyRecordId) params.set("patientLegacyRecordId", patientLegacyRecordId);
+    if (patientLegacyRecordId) params.set(["CONSULTATIONS","MEDICAL_RECORDS"].includes(moduleCode)?"patientId":"patientLegacyRecordId", patientLegacyRecordId);
     const query = params.toString();
     router.push(`/enterprise-modules/${encodeURIComponent(moduleCode)}${query ? `?${query}` : ""}`);
   }
@@ -156,7 +156,11 @@ export function EnterpriseSectorModuleWorkspace(props: {
     if (definition.code === "CONSULTATIONS") {
       return withHelp(
         <HealthConsultationsWorkspace
+          key={organizationId}
           organizationId={organizationId}
+          initialPatientId={searchParams.get("patientId") || ""}
+          initialConsultationId={searchParams.get("consultationId") || ""}
+          onOpenDpi={id=>openHealthRelated("MEDICAL_RECORDS",id)}
           initialPatientLegacyRecordId={initialPatientLegacyRecordId}
           onOpenPatients={() => router.push("/enterprise-modules/PATIENTS")}
         />,
@@ -166,6 +170,7 @@ export function EnterpriseSectorModuleWorkspace(props: {
       return withHelp(
         <HealthMedicalRecordsWorkspace
           organizationId={organizationId}
+          initialPatientId={searchParams.get("patientId") || ""}
           initialPatientLegacyRecordId={initialPatientLegacyRecordId}
         />,
       );

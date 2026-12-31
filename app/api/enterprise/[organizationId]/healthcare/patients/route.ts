@@ -3,6 +3,7 @@ import { healthWardHttp } from "@/lib/health-ward-http";
 import type { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { getHealthConsultationAccess } from "@/lib/health-consultation-access";
 import { getHealthPatientAccess } from "@/lib/health-patient-access";
 import { healthPatientCreateSchema } from "@/lib/health-patient-validators";
 import { createHealthPatient, maskHealthPatientSensitive } from "@/lib/health-patients";
@@ -44,6 +45,7 @@ export async function GET(req: Request, { params }: Params) {
       ...(createdFrom || createdTo ? { createdAt: { ...(createdFrom ? { gte: new Date(createdFrom) } : {}), ...(createdTo ? { lte: new Date(`${createdTo}T23:59:59.999Z`) } : {}) } } : {}),
       ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { phonePrimary: { contains: q, mode: "insensitive" } }, { patientNumber: { contains: q, mode: "insensitive" } }] } : {}),
   };
+  const consultationAccess = await getHealthConsultationAccess({ session, organizationId, action: "read" });
   const [total, totalUnfiltered, patients] = await Promise.all([
     prisma.healthPatient.count({ where }),
     prisma.healthPatient.count({ where: { organizationId } }),
@@ -52,7 +54,7 @@ export async function GET(req: Request, { params }: Params) {
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * pageSize,
     take: pageSize,
-    include: { createdBy: { select: { name: true } }, updatedBy: { select: { name: true } } },
+    include: { createdBy: { select: { name: true } }, updatedBy: { select: { name: true } }, consultations: { where: { organizationId, ...(!consultationAccess ? { id: { in: [] } } : {}) }, orderBy: [{ consultationDate: "desc" }, { id: "desc" }], take: 1, select: { id: true, status: true, updatedAt: true } } },
     }),
   ]);
   // Opt-in keeps the existing response contract and other patient consumers unchanged.
@@ -61,23 +63,11 @@ export async function GET(req: Request, { params }: Params) {
     select: { patientId: true, admissionType: true, admittedAt: true },
   }) : [];
   const admissionByPatient = new Map(activeAdmissions.map(({ patientId, ...admission }) => [patientId, admission]));
-  const legacyIds = patients.flatMap((patient) => patient.legacyRecordId ? [patient.legacyRecordId] : []);
-  const consultations = legacyIds.length ? await prisma.enterpriseSectorRecord.findMany({
-    where: { organizationId, sectorCode: "HEALTH_CARE", moduleCode: "CONSULTATIONS", deletedAt: null, OR: legacyIds.map((legacyId) => ({ payloadJson: { path: ["patientRecordId"], equals: legacyId } })) },
-    orderBy: { updatedAt: "desc" },
-    select: { id: true, title: false, status: true, updatedAt: true, payloadJson: true },
-  }).catch(() => []) : [];
-  const lastConsultationByPatient = new Map<string, { id: string; title: string; status: string; updatedAt: Date }>();
-  for (const consultation of consultations) {
-    const payload = consultation.payloadJson && typeof consultation.payloadJson === "object" && !Array.isArray(consultation.payloadJson) ? consultation.payloadJson : {};
-    const patientRecordId = typeof payload.patientRecordId === "string" ? payload.patientRecordId : null;
-    if (patientRecordId && !lastConsultationByPatient.has(patientRecordId)) lastConsultationByPatient.set(patientRecordId, { id: consultation.id, title: "Consultation", status: consultation.status, updatedAt: consultation.updatedAt });
-  }
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "PATIENTS" } });
   return NextResponse.json({
     permissions: { canCreate: access.canCreate, canUpdate: access.canUpdate, canArchive: access.canArchive, canViewSensitive: access.canViewSensitive },
     pagination: { page, pageSize, total, totalUnfiltered, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
-    patients: patients.map((patient) => maskHealthPatientSensitive({ ...patient, ...(withAdmissions ? { activeAdmission: admissionByPatient.get(patient.id) || null } : {}), lastConsultation: patient.legacyRecordId ? lastConsultationByPatient.get(patient.legacyRecordId) || null : null }, access.canViewSensitive)),
+    patients: patients.map(({ consultations, ...patient }) => maskHealthPatientSensitive({ ...patient, ...(withAdmissions ? { activeAdmission: admissionByPatient.get(patient.id) || null } : {}), lastConsultation: consultations[0] ? { ...consultations[0], title: "Consultation" } : null }, access.canViewSensitive)),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
 

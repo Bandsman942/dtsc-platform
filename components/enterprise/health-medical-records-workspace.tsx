@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { Archive, CircleHelp, Eye, FilePenLine, Plus, RotateCcw } from "lucide-react";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -51,10 +52,10 @@ function controlledLabel(locale:HealthClinicalLocale,value:string,map:Readonly<R
 }
 
 
-export function HealthMedicalRecordsWorkspace(props:{organizationId:string;initialPatientLegacyRecordId?:string}) {
+export function HealthMedicalRecordsWorkspace(props:{organizationId:string;initialPatientLegacyRecordId?:string;initialPatientId?:string}) {
   return <DpiWorkspace key={props.organizationId} {...props}/>;
 }
-function DpiWorkspace({organizationId,initialPatientLegacyRecordId}:{organizationId:string;initialPatientLegacyRecordId?:string}) {
+function DpiWorkspace({organizationId,initialPatientLegacyRecordId,initialPatientId}:{organizationId:string;initialPatientLegacyRecordId?:string;initialPatientId?:string}) {
   const locale=useHealthClinicalLocale();
   const t=useCallback<T>((key,values)=>healthClinicalT(locale,key,values),[locale]);
   const base=`/api/enterprise/${organizationId}/healthcare/medical-records`;
@@ -68,6 +69,7 @@ function DpiWorkspace({organizationId,initialPatientLegacyRecordId}:{organizatio
   const [pending,setPending]=useState<{record:MedicalRecord;action:"archive"|"reactivate";item?:DpiEntry}|null>(null),[reason,setReason]=useState("");
   const [formError,setFormError]=useState("");
   const initialHandled=useRef(""),detailsRequest=useRef(0);
+  const targetPatientId=initialPatientId||initialPatientLegacyRecordId;
   const report=useCallback((description:string,tone:"success"|"error")=>setNotice({description,tone}),[]);
   const openDetail=useCallback(async(record:MedicalRecord,edit=false)=>{
     const request=++detailsRequest.current;setDetail(null);setDetailLoading(true);
@@ -87,15 +89,15 @@ function DpiWorkspace({organizationId,initialPatientLegacyRecordId}:{organizatio
     const timer=setTimeout(async()=>{
       try{
         const params=new URLSearchParams({page:String(page),q:query,status,patientQuery});
-        if(initialPatientLegacyRecordId&&initialHandled.current!==initialPatientLegacyRecordId)params.set("patientLegacyId",initialPatientLegacyRecordId);
+        if(targetPatientId&&initialHandled.current!==targetPatientId)params.set(initialPatientId?"patientId":"patientLegacyId",targetPatientId);
         const response=await fetch(`${base}?${params}`,{cache:"no-store",signal:controller.signal});
         const data=await response.json();
         if(controller.signal.aborted)return;
         if(!response.ok)throw new Error("LOAD_FAILED");
         setRecords(data.records);setPatients(data.patients);setPermissions(data.permissions);setTotal(data.totalCount);setFiltered(data.filteredCount);setPageSize(data.pageSize);
         if(page>Math.max(1,Math.ceil(data.filteredCount/data.pageSize)))setPage(Math.max(1,Math.ceil(data.filteredCount/data.pageSize)));
-        if(initialPatientLegacyRecordId&&initialHandled.current!==initialPatientLegacyRecordId){
-          initialHandled.current=initialPatientLegacyRecordId;
+        if(targetPatientId&&initialHandled.current!==targetPatientId){
+          initialHandled.current=targetPatientId;
           if(data.target?.record)void openDetail(data.target.record);
           else if(data.target?.patient&&data.permissions.canCreate){setEditing(null);setSelectedPatient(data.target.patient);setForm({...emptyForm(),patientId:data.target.patient.id});setFormOpen(true)}
         }
@@ -103,7 +105,7 @@ function DpiWorkspace({organizationId,initialPatientLegacyRecordId}:{organizatio
       finally{if(!controller.signal.aborted)setLoading(false)}
     },200);
     return()=>{clearTimeout(timer);controller.abort()};
-  },[base,page,query,status,patientQuery,reload,initialPatientLegacyRecordId,openDetail]);
+  },[base,page,query,status,patientQuery,reload,targetPatientId,initialPatientId,openDetail]);
   function change(key:string,value:string){setForm(current=>({...current,[key]:value}))}
   function openCreate(){setEditing(null);setSelectedPatient(null);setForm(emptyForm());setPatientQuery("");setFormError("");setFormOpen(true)}
   function openEdit(record:MedicalRecord){void openDetail(record,true)}
@@ -222,6 +224,7 @@ function TimelineView({base,record,locale,t,writable,onAction}:{base:string;reco
           {item.reference&&<p className="break-words text-meta text-dtsc-muted">{item.reference}</p>}
           {item.title&&<p className="break-words font-semibold">{item.title}</p>}{item.description&&<p className="break-words whitespace-pre-wrap text-body">{item.description}</p>}
           <div className="flex flex-wrap gap-2">{item.status&&<StatusBadge>{statusKey&&statusLabel!==statusKey?statusLabel:localizedStatus!==item.status?localizedStatus:t("medicalRecords.unknown")}</StatusBadge>}{detailLabel&&detailLabel!==detailKey&&<StatusBadge>{detailLabel}</StatusBadge>}</div>
+          {item.kind==="consultation"&&<Link className="text-meta font-semibold text-dtsc-info underline" href={`/enterprise-modules/CONSULTATIONS?consultationId=${encodeURIComponent(item.id)}`} prefetch={false}>{t("consultation.action.viewDetail")}</Link>}
           {actionable&&<ActionMenu items={[{key:"state",label:t(item.kind==="alert"?"medicalRecords.resolveAlert":item.status==="ARCHIVED"?"medicalRecords.action.reactivate":"medicalRecords.action.archive"),icon:item.status==="ARCHIVED"?RotateCcw:Archive,onSelect:()=>onAction(item)}]}/>}
         </li>
       })}</ol>:<p className="text-meta text-dtsc-muted">{t("medicalRecords.timelineEmpty")}</p>}

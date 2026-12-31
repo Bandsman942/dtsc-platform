@@ -27,13 +27,13 @@ export async function POST(req: Request, { params }: Params) {
   if (data.action === "reopen" && !access.canReopen) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (data.action === "cancel" && !access.canCancel) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
-    const consultation = await transitionHealthConsultation(organizationId, consultationId, session.userId, data.action, data.reason);
-    await writeAuditLog({ userId: session.userId, action: `HEALTH_CONSULTATION_${data.action.toUpperCase()}`, entity: "HealthConsultation", entityId: consultationId, request: req, metadata: { organizationId, reason: data.reason } });
+    const consultation = await transitionHealthConsultation(organizationId, consultationId, session.userId, data.action, data.reason, data.expectedUpdatedAt);
+    await writeAuditLog({ userId: session.userId, action: `HEALTH_CONSULTATION_${data.action.toUpperCase()}`, entity: "HealthConsultation", entityId: consultationId, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, moduleCode: "CONSULTATIONS", action: data.action } });
-    return NextResponse.json({ ok: true, consultation });
+    return NextResponse.json({ ok: true, consultation }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     const code = error instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : "ACTION_FAILED";
-    const messages: Record<string, string> = { CONSULTATION_NOT_FOUND: "Consultation introuvable.", INVALID_TRANSITION: "Cette transition de statut n’est pas autorisée.", REASON_REQUIRED: "Un motif est obligatoire pour cette action." };
+    const messages: Record<string, string> = { CONSULTATION_NOT_FOUND: "Consultation introuvable.", INVALID_TRANSITION: "Cette transition de statut n’est pas autorisée.", REASON_REQUIRED: "Un motif est obligatoire pour cette action.", STALE_CONSULTATION: "La consultation a changé. Actualisez-la avant de poursuivre." };
     return NextResponse.json({ error: code, message: messages[code] || "Action impossible sur cette consultation." }, { status: code === "CONSULTATION_NOT_FOUND" ? 404 : 409 });
   }
 }
