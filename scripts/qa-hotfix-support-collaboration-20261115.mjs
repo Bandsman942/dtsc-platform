@@ -13,7 +13,7 @@ must("lib/support-media.ts", /signatureIsValid\(bytes/, "Byte-signature verifica
 must("lib/support-media.ts", /createSignedUrl\(path, 90\)/, "Short-lived signed URL");
 must("app/api/support/tickets/[id]/attachments/route.ts", /ticket.userId !== session.userId/, "Ticket owner checked before upload");
 must("app/api/support/tickets/[id]/attachments/[attachmentId]/route.ts", /canUserAccessSupportTicket\(photo.ticket, session\)/, "Scoped private image download");
-must("components/support/ticket-board-implementation.tsx", /ticketVisuals\(ticket\)/, "Ticket age, deadline and overdue visuals");
+must("components/support/ticket-board-implementation.tsx", /ticketState\(ticket, now\)/, "Ticket age, deadline and overdue visuals");
 must("components/support/support-form.tsx", /setAiSuggestion\(\{ action, content: body.content \}\)/, "AI suggestion is not automatically applied");
 must("components/support/support-form.tsx", /onClick=\{\(\) => \{ if \(aiSuggestion.action === "TITLE"\)/, "User must approve AI draft");
 must("app/api/support/ai/compose/route.ts", /prepareAiTurn\(/, "Shared AI policy runtime");

@@ -251,7 +251,7 @@ test("every road leads to the page, and it reads on a phone, in both themes and 
   await expect(page.locator(`[data-client-company='${company}']`)).toBeVisible();
   await page.goto(`${base}/admin/support?organizationId=${company}`);
   await expect(page.getByText(`Entreprise : ${name}`)).toBeVisible();
-  await expect(page.locator("#tickets li")).toHaveCount(2);
+  await expect(page.locator("#tickets [data-ticket-row]")).toHaveCount(2);
   await page.getByRole("link", { name: /Retirer le filtre sur l’entreprise/ }).click();
   await expect(page).not.toHaveURL(/organizationId/);
   const found = await contexts.admin.request.get(`${base}/api/admin/internal-registers/console/search?locale=fr&search=${encodeURIComponent(name)}`);

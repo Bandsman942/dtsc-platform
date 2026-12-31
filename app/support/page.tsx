@@ -5,7 +5,6 @@ import { SupportGuestEntry } from "@/components/support/support-guest-entry";
 import { SupportProductShell } from "@/components/support/support-product-shell";
 import { TicketBoard } from "@/components/support/ticket-board";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
-import { ModuleMetric, ModuleMetrics } from "@/components/workspace/module-metrics";
 import {
   ModuleContent,
   ModuleHeader,
@@ -132,7 +131,7 @@ export default async function SupportPage({ searchParams }: PageProps) {
       take: 5,
     }),
   ]);
-  const { summary, pagination } = dataset;
+  const { pagination, view } = dataset;
   const guide = canManage
     ? getIteration07UserGuide("CONSOLE_SUPPORT", locale)
     : {
@@ -170,30 +169,24 @@ export default async function SupportPage({ searchParams }: PageProps) {
           secondaryActions={<ContextualUserGuide guide={guide} />}
         />
         {!ticketId && (
-          <>
-            <ProductSectionNavigation
-              productLabel="Support DTSC"
-              title={en ? "Support sections" : "Sections Support"}
-              groups={navigation.groups}
-              sections={navigation.sections}
-              activeSection={term ? "support-guide" : "tickets"}
-              mobileButtonLabel={en ? "Sections" : "Rubriques"}
-            />
-            <ModuleMetrics label={en ? "Filtered tickets" : "Tickets filtrés"}>
-              <ModuleMetric label={en ? "Active" : "En cours"} value={summary.open} />
-              <ModuleMetric label={en ? "Urgent" : "Urgents"} value={summary.urgent} />
-              <ModuleMetric label={en ? "Overdue" : "En retard"} value={summary.overdue} />
-              <ModuleMetric label={en ? "Completed" : "Terminés"} value={summary.completed} />
-            </ModuleMetrics>
-          </>
+          <ProductSectionNavigation
+            productLabel="Support DTSC"
+            title={en ? "Support sections" : "Sections Support"}
+            groups={navigation.groups}
+            sections={navigation.sections}
+            activeSection={term ? "support-guide" : "tickets"}
+            mobileButtonLabel={en ? "Sections" : "Rubriques"}
+          />
         )}
         <ModuleContent>
-          <SupportForm
-            key={params.create === "1" ? "create" : "default"}
-            id="new-ticket"
-            locale={locale}
-            create={params.create === "1"}
-          />
+          {dataset.detail && params.create !== "1" ? null : (
+            <SupportForm
+              key={params.create === "1" ? "create" : "default"}
+              id="new-ticket"
+              locale={locale}
+              create={params.create === "1"}
+            />
+          )}
           <div id="tickets">
             <TicketBoard
               dataset={dataset}
@@ -201,7 +194,7 @@ export default async function SupportPage({ searchParams }: PageProps) {
                 <SupportPagination
                   page={pagination.page}
                   pageCount={pagination.totalPages}
-                  query={filters}
+                  query={{ ...filters, queue: view }}
                   locale={locale}
                 />
               }
@@ -212,50 +205,52 @@ export default async function SupportPage({ searchParams }: PageProps) {
               timezone={user.timezone}
             />
           </div>
-          <ModuleSection
-            id="support-guide"
-            title={en ? "Guides & resources" : "Guides et ressources"}
-            defaultOpen={Boolean(term)}
-            action={<ContextualUserGuide guide={guide} />}
-          >
-            <form action="/support#support-guide" className="flex flex-wrap gap-2">
-              <input
-                type="search"
-                name="help"
-                defaultValue={term}
-                aria-label={en ? "Search guides" : "Rechercher un guide"}
-                maxLength={100}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"
-                placeholder={en ? "What can we help with?" : "Comment pouvons-nous vous aider ?"}
-              />
-              <button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-dtsc-action-text">
-                {en ? "Search" : "Rechercher"}
-              </button>
-            </form>
-            <ul className="divide-y divide-dtsc-border">
-              {articles.map((article) => (
-                <li key={article.slug} className="py-4 [overflow-wrap:anywhere]">
-                  <Link
-                    href={getPublicUrl("/ressources/" + article.slug)}
-                    className="font-semibold text-dtsc-blue hover:underline"
-                  >
-                    {article.title}
-                  </Link>
-                  <p className="line-clamp-2 text-sm text-dtsc-muted">{article.excerpt}</p>
-                </li>
-              ))}
-            </ul>
-            {!articles.length && (
-              <p className="py-3">
-                {en
-                  ? "No guide found. Contact support directly."
-                  : "Aucun guide trouvé. Contactez directement le support."}
-              </p>
-            )}
-            <a className="inline-block py-3 text-dtsc-blue" href="/support?create=1#new-ticket">
-              {en ? "Contact a support agent" : "Contacter un agent"}
-            </a>
-          </ModuleSection>
+          {dataset.detail ? null : (
+            <ModuleSection
+              id="support-guide"
+              title={en ? "Guides & resources" : "Guides et ressources"}
+              defaultOpen={Boolean(term)}
+              action={<ContextualUserGuide guide={guide} />}
+            >
+              <form action="/support#support-guide" className="flex flex-wrap gap-2">
+                <input
+                  type="search"
+                  name="help"
+                  defaultValue={term}
+                  aria-label={en ? "Search guides" : "Rechercher un guide"}
+                  maxLength={100}
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-dtsc-border bg-dtsc-surface px-3"
+                  placeholder={en ? "What can we help with?" : "Comment pouvons-nous vous aider ?"}
+                />
+                <button className="rounded-xl bg-dtsc-action hover:bg-dtsc-action-hover px-4 py-3 text-dtsc-action-text">
+                  {en ? "Search" : "Rechercher"}
+                </button>
+              </form>
+              <ul className="divide-y divide-dtsc-border">
+                {articles.map((article) => (
+                  <li key={article.slug} className="py-4 [overflow-wrap:anywhere]">
+                    <Link
+                      href={getPublicUrl("/ressources/" + article.slug)}
+                      className="font-semibold text-dtsc-blue hover:underline"
+                    >
+                      {article.title}
+                    </Link>
+                    <p className="line-clamp-2 text-sm text-dtsc-muted">{article.excerpt}</p>
+                  </li>
+                ))}
+              </ul>
+              {!articles.length && (
+                <p className="py-3">
+                  {en
+                    ? "No guide found. Contact support directly."
+                    : "Aucun guide trouvé. Contactez directement le support."}
+                </p>
+              )}
+              <a className="inline-block py-3 text-dtsc-blue" href="/support?create=1#new-ticket">
+                {en ? "Contact a support agent" : "Contacter un agent"}
+              </a>
+            </ModuleSection>
+          )}
         </ModuleContent>
       </ModuleWorkspace>
     </SupportProductShell>

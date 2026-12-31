@@ -40,7 +40,7 @@ const readCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
 export async function getConsoleSectionAccess(user: ConsoleUser, adminRoleAccess: AdminRoleAccess): Promise<ConsoleAccessMap> {
   const allowedMap: ConsoleAccessMap = new Map();
   await Promise.all(CONSOLE_SECTION_IDS.map(async (id) => {
-    if (id === "access" || id === "site-messages") { allowedMap.set(id, user.role === UserRole.ADMIN); return; }
+    if (id === "access" || id === "site-messages" || id === "mailings") { allowedMap.set(id, user.role === UserRole.ADMIN); return; }
     if (id === "promotions" && user.role !== UserRole.ADMIN && !await canAccessAdminSection(user, "promotions", adminRoleAccess)) {
       allowedMap.set(id, false);
       return;

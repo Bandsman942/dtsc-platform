@@ -37,7 +37,6 @@ const used = new Set();
 const SAME_IN_BOTH = {
   "admin-audit-tables.tsx": ["Webhook"],
   "admin-data-tables.tsx": ["Nom", "Email", "Rôle", "Statut", "Limites / jour", "Conversations", "Créé le"],
-  "admin-settings-panel.tsx": ["{user}"],
   "billing-plan-manager.tsx": ["Audience :", "Version", "FR", "EN"],
   "client-organization-actions.tsx": ["error", "success"],
   "client-organizations-panel.tsx": ["error", "warning", "success"],
@@ -52,8 +51,6 @@ const SAME_IN_BOTH = {
   "erp-commercial-readiness-dashboard.tsx": ["STANDARD-05", "SHA", "PR #", "PR —", "SHA —"],
   "feature-flag-manager.tsx": ["FEATURE_CODE"],
   "internal-finance-controls.tsx": ["Paiements confirmés", "Revenus abonnements comptabilisés", "Soldes des comptes sans anomalie", "Paiements manuels en attente", "Factures payées sans écriture", "Comptes à rapprocher"],
-  "promotional-banner-manager.tsx": ["/billing"],
-  "public-publications-manager.tsx": ["Titre SEO", "Description SEO", "History unavailable"],
   "site-image-field.tsx": ["IMAGE_UPLOAD"],
   "retail-sector-packs-panel.tsx": ["RETAIL CORE", "SHOP", "RETAIL", "RETAIL_CORE"],
 };
@@ -73,11 +70,6 @@ for (const item of [...adminBlocks, ...DTSC_INDIVIDUAL_PERMISSION_CATALOG, ...pr
   for (const field of ["label", "description", "category"]) if (item[field]) used.add(item[field]);
 }
 SAME_IN_BOTH["admin-data-tables.tsx"].forEach((label) => used.add(label));
-const publications = read("components/admin/public-publications-manager.tsx");
-for (const name of ["versionCopy", "seoLabels"]) {
-  const block = publications.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\} as const`))[1];
-  for (const [, text] of block.matchAll(/: "([^"]+)"/g)) used.add(text);
-}
 const lifecycle = read("components/admin/client-subscription-actions.tsx").match(/const LIFECYCLE_LABELS[^{]*\{([\s\S]*?)\};/)[1];
 for (const [, text] of lifecycle.matchAll(/: "([^"]+)"/g)) used.add(text);
 const identityPanel = read("components/admin/dtsc-identity-panel.tsx");
@@ -103,7 +95,7 @@ for (const [code, [fr, en]] of Object.entries(codes)) {
 const page = readConsolePages();
 assert.doesNotMatch(page, /label: value\b/);
 assert.match(page, /enumOptions = [^;]*label: formatEnumLabelForLocale\(value, locale\)/);
-assert.equal(page.match(/options: enumOptions\(/g)?.length, 5);
+assert.equal(page.match(/options: enumOptions\(/g)?.length, 6);
 for (const file of ["client-organizations-panel", "client-organization-actions", "client-organization-record"]) assert.doesNotMatch(read(`components/admin/${file}.tsx`), /\{(transition\?|organization)\.(organization\.)?status\}/);
 assert.doesNotMatch(read("components/admin/operations-admin-panel.tsx"), /· \$\{record\.id\}/);
 const { translateConsoleAdmin } = load("lib/i18n.ts");

@@ -36,6 +36,7 @@ const SECTION_PAGES: Record<ConsoleSectionId, () => Promise<SectionModule>> = {
   organizations: () => import("@/app/admin/sections/organizations"),
   subscriptions: () => import("@/app/admin/sections/subscriptions"),
   "site-messages": () => import("@/app/admin/sections/site-messages"),
+  mailings: () => import("@/app/admin/sections/mailings"),
   support: () => import("@/app/admin/sections/support"),
   visits: () => import("@/app/admin/sections/visits"),
   "security-audit": () => import("@/app/admin/sections/security-audit"),
@@ -59,6 +60,7 @@ const manageCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
   organizations: CONSOLE_CAPABILITIES.ORGANIZATIONS_MANAGE,
   subscriptions: CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE,
   "site-messages": CONSOLE_CAPABILITIES.USERS_MANAGE,
+  mailings: CONSOLE_CAPABILITIES.USERS_MANAGE,
   support: CONSOLE_CAPABILITIES.SUPPORT_MANAGE,
   "security-audit": CONSOLE_CAPABILITIES.SECURITY_MANAGE,
 };
@@ -97,6 +99,8 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
   const asked = resolveConsoleView(activeSection, stringParams);
   const view = activeSection === "users" && ((!canManage && ["users-create", "users-newsletter"].includes(asked || "")) || (asked === "users-newsletter" && user.role !== UserRole.ADMIN))
     ? "users-list" : asked;
+  // The subscribers left « Comptes » for « Envois » (#1508).
+  if (view === "users-newsletter") redirect(getConsoleSectionHref("mailings", { focus: "mailings-subscribers" }));
   const locale = user.locale === "en" ? "en" : "fr";
   const Section = (await SECTION_PAGES[activeSection]()).default;
   const content = await Section({

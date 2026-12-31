@@ -23,7 +23,7 @@ export async function getConsolePublicationsDataset(input: {
 
   const total = await prisma.publicPublication.count({ where });
   const pagination = buildConsolePagination(total,paging.page,paging.pageSize);
-  const [publicPublications, categories, publishedCount, draftCount] = await Promise.all([
+  const [publicPublications, categories, publishedCount, draftCount, archivedCount] = await Promise.all([
     prisma.publicPublication.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -34,12 +34,13 @@ export async function getConsolePublicationsDataset(input: {
     prisma.publicPublication.findMany({ distinct: ["category"], select: { category: true }, orderBy: { category: "asc" } }),
     prisma.publicPublication.count({ where: { published: true, archivedAt: null } }),
     prisma.publicPublication.count({ where: { published: false, archivedAt: null } }),
+    prisma.publicPublication.count({ where: { archivedAt: { not: null } } }),
   ]);
 
   return {
     publicPublications,
     categories: categories.map((item) => item.category),
-    summary: { published: publishedCount, drafts: draftCount },
+    summary: { published: publishedCount, drafts: draftCount, archived: archivedCount },
     pagination: buildConsolePagination(total, paging.page, paging.pageSize),
     filters: { search, published: typeof input.published === "boolean" ? input.published : null, category: input.category || null },
     freshness: new Date().toISOString(),

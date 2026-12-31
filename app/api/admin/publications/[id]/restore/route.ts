@@ -34,11 +34,10 @@ export async function POST(request: Request, { params }: Params) {
       const update = await tx.publicPublication.updateMany({
         where: { id, updatedAt: current.updatedAt },
         data: {
-          title: chosen.title, slug: chosen.slug, category: chosen.category,
+          // The text comes back, not the state of that day: a page online stays online, at the address people know.
+          title: chosen.title, slug: current.published ? current.slug : chosen.slug, category: chosen.category,
           excerpt: chosen.excerpt, content: sanitized, coverLabel: chosen.coverLabel,
           locale: chosen.locale, seoJson: chosen.seoJson ?? Prisma.JsonNull,
-          published: chosen.published, status: chosen.published ? "PUBLISHED" : "DRAFT",
-          publishedAt: chosen.published ? current.publishedAt || new Date() : null,
         },
       });
       if (update.count !== 1) throw new Error("RESTORE_CONCURRENT_UPDATE");

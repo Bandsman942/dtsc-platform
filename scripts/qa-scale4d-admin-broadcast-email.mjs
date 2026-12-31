@@ -4,7 +4,7 @@ import fs from "node:fs";
 const read = (path) => fs.readFileSync(path, "utf8");
 const vercel = JSON.parse(read("vercel.json"));
 const broadcastRoute = read("app/api/admin/broadcast/route.ts");
-const adminSettings = read("components/admin/admin-settings-panel.tsx");
+const mailing = read("components/admin/mailings/mailing-composer.tsx");
 const queue = read("lib/mail/admin-broadcast-queue.ts");
 const constants = read("lib/mail/broadcast-constants.ts");
 const worker = read("lib/mail/admin-broadcast-worker.ts");
@@ -29,9 +29,9 @@ assert.match(broadcastRoute, /status: 202/, "SCALE-4D: une diffusion acceptée d
 assert.match(broadcastRoute, /zoho:\s*\{\s*sent:\s*false,\s*queued:\s*true/, "SCALE-4D: l'API ne doit jamais annoncer une livraison provider avant le worker.");
 assert.doesNotMatch(broadcastRoute, /sendZohoOutboundMail|sendPersonalizedZohoOutboundMail|sendZohoMailWebhook/, "SCALE-4D: la requête interactive ne doit plus appeler Zoho ni son webhook.");
 assert.doesNotMatch(broadcastRoute, /notification\.createMany/, "SCALE-4D: le chemin {user} ne doit plus contourner le service d'outbox.");
-assert.match(adminSettings, /body\?\.zoho\?\.queued/, "SCALE-4D: l'UI Admin doit reconnaître explicitement l'état mis en file.");
-assert.match(adminSettings, /mise en file/, "SCALE-4D: la confirmation Admin doit présenter la diffusion comme mise en file, pas comme déjà livrée.");
-assert.match(adminSettings, /Notifier et mettre en file/, "SCALE-4D: le CTA Admin doit refléter le contrat asynchrone.");
+assert.match(mailing, /response\?\.ok && body\?\.queued/, "SCALE-4D: l'UI Admin doit reconnaître explicitement l'état mis en file.");
+assert.match(mailing, /Envoi lancé vers \{0\} personnes\. Le bilan se met à jour dans l’historique/, "SCALE-4D: la confirmation Admin doit présenter la diffusion comme mise en file, pas comme déjà livrée.");
+assert.match(mailing, /<BroadcastHistory|l’historique avant de recommencer/, "SCALE-4D: un résultat inconnu doit renvoyer à l’historique, jamais inviter à renvoyer.");
 
 assert.match(queue, /prisma\.\$transaction/, "SCALE-4D: notifications, Push et email doivent être enregistrés dans une transaction.");
 assert.match(queue, /if \(!recipients\.length\)/, "SCALE-4D: une audience vide doit sortir proprement sans créer de job orphelin.");

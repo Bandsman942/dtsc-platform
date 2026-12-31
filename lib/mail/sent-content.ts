@@ -19,7 +19,7 @@ const ABANDONED_SIGN_UP_MS = 86_400_000;
 export async function emptyFinishedBroadcasts(db: Prisma.TransactionClient = prisma) {
   return db.$executeRaw(Prisma.sql`
     UPDATE "EnterpriseDomainEvent" p
-    SET "payloadJson" = jsonb_strip_nulls(jsonb_build_object('subject', p."payloadJson"->'subject', 'recipients', p."payloadJson"->'recipients'))
+    SET "payloadJson" = jsonb_strip_nulls(jsonb_build_object('subject', p."payloadJson"->'subject', 'recipients', p."payloadJson"->'recipients', 'kind', p."payloadJson"->'kind'))
     WHERE p."organizationId" = ${ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID}
       AND p."entityType" = ${ADMIN_BROADCAST_EMAIL_PAYLOAD_ENTITY_TYPE}
       AND jsonb_exists(p."payloadJson", 'message')

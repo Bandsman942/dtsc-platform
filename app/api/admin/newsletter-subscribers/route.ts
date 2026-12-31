@@ -81,6 +81,8 @@ export async function PATCH(req: Request) {
     where: { id: subscriber.id },
     data: {
       status,
+      // Leaving is remembered by the agreement itself: a later change of status never brings the person back.
+      ...(status === "UNSUBSCRIBED" ? { consent: false } : {}),
       internalNotes: parsed.data.internalNotes || null,
       convertedToUser: parsed.data.action === "CONVERT_EXISTING" ? true : subscriber.convertedToUser,
       convertedUserId: convertedUser?.id || subscriber.convertedUserId,
