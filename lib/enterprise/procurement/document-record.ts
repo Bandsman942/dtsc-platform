@@ -27,7 +27,7 @@ export async function presentDocuments(organizationId: string, documents: Enterp
     const expiresDay = document.expiresAt ? storedDay(document.expiresAt) : null;
     return {
       id: document.id, revision: document.revision, title: document.title, description: document.description, documentType: document.documentType, category: document.category,
-      status: document.status, visibility: document.visibility, ownerUserId: document.ownerUserId, holderName: name(document.ownerUserId || document.createdByUserId),
+      status: document.status, visibility: document.visibility, ownerUserId: document.ownerUserId, holderIds: [document.createdByUserId, document.ownerUserId].filter((id): id is string => Boolean(id)), holderName: name(document.ownerUserId || document.createdByUserId),
       departmentId: document.departmentId, department: document.departmentId ? departments.get(document.departmentId) ?? null : null,
       currentVersion: document.currentVersion, file: file ? { name: file.fileName, mimeType: file.mimeType, size: file.sizeBytes } : null,
       expiresAt: document.expiresAt, expiresDay, expiry: documentExpiry(expiresDay, clock.today),

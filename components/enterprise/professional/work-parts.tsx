@@ -90,7 +90,7 @@ export function workError(locale: ProfessionalErpLocale, issue: unknown) {
  */
 export function useWorkSender({ endpoint, locale, revisionOf, onStale }: { endpoint: string; locale: ProfessionalErpLocale; revisionOf: (body: Record<string, unknown>) => number | undefined; onStale: () => void }) {
   const revisions = useRef(new Map<string, number>());
-  return async (record: { id: string; revision: number }, path: string, body: Record<string, unknown>, { method = "POST", strict = false }: { method?: "POST" | "PATCH"; strict?: boolean } = {}) => {
+  return async (record: { id: string; revision: number }, path: string, body: Record<string, unknown>, { method = "POST", strict = false }: { method?: "POST" | "PATCH" | "DELETE"; strict?: boolean } = {}) => {
     const revision = strict ? record.revision : Math.max(record.revision, revisions.current.get(record.id) ?? 0);
     try { return await professionalMutation(`${endpoint}/${record.id}${path}`, { ...body, revision }, method); }
     catch (issue) {
