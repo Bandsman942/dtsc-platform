@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { invalidRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { prisma } from "@/lib/prisma";
 import { scoSchemas } from "@/lib/validators";
 
@@ -24,11 +25,9 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown SCO entity" }, { status: 404 });
   }
 
+  const input = { req, session, register: entity, startedAt };
   const parsed = scoSchemas[entity].safeParse(await req.json());
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Invalid SCO payload" }, { status: 400 });
-  }
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid SCO payload" }, parsed.error.issues);
 
   try {
     const record = await createRecord(entity, { ...parsed.data, createdById: session.userId });
@@ -44,9 +43,7 @@ export async function POST(req: Request, { params }: Params) {
 
     return NextResponse.json({ ok: true, record }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Création SCO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "SCO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "SCO_RULE_FAILED" }, error);
   }
 }
 

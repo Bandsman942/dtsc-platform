@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite, requireRecentIdentity } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { RecordRefusal } from "@/lib/console/registers/record-messages";
+import { invalidRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { normalizePositionCode } from "@/lib/business-roles";
-import { holdStaffChange } from "@/lib/console/approvals/staff";
+import { changesOwnRecord, holdStaffChange } from "@/lib/console/approvals/staff";
 import { createDtscEmployee } from "@/lib/console/mutations/dtsc-staff";
 import { createHrcfoBudget, createValidatedTransaction } from "@/lib/hr-cfo-finance";
 import { prisma } from "@/lib/prisma";
@@ -36,13 +38,12 @@ export async function POST(req: Request, { params }: Params) {
     if (identity) return identity;
   }
 
+  const input = { req, session, register: entity, startedAt };
   const rawBody = await req.json();
   const parsed = parseEntity(entity, rawBody);
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
-    return NextResponse.json({ error: "Invalid HR & CFO payload", message: "Les données envoyées sont invalides ou incomplètes." }, { status: 400 });
-  }
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid HR & CFO payload" }, parsed.error.issues);
 
+  if (await changesOwnRecord(session, entity, null, parsed.data as Record<string, unknown>)) return recordFailure({ ...input, error: "SELF_CHANGE_REFUSED" }, new RecordRefusal("SELF_CHANGE_REFUSED"));
   const held = await holdStaffChange(req, session, entity, null, parsed.data as Record<string, unknown>);
   if (held) return held;
 
@@ -59,9 +60,7 @@ export async function POST(req: Request, { params }: Params) {
 
     return NextResponse.json({ ok: true, record }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Création impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "HR_CFO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "HR_CFO_RULE_FAILED" }, error);
   }
 }
 

@@ -9,6 +9,18 @@
 - [ ] Créer une tâche depuis la décision, avec un jour : ce jour est celui de la tâche.
 - [ ] Avec un invité : la réunion attend dans « À répondre », et le compte rendu publié se lit dans « Passées ».
 
+## Équipe DTSC · #1512
+
+- [ ] `pnpm qa:console-team`, puis `tests/e2e/issue-1512-console-team.spec.mjs`.
+- [ ] Équipe DTSC → Achats et logistique → Fournisseurs : ajouter un fournisseur, l’archiver, le retrouver avec « Archivés », le remettre en service.
+- [ ] RH et finances → Départements : archiver un département occupé. Le refus dit combien de personnes y sont rattachées.
+- [ ] Transactions : enregistrer une petite sortie validée, vérifier que son montant ne se modifie plus, l’annuler avec un motif et relire le solde du compte.
+- [ ] Ouvrir sa propre fiche et changer son salaire : refusé.
+- [ ] Ouvrir le même dossier dans deux onglets et enregistrer deux fois : la seconde saisie reste à l’écran.
+- [ ] Téléphone : une fiche s’ouvre d’un geste, « Retour à la liste » garde la recherche, le retour du téléphone demande avant de perdre une saisie.
+- [ ] Une ancienne notification de paie ou de prestation ouvre la bonne vue.
+- [ ] Les mêmes écrans en anglais et en sombre.
+
 ## Jour de l’entreprise · #1527
 
 - [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.

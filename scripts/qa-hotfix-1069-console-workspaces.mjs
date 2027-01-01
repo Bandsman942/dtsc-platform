@@ -33,7 +33,8 @@ assert.match(header, /aria-label=/);
 // Views of a section: canonical addresses only.
 assert.match(depth, /CONSOLE_SUBSECTION_REGISTRY/);
 assert.match(depth, /\.includes\(normalized\)/);
-assert.match(views, /data-console-views/);
+assert.match(views, /<ConsoleActiveView active=\{active\}>/);
+assert.match(readFileSync("components/admin/console-active-view.tsx", "utf8"), /data-console-views/);
 assert.match(views, /\{ focus: item\.id \}/);
 // Search and filters: a shareable address, read by the server.
 assert.match(tools, /role="search"/);

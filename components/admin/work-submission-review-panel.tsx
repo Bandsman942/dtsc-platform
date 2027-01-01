@@ -15,6 +15,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
 import { translate } from "@/lib/i18n";
 
@@ -130,7 +131,7 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const decisionId = params.get("decision");
-    if (!decisionId || params.get("panel") !== "work-approvals") return;
+    if (!decisionId || (params.get("focus") ?? params.get("panel")) !== "work-approvals") return;
     const controller = new AbortController();
     void fetch(endpoint + "/" + encodeURIComponent(decisionId), { signal: controller.signal, cache: "no-store" })
       .then(async response => {
@@ -214,7 +215,7 @@ export function WorkSubmissionReviewPanel({ reviewerRole, locale, embedded = fal
       ) : null}
       <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-b border-dtsc-border py-3 text-xs">{[[t("queueSubmitted"), pendingCount], [t("queueChanges"), changesCount], [t("queueApproved"), approvedCount], [t("queueRejected"), rejectedCount]].map(([label, value]) => <span key={label} className="text-dtsc-muted">{label} <strong className="ml-1 text-base font-black tabular-nums text-dtsc-ink">{value}</strong></span>)}</div>
       <div className="flex min-w-0 flex-wrap items-end gap-2 border-b border-dtsc-border py-2"><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Période du")}<Input type="date" value={dateStart} onChange={(event) => { setDateStart(event.target.value); setPage(1); }} className="h-11 rounded-lg" /></label><label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{tr("Au")}<Input type="date" value={dateEnd} onChange={(event) => { setDateEnd(event.target.value); setPage(1); }} className="h-11 rounded-lg" /></label>{dateStart || dateEnd ? <Button type="button" variant="outline" onClick={() => { setDateStart(""); setDateEnd(""); }}>{tr("Effacer")}</Button> : null}</div>
-      <nav aria-label={t("reviewFilters")} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">{["ALL", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? all : (counts[value] || 0)}</button>)}</nav>
+      <FilterRail inPage label={t("reviewFilters")}>{["ALL", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "REJECTED"].map((value) => <FilterChip key={value} active={status === value} onSelect={() => { setStatus(value); setPage(1); }}>{value === "ALL" ? t("allStatuses") : statusLabel(t, value)} · {value === "ALL" ? all : (counts[value] || 0)}</FilterChip>)}</FilterRail>
       <ListControls query={query} onQueryChange={(value) => { setQuery(value); setPage(1); }} page={currentPage} pageCount={pageCount} totalCount={all} filteredCount={pagination.total} onPageChange={setPage} placeholder={t("searchPlaceholder")} />
       <section className="min-w-0 space-y-2" aria-label={t("reviewQueue")}>
           {loading ? <p className="py-6 text-sm text-dtsc-muted">{t("loading")}</p> : pagination.total ? (

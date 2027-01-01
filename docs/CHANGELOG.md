@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.99.0 candidate — Réunions et Documents au nouveau design (#1530)
+## 2027-01-01 — v1.100.0 candidate — Réunions et Documents au nouveau design (#1530)
 
 - Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
 - Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
@@ -10,6 +10,19 @@
 - Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
 - Service de rappels : treizième sorte de date, les documents à renouveler.
 - Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
+## 2027-01-01 — v1.99.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
+
+- Une page commune pour les sept directions : registres en onglets, recherche, filtres « Échéance passée » et « Archivés » dans l’adresse, liste paginée, fiche à côté sur ordinateur et à la place de la liste sur téléphone.
+- La suppression définitive disparaît des registres internes et de leurs routes. Un dossier s’archive, puis revient dans son état d’avant. Ce qui sert encore ne s’archive pas : la raison est donnée.
+- Transactions : une écriture validée ne change plus de montant. « Annuler la transaction » demande un motif et l’identité, garde l’écriture et recalcule les soldes. Une écriture de la paie ou d’un abonnement se corrige à sa source.
+- Collaborateurs : « Mettre fin à la collaboration » demande un motif, coupe l’accès interne et garde le dossier, les paies et les prestations. La reprise est possible.
+- Personne ne change son propre salaire, son poste ou son dossier, administrateur compris. La liste ne montre pas les salaires, et le journal ne garde que le nom des champs modifiés.
+- Deux modifications simultanées ne s’effacent plus : la seconde personne garde sa saisie et choisit.
+- Formulaires : l’essentiel d’abord, le reste dans « Plus de détails ». Seuls les champs changés sont envoyés. Un refus montre le champ à corriger, et le retour du téléphone demande avant de perdre une saisie.
+- Paie et validations : proposées seulement au titulaire du poste. La masse salariale ne compte plus les personnes parties.
+- Libellés : les 338 états et choix des formulaires ont leurs mots en français et en anglais ; 248 en manquaient.
+- Migration `20270101100000_dtsc_record_archive` : une table nouvelle, aucune donnée existante modifiée. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
 
 ## 2027-01-01 — v1.98.1 candidate — Écritures datées du jour de l’entreprise (#1527)
 

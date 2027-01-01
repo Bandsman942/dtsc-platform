@@ -1,0 +1,20 @@
+/// Who put a record of an internal register away, when, why, and the state to give back (#1512).
+/// The record itself stays in its table with the state ARCHIVED, EXITED (collaborator) or CANCELED (transaction).
+model DtscRecordArchive {
+  id             String    @id @default(cuid())
+  section        String
+  register       String
+  recordId       String
+  previousStatus String
+  reason         String?
+  archivedAt     DateTime  @default(now())
+  archivedById   String?
+  restoredAt     DateTime?
+  restoredById   String?
+  archivedBy     User?     @relation("DtscRecordArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
+  restoredBy     User?     @relation("DtscRecordRestoredBy", fields: [restoredById], references: [id], onDelete: SetNull)
+
+  @@index([section, register, recordId, archivedAt])
+  @@index([archivedById])
+  @@index([restoredById])
+}

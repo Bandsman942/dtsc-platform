@@ -8,7 +8,7 @@ function inferToastTone(message: string): ToastTone {
   if (/annul|attention|bloqu|limite|maintenance|préparation|preparation|suspend/i.test(message)) {
     return "warning";
   }
-  if (/erreur|échec|echec|impossible|invalide|refus|absent|failed|error|unauthorized|forbidden|cannot|does not have|not an active member/i.test(message)) {
+  if (/erreur|échec|echec|impossible|invalide|refus|absent|failed|error|unauthorized|forbidden|cannot|could not|does not have|not an active member/i.test(message)) {
     return "error";
   }
   return "success";

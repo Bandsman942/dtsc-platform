@@ -1207,6 +1207,26 @@
     "exportApprovalRequired": "Approval is required for this sensitive export."
   },
   "console": {
+    "team": {
+      "linked": "Linked",
+      "late": "Past due",
+      "archived": "Archived",
+      "left": "Left",
+      "canceled": "Cancelled",
+      "search": "Search: {0}",
+      "shown": "Show",
+      "since": "Since",
+      "until": "Until",
+      "from": "From",
+      "to": "To",
+      "apply": "Show",
+      "clear": "Whole period",
+      "toReconcile": "Accounts to check",
+      "reconcile": "To reconcile",
+      "noCurrency": "No currency",
+      "mixedCurrencies": "Several currencies",
+      "allReconciled": "Every account is in order."
+    },
     "approvals": {
       "noApprover": "Nobody can give the second approval. The CEO or the COO needs an active account, and cannot decide for themselves.",
       "reasonRequired": "Give the reason for this request.",
@@ -1361,20 +1381,6 @@
       "networkAccess": "Connection interrupted. The administration rights were not confirmed. Check your network and try again.",
       "saving": "Saving…",
       "cancel": "Cancel"
-    },
-    "internalSections": {
-      "navigation": "Navigate department activities",
-      "payroll": "Operational payroll",
-      "invoices": "HR and finance invoices",
-      "operations": "Operations and records",
-      "supplyChain": "Procurement, inventory and logistics",
-      "payrollApprovals": "Payroll approval",
-      "workApprovals": "Work submission approval",
-      "executive": "Executive indicators",
-      "projects": "Projects and deliverables",
-      "technology": "Technical projects and quality",
-      "legalOverview": "Legal dashboard",
-      "legalOperations": "Cases, contracts and compliance"
     },
     "detailSections": {
       "publicationsAll": "All",

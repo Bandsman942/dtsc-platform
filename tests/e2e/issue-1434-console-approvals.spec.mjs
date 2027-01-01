@@ -134,18 +134,19 @@ test("pay, posts and the approvers themselves", async () => {
   expect((await decide("ceo", third.body.requestId, "APPROVE")).body.reasonCode).toBe("APPROVED");
   expect([await pay("staff"), (await employee("staff")).positionId]).toEqual([1500, id("LEAD")]);
 
-  // The CEO's own pay goes to the COO; the HR & CFO's own pay goes to the CEO.
+  // The CEO's own pay goes to the COO; nobody asks for their own (#1512).
   const own = await call("hr", "PATCH", record("ceo"), { monthlyCompensation: 9999 }, why);
   expect(own.body.post).toBe("COO");
   expect((await decide("ceo", own.body.requestId, "APPROVE")).status).toBe(403);
   expect((await decide("coo", own.body.requestId, "REJECT", "Non prévu au budget")).body.reasonCode).toBe("REJECTED");
-  expect((await call("hr", "PATCH", record("hr"), { monthlyCompensation: 9999 }, why)).body.post).toBe("CEO");
+  const mine = await call("hr", "PATCH", record("hr"), { monthlyCompensation: 9999 }, why);
+  expect([mine.status, mine.body.reasonCode]).toEqual([403, "SELF_CHANGE_REFUSED"]);
   expect([await pay("ceo"), await pay("hr")]).toEqual([1000, 1000]);
 
   // The posts that approve cannot be taken around: code of a post, departure, deletion.
   expect((await call("hr", "PATCH", `/api/admin/hr-cfo/positions/${id("LEAD")}`, { code: `${prefix}-CEO` }, why)).status).toBe(202);
   expect((await call("hr", "PATCH", record("ceo"), { status: "EXITED" }, why)).body.post).toBe("COO");
-  expect((await call("hr", "DELETE", record("ceo"))).body.reasonCode).toBe("APPROVER_PROTECTED");
+  expect((await call("hr", "DELETE", record("ceo"))).status).toBe(405);
   expect((await employee("ceo")).status).toBe("ACTIVE");
 });
 
