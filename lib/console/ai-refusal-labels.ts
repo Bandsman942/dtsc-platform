@@ -14,6 +14,7 @@ const REFUSALS: Record<string, [string, string]> = {
   RATE_LIMITED: ["Trop de demandes en même temps.", "Too many requests at once."],
   TIMEOUT: ["Réponse trop lente.", "Answer too slow."],
   SERVICE: ["Service de lecture des documents indisponible.", "Document reading service unavailable."],
+  SENSITIVE: ["Document sensible, non envoyé.", "Sensitive document, not sent."],
   DOCUMENT: ["Document illisible ou incomplet.", "Unreadable or incomplete document."],
   INTERNAL: ["Erreur interne pendant la préparation.", "Internal error during the preparation."],
 };

@@ -17,7 +17,7 @@ expect(types.includes("dataClassifications?: AiDataClassification[]"), "AiRouteR
 expect(types.includes("allowSensitiveExternalModel?: boolean"), "AiRouteRequest must carry the explicit sensitive-data policy flag");
 expect(policy.includes("SECRET_NEVER_EXTERNAL"), "Policy must reject SECRET data on external providers");
 expect(policy.includes("SENSITIVE_EXTERNAL_NOT_ALLOWED"), "Policy must reject sensitive data externally by default");
-expect(policy.includes('"RESTRICTED"'), "RESTRICTED data must be part of the sensitive classification barrier");
+expect(policy.includes("classifications.some(isSensitiveAiClassification)") && read("lib/ai/data-sensitivity.ts").includes('["RESTRICTED", "HEALTH_SENSITIVE", "HR_SENSITIVE", "FINANCIAL_SENSITIVE", "LEGAL_SENSITIVE"]'), "RESTRICTED data must be part of the sensitive classification barrier");
 expect(policy.includes("const TRUSTED_LOCAL_PROVIDER_CODES = new Set<string>([]);"), "Local provider trust must be an explicit allow-list");
 expect(policy.includes("!TRUSTED_LOCAL_PROVIDER_CODES.has(provider.code)"), "Unknown provider codes must fail closed as external");
 expect(policy.includes("evaluateAiModelPolicy"), "Policy engine must expose a single model-policy evaluator");

@@ -1,5 +1,7 @@
-import { embeddingFailureCode } from "@/lib/ai/knowledge-failures";
+import { mayBeEmbedded } from "@/lib/ai/data-sensitivity";
+import { EMBEDDING_SENSITIVE_REFUSED, embeddingFailureCode } from "@/lib/ai/knowledge-failures";
 import { classifyOpenAiFailure } from "@/lib/ai/providers/openai-refusal";
+import type { AiDataClassification } from "@/lib/ai/types";
 import { env, requireEnv } from "@/lib/env";
 
 export type EmbeddingProviderDefinition = {
@@ -62,12 +64,16 @@ export function getDefaultEmbeddingProvider() {
   return { ...OPENAI_EMBEDDING_DEFINITION };
 }
 
-export async function createEmbeddings(inputs: string[]) {
+/**
+ * The text leaves DTSC here. The caller says what it is; a sensitive or unknown content is refused before any request (#1514).
+ */
+export async function createEmbeddings(inputs: string[], classifications: readonly AiDataClassification[]) {
+  if (inputs.length && !mayBeEmbedded(classifications)) throw new Error(EMBEDDING_SENSITIVE_REFUSED);
   return createOpenAiEmbeddings(inputs);
 }
 
-export async function createEmbedding(input: string) {
-  const result = await createEmbeddings([input]);
+export async function createEmbedding(input: string, classifications: readonly AiDataClassification[]) {
+  const result = await createEmbeddings([input], classifications);
   const embedding = result.embeddings[0];
   if (!embedding) throw new Error("EMBEDDING_RESPONSE_COUNT_MISMATCH");
   return { definition: result.definition, embedding };

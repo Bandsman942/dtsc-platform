@@ -195,6 +195,7 @@ export async function POST(req: Request) {
           moduleCode: null,
           canReadSensitive: access.canManageSources,
           queryLocale: locale,
+          dataClassifications: preparedTurn.routePolicy.dataClassifications,
         })
       : { context: "", citations: [], dataClassifications: [] };
     const routeDataClassifications = Array.from(new Set([...preparedTurn.routePolicy.dataClassifications, ...knowledge.dataClassifications]));

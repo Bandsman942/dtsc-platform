@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.96.1
+## Version du dépôt · v1.96.2
+
+Un document d’entreprise classé santé, paie, finance ou juridique ne part plus chez OpenAI (#1514) : il est refusé avant tout stockage, avec la raison. Le sujet se choisit dans une liste. L’ajout d’un document confirme maintenant l’envoi et met la liste à jour. [Règles](docs/STANDARD_AI_DATA_CLASSIFICATION.md)
 
 L’assistant du site public garde lui aussi OpenAI en secours (#1503) : il appelle d’abord les modèles sans conservation des données.
 
