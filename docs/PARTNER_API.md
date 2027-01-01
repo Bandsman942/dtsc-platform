@@ -98,3 +98,35 @@ Portée de clé `partner:read`. Rend le partenaire (`id`, `name`), la clé (`pre
 ### Tests
 
 `scripts/qa-partner-api-v1-postgres-lot2.mjs` (Quality gates, base migrée) : pagination, catalogue d'erreurs, routes sans session, 401 avec `WWW-Authenticate`, cookie refusé, clé d'un autre format, portée manquante, 429 et 503, partenaire suspendu, clé révoquée, journal sans clé.
+
+## Lot 3 — consentement des établissements
+
+### Qui
+
+L'administrateur de l'entreprise, dans le contexte de cette entreprise : `ADMIN_DASHBOARD`, action `manage`, `activeOrganizationId` égal à l'organisation de l'adresse. Un membre sans ce droit reçoit 403.
+
+### Routes
+
+| Méthode et adresse | Effet |
+|---|---|
+| `GET /api/enterprise/[organizationId]/partner-access` | Portées accordables pour le secteur, textes de consentement publiés, partenaires actifs (id, nom), 50 dernières autorisations de l'organisation avec leur état (`ACTIVE`, `EXPIRED`, `REVOKED`, `REPLACED`, `PARTNER_SUSPENDED`) |
+| `POST /api/enterprise/[organizationId]/partner-access` | Accorde : `partnerId`, `environment` (`TEST` ou `LIVE`), `scopes`, `purpose` (10 à 500 caractères), `consentTextVersion`, `expiresAt` facultatif (un an au plus). Remplace l'autorisation précédente du même partenaire dans le même environnement |
+| `POST /api/enterprise/[organizationId]/partner-access/[grantId]/revoke` | Retire : `reason`. Une autre organisation ne trouve jamais l'autorisation |
+
+Même origine, limite de 20 actions par heure (`enterprise-partner-access:`, `security-critical`), Zod strict, `ApiLog` ; l'audit `PARTNER_API_GRANT_GIVEN` et `PARTNER_API_GRANT_REVOKED` est écrit dans la transaction par `lib/partner-api/access.ts`. Un établissement ne voit jamais les clés d'un partenaire.
+
+### Portées par secteur
+
+| Secteur | Portées accordables |
+|---|---|
+| `PHARMACY` | `pharmacy.catalog:read`, `pharmacy.stock:read` |
+| `HEALTH_CARE` | `health.appointment-slots:read` |
+| autre | aucune |
+
+### Texte de consentement
+
+`PARTNER_CONSENT_TEXTS` dans `lib/partner-api/consent.ts` liste les versions publiées. Il est vide : un texte n'y entre qu'après sa relecture juridique, avec la référence de cette relecture dans la PR, et aucun texte de consentement n'est écrit dans le dépôt avant. Tant qu'il est vide, toute autorisation répond 409 `PARTNER_CONSENT_TEXT_NOT_PUBLISHED`, avec un message qui le dit à l'administrateur.
+
+### Tests
+
+`scripts/qa-partner-api-consent-postgres-1544.mjs` (Quality gates) : registre vide, portées par secteur, refus sans texte publié, autorisation avec un texte fictif de test, isolation entre pharmacie et clinique, vue limitée à l'organisation et sans clé, retrait par l'organisation seule, contrôles des routes.

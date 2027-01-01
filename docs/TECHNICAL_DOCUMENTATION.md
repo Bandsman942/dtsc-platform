@@ -745,7 +745,7 @@ Règles : aucun IDOR, aucune référence inter-tenant, aucun secret côté clien
 
 Les codes d’erreur Finance sont transformés en messages métier actionnables sans perdre leur valeur d’observabilité.
 
-**API partenaires (#1537).** Un partenaire est une identité `ApiPartner`, jamais une session : il présente une clé `Authorization: Bearer dtsc_<test|live>_…`, stockée hachée, et ne lit une organisation que par une autorisation `ApiPartnerGrant` active de cette organisation, du même environnement, pour une portée donnée à la fois par la clé et par l’établissement (`resolvePartnerOrganizationAccess`). Catalogue de portées fermé, en lecture, sans donnée clinique. Lot 1 (#1538) : modèle, clés et contrôles. Lot 2 (#1540) : socle `/api/v1` (`runPartnerRequest`), cookie refusé, erreurs problem+json, limite par clé fermée, `GET /api/v1/me`. Détails : `docs/PARTNER_API.md`.
+**API partenaires (#1537).** Un partenaire est une identité `ApiPartner`, jamais une session : il présente une clé `Authorization: Bearer dtsc_<test|live>_…`, stockée hachée, et ne lit une organisation que par une autorisation `ApiPartnerGrant` active de cette organisation, du même environnement, pour une portée donnée à la fois par la clé et par l’établissement (`resolvePartnerOrganizationAccess`). Catalogue de portées fermé, en lecture, sans donnée clinique. Lot 1 (#1538) : modèle, clés et contrôles. Lot 2 (#1540) : socle `/api/v1` (`runPartnerRequest`), cookie refusé, erreurs problem+json, limite par clé fermée, `GET /api/v1/me`. Lot 3 (#1544) : consentement de l’établissement par son administrateur, portées selon le secteur, texte de consentement publié exigé. Détails : `docs/PARTNER_API.md`.
 
 ## 12. UI/UX
 
