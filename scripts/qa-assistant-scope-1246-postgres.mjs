@@ -20,6 +20,8 @@ const load = workflowTestLoader({
     prisma: {
       $queryRaw: (...args) => reader.$queryRaw(...args),
       $executeRaw: (...args) => reader.$executeRaw(...args),
+      // The real time zone of the company: the assistant reads its day, not the UTC day (#1527).
+      organization: { findUnique: (...args) => reader.organization.findUnique(...args) },
       enterpriseAiToolCall: {
         create: async () => {
           unavailableAuditProjections++;
