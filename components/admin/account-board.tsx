@@ -2,6 +2,7 @@
 
 import { Gauge, UserCog } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AuditChanges } from "@/components/admin/audit-log";
 import { ConsoleBoard } from "@/components/admin/console-board";
@@ -178,6 +179,7 @@ function AccountRecord({ account, spaces, may, preferences }: { account: Console
 
 function AccessForm({ account, admin, onClose }: { account: ConsoleAccount; admin: boolean; onClose: () => void }) {
   const { tr, trStatus } = useConsoleCopy();
+  const router = useRouter();
   const refusal = (code?: string) => ({
     ADMIN_ROLE_RESERVED: tr("Seul un administrateur peut donner, modifier ou suspendre un accès administrateur."),
     SELF_ROLE_CHANGE_PROTECTED: tr("Vous ne pouvez pas modifier votre propre rôle. Demandez à un autre administrateur."),
@@ -193,6 +195,8 @@ function AccessForm({ account, admin, onClose }: { account: ConsoleAccount; admi
         if (!response?.ok) {
           const body = await response?.json().catch(() => null) as { reasonCode?: string; message?: string } | null;
           toastError(refusal(body?.reasonCode) ?? body?.message ?? (response ? tr("La modification a été refusée.") : tr("Connexion interrompue. Votre saisie est conservée : réessayez.")));
+          // The state may already be saved when the role is refused: the sheet shows what is true now.
+          router.refresh();
           return false;
         }
         // The account keeps its value until the second person answers.
