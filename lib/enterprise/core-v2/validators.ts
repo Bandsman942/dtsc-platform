@@ -195,10 +195,10 @@ export const enterpriseMeetingDecisionCreateSchema = z.object({
 
 export const enterpriseMeetingDecisionTaskSchema = z.object({
   title: z.string().trim().min(3).max(180).optional(),
-  description: optionalText(5000),
+  description: clearableText(5000),
   priority: prioritySchema,
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   dueAt: optionalDate,
   dueOn: optionalDay,
 });

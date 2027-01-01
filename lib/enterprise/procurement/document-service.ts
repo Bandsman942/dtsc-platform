@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
+import { tellWork } from "@/lib/enterprise/core-v2/work-notices";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import { prisma } from "@/lib/prisma";
 import {
   createEnterpriseDocumentSignedUrl,
@@ -49,6 +51,7 @@ export async function createEnterpriseDocument(organizationId: string, actorUser
     } });
     await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseDocument", entityId: document.id, eventType: "ENTERPRISE_DOCUMENT_CREATED", summary: "Document créé.", actorUserId, toStatus: document.status });
     if (source) await createEnterpriseLink(tx, { organizationId, sourceModule: source.sourceModule, sourceEntityType: source.sourceEntityType, sourceEntityId: source.sourceEntityId, targetModule: "DOCUMENTS", targetEntityType: "EnterpriseDocument", targetEntityId: document.id, linkType: "DOCUMENTS", createdById: actorUserId });
+    await tellWork(tx, { organizationId, actorUserId, notice: "document.owner", people: [document.ownerUserId], id: document.id, revision: document.revision });
     return document;
   });
 }
@@ -79,6 +82,8 @@ export async function updateEnterpriseDocument(organizationId: string, documentI
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("Le document a été modifié par un autre utilisateur.", 409, "REVISION_CONFLICT");
     await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseDocument", entityId: documentId, eventType: "ENTERPRISE_DOCUMENT_UPDATED", summary: "Métadonnées du document mises à jour.", actorUserId, fromStatus: existing.status, toStatus: existing.status });
+    const owner = input.ownerUserId === undefined ? existing.ownerUserId : nullable(input.ownerUserId);
+    if (owner !== existing.ownerUserId) await tellWork(tx, { organizationId, actorUserId, notice: "document.owner", people: [owner], id: documentId, revision: input.revision + 1 });
     return tx.enterpriseDocument.findUnique({ where: { id: documentId } });
   });
 }
@@ -113,17 +118,33 @@ export async function archiveEnterpriseDocument(organizationId: string, document
   });
 }
 
+export async function restoreEnterpriseDocument(organizationId: string, documentId: string, actorUserId: string, revision: number) {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.enterpriseDocument.findFirst({ where: { id: documentId, organizationId, archivedAt: { not: null } } });
+    if (!existing) throw new EnterpriseCoreV2Error("Document introuvable.", 404, "DOCUMENT_NOT_FOUND");
+    const status = existing.currentVersion > 0 ? "ACTIVE" : "DRAFT";
+    const result = await tx.enterpriseDocument.updateMany({ where: { id: documentId, organizationId, revision, archivedAt: { not: null } }, data: { status, archivedAt: null, updatedByUserId: actorUserId, revision: { increment: 1 } } });
+    if (result.count !== 1) throw new EnterpriseCoreV2Error("Le document a été modifié par un autre utilisateur.", 409, "REVISION_CONFLICT");
+    await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseDocument", entityId: documentId, eventType: "ENTERPRISE_DOCUMENT_RESTORED", summary: "Document restauré.", actorUserId, fromStatus: "ARCHIVED", toStatus: status });
+  });
+}
+
 export async function grantEnterpriseDocumentAccess(organizationId: string, documentId: string, actorUserId: string, userId: string, accessLevel: string) {
   return prisma.$transaction(async (tx) => {
     const document = await tx.enterpriseDocument.findFirst({ where: { id: documentId, organizationId, archivedAt: null }, select: { id: true } });
     if (!document) throw new EnterpriseCoreV2Error("Document introuvable.", 404, "DOCUMENT_NOT_FOUND");
     await requireActiveEnterpriseMember(tx, organizationId, userId);
+    // Sharing with someone who cannot open the module would say yes and do nothing.
+    const reader = await resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode: "DOCUMENTS", db: tx });
+    if (!reader.canRead || (accessLevel === "EDIT" && !reader.canSubmit)) throw new EnterpriseCoreV2Error("Cette personne n’a pas accès au module Documents. Un administrateur peut le lui ouvrir.", 409, "DOCUMENT_READER_REQUIRED");
     const access = await tx.enterpriseDocumentAccess.upsert({
       where: { organizationId_documentId_userId: { organizationId, documentId, userId } },
       create: { organizationId, documentId, userId, accessLevel, grantedByUserId: actorUserId },
       update: { accessLevel, grantedByUserId: actorUserId },
     });
     await addEnterpriseOperationalEvent(tx, { organizationId, entityType: "EnterpriseDocument", entityId: documentId, eventType: "ENTERPRISE_DOCUMENT_ACCESS_GRANTED", summary: "Accès documentaire accordé.", actorUserId, metadata: { userId, accessLevel } });
+    // Told once for each share: a change of right says nothing new.
+    await tellWork(tx, { organizationId, actorUserId, notice: "document.shared", people: [userId], id: documentId, revision: access.createdAt.getTime() });
     return access;
   });
 }

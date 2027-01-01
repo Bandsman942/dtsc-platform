@@ -79,3 +79,12 @@ Une série matérialise 2–8 EnterpriseMeeting indépendantes dans une transact
 ### Préparation privée #1270
 
 EnterpriseMeetingDraft est un tampon privé de formulaire (un par auteur/tenant), pas une réunion métier ni une invitation. La publication via le service canonique valide le groupe et les participants, et consomme le brouillon par référence/révision sous le verrou membership dans la même transaction. Pas de projection dans le calendrier, groupe ou IA avant confirmation. Pas de migration d'historique.
+
+## Règles depuis #1530
+
+- `lib/enterprise/core-v2/meeting-rules.ts` dit où en est une réunion (`NOW`, `AHEAD`, `PAST`, `CANCELLED`) et ce que chacun peut y faire. L’écran et les routes lisent la même règle.
+- Une réunion programmée est « en ce moment » entre son début et sa fin, même si personne ne l’a démarrée. Démarrée et jamais terminée, elle passe dans les réunions passées 12 heures après sa fin prévue.
+- `GET /meetings?view=` : `upcoming`, `invitations` et `past` se complètent. Chaque réunion est à venir ou passée, jamais les deux, jamais aucune. Les jours d’un filtre sont ceux de l’entreprise.
+- L’organisateur n’est pas son propre invité : ni réponse attendue, ni place dans les comptes.
+- L’ordre du jour, le compte rendu et sa revue demandent le droit de participer (`canSubmit`) et d’être organisateur, secrétaire accepté ou responsable du module. Ils demandaient le droit d’écriture du module : un membre pouvait réunir ses collègues sans pouvoir écrire le compte rendu.
+- Une tâche ou une demande née d’une décision garde le jour saisi, et prévient une seule fois la personne chargée, sans citer la décision. Une demande peut partir tout de suite ; elle reste un brouillon sinon.

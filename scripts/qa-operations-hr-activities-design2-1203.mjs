@@ -11,13 +11,15 @@ const root = "components/enterprise/";
 const ops = ["tasks", "requests", "approvals", "meetings"];
 for (const name of ops) {
   // #1513: the list first, the figures became its filters. The period, the status and the export belong to the shared register.
-  if (name !== "meetings") check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "<HrRegister<", "quick={", "statuses={", "columns }");
-  else check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterSection", "CoordinationDesign2Tools", "dateFrom", "dateTo", "onDateChange", "onStatusChange");
+  // #1530: so do the meetings.
+  check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "<HrRegister<", "quick={", "statuses={", "columns }");
   check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "organizationId", "civilRange");
 }
 check(`${root}core-v2/enterprise-workflows-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterTools", "runFrom", "runTo", "onDateChange");
 check("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "financeBusinessDateRange", "visibleRuns", "items: visibleRuns", "sourceEntityType: { in: permittedEntityTypes }");
-check(`${root}professional/coordination-design2-tools.tsx`, "ErpDesign2RegisterTools", "taskType", "targetEntityType", "locationMode");
+// What each list exports: its own columns, through the shared tools of the register.
+check(`${root}professional/hr-register.tsx`, "<ErpDesign2RegisterTools", "columns={kind.columns}", "onDateChange", "onStatusChange");
+for (const [name, ...columns] of [["tasks", "assignee", "priority"], ["requests", "requester"], ["approvals", "status"], ["meetings", "where", "organizer", "accepted"]]) check(`${root}core-v2/enterprise-${name}-workspace.tsx`, ...columns.map((column) => `{ key: "${column}", labelFr:`));
 check(`${root}professional/hr-design2-tools.tsx`, "ErpDesign2RegisterTools", "contracts", "attendance", "timesheets", "payroll-runs", "payroll-periods");
 for (const [component, route] of [
   ["enterprise-time-attendance-workspace.tsx", "leave-requests"],

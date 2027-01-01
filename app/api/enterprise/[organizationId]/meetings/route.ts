@@ -10,6 +10,9 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createEnterpriseMeeting, createRecurringEnterpriseMeetings } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingCreateSchema } from "@/lib/enterprise/core-v2/validators";
+import { meetingRights, meetingViews, MEETING_TABS, presentMeetings } from "@/lib/enterprise/core-v2/meeting-record";
+import { companyClock, dayRange } from "@/lib/enterprise/core-v2/work-record";
+import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 import { prisma } from "@/lib/prisma";
 import { checkVisibleCalendarConflicts } from "@/lib/enterprise/core-v2/meeting-calendar-planning";
 import { checkMeetingSeriesPlanning, meetingPlanningSchema } from "@/lib/enterprise/core-v2/meeting-planning";
@@ -100,7 +103,7 @@ export async function GET(req: Request, { params }: Params) {
     const published = meetings.length ? await prisma.enterpriseMeetingMinutesVersion.groupBy({ by: ["meetingId"], where: { organizationId, meetingId: { in: meetings.map((meeting) => meeting.id) }, status: "PUBLISHED", publishedAt: { not: null } }, _max: { versionNumber: true } }) : [];
     const versions = new Map(published.map((version) => [version.meetingId, version._max.versionNumber]));
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "group-meetings", page } });
-    return NextResponse.json({ meetings: meetings.map(({ organizerUserId, participants, ...meeting }) => ({ ...meeting, ownResponseStatus: participants[0]?.responseStatus ?? null, canUseLobby: organizerUserId === session.userId || Boolean(participants[0] && participants[0].responseStatus !== "DECLINED"), publishedVersion: versions.get(meeting.id) ?? null, canCoordinate: access.canWrite && (organizerUserId === session.userId || (participants[0]?.role === "SECRETARY" && participants[0]?.responseStatus === "ACCEPTED")) && meeting.status !== "CANCELLED" })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
+    return NextResponse.json({ meetings: meetings.map(({ organizerUserId, participants, ...meeting }) => ({ ...meeting, ownResponseStatus: participants[0]?.responseStatus ?? null, canUseLobby: organizerUserId === session.userId || Boolean(participants[0] && participants[0].responseStatus !== "DECLINED"), publishedVersion: versions.get(meeting.id) ?? null, canCoordinate: access.capabilities.canSubmit && (organizerUserId === session.userId || (participants[0]?.role === "SECRETARY" && participants[0]?.responseStatus === "ACCEPTED")) && meeting.status !== "CANCELLED" })), page, pageCount: Math.max(1, Math.ceil(total / 10)), canSchedule });
   }
   const page = Math.max(1, Math.min(10000, Math.floor(Number(url.searchParams.get("page")) || 1)));
   const pageSize = Math.min(50, Math.max(5, Math.floor(Number(url.searchParams.get("pageSize")) || 20)));
@@ -115,31 +118,36 @@ export async function GET(req: Request, { params }: Params) {
   const filters: Prisma.EnterpriseMeetingWhereInput[] = [];
   const civilRange = financeBusinessDateRange(req);
   if (!civilRange.ok) return civilRange.response;
-  if (civilRange.from || civilRange.to) filters.push({ startAt: { gte: civilRange.from || undefined, lte: civilRange.to || undefined } });
+  // A day begins when the company says so, not at midnight in London.
+  const { timezone } = await companyClock(organizationId, now);
+  const period = dayRange(url.searchParams, timezone);
+  if (period) filters.push({ startAt: period });
 
-  if (view === "upcoming") filters.push({ startAt: { gte: now }, status: "SCHEDULED" });
-  if (view === "inProgress") filters.push({ status: "IN_PROGRESS" });
-  if (view === "invitations") filters.push({ status: "SCHEDULED", participants: { some: { organizationId, userId: session.userId, responseStatus: { in: ["INVITED", "TENTATIVE"] } } } });
-  if (view === "past") filters.push({ OR: [{ endAt: { lt: now } }, { status: "COMPLETED" }] });
-  if (view === "cancelled") filters.push({ status: "CANCELLED" });
-  if (status) filters.push({ status });
+  const views = meetingViews(organizationId, session.userId, now);
+  const held = views[view] || views.all;
   if (participant) filters.push({ participants: { some: { userId: participant } } });
   if (department) filters.push({ departmentId: department });
   if (search) filters.push({ OR: [{ title: { contains: search, mode: "insensitive" } }, { agenda: { contains: search, mode: "insensitive" } }, { physicalLocation: { contains: search, mode: "insensitive" } }] });
   if (date) {
-    const start = new Date(`${date}T00:00:00.000Z`);
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-    filters.push({ startAt: { gte: start, lt: end } });
+    if (!isValidEnterpriseActivityCivilDate(date)) return NextResponse.json({ error: "FINANCE_DATE_RANGE_INVALID", message: "Cette date n’existe pas." }, { status: 400 });
+    filters.push({ startAt: dayRange(new URLSearchParams({ dateFrom: date, dateTo: date }), timezone)! });
   }
-  const where: Prisma.EnterpriseMeetingWhereInput = { AND: [enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), ...filters] };
-  const [items, total, statusCounts] = await Promise.all([
-    prisma.enterpriseMeeting.findMany({ where, include: { participants: true, decisions: { orderBy: { decidedAt: "desc" }, take: 5 } }, orderBy: { startAt: view === "past" ? "desc" : "asc" }, skip: (page - 1) * pageSize, take: pageSize }),
+  const visible = enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const organizedByMe: Prisma.EnterpriseMeetingWhereInput = { organizerUserId: session.userId };
+  const kept: Prisma.EnterpriseMeetingWhereInput[] = [visible, held, ...filters];
+  const where: Prisma.EnterpriseMeetingWhereInput = { AND: [...kept, ...(status ? [{ status }] : []), ...(url.searchParams.get("scope") === "MINE" ? [organizedByMe] : [])] };
+  const count = (...parts: Prisma.EnterpriseMeetingWhereInput[]) => prisma.enterpriseMeeting.count({ where: { AND: parts } });
+  const [items, total, statusCounts, mine, inTabs] = await Promise.all([
+    prisma.enterpriseMeeting.findMany({ where, include: { participants: true, decisions: { orderBy: { decidedAt: "desc" }, take: 5 } }, orderBy: [{ startAt: view === "past" ? "desc" : "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
     prisma.enterpriseMeeting.count({ where }),
-    prisma.enterpriseMeeting.groupBy({ by: ["status"], where, _count: { _all: true } }),
+    prisma.enterpriseMeeting.groupBy({ by: ["status"], where: { AND: kept }, _count: { _all: true } }),
+    count(...kept, organizedByMe),
+    url.searchParams.get("counts") ? Promise.all(MEETING_TABS.map(async (id) => [id, await count(visible, views[id])] as const)) : [],
   ]);
   const metrics = Object.fromEntries(statusCounts.map((row) => [row.status, row._count._all]));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", view, page, pageSize } });
-  return NextResponse.json({ items: await withPublishedMeetingMinutes(organizationId, items), metrics, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
+  const rights = meetingRights(access);
+  return NextResponse.json({ items: await presentMeetings(organizationId, await withPublishedMeetingMinutes(organizationId, items), session.userId, rights, now), metrics, statusTotals: { ...metrics, MINE: mine }, ...(inTabs.length ? { lists: Object.fromEntries(inTabs) } : {}), canWrite: access.canCreate, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
 }
 
 export async function POST(req: Request, { params }: Params) {

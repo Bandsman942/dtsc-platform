@@ -21,6 +21,6 @@ export function MeetingInvitationActions({ organizationId, meetingId, revision, 
   }
   return <div data-meeting-rsvp className="grid gap-2"><div className="flex flex-wrap gap-2">{(["ACCEPTED","TENTATIVE","DECLINED"] as const).map((status) => {
     const Icon = status === "ACCEPTED" ? Check : status === "TENTATIVE" ? Clock3 : X;
-    return <Button key={status} type="button" size="sm" variant="outline" aria-pressed={responseStatus === status} disabled={busy || responseStatus === status} onClick={() => void respond(status)}><Icon className={`h-4 w-4 ${status === "ACCEPTED" ? "text-emerald-600" : status === "TENTATIVE" ? "text-amber-600" : "text-red-600"}`} />{enterpriseCoreT(locale, status === "ACCEPTED" ? "meetings.rsvp.accept" : status === "DECLINED" ? "meetings.rsvp.decline" : "meetings.rsvp.tentative")}</Button>;
+    return <Button key={status} type="button" size="sm" variant="outline" aria-pressed={responseStatus === status} className={responseStatus === status ? "border-dtsc-ink bg-dtsc-page font-semibold" : undefined} disabled={busy} onClick={() => { if (responseStatus !== status) void respond(status); }}><Icon aria-hidden="true" className={`h-4 w-4 ${status === "ACCEPTED" ? "text-dtsc-success" : status === "TENTATIVE" ? "text-dtsc-warning" : "text-dtsc-danger"}`} />{enterpriseCoreT(locale, status === "ACCEPTED" ? "meetings.rsvp.accept" : status === "DECLINED" ? "meetings.rsvp.decline" : "meetings.rsvp.tentative")}</Button>;
   })}</div>{message ? <p role="status" className="text-xs text-dtsc-muted">{message}</p> : null}</div>;
 }

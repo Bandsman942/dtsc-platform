@@ -5,6 +5,7 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { getEnterpriseOperationalTimeline, updateEnterpriseMeeting } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingUpdateSchema } from "@/lib/enterprise/core-v2/validators";
+import { meetingRights, presentMeetings, readMeetingHistory } from "@/lib/enterprise/core-v2/meeting-record";
 import { prisma } from "@/lib/prisma";
 import { withPublishedMeetingMinutes } from "@/lib/enterprise/core-v2/meeting-publication";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -21,12 +22,13 @@ export async function GET(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const meeting = await prisma.enterpriseMeeting.findFirst({ where: { ...enterpriseMeetingVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), id }, include: { participants: true, decisions: { orderBy: { decidedAt: "desc" } } } });
   if (!meeting) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (new URL(req.url).searchParams.get("part") === "history") return NextResponse.json({ items: await readMeetingHistory(organizationId, id) }, { headers: { "Cache-Control": "private, no-store" } });
   const [timeline, links] = await Promise.all([
     getEnterpriseOperationalTimeline({ organizationId, entityType: "EnterpriseMeeting", entityId: id }),
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseMeeting", sourceEntityId: id }, { targetEntityType: "EnterpriseMeeting", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 30 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id } });
-  const [publishedMeeting] = await withPublishedMeetingMinutes(organizationId, [meeting]);
+  const [publishedMeeting] = await presentMeetings(organizationId, await withPublishedMeetingMinutes(organizationId, [meeting]), session.userId, meetingRights(access));
   return NextResponse.json({ meeting: publishedMeeting, timeline, links, canManage: access.canManage, currentUserId: session.userId });
 }
 

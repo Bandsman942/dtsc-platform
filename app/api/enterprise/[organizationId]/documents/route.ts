@@ -5,11 +5,15 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enterpriseDocumentVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { createEnterpriseDocument } from "@/lib/enterprise/procurement/document-service";
 import { enterpriseDocumentCreateSchema } from "@/lib/enterprise/procurement/validators";
+import { documentRights, presentDocuments } from "@/lib/enterprise/procurement/document-record";
+import { DOCUMENT_EXPIRY_DAYS } from "@/lib/enterprise/procurement/document-rules";
+import { companyClock, dayRange, pagination } from "@/lib/enterprise/core-v2/work-record";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { isValidEnterpriseActivityCivilDate } from "@/lib/enterprise/enterprise-activity-civil-date";
 
+type Where = Prisma.EnterpriseDocumentWhereInput;
 type Params = { params: Promise<{ organizationId: string }> };
 
 export async function GET(req: Request, { params }: Params) {
@@ -20,53 +24,48 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
-  const search = url.searchParams.get("search")?.trim() || "";
-  const type = url.searchParams.get("type")?.trim() || "";
-  const category = url.searchParams.get("category")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
-  const visibility = url.searchParams.get("visibility")?.trim() || "";
-  const department = url.searchParams.get("department")?.trim() || "";
-  const owner = url.searchParams.get("owner")?.trim() || "";
-  const from = url.searchParams.get("from")?.trim() || "";
-  const to = url.searchParams.get("to")?.trim() || "";
-  const expiring = url.searchParams.get("expiring") === "true";
-  const sort = url.searchParams.get("sort") || "updated_desc";
-  const base = await enterpriseDocumentVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
-  const filters: Prisma.EnterpriseDocumentWhereInput[] = [];
-  if (search) filters.push({ OR: [{ title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }] });
-  if (type) filters.push({ documentType: type });
-  if (category) filters.push({ category: { contains: category, mode: "insensitive" } });
-  if (status) filters.push({ status });
-  if (visibility) filters.push({ visibility });
-  if (department) filters.push({ departmentId: department });
-  if (owner) filters.push({ ownerUserId: owner });
-  if (from || to) {
-    const isCivilDate = isValidEnterpriseActivityCivilDate;
-    if ((from && !isCivilDate(from)) || (to && !isCivilDate(to)) || (from && to && from > to)) {
-      return NextResponse.json({ error: "DOCUMENT_DATE_RANGE_INVALID", message: "Vérifiez la date de début et la date de fin." }, { status: 400 });
-    }
-    const createdAt: { gte?: Date; lt?: Date } = {};
-    if (from) createdAt.gte = new Date(`${from}T00:00:00.000Z`);
-    if (to) { const exclusive = new Date(`${to}T00:00:00.000Z`); exclusive.setUTCDate(exclusive.getUTCDate() + 1); createdAt.lt = exclusive; }
-    filters.push({ createdAt });
-  }
-  if (expiring) filters.push({ expiresAt: { gte: new Date(), lte: new Date(Date.now() + 30 * 86400000) } });
-  const where: Prisma.EnterpriseDocumentWhereInput = { AND: [base, ...filters] };
-  const orderBy: Prisma.EnterpriseDocumentOrderByWithRelationInput = sort === "title_asc" ? { title: "asc" } : sort === "expires_asc" ? { expiresAt: "asc" } : { updatedAt: "desc" };
-  const recentSince = new Date(Date.now() - 30 * 86400000);
-  const expirySoon = new Date(Date.now() + 30 * 86400000);
-  const [items, total, activeCount, recentCount, expiringCount, archivedCount] = await Promise.all([
-    prisma.enterpriseDocument.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize, include: { versions: { orderBy: { versionNumber: "desc" }, take: 1 } } }),
+  const page = pagination(url, 20);
+  const read = (name: string) => url.searchParams.get(name)?.trim() || "";
+  const search = read("search"), type = read("type"), category = read("category"), status = read("status"), visibility = read("visibility"), department = read("department"), owner = read("owner");
+  const from = read("dateFrom") || read("from"), to = read("dateTo") || read("to");
+  const isCivilDate = isValidEnterpriseActivityCivilDate;
+  if ((from && !isCivilDate(from)) || (to && !isCivilDate(to)) || (from && to && from > to)) return NextResponse.json({ error: "DOCUMENT_DATE_RANGE_INVALID", message: "Vérifiez la date de début et la date de fin." }, { status: 400 });
+  const clock = await companyClock(organizationId);
+  const created = dayRange(new URLSearchParams({ ...(from ? { dateFrom: from } : {}), ...(to ? { dateTo: to } : {}) }), clock.timezone);
+  // The list holds what opens: a title that leads to a refusal says too much.
+  const visible = await enterpriseDocumentVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canManage });
+  const mine: Where = { OR: [{ createdByUserId: session.userId }, { ownerUserId: session.userId }] };
+  // Written out rather than denied: a document without a person in charge is neither theirs nor "not theirs" for the database.
+  const others: Where = { createdByUserId: { not: session.userId }, OR: [{ ownerUserId: null }, { ownerUserId: { not: session.userId } }] };
+  const lists: Record<string, Where> = { ALL: {}, MINE: mine, SHARED: { AND: [{ access: { some: { organizationId, userId: session.userId } } }, others] } };
+  const list = lists[read("list")] || lists.ALL;
+  const filters: Where[] = [
+    ...(search ? [{ OR: [{ title: { contains: search, mode: "insensitive" as const } }, { description: { contains: search, mode: "insensitive" as const } }, { category: { contains: search, mode: "insensitive" as const } }] }] : []),
+    ...(type ? [{ documentType: type }] : []), ...(category ? [{ category: { contains: category, mode: "insensitive" as const } }] : []), ...(visibility ? [{ visibility }] : []),
+    ...(department ? [{ departmentId: department }] : []), ...(owner ? [{ OR: [{ ownerUserId: owner }, { ownerUserId: null, createdByUserId: owner }] }] : []), ...(created ? [{ createdAt: created }] : []),
+  ];
+  const soon = new Date(`${clock.today}T00:00:00.000Z`); soon.setUTCDate(soon.getUTCDate() + DOCUMENT_EXPIRY_DAYS + 1);
+  const renew: Where = { expiresAt: { lt: soon } };
+  const archived: Where = { organizationId, archivedAt: { not: null } };
+  const scope = read("expiring") === "true" ? "EXPIRING" : read("scope");
+  if (scope === "ARCHIVED" && !access.canManage) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const where: Where = { AND: [scope === "ARCHIVED" ? archived : visible, list, ...filters, ...(scope === "EXPIRING" ? [renew] : []), ...(status ? [{ status }] : [])] };
+  const sort = read("sort");
+  const orderBy: Prisma.EnterpriseDocumentOrderByWithRelationInput = sort === "title_asc" ? { title: "asc" } : sort === "expires_asc" || scope === "EXPIRING" ? { expiresAt: "asc" } : { updatedAt: "desc" };
+  const count = (...parts: Where[]) => prisma.enterpriseDocument.count({ where: { AND: parts } });
+  const kept = [list, ...filters];
+  const [rows, total, expiring, withoutFile, filed, inLists] = await Promise.all([
+    prisma.enterpriseDocument.findMany({ where, orderBy: [orderBy, { id: "asc" }], skip: (page.page - 1) * page.pageSize, take: page.pageSize }),
     prisma.enterpriseDocument.count({ where }),
-    prisma.enterpriseDocument.count({ where: { AND: [base, { status: "ACTIVE" }] } }),
-    prisma.enterpriseDocument.count({ where: { AND: [base, { createdAt: { gte: recentSince } }] } }),
-    prisma.enterpriseDocument.count({ where: { AND: [base, { expiresAt: { gte: new Date(), lte: expirySoon } }] } }),
-    access.canManage ? prisma.enterpriseDocument.count({ where: { organizationId, status: "ARCHIVED" } }) : Promise.resolve(0),
+    count(visible, ...kept, renew), count(visible, ...kept, { status: "DRAFT" }), access.canManage ? count(archived, ...kept) : undefined,
+    read("counts") ? Promise.all(Object.entries(lists).map(async ([id, part]) => [id, await count(visible, part)] as const)) : [],
   ]);
-  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "documents", page } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, metrics: { active: activeCount, recent: recentCount, expiring: expiringCount, archived: archivedCount }, canManage: access.canManage, currentUserId: session.userId });
+  const items = await presentDocuments(organizationId, rows, session.userId, documentRights(access));
+  await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "documents", page: page.page } });
+  return NextResponse.json({
+    items, pagination: { ...page, total, pageCount: Math.max(1, Math.ceil(total / page.pageSize)) }, statusTotals: { EXPIRING: expiring, DRAFT: withoutFile, ...(filed === undefined ? {} : { ARCHIVED: filed }) },
+    ...(inLists.length ? { lists: Object.fromEntries(inLists) } : {}), canManage: access.canManage, canWrite: access.canCreate, currentUserId: session.userId,
+  });
 }
 
 export async function POST(req: Request, { params }: Params) {

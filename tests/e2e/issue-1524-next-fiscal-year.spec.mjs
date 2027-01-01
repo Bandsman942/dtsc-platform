@@ -106,7 +106,7 @@ test("the people who manage the accounting are told once before, and once it is 
   // The service speaks in the daytime of a company: this one lives where it is day now.
   const day = (timezone) => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())}T00:00:00.000Z`);
   const timezone = ["Africa/Kinshasa", "Asia/Tokyo", "America/Los_Angeles"].find((zone) => { const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(new Date())); return hour >= 8 && hour < 19; });
-  const KINDS = ["TASK", "REQUEST", "APPROVAL", "CONTRACT", "EMPLOYMENT", "QUOTE", "RECEIVABLE", "PAYABLE", "MAINTENANCE", "ASSET_RETURN", "PROJECT", "LOT"];
+  const KINDS = ["TASK", "REQUEST", "APPROVAL", "CONTRACT", "EMPLOYMENT", "QUOTE", "RECEIVABLE", "PAYABLE", "MAINTENANCE", "ASSET_RETURN", "PROJECT", "LOT", "DOCUMENT"];
   const secret = { authorization: `Bearer ${process.env.E2E_CRON_SECRET || process.env.CRON_SECRET}` };
   const run = async () => {
     // A new morning of the company.
