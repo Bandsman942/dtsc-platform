@@ -5,7 +5,7 @@ import { ReasonNote } from "@/components/enterprise/professional/project-parts";
 import { RecordSection } from "@/components/enterprise/professional/record-sections";
 import { RecordFacts } from "@/components/enterprise/professional/register-parts";
 import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, professionalErpNumber, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
-import { priorityName, workText } from "@/components/enterprise/professional/work-parts";
+import { priorityItems, workText } from "@/components/enterprise/professional/work-parts";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import type { ApprovalFamily } from "@/lib/enterprise/approval-facts";
@@ -50,7 +50,7 @@ function Submitted({ version, known, locale }: { version: Version; /** Said abov
     if (field === "sourceAmount") return money(value, words(held.sourceCurrencyCode));
     if (field === "targetAmount") return money(value, words(held.targetCurrencyCode));
     if (MONEY.includes(field)) return money(value);
-    if (field === "priority") return priorityName(locale, value);
+    if (field === "priority") return priorityItems(locale).find((priority) => priority.id === value)?.label || value;
     if (field === "requestType") return requestTypeLabel(locale, value);
     if (field === "leaveType") return professionalErpEnumLabel(locale, "leaveType", value);
     if (field === "quantity") return professionalErpNumber(value, locale, 6);

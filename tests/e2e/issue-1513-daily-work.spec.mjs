@@ -73,6 +73,8 @@ async function choose(page, scope, name) {
 const field = (page, name) => dialog(page).locator(`[name="${name}"]`);
 const told = (suffix, title) => expect.poll(() => db.notification.findFirst({ where: { userId: `${prefix}-${suffix}`, organizationId: org, title }, orderBy: { createdAt: "desc" } }), { message: `${suffix} : ${title}` }).not.toBeNull().then(() => db.notification.findFirstOrThrow({ where: { userId: `${prefix}-${suffix}`, organizationId: org, title }, orderBy: { createdAt: "desc" } }));
 async function accessible(page, where) {
+  // A message that leaves by itself covers the corner of a phone for a few seconds: the screen is measured once it has left.
+  await expect(page.locator('div[aria-live] > [role="status"], div[aria-live] > [role="alert"]')).toHaveCount(0);
   await settled(page);
   const audit = await new AxeBuilder({ page }).include(where).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(audit.violations.map((violation) => `${violation.id}: ${violation.nodes[0]?.html.slice(0, 160)}`)).toEqual([]);
@@ -270,8 +272,13 @@ test("the owner sets a reminder, and each date is recalled once to the person in
     expect(first.map((notice) => `${notice.title} ${notice.body}`).join(" ")).not.toMatch(/sacs|prix/);
     await recall();
     expect(await reminded()).toHaveLength(2);
+    // Opening the administration gave the company every module of its plan. One that it puts aside has nothing to recall.
+    await db.enterpriseModule.updateMany({ where: { organizationId: org, moduleCode: "CONTRACTS" }, data: { isEnabled: false } });
     const { active, items } = await (await boss.request.get(`${api}/administration/reminders`)).json();
-    expect([active, items.map((item) => item.kind), items.find((item) => item.kind === "TASK").sent]).toEqual([true, ["TASK", "REQUEST", "APPROVAL"], 2]);
+    const kinds = items.map((item) => item.kind);
+    expect([active, items.find((item) => item.kind === "TASK").sent]).toEqual([true, 2]);
+    expect(kinds).toEqual(expect.arrayContaining(["TASK", "REQUEST", "APPROVAL"]));
+    expect(kinds).not.toContain("CONTRACT");
 
     const phone = await clerk.newPage();
     await phone.goto(base + first[0].targetUrl);

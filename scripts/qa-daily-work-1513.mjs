@@ -186,4 +186,19 @@ const company = (...kinds) => [{ id: "org", status: "ACTIVE", organizationType: 
   assert.match(read("lib/enterprise/core-v2/access.ts"), /OR: \[\{ requestedByUserId: userId \}, \{ status: \{ not: "DRAFT" \}/, "a draft is seen by its author only");
   assert.ok(read("components/enterprise/professional/task-board.tsx").includes("task.actions.includes(step) ? step : null"), "a card goes only where the server lets it");
 }
+// What a form sends when its fields are left empty is accepted, and takes the former value away.
+{
+  const schemas = load(`${V2}validators`);
+  const empty = { assignedToUserId: null, departmentId: null, dueOn: null, priority: "NORMAL" };
+  for (const [name, body] of [
+    ["enterpriseTaskCreateSchema", { taskType: "TASK", title: "Compter le rayon", description: null, ...empty }],
+    ["enterpriseTaskUpdateSchema", { revision: 1, title: "Compter le rayon", description: null, ...empty }],
+    ["enterpriseRequestCreateSchema", { requestType: "GENERAL", title: "Deux chaises", description: "Pour l’accueil", submit: true, ...empty }],
+    ["enterpriseRequestUpdateSchema", { revision: 1, title: "Deux chaises", description: "Pour l’accueil", ...empty }],
+  ]) {
+    const parsed = schemas[name].safeParse(body);
+    assert.ok(parsed.success, `${name}: ${parsed.error?.message}`);
+    assert.deepEqual([parsed.data.assignedToUserId, parsed.data.departmentId, parsed.data.dueOn], [null, null, null], name);
+  }
+}
 console.log("Daily work #1513: rights, completion, notices, reminders, settings and screens are consistent.");

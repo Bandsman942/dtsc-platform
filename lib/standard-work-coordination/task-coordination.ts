@@ -11,7 +11,7 @@ export const taskCoordinationActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("DELETE_CHECKLIST"), checklistItemId: z.string().cuid() }),
   z.object({ action: z.literal("ADD_DEPENDENCY"), predecessorTaskId: z.string().cuid(), dependencyType: z.enum(["BLOCKS", "FINISH_TO_START"]).default("BLOCKS") }),
   z.object({ action: z.literal("REMOVE_DEPENDENCY"), dependencyId: z.string().cuid() }),
-  z.object({ action: z.literal("ADD_BLOCKER"), reason: z.string().trim().min(3).max(2000), responsibleUserId: z.string().cuid().nullable().optional() }),
+  z.object({ action: z.literal("ADD_BLOCKER"), reason: z.string().trim().min(3).max(2000), responsibleUserId: z.string().trim().min(1).max(160).nullable().optional() }),
   z.object({ action: z.literal("RESOLVE_BLOCKER"), blockerId: z.string().cuid(), resolutionComment: z.string().trim().min(3).max(2000) }),
 ]);
 
