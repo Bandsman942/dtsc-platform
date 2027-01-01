@@ -1,3 +1,12 @@
+## 2027-01-01 — v1.97.1 candidate — Écritures datées du jour de l’entreprise (#1527)
+
+- Entre minuit et 1 h à Kinshasa, les écritures automatiques prenaient la date de la veille : ventes, retours, mobile money, recharges, stock, factures et paiements de comptoir, annulations. Elles prennent le jour de l’entreprise, dans son fuseau.
+- Le contrôle fait avant une vente, l’annulation et l’écriture donnent le même verdict sur la période.
+- Le taux de change saisi pour un jour sert dès la première minute de ce jour.
+- Une date choisie par une personne ne change pas. L’heure exacte reste sur l’opération.
+- Les écritures déjà comptabilisées ne bougent pas.
+- Aucune migration.
+
 ## 2027-01-01 — v1.97.0 candidate — Tâches, demandes et validations au nouveau design, et rappels (#1513)
 
 - Tâches : « Mes tâches », « Équipe » et « Projets ». En retard, aujourd’hui et bloquées en un geste. Tableau à glisser sur ordinateur. Une tâche terminée se rouvre.

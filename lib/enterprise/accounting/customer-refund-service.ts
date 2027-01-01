@@ -13,6 +13,7 @@ import { resolveCashSessionForConfirmation } from "@/lib/enterprise/accounting/p
 import { retailFinanceReadSiteScope, RETAIL_OWNER_ROLES, requireRetailSiteCapability } from "@/lib/enterprise/retail/site-access";
 import { readRetailInvoiceReturnPolicy, readRetailInvoiceReturnPolicySnapshot } from "@/lib/enterprise/retail/invoice-return-policy";
 import { prisma } from "@/lib/prisma";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 function money(value: Prisma.Decimal.Value) {
   return new Prisma.Decimal(value).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
@@ -716,7 +717,7 @@ export async function prepareSalesCreditNoteForRefundAmount(
         number: financeReference("CN"),
         salesInvoiceId: invoice.id,
         reason,
-        creditDate: new Date(),
+        creditDate: await onCompanyDayTx(tx, organizationId, new Date()),
         currencyCode: invoice.currencyCode,
         subtotal,
         taxTotal,
@@ -784,7 +785,7 @@ export async function createExactSalesCreditNoteForRefund(
         number: financeReference("CN"),
         salesInvoiceId: invoice.id,
         reason,
-        creditDate: new Date(),
+        creditDate: await onCompanyDayTx(tx, organizationId, new Date()),
         currencyCode: invoice.currencyCode,
         subtotal,
         taxTotal,

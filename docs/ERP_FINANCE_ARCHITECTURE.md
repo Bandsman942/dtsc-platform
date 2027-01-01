@@ -121,6 +121,17 @@ The six iteration 5 modules are `PROFESSIONAL_READY` and remain `commercializabl
 
 **Tests E2E manuels préparés — validation du propriétaire en attente.**
 
+## Jour de l’entreprise (#1527)
+
+- `accountingDate` est un jour, celui que vit l’entreprise dans `Organization.timezone`. `onCompanyDayTx()` (`company-day.ts`) est la seule règle.
+- Une date sans heure, donc à minuit UTC, a été choisie par une personne : elle ne change pas.
+- Un instant garde son heure si UTC lit le même jour. Sinon il prend le bord le plus proche du jour de l’entreprise : 00:30 à Kinshasa le 1er février donne `2027-02-01T00:00:00.000Z`.
+- La règle s’applique une fois à chaque entrée : `postBusinessEventTx()`, `reverseJournalEntryTx()`, `assertPostingDateCovered()`, l’état de préparation de Finance, la lecture d’un taux, et la création d’une facture, d’un paiement ou d’un avoir de comptoir. Un constructeur d’écriture transmet le moment de sa source, sans le convertir.
+- Un lecteur qui s’arrête à « maintenant » passe par la même règle : juste après minuit, le jour de l’entreprise n’a pas encore commencé en UTC.
+- Une écriture comptabilisée avant la version 1.97.1 garde sa date. Elle se corrige par contre-passation.
+
+Preuves : `scripts/qa-accounting-company-day-1527.mjs` et `scripts/qa-accounting-company-day-1527-postgres.mjs`.
+
 ## Changement d’exercice (#1521)
 
 - **Calendrier géré par DTSC.** Plan actif `DTSC-SYSTEM-OHADA` : `ensureSystemFiscalCalendarForDateTx()` crée l’exercice civil et ses douze périodes à la première écriture datée hors de tout exercice.

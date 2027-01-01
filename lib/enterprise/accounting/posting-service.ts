@@ -15,6 +15,7 @@ import { ensureSystemFiscalCalendarForDateTx } from "@/lib/enterprise/accounting
 import { capitalizeNonRecoverableAcquisitionCostTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-service";
 import { assertAcquisitionJournalCorrectionAllowedTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-guards";
 import { recordPostedTaxApplicationsTx } from "@/lib/enterprise/accounting/tax-engine";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type PostingInput = {
   postingEvent: PostingEvent;
@@ -215,11 +216,19 @@ export async function postBusinessEventTx(
         },
       });
   const builder = getPostingBuilderV2(input.postingEvent);
-  const document = await builder(tx, {
+  const built = await builder(tx, {
     organizationId,
     sourceEntityType: input.sourceEntityType,
     sourceEntityId: input.sourceEntityId,
   });
+  // Every builder gives the moment of its source: the entry belongs to the day that the company was living (#1527).
+  const accountingDate = await onCompanyDayTx(tx, organizationId, built.accountingDate);
+  const sameMoment = built.documentDate?.getTime() === built.accountingDate.getTime();
+  const document: PostingDocument = {
+    ...built,
+    accountingDate,
+    documentDate: sameMoment ? accountingDate : built.documentDate ? await onCompanyDayTx(tx, organizationId, built.documentDate) : built.documentDate,
+  };
   if (document.organizationId !== organizationId || document.sourceEntityId !== input.sourceEntityId) {
     throw new EnterpriseAccountingError("POSTING_SOURCE_SCOPE_MISMATCH", 409);
   }

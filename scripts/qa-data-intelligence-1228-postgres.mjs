@@ -1457,6 +1457,8 @@ async function verifyExactInventoryCost(organizationId, actor) {
   });
   const { valueInventoryReceipt, valueInventoryIssueTx, getInventoryValuation } = load("@/lib/enterprise/accounting/inventory-accounting-service");
   const { valueRetailInventoryReturnTx } = load("@/lib/enterprise/retail/accounting");
+  // What is posted now is dated of the day of the company, which begins before the one of UTC (#1527).
+  const companyNow = () => load("@/lib/enterprise/accounting/company-day").onCompanyDay(new Date(), "Africa/Kinshasa");
   const { ordinaryInventoryHistorySql, verifiedInventoryTransfersSql } = load("@/lib/enterprise/accounting/inventory-ordinary-history");
   const {
     prepareValuedTransferDispatchTx, completeValuedTransferDispatchTx, prepareValuedTransferReceiptTx, completeValuedTransferReceiptTx,
@@ -1513,7 +1515,7 @@ async function verifyExactInventoryCost(organizationId, actor) {
       } });
     }
     async function valueIs(expectedQuantity, expectedValue) {
-      const [history] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), coordinates));
+      const [history] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, companyNow(), coordinates));
       assert.deepEqual([history?.quantity.toFixed(), history?.value.toFixed()], [expectedQuantity, expectedValue]);
       const [current] = await getInventoryValuation(organizationId, coordinates);
       assert.equal(current?.value.toFixed() ?? "0", expectedValue);
@@ -1592,7 +1594,7 @@ async function verifyExactInventoryCost(organizationId, actor) {
     const [received] = await tx.$queryRaw(verifiedInventoryTransfersSql(organizationId));
     assert.equal(received.totalCost.toFixed(), "4.166667");
     assert(received.receiptRecognized instanceof Date);
-    const [destinationHistory] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), incomingCoordinates));
+    const [destinationHistory] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, companyNow(), incomingCoordinates));
     assert.deepEqual([destinationHistory.quantity.toFixed(), destinationHistory.value.toFixed()], ["5", "4.166667"]);
     const [current] = await getInventoryValuation(organizationId, incomingCoordinates);
     assert.equal(current.value.toFixed(), "4.166667");

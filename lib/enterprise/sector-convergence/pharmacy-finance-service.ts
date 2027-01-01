@@ -26,6 +26,7 @@ import { ensureCanonicalFinanceModulesForOrganization } from "@/lib/enterprise/f
 import { EnterpriseSectorConvergenceError } from "@/lib/enterprise/sector-convergence/errors";
 import { isSectorConvergenceEnabled, SECTOR_CONVERGENCE_FLAGS } from "@/lib/enterprise/sector-convergence/flags";
 import { beginSectorSync, completeSectorSync, failSectorSync, sectorIdempotencyKey } from "@/lib/enterprise/sector-convergence/sync-service";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 async function requireRefundFinanceCapabilities(
   organizationId: string,
@@ -166,7 +167,7 @@ export async function convergePharmacySaleInvoice(
           number: financeReference("INV-PH"),
           businessPartyId: party.id,
           status: "DRAFT",
-          invoiceDate: current.saleDate,
+          invoiceDate: await onCompanyDayTx(tx, organizationId, current.saleDate),
           currencyCode: current.currency,
           subtotal,
           discountTotal,

@@ -1,3 +1,9 @@
+## Jour de l’entreprise · #1527
+
+- [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.
+- [ ] Le 1er d’un mois, entre minuit et 1 h, vendre alors que le mois précédent est clôturé : la vente est acceptée.
+- [ ] Le même jour, le rapport de boutique et le grand livre comptent la vente à la même date.
+
 ## Changement d’année · #1521
 
 - [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.

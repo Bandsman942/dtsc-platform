@@ -5,6 +5,7 @@ import { assertRetailInvoiceReturnSettlementReadinessTx } from "@/lib/enterprise
 import { readRetailInvoiceReturnPolicy, readRetailInvoiceReturnPolicySnapshot } from "@/lib/enterprise/retail/invoice-return-policy";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { RETAIL_OWNER_ROLES, siteStaffCapabilities } from "@/lib/enterprise/retail/site-access";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 /**
  * Safe auto-post subset of #1222: the approved return has ZERO refundable
@@ -96,7 +97,7 @@ export async function settleUnpaidRetailInvoiceCreditTx(
     data: {
       organizationId, number: financeReference("CN"), salesInvoiceId: invoiceId,
       reason: `Retour Retail ${request.number}: ${request.reason}`.slice(0, 1000),
-      creditDate: now, currencyCode: invoice.currencyCode,
+      creditDate: await onCompanyDayTx(tx, organizationId, now), currencyCode: invoice.currencyCode,
       subtotal, taxTotal, grandTotal: plan.refundAmount,
       status: "APPROVED", createdByUserId: actorUserId,
       approvedByUserId: actorUserId, approvedAt: now,

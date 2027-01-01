@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { money } from "@/lib/enterprise/accounting/helpers";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 export type EnterpriseExchangeRateResolution = {
   rate: Prisma.Decimal;
@@ -41,12 +42,13 @@ export async function resolveExchangeRateDetails(
     };
   }
 
+  const rateDate = await onCompanyDayTx(tx, input.organizationId, input.rateDate);
   const direct = await tx.enterpriseExchangeRate.findFirst({
     where: {
       organizationId: input.organizationId,
       sourceCurrencyCode,
       targetCurrencyCode,
-      rateDate: { lte: input.rateDate },
+      rateDate: { lte: rateDate },
       status: "ACTIVE",
     },
     orderBy: [{ rateDate: "desc" }, { createdAt: "desc" }],
@@ -69,7 +71,7 @@ export async function resolveExchangeRateDetails(
       organizationId: input.organizationId,
       sourceCurrencyCode: targetCurrencyCode,
       targetCurrencyCode: sourceCurrencyCode,
-      rateDate: { lte: input.rateDate },
+      rateDate: { lte: rateDate },
       status: "ACTIVE",
     },
     orderBy: [{ rateDate: "desc" }, { createdAt: "desc" }],

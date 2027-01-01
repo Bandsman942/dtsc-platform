@@ -14,6 +14,7 @@ import { applyStockMovementTx } from "@/lib/enterprise/inventory/service";
 import { prisma } from "@/lib/prisma";
 import { applyGamingRelationshipBenefitTx, resolveGamingRelationshipBenefitTx } from "@/lib/enterprise/relationship-benefits/gaming-adapter";
 import type { z } from "zod";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type PrepareInput = z.infer<typeof gamingCheckoutPrepareSchema>;
 
@@ -241,14 +242,15 @@ export async function prepareGamingCheckout(organizationId: string, actorUserId:
       const taxTotal = gamingMoney(extraLines.reduce((total, line) => total.plus(line.tax), gamingMoney(0)));
       const grandTotal = gamingMoney(extraLines.reduce((total, line) => total.plus(line.total), serviceNetAmount));
       const serviceDescription = pricingSnapshotServiceName(session.pricingSnapshotJson) || service.name;
+      const invoiceDate = await onCompanyDayTx(tx, organizationId, new Date());
       const invoice = await tx.enterpriseSalesInvoice.create({
         data: {
           organizationId,
           number: financeReference("INV"),
           businessPartyId: businessParty.id,
           status: "PENDING_APPROVAL",
-          invoiceDate: new Date(),
-          dueDate: new Date(),
+          invoiceDate,
+          dueDate: invoiceDate,
           currencyCode: session.currency,
           paymentTerms: "Point of service",
           notes: `Gaming session ${session.reference}`,

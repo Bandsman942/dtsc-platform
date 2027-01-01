@@ -5,6 +5,7 @@ import { assertSectorLineTaxProvenance } from "@/lib/enterprise/sector-convergen
 import { EnterpriseSectorConvergenceError } from "@/lib/enterprise/sector-convergence/errors";
 import { isSectorConvergenceEnabled, SECTOR_CONVERGENCE_FLAGS } from "@/lib/enterprise/sector-convergence/flags";
 import { beginSectorSync, completeSectorSync, failSectorSync } from "@/lib/enterprise/sector-convergence/sync-service";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 export type HealthPayerComponentInput = {
   payerType: "PATIENT" | "INSURER" | "EMPLOYER" | "PARTNER" | "OTHER_THIRD_PARTY";
@@ -92,7 +93,7 @@ export async function convergeHealthMedicalInvoice(
           number: financeReference("INV-HL"),
           businessPartyId: patientProfile.businessPartyId,
           status: "DRAFT",
-          invoiceDate: current.invoiceDate,
+          invoiceDate: await onCompanyDayTx(tx, organizationId, current.invoiceDate),
           dueDate: current.dueDate,
           currencyCode: current.currency,
           subtotal: money(current.subtotalAmount),
