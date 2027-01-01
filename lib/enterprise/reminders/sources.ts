@@ -53,6 +53,9 @@ export const REMINDER_SOURCES: Record<ReminderKind, Read> = {
   },
   APPROVAL: async (db, organizationId, clock, after) => (await db.enterpriseApproval.findMany({ where: { organizationId, archivedAt: null, status: "PENDING", requestedAt: waited(clock, after), targetEntityType: { not: "EnterpriseMeetingMinutesVersion" } }, orderBy: { requestedAt: "asc" }, take: LIMIT, select: { id: true, requestedAt: true, approverUserId: true } }))
     .map((row) => ({ entityType: "EnterpriseApproval", entityId: row.id, userId: row.approverUserId, when: formatEnterpriseBusinessDate(row.requestedAt, clock.timezone), stage: "WAITING", url: link("VALIDATIONS", "approval", row.id) })),
+  // A title can say too much on a locked phone: the reminder says what to do, the record says which one.
+  DOCUMENT: async (db, organizationId, clock, before) => recalled(await db.enterpriseDocument.findMany({ where: { organizationId, archivedAt: null, expiresAt: days(clock, before, false) }, orderBy: { expiresAt: "asc" }, take: LIMIT, select: { id: true, expiresAt: true, ownerUserId: true, createdByUserId: true } }),
+    clock, "EnterpriseDocument", (row) => row.expiresAt, (row) => row.ownerUserId || row.createdByUserId, (row) => link("DOCUMENTS", "document", row.id)),
   // The notice that the contract itself provides comes first when it is longer.
   CONTRACT: async (db, organizationId, clock, before) => {
     const rows = await db.enterpriseContract.findMany({ where: { organizationId, archivedAt: null, status: { in: ["ACTIVE", "SUSPENDED"] }, endDate: days(clock, 365, false), OR: [{ endDate: { lt: addDays(clock.today, before + 1) } }, { renewalNoticeDays: { gt: before } }] }, orderBy: { endDate: "asc" }, take: LIMIT, select: { id: true, reference: true, endDate: true, renewalNoticeDays: true, ownerUserId: true, createdByUserId: true } });

@@ -259,6 +259,8 @@
   "wk.m.to.REQUEST": "au destinataire, sinon au responsable du département ou aux administrateurs",
   "wk.m.APPROVAL": "Validations en attente",
   "wk.m.to.APPROVAL": "au validateur, trois fois au plus",
+  "wk.m.DOCUMENT": "Documents à renouveler",
+  "wk.m.to.DOCUMENT": "au responsable du document, sinon à son auteur",
   "wk.m.CONTRACT": "Contrats qui se terminent",
   "wk.m.to.CONTRACT": "au responsable du contrat ; le préavis du contrat compte s’il est plus long",
   "wk.m.EMPLOYMENT": "Fins de contrat de travail et d’essai",

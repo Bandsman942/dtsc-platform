@@ -4,8 +4,10 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { canAccessEnterpriseDocument, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
-import { archiveEnterpriseDocument, updateEnterpriseDocument } from "@/lib/enterprise/procurement/document-service";
-import { enterpriseDocumentArchiveSchema, enterpriseDocumentUpdateSchema } from "@/lib/enterprise/procurement/validators";
+import { readDocumentLinks } from "@/lib/enterprise/procurement/document-links";
+import { documentInHand, documentRights, presentDocuments, readDocumentHistory, readDocumentParts } from "@/lib/enterprise/procurement/document-record";
+import { archiveEnterpriseDocument, restoreEnterpriseDocument, updateEnterpriseDocument } from "@/lib/enterprise/procurement/document-service";
+import { enterpriseDocumentArchiveSchema, enterpriseDocumentRestoreSchema, enterpriseDocumentUpdateSchema } from "@/lib/enterprise/procurement/validators";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -19,17 +21,16 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId, id } = await params;
   const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const document = await canAccessEnterpriseDocument({ organizationId, userId: session.userId, canManage: access.canManage, documentId: id });
+  // Whoever manages the module also opens what was archived, to bring it back.
+  const document = await canAccessEnterpriseDocument({ organizationId, userId: session.userId, canManage: access.canManage, documentId: id })
+    || (access.canManage ? await prisma.enterpriseDocument.findFirst({ where: { id, organizationId, archivedAt: { not: null } } }) : null);
   if (!document) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const [versions, grants, links, events, comments] = await Promise.all([
-    prisma.enterpriseDocumentVersion.findMany({ where: { organizationId, documentId: id }, orderBy: { versionNumber: "desc" }, take: 50 }),
-    access.canManage || document.createdByUserId === session.userId || document.ownerUserId === session.userId ? prisma.enterpriseDocumentAccess.findMany({ where: { organizationId, documentId: id }, orderBy: { createdAt: "desc" }, take: 100 }) : Promise.resolve([]),
-    prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseDocument", sourceEntityId: id }, { targetEntityType: "EnterpriseDocument", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 50 }),
-    prisma.enterpriseOperationalEvent.findMany({ where: { organizationId, entityType: "EnterpriseDocument", entityId: id }, orderBy: { createdAt: "desc" }, take: 30 }),
-    prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterpriseDocument", entityId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 20 }),
-  ]);
+  const headers = { "Cache-Control": "private, no-store" };
+  if (new URL(req.url).searchParams.get("part") === "history") return NextResponse.json({ items: await readDocumentHistory(organizationId, id) }, { headers });
+  const [record] = await presentDocuments(organizationId, [document], session.userId, documentRights(access));
+  const [parts, links] = await Promise.all([readDocumentParts(document, record.actions.includes("SHARE")), readDocumentLinks(organizationId, session.userId, id)]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "documents", documentId: id } });
-  return NextResponse.json({ document, versions, grants, links, events, comments, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({ document: { ...record, ...parts, links }, canManage: access.canManage, currentUserId: session.userId }, { headers });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -40,17 +41,41 @@ export async function PATCH(req: Request, { params }: Params) {
   const limited = await rateLimit(getRateLimitKey(req, `enterprise-document-update:${session.userId}`), 120, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, id } = await params;
-  const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "write" });
-  if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const current = await canAccessEnterpriseDocument({ organizationId, userId: session.userId, canManage: access.canManage, documentId: id });
-  if (!current || (!access.canManage && current.createdByUserId !== session.userId && current.ownerUserId !== session.userId)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const held = await documentInHand({ session, organizationId, id });
+  if (!held?.may("EDIT")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const parsed = enterpriseDocumentUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "DOCUMENT_UPDATE_INPUT_INVALID", req);
+  // Who sees a document, and who is in charge of it, stays with whoever holds it.
+  if (!held.may("SHARE") && ["visibility", "ownerUserId", "departmentId"].some((field) => parsed.data[field as "visibility"] !== undefined)) return NextResponse.json({ error: "DOCUMENT_FIELD_FORBIDDEN", message: "Seul le responsable du document change qui y a accès." }, { status: 403 });
   try {
     const document = await updateEnterpriseDocument(organizationId, id, session.userId, parsed.data);
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_DOCUMENT_UPDATED", entity: "EnterpriseDocument", entityId: id, request: req, metadata: { organizationId } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "documents", documentId: id } });
     return NextResponse.json({ ok: true, document });
+  } catch (error) {
+    const normalized = normalizeEnterpriseCoreV2Error(error);
+    return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status });
+  }
+}
+
+/** Brings an archived document back, as it was. */
+export async function POST(req: Request, { params }: Params) {
+  const startedAt = Date.now();
+  if (!isSameOriginRequest(req)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const limited = await rateLimit(getRateLimitKey(req, `enterprise-document-archive:${session.userId}`), 80, 60 * 60 * 1000);
+  if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  const { organizationId, id } = await params;
+  const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "manage" });
+  if (!access?.canManage) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const parsed = enterpriseDocumentRestoreSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return enterpriseValidationErrorResponse(parsed.error, "DOCUMENT_RESTORE_INPUT_INVALID", req);
+  try {
+    await restoreEnterpriseDocument(organizationId, id, session.userId, parsed.data.revision);
+    await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_DOCUMENT_RESTORED", entity: "EnterpriseDocument", entityId: id, request: req, metadata: { organizationId } });
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "documents", documentId: id } });
+    return NextResponse.json({ ok: true });
   } catch (error) {
     const normalized = normalizeEnterpriseCoreV2Error(error);
     return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status });

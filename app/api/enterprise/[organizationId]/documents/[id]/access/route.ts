@@ -3,7 +3,7 @@ import { enterpriseValidationErrorResponse } from "@/lib/enterprise/common/http"
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
-import { canAccessEnterpriseDocument, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
+import { documentInHand } from "@/lib/enterprise/procurement/document-record";
 import { grantEnterpriseDocumentAccess, revokeEnterpriseDocumentAccess } from "@/lib/enterprise/procurement/document-service";
 import { enterpriseDocumentAccessSchema } from "@/lib/enterprise/procurement/validators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -17,11 +17,9 @@ async function mutationContext(req: Request, organizationId: string, id: string)
   if (!session) return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   const limited = await rateLimit(getRateLimitKey(req, `enterprise-document-access:${session.userId}`), 100, 60 * 60 * 1000);
   if (!limited.ok) return { response: NextResponse.json({ error: "Too many requests" }, { status: 429 }) };
-  const access = await getEnterpriseProcurementAccess({ session, organizationId, moduleCode: "DOCUMENTS", action: "write" });
-  if (!access) return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  const document = await canAccessEnterpriseDocument({ organizationId, userId: session.userId, canManage: access.canManage, documentId: id });
-  if (!document || (!access.canManage && document.createdByUserId !== session.userId && document.ownerUserId !== session.userId)) return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  return { session, access, document };
+  const held = await documentInHand({ session, organizationId, id });
+  if (!held?.may("SHARE")) return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  return { session };
 }
 
 export async function POST(req: Request, { params }: Params) {

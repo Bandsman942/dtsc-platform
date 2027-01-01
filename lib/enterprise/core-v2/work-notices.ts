@@ -7,7 +7,7 @@ import { buildWebPushDomainEventData } from "@/lib/push/queue";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 /**
- * What happens to a task, a request or an approval, told once to each person it concerns, in their language, with a link to
+ * What happens to a task, a request, an approval or a document, told once to each person it concerns, in their language, with a link to
  * the record itself. A reason is never written here: a notice shows on a locked phone, the record keeps the reason.
  */
 const SAID = {
@@ -34,11 +34,16 @@ const SAID = {
   "approval.changes": ["Correction demandée", "Changes requested"],
   "approval.resent": ["Correction à relire", "Corrected, to review"],
   "approval.cancelled": ["Validation annulée", "Approval cancelled"],
+  "document.shared": ["Un document est partagé avec vous", "A document was shared with you"],
+  "document.owner": ["Un document vous est confié", "A document is now in your charge"],
 } as const satisfies Record<string, readonly [string, string]>;
 export type WorkNotice = keyof typeof SAID;
 
-const TYPE = { task: "ENTERPRISE_TASK", request: "ENTERPRISE_REQUEST", approval: "ENTERPRISE_APPROVAL" } as const;
-const LINK = { task: "TASK", request: "REQUEST", approval: "APPROVAL" } as const;
+const TYPE = { task: "ENTERPRISE_TASK", request: "ENTERPRISE_REQUEST", approval: "ENTERPRISE_APPROVAL", document: "ENTERPRISE_DOCUMENT" } as const;
+const LINK = { task: "TASK", request: "REQUEST", approval: "APPROVAL", document: "DOCUMENT" } as const;
+
+/** The title of a document can say too much on a locked phone. */
+const UNNAMED = ["Ouvrez Documents pour le consulter.", "Open Documents to read it."] as const;
 
 type Told = {
   organizationId: string; actorUserId: string; notice: WorkNotice; people: Array<string | null | undefined>;
@@ -55,7 +60,7 @@ export async function tellWork(tx: Prisma.TransactionClient, told: Told) {
     const en = Boolean(user.locale?.toLowerCase().startsWith("en"));
     return {
       id: deterministicNotificationId(`work:${told.notice}:${told.id}:${told.revision}:${userId}`), userId, organizationId: told.organizationId, type: TYPE[domain],
-      title: SAID[told.notice][en ? 1 : 0], body: told.targetEntityType ? enterpriseApprovalTargetLabel(told.targetEntityType, en ? "en" : "fr") : told.name || "",
+      title: SAID[told.notice][en ? 1 : 0], body: told.targetEntityType ? enterpriseApprovalTargetLabel(told.targetEntityType, en ? "en" : "fr") : told.name || (domain === "document" ? UNNAMED[en ? 1 : 0] : ""),
       targetUrl: told.targetUrl || workCoordinationDeepLink(LINK[domain], told.id),
     };
   });

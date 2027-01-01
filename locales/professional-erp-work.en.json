@@ -259,6 +259,8 @@
   "wk.m.to.REQUEST": "to the recipient, else to the head of the department or the administrators",
   "wk.m.APPROVAL": "Pending approvals",
   "wk.m.to.APPROVAL": "to the approver, three times at most",
+  "wk.m.DOCUMENT": "Documents to renew",
+  "wk.m.to.DOCUMENT": "to the person in charge of the document, or its author",
   "wk.m.CONTRACT": "Contracts that end",
   "wk.m.to.CONTRACT": "to the person in charge; the notice period of the contract counts if it is longer",
   "wk.m.EMPLOYMENT": "Ends of employment contracts and trials",

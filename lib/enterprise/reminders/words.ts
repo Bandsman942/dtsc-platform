@@ -4,6 +4,7 @@ import type { ReminderKind } from "@/lib/enterprise/reminders/catalog";
 type Words = { fr: [string, string]; en: [string, string] };
 const COMING: Record<Exclude<ReminderKind, "REQUEST" | "APPROVAL">, Words> = {
   TASK: { fr: ["Une tâche arrive à échéance", "{count} tâches arrivent à échéance"], en: ["A task is due soon", "{count} tasks are due soon"] },
+  DOCUMENT: { fr: ["Un document est à renouveler", "{count} documents sont à renouveler"], en: ["A document must be renewed", "{count} documents must be renewed"] },
   CONTRACT: { fr: ["Un contrat se termine bientôt", "{count} contrats se terminent bientôt"], en: ["A contract ends soon", "{count} contracts end soon"] },
   EMPLOYMENT: { fr: ["Une échéance de contrat de travail approche", "{count} échéances de contrats de travail approchent"], en: ["A date on an employment contract is near", "{count} dates on employment contracts are near"] },
   QUOTE: { fr: ["Un devis expire bientôt", "{count} devis expirent bientôt"], en: ["A quote expires soon", "{count} quotes expire soon"] },
