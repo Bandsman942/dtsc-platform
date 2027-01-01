@@ -342,8 +342,8 @@ test("a published version is changed beside the one that works, on a computer, i
     const french = /\b(le|la|les|des|une|est|pas|avec|pour|Rapports?|Aucune?|Dépens|Achats|Arrêté|Terminé|Brouillon)\b/;
     await page.goto(`${modules}/REPORTS`);
     await expect(page.getByRole("button", { name: "New report" })).toBeVisible();
-    // Nobody named it: it bears the name of its kind in the language of the reader.
-    await expect(row(page, "Budget against actual")).toBeVisible();
+    // Nobody named it: it bears the name of its kind in the language of the reader. The programmed one is a second report once the first is a few minutes old.
+    await expect(row(page, "Budget against actual").first()).toBeVisible();
     await expect(page.locator("main")).not.toContainText(french);
     await accessible(page, "main");
     await page.screenshot({ path: testInfo.outputPath("reports-en-1440.png") });
