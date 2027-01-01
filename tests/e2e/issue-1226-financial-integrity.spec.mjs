@@ -53,13 +53,14 @@ function daysAround(now){
   const to=new Date(now);to.setUTCDate(to.getUTCDate()+2);
   return {from,to};
 }
-/** The seed opens the year and one past month: the month of the test is opened here. */
+/** The seed opens 2026 and one of its months: the year and the month of the test are opened here. */
 async function openPeriod(now){
   const {from,to}=daysAround(now);
   const period=await prisma.enterpriseFiscalPeriod.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN",fiscalYear:{status:"OPEN"}},orderBy:{startDate:"desc"}});
   if(period)return period;
-  const year=await prisma.enterpriseFiscalYear.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN"}});
-  if(!year)throw new Error("Synthetic fiscal year not seeded");
+  const calendar=now.getUTCFullYear();
+  const year=await prisma.enterpriseFiscalYear.findFirst({where:{organizationId,startDate:{lte:now},endDate:{gte:now},status:"OPEN"}})
+    ??await prisma.enterpriseFiscalYear.create({data:{organizationId,code:`FY${calendar}-H1226`,startDate:new Date(Date.UTC(calendar,0,1)),endDate:new Date(Date.UTC(calendar+1,0,1)-1),status:"OPEN",createdByUserId:owner.id,openedAt:now}});
   return prisma.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:year.id,code:"H1226-"+randomUUID(),startDate:from,endDate:to,status:"OPEN",createdByUserId:owner.id}});
 }
 async function contextPair(browser){
