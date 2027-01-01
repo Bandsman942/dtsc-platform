@@ -13,6 +13,8 @@ import { WORKFLOW_LIMITS, WORKFLOW_STEP_TYPES, type WorkflowStepType } from "@/l
 import { EnterpriseWorkflowError, normalizeWorkflowError, safeWorkflowFailureMessage } from "@/lib/enterprise/workflows/errors";
 import { WORKFLOW_STEP_HANDLERS } from "@/lib/enterprise/workflows/steps";
 import type { WorkflowStepHandlerContext, WorkflowStepHandlerResult } from "@/lib/enterprise/workflows/steps/types";
+import { isStopped } from "@/lib/enterprise/workflows/run-rules";
+import { tellWorkflowStopped } from "@/lib/enterprise/workflows/stop-notice";
 import { workflowConditionSchema } from "@/lib/enterprise/workflows/validators";
 import { prisma } from "@/lib/prisma";
 
@@ -186,13 +188,18 @@ export async function startWorkflowRun({
 export async function advanceWorkflowRun(runId: string) {
   const token = await acquireWorkflowExecution(runId);
   if (!token) return loadRun(runId);
+  let stopped: Awaited<ReturnType<typeof loadRun>> | null = null;
   try {
-    return await advanceClaimedWorkflowRun(runId, token);
+    const run = await advanceClaimedWorkflowRun(runId, token);
+    // Only a run that could go on is taken here: one that is stopped now has just stopped.
+    if (isStopped(run.status)) stopped = run;
+    return run;
   } catch (error) {
     if (error instanceof EnterpriseWorkflowError && error.code === "WORKFLOW_EXECUTION_LEASE_LOST") return loadRun(runId);
     throw error;
   } finally {
     await releaseWorkflowExecution(runId, token);
+    if (stopped) await tellWorkflowStopped(stopped);
   }
 }
 

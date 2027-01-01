@@ -7,7 +7,8 @@ import { ENTERPRISE_REPORT_TYPES } from "@/lib/enterprise/finance/constants";
 import { enterpriseBudgetVisibilityWhere, enterpriseExpenseVisibilityWhere } from "@/lib/enterprise/finance/access";
 import { enterpriseMoney, enterpriseMoneyZero } from "@/lib/enterprise/finance/money";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
-import { resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { enterpriseBusinessDateStart, resolveEnterpriseBusinessDate } from "@/lib/enterprise/business-context";
+import { followingCivilDate } from "@/lib/enterprise/retail/civil-date";
 import { enterprisePurchaseVisibilityWhere } from "@/lib/enterprise/procurement/access";
 import { addEnterpriseOperationalEvent, createEnterpriseLink, nullable, requireEnterpriseSourceReference } from "@/lib/enterprise/procurement/shared";
 import type { enterpriseReportActionSchema, enterpriseReportGenerateSchema } from "@/lib/enterprise/finance/validators";
@@ -38,6 +39,15 @@ function periodWhere(periodStart?: string | null, periodEnd?: string | null) {
   const start = dateOrUndefined(periodStart);
   const end = dateOrUndefined(periodEnd);
   return { start, end };
+}
+
+/** A purchase and a receipt keep their hour: the last day of the period counts until its last minute, at the hour of the company. */
+async function momentWhere(tx: Tx, organizationId: string, from?: string | null, to?: string | null) {
+  const periodStart = from?.slice(0, 10), periodEnd = to?.slice(0, 10);
+  if (!periodStart && !periodEnd) return null;
+  const organization = await tx.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+  const timezone = organization?.timezone || "Africa/Kinshasa";
+  return { ...(periodStart ? { gte: enterpriseBusinessDateStart(periodStart, timezone) } : {}), ...(periodEnd ? { lt: enterpriseBusinessDateStart(followingCivilDate(periodEnd), timezone) } : {}) };
 }
 
 function listLength(value: unknown) {
@@ -191,13 +201,13 @@ async function expenseSummarySnapshot(tx: Tx, organizationId: string, input: Rep
 }
 
 async function procurementSummarySnapshot(tx: Tx, organizationId: string, input: ReportGenerateInput, scope: ReportSourceScope) {
-  const { start, end } = periodWhere(input.periodStart, input.periodEnd);
-  const purchaseWhere: Prisma.EnterprisePurchaseWhereInput = { ...scope.purchase, ...(input.currency ? { currency: input.currency } : {}), ...(input.departmentId ? { departmentId: input.departmentId } : {}), ...(input.supplierId ? { supplierId: input.supplierId } : {}), ...(start || end ? { createdAt: { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) } } : {}) };
+  const moment = await momentWhere(tx, organizationId, input.periodStart, input.periodEnd);
+  const purchaseWhere: Prisma.EnterprisePurchaseWhereInput = { ...scope.purchase, ...(input.currency ? { currency: input.currency } : {}), ...(input.departmentId ? { departmentId: input.departmentId } : {}), ...(input.supplierId ? { supplierId: input.supplierId } : {}), ...(moment ? { createdAt: moment } : {}) };
   const [byStatus, bySupplier, unbudgeted, receipts] = await Promise.all([
     tx.enterprisePurchase.groupBy({ by: ["currency", "status"], where: purchaseWhere, _sum: { totalAmount: true }, _count: { _all: true }, orderBy: [{ currency: "asc" }, { status: "asc" }] }),
     tx.enterprisePurchase.groupBy({ by: ["currency", "supplierId"], where: purchaseWhere, _sum: { totalAmount: true }, _count: { _all: true }, orderBy: [{ currency: "asc" }, { supplierId: "asc" }], take: 200 }),
     tx.enterprisePurchase.groupBy({ by: ["currency"], where: { ...purchaseWhere, budgetLineId: null }, _sum: { totalAmount: true }, _count: { _all: true } }),
-    tx.enterprisePurchaseReceipt.count({ where: { organizationId, purchase: purchaseWhere, ...(start || end ? { receivedAt: { ...(start ? { gte: start } : {}), ...(end ? { lte: end } : {}) } } : {}) } }),
+    tx.enterprisePurchaseReceipt.count({ where: { organizationId, purchase: purchaseWhere, ...(moment ? { receivedAt: moment } : {}) } }),
   ]);
   const supplierIds = bySupplier.map((item) => item.supplierId).filter((id): id is string => Boolean(id));
   const suppliers = supplierIds.length ? await tx.enterpriseSupplier.findMany({ where: { organizationId, id: { in: supplierIds } }, select: { id: true, legalName: true, displayName: true } }) : [];
