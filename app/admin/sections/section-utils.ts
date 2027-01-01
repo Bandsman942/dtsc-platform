@@ -15,6 +15,9 @@ export function parsePeriod(period?: string, date?: string) {
   return { days, selectedDate, start, end };
 }
 
+/** What a screen needs to write a date: never the whole account. */
+export const userDates = ({ locale, timezone, dateFormat }: { locale: string | null; timezone: string | null; dateFormat: string | null }) => ({ locale, timezone, dateFormat });
+
 export function enumValue<T extends Record<string, string>>(enumObject: T, value?: string): T[keyof T] | undefined {
   return value && Object.values(enumObject).includes(value) ? value as T[keyof T] : undefined;
 }
@@ -31,4 +34,10 @@ export function listPage(total: number, page?: string, pageSize?: string) {
   const asked = parseConsolePagination({ page, pageSize });
   const pagination = buildConsolePagination(total, asked.page, asked.pageSize);
   return { pagination, skip: (pagination.page - 1) * pagination.pageSize, take: pagination.pageSize };
+}
+
+/** Address of a list with its filters and its page, without the open record. */
+export function listHref(pathname: string, params: Record<string, string | undefined>) {
+  const query = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  return query.size ? `${pathname}?${query}` : pathname;
 }

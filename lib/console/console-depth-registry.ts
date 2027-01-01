@@ -7,8 +7,9 @@ import { DEPARTMENT_VIEWS, resolveDepartmentView } from "@/lib/console/registers
  */
 export const CONSOLE_SUBSECTION_REGISTRY: Partial<Record<ConsoleSectionId, readonly string[]>> = {
   overview: ["platform-indicators", "decide-payroll", "decide-work", "decide-payments", "decide-recovery"],
+  access: ["access-roles", "access-people", "access-approval"],
   "ai-control-center": ["ai-usage", "ai-models", "ai-connectors", "ai-safety"],
-  "platform-settings": ["platform-identity", "platform-preferences", "platform-flags"],
+  "platform-settings": ["platform-preferences", "platform-identity", "platform-history"],
   "public-site": ["site-registers", "site-logos", "site-testimonials", "site-questions", "site-services", "site-projects", "site-ideas", "site-team", "site-photos"],
   users: ["users-create", "users-newsletter", "users-list"],
   mailings: ["mailings-broadcast", "mailings-newsletter", "mailings-subscribers"],
@@ -28,8 +29,9 @@ export function resolveConsoleFocus(section: ConsoleSectionId, requested: string
 
 /** The view shown when the address names none. The Overview keeps its indicators folded and the public site shows its index. */
 const DEFAULT_VIEW: Partial<Record<ConsoleSectionId, string>> = {
+  access: "access-roles",
   "ai-control-center": "ai-usage",
-  "platform-settings": "platform-identity",
+  "platform-settings": "platform-preferences",
   users: "users-list",
   mailings: "mailings-broadcast",
   subscriptions: "billing-subscriptions",

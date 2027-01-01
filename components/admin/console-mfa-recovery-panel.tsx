@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ShieldAlert, ShieldCheck, RefreshCw } from "lucide-react";
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import { securityRefusal } from "@/lib/console/security-refusals";
+import { formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 
 type Recovery = {
   id: string; status: string; reason: string; createdAt: string; expiresAt: string;
@@ -13,42 +16,9 @@ type Recovery = {
   target: { id: string; name: string; email: string };
   requester: { name: string }; approver: { name: string } | null;
 };
-const strings = {
-  fr: {
-    title: "Récupération MFA sous double contrôle",
-    help: "Une récupération d'un compte administrateur exige deux opérateurs de sécurité différents. Aucun code n'est communiqué et toutes les anciennes sessions sont invalidées.",
-    email: "Email de l'administrateur à récupérer",
-    reason: "Motif documenté de la demande ou décision (20 caractères minimum)",
-    password: "Votre mot de passe DTSC",
-    code: "Code TOTP ou code de secours (si activé)",
-    create: "Demander la récupération", approve: "Approuver avec seconde validation",
-    reject: "Rejeter la demande", cancel: "Annuler",
-    pending: "Demandes en attente", refresh: "Actualiser",
-    empty: "Aucune demande en attente.", error: "La récupération a échoué.",
-    done: "Décision enregistrée et auditée.", new: "Demande créée ; un autre responsable devra l'approuver.",
-    oneHour: "Expire le", submit: "Confirmer l'opération sécurisée",
-    caution: "Après approbation, le compte doit configurer un nouvel authentificateur avant toute nouvelle session.",
-    readonly: "Lecture seule : les opérations de récupération exigent SECURITY_MANAGE.",
-  },
-  en: {
-    title: "Two-person MFA recovery",
-    help: "Administrator recovery requires two distinct authorized security operators. No codes are disclosed and existing sessions are invalidated.",
-    email: "Administrator email to recover",
-    reason: "Documented reason for request or decision (minimum 20 characters)",
-    password: "Your DTSC password", code: "TOTP or recovery code (if enabled)",
-    create: "Request recovery", approve: "Approve with second authorization",
-    reject: "Reject request", cancel: "Cancel",
-    pending: "Pending requests", refresh: "Refresh", empty: "No pending requests.",
-    error: "Recovery operation failed.", done: "Decision recorded and audited.",
-    new: "Request created; a different security officer must approve it.",
-    oneHour: "Expires", submit: "Confirm secure operation",
-    caution: "After approval, the account must set up a new authenticator before a new session can begin.",
-    readonly: "Read-only: recovery actions require SECURITY_MANAGE.",
-  },
-} as const;
-
-export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false, decidedBy }: { locale?: string; canManage?: boolean; /** The queue: only the requests this person may answer. */ decidedBy?: string }) {
-  const t = locale === "en" ? strings.en : strings.fr;
+export function ConsoleMfaRecoveryPanel({ preferences, canManage = false, decidedBy }: { preferences: UserDatePreferences; canManage?: boolean; /** The queue: only the requests this person may answer. */ decidedBy?: string }) {
+  const { tr, locale } = useConsoleCopy();
+  const [asking, setAsking] = useState(false);
   const [requests, setRequests] = useState<Recovery[]>([]);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -62,10 +32,10 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false, deci
     try {
       const res = await fetch("/api/admin/security/mfa-recovery", { cache: "no-store" });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error || t.error);
+      if (!res.ok) throw new Error(tr("Les demandes n’ont pas pu être lues. Réessayez."));
       setRequests(((body.requests || []) as Recovery[]).filter((item) => !decidedBy || ![item.requestedByUserId, item.target.id].includes(decidedBy)));
       setLoaded(true);
-    } catch (err) { toastError(err instanceof Error ? err.message : t.error); }
+    } catch (err) { toastError(err instanceof Error ? err.message : tr("Connexion interrompue. Réessayez.")); }
   }
   useEffect(() => { void load(); }, []);
 
@@ -78,8 +48,7 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false, deci
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, ...(code.trim() ? { code: code.trim() } : {}) }),
       });
-      const check = await auth.json().catch(() => null);
-      if (!auth.ok) throw new Error(check?.error || t.error);
+      if (!auth.ok) throw new Error(securityRefusal(auth.status, locale));
       const url = decision
         ? "/api/admin/security/mfa-recovery/" + encodeURIComponent(decision.id)
         : "/api/admin/security/mfa-recovery";
@@ -87,72 +56,51 @@ export function ConsoleMfaRecoveryPanel({ locale = "fr", canManage = false, deci
       const res = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
-      const result = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(result?.error || t.error);
-      toastSuccess(decision ? t.done : t.new);
-      setPassword(""); setCode(""); setReason(""); setTargetEmail(""); setDecision(null);
+      if (!res.ok) throw new Error(securityRefusal(res.status, locale));
+      toastSuccess(decision ? tr("Décision enregistrée.") : tr("Demande créée. Une autre personne doit l’accorder."));
+      setPassword(""); setCode(""); setReason(""); setTargetEmail(""); setDecision(null); setAsking(false);
       await load();
-    } catch (err) { toastError(err instanceof Error ? err.message : t.error); }
+    } catch (err) { toastError(err instanceof Error ? err.message : tr("Connexion interrompue. Réessayez.")); }
     finally { setBusy(false); }
   }
 
-  const date = (s: string) => new Date(s).toLocaleString(locale === "en" ? "en-GB" : "fr-FR");
+  const form = decision || asking;
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-6">
-      <div className="space-y-2">
-        <h3 className="flex items-center gap-2 text-base font-bold text-dtsc-ink"><ShieldAlert className="h-5 w-5 text-dtsc-blue" />{t.title}</h3>
-        <p className="max-w-3xl text-sm leading-6 text-dtsc-muted">{t.help}</p>
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-dtsc-ink">{t.caution}</p>
+    <section data-console-recovery className={decidedBy ? "min-w-0 space-y-4" : "min-w-0 space-y-4 border-t border-dtsc-border pt-6"}>
+      <div className="min-w-0">
+        <h3 className="text-heading text-dtsc-ink">{tr("Administrateur qui a perdu son téléphone")}</h3>
+        <p className="mt-1 max-w-3xl text-sm text-dtsc-muted">{tr("Une personne demande, une autre accorde. Le compte ajoute ensuite une nouvelle application de codes, et toutes ses connexions se ferment.")}</p>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-bold text-dtsc-ink">{t.pending}</h4>
-        <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void load()}>
-          <RefreshCw className="mr-2 h-4 w-4" />{t.refresh}
-        </Button>
-      </div>
-      <div className="space-y-2" aria-live="polite">
+      <div className="min-w-0 divide-y divide-dtsc-border border-y border-dtsc-border" aria-live="polite">
         {requests.map(item => (
-          <article key={item.id} className="space-y-2 rounded-xl border border-dtsc-border bg-dtsc-page p-3">
-            <p className="break-words text-sm font-semibold text-dtsc-ink">{item.target.name} · {item.target.email}</p>
-            <p className="text-xs text-dtsc-muted">{t.oneHour} : {date(item.expiresAt)}</p>
-            <p className="break-words text-xs text-dtsc-muted">{item.requester.name} : {item.reason}</p>
+          <article key={item.id} className="min-w-0 space-y-2 py-3">
+            <p className="break-words text-body font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{item.target.name}</p>
+            <p className="break-words text-meta text-dtsc-muted [overflow-wrap:anywhere]">{item.target.email} · {tr("à décider avant {0}", [formatUserDateTime(item.expiresAt, preferences)])}</p>
+            <p className="break-words text-sm text-dtsc-ink">{item.requester.name} : {item.reason}</p>
             {canManage ? (
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={busy} className="min-h-11"
-                  onClick={() => { setDecision({ id: item.id, action: "APPROVE" }); setReason(""); }}>
-                  <ShieldCheck className="mr-2 h-4 w-4" />{t.approve}
-                </Button>
-                <Button type="button" variant="outline" disabled={busy} className="min-h-11"
-                  onClick={() => { setDecision({ id: item.id, action: "REJECT" }); setReason(""); }}>{t.reject}</Button>
+                <Button type="button" disabled={busy} onClick={() => { setDecision({ id: item.id, action: "APPROVE" }); setReason(""); }}>{tr("Accorder")}</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => { setDecision({ id: item.id, action: "REJECT" }); setReason(""); }}>{tr("Refuser")}</Button>
               </div>
             ) : null}
           </article>
         ))}
-        {loaded && requests.length === 0 ? <p className="text-sm text-dtsc-muted">{t.empty}</p> : null}
+        {loaded && requests.length === 0 ? <p className="py-4 text-sm text-dtsc-muted">{tr("Aucune demande en attente.")}</p> : null}
       </div>
-      {canManage && (decision || !decidedBy) ? (
-        <form onSubmit={e => void submit(e)} className="grid max-w-2xl gap-3 rounded-xl border border-dtsc-border p-3">
-          <h4 className="text-sm font-bold text-dtsc-ink">{decision ? decision.action === "APPROVE" ? t.approve : t.reject : t.create}</h4>
-          {!decision ? (
-            <label className="grid gap-1 text-sm text-dtsc-ink">{t.email}
-              <Input required type="email" value={targetEmail} onChange={e => setTargetEmail(e.target.value)} />
-            </label>
-          ) : null}
-          <label className="grid gap-1 text-sm text-dtsc-ink">{t.reason}
-            <Input required minLength={20} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} />
-          </label>
-          <label className="grid gap-1 text-sm text-dtsc-ink">{t.password}
-            <PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
-          </label>
-          <label className="grid gap-1 text-sm text-dtsc-ink">{t.code}
-            <Input autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.slice(0, 30))} />
-          </label>
+      {canManage && !decidedBy && !form ? <Button type="button" variant="outline" onClick={() => setAsking(true)}>{tr("Demander une récupération")}</Button> : null}
+      {canManage && form ? (
+        <form onSubmit={e => void submit(e)} className="grid min-w-0 max-w-xl gap-4 rounded-group border border-dtsc-border bg-dtsc-surface p-4">
+          <h4 className="text-body font-semibold text-dtsc-ink">{decision ? decision.action === "APPROVE" ? tr("Accorder la récupération") : tr("Refuser la récupération") : tr("Demander une récupération")}</h4>
+          {!decision ? <FormField label={tr("E-mail de l’administrateur")} required><Input required type="email" value={targetEmail} onChange={e => setTargetEmail(e.target.value)} /></FormField> : null}
+          <FormField label={tr("Motif")} hint={tr("20 caractères au moins.")} required><Input required minLength={20} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></FormField>
+          <FormField label={tr("Votre mot de passe")} required><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></FormField>
+          <FormField label={tr("Code du téléphone ou code de secours")} hint={tr("Si votre compte utilise la double authentification.")}><Input autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.slice(0, 30))} /></FormField>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || !password || reason.trim().length < 20} type="submit" className="min-h-11">{t.submit}</Button>
-            {decision ? <Button type="button" variant="outline" disabled={busy} onClick={() => { setDecision(null); setReason(""); }} className="min-h-11">{t.cancel}</Button> : null}
+            <Button disabled={busy || !password || reason.trim().length < 20} type="submit">{tr("Confirmer")}</Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => { setDecision(null); setAsking(false); setReason(""); setPassword(""); setCode(""); }}>{tr("Annuler")}</Button>
           </div>
         </form>
-      ) : canManage ? null : <p className="text-sm text-dtsc-muted">{t.readonly}</p>}
+      ) : null}
     </section>
   );
 }

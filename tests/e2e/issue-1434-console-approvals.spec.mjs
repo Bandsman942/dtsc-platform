@@ -199,7 +199,7 @@ test("on a phone: an administrator asks, the CEO reads and approves from the que
   const access = await contexts.admin.newPage();
   access.setDefaultTimeout(20000);
   await access.setViewportSize({ width: 390, height: 844 });
-  await access.goto(`${base}/admin/access`, { waitUntil: "load" });
+  await access.goto(`${base}/admin/access?focus=access-approval`, { waitUntil: "load" });
   const rule = access.locator("[data-console-approval-rule]");
   await expect(rule.getByText("Désactivé", { exact: true })).toBeVisible();
   await rule.getByRole("button", { name: "Activer le second accord" }).click();
@@ -207,12 +207,13 @@ test("on a phone: an administrator asks, the CEO reads and approves from the que
   await answerIdentityDialog(access);
   await expect(rule.getByText("Activé", { exact: true })).toBeVisible();
 
-  // The account list keeps its table from a tablet up.
-  await access.setViewportSize({ width: 1280, height: 900 });
-  await access.goto(`${base}/admin/users?search=${id("staff")}`, { waitUntil: "load" });
-  await access.locator("table").getByLabel("Changer le rôle utilisateur").first().selectOption("ADMIN");
-  await access.getByLabel("Mot de passe actuel").fill(process.env.E2E_ADMIN_PASSWORD);
-  await access.getByRole("button", { name: "Confirmer", exact: true }).click();
+  // The role is changed from the sheet of the account (#1533). The identity may be asked again: the session was renewed in between.
+  await access.goto(`${base}/admin/users?open=${id("staff")}`, { waitUntil: "load" });
+  await access.locator("[data-console-record]").getByRole("button", { name: "Rôle et état" }).click();
+  const change = access.getByRole("dialog", { name: /^Rôle et état/ });
+  await change.locator('select[name="role"]').selectOption("ADMIN");
+  await access.addLocatorHandler(access.getByRole("dialog", { name: "Confirmez votre identité" }), () => answerIdentityDialog(access));
+  await change.getByRole("button", { name: "Enregistrer", exact: true }).click();
   const reason = access.getByRole("dialog", { name: "Cette action demande un second accord" });
   await reason.locator("textarea").fill("Remplace un collègue parti");
   await reason.getByRole("button", { name: "Envoyer la demande" }).click();

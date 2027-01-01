@@ -1420,8 +1420,10 @@
       "userList": "Accounts",
       "platformIdentity": "Identity",
       "platformIdentityText": "Name, contacts, head office and legal details shown on the public site, in the legal texts and in emails.",
-      "platformPreferences": "Limits and mailings",
-      "platformFlags": "Features",
+      "platformPreferences": "General settings",
+      "platformHistory": "History",
+      "platformHistoryEmpty": "No setting has been changed yet.",
+      "platformHistorySame": "Saved without changing a value.",
       "billingPlans": "Offers",
       "billingManual": "Manual payments",
       "billingSubscriptions": "Subscriptions",
@@ -1452,7 +1454,6 @@
       "pageSize": "Per page",
       "apply": "Apply",
       "result": "Result",
-      "resultSecurity": "Security",
       "resultFailed": "Failed",
       "plan": "Offer",
       "sector": "Industry",
@@ -1464,8 +1465,6 @@
       "searchSubscriptions": "Company name",
       "searchPayments": "Reference, company or email",
       "searchContent": "Title or excerpt",
-      "searchFlags": "Code or description",
-      "searchLog": "Action, object or code",
       "category": "Category",
       "searchTickets": "Reference, subject or message",
       "topic": "Topic",
@@ -1494,7 +1493,7 @@
       },
       "platform-settings": {
         "label": "Settings",
-        "description": "DTSC identity, limits and features"
+        "description": "Maintenance, limits and DTSC identity"
       },
       "promotions": {
         "label": "Banners",

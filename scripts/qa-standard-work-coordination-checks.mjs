@@ -294,7 +294,7 @@ function permissionChecks() {
   requireText("prisma/migrations/20260804090000_iteration04_owner_e2e_remediation/migration.sql", ["CREATE TABLE \"DtscIndividualPermissionGrant\"", "CREATE TABLE \"OperationalChecklistItem\"", "CREATE TABLE \"CalendarResourceReservation\"", "CREATE TABLE \"OperationalSlaInstance\""]);
   requireText("lib/dtsc-individual-permissions.ts", ["work.past_period.submit", "admin.section.", "DENY", "validUntil"]);
   requireText("app/api/admin/individual-permissions/route.ts", ["DTSC_INDIVIDUAL_PERMISSION_GRANTED", "DTSC_INDIVIDUAL_PERMISSION_REVOKED", "reason"]);
-  requireText("components/admin/dtsc-individual-permissions-panel.tsx", ["Permissions individuelles DTSC", "Motif obligatoire", "Refuser explicitement"]);
+  requireText("components/admin/individual-permissions.tsx", ['tr("Donner une permission")', 'name="reason" required minLength={3}', '<option value="DENY">']);
   requireText("app/api/work/submissions/[id]/submit/route.ts", ["PAST_PERIOD_PERMISSION_REQUIRED", "SUBMIT_PAST_WORK_PERIOD"]);
   requireText("components/activities/work-prestations-panel-v2.tsx", ["translateActivities", "canSubmitPastPeriods", "selectedSubmission"]);
   requireText("locales/activities.fr.json", ['"work.historyTitle": "Historique des prestations"']);
@@ -304,8 +304,8 @@ function permissionChecks() {
 function slaChecks() {
   requireText("app/api/operations/sla/route.ts", ["CREATE_POLICY", "BIND_INSTANCE", "EVALUATE", "ARCHIVE_POLICY"]);
   requireText("lib/operational-sla.ts", ["bindOperationalSlaInstance", "WARNING", "BREACHED"]);
-  requireText("components/admin/operational-sla-panel.tsx", ["useAppLocale", "getOperationalSlaAdminCopy", "copy.eyebrow", "copy.policies.title", "copy.evaluateNow"]);
-  requireText("lib/operational-sla-i18n.ts", ["SLA opérationnels avancés", "Advanced operational SLAs", "Politiques actives", "Active policies", "Évaluer maintenant", "Evaluate now"]);
+  requireText("components/admin/operational-sla-panel.tsx", ["useAppLocale", "getOperationalSlaAdminCopy", "copy.description", "copy.policies.title", "copy.evaluateNow"]);
+  requireText("lib/operational-sla-i18n.ts", ["Règles, avertissements et dépassements", "Rules, warnings and breaches", "Politiques actives", "Active policies", "Évaluer maintenant", "Evaluate now"]);
 }
 
 function guideChecks() {
@@ -316,7 +316,7 @@ function guideChecks() {
   requireText("components/user-guides/contextual-user-guide.tsx", ["useAppLocale", "translate", "userGuides.common.userGuide", "userGuides.common.searchLabel", "userGuides.common.searchPlaceholder", "userGuides.common.limitations"]);
   requireText("locales/fr.json", ['"userGuide": "Guide utilisateur"', '"searchLabel": "Rechercher dans le guide"', '"limitations": "Fonctionnalités conditionnelles ou limites connues"']);
   requireText("locales/en.json", ['"userGuide": "User guide"', '"searchLabel": "Search this guide"', '"limitations": "Conditional features or known limitations"']);
-  requireText("components/admin/admin-access-panel.tsx", ["ContextualUserGuide", "ADMIN_RBAC"]);
+  requireText("components/admin/individual-permissions.tsx", ["ContextualUserGuide", "ADMIN_RBAC"]);
   requireText("components/enterprise/enterprise-module-workspace.tsx", ["ENTERPRISE_MODULE_GUIDE_MAP", "ContextualUserGuide"]);
   requireText("components/enterprise/enterprise-activities-module.tsx", ["ENTERPRISE_ACTIVITIES", "ContextualUserGuide"]);
   requireText("docs/MANUAL_E2E_STANDARD_MODULES_ITERATION_04.md", ["NON_EXÉCUTÉ", "Tests E2E manuels préparés — validation du propriétaire en attente"]);

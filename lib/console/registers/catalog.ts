@@ -22,7 +22,7 @@ export type RegisterSpec = {
   /** A sentence that says what the register does not do. */
   note?: readonly [string, string];
 };
-export type PanelId = "payroll" | "invoices" | "treasury" | "summary" | "payroll-approvals" | "work-approvals";
+export type PanelId = "payroll" | "invoices" | "treasury" | "summary" | "payroll-approvals" | "work-approvals" | "sla";
 export type DepartmentView = { id: string; label: readonly [string, string]; panel?: PanelId; register?: RegisterSpec };
 
 const register = (id: string, fr: string, en: string, spec: Omit<RegisterSpec, "id" | "label">): DepartmentView => ({ id, label: [fr, en], register: { id, label: [fr, en], ...spec } });
@@ -55,6 +55,7 @@ export const DEPARTMENT_VIEWS: Record<InternalRegisterSection, readonly Departme
     }),
     register("workflows", "Processus", "Processes", { line: ["departmentName"], form: ["status", "description"] }),
     register("reports", "Rapports", "Reports", { line: ["reportType", "departmentName", "periodEnd"], form: ["reportType", "status", "periodStart", "periodEnd", "content"] }),
+    panel("sla", "Délais de traitement", "Response times"),
   ],
   sco: [
     register("purchaseRequests", "Demandes d’achat", "Purchase requests", { line: ["requesterName", "neededBy", "selectedVendorName"], due: "neededBy", form: ["status", "urgency", "estimatedAmount", "currency", "neededBy"], checklist: "SCO_PURCHASE_REQUEST" }),

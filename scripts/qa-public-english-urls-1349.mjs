@@ -36,6 +36,7 @@ const { middleware, config } = load("middleware.ts", {
     redirect: (url, init) => ({ kind: "redirect", url: String(url), status: init?.status ?? init, headers: new Headers() }),
     json: (body, options) => ({ kind: "json", status: options?.status }),
   } },
+  "@/lib/maintenance": { maintenanceRefuses: async () => false, maintenanceMessage: () => "" },
   "@/lib/domains": {
     buildUrlForHostType: (host, path) => `https://${hosts[host]}${path}`, getAuthCookieDomain: () => undefined,
     getCurrentHostType: (host) => Object.keys(hosts).find((name) => hosts[name] === host) ?? "unknown",

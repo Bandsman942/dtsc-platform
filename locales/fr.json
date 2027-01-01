@@ -1420,8 +1420,10 @@
       "userList": "Comptes",
       "platformIdentity": "Identité",
       "platformIdentityText": "Nom, contacts, siège et mentions légales affichés sur le site public, dans les textes légaux et les e-mails.",
-      "platformPreferences": "Limites et envois",
-      "platformFlags": "Fonctionnalités",
+      "platformPreferences": "Réglages généraux",
+      "platformHistory": "Historique",
+      "platformHistoryEmpty": "Aucun réglage n’a encore été modifié.",
+      "platformHistorySame": "Enregistré sans changer de valeur.",
       "billingPlans": "Offres",
       "billingManual": "Paiements manuels",
       "billingSubscriptions": "Abonnements",
@@ -1452,7 +1454,6 @@
       "pageSize": "Par page",
       "apply": "Appliquer",
       "result": "Résultat",
-      "resultSecurity": "Sécurité",
       "resultFailed": "En échec",
       "plan": "Offre",
       "sector": "Secteur",
@@ -1464,8 +1465,6 @@
       "searchSubscriptions": "Nom de l’entreprise",
       "searchPayments": "Référence, entreprise ou e-mail",
       "searchContent": "Titre ou extrait",
-      "searchFlags": "Code ou description",
-      "searchLog": "Action, objet ou code",
       "category": "Catégorie",
       "searchTickets": "Référence, objet ou message",
       "topic": "Rubrique",
@@ -1494,7 +1493,7 @@
       },
       "platform-settings": {
         "label": "Réglages",
-        "description": "Identité de DTSC, limites et fonctionnalités"
+        "description": "Maintenance, limites et identité de DTSC"
       },
       "promotions": {
         "label": "Bannières",

@@ -40,6 +40,7 @@ const currentHost = (host) => Object.keys(originByHost).find((name) => new URL(o
 const getSignInUrl = (next) => `https://account.dtsc-platform.com/auth/sign-in${next ? `?next=${encodeURIComponent(next)}` : ""}`;
 const middleware = load("middleware.ts", {
   "next/server": { NextResponse: nextResponse },
+  "@/lib/maintenance": { maintenanceRefuses: async () => false, maintenanceMessage: () => "" },
   "@/lib/domains": {
     buildUrlForHostType: (host, path) => `${originByHost[host]}${path}`,
     getAuthCookieDomain: () => ".dtsc-platform.com",

@@ -68,7 +68,7 @@ for (const [section, params, view] of [
   ["subscriptions", {}, "billing-subscriptions"], ["subscriptions", { paymentStatus: "FAILED" }, "billing-payments"], ["subscriptions", { from: "2026-01-01" }, "billing-payments"],
   ["subscriptions", { focus: "billing-plans", paymentStatus: "PAID" }, "billing-plans"], ["subscriptions", { status: "ATTENTION" }, "billing-subscriptions"],
   ["security-audit", { source: "WEBHOOK" }, "security-traces"], ["security-audit", { incidents: "open" }, "security-incidents"],
-  ["users", { focus: "nothing" }, "users-list"], ["public-site", {}, null], ["overview", {}, null], ["platform-settings", {}, "platform-identity"],
+  ["users", { focus: "nothing" }, "users-list"], ["public-site", {}, null], ["overview", {}, null], ["platform-settings", {}, "platform-preferences"],
 ]) assert.equal(views.resolveConsoleView(section, params), view, `${section} ${JSON.stringify(params)}`);
 
 // 3. Menu, tabs and search follow the same rights as the page, for each role and for a personal refusal.
