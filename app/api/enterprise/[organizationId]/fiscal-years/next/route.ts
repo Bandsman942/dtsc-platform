@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { calendarCivilKey } from "@/lib/calendar-period";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getFiscalContinuity, openNextFiscalYear } from "@/lib/enterprise/accounting/fiscal-continuity-service";
 import { authorizeFinanceRequest, financeErrorResponse } from "@/lib/enterprise/accounting/http";
@@ -7,7 +8,8 @@ import { authorizeFinanceRequest, financeErrorResponse } from "@/lib/enterprise/
 type Params = { params: Promise<{ organizationId: string }> };
 const civilDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).transform((value) => new Date(`${value}T00:00:00.000Z`)).refine((value) => Number.isFinite(value.getTime()));
 const openSchema = z.object({ startDate: civilDay, periods: z.enum(["MONTHLY", "SINGLE"]) }).strict();
-const day = (date: Date) => date.toISOString().slice(0, 10);
+/** A fiscal day is stored at midnight UTC and has no other time zone. */
+const day = (date: Date) => calendarCivilKey(date, "UTC");
 
 /** Where the calendar of the company stops, and the year that follows. */
 export async function GET(req: Request, { params }: Params) {

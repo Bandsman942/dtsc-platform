@@ -1,3 +1,4 @@
+import { calendarCivilKey } from "@/lib/calendar-period";
 import { fiscalReminderStage, type FiscalContinuity } from "@/lib/enterprise/accounting/fiscal-continuity";
 import { getFiscalContinuity } from "@/lib/enterprise/accounting/fiscal-continuity-service";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
@@ -36,7 +37,7 @@ export async function processFiscalYearReminders(at = new Date()) {
       result.due += 1;
       const members = await prisma.organizationMember.findMany({ where: { organizationId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: MEMBERS, select: { userId: true, user: { select: { locale: true } } } });
       for (const { userId, user } of members) {
-        const idempotencyKey = `FISCAL_YEAR:${organizationId}:${plan.next.startDate.toISOString().slice(0, 10)}:${stage}:${userId}`;
+        const idempotencyKey = `FISCAL_YEAR:${organizationId}:${calendarCivilKey(plan.next.startDate, "UTC")}:${stage}:${userId}`;
         if (await prisma.notification.findUnique({ where: { id: deterministicNotificationId(idempotencyKey) }, select: { id: true } })) continue;
         if (!(await resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode: "FINANCE_ACCOUNTING" })).canManage) continue;
         // A member who deleted this reminder is not told again: nothing is created then.
