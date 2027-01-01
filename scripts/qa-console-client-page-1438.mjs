@@ -40,6 +40,8 @@ for (const action of CLIENT_ACTIVITY) {
   const writers = sources.filter(([file, source]) => source.includes(`"${action}"`) && file !== "lib/console/client-activity.ts" && file !== "lib/console/console-client-record.ts").map(([file]) => file);
   if (steps.includes(action)) { assert.deepEqual(writers, [], action); continue; }
   assert.ok(writers.length, `${action}: written by no route`);
+  // An assistance access (#1546) is asked by DTSC and answered by the company: one service writes both.
+  if (action.startsWith("ASSISTANCE_ACCESS_")) { assert.deepEqual(writers.filter((file) => !["lib/console/audit-catalog.ts", "lib/enterprise/audit-i18n.ts"].includes(file)), ["lib/assistance/access.ts"], action); continue; }
   for (const file of writers) assert.match(file, /^(?:app\/api\/admin|lib\/console)\//, `${action} is also written outside the Console: ${file}`);
 }
 assert.match(read("lib/console/mutations/client-contracts.ts"), /`ORGANIZATION_SUBSCRIPTION_\$\{action\.toUpperCase\(\)\}`/);

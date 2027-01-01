@@ -1,0 +1,51 @@
+/// A client company lets one person of DTSC read a closed list of subjects, for a short time (#1546).
+/// The rules live in lib/assistance. No access exists without a line accepted by the company.
+model AssistanceAccess {
+  id             String                 @id @default(cuid())
+  organizationId String
+  ticketId       String?
+  requestedById  String
+  reason         String
+  /// The subjects asked for, then the ones the company left. Codes of lib/assistance/catalog.ts.
+  subjects       String[]
+  status         String                 @default("PENDING")
+  /// One open request or access per company and person. Null once closed.
+  openKey        String?                @unique
+  createdAt      DateTime               @default(now())
+  answerBy       DateTime
+  decidedById    String?
+  decidedAt      DateTime?
+  /// Version and language of the text the company accepted.
+  consentVersion String?
+  consentLocale  String?
+  endsAt         DateTime?
+  closedById     String?
+  closedAt       DateTime?
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket         SupportTicket?         @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  requestedBy    User                   @relation("AssistanceRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy      User?                  @relation("AssistanceDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  closedBy       User?                  @relation("AssistanceCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  views          AssistanceAccessView[]
+
+  @@index([organizationId, createdAt])
+  @@index([requestedById, createdAt])
+  @@index([ticketId])
+  @@index([decidedById])
+  @@index([closedById])
+}
+
+/// Every screen opened during an access, written before it is shown.
+model AssistanceAccessView {
+  id          String           @id @default(cuid())
+  accessId    String
+  subject     String
+  screen      String
+  /// The record opened, when there is one: its number, or the name of the member.
+  recordId    String?
+  recordLabel String?
+  createdAt   DateTime         @default(now())
+  access      AssistanceAccess @relation(fields: [accessId], references: [id], onDelete: Cascade)
+
+  @@index([accessId, createdAt])
+}

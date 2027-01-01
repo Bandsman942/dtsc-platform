@@ -5,6 +5,7 @@ import { ClientOrganizationsPanel } from "@/components/admin/client-organization
 import { EmptyState } from "@/components/workspace/empty-state";
 import { ConsoleListTools } from "@/components/admin/console-list-tools";
 import { ConsoleServerPagination } from "@/components/admin/console-server-pagination";
+import { consoleAssistance } from "@/lib/assistance/lists";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { exportHref } from "@/lib/console/console-export";
 import { getConsoleClientRecord } from "@/lib/console/console-client-record";
@@ -23,10 +24,11 @@ export default function OrganizationsSection(context: ConsoleSectionContext) {
 async function Company({ user, locale, params, canManage, can, allowedMap, organizationId }: ConsoleSectionContext & { organizationId: string }) {
   const list = { ...params, organization: undefined };
   const sees = { billing: allowedMap.get("subscriptions") === true, support: allowedMap.get("support") === true, activity: allowedMap.get("security-audit") === true };
-  const [record, sectors, canBill] = await Promise.all([
+  const [record, sectors, canBill, assistance] = await Promise.all([
     getConsoleClientRecord(organizationId, { locale, sees }),
     canManage ? prisma.businessSector.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { labelFr: "asc" }], select: { id: true, labelFr: true, labelEn: true } }) : [],
     sees.billing ? can(CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE) : false,
+    can(CONSOLE_CAPABILITIES.SUPPORT_MANAGE).then((allowed) => allowed ? consoleAssistance({ organizationId, userId: user.id }) : null),
   ]);
   const listHref = getConsoleSectionHref("organizations", list);
   if (!record) return (
@@ -36,7 +38,7 @@ async function Company({ user, locale, params, canManage, can, allowedMap, organ
       action={<Link href={listHref} className="inline-flex min-h-11 items-center font-medium text-dtsc-blue underline">{locale === "en" ? "All companies" : "Toutes les entreprises"}</Link>}
     />
   );
-  return <ClientOrganizationRecord record={toJsonSafe(record) as unknown as ClientRecordView} sectors={sectors} listHref={listHref} canManage={canManage} canBill={canBill} canOpenAccounts={allowedMap.get("users") === true} timezone={user.timezone} />;
+  return <ClientOrganizationRecord record={toJsonSafe(record) as unknown as ClientRecordView} sectors={sectors} listHref={listHref} canManage={canManage} canBill={canBill} canOpenAccounts={allowedMap.get("users") === true} assistance={assistance} timezone={user.timezone} />;
 }
 
 async function Companies({ user, locale, t, params, pathname, pageSize, canManage, can }: ConsoleSectionContext) {

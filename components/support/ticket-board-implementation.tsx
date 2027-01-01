@@ -28,11 +28,13 @@ type Props = {
   tools?: ReactNode;
   /** Page of the company of the open ticket. */
   companyHref?: string;
+  /** Asking the company of the open ticket to see its space. */
+  assistance?: ReactNode;
   pageNavigation?: ReactNode;
 };
 
 /** The list of tickets, and the open one beside it on a wide screen. */
-export function TicketBoard({ dataset, filters, canManage, currentUserId, locale, timezone, consoleView = false, tools, companyHref, pageNavigation }: Props) {
+export function TicketBoard({ dataset, filters, canManage, currentUserId, locale, timezone, consoleView = false, tools, companyHref, assistance, pageNavigation }: Props) {
   const { tickets, pagination, detail, summary, view, views } = dataset;
   const staff = consoleView || canManage;
   const text = supportText(locale);
@@ -112,7 +114,7 @@ export function TicketBoard({ dataset, filters, canManage, currentUserId, locale
           <article id="support-detail" data-ticket-id={detail.id} ref={focus} tabIndex={-1} className="min-w-0 scroll-mt-28 pb-[calc(5rem+env(safe-area-inset-bottom))] outline-none">
             <TicketDetail
               key={detail.id} ticket={detail} assignees={dataset.assignees} eventPage={dataset.eventPage} messageId={filters.messageId} now={now}
-              canManage={canManage} staff={staff} currentUserId={currentUserId} locale={locale} timezone={timezone} companyHref={companyHref}
+              canManage={canManage} staff={staff} currentUserId={currentUserId} locale={locale} timezone={timezone} companyHref={companyHref} assistance={assistance}
               backHref={href({})} eventHref={(page) => href({ ticketId: detail.id, eventPage: page > 1 ? page : undefined })}
             />
           </article>

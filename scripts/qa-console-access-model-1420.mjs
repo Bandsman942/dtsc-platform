@@ -53,7 +53,9 @@ const stubs = {
   "@/lib/settings": { getAppSettings: async () => ({ adminRoleAccess: store.roleAccess }) },
   "@/lib/audit": { writeAuditLog: async (entry) => { store.audit.push(entry); }, writeApiLog: async () => undefined },
   "@/lib/billing": { ensureBillingPlans: async () => [{ id: "freemium" }], getNextBillingPeriod: () => ({ start: new Date(), end: new Date() }) },
-  "@/lib/security": { hashPassword: () => "hashed" },
+  "@/lib/security": { hashPassword: (password) => `hashed ${password}` },
+  // The person chooses the password (#1546): its own check is qa-console-assistance-1546.
+  "@/lib/account-welcome": { sendWelcomeLink: async () => { store.welcomed += 1; return true; }, unknownPassword: () => "unknown" },
   "@/lib/request-security": { isSameOriginRequest: () => true },
   "@/lib/rate-limit": { getRateLimitKey: (_req, key) => key, rateLimit: async () => ({ ok: store.rateOk }) },
   "@/lib/organizations": { DTSC_INTERNAL_ORGANIZATION_ID: DTSC, isDtscInternalSession: (session) => session?.activeOrganizationId === DTSC },
@@ -93,7 +95,7 @@ const grant = (permissionCode, effect, extra = {}) => ({
 function reset(role, overrides = {}) {
   store = {
     users: [{ id: "me", email: "me@x.test", role, status: "ACTIVE" }, { id: "client", role: "CLIENT", status: "ACTIVE" }, { id: "root", role: "ADMIN", status: "ACTIVE" }, { id: "root2", role: "ADMIN", status: "ACTIVE" }],
-    employees: [], grants: [], audit: [], created: [], userReads: [], grantReads: 0, roleAccess: null, rateOk: true, stepUp: true, reached: false,
+    employees: [], grants: [], audit: [], created: [], userReads: [], grantReads: 0, roleAccess: null, rateOk: true, stepUp: true, reached: false, welcomed: 0,
     session: { userId: "me", role, activeOrganizationId: DTSC }, ...overrides,
   };
 }
@@ -209,6 +211,8 @@ for (const [actor, role, overrides, status, reasonCode] of [
   const response = await createUser(account(role));
   assert.deepEqual([response.status, response.body.reasonCode], [status, reasonCode], `${actor} creates ${role}`);
   assert.equal(store.created.length, status === 201 ? 1 : 0);
+  assert.equal(store.welcomed, store.created.length);
+  assert.ok(store.created.every((user) => user.passwordHash === "hashed unknown"), "the password sent is ignored");
 }
 
 // 6. Company subscriptions depend on their capability, not on the role alone.

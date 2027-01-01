@@ -1,3 +1,15 @@
+## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
+
+- Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
+- Lecture seule, pour la personne nommée, à partir d’une liste fermée : réglages et droits, ventes, achats, stock, finance. Un bandeau rappelle l’heure de fin des deux côtés.
+- « Ce que cette personne peut ouvrir » dit, module par module, pourquoi un collaborateur de l’entreprise ne voit pas un écran. « Refus récents » montre ce que la plateforme a refusé depuis 30 jours.
+- Compte rendu dans Administration → Accès d’assistance : chaque écran et chaque dossier ouverts. L’entreprise arrête l’accès quand elle veut.
+- Santé, pharmacie, assurance, éducation et secteur non précisé ne montrent que leurs réglages. Salaires, documents, messages et conversations ne sont jamais lus.
+- Fonction fermée par défaut (Plateforme → Réglages). La fermer arrête tous les accès.
+- Les comptes DTSC membres d’une entreprise sont signalés à l’entreprise et sur sa fiche. La Console n’en ajoute plus à une entreprise qui a ses propres personnes.
+- Création d’un compte : la personne reçoit un lien et choisit son mot de passe. Le mot de passe temporaire disparaît.
+- Migration `20270102090000_assistance_access` : deux tables et un réglage, aucune ligne existante modifiée. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md).
+
 ## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
 
 - `lib/ai/agent/policy.ts` : `SERVER_LIMITS` passe, pour `ENTERPRISE`, à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD et 280 s ; pour `BUSINESS`, à 20 étapes, 96 000 jetons et 170 s (10 outils et 1 USD inchangés). `STARTER` ne change pas. Les plafonds de la Console ne font toujours que baisser ces valeurs.

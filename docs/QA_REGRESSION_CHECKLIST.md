@@ -1,3 +1,16 @@
+## Accès d’assistance · #1546
+
+- [ ] `pnpm qa:console-assistance`, puis `tests/e2e/issue-1546-console-assistance.spec.mjs`.
+- [ ] Réglage fermé : aucun bouton « Demander un accès ». L’ouvrir dans Plateforme → Réglages.
+- [ ] Demander depuis un ticket. Avant la réponse, l’adresse de la page ne montre rien.
+- [ ] Côté entreprise, sur un téléphone : lire la demande, retirer un sujet, accepter pour 1 heure.
+- [ ] Ouvrir une facture et un collaborateur. Les deux figurent dans le compte rendu de l’entreprise.
+- [ ] Un autre membre de DTSC ouvre la même adresse : rien ne s’affiche.
+- [ ] L’entreprise arrête l’accès : la page suivante de DTSC est vide.
+- [ ] Une clinique ne propose que « Réglages et droits ».
+- [ ] Ajouter un compte DTSC comme administrateur d’une entreprise qui a le sien : refusé, avec la raison.
+- [ ] Créer un compte : aucun mot de passe demandé ; l’e-mail arrive et son lien permet de le choisir.
+
 ## Plateforme · #1533
 
 - [ ] `pnpm qa:console-platform`, puis `tests/e2e/issue-1533-console-platform.spec.mjs`.

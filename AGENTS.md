@@ -42,6 +42,7 @@ session
 - `rateLimit()` est asynchrone : toujours utiliser `await`.
 - Les actions admin globales exigent le contexte `DTSC_INTERNAL` et les permissions appropriées.
 - Un rôle global `ADMIN`, `MANAGER` ou `SUPPORT` n’accorde aucun accès implicite aux données privées d’une entreprise cliente.
+- Seul l’[accès d’assistance](docs/STANDARD_DTSC_ASSISTANCE_ACCESS.md) accepté par l’entreprise ouvre une lecture à DTSC, à partir de sa liste fermée. Ne créer aucun autre chemin.
 - `MANAGER` n’est jamais administrateur entreprise automatiquement.
 - Toute référence fournie par le client doit être revalidée dans le même `organizationId`.
 - Les erreurs utilisateur restent humaines ; les détails techniques sensibles restent dans des logs protégés.
