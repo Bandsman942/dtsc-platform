@@ -31,6 +31,7 @@ import { ContextualUserGuide } from "@/components/user-guides/contextual-user-gu
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toastError, toastInfo, toastSuccess } from "@/lib/client-toast";
+import { useQueuedQuestions } from "@/components/chat/use-queued-questions";
 import { formatRelativeUserDateTime, formatUserDateTime } from "@/lib/user-format";
 import { cn } from "@/lib/utils";
 import { getIteration05UserGuide } from "@/lib/user-guides/iteration05-guides";
@@ -110,6 +111,8 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
   const [selectingVersion, setSelectingVersion] = useState(false);
   const memoryTemplates = useAssistantMemoryTemplates("enterprise", locale);
   const composerAttachments = useAssistantAttachments({ surface: "ENTERPRISE", organizationId, locale });
+  // Lot 9 3/5: a question typed during an answer waits its turn, in the page only.
+  const queue = useQueuedQuestions(organizationId + ":" + (activeConversationId || ""));
   const [focusedCitation, setFocusedCitation] = useState<{ sourceId: string; pageNumber: number | null; section: string | null } | null>(null);
   useEffect(() => {
     if (activeTab !== "sources" || !focusedCitation) return;
@@ -236,8 +239,25 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const trimmed = message.trim(); if (!trimmed || composerAttachments.uploading) return;
+    if (loadingChat) {
+      // Files leave with a question sent now; a queued question is text only.
+      if (!settingsDraft.useTools && composerAttachments.views.length) return toastInfo(translate(locale, "aiHarness.queueNoFiles"));
+      if (queue.add(trimmed)) setMessage(""); else toastInfo(translate(locale, "aiHarness.queueFull"));
+      return;
+    }
     await runTurn({ content: trimmed, attachments: settingsDraft.useTools ? [] : composerAttachments.views });
   }
+
+  // The next queued question leaves once the answer ends, unless the person stopped it.
+  const runTurnRef = useRef<typeof runTurn | null>(null);
+  useEffect(() => { runTurnRef.current = runTurn; });
+  const queueReady = !loadingChat && !queue.paused && queue.items.length > 0 && !historyRecovery && !recoveringHistory && activeConversation?.status !== "ARCHIVED";
+  const takeNextQueued = queue.takeNext;
+  useEffect(() => {
+    if (!queueReady || requestRef.current) return;
+    const next = takeNextQueued();
+    if (next) void runTurnRef.current?.({ content: next.content, attachments: [] });
+  }, [queueReady, takeNextQueued]);
 
   async function runTurn(turn: ChatTurn) {
     const trimmed = turn.content.trim();
@@ -460,7 +480,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
       <div className="flex min-w-0 flex-wrap gap-2" data-responsive-actions>{(["agenda","minutes","followUp","exchanges"] as const).map(kind=><Button key={kind} type="button" size="sm" variant="outline" disabled={meetingPromptDisabled} onClick={()=>{if(!meetingPromptDisabled)setMessage(enterpriseCoreT(locale,`meetings.ai.prompt.${kind}`,{link:meetingContextLink}));}}>{enterpriseCoreT(locale,`meetings.ai.action.${kind}`)}</Button>)}</div>
     </div>
   </details>:null;
-  const composer = <>{meetingContextPanel}<AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} attachments={settingsDraft.useTools ? undefined : { items: composerAttachments.items, onFiles: (files) => void composerAttachments.addFiles(files), onRemove: composerAttachments.remove, message: composerAttachments.message, disabled: loadingChat }} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} /></>;
+  const composer = <>{meetingContextPanel}<AssistantComposer compact value={message} onChange={setMessage} onSubmit={sendMessage} placeholder={en ? "Ask the enterprise assistant" : "Interroger l’assistant entreprise"} disabled={!permissions.canChat || activeConversation?.status === "ARCHIVED" || Boolean(historyRecovery) || recoveringHistory} sending={loadingChat} onStop={() => { queue.pause(); requestRef.current?.abort(); }} locale={locale} modelLabel={modelLabel} onSettings={() => setSettingsDialogOpen(true)} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "knowledge", label: en ? "Internal sources" : "Sources internes", active: settingsDraft.useKnowledge, onClick: () => void toggleContext("useKnowledge") }, { key: "tools", label: en ? "Business tools" : "Outils métier", active: settingsDraft.useTools ?? true, disabled: !permissions.canUseReadTools, onClick: () => void toggleContext("useTools") }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} attachments={settingsDraft.useTools ? undefined : { items: composerAttachments.items, onFiles: (files) => void composerAttachments.addFiles(files), onRemove: composerAttachments.remove, message: composerAttachments.message, disabled: loadingChat }} queue={{ items: queue.items, paused: queue.paused, full: queue.full, onEdit: queue.edit, onRemove: queue.remove, onSendNow: queue.resume }} helper={activeConversation?.status === "ARCHIVED" ? (en ? "Restore this conversation before continuing." : "Restaurez cette conversation pour continuer.") : (en ? "Critical business information should be human-verified." : "Vérifiez humainement les informations métier critiques.")} /></>;
   const dirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   const readOnly = !settingsReady || !permissions.canManageSettings || savingPolicy;
   const canSeeRadar = permissions.canManageSettings || permissions.canUseReadTools;

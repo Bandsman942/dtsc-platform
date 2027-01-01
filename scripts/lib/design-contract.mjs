@@ -196,6 +196,23 @@ export const AI_HARNESS = Object.freeze({
     /** An action that changes data is never authorized for good. */
     retired: /Toujours autoriser|Always allow|alwaysAllow/,
   }),
+  /** Lot 9 3/5 (#1509): the person writes while the agent works; questions wait their turn in the discussion. */
+  writeWhileWorking: Object.freeze({
+    contract: "lib/ai/agent/run-notes.ts",
+    notesRoute: "app/api/ai/agent/runs/[id]/notes/route.ts",
+    noteRoute: "app/api/ai/agent/runs/[id]/notes/[noteId]/route.ts",
+    migration: "prisma/migrations/20270101160000_agent_run_notes/migration.sql",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    queueHook: "components/chat/use-queued-questions.ts",
+    /** IA générale and IA entreprise. */
+    discussions: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    classes: Object.freeze({
+      note: "min-w-0 rounded-control bg-dtsc-soft px-3 py-2",
+      queue: "mx-auto mb-2 w-full max-w-[45rem] rounded-group border border-dtsc-border bg-dtsc-surface p-2",
+    }),
+    markers: Object.freeze(["data-agent-notes", "data-agent-note", "data-agent-note-edit", "data-agent-note-remove", "data-agent-note-reuse", "data-agent-note-input", "data-assistant-queue", "data-assistant-queued", "data-assistant-queue-add"]),
+    keys: Object.freeze(["agentNotes", "agentNotePending", "agentNoteRead", "agentNoteUnread", "agentNoteEdit", "agentNoteRemove", "agentNoteReuse", "agentNoteWrite", "agentNoteSend", "agentNoteHint", "agentNotePlaceholder", "agentNoteLimit", "agentNoteClosed", "agentNoteAlreadyRead", "agentNoteError", "agentNoteCancel", "queueTitle", "queueHint", "queuePaused", "queueSendNow", "queueEdit", "queueRemove", "queueSave", "queueAdd", "queueFull", "queueNoFiles"]),
+  }),
   /** Lot 9 2/5 (#1509): the agent keeps a visible plan and may ask the person a question. */
   planQuestions: Object.freeze({
     contract: "lib/ai/agent/plan-questions.ts",
