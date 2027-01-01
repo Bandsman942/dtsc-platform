@@ -1,3 +1,11 @@
+## Exercice comptable suivant · #1524
+
+- [ ] Entreprise qui tient sa comptabilité, sans exercice 2027 : Comptabilité affiche « L’exercice 2027 n’est pas ouvert ».
+- [ ] « Ouvrir l’exercice 2027 », puis confirmer : douze périodes ouvertes, et l’exercice 2026 reste ouvert.
+- [ ] Un exercice 2027 en brouillon est complété, sans doublon.
+- [ ] Entreprise dont DTSC gère le calendrier : aucun message.
+- [ ] Membre sans droit de gestion : le message s’affiche sans bouton.
+
 ## Changement d’année · #1521
 
 - [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.

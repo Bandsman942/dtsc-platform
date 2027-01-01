@@ -9,6 +9,7 @@ import { processCalendarReminders } from "@/lib/calendar-reminders";
 import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
 import { eraseUsedMailContent } from "@/lib/mail/sent-content";
 import { applyNotificationRetention } from "@/lib/notification-retention";
+import { processFiscalYearReminders } from "@/lib/enterprise/accounting/fiscal-reminders";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
 import { healthEncryptionBackfillAvailable, processHealthEncryptionBackfill } from "@/lib/health-encryption-backfill";
@@ -96,6 +97,15 @@ async function handle(request: NextRequest) {
     const retention = await applyNotificationRetention();
     console.info("notification_retention", { ...retention, mail });
     return NextResponse.json({ ok: true, retention, mail }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  // The end of a fiscal year, told to the people who manage the accounting of the company (#1524).
+  if (request.nextUrl.searchParams.get("fiscalYearReminders") === "1") {
+    const auth = authorize(request);
+    if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
+    if (isSharedCronDispatchPaused(request, "FISCAL_YEAR_REMINDER_CRON_ENABLED")) return NextResponse.json({ error: "CRON_DISPATCH_DISABLED" }, { status: 503 });
+    const reminders = await processFiscalYearReminders();
+    console.info("fiscal_year_reminders", reminders);
+    return NextResponse.json({ ok: reminders.failed === 0, reminders }, { headers: { "Cache-Control": "private, no-store" } });
   }
   // Reminder dispatch is independent of workflow and media activation.
   if(request.nextUrl.searchParams.get("meetingReminders")==="1"){

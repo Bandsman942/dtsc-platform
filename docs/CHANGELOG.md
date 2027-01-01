@@ -1,3 +1,11 @@
+## 2027-01-01 — v1.97.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
+
+- Comptabilité annonce la fin de l’exercice 30 jours avant, puis signale en rouge un exercice qui manque.
+- Une seule confirmation ouvre l’exercice suivant avec ses périodes, mois par mois ou en une fois. Un brouillon déjà créé est complété. L’exercice précédent reste ouvert.
+- Les responsables comptables reçoivent une notification par étape : 30 jours, 7 jours, exercice manquant. Éteint en Production jusqu’à l’accord du propriétaire (`FISCAL_YEAR_REMINDER_CRON_ENABLED`).
+- Rien ne s’affiche quand DTSC gère le calendrier : l’exercice se poursuit seul.
+- Aucune migration. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
 ## 2027-01-01 — v1.96.3 candidate — Changement d’année : ventes et transferts acceptés (#1521)
 
 - Le contrôle fait avant une vente refusait toute vente sans exercice déjà créé. Il suit maintenant la règle de l’écriture : l’exercice géré par DTSC se crée à la première écriture.

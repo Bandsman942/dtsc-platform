@@ -19,6 +19,7 @@ export const FINANCE_COMPLIANCE_ERRORS: Record<string, readonly [fr: string, en:
   FISCAL_PERIOD_NOT_EDITABLE: ["Cette période n’est plus un brouillon : ses dates ne se modifient plus.", "This period is no longer a draft: its dates can no longer be changed."],
   FISCAL_PERIOD_OUTSIDE_YEAR: ["Les dates de la période doivent rester dans l’exercice choisi.", "The dates of the period must stay within the chosen fiscal year."],
   FISCAL_PERIOD_OVERLAP: ["Une autre période couvre déjà une partie de ces dates.", "Another period already covers part of these dates."],
+  FISCAL_YEAR_NEXT_CHANGED: ["L’exercice a changé entre-temps. Vérifiez les nouvelles dates, puis confirmez.", "The fiscal year changed in the meantime. Check the new dates, then confirm."],
   FISCAL_YEAR_OVERLAP: ["Un autre exercice couvre déjà une partie de ces dates.", "Another fiscal year already covers part of these dates."],
   FISCAL_YEAR_NOT_OPENABLE: ["Cet exercice ne peut pas être ouvert dans son état actuel.", "This fiscal year cannot be opened in its current state."],
   LEDGER_ACCOUNT_CODE_EXISTS: ["Un compte porte déjà ce code dans ce plan.", "An account already uses this code in this chart."],
