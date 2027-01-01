@@ -74,7 +74,7 @@ export function WorkStanding({ work, locale, today, extra, inRecord = false, car
   </RegisterStanding>;
 }
 
-const CONFLICTS = ["REVISION_CONFLICT", "VERSION_MISMATCH", "INVALID_TASK_TRANSITION", "INVALID_REQUEST_TRANSITION", "INVALID_STATE", "ALREADY_DECIDED", "APPROVAL_ALREADY_DECIDED"];
+const CONFLICTS = ["REVISION_CONFLICT", "VERSION_MISMATCH", "INVALID_TASK_TRANSITION", "INVALID_REQUEST_TRANSITION", "INVALID_STATE", "INVALID_MEETING_TRANSITION", "ALREADY_DECIDED", "APPROVAL_ALREADY_DECIDED"];
 export const isConflict = (issue: unknown) => issue instanceof ProfessionalApiError && CONFLICTS.includes(issue.code);
 /** What went wrong, in the language of the reader. A sentence written by the server is French: it is not shown in English. */
 export function workError(locale: ProfessionalErpLocale, issue: unknown) {

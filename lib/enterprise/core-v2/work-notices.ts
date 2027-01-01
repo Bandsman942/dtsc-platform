@@ -42,8 +42,8 @@ export type WorkNotice = keyof typeof SAID;
 const TYPE = { task: "ENTERPRISE_TASK", request: "ENTERPRISE_REQUEST", approval: "ENTERPRISE_APPROVAL", document: "ENTERPRISE_DOCUMENT" } as const;
 const LINK = { task: "TASK", request: "REQUEST", approval: "APPROVAL", document: "DOCUMENT" } as const;
 
-/** The title of a document can say too much on a locked phone. */
-const UNNAMED = ["Ouvrez Documents pour le consulter.", "Open Documents to read it."] as const;
+/** The title of a document, or what a meeting decided, can say too much on a locked phone. */
+const UNNAMED = ["Ouvrez la fiche pour la consulter.", "Open it to read it."] as const;
 
 type Told = {
   organizationId: string; actorUserId: string; notice: WorkNotice; people: Array<string | null | undefined>;
@@ -60,7 +60,7 @@ export async function tellWork(tx: Prisma.TransactionClient, told: Told) {
     const en = Boolean(user.locale?.toLowerCase().startsWith("en"));
     return {
       id: deterministicNotificationId(`work:${told.notice}:${told.id}:${told.revision}:${userId}`), userId, organizationId: told.organizationId, type: TYPE[domain],
-      title: SAID[told.notice][en ? 1 : 0], body: told.targetEntityType ? enterpriseApprovalTargetLabel(told.targetEntityType, en ? "en" : "fr") : told.name || (domain === "document" ? UNNAMED[en ? 1 : 0] : ""),
+      title: SAID[told.notice][en ? 1 : 0], body: told.targetEntityType ? enterpriseApprovalTargetLabel(told.targetEntityType, en ? "en" : "fr") : told.name || UNNAMED[en ? 1 : 0],
       targetUrl: told.targetUrl || workCoordinationDeepLink(LINK[domain], told.id),
     };
   });

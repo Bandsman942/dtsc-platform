@@ -141,6 +141,7 @@ export function EnterpriseModuleWorkspace({
   if (enterpriseModule.code === "TASKS_OPERATIONS") return <EnterpriseTasksWorkspace {...daily} {...people} />;
   if (enterpriseModule.code === "INTERNAL_REQUESTS") return <EnterpriseRequestsWorkspace {...daily} {...people} />;
   if (enterpriseModule.code === "VALIDATIONS") return <EnterpriseApprovalsWorkspace {...daily} />;
+  if (enterpriseModule.code === "MEETINGS") return <EnterpriseMeetingsWorkspace {...daily} {...people} />;
   if (enterpriseModule.code === "DOCUMENTS") return <EnterpriseDocumentsWorkspace {...daily} {...people} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />;
 
   return (
@@ -196,9 +197,7 @@ export function EnterpriseModuleWorkspace({
 
       {enterpriseModule.code === "REPORTS" ? <EnterpriseFinanceRelatedLinks organizationId={organizationId} fromCode="REPORTS" locale={locale} /> : null}
       <ModuleContent density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
-        {enterpriseModule.code === "MEETINGS" ? (
-          <EnterpriseMeetingsWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords} />
-        ) : enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
+        {enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
           <div className="grid gap-8">
             <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
             <EnterprisePurchasesWorkspace organizationId={organizationId} members={memberChoices} departments={departmentChoices} capabilities={capabilities} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "PURCHASE")} />
