@@ -4,8 +4,10 @@ import type { SessionPayload } from "@/lib/session";
 import type { AiContextCode, AiProviderInputMessage } from "@/lib/ai/types";
 import type { AiToolMode } from "@/lib/ai/tool-registry";
 import {
+  claimAiAgentAnswerResume,
   claimAiAgentRunResume,
   forgetAiAgentRunCopilotInstruction,
+  getLatestAiAgentModelContinuation,
   getAiAgentRunForUser,
   getConfirmedAiToolExecutionForRun,
   recordAiAgentStep,
@@ -14,6 +16,7 @@ import {
 import { resumeInteractiveAiAgentStream } from "@/lib/ai/agent/runtime";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
 import { buildCopilotAgentTurn, checkCopilotGroupAccess } from "@/lib/ai/agent/copilot-turn";
+import { AGENT_QUESTION_TOOL, agentControlResult, readAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { prepareAiTurn } from "@/lib/ai/assistant-runtime";
 import { classifyAiTask } from "@/lib/ai/classifier";
 import { GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "@/lib/ai/chat-history-window";
@@ -94,14 +97,17 @@ export async function resumeAiAgentRun(input: {
   const run = await getAiAgentRunForUser({ runId: input.runId, userId: input.session.userId, organizationId: input.organizationId });
   if (!run) throw new AiAgentResumeError("AGENT_RUN_NOT_FOUND", 404);
   if (run.executionClass !== "INTERACTIVE") throw new AiAgentResumeError("AGENT_RUN_NOT_INTERACTIVE", 409);
-  if (run.status !== "READY_TO_RESUME" || !run.pendingConfirmationId) throw new AiAgentResumeError("AGENT_RUN_NOT_READY_TO_RESUME", 409);
+  if (run.status !== "READY_TO_RESUME") throw new AiAgentResumeError("AGENT_RUN_NOT_READY_TO_RESUME", 409);
+  // Lot 9 2/5: a run resumes after an approved action or after the person answered its question.
+  const answered = run.pendingConfirmationId ? null : readAgentQuestion(run.pendingQuestionJson);
+  if (!run.pendingConfirmationId && !answered?.answer) throw new AiAgentResumeError("AGENT_RUN_NOT_READY_TO_RESUME", 409);
 
   const confirmationId = run.pendingConfirmationId;
-  const execution = await getConfirmedAiToolExecutionForRun({
+  const execution = confirmationId ? await getConfirmedAiToolExecutionForRun({
     runId: run.id, confirmationId, userId: input.session.userId, organizationId: input.organizationId,
     ...(run.scope === "GLOBAL_CHAT" && run.conversationId ? { expectedConversationId: run.conversationId } : {}),
-  });
-  if (!execution) throw new AiAgentResumeError("AGENT_CONFIRMED_EXECUTION_NOT_FOUND", 409);
+  }) : null;
+  if (confirmationId && !execution) throw new AiAgentResumeError("AGENT_CONFIRMED_EXECUTION_NOT_FOUND", 409);
 
   const contextCode = asContextCode(run.contextCode);
   const copilot = run.scope === "GLOBAL_CHAT" && !run.conversationId ? readCopilotContext(run.metadataJson) : null;
@@ -122,28 +128,40 @@ export async function resumeAiAgentRun(input: {
     allowedToolCodes: run.allowedToolCodesJson == null ? undefined : asStringArray(run.allowedToolCodesJson),
   };
   const activeDurationMs = run.steps.reduce((sum, step) => sum + Math.max(0, step.durationMs || 0), 0);
-  const canonicalResultMessage = buildAgentToolResultMessage({
-    toolCode: execution.toolCode,
-    status: "SUCCESS",
-    reasonCode: execution.reasonCode || null,
-    result: execution.resultJson,
-    executionId: execution.id,
-  });
-  const resumedToolCallId = execution.providerToolCallId || `confirmed-${execution.id}`;
-  const resumedToolMessages: AiProviderInputMessage[] = [
-    {
-      role: "assistant",
-      content: "",
-      toolCalls: [{ id: resumedToolCallId, name: execution.toolCode, arguments: execution.argumentsJson ?? {} }],
-      providerContinuation: execution.providerContinuation || undefined,
-    },
-    {
-      role: "tool",
-      toolCallId: resumedToolCallId,
-      name: execution.toolCode,
-      content: canonicalResultMessage,
-    },
-  ];
+  let resumedToolMessages: AiProviderInputMessage[];
+  let resumedToolCallId: string;
+  if (execution) {
+    const canonicalResultMessage = buildAgentToolResultMessage({
+      toolCode: execution.toolCode,
+      status: "SUCCESS",
+      reasonCode: execution.reasonCode || null,
+      result: execution.resultJson,
+      executionId: execution.id,
+    });
+    resumedToolCallId = execution.providerToolCallId || `confirmed-${execution.id}`;
+    resumedToolMessages = [
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: resumedToolCallId, name: execution.toolCode, arguments: execution.argumentsJson ?? {} }],
+        providerContinuation: execution.providerContinuation || undefined,
+      },
+      { role: "tool", toolCallId: resumedToolCallId, name: execution.toolCode, content: canonicalResultMessage },
+    ];
+  } else {
+    // The question and the person's answer, in the same call/result protocol as a tool.
+    const question = answered!;
+    resumedToolCallId = question.toolCallId;
+    resumedToolMessages = [
+      {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ id: resumedToolCallId, name: AGENT_QUESTION_TOOL, arguments: { question: question.question, choices: question.choices } }],
+        providerContinuation: await getLatestAiAgentModelContinuation(run.id) || undefined,
+      },
+      { role: "tool", toolCallId: resumedToolCallId, name: AGENT_QUESTION_TOOL, content: agentControlResult({ kind: "ANSWER", question: question.question, answer: question.answer! }) },
+    ];
+  }
 
   let prepared: {
     personalTools?: ReturnType<typeof personalToolPolicy>;
@@ -182,7 +200,7 @@ export async function resumeAiAgentRun(input: {
       persistedBudget,
       tags: ["feature:collaborators-agent", "execution:agent-resume-v1", `group:${copilot.groupId}`, `assistant:${preparedTurn.executionContext.profile.code}`],
       onFinished: async (result) => {
-        if (result.status !== "WAITING_CONFIRMATION") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
+        if (result.status !== "WAITING_CONFIRMATION" && result.status !== "WAITING_INPUT") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
         const delta = deltaUsage(result.usage, initialUsage);
         await writeApiLog({ request: input.request, statusCode: result.status === "FAILED" ? 502 : result.status === "CANCELLED" ? 499 : 200, userId: input.session.userId, metadata: { action: "collaborators_agent_resumed", runId: run.id, status: result.status, groupId: copilot.groupId, deltaTokens: delta.totalTokens, deltaEstimatedCost: delta.estimatedCost, reasonCode: result.reasonCode || null } });
       },
@@ -335,16 +353,19 @@ export async function resumeAiAgentRun(input: {
           });
           await prisma.enterpriseAiConversation.update({ where: { id: enterpriseConversationId }, data: { lastMessageAt: new Date() } });
         }
-        await writeAuditLog({ userId: input.session.userId, action: `ENTERPRISE_AI_AGENT_RESUME_${result.status}`, entity: "EnterpriseAiConversation", entityId: enterpriseConversationId, request: input.request, metadata: { organizationId: input.organizationId, runId: run.id, executionId: execution.id, toolCode: execution.toolCode, deltaTokens: delta.totalTokens, deltaEstimatedCost: delta.estimatedCost, reasonCode: result.reasonCode || null } });
+        await writeAuditLog({ userId: input.session.userId, action: `ENTERPRISE_AI_AGENT_RESUME_${result.status}`, entity: "EnterpriseAiConversation", entityId: enterpriseConversationId, request: input.request, metadata: { organizationId: input.organizationId, runId: run.id, executionId: execution?.id || null, toolCode: execution?.toolCode || AGENT_QUESTION_TOOL, deltaTokens: delta.totalTokens, deltaEstimatedCost: delta.estimatedCost, reasonCode: result.reasonCode || null } });
       },
     };
   } else {
     throw new AiAgentResumeError("AGENT_SCOPE_UNSUPPORTED", 409);
   }
 
-  const claimed = await claimAiAgentRunResume({ runId: run.id, userId: input.session.userId, organizationId: input.organizationId, confirmationId });
+  const claimed = execution && confirmationId
+    ? await claimAiAgentRunResume({ runId: run.id, userId: input.session.userId, organizationId: input.organizationId, confirmationId })
+    : await claimAiAgentAnswerResume({ runId: run.id, userId: input.session.userId, organizationId: input.organizationId });
   if (!claimed) throw new AiAgentResumeError("AGENT_RESUME_ALREADY_CLAIMED", 409);
-  await recordAiAgentStep({ runId: run.id, stepIndex: run.currentStep, kind: "CONFIRMATION", status: "CONSUMED", toolCode: execution.toolCode, metadata: { confirmationId, executionId: execution.id, providerToolCallId: resumedToolCallId } });
+  if (execution) await recordAiAgentStep({ runId: run.id, stepIndex: run.currentStep, kind: "CONFIRMATION", status: "CONSUMED", toolCode: execution.toolCode, metadata: { confirmationId, executionId: execution.id, providerToolCallId: resumedToolCallId } });
+  else await recordAiAgentStep({ runId: run.id, stepIndex: run.currentStep, kind: "QUESTION", status: "ANSWERED", metadata: { providerToolCallId: resumedToolCallId } });
 
   try {
     const agent = await resumeInteractiveAiAgentStream({

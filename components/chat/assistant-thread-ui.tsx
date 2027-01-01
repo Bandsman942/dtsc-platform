@@ -127,6 +127,8 @@ const STEP_LABEL_KEYS: Record<AssistantStep["kind"], string> = {
   AGENT_TOOL: "stepAgentTool",
   AGENT_APPROVAL: "stepAgentApproval",
   MODEL_REPLACED: "stepModelReplaced",
+  AGENT_PLAN: "stepAgentPlan",
+  AGENT_QUESTION: "stepAgentQuestion",
 };
 
 /** What a step did, in words: « Heure certifiée », « 3 sources lues », « Lecture d’un outil autorisé ». */

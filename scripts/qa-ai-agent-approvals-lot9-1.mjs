@@ -104,7 +104,7 @@ const copilot = read("components/chat/VoiceConversationComposer.tsx");
 const approve = copilot.slice(copilot.indexOf("async function approveAgentAction"), copilot.indexOf("async function rejectAgentAction"));
 assert.ok(approve.indexOf("/api/ai/tools/confirm") < approve.indexOf("/resume"), "the copilot approves, then resumes");
 assert.match(approve, /updateDraft\(content\)/, "the copilot's answer fills the draft");
-assert.match(copilot, /=== "WAITING_CONFIRMATION"\) return;/, "a waiting notice never fills the draft");
+assert.match(copilot, /=== "WAITING_CONFIRMATION"( \|\| \w+ === "WAITING_INPUT")?\) return;/, "a waiting notice never fills the draft");
 const resume = read("lib/ai/agent/resume.ts");
 assert.match(resume, /checkCopilotGroupAccess\(copilot\.groupId, input\.session\)/, "the copilot resume checks the group again");
 const copilotRoute = read("app/api/collaborators/ai/agent/route.ts");

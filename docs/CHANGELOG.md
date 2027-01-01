@@ -1,3 +1,11 @@
+## 2027-01-01 — v1.100.0 candidate — Harnais IA lot 9 2/5 : plan visible et questions (#1519)
+
+- `lib/ai/agent/plan-questions.ts` (pur) : deux outils de contrôle de la boucle d’agent, `AGENT_PLAN_UPDATE` (3 à 7 étapes `PENDING`, `IN_PROGRESS` ou `DONE`) et `AGENT_ASK_USER` (une question, 2 à 4 choix distincts, réponse libre jusqu’à 2 000 caractères, 24 heures pour répondre). Hors du Tool Gateway : ils ne lisent et n’écrivent aucune donnée métier, et ne sont proposés qu’à côté d’outils métier.
+- `lib/ai/agent/runtime.ts` : le plan est enregistré et renvoyé au modèle ; une question met l’exécution en `WAITING_INPUT` (`QUESTION_ASKED`) et compte dans son budget. `resumeAiAgentRun` reprend une question répondue (`claimAiAgentAnswerResume`) et donne la réponse au modèle comme résultat de la question, marquée comme donnée.
+- `POST /api/ai/agent/runs/[id]/answer` : même origine, session, limite de débit, appartenance active, Zod, une seule réponse par question non expirée de la personne, AuditLog `AI_AGENT_QUESTION_ANSWERED` (longueur seulement), puis reprise en flux (`X-AI-Execution: AGENT_ANSWER_V1`). `GET /api/ai/agent/runs/[id]` renvoie `plan`, `question` et `questionExpired` ; une question expirée arrête l’exécution (`QUESTION_EXPIRED`). `/runs/active` retrouve une question en attente.
+- Interface : plan en liste ordonnée dans `AgentRunPanel`, `AgentQuestionCard` (choix, réponse libre, envoyer) dans l’agent de /chat et de l’IA entreprise et dans le Copilote ; étapes `AGENT_PLAN` et `AGENT_QUESTION` dans la réponse ; état « En attente de votre réponse ».
+- Migration `20270101150000_agent_plan_questions` : `AiAgentRun.planJson`, `pendingQuestionJson`, `questionExpiresAt`, nullables. Contrat `AI_HARNESS.planQuestions`, `scripts/qa-ai-agent-plan-lot9-2.mjs` dans la régression ; `qa-ai-agent-capability-guidance` et `qa-ai-agent-approvals-lot9-1` acceptent le nouvel état d’attente sans contrôle retiré. Aucune variable d’environnement.
+
 ## 2027-01-01 — v1.99.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
 
 - Une page commune pour les sept directions : registres en onglets, recherche, filtres « Échéance passée » et « Archivés » dans l’adresse, liste paginée, fiche à côté sur ordinateur et à la place de la liste sur téléphone.
