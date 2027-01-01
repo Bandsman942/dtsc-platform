@@ -111,6 +111,8 @@ jobs:
         run: node scripts/qa-health-dpi-1494-postgres.mjs
       - name: "Partner API #1538 identity, keys and grants on migrated PostgreSQL"
         run: pnpm qa:partner-api-1538:postgres
+      - name: "Partner API #1540 /api/v1 request path on migrated PostgreSQL"
+        run: pnpm qa:partner-api-v1-lot2:postgres
       - name: "Health #1476 retention guard on organization delete"
         run: pnpm qa:health-retention-guard-1476:postgres
       - name: "ERP #1198 PostgreSQL quote creation and conversion regression"
