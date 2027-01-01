@@ -50,7 +50,7 @@ const line = { description: "Service", quantity: "2", unitPrice: "30", discountA
 const salesInput = { businessPartyId: "c", invoiceDate: new Date(0), currencyCode: "USD", items: [line], revision: 2 };
 const supplierInput = { supplierId: "s", invoiceDate: new Date(0), currencyCode: "USD", items: [{ ...line, discountAmount: "0" }], revision: 2 };
 const editModule = (db) => load("lib/enterprise/accounting/invoice-edit.ts", { "@/lib/enterprise/accounting/errors": { EnterpriseAccountingError }, "@/lib/prisma": { prisma: db.tx } });
-const service = (name, db) => load(`lib/enterprise/accounting/${name}-service.ts`, { ...helpers, "@/lib/prisma": { prisma: db.prisma }, "@/lib/enterprise/accounting/invoice-edit": editModule(db) });
+const service = (name, db) => load(`lib/enterprise/accounting/${name}-service.ts`, { ...helpers, "@/lib/enterprise/accounting/company-day": { onCompanyDayTx: async (_tx, _organizationId, at) => at }, "@/lib/prisma": { prisma: db.prisma }, "@/lib/enterprise/accounting/invoice-edit": editModule(db) });
 const editSales = (row, links, input = salesInput, actor = "author") => { const db = database({ ...party, enterpriseSalesInvoice: row }, links); return { db, run: () => service("receivables", db).updateSalesInvoice("org", "i", actor, input) }; };
 const editSupplier = (row, input = supplierInput, more = {}) => { const db = database({ ...party, enterpriseSupplierInvoice: row, ...more }); return { db, run: () => service("payables", db).updateSupplierInvoice("org", "i", "author", input) }; };
 

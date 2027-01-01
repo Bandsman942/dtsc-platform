@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.98.0
+## Version du dépôt · v1.98.1
+
+La comptabilité date chaque écriture du jour que vit l’entreprise, dans son fuseau (#1527). Entre minuit et 1 h à Kinshasa, une vente prenait la date de la veille, parfois le mois ou l’exercice précédent. Les contrôles, les annulations, les taux de change et les factures de comptoir suivent la même règle. Une date choisie à la main ne change pas. [Règle](docs/ERP_FINANCE_ARCHITECTURE.md#jour-de-lentreprise-1527)
 
 Les validations des modes agentiques aboutissent (lot 9 du design 3.0, sous-lot 1/5, #1516). Chaque action qu’un agent prépare a maintenant son aperçu complet avant validation : ticket et message à DTSC comme avant, et aussi ordre de production soumis à l’approbation, essayage clôturé, retouche, finition et import de lignes de formulaire. L’aperçu montre des références et des noms, jamais d’identifiants ; s’il ne peut pas être affiché en entier, l’action ne peut qu’être refusée, et le serveur refuse aussi de la valider.
 

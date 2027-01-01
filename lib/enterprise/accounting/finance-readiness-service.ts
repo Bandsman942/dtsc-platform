@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { getChartTemplate, isAccountingTemplateAllowedForSector } from "@/lib/enterprise/accounting/chart-template-registry";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 import { requiredJournalTypes } from "@/lib/enterprise/accounting/journal-template-registry";
 import { listRequiredPostingSemanticKeys, validateTemplateSemanticCoverage } from "@/lib/enterprise/accounting/semantic-account-registry";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
@@ -78,7 +79,7 @@ export async function resolveEnterpriseFinanceReadiness(
   options: ResolveFinanceReadinessOptions = {},
 ): Promise<EnterpriseFinanceReadiness> {
   const mode = options.mode || "SETUP";
-  const asOf = options.asOf || new Date();
+  const asOf = await onCompanyDayTx(db, organizationId, options.asOf || new Date());
   const chart = await resolveChart(db, organizationId, options.chartId, mode);
   const chartId = chart?.id || null;
   const template = chart?.templateCode ? getChartTemplate(chart.templateCode) : undefined;

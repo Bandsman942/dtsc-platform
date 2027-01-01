@@ -199,6 +199,7 @@ const mocks = {
       state.operations.push("stock:return-in"); return { movement: { id: "stock-return-A" } };
     },
   },
+  "@/lib/enterprise/accounting/company-day": { onCompanyDayTx: async (_tx, _organizationId, at) => at },
   "@/lib/enterprise/retail/accounting": {
     valueRetailInventoryReturnTx: async (_tx, _org, movement, _actor, { originalStockMovementId }) => {
       assert.equal(movement, "stock-return-A");

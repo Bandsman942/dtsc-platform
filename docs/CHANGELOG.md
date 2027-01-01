@@ -1,3 +1,12 @@
+## 2027-01-01 — v1.98.1 candidate — Écritures datées du jour de l’entreprise (#1527)
+
+- Entre minuit et 1 h à Kinshasa, les écritures automatiques prenaient la date de la veille : ventes, retours, mobile money, recharges, stock, factures et paiements de comptoir, annulations. Elles prennent le jour de l’entreprise, dans son fuseau.
+- Le contrôle fait avant une vente, l’annulation et l’écriture donnent le même verdict sur la période.
+- Le taux de change saisi pour un jour sert dès la première minute de ce jour.
+- Une date choisie par une personne ne change pas. L’heure exacte reste sur l’opération.
+- Les écritures déjà comptabilisées ne bougent pas.
+- Aucune migration.
+
 ## 2027-01-01 — v1.98.0 candidate — Harnais IA lot 9 1/5 : validations qui aboutissent (#1516)
 
 - `lib/ai/tools/confirmation-preview-contract.ts` (pur : `PREVIEWED_CONFIRMATION_TOOLS`, `buildConfirmationPreview`, `formImportTable`, `applyConfirmationEdits`, `editableConfirmationFields`) et `lib/ai/tools/confirmation-preview.ts` (`resolveConfirmationPreview`, lectures Prisma bornées à l’organisation active). Sept outils ont un aperçu : `SUPPORT_TICKET_CREATE`, `DTSC_CONTACT_EMAIL_SEND`, `ERP_MANUFACTURING_ORDER_SUBMIT`, `ERP_TAILORING_FITTING_COMPLETE`, `ERP_TAILORING_ALTERATION_UPDATE`, `ERP_TAILORING_FINISHING_UPDATE`, `ENTERPRISE_FORM_BATCH_IMPORT`. Les champs `subject`, `message` et `priority` des lots 7 et 8 restent dans l’aperçu.
