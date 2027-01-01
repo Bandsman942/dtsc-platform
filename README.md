@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.105.0
+## Version du dépôt · v1.106.0
 
 L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
 
 Exercice suivant (#1524) : Comptabilité prévient une entreprise 30 jours avant la fin de son exercice et ouvre le suivant en une confirmation, avec ses périodes. Le service de rappels commun prévient aussi les personnes qui gèrent la comptabilité. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
 

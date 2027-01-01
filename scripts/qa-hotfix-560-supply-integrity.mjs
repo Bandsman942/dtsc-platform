@@ -43,7 +43,10 @@ requireTokens("components/enterprise/professional/enterprise-sites-workspace.tsx
 
 requireTokens("lib/enterprise/procurement/validators.ts", ["enterpriseDocumentArchiveSchema", "reason"]);
 requireTokens("lib/enterprise/procurement/document-service.ts", ["DOCUMENT_ARCHIVE", "reason"]);
-requireTokens("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["archiveTarget", "presentation=\"editor\"", "sourceModule", "sourceEntityType", "sourceEntityId"]);
+// #1530: the forms of a document are in their own file; each opens as an editor through the shared form dialog.
+requireTokens("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["archiveTarget", "reason: \"required\"", "sourceModule", "sourceEntityType", "sourceEntityId"]);
+requireTokens("components/enterprise/professional/document-forms.tsx", ["<FinanceFormDialog", "sourceModule: source.sourceModule", "sourceEntityType: source.sourceEntityType", "sourceEntityId: source.sourceEntityId"]);
+requireTokens("components/enterprise/professional/finance-register.tsx", ["presentation={editor ? \"editor\" : undefined}"]);
 requireTokens("components/enterprise/core-v2/enterprise-purchases-workspace.tsx", ["catalogItemId", "siteId", "destinationWarehouseId", "presentation=\"editor\"", "FINANCE_PAYABLES"]);
 forbidTokens("components/enterprise/core-v2/enterprise-purchases-workspace.tsx", ["/enterprise-modules/FINANCE_BUDGETS?purchaseId="]);
 

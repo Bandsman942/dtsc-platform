@@ -64,7 +64,7 @@ export async function createMinutesWorkflowApproval(tx:Prisma.TransactionClient,
   const current=await latestDraft(tx,{organizationId:input.organizationId,meetingId:meeting.id});
   if(current?.id!==draft.id)throw new EnterpriseWorkflowError("Ce brouillon a été remplacé.",409,"MEETING_MINUTES_REVIEW_SUPERSEDED","BUSINESS");
   const requester=await requireActor(tx,meeting,input.requesterId);
-  if(!requester.organizer||!requester.rights.canWrite||[input.requesterId,draft.createdByUserId,meeting.organizerUserId].includes(input.approverId))throw denied();
+  if(!requester.organizer||!requester.rights.canSubmit||[input.requesterId,draft.createdByUserId,meeting.organizerUserId].includes(input.approverId))throw denied();
   const reviewer=await requireActor(tx,meeting,input.approverId,true);
   const pinned=parseMinutesReviewRequirements(draft.reviewRequirementsJson);
   if(!pinned.some(p=>p.definitionId===input.definitionId&&p.workflowVersionId===input.workflowVersionId))throw denied();
@@ -82,7 +82,7 @@ async function assertMinutesRetry(db:Prisma.TransactionClient,scope:Scope,input:
   const meeting=await getMeeting(db,scope,lock);
   const actor=await requireActor(db,meeting,scope.userId);
   const draft=await latestDraft(db,scope);
-  if(!actor.organizer||!actor.rights.canWrite||!draft||draft.id!==input.versionId)throw denied();
+  if(!actor.organizer||!actor.rights.canSubmit||!draft||draft.id!==input.versionId)throw denied();
   const run=await db.enterpriseWorkflowRun.findFirst({where:{id:input.runId,organizationId:scope.organizationId,sourceEntityType:MINUTES_REVIEW_SOURCE,sourceEntityId:draft.id,status:{in:["BLOCKED","FAILED"]}},select:{workflowDefinitionId:true,workflowVersionId:true}});
   if(!run||!parseMinutesReviewRequirements(draft.reviewRequirementsJson).some(pin=>pin.definitionId===run.workflowDefinitionId&&pin.workflowVersionId===run.workflowVersionId))throw denied();
 }
@@ -106,7 +106,7 @@ export async function operateMinutesReview(scope:Scope,input?:Input){
     const draft=await latestDraft(tx,scope);
     if(!draft)return input?Promise.reject(error("MEETING_MINUTES_REVIEW_SUPERSEDED","Aucun brouillon actif.")):{required:false,canSubmit:false,version:null,runs:[],reviews:[]};
     const pins=parseMinutesReviewRequirements(draft.reviewRequirementsJson);
-    const canSubmit=actor.organizer&&actor.rights.canWrite&&pins.length>0;
+    const canSubmit=actor.organizer&&actor.rights.canSubmit&&pins.length>0;
     const eventInput=receiptEvent(scope.organizationId,draft.id,scope.userId);
     if(input?.action==="SUBMIT"){
       if(!canSubmit||input.versionId!==draft.id)throw denied();

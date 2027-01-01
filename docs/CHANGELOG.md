@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.105.0 candidate — Console : Plateforme au nouveau design (#1533)
+## 2027-01-01 — v1.106.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
 - Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
@@ -12,6 +12,19 @@
 - Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
 - Délais de traitement : déplacés dans Équipe DTSC → Opérations.
 - Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.105.0 candidate — Réunions et Documents au nouveau design (#1530)
+
+- Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
+- Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
+- « Marquer comme tenue » termine une réunion que personne n’a démarrée. Une tâche née d’une décision garde le jour saisi.
+- Documents : « Tous », « À moi », « Partagés avec moi » et « À renouveler ». Le fichier d’abord, qui donne son nom au document.
+- Un membre ajoute le fichier du document qu’il crée : le serveur le lui refusait.
+- Partage en lecture ou en modification, avec notification sans titre, et retrait à tout moment. Le droit « Modifier » est maintenant effectif.
+- La liste ne montre plus de titres qui ne s’ouvrent pas. Un document peut être lié aux seules fiches que l’on peut ouvrir. L’emplacement de stockage d’un fichier ne sort plus du serveur.
+- Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
+- Service de rappels : treizième sorte de date, les documents à renouveler.
+- Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
 
 ## 2027-01-01 — v1.104.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
 

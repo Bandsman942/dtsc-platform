@@ -39,7 +39,7 @@ export async function getEnterpriseProcurementAccess({
   };
 }
 
-async function memberDepartmentId(organizationId: string, userId: string, db: Prisma.TransactionClient = prisma) {
+export async function memberDepartmentId(organizationId: string, userId: string, db: Prisma.TransactionClient = prisma) {
   const member = await db.organizationMember.findFirst({
     where: { organizationId, userId, status: "ACTIVE", removedAt: null },
     select: { positionId: true },
@@ -59,12 +59,15 @@ export async function enterpriseDocumentDetailVisibilityWhere({
   const base = { organizationId, archivedAt: null };
   if (canManage) return base;
   const departmentId = await memberDepartmentId(organizationId, userId, db);
+  const shared = { some: { organizationId, userId, ...(forDownload ? { accessLevel: { in: ["DOWNLOAD", "EDIT"] } } : {}) } };
   return { ...base, OR: [
     { createdByUserId: userId },
     { ownerUserId: userId },
     { visibility: "ORGANIZATION" },
     ...(departmentId ? [{ visibility: "DEPARTMENT", departmentId }] : []),
-    { visibility: "RESTRICTED", access: { some: { organizationId, userId, ...(forDownload ? { accessLevel: { in: ["DOWNLOAD", "EDIT"] } } : {}) } } },
+    { visibility: "RESTRICTED", access: shared },
+    // Shared with someone of another department: that is what sharing is for.
+    { visibility: "DEPARTMENT", access: shared },
   ] };
 }
 
@@ -94,7 +97,7 @@ export async function enterpriseDocumentVisibilityWhere({
       ...(departmentId ? [{ visibility: "DEPARTMENT", departmentId }] : []),
       { createdByUserId: userId },
       { ownerUserId: userId },
-      { access: { some: { userId } } },
+      { access: { some: { organizationId, userId } } },
     ],
   };
 }

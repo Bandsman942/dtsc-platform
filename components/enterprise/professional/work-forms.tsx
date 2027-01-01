@@ -55,7 +55,7 @@ export function TaskForm({ value, editing = false, members, departments, onClose
 }
 
 /** A request is sent as soon as it is written. It is kept as a draft only when its author asks for it. */
-export function RequestForm({ value, members, departments, onClose, onChanged, send }: Common & { value?: Written & { requestType: string; status: string } }) {
+export function RequestForm({ value, proposed, members, departments, onClose, onChanged, send }: Common & { value?: Written & { requestType: string; status: string }; /** What a new request starts from, such as a decision. */ proposed?: Partial<Written> }) {
   const locale = useProfessionalErpLocale();
   const t = workText(locale);
   const { saving, error, save } = useHrSaver(onChanged);
@@ -68,9 +68,9 @@ export function RequestForm({ value, members, departments, onClose, onChanged, s
   return <FinanceFormDialog open locale={locale} title={t(value ? "r.editTitle" : "r.new")} formId="work-request" submitLabel={t(value || draft ? "save" : "r.send")} busy={saving} error={error} className="max-w-2xl" onClose={onClose} onSubmit={submit}>
     <div className={GRID}>
       <div className={WIDE}><Field label={t("r.kind")} help=""><NativeSelect name="requestType" required defaultValue={value?.requestType || "GENERAL"} items={requestTypeChoices(locale)} /></Field></div>
-      <div className={WIDE}><Field label={t("title")} help=""><Input name="title" required minLength={3} maxLength={180} defaultValue={value?.title || ""} autoComplete="off" /></Field></div>
-      <div className={WIDE}><Field label={t("description")} help=""><textarea name="description" required minLength={3} maxLength={5000} rows={4} defaultValue={value?.description || ""} className={FINANCE_TEXTAREA} /></Field></div>
-      <Handling value={value} members={members} departments={departments} assignee={t("r.assignee")} assigneeHelp={t("r.assigneeHelp")} nobody={t("r.nobody")} />
+      <div className={WIDE}><Field label={t("title")} help=""><Input name="title" required minLength={3} maxLength={180} defaultValue={(value || proposed)?.title || ""} autoComplete="off" /></Field></div>
+      <div className={WIDE}><Field label={t("description")} help=""><textarea name="description" required minLength={3} maxLength={5000} rows={4} defaultValue={(value || proposed)?.description || ""} className={FINANCE_TEXTAREA} /></Field></div>
+      <Handling value={value || proposed} members={members} departments={departments} assignee={t("r.assignee")} assigneeHelp={t("r.assigneeHelp")} nobody={t("r.nobody")} />
       {value ? null : <label className="flex min-h-11 min-w-0 items-center gap-3 md:col-span-2 text-body text-dtsc-ink"><input type="checkbox" checked={draft} onChange={(event) => setDraft(event.target.checked)} className="size-5 shrink-0 accent-[var(--dtsc-action)]" /><span className="min-w-0">{t("r.keepDraft")}</span></label>}
     </div>
   </FinanceFormDialog>;

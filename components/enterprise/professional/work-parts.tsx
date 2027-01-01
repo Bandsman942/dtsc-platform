@@ -74,7 +74,7 @@ export function WorkStanding({ work, locale, today, extra, inRecord = false, car
   </RegisterStanding>;
 }
 
-const CONFLICTS = ["REVISION_CONFLICT", "VERSION_MISMATCH", "INVALID_TASK_TRANSITION", "INVALID_REQUEST_TRANSITION", "INVALID_STATE", "ALREADY_DECIDED", "APPROVAL_ALREADY_DECIDED"];
+const CONFLICTS = ["REVISION_CONFLICT", "VERSION_MISMATCH", "INVALID_TASK_TRANSITION", "INVALID_REQUEST_TRANSITION", "INVALID_STATE", "INVALID_MEETING_TRANSITION", "ALREADY_DECIDED", "APPROVAL_ALREADY_DECIDED"];
 export const isConflict = (issue: unknown) => issue instanceof ProfessionalApiError && CONFLICTS.includes(issue.code);
 /** What went wrong, in the language of the reader. A sentence written by the server is French: it is not shown in English. */
 export function workError(locale: ProfessionalErpLocale, issue: unknown) {
@@ -90,7 +90,7 @@ export function workError(locale: ProfessionalErpLocale, issue: unknown) {
  */
 export function useWorkSender({ endpoint, locale, revisionOf, onStale }: { endpoint: string; locale: ProfessionalErpLocale; revisionOf: (body: Record<string, unknown>) => number | undefined; onStale: () => void }) {
   const revisions = useRef(new Map<string, number>());
-  return async (record: { id: string; revision: number }, path: string, body: Record<string, unknown>, { method = "POST", strict = false }: { method?: "POST" | "PATCH"; strict?: boolean } = {}) => {
+  return async (record: { id: string; revision: number }, path: string, body: Record<string, unknown>, { method = "POST", strict = false }: { method?: "POST" | "PATCH" | "DELETE"; strict?: boolean } = {}) => {
     const revision = strict ? record.revision : Math.max(record.revision, revisions.current.get(record.id) ?? 0);
     try { return await professionalMutation(`${endpoint}/${record.id}${path}`, { ...body, revision }, method); }
     catch (issue) {

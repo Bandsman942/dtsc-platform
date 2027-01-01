@@ -54,6 +54,8 @@ export const enterpriseDocumentArchiveSchema = z.object({
   reason: z.string().trim().min(3, "Un motif professionnel d’au moins 3 caractères est obligatoire pour archiver ce document.").max(1000),
 });
 
+export const enterpriseDocumentRestoreSchema = z.object({ action: z.literal("RESTORE"), revision });
+
 const supplierContactSchema = z.object({
   name: z.string().trim().min(2).max(160),
   title: optionalText(160),

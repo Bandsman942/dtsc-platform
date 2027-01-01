@@ -67,6 +67,8 @@ const files = {
   contractComments: "app/api/enterprise/[organizationId]/contracts/[contractId]/comments/route.ts",
   workflowComments: "components/enterprise/professional/professional-workflow-comments.tsx",
   documents: "components/enterprise/core-v2/enterprise-documents-workspace.tsx",
+  documentForms: "components/enterprise/professional/document-forms.tsx",
+  documentLinkTypes: "lib/enterprise/procurement/document-links.ts",
   documentLinks: "app/api/enterprise/[organizationId]/documents/[id]/links/route.ts",
   procurementShared: "lib/enterprise/procurement/shared.ts",
   guides: "app/help/enterprise/page.tsx",
@@ -239,9 +241,12 @@ const checks = {
     for (const marker of ["ProfessionalWorkflowComments", "canEdit", "canDelete", "method: editing ? \"PATCH\" : \"POST\"", "method: \"DELETE\""]) need(content.workflowComments, marker, "Commentaires workflow UI");
   },
   documents() {
-    for (const marker of ["sourceEntityType", "sourceEntityId", "sourceReference", "requestedAction", "requestedAction === \"upload\"", "type=\"file\"", "/versions"]) need(content.documents, marker, "Documents liés et upload réel");
-    needAny(content.documents, ["Téléverser un document lié", 't("documents.linked.upload")'], "Documents liés et upload réel — libellé upload localisé");
-    for (const marker of ["EnterpriseContract", "EnterpriseProject", "EnterpriseAsset", "targetModule", "createEnterpriseLink"]) need(content.documentLinks, marker, "Liens documentaires ERP");
+    for (const marker of ["sourceEntityType", "sourceEntityId", "sourceReference", "requestedAction", "requestedAction === \"upload\""]) need(content.documents, marker, "Documents liés et upload réel");
+    // #1530: the forms of a document are in their own file, and what it can be attached to is one list for the screen and the server.
+    for (const marker of ["type=\"file\"", "/versions", "sourceEntityId: source.sourceEntityId"]) need(content.documentForms, marker, "Documents liés et upload réel — formulaires");
+    needAny(content.documents, ["Téléverser un document lié", 't("documents.linked.upload")', 't("dc.attach")'], "Documents liés et upload réel — libellé upload localisé");
+    for (const marker of ["EnterpriseContract", "EnterpriseProject", "EnterpriseAsset"]) need(content.documentLinkTypes, marker, "Liens documentaires ERP");
+    for (const marker of ["DOCUMENT_LINK_TYPES", "targetModule", "createEnterpriseLink"]) need(content.documentLinks, marker, "Liens documentaires ERP");
     for (const marker of ["EnterpriseContract", "EnterpriseProject", "EnterpriseAsset", "CROSS_TENANT_LINK_DENIED"]) need(content.procurementShared, marker, "Validation tenant des liens");
   },
   guides() {

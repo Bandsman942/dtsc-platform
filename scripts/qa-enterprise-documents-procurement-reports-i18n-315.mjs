@@ -7,7 +7,7 @@ const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
 const targets = [
-  "components/enterprise/core-v2/enterprise-documents-workspace.tsx",
+  "components/enterprise/professional/document-parts.tsx",
   "components/enterprise/core-v2/enterprise-suppliers-workspace.tsx",
   "components/enterprise/core-v2/enterprise-purchases-workspace.tsx",
   "components/enterprise/core-v2/enterprise-reports-workspace.tsx",
@@ -23,6 +23,13 @@ for (const key of frKeys) {
   check(typeof procurementEn[key] === "string" && procurementEn[key].trim().length > 0, `Missing English procurement/Core copy for ${key}`);
 }
 
+// #1530: the screen and the forms of a document read the catalogue of the daily work, through the same engine.
+for (const file of ["components/enterprise/core-v2/enterprise-documents-workspace.tsx", "components/enterprise/professional/document-forms.tsx"]) {
+  const source = read(file);
+  check(source.includes("workText(locale)"), `${file} must use a canonical translator`);
+  check(!/\ben\s*\?\s*["'`]/.test(source) && !/locale\s*===\s*["']en["']\s*\?/.test(source), `${file} still contains a local customer-copy ternary`);
+  check(!/"(en-GB|fr-FR|en-US)"/.test(source), `${file} must not hardcode visible date locales`);
+}
 for (const file of targets) {
   const source = read(file);
   check(source.includes("enterpriseCoreT"), `${file} must use the canonical Enterprise Core translator`);
@@ -42,21 +49,25 @@ const ui = read("components/enterprise/core-v2/erp-v2-ui.tsx");
 check(ui.includes("export function formatEnterpriseAmount"), "Enterprise UI primitives must expose the canonical locale-aware amount formatter");
 check(ui.includes("new Intl.NumberFormat(enterpriseCoreIntlLocale(locale)"), "Enterprise amount formatter must use the canonical Intl locale helper");
 
-const documents = read("components/enterprise/core-v2/enterprise-documents-workspace.tsx");
+// #1530: the list, its words and its forms are three files: the same guarantees are read over the three.
+const documentParts = read("components/enterprise/professional/document-parts.tsx");
+const documentForms = read("components/enterprise/professional/document-forms.tsx");
+const documents = read("components/enterprise/core-v2/enterprise-documents-workspace.tsx") + documentParts + documentForms;
 const documentService = read("lib/enterprise/procurement/document-service.ts");
 check(!documents.includes("visibilityChoicesFr") && !documents.includes("visibilityChoicesEn"), "Documents must not keep parallel FR/EN visibility arrays");
 check(!documents.includes("const documentUi") && !documents.includes("const language = locale ==="), "Documents must not keep local FR/EN customer-copy dictionaries");
 check(!documents.includes('replaceAll("_", " ")'), "Documents must not derive customer labels from raw document enum codes");
 check(!documents.includes('replace("Enterprise", "")'), "Documents must not derive link-target labels from technical entity names");
-check(documents.includes('localizedChoice(locale, "documents.visibility"'), "Document visibility choices must come from canonical i18n");
+check((documents.match(/visibilityIds\.map\(\(id\) => \(\{ id, label: t\(`dc\.seen\.\$\{id\}`\) \}\)\)/g) || []).length === 2, "Document visibility choices must come from canonical i18n");
 check(documents.includes('localizedChoice(locale, "documents.type"'), "Document type choices must come from canonical i18n");
 check(documents.includes('localizedChoice(locale, "documents.target"'), "Document link target choices must come from canonical i18n");
 check(documents.includes("documentTypeLabel(locale, item.documentType)"), "Document list must project document type through a localized label");
-check(documents.includes("visibilityLabel(locale, item.visibility)"), "Document list must project visibility through a localized label");
+check(documents.includes('t("dc.limited")') && documents.includes("t(`dc.seen.${document.visibility as \"RESTRICTED\"}`)"), "Document list must project visibility through a localized label");
 for (const contract of [
-  "/documents/${uploadTarget.id}/versions",
-  "/documents/${linkTarget.id}/links",
-  "/documents/${item.id}/download",
+  "/api/enterprise/${organizationId}/documents`",
+  "${endpoint}/${uploadTarget.id}/versions",
+  "${endpoint}/${linkTarget.id}/links",
+  "${endpoint}/${encodeURIComponent(id)}/download?",
 ]) check(documents.includes(contract), `Documents contract must remain intact: ${contract}`);
 for (const sourceField of ["sourceModule", "sourceEntityType", "sourceEntityId"]) {
   check(documents.includes(sourceField), `Linked document creation must submit ${sourceField} atomically`);

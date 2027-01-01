@@ -103,8 +103,8 @@ function requestChecks() {
   requireText("lib/standard-work-coordination/request-coordination.ts", ["revisionSchema", "REQUEST_INFORMATION", "REOPEN", "REQUEST_TRANSITIONS[action]", "revision: args.payload.revision", "REVISION_CONFLICT", "enterpriseOperationalEvent", "enterpriseOperationalComment"]);
   requireNoText("lib/standard-work-coordination/request-coordination.ts", ['status: "WAITING_REQUESTER"', 'status: "RESOLVED"', 'status: "CLOSED"', 'status: "REOPENED"']);
   requireText("lib/enterprise/core-v2/validators.ts", ["requestType: z.enum(REQUEST_TYPES)"]);
-  requireText("components/enterprise/core-v2/request-form.tsx", ["requestTypeChoices", 'name="requestType"', "NativeSelect"]);
-  requireNoText("components/enterprise/core-v2/request-form.tsx", ['<Input name="requestType"']);
+  requireText("components/enterprise/professional/work-forms.tsx", ["requestTypeChoices", 'name="requestType"', "NativeSelect"]);
+  requireNoText("components/enterprise/professional/work-forms.tsx", ['<Input name="requestType"']);
   requireText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["requestTypeChoices", "requestTypeLabel", "<RequestForm"]);
   requireNoText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["WAITING_REQUESTER", "RESOLVED", "CLOSED", "REOPENED", "ASSIGNED", "IN_PROGRESS"]);
   // The forms of a task and of a request keep their size, and a dialog asks for the reason it needs.
@@ -240,14 +240,14 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/service.ts", ["resolveMeetingGroup", "respondToEnterpriseMeeting", "MEETING_INVITATION_REQUIRED"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["enterpriseMeetingResponseSchema", "respondToEnterpriseMeeting"]);
   requireText("lib/enterprise/core-v2/meeting-publication.ts", ['status: "PUBLISHED"', "publishedAt: { not: null }", "withPublishedMeetingMinutes"]);
-  requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId", "duplicate", "meetings.quick.now"]);
-  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["duplicateMeeting","participantIds:[]","kind=request","EnterpriseRequestForm","draftPayloadFromForm","draftReference"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId", "duplicate", "slot.now", "mt.slotNow"]);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["like(asked.from)","participantIds","/task?kind=${kind}","<RequestForm","draftPayloadFromForm","draftReference"]);
   requireText("lib/enterprise/core-v2/meeting-drafts.ts",["organizationId_userId","FOR UPDATE","MEETING_DRAFT_CONFLICT","assertMeetingDraftReference","consumeMeetingDraft"]);
   requireText("lib/enterprise/core-v2/service.ts",["assertMeetingDraftReference","consumeMeetingDraft"]);
   requireText("lib/enterprise/core-v2/meeting-follow-ups.ts",["loadVisibleMeetingRequestFollowUps","enterpriseRequestVisibilityWhere","enterpriseApprovalVisibilityWhere","approvalAccess.canRead","requestAccess.canRead"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx",["requestFollowUps",'workCoordinationDeepLink("REQUEST"','workCoordinationDeepLink("APPROVAL"']);
   requireText("prisma/enterprise-core-v2.prisma",["model EnterpriseMeetingDraft","EnterpriseMeetingDraft_owner_key"]);
-  requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:"DRAFT"']);
+  requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:submit?"SUBMITTED":"DRAFT"']);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ['attendance[id] === "PRESENT"', 'attendance[id] === "ABSENT"']);
   requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["groupMeetings", "assertGroupMemberForSession", "canSeeAll: false", "publishedVersion", "withPublishedMeetingMinutes"]);
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseMeetingAgendaItem", "model EnterpriseMeetingMinutesVersion", "model EnterpriseMeetingAction"]);
@@ -258,7 +258,7 @@ function meetingChecks() {
   requireNoText("app/api/enterprise/[organizationId]/meetings/[id]/route.ts", ["minutes: data.minutes"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["locationMode", "needsPhysicalLocation", "needsMeetingLink", 'type="url"', 'aria-required="true"']);
   requireNoText("components/enterprise/core-v2/meeting-form.tsx", ['name="minutes"']);
-  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx", ["actionComment", "actionError", "physicalLocation: locationMode === \"ONLINE\" ? \"\"", "meetingLink: locationMode === \"PHYSICAL\" ? \"\"", 'presentation="editor"']);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx", ["ProjectActDialog", 'reason: "required"', "error={recordError || stepError}", "physicalLocation: locationMode === \"ONLINE\" ? \"\"", "meetingLink: locationMode === \"PHYSICAL\" ? \"\"", "<EnterpriseMeetingForm"]);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-meetings-workspace.tsx");
 }
 
@@ -274,8 +274,12 @@ function workflowChecks() {
 }
 
 function documentChecks() {
-  requireText("app/api/enterprise/[organizationId]/documents/[id]/links/route.ts", ["createEnterpriseLink", "EnterpriseDocument", "isSameOriginRequest", "canAccessEnterpriseDocument"]);
-  requireText("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["/links", "/versions", "/download", "signedUrl"]);
+  requireText("app/api/enterprise/[organizationId]/documents/[id]/links/route.ts", ["createEnterpriseLink", "EnterpriseDocument", "isSameOriginRequest", "documentInHand", "readLinkTargets"]);
+  requireText("lib/enterprise/procurement/document-record.ts", ["canAccessEnterpriseDocument", "documentActions("]);
+  // #1530: the file opens from the tap itself, through an address that leads to the signed link and never shows it.
+  requireText("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["/links", "/download?", "noopener,noreferrer"]);
+  requireText("components/enterprise/professional/document-forms.tsx", ["/links", "/versions", "/access"]);
+  requireText("app/api/enterprise/[organizationId]/documents/[id]/download/route.ts", ["signedUrl", "forDownload: true", "private, no-store"]);
   requireText("scripts/qa-enterprise-core-v2-sprint7-checks.mjs", ["EnterpriseDocumentVersion", "createSignedUrl", "private storage"]);
   requireNoText("prisma/standard-work-coordination.prisma", ["model EnterpriseDocumentLink"]);
   requireText("app/api/enterprise/[organizationId]/documents/[id]/advanced/route.ts", ["PROVIDER_NOT_CONFIGURED", "NOT_CONFIGURED", "getEnterpriseDocumentSignedDownload", "DOCUMENT_INDEX_ENDPOINT", "DOCUMENT_VISUAL_DIFF_ENDPOINT", "AbortSignal.timeout"]);

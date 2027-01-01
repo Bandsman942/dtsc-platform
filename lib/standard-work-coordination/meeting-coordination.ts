@@ -29,19 +29,20 @@ export class MeetingCoordinationError extends Error {
 }
 
 export async function getMeetingCoordinationContext(args: { session: SessionPayload; organizationId: string; meetingId: string; action: "read" | "write" }) {
-  const access = await getEnterpriseCoreV2Access({ session: args.session, organizationId: args.organizationId, moduleCode: "MEETINGS", action: args.action });
+  const access = await getEnterpriseCoreV2Access({ session: args.session, organizationId: args.organizationId, moduleCode: "MEETINGS", action: args.action === "write" ? "submit" : "read" });
   if (!access) return null;
   const meeting = await prisma.enterpriseMeeting.findFirst({
     where: { id: args.meetingId, ...enterpriseMeetingVisibilityWhere({ organizationId: args.organizationId, userId: args.session.userId, canSeeAll: access.canSeeAll }) },
     include: { participants: true },
   });
   if (!meeting) return null;
-  const rights = await meetingCoordinationRights(prisma, meeting, args.session.userId, access);
+  const rights = await meetingCoordinationRights(prisma, meeting, args.session.userId, access.capabilities);
   return { access, meeting, canMutate: rights.full, canDraft: rights.draft };
 }
 
-async function meetingCoordinationRights(db: Prisma.TransactionClient, meeting: { organizationId: string; collaborationGroupId: string | null; organizerUserId: string; participants: Array<{ userId: string; role: string; responseStatus: string }> }, userId: string, access: { canWrite: boolean; canManage: boolean }) {
-  if (!access.canWrite) return { full: false, draft: false };
+async function meetingCoordinationRights(db: Prisma.TransactionClient, meeting: { organizationId: string; collaborationGroupId: string | null; organizerUserId: string; participants: Array<{ userId: string; role: string; responseStatus: string }> }, userId: string, access: { canSubmit: boolean; canManage: boolean }) {
+  // Whoever may call a meeting may prepare it and write its minutes: taking part is enough, leading it decides the rest (#1530).
+  if (!access.canSubmit) return { full: false, draft: false };
   // Keep legacy management for unlinked records. Linked meetings reserve publication
   // and follow-up mutations to the organizer; a secretary receives draft rights only.
   const full = canMutateOwnedObject({ canManage: access.canManage && !meeting.collaborationGroupId, userId, relatedUserIds: [meeting.organizerUserId] });

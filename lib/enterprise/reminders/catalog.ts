@@ -3,6 +3,7 @@ export const REMINDER_KINDS = {
   TASK: { module: "TASKS_OPERATIONS", days: 1, max: 14, mode: "before" },
   REQUEST: { module: "INTERNAL_REQUESTS", days: 2, max: 30, mode: "after" },
   APPROVAL: { module: "VALIDATIONS", days: 2, max: 30, mode: "after" },
+  DOCUMENT: { module: "DOCUMENTS", days: 30, max: 180, mode: "before" },
   CONTRACT: { module: "CONTRACTS", days: 30, max: 180, mode: "before" },
   EMPLOYMENT: { module: "HUMAN_RESOURCES", days: 30, max: 180, mode: "before" },
   QUOTE: { module: "SALES_QUOTES_ORDERS", days: 2, max: 30, mode: "before" },
