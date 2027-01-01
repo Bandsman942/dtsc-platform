@@ -100,6 +100,17 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 9 4/5 : ce que l’agent produit
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander « prépare un compte rendu en tableau des ventes du mois » ; le volet Résultats montre le document ; « Ouvrir au Studio » remplit l’éditeur ; Enregistrer une version l’ajoute à la réponse ; Copier copie le texte.
+- [ ] Agent de l’IA entreprise, avec le droit de préparer des actions : demander une tâche et une réunion ; le volet montre deux brouillons ; « Vérifier au Studio » ouvre le formulaire rempli ; rien n’est créé avant la validation au Studio. Sans ce droit ou avec un profil spécialiste, aucun brouillon n’est proposé.
+- [ ] Pendant l’exécution, un résultat est visible mais s’ouvre après la réponse ; après une validation ou une question, la réponse reprise porte les résultats.
+- [ ] Mode Agent : joindre un PDF avec le trombone, puis par glisser-déposer, puis en collant une image ; l’agent s’en sert ; une image sans modèle de vision donne l’explication prévue. Avec un profil spécialiste, Joindre est inactif.
+- [ ] Discussion de l’IA générale et de l’IA entreprise : glisser-déposer et coller un fichier dans la saisie.
+- [ ] Supprimer une conversation personnelle ou laisser la conservation effacer une conversation d’entreprise : ses résultats disparaissent.
+- [ ] Lecteur d’écran : le volet et ses boutons sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA lot 9 3/5 : écrire pendant le travail
 
 - [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : pendant une exécution, écrire « ajoute aussi le mois dernier » et envoyer ; le message s’affiche « Sera pris à l’étape suivante », puis « Lu par l’agent », et la réponse en tient compte.

@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, CheckCircle2, ChevronDown, CircleStop, Loader2, MessageCircleQuestion, RotateCcw, Send } from "lucide-react";
+import { Circle, CheckCircle2, ChevronDown, CircleStop, ClipboardList, FileText, Loader2, MessageCircleQuestion, Presentation, RotateCcw, Send, Table2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ToolCallRow } from "@/components/chat/assistant-thread-ui";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,9 @@ export function agentStepLabel(step: { kind: string; status: string; toolCode?: 
   const en = locale === "en";
   if (step.kind === "SYSTEM" && step.status === "RETRYING") return en ? "AI service recovery" : "Reprise du service IA";
   if (step.kind === "SYSTEM" && step.status === "PLAN_UPDATED") return en ? "Plan updated" : "Plan mis à jour";
+  if (step.kind === "SYSTEM" && step.status === "DOCUMENT_CREATED") return en ? "Document ready for the Studio" : "Document prêt pour le Studio";
+  if (step.kind === "SYSTEM" && step.status === "DRAFT_PREPARED") return en ? "Draft ready for review" : "Brouillon prêt à vérifier";
+  if (step.kind === "SYSTEM" && step.status === "OUTPUT_REFUSED") return en ? "Result not kept" : "Résultat non gardé";
   if (step.kind === "QUESTION") return en ? "Question to you" : "Question pour vous";
   if (step.kind === "NOTE") return en ? "Your message read" : "Votre message lu";
   const labels: Record<string, [string, string]> = {
@@ -375,5 +378,84 @@ export function AgentNotes({ locale, runId, notes, acceptsNotes, composer = fals
         </form>
       ) : null}
     </div>
+  );
+}
+
+/** What the agent produced during a run (lot 9 4/5), as the server shows it. */
+export type AgentPanelOutput = {
+  id: string;
+  kind: "DOCUMENT" | "ACTION_DRAFT";
+  title: string;
+  format: "TEXT" | "TABLE" | "PRESENTATION" | null;
+  content: string | null;
+  toolCode: string | null;
+  arguments: Record<string, unknown> | null;
+  messageId: string | null;
+};
+
+/** The event that asks the assistant page to open its Studio on an output (the dock may sit outside it). */
+export const AGENT_OPEN_STUDIO_EVENT = "dtsc:agent-open-studio";
+export type AgentOpenStudioDetail = {
+  scope: "personal" | "enterprise";
+  conversationId: string;
+  messageId: string;
+  document?: { title: string; content: string };
+  action?: { toolCode: string; arguments: Record<string, unknown> };
+};
+export function openAgentOutputInStudio(detail: AgentOpenStudioDetail) {
+  window.dispatchEvent(new CustomEvent<AgentOpenStudioDetail>(AGENT_OPEN_STUDIO_EVENT, { detail }));
+}
+
+const DRAFT_KEYS: Record<string, string> = {
+  ERP_TASK_CREATE: "agentDraftTask",
+  ERP_INTERNAL_REQUEST_DRAFT_CREATE: "agentDraftRequest",
+  ERP_MEETING_CREATE: "agentDraftMeeting",
+  ERP_CRM_PROSPECT_CREATE: "agentDraftProspect",
+  ERP_BUDGET_DRAFT_CREATE: "agentDraftBudget",
+  ERP_PROCUREMENT_REPORT_GENERATE: "agentDraftReport",
+};
+const FORMAT_KEYS: Record<string, string> = { TEXT: "agentDocumentText", TABLE: "agentDocumentTable", PRESENTATION: "agentDocumentPresentation" };
+
+/**
+ * The Results panel (lot 9 4/5): each document opens in the Studio, where the person edits it and
+ * saves it as a version; each draft opens in the Studio's action form, where the person checks
+ * and approves it. Nothing is created before that.
+ */
+export function AgentResults({ locale, outputs, onOpen }: {
+  locale?: string | null;
+  outputs: AgentPanelOutput[];
+  onOpen?: (output: AgentPanelOutput) => void;
+}) {
+  const titleId = useId();
+  const [copied, setCopied] = useState<string | null>(null);
+  if (!outputs.length) return null;
+  return (
+    <section data-agent-results aria-labelledby={titleId} className="min-w-0 border-t border-dtsc-border px-3 py-2">
+      <h3 id={titleId} className="text-meta font-semibold text-dtsc-muted">{t(locale, "agentResults")}</h3>
+      <ul className="mt-1 grid min-w-0 gap-2">
+        {outputs.map((output) => {
+          const draft = output.kind === "ACTION_DRAFT";
+          const Icon = draft ? ClipboardList : output.format === "TABLE" ? Table2 : output.format === "PRESENTATION" ? Presentation : FileText;
+          const kindLabel = t(locale, draft ? DRAFT_KEYS[output.toolCode || ""] || "agentDraftAction" : FORMAT_KEYS[output.format || ""] || "agentDocumentText");
+          return (
+            <li key={output.id} data-agent-result={output.kind} className="flex min-w-0 flex-wrap items-center gap-2 rounded-control bg-dtsc-soft px-3 py-2">
+              <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-dtsc-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{output.title}</span>
+                <span className="block text-meta text-dtsc-muted">{kindLabel}{!output.messageId ? " · " + t(locale, "agentResultAfterAnswer") : ""}</span>
+              </span>
+              {!draft && output.content ? <Button type="button" variant="ghost" size="sm" className="min-h-11" data-agent-result-copy
+                onClick={() => { void navigator.clipboard?.writeText(output.content || "").then(() => setCopied(output.id)).catch(() => undefined); }}>
+                {t(locale, copied === output.id ? "copied" : "copy")}
+              </Button> : null}
+              {onOpen ? <Button type="button" variant="outline" size="sm" className="min-h-11" data-agent-result-open disabled={!output.messageId} onClick={() => onOpen(output)}>
+                {t(locale, draft ? "agentDraftOpen" : "agentDocumentOpen")}
+              </Button> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-meta text-dtsc-muted">{t(locale, "agentResultsHint")}</p>
+    </section>
   );
 }

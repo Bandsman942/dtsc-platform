@@ -196,6 +196,23 @@ export const AI_HARNESS = Object.freeze({
     /** An action that changes data is never authorized for good. */
     retired: /Toujours autoriser|Always allow|alwaysAllow/,
   }),
+  /** Lot 9 4/5 (#1509): what the agent produces (Studio documents, action drafts), attachments in Agent mode, drop and paste. */
+  agentResults: Object.freeze({
+    contract: "lib/ai/agent/run-outputs.ts",
+    attachments: "lib/ai/agent/attachment-turn.ts",
+    migration: "prisma/migrations/20270101170000_agent_run_outputs/migration.sql",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    dock: "components/chat/ai-agent-run-dock.tsx",
+    studio: "components/chat/assistant-artifact-studio.tsx",
+    actionForm: "components/chat/assistant-action-preview.tsx",
+    /** IA générale and IA entreprise open the Studio on what the agent produced. */
+    discussions: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    classes: Object.freeze({
+      result: "flex min-w-0 flex-wrap items-center gap-2 rounded-control bg-dtsc-soft px-3 py-2",
+    }),
+    markers: Object.freeze(["data-agent-results", "data-agent-result", "data-agent-result-open", "data-agent-result-copy", "data-agent-attach", "data-agent-attachments", "data-agent-attachment-input", "data-assistant-drop-target"]),
+    keys: Object.freeze(["agentResults", "agentResultsHint", "agentResultAfterAnswer", "agentDocumentOpen", "agentDraftOpen", "agentDocumentText", "agentDocumentTable", "agentDocumentPresentation", "agentDraftTask", "agentDraftRequest", "agentDraftMeeting", "agentDraftProspect", "agentDraftBudget", "agentDraftReport", "agentDraftAction"]),
+  }),
   /** Lot 9 3/5 (#1509): the person writes while the agent works; questions wait their turn in the discussion. */
   writeWhileWorking: Object.freeze({
     contract: "lib/ai/agent/run-notes.ts",
