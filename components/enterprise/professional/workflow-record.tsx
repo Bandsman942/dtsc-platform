@@ -11,11 +11,13 @@ import { causeWords, DefinitionStanding, entityName, RunStanding, runTitle, step
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { enterpriseCoreIntlLocale } from "@/lib/enterprise-core-i18n";
 import { draftOf, stepsInOrder } from "@/lib/enterprise/workflows/draft-editing";
 import { isStopped } from "@/lib/enterprise/workflows/run-rules";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 const LINK = "inline-flex min-h-11 items-center gap-2 rounded-control text-body font-semibold text-dtsc-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus";
-const hour = (locale: "fr" | "en", value: string) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+const hour = (locale: "fr" | "en", value: string) => new Intl.DateTimeFormat(enterpriseCoreIntlLocale(locale), { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 const sameDay = (left: string, right: string) => new Date(left).toDateString() === new Date(right).toDateString();
 
 /** One record that goes through a workflow: what stopped it first, then how far it went. */
@@ -50,7 +52,7 @@ export function RunBody({ run }: { run: RunRecord }) {
       ...(run.department ? [{ label: t("department"), value: departmentLabel(locale, run.department) }] : []), ...(run.completedAt ? [{ label: t("wf.ended"), value: professionalErpDateTime(run.completedAt, locale) }] : []), { label: t("wf.version"), value: String(run.version.versionNumber) },
     ]} />
     {trail.length ? <RecordSection title={t("wf.happened")}><Trail steps={trail} locale={locale} label={t("wf.happened")} /></RecordSection> : null}
-    {run.sourceActivityId ? <Link href={`/enterprise-activities?request=${encodeURIComponent(run.sourceActivityId)}`} className={LINK}>{t("wf.openActivity")}<ExternalLink className="size-4 shrink-0" aria-hidden="true" /></Link> : null}
+    {run.sourceActivityId ? <Link href={workCoordinationDeepLink("ACTIVITY", run.sourceActivityId)} className={LINK}>{t("wf.openActivity")}<ExternalLink className="size-4 shrink-0" aria-hidden="true" /></Link> : null}
   </>;
 }
 

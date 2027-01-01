@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Copy, Plus, Send, Settings2, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Copy, Plus, Redo2, Send, Settings2, Trash2, Undo2 } from "lucide-react";
 import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { HeaderActionLabel } from "@/components/enterprise/professional/finance-register";
 import { useHrSaver } from "@/components/enterprise/professional/hr-contracts-view";
@@ -19,6 +19,8 @@ import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-wor
 import { StatusBadge } from "@/components/workspace/status-badge";
 import type { WorkflowStepType } from "@/lib/enterprise/workflows/constants";
 import { ADDABLE, draftOf, duplicateStep, insertStep, removeStep, setWay, stepsInOrder, updateStep, waysOf, type Answer, type Draft } from "@/lib/enterprise/workflows/draft-editing";
+import { getWorkflowValidationFieldMessage } from "@/lib/enterprise/workflows/recovery-messages";
+import { workflowVersionSchema } from "@/lib/enterprise/workflows/validators";
 import { workflowReadinessMessage } from "@/lib/enterprise/workflows/readiness-messages";
 
 type Adding = { after: string; answer: Answer; type: WorkflowStepType };
@@ -41,7 +43,9 @@ export function WorkflowEditor({ endpoint, id, onLeave }: { endpoint: string; id
   const [selected, setSelected] = useState("");
   const [adding, setAdding] = useState<Adding | null>(null);
   const [window_, setWindow] = useState<"" | "publish" | "settings">("");
+  // What was there before each change, and what was taken back: both can be found again.
   const [former, setFormer] = useState<Draft[]>([]);
+  const [undone, setUndone] = useState<Draft[]>([]);
   const [notice, setNotice] = useState("");
   const dirty = useRef(false);
   const changed = useRef(false);
@@ -65,11 +69,14 @@ export function WorkflowEditor({ endpoint, id, onLeave }: { endpoint: string; id
   const ends = { refused: t("wf.name.refused") };
 
   /** The whole draft is sent with the version that was read: someone else’s change is never written over. */
-  const write = (next: Draft, done: string, { select = selected, undoing = false }: { select?: string; undoing?: boolean } = {}) => save(async () => {
+  const write = (next: Draft, done: string, { select = selected, step }: { select?: string; step?: "undo" | "redo" } = {}) => save(async () => {
     if (!draft || !version || !record) return;
+    const checked = workflowVersionSchema.safeParse(next);
+    if (!checked.success) throw new Error(getWorkflowValidationFieldMessage(checked.error.issues, locale, next.steps.map((entry) => entry.name)));
     try { await professionalMutation(`${endpoint}/${id}/versions/${version.id}`, { ...next, editToken: record.editTokens[version.id] }, "PATCH"); }
     catch (issue) { await load(); throw workError(locale, issue); }
-    setFormer((list) => undoing ? list.slice(0, -1) : [...list, draft].slice(-20));
+    setFormer((list) => step === "undo" ? list.slice(0, -1) : [...list, draft].slice(-20));
+    setUndone((list) => step === "undo" ? [...list, draft].slice(-20) : step === "redo" ? list.slice(0, -1) : []);
     dirty.current = false;
     await load();
     setSelected(select);
@@ -123,7 +130,8 @@ export function WorkflowEditor({ endpoint, id, onLeave }: { endpoint: string; id
       <Button type="button" variant="ghost" className="-ml-3 w-fit" onClick={() => guarded(() => onLeave(changed.current))}><ArrowLeft aria-hidden="true" />{t("wf.edit.back")}</Button>
       <ContextActions label={t("actionsFor", { name: record.definition.name })} actions={[
         { id: "settings", label: t("wf.act.SETTINGS"), icon: Settings2, onSelect: () => guarded(() => setWindow("settings")) },
-        ...(former.length ? [{ id: "undo", label: t("wf.edit.undo"), icon: Undo2, disabled: saving, onSelect: () => guarded(() => void write(former[former.length - 1], t("wf.edit.undone"), { select: "", undoing: true })) }] : []),
+        ...(former.length ? [{ id: "undo", label: t("wf.edit.undo"), icon: Undo2, disabled: saving, onSelect: () => guarded(() => void write(former[former.length - 1], t("wf.edit.undone"), { select: "", step: "undo" })) }] : []),
+        ...(undone.length ? [{ id: "redo", label: t("wf.edit.redo"), icon: Redo2, disabled: saving, onSelect: () => guarded(() => void write(undone[undone.length - 1], t("wf.edit.redone"), { select: "", step: "redo" })) }] : []),
       ]} />
     </div>
     <ModuleHeader compact title={record.definition.name} primaryAction={record.actions.includes("PUBLISH") ? <Button className="min-w-11" disabled={saving} aria-label={t("wf.act.PUBLISH")} onClick={() => guarded(() => setWindow("publish"))}><Send aria-hidden="true" /><HeaderActionLabel label={t("wf.act.PUBLISH")} /></Button> : undefined} />

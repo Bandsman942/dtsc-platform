@@ -16,6 +16,7 @@ import { BusinessList, BusinessListItem } from "@/components/workspace/business-
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import { enterpriseCoreIntlLocale } from "@/lib/enterprise-core-i18n";
 import type { ReportFailure } from "@/lib/enterprise/finance/report-rules";
 
 type Run = { id: string; dueAt: string; status: string; deliveryStatus: string; completedAt: string | null; reportId: string | null; failure: ReportFailure | null };
@@ -24,12 +25,12 @@ export type ReportSchedule = {
   isEnabled: boolean; nextRunAt: string; createdByName: string | null; periodMode: string; recipientEmails: string[]; runs: Run[];
 };
 
-const clock = (locale: ProfessionalErpLocale, schedule: Pick<ReportSchedule, "hour" | "minute">) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4, schedule.hour, schedule.minute)));
+const clock = (locale: ProfessionalErpLocale, schedule: Pick<ReportSchedule, "hour" | "minute">) => new Intl.DateTimeFormat(enterpriseCoreIntlLocale(locale), { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4, schedule.hour, schedule.minute)));
 /** When it is made: "Chaque mois, le 1er à 07:00". */
 function rhythm(locale: ProfessionalErpLocale, schedule: ReportSchedule) {
   const t = workText(locale);
   const time = clock(locale, schedule);
-  if (schedule.frequency === "WEEKLY") return t("rp.everyWeek", { day: new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + (schedule.dayOfWeek ?? 1)))), time });
+  if (schedule.frequency === "WEEKLY") return t("rp.everyWeek", { day: new Intl.DateTimeFormat(enterpriseCoreIntlLocale(locale), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + (schedule.dayOfWeek ?? 1)))), time });
   if (schedule.frequency === "MONTHLY") return schedule.dayOfMonth === 1 ? t("rp.everyMonthFirst", { time }) : t("rp.everyMonth", { day: schedule.dayOfMonth ?? 1, time });
   return t("rp.everyDay", { time });
 }

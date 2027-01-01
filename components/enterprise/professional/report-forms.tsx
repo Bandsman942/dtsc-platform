@@ -10,6 +10,7 @@ import { failureWords, periodWords, reportKindName, type ReportAnswers, type Rep
 import { workError, workText } from "@/components/enterprise/professional/work-parts";
 import { Input } from "@/components/ui/input";
 import { ChoiceChip } from "@/components/workspace/view-switch";
+import { enterpriseCoreIntlLocale } from "@/lib/enterprise-core-i18n";
 import { isReportKind, REPORT_KINDS, REPORT_PERIODS, reportPeriod, type ReportFailure, type ReportKind, type ReportPeriod } from "@/lib/enterprise/finance/report-rules";
 
 const GRID = "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2";
@@ -21,13 +22,11 @@ export type Repeat = (typeof REPEATS)[number];
 /** What a programmed report covers when nothing else is asked: what has just ended. */
 const COVERED = { NO: "", DAILY: "CURRENT_MONTH", WEEKLY: "LAST_7_DAYS", MONTHLY: "PREVIOUS_MONTH" } as const;
 export const COVERED_PERIODS = ["PREVIOUS_MONTH", "CURRENT_MONTH", "LAST_7_DAYS", "LAST_30_DAYS", "ALL_AVAILABLE"] as const;
-const FILTERS: Record<ReportKind, ReadonlyArray<"budgetId" | "currency" | "departmentId" | "category" | "supplierId">> = {
-  BUDGET_VS_ACTUAL: ["budgetId", "currency", "departmentId", "category"], EXPENSE_SUMMARY: ["currency", "departmentId", "category", "supplierId"], PROCUREMENT_SUMMARY: ["currency", "departmentId", "supplierId"], FINANCE_OVERVIEW: ["currency", "departmentId"],
-};
 /** A report reads the budgets, the purchases or both: it is proposed to whoever reads them too. */
 export function openKinds(options: ReportOptions | null) {
   const { finance = false, procurement = false } = options?.sourceAvailability || {};
-  return REPORT_KINDS.filter((kind) => kind === "PROCUREMENT_SUMMARY" ? procurement : kind === "FINANCE_OVERVIEW" ? finance && procurement : finance);
+  const listed = new Set((options?.reports || []).map((report) => report.code));
+  return REPORT_KINDS.filter((kind) => listed.has(kind) && (kind === "PROCUREMENT_SUMMARY" ? procurement : kind === "FINANCE_OVERVIEW" ? finance && procurement : finance));
 }
 const choices = (locale: ProfessionalErpLocale, options: ReportOption[], first: string) => [{ id: "", label: first }, ...options.map((option) => ({ id: option.id, label: locale === "en" && option.labelEn ? option.labelEn : option.label }))];
 
@@ -51,9 +50,9 @@ export function NewReportForm({ endpoint, options, today, timeZone, canRepeat, e
   const [repeat, setRepeat] = useState<Repeat>(start?.repeat || "NO");
   const [mail, setMail] = useState(false);
   const dates = reportPeriod(period, today);
-  const filters = FILTERS[kind];
+  const filters = (options.reports || []).find((report) => report.code === kind)?.supportedFilters.filter((name) => name !== "period") || [];
   const filtered = ["title", "description", "currency", "departmentId", "supplierId", "budgetId", "category"].some((name) => start?.[name as keyof ReportAnswers]);
-  const weekday = (day: number) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + day)));
+  const weekday = (day: number) => new Intl.DateTimeFormat(enterpriseCoreIntlLocale(locale), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + day)));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

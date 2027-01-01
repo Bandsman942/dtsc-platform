@@ -115,30 +115,24 @@ assert.ok(sourceRoute.includes("findWorkflowManualSources") && manualGuard.inclu
 assert.ok(sourceRoute.includes("NO_ELIGIBLE_RECORDS") && sourceRoute.includes("NO_VISIBLE_RECORDS"), "Empty states are scoped");
 assert.ok(sourceRoute.includes("requireWorkflowSourceAccess") && sourceRoute.includes("getEnterpriseWorkflowAccess"), "Read authorization retained");
 assert.ok(startRoute.includes("isWorkflowManualSourceSelectable") && startRoute.includes('action: "submit"') && startRoute.includes("isSameOriginRequest") && startRoute.includes("rateLimit("), "POST security unchanged");
-assert.ok(ui.includes("workflowManualModuleLinkLabel") && ui.includes("workflowManualEmptyMessage") && ui.includes("startLoadError"), "New UI uses canonical copy");
-assert.ok(!ui.includes('en ? "Open Budgets and Expenses" : "Ouvrir Budgets et dépenses"'), "Generic wrong CTA removed");
-for (const token of [
-  "data-workflow-fullscreen-detail",
-  "createPortal(",
-  "document.body",
-  'className="fixed inset-0 z-[80] flex h-[100dvh]',
-  "data-workflow-detail-scroll",
-  "backFromDetailsRef",
-  "closeDefinition",
-  'setSelected(null);',
-  "definitionOpenerRef.current?.focus()",
-  "document.body.style.overflow = \"hidden\"",
-  'role="dialog"',
-  'aria-modal="true"',
-  "event.key === \"Escape\"",
-  "event.key === \"Tab\"",
-  "if (draftDirty) {",
-  "confirmSensitiveAction({",
-  "if (!confirmation.confirmed) return;",
-  'en ? "Back to workflows" : "Retour aux workflows"',
-]) assert.ok(ui.includes(token), "Full-screen definition regression: "+token);
+const forms = readFileSync("components/enterprise/professional/workflow-forms.tsx", "utf8");
+const editor = readFileSync("components/enterprise/professional/workflow-editor.tsx", "utf8");
+const recordDialog = readFileSync("components/enterprise/professional/finance-register.tsx", "utf8");
+const dialog = readFileSync("components/ui/dialog.tsx", "utf8");
+const words = ["fr", "en"].map((locale) => JSON.parse(readFileSync(`locales/professional-erp-work.${locale}.json`, "utf8")));
+// #1532: why nothing can be chosen, and where to create it, are said in the dictionary of the daily work, for the record concerned.
+for (const reason of ["NO_RECORDS", "NO_ELIGIBLE_RECORDS", "NO_VISIBLE_RECORDS"]) assert.ok(words.every((list) => list[`wk.wf.s.none.${reason}`]), "Canonical copy: " + reason);
+assert.ok(forms.includes('`wf.s.none.${read.emptyReason || "NO_RECORDS"}`') && forms.includes("read.createModuleHref ?") && forms.includes("setFailed(workError(locale, issue).message)"), "UI uses canonical copy and says when the records cannot be read");
+assert.ok(words.every((list) => !/budget/i.test(list["wk.wf.s.openModule"])) && !/Budgets and Expenses|Budgets et dépenses/.test(ui + forms), "Generic wrong CTA removed");
+// A workflow opens in the record window shared by every module; the window itself keeps the focus and the page behind it.
+for (const token of ["<FinanceRecordDialog open={Boolean(openedId)", "<DefinitionBody record={record}", "onClose={close}"]) assert.ok(ui.includes(token), "Full-screen definition regression: " + token);
+assert.ok(recordDialog.includes("<Dialog") && recordDialog.includes("export function FinanceRecordDialog"), "The record window is the shared dialog");
+for (const token of ["createPortal(", "document.body", 'role="dialog"', 'aria-modal="true"', 'event.key === "Escape"', "containModalTab", "previouslyFocused.focus(", '"fixed inset-0']) assert.ok(dialog.includes(token), "Full-screen definition regression: " + token);
+// A step that was begun is not lost by leaving: on a computer it is pointed at, and a phone keeps it in its window until it is closed.
+for (const token of ["dirty.current && wide", 't("wf.edit.dirty")', "guarded(() => onLeave(changed.current))", 't("wf.edit.back")']) assert.ok(editor.includes(token), "Unsaved step regression: " + token);
+assert.ok(words.every((list) => list["wk.wf.edit.back"] && list["wk.wf.edit.dirty"]), "The way back is named in FR/EN");
 assert.ok(!ui.includes('lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'), "Definition details must not be rendered as a second inline column");
-assert.ok(!ui.includes("window.confirm("), "Do not use native blocking confirmation; shared async dialog is required");
-assert.ok(ui.includes('setStartDefinition(null);\n      setSelected(null);\n      setTab("runs")'), "Successful start must show runs, not leave full-screen detail over timeline");
+assert.ok(![ui, forms, editor].some((source) => source.includes("window.confirm(")), "Do not use native blocking confirmation; shared async dialog is required");
+assert.ok(ui.includes("setOpenedId(null); setRecord(null); void openRun(id);"), "Successful start must show the run, not leave the definition over it");
 
 console.log("PASS HOTFIX #863: nine manual template source contracts plus event-only minutes exclusion; same picker/POST predicates, tenant/actor/status/subtype fail-closed, ERP links, FR/EN and safe empty states");

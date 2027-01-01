@@ -69,9 +69,10 @@ const mobileShell = includesAll("components/dtsc/mobile-shell.tsx", [
 ok(!mobileShell.includes("data-horizontal-rail"), "The mobile header is one row: nothing is hidden behind a horizontal scroll (#1347).");
 ok(!mobileShell.includes("QuickChip"), "Top mobile chrome must not duplicate the bottom primary navigation.");
 
-const workflowWorkspace = read("components/enterprise/core-v2/enterprise-workflows-workspace.tsx");
+// #1532: the screen of the workflows is made of several files.
+const workflowWorkspace = ["core-v2/enterprise-workflows-workspace", "professional/workflow-editor", "professional/workflow-forms", "professional/workflow-step-form", "professional/workflow-record", "professional/workflow-words"].map((name) => read(`components/enterprise/${name}.tsx`)).join("\n");
 ok(workflowWorkspace.includes("min-w-0"), "Workflow workspace must keep shrinkable grid/flex children.");
-ok(workflowWorkspace.includes("flex flex-wrap gap-2"), "Workflow actions must wrap instead of forcing the mobile viewport wider.");
+ok(workflowWorkspace.includes("flex flex-wrap gap-2") && workflowWorkspace.includes("flex shrink-0 flex-wrap justify-end gap-2"), "Workflow actions must wrap instead of forcing the mobile viewport wider.");
 ok(!workflowWorkspace.includes("whitespace-nowrap"), "Workflow workspace must not force long labels or technical identifiers onto one line.");
 
 const toolbox = includesAll("components/productivity/professional-toolbox-v2.tsx", [

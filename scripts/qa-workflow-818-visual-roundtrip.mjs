@@ -49,23 +49,34 @@ assert.equal(invalid.configuration["visual.node.STEP_5.y"], 20_000);
 const code = fs.readFileSync("lib/enterprise/workflows/visual-projection.ts", "utf8");
 for (const forbidden of ["prisma.", "fetch(", "eval(", "new Function", "workflowRun.create", "axios", "executeDomainAction"]) assert.ok(!code.includes(forbidden), `Canvas projection must not execute effects: ${forbidden}`);
 
-const visualUi = fs.readFileSync("components/enterprise/core-v2/workflow-visual-studio.tsx", "utf8");
+// #1532: the canvas gave way to the steps in the order they are met, which a phone and a keyboard can use as well.
+// Coordinates written by the former canvas stay in the draft: they are read, kept and sent back as they were.
+const editor = fs.readFileSync("components/enterprise/professional/workflow-editor.tsx", "utf8");
+const stepForm = fs.readFileSync("components/enterprise/professional/workflow-step-form.tsx", "utf8");
 const workspace = fs.readFileSync("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", "utf8");
-assert.ok(workspace.startsWith('"use client";'), "Next.js workspace must stay a client component");
-assert.ok(workspace.includes("<WorkflowVisualStudio"), "A working visual editor must be wired to the workflow screen");
-assert.ok(workspace.includes("configuration: draftConfiguration"), "Visual coordinates must be persisted through the canonical PATCH");
-assert.ok(workspace.includes("setDraftConfiguration(draft?.configurationJson || {})"), "Existing saved coordinates must rehydrate");
-assert.ok(workspace.includes("undoHistory") && workspace.includes("redoHistory"), "Bounded undo/redo must be available");
-for (const token of ["onPointerDown", "onPointerMove", "onPointerUp", "setPointerCapture", "onKeyDown", "ArrowRight", "onConnect", "onRename", "onDeleteStep", "onUndo", "onRedo", "Zoom", "lg:block", "Accessible step list"]) {
-  assert.ok(visualUi.includes(token), `Visual editor is missing the required interaction/accessibility: ${token}`);
+for (const source of [workspace, editor, stepForm]) assert.ok(source.startsWith('"use client";'), "Next.js workspace must stay a client component");
+assert.ok(workspace.includes("<WorkflowEditor"), "A working visual editor must be wired to the workflow screen");
+assert.ok(editor.includes("{ ...next, editToken:") && editor.includes("draftOf(version)"), "The whole draft, coordinates included, must be persisted through the canonical PATCH");
+const editing = workflowTestLoader({})("@/lib/enterprise/workflows/draft-editing");
+const linear = { ...version, steps: steps.map((step) => step.stepType === "CONDITION" ? { ...step, stepType: "NOTIFICATION" } : step), transitions: steps.slice(1).map((step, i) => ({ fromStepCode: steps[i].code, toStepCode: step.code, outcome: "DEFAULT", priority: i })) };
+const read = editing.draftOf({ configurationJson: linear.configuration, steps: linear.steps.map(({ configuration, ...step }) => ({ ...step, configurationJson: configuration })), transitions: linear.transitions.map(({ fromStepCode, toStepCode, ...route }) => ({ ...route, fromStep: { code: fromStepCode }, toStep: { code: toStepCode } })) });
+assert.deepEqual(read.configuration, linear.configuration, "Existing saved coordinates must rehydrate");
+const before = JSON.stringify(read);
+const copied = editing.duplicateStep(read, "STEP_3", "Copy", { refused: "Refused" });
+assert.equal(copied.draft.configuration["visual.node.STEP_1.x"], 500, "An edited draft keeps the coordinates it had");
+assert.equal(editing.removeStep(copied.draft, copied.code).steps.length, read.steps.length, "A copy that is removed leaves the draft as it was");
+assert.equal(JSON.stringify(read), before, "Editing must not mutate the original draft");
+assert.ok(editor.includes("former.length") && editor.includes("undone.length") && editor.includes("slice(-20)"), "Bounded undo/redo must be available");
+for (const token of ["insertStep(", "updateStep(", "removeStep(", "setWay(", "duplicateStep(", "aria-pressed={on}", 'aria-label={t("wf.steps")}', "<ol ", "min-h-11", 't("wf.edit.addAfter")', 't("wf.edit.undo")', 't("wf.edit.redo")']) {
+  assert.ok(editor.includes(token), `Visual editor is missing the required interaction/accessibility: ${token}`);
 }
-assert.ok(visualUi.includes('disabled={!editable') && visualUi.includes("aria-pressed"), "Published version must be read-only and nodes selectable");
-assert.ok(workspace.includes("readinessForDraft") && workspace.includes("<WorkflowPublishReview"), "Visual editing must still use canonical readiness and human publication review");
+assert.ok(editor.includes('versions.find((entry) => entry.status === "DRAFT")') && editor.includes('t("wf.edit.notDraft")'), "Published version must be read-only and nodes selectable");
+assert.ok(editor.includes("readiness[version.id]?.blockers") && editor.includes("<PublishWorkflowDialog") && workspace.includes("<PublishWorkflowDialog"), "Visual editing must still use canonical readiness and human publication review");
 
 
-assert.ok(visualUi.includes("onDuplicateStep") && workspace.includes("duplicateVisualStep"), "Node duplication must be wired");
-assert.ok(visualUi.includes("onUpdateConfiguration") && workspace.includes("workflowStepSchema.safeParse"), "Advanced properties must be validated with the canonical step schema");
-assert.ok(workspace.includes('["START", "END"].includes(original.stepType)'), "Must not clone unique START or END sentinels");
+assert.ok(editor.includes("duplicateStep(draft, code"), "Node duplication must be wired");
+assert.ok(editor.includes("workflowVersionSchema.safeParse(next)"), "Advanced properties must be validated with the canonical step schema");
+assert.ok(editor.includes('["START", "END"].includes(type) ? []'), "Must not clone unique START or END sentinels");
 const { workflowStepSchema } = workflowTestLoader({})("@/lib/enterprise/workflows/validators");
 const validCondition = { code: "CHECK", name: "Check status", stepType: "CONDITION", position: 1, configuration: { condition: { field: "status", operator: "EQUALS", value: "OPEN" } } };
 assert.equal(workflowStepSchema.safeParse(validCondition).success, true);
