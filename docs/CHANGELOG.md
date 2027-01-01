@@ -1,7 +1,7 @@
 ## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
 
 - `lib/partner-api/consent.ts` : portées accordables par secteur (pharmacie : catalogue et stock ; clinique : créneaux de rendez-vous ; jamais `partner:read` ni une portée clinique), registre des textes de consentement publiés (vide : un texte n’y entre qu’après relecture juridique), autorisation d’un an au plus, vue de l’organisation (partenaires actifs, ses autorisations et leur état).
-- `GET` et `POST /api/enterprise/[organizationId]/partner-access`, `POST /api/enterprise/[organizationId]/partner-access/[grantId]/revoke` : administrateur de l’organisation active (`ADMIN_DASHBOARD`, `manage`), même origine, limite `enterprise-partner-access:` en `security-critical`, Zod strict, `ApiLog` ; l’`AuditLog` est écrit par `lib/partner-api/access.ts`.
+- `GET` et `POST /api/enterprise/[organizationId]/partner-access` (`action` `grant` ou `revoke`, un seul fichier de route pour tenir le budget ROUTES-01) : administrateur de l’organisation active (`ADMIN_DASHBOARD`, `manage`), même origine, limite `enterprise-partner-access:` en `security-critical`, Zod strict, `ApiLog` ; l’`AuditLog` est écrit par `lib/partner-api/access.ts`.
 - `scripts/qa-partner-api-consent-postgres-1544.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3--consentement-des-établissements).
 ## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
 

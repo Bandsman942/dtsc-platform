@@ -110,8 +110,8 @@ L'administrateur de l'entreprise, dans le contexte de cette entreprise : `ADMIN_
 | Méthode et adresse | Effet |
 |---|---|
 | `GET /api/enterprise/[organizationId]/partner-access` | Portées accordables pour le secteur, textes de consentement publiés, partenaires actifs (id, nom), 50 dernières autorisations de l'organisation avec leur état (`ACTIVE`, `EXPIRED`, `REVOKED`, `REPLACED`, `PARTNER_SUSPENDED`) |
-| `POST /api/enterprise/[organizationId]/partner-access` | Accorde : `partnerId`, `environment` (`TEST` ou `LIVE`), `scopes`, `purpose` (10 à 500 caractères), `consentTextVersion`, `expiresAt` facultatif (un an au plus). Remplace l'autorisation précédente du même partenaire dans le même environnement |
-| `POST /api/enterprise/[organizationId]/partner-access/[grantId]/revoke` | Retire : `reason`. Une autre organisation ne trouve jamais l'autorisation |
+| `POST /api/enterprise/[organizationId]/partner-access`, `action: "grant"` | Accorde : `partnerId`, `environment` (`TEST` ou `LIVE`), `scopes`, `purpose` (10 à 500 caractères), `consentTextVersion`, `expiresAt` facultatif (un an au plus). Remplace l'autorisation précédente du même partenaire dans le même environnement |
+| `POST /api/enterprise/[organizationId]/partner-access`, `action: "revoke"` | Retire : `grantId`, `reason`. Une autre organisation ne trouve jamais l'autorisation |
 
 Même origine, limite de 20 actions par heure (`enterprise-partner-access:`, `security-critical`), Zod strict, `ApiLog` ; l'audit `PARTNER_API_GRANT_GIVEN` et `PARTNER_API_GRANT_REVOKED` est écrit dans la transaction par `lib/partner-api/access.ts`. Un établissement ne voit jamais les clés d'un partenaire.
 

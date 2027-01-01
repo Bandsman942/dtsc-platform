@@ -4,7 +4,7 @@
 // limited to the organization's own grants; routes behind an administrator of the active organization.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { authenticatePartnerKey, createApiPartner, issuePartnerCredential, PartnerApiError, resolvePartnerOrganizationAccess } from "../lib/partner-api/access.ts";
 import {
@@ -47,9 +47,10 @@ const dir = "app/api/enterprise/[organizationId]/partner-access";
 const http = readFileSync(`${dir}/http.ts`, "utf8");
 assert.match(http, /session\.activeContext !== "ORGANIZATION" \|\| session\.activeOrganizationId !== organizationId/);
 assert.match(http, /moduleCode: "ADMIN_DASHBOARD", action: "manage"/);
-for (const file of [`${dir}/route.ts`, `${dir}/[grantId]/revoke/route.ts`]) {
+assert.ok(!existsSync(`${dir}/[grantId]`), "grant and revoke share one route file (source route budget)");
+for (const file of [`${dir}/route.ts`]) {
   const route = readFileSync(file, "utf8");
-  for (const control of ["requirePartnerAccessAdmin(organizationId)", "isSameOriginRequest(req)", "await rateLimit(", "bodySchema.safeParse", "writeApiLog", ".strict()"]) {
+  for (const control of ["requirePartnerAccessAdmin(organizationId)", "isSameOriginRequest(req)", "await rateLimit(", "bodySchema.safeParse", "writeApiLog", ".strict()", 'z.discriminatedUnion("action"', "withdrawOrganizationConsent(prisma, { organizationId,"]) {
     assert.ok(route.includes(control), `${file}: ${control}`);
   }
   assert.doesNotMatch(route, /texts|qa-fictif/, `${file}: routes always use the published registry`);
