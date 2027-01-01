@@ -36,7 +36,7 @@ requireToken(detailPath, detail, '<ContextActions', "le détail doit exposer le 
 
 const reports = read(reportsPath);
 // #1532: a report opens in the record window shared by every module, and the catalogue is the first question of the form.
-requireToken(reportsPath, reports, 'onOpen={() => void open(item.id, item.title)}', "les rapports doivent être ouvrables");
+requireToken(reportsPath, reports, 'onOpen={() => void open(item.id, nameOf(item))}', "les rapports doivent être ouvrables");
 requireToken(reportsPath, reports, '<FinanceRecordDialog', "les rapports doivent utiliser la fiche partagée");
 for (const token of ["downloadProfessionalCsv", "downloadProfessionalXlsx", "downloadProfessionalPdfV2"]) {
   requireToken(reportsPath, reports, token, `l’action d’export ${token} doit rester accessible`);

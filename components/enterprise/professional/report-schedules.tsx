@@ -10,7 +10,7 @@ import { ProjectActDialog, type ProjectAct } from "@/components/enterprise/profe
 import { RecordSection } from "@/components/enterprise/professional/record-sections";
 import { RecordFacts, RegisterStanding } from "@/components/enterprise/professional/register-parts";
 import { COVERED_PERIODS } from "@/components/enterprise/professional/report-forms";
-import { failureWords, momentWords, reportKindName } from "@/components/enterprise/professional/report-parts";
+import { failureWords, momentWords, reportKindName, reportName } from "@/components/enterprise/professional/report-parts";
 import { workError, workText } from "@/components/enterprise/professional/work-parts";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
@@ -62,12 +62,13 @@ export function ReportSchedules({ endpoint, organizationId, refreshKey, onRead, 
     return () => { active = false; };
   }, [again, endpoint, locale, onRead, refreshKey]);
 
+  const nameOf = (schedule: ReportSchedule) => reportName(locale, { title: schedule.name, reportType: schedule.reportType });
   const opened = items?.find((item) => item.id === openedId) || null;
   const send = async (schedule: ReportSchedule, action: "ENABLE" | "DISABLE" | "ARCHIVE") => { try { await professionalMutation(`${endpoint}/schedules/${schedule.id}`, { action, revision: schedule.revision }, "PATCH"); } catch (issue) { changed(); throw workError(locale, issue); } };
   const actionsOf = (schedule: ReportSchedule): BusinessContextAction[] => [
     schedule.isEnabled ? { id: "pause", label: t("rp.pause"), icon: PauseCircle, disabled: saving, onSelect: () => void save(() => send(schedule, "DISABLE"), t("rp.paused"), () => {}) }
       : { id: "resume", label: t("rp.resume"), icon: PlayCircle, disabled: saving, onSelect: () => void save(() => send(schedule, "ENABLE"), t("rp.resumed"), () => {}) },
-    { id: "stop", label: t("rp.stop"), icon: Archive, destructive: true, disabled: saving, onSelect: () => setAct({ about: schedule.name, title: t("rp.stop"), consequence: t("rp.stopTold"), confirmLabel: t("rp.stop"), destructive: true, done: t("rp.stopped"), write: async () => { await send(schedule, "ARCHIVE"); setOpenedId(""); } }) },
+    { id: "stop", label: t("rp.stop"), icon: Archive, destructive: true, disabled: saving, onSelect: () => setAct({ about: nameOf(schedule), title: t("rp.stop"), consequence: t("rp.stopTold"), confirmLabel: t("rp.stop"), destructive: true, done: t("rp.stopped"), write: async () => { await send(schedule, "ARCHIVE"); setOpenedId(""); } }) },
   ];
   const next = (schedule: ReportSchedule) => schedule.isEnabled ? t("rp.nextOn", { date: momentWords(locale, schedule.nextRunAt, schedule.timeZone) }) : "";
   const standing = (schedule: ReportSchedule, inRecord = false) => <RegisterStanding inRecord={inRecord}>
@@ -77,9 +78,9 @@ export function ReportSchedules({ endpoint, organizationId, refreshKey, onRead, 
 
   return <>
     {failed ? <ProfessionalError message={failed} /> : !items ? <ProfessionalLoading /> : !items.length ? <EmptyState compact title={t("rp.noneProgrammed")} description={t("rp.noneProgrammedHelp")} />
-      : <BusinessList ariaLabel={t("rp.programmed")}>{items.map((schedule) => <BusinessListItem key={schedule.id} title={schedule.name} status={standing(schedule)} meta={rhythm(locale, schedule)} description={next(schedule) || covered(locale, schedule.periodMode)}
-        onOpen={() => setOpenedId(schedule.id)} openLabel={t("open", { name: schedule.name })} actions={<ContextActions label={t("actionsFor", { name: schedule.name })} actions={actionsOf(schedule)} />} />)}</BusinessList>}
-    <FinanceRecordDialog open={Boolean(opened) && !act} locale={locale} title={opened?.name || ""} description={opened ? reportKindName(locale, opened.reportType) : undefined} actions={opened ? actionsOf(opened) : []} busy={saving} error={error} onClose={() => { setOpenedId(""); setError(""); }}>
+      : <BusinessList ariaLabel={t("rp.programmed")}>{items.map((schedule) => <BusinessListItem key={schedule.id} title={nameOf(schedule)} status={standing(schedule)} meta={rhythm(locale, schedule)} description={next(schedule) || covered(locale, schedule.periodMode)}
+        onOpen={() => setOpenedId(schedule.id)} openLabel={t("open", { name: nameOf(schedule) })} actions={<ContextActions label={t("actionsFor", { name: nameOf(schedule) })} actions={actionsOf(schedule)} />} />)}</BusinessList>}
+    <FinanceRecordDialog open={Boolean(opened) && !act} locale={locale} title={opened ? nameOf(opened) : ""} description={opened ? reportKindName(locale, opened.reportType) : undefined} actions={opened ? actionsOf(opened) : []} busy={saving} error={error} onClose={() => { setOpenedId(""); setError(""); }}>
       {opened ? <>
         {standing(opened, true)}
         <RecordFacts facts={[

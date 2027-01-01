@@ -14,7 +14,7 @@ import { RecordHistory, RecordWords } from "@/components/enterprise/professional
 import { useAddress } from "@/components/enterprise/professional/register-parts";
 import { ReportBody, ReportSource } from "@/components/enterprise/professional/report-body";
 import { KeepFiltersForm, NewReportForm, openKinds, type Repeat } from "@/components/enterprise/professional/report-forms";
-import { dayWords, failureWords, reportKindName, reportScope, ReportStanding, type PreparingReport, type ReportAnswers, type ReportDetail, type ReportOptions, type ReportRow } from "@/components/enterprise/professional/report-parts";
+import { dayWords, failureWords, reportKindName, reportName, reportScope, ReportStanding, type PreparingReport, type ReportAnswers, type ReportDetail, type ReportOptions, type ReportRow } from "@/components/enterprise/professional/report-parts";
 import { ReportSchedules } from "@/components/enterprise/professional/report-schedules";
 import { FormerRecords, readerToday, useWorkSender, workHistory, workText, type Choice, type FormerRecord } from "@/components/enterprise/professional/work-parts";
 import { ProfessionalReportView } from "@/components/reports/professional-report-view";
@@ -134,7 +134,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
 
   /** The files are made from the report as it was kept: they say what the screen says. */
   const modelOf = (report: ReportDetail) => buildEnterpriseProfessionalReport({
-    locale, organizationName, reference: report.report.reference, title: report.report.title, reportType: report.report.reportType, reportTypeLabel: reportKindName(locale, report.report.reportType), generatedAt: report.report.generatedAt,
+    locale, organizationName, reference: report.report.reference, title: reportName(locale, report.report), reportType: report.report.reportType, reportTypeLabel: reportKindName(locale, report.report.reportType), generatedAt: report.report.generatedAt,
     generatedByLabel: report.generatedByLabel, periodStart: report.report.periodFrom, periodEnd: report.report.periodTo, currency: report.report.currency, snapshot: report.report.snapshotJson, filters: report.report.filtersJson,
     filterLabels: { departmentId: (locale === "en" && report.filterReferences.department?.labelEn) || report.filterReferences.department?.labelFr || "", supplierId: report.filterReferences.supplier?.label || "", budgetId: report.filterReferences.budget?.label || "" },
   });
@@ -144,7 +144,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
     await ({ PDF: downloadProfessionalPdfV2, XLSX: downloadProfessionalXlsx, CSV: downloadProfessionalCsv })[format](model);
   }, t("rp.downloaded"), () => {}));
   const decide = (item: ReportRow, action: "PUBLISH" | "ARCHIVE") => over(() => setAct({
-    about: `${item.title} · ${reportScope(locale, item)}`, title: t(`rp.act.${action}`), consequence: t(`rp.told.${action}`), confirmLabel: t(`rp.act.${action}`), destructive: action === "ARCHIVE", done: t(`rp.done.${action}`),
+    about: `${reportName(locale, item)} · ${reportScope(locale, item)}`, title: t(`rp.act.${action}`), consequence: t(`rp.told.${action}`), confirmLabel: t(`rp.act.${action}`), destructive: action === "ARCHIVE", done: t(`rp.done.${action}`),
     write: async () => { await send(item, "/actions", { action }); if (action === "ARCHIVE") close(); },
   }));
   const actionsOf = (item: ReportRow): BusinessContextAction[] => item.actions.map((action) => ({
@@ -162,14 +162,14 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
   const applied = views.find((entry) => entry.id === viewId);
   const readViews = () => void professionalRequest<{ views: KeptView[] }>(`${endpoint}/views`).then((body) => setViews(body.views)).catch(() => undefined);
   const columns = useMemo<FinanceExportColumn[]>(() => { const say = workText(locale); return [
-    { key: "title", labelFr: "Titre", labelEn: "Title", get: (row) => String(row.title || "") }, { key: "kind", labelFr: "Rapport", labelEn: "Report", get: (row) => reportKindName(locale, String(row.reportType || "")) },
+    { key: "title", labelFr: "Titre", labelEn: "Title", get: (row) => reportName(locale, row as unknown as ReportRow) }, { key: "kind", labelFr: "Rapport", labelEn: "Report", get: (row) => reportKindName(locale, String(row.reportType || "")) },
     { key: "period", labelFr: "Période", labelEn: "Period", get: (row) => reportScope(locale, { ...(row as unknown as ReportRow), currency: null }) }, { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currency || "") },
     { key: "status", labelFr: "État", labelEn: "Status", get: (row) => say(row.archivedAt ? "rp.filed" : row.status === "PUBLISHED" ? "rp.published" : "rp.unpublished") },
     { key: "author", labelFr: "Préparé par", labelEn: "Prepared by", get: (row) => String(row.generatedByName || "") }, { key: "date", labelFr: "Préparé le", labelEn: "Prepared on", get: (row) => row.generatedAt ? professionalErpDate(String(row.generatedAt), locale) : "" }, { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
   ]; }, [locale]);
   const mayCreate = canCreate && (!options || kinds.length > 0);
   const figures = detail ? reportFigures(detail.report.snapshotJson) : null;
-  const nameOf = (item: PreparingReport) => item.title || reportKindName(locale, item.reportType);
+  const nameOf = (item: Pick<ReportRow, "title" | "reportType">) => reportName(locale, item);
 
   return <ModuleWorkspace density="compact">
     <ModuleHeader compact title={title} primaryAction={mayCreate ? <Button className="min-w-11" aria-label={t("rp.new")} onClick={() => ask({ kind: "new", start: tab === "SCHEDULED" ? { repeat: "MONTHLY" } : undefined })}><Plus aria-hidden="true" /><HeaderActionLabel label={t("rp.new")} /></Button> : undefined} />
@@ -193,12 +193,12 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
           meta={reportScope(locale, item)} description={item.failed ? failureWords(locale, item.failure) : t("rp.soon")}
           actions={item.failed && mayCreate ? <Button type="button" variant="outline" onClick={() => ask({ kind: "new", start: item.input || { reportType: item.reportType }, failure: item.failure })}><RotateCcw aria-hidden="true" />{t("rp.askAgain")}</Button> : undefined} />)}</BusinessList> : null}
         empty={{ title: t("rp.none"), description: t(mayCreate ? "rp.noneHelp" : "rp.noneRead") }}
-        item={(item) => <BusinessListItem key={item.id} title={item.title} status={<ReportStanding report={item} locale={locale} />} meta={reportScope(locale, item)} description={[item.generatedByName, dayWords(locale, item.generatedAt, today, timeZone)].filter(Boolean).join(" · ")}
-          onOpen={() => void open(item.id, item.title)} openLabel={t("open", { name: item.title })} actions={<ContextActions label={t("actionsFor", { name: item.title })} actions={actionsOf(item)} />} />} />}
+        item={(item) => <BusinessListItem key={item.id} title={nameOf(item)} status={<ReportStanding report={item} locale={locale} />} meta={reportScope(locale, item)} description={[item.generatedByName, dayWords(locale, item.generatedAt, today, timeZone)].filter(Boolean).join(" · ")}
+          onOpen={() => void open(item.id, nameOf(item))} openLabel={t("open", { name: nameOf(item) })} actions={<ContextActions label={t("actionsFor", { name: nameOf(item) })} actions={actionsOf(item)} />} />} />}
     <FormerRecords records={legacyRecords} locale={locale} />
     {footer}
 
-    <FinanceRecordDialog open={Boolean(opened) && !asked && !act} wide locale={locale} title={detail?.report.title || opened?.name || t("rp.one")} description={detail ? [detail.report.title === reportKindName(locale, detail.report.reportType) ? "" : reportKindName(locale, detail.report.reportType), reportScope(locale, detail.report)].filter(Boolean).join(" · ") : undefined}
+    <FinanceRecordDialog open={Boolean(opened) && !asked && !act} wide locale={locale} title={detail ? nameOf(detail.report) : opened?.name || t("rp.one")} description={detail ? [nameOf(detail.report) === reportKindName(locale, detail.report.reportType) ? "" : reportKindName(locale, detail.report.reportType), reportScope(locale, detail.report)].filter(Boolean).join(" · ") : undefined}
       actions={detail ? actionsOf(detail.report) : []} next="PDF" busy={saving} error={recordError || stepError} onClose={close}>
       {!detail ? recordError ? null : <ProfessionalLoading /> : <>
         <ReportStanding report={detail.report} locale={locale} inRecord />
