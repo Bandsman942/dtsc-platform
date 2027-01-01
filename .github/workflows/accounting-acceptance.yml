@@ -50,7 +50,9 @@ on:
       - "scripts/qa-hotfix-728-pharmacy-refund-finance-convergence.mjs"
       - "scripts/ci-upstash-redis-rest-proxy.mjs"
       - "scripts/qa-ci-auth-rate-limit-provisioning.mjs"
+      - "components/enterprise/professional/fiscal-year-continuity.tsx"
       - "tests/e2e/accounting-onboarding.spec.mjs"
+      - "tests/e2e/issue-1524-next-fiscal-year.spec.mjs"
       - "tests/e2e/tax-jurisdiction-catalog.spec.mjs"
       - "tests/e2e/sector-tax-compliance.spec.mjs"
       - "tests/e2e/erp-cross-module-finance.spec.mjs"
@@ -112,6 +114,8 @@ jobs:
       E2E_USER_EMAIL: erp-user@example.test
       E2E_USER_PASSWORD: E2eUser2026!
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
+      CRON_SECRET: accounting-acceptance-cron-secret-longer-than-twenty-four-characters
+      E2E_CRON_SECRET: accounting-acceptance-cron-secret-longer-than-twenty-four-characters
       UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
       UPSTASH_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
       CI_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
@@ -191,6 +195,9 @@ jobs:
           done
           cat /tmp/dtsc-accounting-next.log
           exit 1
+      # It needs a company without any fiscal year, and leaves it as it was.
+      - name: Next fiscal year browser acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1524-next-fiscal-year.spec.mjs --workers=1
       - name: Accounting onboarding browser acceptance
         shell: bash
         run: |

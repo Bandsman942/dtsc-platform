@@ -60,6 +60,9 @@ const order = ["authorize(request)", 'isSharedCronDispatchPaused(request, "FISCA
 assert.ok(order.every((position, index) => position > (order[index - 1] ?? -1)));
 assert.equal(JSON.parse(read("vercel.json")).crons.filter(({ path }) => path.includes("fiscalYearReminders")).length, 1);
 
+// The browser scenario runs on every Finance change, not only when a label asks for it.
+assert.match(read(".github/workflows/accounting-acceptance.yml"), /playwright test tests\/e2e\/issue-1524-next-fiscal-year\.spec\.mjs/);
+
 // 7. Same texts and same values in both languages.
 const [fr, en] = ["fr", "en"].map((locale) => JSON.parse(read(`locales/enterprise-finance.${locale}.json`)));
 const keys = Object.keys(fr).filter((key) => key.startsWith("nextYear"));

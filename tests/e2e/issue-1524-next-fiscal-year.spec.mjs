@@ -32,7 +32,7 @@ const years = () => db.enterpriseFiscalYear.findMany({ where: { organizationId: 
 
 test.beforeAll(async () => {
   const url = new URL(process.env.DATABASE_URL);
-  if (process.env.CI !== "true" || new URL(base).hostname !== "127.0.0.1" || !["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/dtsc_browser_acceptance" || !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test")) throw new Error("Requires the isolated browser fixture");
+  if (process.env.CI !== "true" || new URL(base).hostname !== "127.0.0.1" || !["127.0.0.1", "localhost"].includes(url.hostname) || !["/dtsc_browser_acceptance", "/dtsc_accounting_acceptance"].includes(url.pathname) || !process.env.E2E_ADMIN_EMAIL?.endsWith("@example.test")) throw new Error("Requires the isolated browser fixture");
   db = new PrismaClient();
   owner = await db.user.findUniqueOrThrow({ where: { email: process.env.E2E_ADMIN_EMAIL } });
   if (await db.enterpriseFiscalYear.count({ where: { organizationId: org } })) throw new Error("The fixture company already has a fiscal year");
