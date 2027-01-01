@@ -18,6 +18,8 @@ import professionalErpOperationsFr from "@/locales/professional-erp-operations.f
 import professionalErpOperationsEn from "@/locales/professional-erp-operations.en.json";
 import professionalErpPeopleFr from "@/locales/professional-erp-people.fr.json";
 import professionalErpPeopleEn from "@/locales/professional-erp-people.en.json";
+import professionalErpWorkFr from "@/locales/professional-erp-work.fr.json";
+import professionalErpWorkEn from "@/locales/professional-erp-work.en.json";
 import retailWorkspaceFr from "@/locales/retail-workspace.fr.json";
 import retailWorkspaceEn from "@/locales/retail-workspace.en.json";
 import sharedWorkFr from "@/locales/shared-work.fr.json";
@@ -54,8 +56,8 @@ const enterpriseProcurementDictionaries = { fr: enterpriseProcurementFr, en: ent
 const enterpriseFinanceDictionaries = { fr: enterpriseFinanceFr, en: enterpriseFinanceEn } as const;
 const enterpriseCoreDictionaries = { fr: enterpriseCoreFr, en: enterpriseCoreEn } as const;
 const professionalErpDictionaries = {
-  fr: { ...professionalErpFr, ...professionalErpCommercialFr, ...professionalErpCatalogFr, ...professionalErpSalesFr, ...professionalErpOperationsFr, ...professionalErpPeopleFr },
-  en: { ...professionalErpEn, ...professionalErpCommercialEn, ...professionalErpCatalogEn, ...professionalErpSalesEn, ...professionalErpOperationsEn, ...professionalErpPeopleEn },
+  fr: { ...professionalErpFr, ...professionalErpCommercialFr, ...professionalErpCatalogFr, ...professionalErpSalesFr, ...professionalErpOperationsFr, ...professionalErpPeopleFr, ...professionalErpWorkFr },
+  en: { ...professionalErpEn, ...professionalErpCommercialEn, ...professionalErpCatalogEn, ...professionalErpSalesEn, ...professionalErpOperationsEn, ...professionalErpPeopleEn, ...professionalErpWorkEn },
 } as const;
 const retailWorkspaceDictionaries = { fr: retailWorkspaceFr, en: retailWorkspaceEn } as const;
 const sharedWorkDictionaries = { fr: sharedWorkFr, en: sharedWorkEn } as const;

@@ -25,7 +25,8 @@ requireTokens("lib/enterprise/inventory/schemas.ts", ["Un motif est obligatoire 
 requireTokens("lib/enterprise/approval-targets.ts", ["EnterpriseStockTransfer: \"INVENTORY_LOGISTICS\"", "EnterpriseInventoryCount: \"INVENTORY_LOGISTICS\"", "EnterpriseStockAdjustment: \"INVENTORY_LOGISTICS\""]);
 requireTokens("lib/standard-work-coordination/approval-coordination.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment", "approvedByUserId: approverUserId"]);
 requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["decideEnterpriseStockTransfer", "decideEnterpriseInventoryCount", "decideEnterpriseStockAdjustment", "APPROVAL_REVIEW_REQUIRED"]);
-requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment"]);
+requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["presentApprovals("]);
+requireTokens("lib/enterprise/approval-facts.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment"]);
 requireTokens("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["canonicalApprovalTargetLabel", "ApprovalCoordinationPanel"]);
 requireTokens("lib/enterprise/approval-targets.ts", [
   'EnterpriseStockTransfer: { fr: "Transfert de stock", en: "Stock transfer" }',

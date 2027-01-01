@@ -26,6 +26,7 @@ export async function GET(req: Request, { params }: Params) {
   const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
   const search = url.searchParams.get("search")?.trim() || "";
   const status = url.searchParams.get("status")?.trim().toUpperCase() || "";
+  const id = url.searchParams.get("id")?.trim() || "";
   const businessPartyId = url.searchParams.get("businessPartyId")?.trim() || "";
   const dates = financeBusinessDateRange(req);
   if (!dates.ok) return dates.response;
@@ -62,6 +63,7 @@ export async function GET(req: Request, { params }: Params) {
     ...((dates.from || dates.to) ? { createdAt: { ...(dates.from ? { gte: dates.from } : {}), ...(dates.to ? { lte: dates.to } : {}) } } : {}),
     ...(status ? { status } : {}),
     ...(businessPartyId ? { businessPartyId } : {}),
+    ...(id ? { id } : {}),
   };
   const { items, total, filteredGroups, generalGroups } = await prisma.$transaction(async tx => {
     const [items, total, filteredGroups, generalGroups] = await Promise.all([

@@ -147,7 +147,7 @@ const { ENTERPRISE_PURCHASE_TRANSITIONS } = load("lib/enterprise/procurement/con
 assert.ok(!Object.values(ENTERPRISE_PURCHASE_TRANSITIONS).some((step) => step.from?.includes?.("REJECTED") && ["APPROVED", "ORDERED"].includes(step.to)), "no way from a refusal to an order");
 const purchases = read("components/enterprise/core-v2/enterprise-purchases-workspace.tsx");
 assert.ok(purchases.match(/\{refusalNote\(/g).length >= 2, "the reason stays in sight while correcting");
-assert.match(route("approvals/[id]/actions"), /current\.targetEntityType === "EnterprisePurchase" \? enterpriseApprovalTargetDeepLink\(current\.targetEntityType, current\.targetEntityId\)/, "the notice of a refusal opens the purchase");
+assert.match(route("approvals/[id]/actions"), /\["EnterpriseSalesInvoice", "EnterprisePurchase"\]\.includes\(current\.targetEntityType\) \? enterpriseApprovalTargetDeepLink\(current\.targetEntityType, current\.targetEntityId\)/, "the notice of a refusal opens the purchase");
 const targets = read("lib/enterprise/approval-targets.ts");
 assert.match(targets, /EnterprisePurchase/);
 

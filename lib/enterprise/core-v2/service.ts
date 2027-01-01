@@ -23,6 +23,8 @@ import { notifyMeetingParticipantsInTransaction } from "@/lib/enterprise/core-v2
 import { syncMeetingReminders, validateMeetingReminder } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { enqueueMeetingMediaRevocation } from "@/lib/enterprise/core-v2/meeting-media-grants";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { tellWork, whoAnswers, type WorkNotice } from "@/lib/enterprise/core-v2/work-notices";
+import { changesBetween, historyOf, type Values } from "@/lib/enterprise/projects-assets/change-history";
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -586,33 +588,64 @@ export async function transitionEnterpriseTask({
 }) {
   const transition = TASK_TRANSITIONS[action];
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId, archivedAt: null }, select: { id: true, status: true, revision: true } });
+    // Held until the end: the checks below and what they allow are one step.
+    await tx.$queryRaw`SELECT "id" FROM "EnterpriseTask" WHERE "organizationId" = ${organizationId} AND "id" = ${taskId} FOR UPDATE`;
+    const existing = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId, archivedAt: null } });
     if (!existing) throw new EnterpriseCoreV2Error("Tâche introuvable.", 404, "TASK_NOT_FOUND");
     if (!transition.from.includes(existing.status as never)) throw new EnterpriseCoreV2Error("Cette transition n’est pas autorisée pour l’état actuel de la tâche.", 409, "INVALID_TASK_TRANSITION");
+    if (action === "COMPLETE") await assertTaskMayBeCompleted(tx, organizationId, taskId);
     const updated = await tx.enterpriseTask.updateMany({
       where: { id: taskId, organizationId, status: existing.status, revision, archivedAt: null },
       data: {
         ...(transition.to ? { status: transition.to } : {}),
-        ...(action === "START" ? { startAt: new Date() } : {}),
+        ...(action === "START" || (action === "COMPLETE" && !existing.startAt) ? { startAt: new Date() } : {}),
         ...(action === "COMPLETE" ? { completedAt: new Date() } : {}),
+        ...(action === "REOPEN" ? { completedAt: null } : {}),
         ...(action === "ARCHIVE" ? { archivedAt: new Date() } : {}),
         revision: { increment: 1 },
       },
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("La tâche a été modifiée par un autre utilisateur. Actualisez avant de réessayer.", 409, "REVISION_CONFLICT");
+    // A task is blocked by something that is named, and taken up again once nothing named stands in its way.
+    if (action === "BLOCK") await tx.enterpriseTaskBlocker.create({ data: { organizationId, taskId, reason: nullable(comment) || "—", createdById: actorUserId } });
+    if (action === "RESUME" || action === "CANCEL") await tx.enterpriseTaskBlocker.updateMany({ where: { organizationId, taskId, status: "OPEN" }, data: { status: "RESOLVED", resolutionComment: nullable(comment), resolvedById: actorUserId, resolvedAt: new Date() } });
     const saved = await tx.enterpriseTask.findUnique({ where: { id: taskId } });
     await addEvent(tx, {
       organizationId,
       entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.TASK,
       entityId: taskId,
-      eventType: `ENTERPRISE_TASK_${action === "COMPLETE" ? "COMPLETED" : action === "START" ? "STARTED" : action === "BLOCK" ? "BLOCKED" : action === "RESUME" ? "RESUMED" : action}`,
-      summary: nullable(comment) || `Action ${action} appliquée à la tâche.`,
+      eventType: `ENTERPRISE_TASK_${TASK_EVENTS[action]}`,
+      summary: nullable(comment) || TASK_EVENTS[action],
       actorUserId,
       fromStatus: existing.status,
       toStatus: transition.to || existing.status,
+      metadata: nullable(comment) ? { comment: nullable(comment) } : undefined,
     });
+    const notice = TASK_NOTICES[action];
+    if (notice) await tellWork(tx, { organizationId, actorUserId, notice, people: [existing.createdByUserId, existing.assignedToUserId], id: taskId, revision: revision + 1, name: existing.title });
     return saved;
   });
+}
+
+const TASK_EVENTS = { START: "STARTED", BLOCK: "BLOCKED", RESUME: "RESUMED", COMPLETE: "COMPLETED", REOPEN: "REOPENED", CANCEL: "CANCELLED", ARCHIVE: "ARCHIVE" } as const satisfies Record<keyof typeof TASK_TRANSITIONS, string>;
+/** Starting a task and putting it away concern nobody else. */
+const TASK_NOTICES: Partial<Record<keyof typeof TASK_TRANSITIONS, WorkNotice>> = { BLOCK: "task.blocked", RESUME: "task.resumed", COMPLETE: "task.done", REOPEN: "task.reopened", CANCEL: "task.cancelled" };
+
+/** What is still to do on a task is read with the task itself held: nothing can be added between the check and the end. */
+async function assertTaskMayBeCompleted(tx: TransactionClient, organizationId: string, taskId: string) {
+  const [incompleteChecklistCount, openBlockerCount, incomingDependencies] = await Promise.all([
+    tx.enterpriseTaskChecklistItem.count({ where: { organizationId, taskId, isCompleted: false } }),
+    tx.enterpriseTaskBlocker.count({ where: { organizationId, taskId, status: "OPEN" } }),
+    tx.enterpriseTaskDependency.findMany({ where: { organizationId, successorId: taskId }, select: { predecessorId: true }, take: 500 }),
+  ]);
+  const plural = (count: number) => count > 1 ? "s" : "";
+  if (incompleteChecklistCount > 0) throw new EnterpriseCoreV2Error(`Il reste ${incompleteChecklistCount} point${plural(incompleteChecklistCount)} à cocher dans la liste de cette tâche.`, 409, "TASK_CHECKLIST_INCOMPLETE");
+  if (openBlockerCount > 0) throw new EnterpriseCoreV2Error(`Cette tâche a encore ${openBlockerCount} blocage${plural(openBlockerCount)} à résoudre.`, 409, "TASK_OPEN_BLOCKERS");
+  const predecessorIds = [...new Set(incomingDependencies.map((dependency) => dependency.predecessorId))];
+  if (!predecessorIds.length) return;
+  // A task given up no longer holds back the ones that waited for it.
+  const waiting = await tx.enterpriseTask.count({ where: { organizationId, id: { in: predecessorIds }, archivedAt: null, status: { notIn: ["DONE", "CANCELLED"] } } });
+  if (waiting > 0) throw new EnterpriseCoreV2Error(`Cette tâche attend la fin de ${waiting} autre${plural(waiting)} tâche${plural(waiting)}.`, 409, "TASK_DEPENDENCIES_INCOMPLETE");
 }
 
 export async function transitionEnterpriseRequest({
@@ -632,20 +665,10 @@ export async function transitionEnterpriseRequest({
 }) {
   const transition = REQUEST_TRANSITIONS[action];
   return prisma.$transaction(async (tx) => {
-    const existing = await tx.enterpriseRequest.findFirst({ where: { id: requestId, organizationId, archivedAt: null }, select: { id: true, status: true } });
+    const existing = await tx.enterpriseRequest.findFirst({ where: { id: requestId, organizationId, archivedAt: null }, });
     if (!existing) throw new EnterpriseCoreV2Error("Demande introuvable.", 404, "REQUEST_NOT_FOUND");
     if (!transition.from.includes(existing.status as never)) throw new EnterpriseCoreV2Error("Cette transition n’est pas autorisée pour l’état actuel de la demande.", 409, "INVALID_REQUEST_TRANSITION");
-    if (action === "FULFILL") {
-      const approvalSummary = await tx.enterpriseApproval.groupBy({
-        by: ["status"],
-        where: { organizationId, targetEntityType: "EnterpriseRequest", targetEntityId: requestId, archivedAt: null },
-        _count: { _all: true },
-      });
-      const approvalCounts = new Map(approvalSummary.map((entry) => [entry.status, entry._count._all]));
-      if ((approvalCounts.get("PENDING") || 0) > 0) throw new EnterpriseCoreV2Error("La demande possède encore une validation en attente.", 409, "PENDING_APPROVAL_BLOCKS_FULFILLMENT");
-      const decidedCount = (approvalCounts.get("APPROVED") || 0) + (approvalCounts.get("REJECTED") || 0);
-      if (decidedCount > 0 && (approvalCounts.get("APPROVED") || 0) === 0) throw new EnterpriseCoreV2Error("Une demande rejetée ne peut pas être marquée comme traitée.", 409, "REJECTED_REQUEST_CANNOT_BE_FULFILLED");
-    }
+    if (action === "FULFILL") await assertRequestMayBeHandled(tx, organizationId, requestId);
     const updated = await tx.enterpriseRequest.updateMany({
       where: { id: requestId, organizationId, status: existing.status, revision, archivedAt: null },
       data: {
@@ -664,13 +687,24 @@ export async function transitionEnterpriseRequest({
       entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.REQUEST,
       entityId: requestId,
       eventType,
-      summary: nullable(comment) || `Action ${action} appliquée à la demande.`,
+      summary: nullable(comment) || eventType.replace("ENTERPRISE_REQUEST_", ""),
       actorUserId,
       fromStatus: existing.status,
       toStatus: transition.to || existing.status,
+      metadata: nullable(comment) ? { comment: nullable(comment) } : undefined,
     });
+    if (action === "SUBMIT") await tellWork(tx, { organizationId, actorUserId, notice: "request.received", people: existing.assignedToUserId ? [existing.assignedToUserId] : await whoAnswers(organizationId, ENTERPRISE_CORE_V2_MODULES.REQUEST, existing.departmentId, tx), id: requestId, revision: revision + 1, name: existing.title });
+    if (action === "FULFILL" || action === "CANCEL") await tellWork(tx, { organizationId, actorUserId, notice: action === "FULFILL" ? "request.done" : "request.cancelled", people: [existing.requestedByUserId, ...(existing.status === "DRAFT" ? [] : [existing.assignedToUserId])], id: requestId, revision: revision + 1, name: existing.title });
     return saved;
   });
+}
+
+/** A request that waits for a decision, or whose decision was a refusal, is not handled: whichever step says so. */
+export async function assertRequestMayBeHandled(tx: TransactionClient, organizationId: string, requestId: string) {
+  const summary = await tx.enterpriseApproval.groupBy({ by: ["status"], where: { organizationId, targetEntityType: "EnterpriseRequest", targetEntityId: requestId, archivedAt: null }, _count: { _all: true } });
+  const count = new Map(summary.map((entry) => [entry.status, entry._count._all]));
+  if (count.get("PENDING") || count.get("CORRECTION_REQUESTED")) throw new EnterpriseCoreV2Error("La demande possède encore une validation en attente.", 409, "PENDING_APPROVAL_BLOCKS_FULFILLMENT");
+  if (count.get("REJECTED") && !count.get("APPROVED")) throw new EnterpriseCoreV2Error("Une demande rejetée ne peut pas être marquée comme traitée.", 409, "REJECTED_REQUEST_CANNOT_BE_FULFILLED");
 }
 
 export async function decideEnterpriseApproval({
@@ -827,6 +861,8 @@ export async function updateEnterpriseTask({
   data: { title?: string; description?: string | null; priority?: string; assignedToUserId?: string | null; departmentId?: string | null; startAt?: Date | null; dueAt?: Date | null };
 }) {
   return prisma.$transaction(async (tx) => {
+    const before = await tx.enterpriseTask.findFirst({ where: { id: taskId, organizationId, archivedAt: null } });
+    if (!before) throw new EnterpriseCoreV2Error("Tâche introuvable.", 404, "TASK_NOT_FOUND");
     if (data.assignedToUserId) await requireActiveMember(tx, organizationId, data.assignedToUserId);
     if (data.departmentId) await requireDepartment(tx, organizationId, data.departmentId);
     const updated = await tx.enterpriseTask.updateMany({
@@ -843,8 +879,15 @@ export async function updateEnterpriseTask({
       },
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("La tâche a changé ou ne peut plus être modifiée. Actualisez la page.", 409, "REVISION_CONFLICT");
-    await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.TASK, entityId: taskId, eventType: "ENTERPRISE_TASK_UPDATED", summary: "Tâche mise à jour.", actorUserId });
-    return tx.enterpriseTask.findUnique({ where: { id: taskId } });
+    const saved = await tx.enterpriseTask.findUniqueOrThrow({ where: { id: taskId } });
+    const written: Values = data;
+    const changes = changesBetween(before, Object.fromEntries(Object.keys(written).filter((field) => written[field] !== undefined).map((field) => [field, (saved as Values)[field]])));
+    if (changes.length) await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.TASK, entityId: taskId, eventType: "ENTERPRISE_TASK_UPDATED", summary: "Tâche mise à jour.", actorUserId, metadata: { changes: historyOf(changes) } });
+    if (saved.assignedToUserId !== before.assignedToUserId) {
+      await tellWork(tx, { organizationId, actorUserId, notice: "task.assigned", people: [saved.assignedToUserId], id: taskId, revision: saved.revision, name: saved.title });
+      await tellWork(tx, { organizationId, actorUserId, notice: "task.withdrawn", people: [before.assignedToUserId], id: taskId, revision: saved.revision, name: before.title, targetUrl: "/enterprise-modules/TASKS_OPERATIONS" });
+    }
+    return saved;
   });
 }
 
@@ -862,6 +905,8 @@ export async function updateEnterpriseRequest({
   data: { requestType?: string; title?: string; description?: string; priority?: string; assignedToUserId?: string | null; departmentId?: string | null; dueAt?: Date | null };
 }) {
   return prisma.$transaction(async (tx) => {
+    const before = await tx.enterpriseRequest.findFirst({ where: { id: requestId, organizationId, archivedAt: null } });
+    if (!before) throw new EnterpriseCoreV2Error("Demande introuvable.", 404, "REQUEST_NOT_FOUND");
     if (data.assignedToUserId) await requireActiveMember(tx, organizationId, data.assignedToUserId);
     if (data.departmentId) await requireDepartment(tx, organizationId, data.departmentId);
     const updated = await tx.enterpriseRequest.updateMany({
@@ -878,8 +923,13 @@ export async function updateEnterpriseRequest({
       },
     });
     if (updated.count !== 1) throw new EnterpriseCoreV2Error("La demande a changé ou ne peut plus être modifiée. Actualisez la page.", 409, "REVISION_CONFLICT");
-    await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.REQUEST, entityId: requestId, eventType: "ENTERPRISE_REQUEST_UPDATED", summary: "Demande mise à jour.", actorUserId });
-    return tx.enterpriseRequest.findUnique({ where: { id: requestId } });
+    const saved = await tx.enterpriseRequest.findUniqueOrThrow({ where: { id: requestId } });
+    const written: Values = data;
+    const changes = changesBetween(before, Object.fromEntries(Object.keys(written).filter((field) => written[field] !== undefined).map((field) => [field, (saved as Values)[field]])));
+    if (changes.length) await addEvent(tx, { organizationId, entityType: ENTERPRISE_CORE_V2_ENTITY_TYPES.REQUEST, entityId: requestId, eventType: "ENTERPRISE_REQUEST_UPDATED", summary: "Demande mise à jour.", actorUserId, metadata: { changes: historyOf(changes) } });
+    // Nobody else reads a draft: its recipient learns of it when it is sent.
+    if (saved.assignedToUserId !== before.assignedToUserId && saved.status !== "DRAFT") await tellWork(tx, { organizationId, actorUserId, notice: "request.assigned", people: [saved.assignedToUserId], id: requestId, revision: saved.revision, name: saved.title });
+    return saved;
   });
 }
 

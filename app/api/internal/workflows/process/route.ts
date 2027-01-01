@@ -9,6 +9,7 @@ import { processCalendarReminders } from "@/lib/calendar-reminders";
 import { applyEnterpriseAiRetention } from "@/lib/enterprise-ai/retention";
 import { eraseUsedMailContent } from "@/lib/mail/sent-content";
 import { applyNotificationRetention } from "@/lib/notification-retention";
+import { processWorkReminders } from "@/lib/enterprise/reminders/worker";
 import { processMeetingReminders } from "@/lib/enterprise/core-v2/meeting-reminders";
 import { dataRetentionAvailable, processDataRetention } from "@/lib/data-retention";
 import { healthEncryptionBackfillAvailable, processHealthEncryptionBackfill } from "@/lib/health-encryption-backfill";
@@ -102,6 +103,15 @@ async function handle(request: NextRequest) {
     const auth=authorizeMeetingMaintenance(request,process.env.MEETING_REMINDER_WORKER_SECRET,process.env.MEETING_REMINDER_WORKER_ENABLED==="true",process.env.MEETING_REMINDER_CRON_ENABLED==="true");
     if(!auth.ok)return NextResponse.json({error:auth.status===503?"MEETING_REMINDER_WORKER_DISABLED":"Unauthorized."},{status:auth.status});
     return NextResponse.json({ok:true,reminders:await processMeetingReminders()},{headers:{"Cache-Control":"private, no-store"}});
+  }
+  // The dates of every module, recalled each morning of the company (#1513). Off until the owner turns it on.
+  if (request.nextUrl.searchParams.get("workReminders") === "1") {
+    const auth = authorizeMeetingMaintenance(request, process.env.WORK_REMINDER_WORKER_SECRET, process.env.WORK_REMINDER_WORKER_ENABLED === "true", process.env.WORK_REMINDER_CRON_ENABLED === "true");
+    if (!auth.ok) return NextResponse.json({ error: auth.status === 503 ? "WORK_REMINDER_WORKER_DISABLED" : "Unauthorized." }, { status: auth.status });
+    const startedAt = Date.now();
+    const reminders = await processWorkReminders();
+    console.info("work_reminders", { durationMs: Date.now() - startedAt, ...reminders });
+    return NextResponse.json({ ok: reminders.failed === 0, reminders }, { status: reminders.failed ? 503 : 200, headers: { "Cache-Control": "private, no-store" } });
   }
   // Provider ingress is separately activated and authenticated over raw bytes.
   // No user or ordinary workflow secret can create provider attendance facts.

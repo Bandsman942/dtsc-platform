@@ -7,9 +7,9 @@ Le module **Demandes internes** formalise un besoin adressé à un collaborateur
 
 ## Créer une demande
 
-Le type est choisi dans le catalogue contrôlé : Général, Information, Document, Validation, Support, Action, Réunion, Suivi ou Autre. Le titre, la description, la priorité, le destinataire, le département et l’échéance complètent le brouillon.
+Choisissez le type, un titre, ce que vous demandez, puis un destinataire, une échéance et une priorité si besoin. **Envoyer la demande** l’envoie aussitôt. Sans destinataire, le responsable du département ou, à défaut, les administrateurs sont prévenus.
 
-Le destinataire et le département sont revérifiés dans la même organisation.
+Une demande peut être gardée en brouillon : personne d’autre ne la voit, pas même les administrateurs.
 
 ## Statuts, validations et traçabilité
 
@@ -27,15 +27,13 @@ Les actions de coordination n’introduisent pas une seconde machine d’état. 
 
 ## Prise en charge et échanges
 
-Après soumission, un utilisateur autorisé peut prendre la demande en charge. Les demandes d’information et réponses sont conservées dans la conversation opérationnelle et dans l’historique.
+Trois vues : **À traiter**, **Mes demandes** et **Toutes** pour qui y a accès. Les urgentes sont en premier, puis les plus anciennes.
 
-Chaque mutation transmet la révision de la fiche. Si un autre utilisateur l’a modifiée entre-temps, le serveur refuse l’action et demande une actualisation.
+**Prendre en charge** vous désigne. **Demander une précision** prévient le demandeur, qui voit « Votre réponse est attendue » et répond dans la fiche. Depuis la demande, on peut créer une tâche ou demander une validation. Une demande qui attend une validation ne se traite qu’après cette décision.
 
 ## Résolution, clôture et réouverture
 
-**Résoudre** conduit au résultat métier `FULFILLED`. **Clôturer** confirme la fin du traitement sans créer un nouvel état parallèle. Une réouverture repart vers `IN_REVIEW` et conserve l’historique précédent.
-
-Une demande approuvée peut également être marquée comme traitée si aucune validation bloquante ne subsiste.
+**Marquer comme traitée** demande ce qui a été fait ; le demandeur est prévenu et le lit dans la fiche. Une demande traitée, refusée ou annulée peut être rouverte, avec un motif. L’état « clôturée » n’est plus proposé à l’écran : il n’ajoutait rien à une demande traitée. L’API l’accepte encore.
 
 ## Validation et correction
 

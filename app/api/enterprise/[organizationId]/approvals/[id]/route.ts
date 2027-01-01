@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseApprovalVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { getEnterpriseOperationalTimeline } from "@/lib/enterprise/core-v2/service";
+import { mayReadApprovalDetail, readableApprovalTypes } from "@/lib/enterprise/approval-facts";
 import { prisma } from "@/lib/prisma";
 import { assertSupplierReturnReviewAccess, SUPPLIER_RETURN_TARGET } from "@/lib/enterprise/inventory/supplier-return-request-service";
 import { assertRecoveryReviewAccess, RECOVERY_ASSESSMENT_TARGET } from "@/lib/enterprise/inventory/custody-recovery-assessment";
@@ -27,10 +28,11 @@ export async function GET(req: Request, { params }: Params) {
     try { await assertSupplierReturnReviewAccess(organizationId, session.userId, approval); }
     catch { return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 }); }
   }
+  const detail = mayReadApprovalDetail(approval, session.userId, await readableApprovalTypes(organizationId, session.userId));
   const [timeline, links] = await Promise.all([
     getEnterpriseOperationalTimeline({ organizationId, entityType: "EnterpriseApproval", entityId: id }),
     prisma.enterpriseEntityLink.findMany({ where: { organizationId, OR: [{ sourceEntityType: "EnterpriseApproval", sourceEntityId: id }, { targetEntityType: "EnterpriseApproval", targetEntityId: id }] }, orderBy: { createdAt: "desc" }, take: 20 }),
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "approvals", approvalId: id } });
-  return NextResponse.json({ approval, timeline, links, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({ approval: detail ? approval : { ...approval, decisionComment: null }, timeline: detail ? timeline : [], links: detail ? links : [], canManage: access.canManage, currentUserId: session.userId });
 }
