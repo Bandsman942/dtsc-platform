@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (!query || query.length < 2) return Response.json({ options: [] });
   const term = { contains: query, mode: "insensitive" as const };
   const args = {
-    where: { OR: [{ title: term }, { id: term }] },
+    where: { status: { not: "ARCHIVED" }, OR: [{ title: term }, { id: term }] },
     select: { id: true, title: true },
     orderBy: [{ updatedAt: "desc" as const }, { id: "asc" as const }],
     take: 25,
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     field === "relatedTaskId" ? options("coo", () => prisma.cooTask.findMany(args)) : [],
     field === "relatedBudgetId" ? options("hrCfo", async () => {
       const rows = await prisma.hrcfoBudget.findMany({
-        where: { status: { not: "CLOSED" }, OR: [{ name: term }, { id: term }] },
+        where: { status: { notIn: ["CLOSED", "ARCHIVED"] }, OR: [{ name: term }, { id: term }] },
         select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 25,
       });
       return rows.map(({ id, name }) => ({ id, title: name }));

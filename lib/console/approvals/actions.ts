@@ -122,9 +122,11 @@ export const approvalActions: { [A in ApprovalAction]: Definition<A> } = {
       return row && { updatedAt: row.updatedAt.toISOString() };
     },
     allowed: staffManager,
-    apply: async (db, id, payload) => {
-      await updateDtscEmployee(id, payload, db);
-      return { audit: { action: "HR_CFO_EMPLOYEES_UPDATED", entity: "employees", entityId: id, riskLevel: "HIGH", metadata: payload as Prisma.InputJsonObject } };
+    apply: async (db, id, payload, requester) => {
+      const { reason, ...data } = payload;
+      await updateDtscEmployee(id, payload, db, { by: requester.id });
+      // The names of the fields only: a salary stays out of the log (#1512).
+      return { audit: { action: data.status === "EXITED" ? "HR_CFO_EMPLOYEES_EXITED" : "HR_CFO_EMPLOYEES_UPDATED", entity: "employees", entityId: id, riskLevel: "HIGH", metadata: { fields: Object.keys(data).sort(), ...(data.status ? { toStatus: String(data.status) } : {}), reason: typeof reason === "string" ? reason : null } } };
     },
   },
   POSITION_CODE: {
@@ -135,7 +137,7 @@ export const approvalActions: { [A in ApprovalAction]: Definition<A> } = {
     allowed: staffManager,
     apply: async (db, id, payload) => {
       await updateDtscPosition(id, payload, db);
-      return { audit: { action: "HR_CFO_POSITIONS_UPDATED", entity: "positions", entityId: id, riskLevel: "HIGH", metadata: payload as Prisma.InputJsonObject } };
+      return { audit: { action: "HR_CFO_POSITIONS_UPDATED", entity: "positions", entityId: id, riskLevel: "HIGH", metadata: { fields: Object.keys(payload).sort() } } };
     },
   },
   CLIENT_STATUS: {

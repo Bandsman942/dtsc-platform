@@ -8,6 +8,7 @@ import { InternalFullScreenSurface } from "@/components/admin/internal-full-scre
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions } from "@/components/workspace/context-actions";
 import { EmptyState } from "@/components/workspace/empty-state";
+import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { ListControls } from "@/components/ui/list-controls";
 import { Input } from "@/components/ui/input";
@@ -60,9 +61,9 @@ export function HrcfoInvoiceList({ canRead }: { canRead: boolean }) {
         <label className="grid min-w-0 flex-1 gap-1 text-xs font-bold text-dtsc-muted sm:max-w-48">{ui.to}<Input type="date" value={end} onChange={(event) => { list.setPage(1); setEnd(event.target.value); }} className="h-11 rounded-lg" /></label>
         {start || end ? <button type="button" onClick={() => { list.setPage(1); setStart(""); setEnd(""); }} className="min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-blue">{ui.clear}</button> : null}
       </div>
-      <nav aria-label={ui.filter} className="flex min-w-0 gap-1.5 overflow-x-auto py-1">
-        {["ALL", ...statuses].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); list.setPage(1); }} className={`min-h-11 shrink-0 rounded-full border px-3 text-xs font-bold ${status === value ? "border-cyan-400 bg-cyan-400/15 text-dtsc-blue" : "border-dtsc-border text-dtsc-muted"}`}>{value === "ALL" ? ui.all : translateInternalAdminStatus(en ? "en" : "fr", value)} · {value === "ALL" ? total : counts[value] ?? 0}</button>)}
-      </nav>
+      <FilterRail inPage label={ui.filter}>
+        {["ALL", ...statuses].map((value) => <FilterChip key={value} active={status === value} onSelect={() => { setStatus(value); list.setPage(1); }}>{value === "ALL" ? ui.all : translateInternalAdminStatus(en ? "en" : "fr", value)} · {value === "ALL" ? total : counts[value] ?? 0}</FilterChip>)}
+      </FilterRail>
       <ListControls query={list.query} onQueryChange={list.setQuery} page={list.page} pageCount={list.pageCount} totalCount={total} filteredCount={list.filteredCount} onPageChange={list.setPage} placeholder={ui.search} />
       {list.state === "error" ? <Button type="button" variant="outline" onClick={list.retry}>{en ? "Loading failed. Try again" : "Chargement impossible. Réessayer"}</Button>
         : list.state === "loading" ? <p role="status">{en ? "Loading…" : "Chargement…"}</p>

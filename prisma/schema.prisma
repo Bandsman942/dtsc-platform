@@ -85,6 +85,8 @@ model User {
   mfaRecoveryApproved                   AuthMfaRecoveryRequest[]          @relation("AuthMfaRecoveryApprover")
   consoleApprovalsRequested             ConsoleApprovalRequest[]          @relation("ConsoleApprovalRequester")
   consoleApprovalsDecided               ConsoleApprovalRequest[]          @relation("ConsoleApprovalDecider")
+  recordsArchived                       DtscRecordArchive[]               @relation("DtscRecordArchivedBy")
+  recordsRestored                       DtscRecordArchive[]               @relation("DtscRecordRestoredBy")
   authTotpFactor                        AuthTotpFactor?
   authMfaChallenges                     AuthMfaChallenge[]
   companyName                           String?

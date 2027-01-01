@@ -1,90 +1,122 @@
-import { CeoExecutiveSummary } from "@/components/admin/ceo-executive-summary";
+import { DepartmentFigures, DepartmentPeriod } from "@/components/admin/department-summary";
+import { ConsoleListTools } from "@/components/admin/console-list-tools";
+import { ConsoleServerPagination } from "@/components/admin/console-server-pagination";
+import { ConsoleSubsection, ConsoleViews } from "@/components/admin/console-subsection";
 import { HrcfoInvoiceList } from "@/components/admin/hrcfo-invoice-list";
-import { InternalDepartmentWorkspace } from "@/components/admin/internal-department-workspace";
-import { InternalFinanceControls } from "@/components/admin/internal-finance-controls";
-import { LegalDashboardSummary } from "@/components/admin/legal-dashboard-summary";
-import { OperationsAdminPanel } from "@/components/admin/operations-admin-panel";
+import { InternalTreasury } from "@/components/admin/internal-treasury";
 import { PayrollApprovalPanel } from "@/components/admin/payroll-approval-panel";
 import { PayrollWorkflowPanel } from "@/components/admin/payroll-workflow-panel";
+import { RegisterBoard } from "@/components/admin/registers/register-board";
 import { WorkSubmissionReviewPanel } from "@/components/admin/work-submission-review-panel";
+import { activityScope } from "@/lib/activities-context";
+import { visibleActivity } from "@/lib/activities-reader";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
-import { getConsoleInternalModulesDataset } from "@/lib/console/console-internal-modules";
-import type { ConsoleSectionId } from "@/lib/console/console-routes";
-import { translateInternalAdminSystemCopy } from "@/lib/i18n";
+import { getRegisterDataset } from "@/lib/console/console-department";
+import { getDepartmentSummary } from "@/lib/console/console-department-summary";
+import { DEPARTMENT_VIEWS, type DepartmentView } from "@/lib/console/registers/catalog";
+import { getOperationalActor, resolveOperationalObjectAccess, type OperationalObjectType } from "@/lib/operational-access";
+import { getEmployeePositionCode, getPayrollActor } from "@/lib/payroll-workflow";
 import type { ConsoleSectionContext } from "./context";
 import { validDate } from "./section-utils";
 
-type DepartmentId = Extract<ConsoleSectionId, "hr-cfo" | "sco" | "coo" | "ceo" | "mpo" | "cto" | "legal">;
+type DepartmentId = keyof typeof DEPARTMENT_VIEWS;
+type DepartmentContext = ConsoleSectionContext & { section: DepartmentId };
 
-/** The seven lines of work of the DTSC team. */
-export default async function DepartmentSection({ section: activeSection, user, params, allowedMap, canManage, can }: ConsoleSectionContext) {
-  const section = activeSection as DepartmentId;
-  const ceoStart = validDate(params.ceoStart) ? params.ceoStart : undefined;
-  const ceoEnd = validDate(params.ceoEnd) ? params.ceoEnd : undefined;
-  const internal = await getConsoleInternalModulesDataset({
-    section, references: [...allowedMap].filter(([, allowed]) => allowed).map(([id]) => id), pageSize: Number(params.pageSize) || 60,
-    selectedCeoStart: ceoStart, selectedCeoEnd: ceoEnd,
-    ceoStartDate: ceoStart ? new Date(`${ceoStart}T00:00:00+01:00`) : undefined, ceoEndDate: ceoEnd ? new Date(`${ceoEnd}T23:59:59.999+01:00`) : undefined,
-  });
-  return renderInternalSection(section, internal, canManage, user.locale, ceoStart, ceoEnd, section === "hr-cfo" && await can(CONSOLE_CAPABILITIES.HR_CFO_INVOICES_READ));
+const POST_VIEWS = ["payroll", "payroll-approvals", "work-approvals"];
+
+/** The seven lines of work of the DTSC team: one view at a time, and a record beside its list. */
+export default async function DepartmentSection(props: ConsoleSectionContext) {
+  const context = props as DepartmentContext;
+  const { section, view: asked, locale, t, canManage, can } = context;
+  const readsInvoices = section === "hr-cfo" && await can(CONSOLE_CAPABILITIES.HR_CFO_INVOICES_READ);
+  // Payroll and its approvals belong to the holder of the post, whatever the role: nobody else is led to a refusal.
+  const employee = DEPARTMENT_VIEWS[section].some(({ panel }) => panel && POST_VIEWS.includes(panel)) ? await getPayrollActor(context.user.id) : null;
+  const holdsPost = Boolean(employee) && getEmployeePositionCode(employee!) === (section === "hr-cfo" ? "HR_CFO" : section.toUpperCase());
+  const views = DEPARTMENT_VIEWS[section].filter(({ panel }) => panel === "invoices" ? readsInvoices : panel === "payroll" ? holdsPost : panel === "payroll-approvals" || panel === "work-approvals" ? canManage && holdsPost : true);
+  const view = views.find(({ id }) => id === asked) ?? views[0];
+  const word = (item: DepartmentView) => item.label[locale === "en" ? 1 : 0];
+  return (
+    <div data-console-department={section} className="min-w-0 space-y-4">
+      <ConsoleViews section={section} active={view.id} label={t("console.detailSections.jumpNav")} items={views.map((item) => ({ id: item.id, label: word(item) }))} />
+      <ConsoleSubsection key={view.id} id={`department-${view.id}`} quiet title={word(view)}>
+        {view.panel ? <Panel {...context} view={view.id} panel={view.panel} readsInvoices={readsInvoices} /> : <Register {...context} view={view.id} label={word(view)} />}
+      </ConsoleSubsection>
+    </div>
+  );
 }
 
-function renderInternalSection(
-  section: DepartmentId,
-  data: Awaited<ReturnType<typeof getConsoleInternalModulesDataset>>,
-  canManage: boolean,
-  locale: string,
-  ceoStart?: string,
-  ceoEnd?: string,
-  canReadHrcfoInvoices = false,
-) {
-  const copy = (source: string) => translateInternalAdminSystemCopy(locale, source);
-  if (section === "hr-cfo") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "payroll", titleKey: "payroll", content: <PayrollWorkflowPanel locale={locale} canManage={canManage} embedded /> },
-      { id: "invoices", titleKey: "invoices", content: <HrcfoInvoiceList canRead={canReadHrcfoInvoices} /> },
-      { id: "treasury", titleKey: "operations", content: <InternalFinanceControls /> },
-      { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow={copy("Gestion interne")} title={copy("Opérations HR & CFO")} description={copy("Dossiers RH, budgets, dépenses, comptes et contrôles depuis les moteurs canoniques.")} playbook={["Dossier RH", "Budget", "Dépense", "Validation", "Paiement", "Audit"].map(copy)} datasets={data.hrcfoDatasets.filter((item) => item.id !== "payrolls")} canEdit={canManage} embedded /> },
-    ]} />
-  );
-  if (section === "sco") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "operations", titleKey: "supplyChain", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Supply Chain Operations" title={copy("Opérations SCO")} description={copy("Fournisseurs, achats, stocks, actifs et logistique.")} playbook={["Besoin", "Budget", "Fournisseur", "Commande", "Réception", "Audit"].map(copy)} datasets={data.scoDatasets} canEdit={canManage} embedded /> },
-    ]} />
-  );
-  if (section === "coo") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      ...(canManage ? [
-        { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="COO" locale={locale} embedded /> },
-        { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="COO" locale={locale} embedded /> },
-      ] as const : []),
-      { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Chief Operating Officer" title={copy("Pilotage COO")} description={copy("Opérations, tâches, demandes, blocages, réunions et rapports.")} playbook={["Cadrage", "Assignation", "Coordination", "Validation", "Rapport"].map(copy)} datasets={data.cooDatasets} canEdit={canManage} embedded /> },
-    ]} />
-  );
-  if (section === "ceo") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "executive", titleKey: "executive", content: <CeoExecutiveSummary groups={data.ceoExecutiveGroups} dateStart={ceoStart} dateEnd={ceoEnd} embedded /> },
-      ...(canManage ? [
-        { id: "payroll-approvals", titleKey: "payrollApprovals", content: <PayrollApprovalPanel approverRole="CEO" locale={locale} embedded /> },
-        { id: "work-approvals", titleKey: "workApprovals", content: <WorkSubmissionReviewPanel reviewerRole="CEO" locale={locale} embedded /> },
-      ] as const : []),
-      { id: "operations", titleKey: "operations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Chief Executive Officer" title={copy("Supervision CEO")} description={copy("Objectifs, décisions, risques et indicateurs réels consolidés.")} playbook={["Synthèse", "Alerte", "Décision", "Arbitrage", "Suivi"].map(copy)} datasets={data.ceoDatasets} canEdit={canManage} embedded /> },
-    ]} />
-  );
-  if (section === "mpo") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "operations", titleKey: "projects", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Management & Projects Officer" title={copy("MPO — Management & Projets")} description={copy("Projets, livrables, risques, jalons et dépendances.")} playbook={["Cadrage", "Plan", "Livrable", "Risque", "Validation", "Clôture"].map(copy)} datasets={data.mpoDatasets} canEdit={canManage} embedded /> },
-    ]} />
-  );
-  if (section === "cto") return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "operations", titleKey: "technology", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Chief Technical Officer" title={copy("CTO — Technologie & Développement")} description={copy("Projets techniques, qualité, sécurité, API et incidents.")} playbook={["Analyse", "Architecture", "Développement", "Test", "Déploiement", "Documentation"].map(copy)} datasets={data.ctoDatasets} canEdit={canManage} embedded /> },
-    ]} />
-  );
+async function Panel({ section, panel, params, user, locale, t, canManage, readsInvoices, allowedMap }: DepartmentContext & { panel: NonNullable<DepartmentView["panel"]>; readsInvoices: boolean }) {
+  const role = section === "ceo" ? "CEO" : "COO";
+  if (panel === "payroll") return <PayrollWorkflowPanel locale={user.locale} canManage={canManage} embedded />;
+  if (panel === "invoices") return <HrcfoInvoiceList canRead={readsInvoices} />;
+  if (panel === "treasury") return <InternalTreasury locale={locale} />;
+  if (panel === "payroll-approvals") return <PayrollApprovalPanel approverRole={role} locale={user.locale} embedded />;
+  if (panel === "work-approvals") return <WorkSubmissionReviewPanel reviewerRole={role} locale={user.locale} embedded />;
+  if (section === "legal") {
+    const summary = await getDepartmentSummary("legal");
+    return <DepartmentFigures locale={locale} groups={[{ metrics: summary.legalMetrics }]} charts={summary.legalCharts} />;
+  }
+  const from = validDate(params.ceoStart) ? params.ceoStart : undefined;
+  const until = validDate(params.ceoEnd) ? params.ceoEnd : undefined;
+  const summary = await getDepartmentSummary("ceo", from ? new Date(`${from}T00:00:00+01:00`) : undefined, until ? new Date(`${until}T23:59:59.999+01:00`) : undefined);
   return (
-    <InternalDepartmentWorkspace locale={locale} sections={[
-      { id: "legal-overview", titleKey: "legalOverview", content: <LegalDashboardSummary metrics={data.legalMetrics} charts={data.legalCharts} locale={locale} embedded /> },
-      { id: "operations", titleKey: "legalOperations", content: <OperationsAdminPanel totals={data.registerTotals} eyebrow="Legal Advisor" title="Legal Advisor" description={copy("Dossiers, contrats, risques, litiges, documents et échéances.")} playbook={["Demande", "Analyse", "Avis", "Validation", "Arbitrage", "Archivage"].map(copy)} datasets={data.laDatasets} canEdit={canManage} embedded /> },
-    ]} />
+    <DepartmentFigures locale={locale} groups={summary.ceoExecutiveGroups.map((group) => ({ ...group, metrics: group.metrics.map(({ link, ...metric }) => ({ ...metric, ...(link && !from && !until && allowedMap.get(link.section) ? { link } : {}) })) }))}>
+      <DepartmentPeriod t={t} from={from} until={until} />
+    </DepartmentFigures>
   );
+}
+
+async function Register({ section, view, label, params, user, locale, t, canManage, allowedMap, pathname, pageSize }: DepartmentContext & { view: string; label: string }) {
+  const away = params.shown === "away";
+  const late = params.shown === "late";
+  const from = validDate(params.from) ? params.from : undefined;
+  const until = validDate(params.until) ? params.until : undefined;
+  const status = params.status && /^[A-Z][A-Z0-9_]{0,63}$/.test(params.status) ? params.status : undefined;
+  const dataset = await getRegisterDataset({
+    section, viewId: view, locale, canOpen: (id) => allowedMap.get(id) === true, linkedLabel: t("console.team.linked"),
+    page: Math.max(1, Math.trunc(Number(params.page)) || 1), pageSize: Number(pageSize) || 25,
+    search: params.search?.trim().slice(0, 120) || undefined, status, from, to: until, scope: away ? "away" : "current", late, open: params.open,
+  });
+  const { checklist } = dataset.register;
+  if (checklist && dataset.detail && !await readsChecklist(user, checklist, dataset.detail.id)) dataset.register.checklist = null;
+  const kept: Record<string, string | undefined> = { search: params.search, status, shown: away || late ? params.shown : undefined, from, until };
+  const list = new URLSearchParams(Object.entries({ focus: view, ...kept, page: params.page, pageSize: params.pageSize }).filter((entry): entry is [string, string] => Boolean(entry[1])));
+  const money = section === "hr-cfo" && view === "transactions";
+  const person = section === "hr-cfo" && view === "employees";
+  const shown = [
+    ...(dataset.register.hasDue ? [{ value: "late", label: t("console.team.late") }] : []),
+    { value: "away", label: t(money ? "console.team.canceled" : person ? "console.team.left" : "console.team.archived") },
+  ];
+  return (
+    <RegisterBoard
+      dataset={dataset} canEdit={canManage} timezone={user.timezone} backHref={`${pathname}?${list}`} filtered={Object.values(kept).some(Boolean)}
+      tools={(
+        <ConsoleListTools
+          key={view} search={params.search} searchLabel={t("console.team.search").replace("{0}", label.toLowerCase())} total={dataset.pagination.total} pageSize={pageSize} userId={user.id}
+          filters={[
+            { name: "shown", label: t("console.team.shown"), value: away || late ? params.shown : undefined, options: shown, quick: shown.map(({ value }) => value) },
+            { name: "status", label: t("console.filters.status"), value: status, options: dataset.statuses.filter(({ value, count }) => count > 0 || value === status).map(({ value, label: name, count }) => ({ value, label: `${name} (${count})` })) },
+            { name: "from", label: t("console.team.since"), value: from, options: sinceOptions(t, locale, from) },
+            ...(until ? [{ name: "until", label: t("console.team.until"), value: until, options: [{ value: until, label: dayLabel(until, locale) }] }] : []),
+          ]}
+        />
+      )}
+      pagination={<ConsoleServerPagination locale={locale} focus={view} pagination={dataset.pagination} pathname={pathname} searchParams={kept} />}
+    />
+  );
+}
+
+/** The steps of a record follow the rule of the activities: the people involved, the post and the direction. */
+async function readsChecklist(user: ConsoleSectionContext["user"], objectType: OperationalObjectType, objectId: string) {
+  const scope = await activityScope(user);
+  if (!scope || !await visibleActivity(scope, objectType, objectId)) return false;
+  return (await resolveOperationalObjectAccess({ actor: await getOperationalActor(user), objectType, objectId })).allowed;
+}
+
+const dayLabel = (day: string, locale: "fr" | "en") => new Date(day).toLocaleDateString(locale === "en" ? "en-US" : "fr-FR", { timeZone: "UTC", dateStyle: "medium" });
+
+/** Three usual periods, and the date of the address when a saved link holds another one. */
+function sinceOptions(t: (key: string) => string, locale: "fr" | "en", current?: string) {
+  const usual = [7, 30, 90].map((days) => ({ value: new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10), label: t("console.filters.lastDays").replace("{0}", String(days)) }));
+  return current && !usual.some(({ value }) => value === current) ? [...usual, { value: current, label: dayLabel(current, locale) }] : usual;
 }

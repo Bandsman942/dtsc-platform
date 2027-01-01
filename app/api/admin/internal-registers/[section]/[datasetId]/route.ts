@@ -70,7 +70,9 @@ export async function GET(request: Request, { params }: Params) {
 
   try {
     const result = await getInternalRegisterPage({ section, datasetId, ...parsed.data });
-    return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
+    // The columns of the table stay on the server.
+    const records = result.records.map((record) => ({ ...record, row: undefined }));
+    return NextResponse.json({ ...result, records }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[internal-register-page]", section, datasetId, error);
     return NextResponse.json({ error: "REGISTER_READ_FAILED", message: "La consultation de ce registre est momentanément indisponible." }, { status: 500 });

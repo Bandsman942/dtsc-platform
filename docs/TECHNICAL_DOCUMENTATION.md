@@ -126,6 +126,8 @@ Admission locale dans HealthAdmission, FK composite vers HealthPatient, index pa
 
 > **Couleurs DTSC · #1322** — Une couleur utilisée dans une classe doit être déclarée dans `@theme inline` (`app/globals.css`). `scripts/qa-design-tokens-1322.mjs` refuse un nom inconnu, un texte blanc sur `bg-dtsc-blue` et, dans `components/admin`, une pastille, un état vide ou un contrôle hors des composants communs.
 
+> **Équipe DTSC · #1512** — `lib/console/registers/` porte les registres internes : `catalog.ts` (vues), `record-service.ts` (archive, retour, verrous, version, journal), `record-history.ts` (historique d’une fiche). `lib/console/console-department.ts` prépare la liste, la fiche et le formulaire sans envoyer de salaire dans une liste. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512). `pnpm qa:console-team`.
+
 > **Administration DTSC · #1508** — [Tickets : à qui le tour, réouverture, notes](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508) ; [envois par groupes, publications et bannières](STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508). `pnpm qa:console-messages-content`.
 
 > **Administration DTSC · #1438** — [Page d’une entreprise : sources, droits par bloc, totaux par devise](STANDARD_DTSC_CONSOLE_ARCHITECTURE.md#page-dune-entreprise-1438). `pnpm qa:console-client-page`.

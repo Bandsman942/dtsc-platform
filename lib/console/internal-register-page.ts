@@ -10,7 +10,8 @@ import {
   buildScoDatasets,
 } from "@/lib/admin-operations";
 import type { OperationRecord } from "@/lib/admin-operations-types";
-import type { StatusCount } from "@/lib/console/register-totals";
+import { FINISHED_STATUSES, type RegisterSpec as RegisterDisplay } from "@/lib/console/registers/catalog";
+import { putAwayStatus } from "@/lib/console/registers/record-state";
 
 export type InternalRegisterSection = "hr-cfo" | "sco" | "coo" | "ceo" | "mpo" | "cto" | "legal";
 
@@ -89,6 +90,7 @@ const blankData = {
 
 function materializeRecords(section: InternalRegisterSection, datasetId: string, input: Record<string, unknown>[]): OperationRecord[] {
   const rows = input.map((row) => {
+    if (section === "sco" && datasetId === "inventory") return { ...row, quantityLabel: `${String(row.quantity ?? 0)} ${String(row.unit ?? "")}`.trim() };
     if (section === "hr-cfo" && datasetId === "budgets") return { ...row, accountCurrency: (row.account as { currency?: string } | undefined)?.currency };
     if (section === "hr-cfo" && datasetId === "transactions") return { ...row, accountName: (row.account as { name?: string } | undefined)?.name, departmentName: (row.department as { name?: string } | undefined)?.name, budgetName: (row.budget as { name?: string } | undefined)?.name, invoiceId: (row.invoice as { id?: string } | undefined)?.id };
     if (section === "hr-cfo" && datasetId === "payrolls") return { ...row, employeeName: (row.employee as { fullName?: string } | undefined)?.fullName, accountName: (row.account as { name?: string } | undefined)?.name, budgetName: (row.budget as { name?: string } | undefined)?.name };
@@ -106,7 +108,8 @@ function materializeRecords(section: InternalRegisterSection, datasetId: string,
     : section === "mpo" ? buildMpoDatasets(data)
     : section === "cto" ? buildCtoDatasets(data)
     : buildLaDatasets(data);
-  return datasets.find((dataset) => dataset.id === datasetId)?.records || [];
+  // The raw row goes along: a line of the list and the check of the version read it.
+  return (datasets.find((dataset) => dataset.id === datasetId)?.records || []).map((record, index) => ({ ...record, updatedAt: String(rows[index].updatedAt), row: rows[index] }));
 }
 
 export function isInternalRegisterSection(value: string): value is InternalRegisterSection {
@@ -117,16 +120,7 @@ export function isAllowedInternalRegister(section: InternalRegisterSection, data
   return Object.prototype.hasOwnProperty.call(registers[section], datasetId);
 }
 
-/** Exact status counts for every register of a section, independent of any page or filter. */
-export async function getInternalRegisterStatusCounts(section: InternalRegisterSection): Promise<Record<string, StatusCount[]>> {
-  const entries = Object.entries(registers[section] as Record<string, RegisterSpec>);
-  return Object.fromEntries(await Promise.all(entries.map(async ([id, spec]) => {
-    const rows = await (spec.source as unknown as Reader).groupBy({ by: ["status"], _count: { _all: true } });
-    return [id, rows.map((row) => ({ status: row.status, count: row._count._all }))] as const;
-  })));
-}
-
-export async function getInternalRegisterPage({ section, datasetId, page, pageSize, search, status, from, to }: {
+type RegisterQuery = {
   section: InternalRegisterSection;
   datasetId: string;
   page: number;
@@ -135,7 +129,17 @@ export async function getInternalRegisterPage({ section, datasetId, page, pageSi
   status?: string;
   from?: string;
   to?: string;
-}) {
+  /** « current » leaves out the records put away, « away » shows only them. Without it, everything. */
+  scope?: "current" | "away";
+  /** Only the open records whose date is past. */
+  late?: boolean;
+  display?: RegisterDisplay;
+};
+
+/** Canceled money stays in the list of transactions: an account is read with its corrections. */
+const hidesAway = (section: InternalRegisterSection, datasetId: string) => !(section === "hr-cfo" && datasetId === "transactions");
+
+export async function getInternalRegisterPage({ section, datasetId, page, pageSize, search, status, from, to, scope, late, display }: RegisterQuery) {
   const spec = (registers[section] as Record<string, RegisterSpec>)[datasetId];
   if (!spec) throw new Error("UNKNOWN_REGISTER");
   const baseWhere: Record<string, unknown> = {};
@@ -150,14 +154,19 @@ export async function getInternalRegisterPage({ section, datasetId, page, pageSi
     baseWhere.OR = predicates;
   }
   if (from || to) {
-    baseWhere.createdAt = {
+    baseWhere[display?.period ?? "createdAt"] = {
       ...(from ? { gte: new Date(`${from}T00:00:00+01:00`) } : {}),
       ...(to ? { lt: new Date(new Date(`${to}T00:00:00+01:00`).getTime() + 86_400_000) } : {}),
     };
   }
-  const where = status && status !== "ALL" ? { ...baseWhere, status } : baseWhere;
+  const away = putAwayStatus(section, datasetId);
+  const conditions: Record<string, unknown>[] = [];
+  if (scope === "away") conditions.push({ status: away });
+  else if (scope === "current" && !status && hidesAway(section, datasetId)) conditions.push({ status: { not: away } });
+  if (late && display?.due) conditions.push({ [display.due]: { lt: startOfToday() }, status: { notIn: [...FINISHED_STATUSES, ...(display.done ?? [])] } });
+  const where = { ...baseWhere, ...(status && status !== "ALL" ? { status } : {}), ...(conditions.length ? { AND: conditions } : {}) };
   const reader = spec.source as unknown as Reader;
-  const size = Math.min(25, Math.max(1, pageSize));
+  const size = Math.min(100, Math.max(1, pageSize));
   const [total, grouped] = await Promise.all([
     reader.count({ where }),
     reader.groupBy({ by: ["status"], where: baseWhere, _count: { _all: true } }),
@@ -169,4 +178,18 @@ export async function getInternalRegisterPage({ section, datasetId, page, pageSi
   const raw = await reader.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (currentPage - 1) * size, take: size, ...(spec.include ? { include: spec.include } : {}) });
   const records = materializeRecords(section, datasetId, toJsonSafe(raw) as Record<string, unknown>[]);
   return { records, page: currentPage, pageSize: size, total, allCount, statusCounts, totalPages, hasNextPage: currentPage < totalPages, hasPreviousPage: currentPage > 1 };
+}
+
+/** One record, read again by the server when its address is opened. */
+export async function getInternalRegisterRecord(section: InternalRegisterSection, datasetId: string, id: string): Promise<OperationRecord | null> {
+  const spec = (registers[section] as Record<string, RegisterSpec>)[datasetId];
+  if (!spec) return null;
+  const rows = await (spec.source as unknown as Reader).findMany({ where: { id }, take: 1, ...(spec.include ? { include: spec.include } : {}) });
+  return materializeRecords(section, datasetId, toJsonSafe(rows) as Record<string, unknown>[])[0] ?? null;
+}
+
+/** Midnight in Kinshasa: what is due today is not late yet. */
+export function startOfToday(now = Date.now()) {
+  const day = new Date(now + 3_600_000).toISOString().slice(0, 10);
+  return new Date(`${day}T00:00:00+01:00`);
 }

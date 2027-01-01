@@ -5,7 +5,7 @@ import { isDtscInternalSession } from "@/lib/organizations";
 /**
  * Compatibility metadata for the historical `/admin` contract.
  * The actual authorization and conditional datasets are delegated to DtscConsolePage,
- * which applies canAccessAdminSection before rendering the OperationsAdminPanel and
+ * which applies canAccessAdminSection before rendering the internal registers and
  * the other section-specific workspaces.
  *
  * The historical “Maturité commerciale” entry remains accepted through the
@@ -19,7 +19,7 @@ import { isDtscInternalSession } from "@/lib/organizations";
  */
 const ADMIN_CONSOLE_COMPATIBILITY_CONTRACTS = [
   "canAccessAdminSection",
-  "OperationsAdminPanel",
+  "RegisterBoard",
   "Maturité commerciale",
   "/admin/erp-readiness",
   "erpReadiness",
