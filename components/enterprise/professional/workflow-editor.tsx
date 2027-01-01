@@ -150,8 +150,8 @@ export function WorkflowEditor({ endpoint, id, onLeave }: { endpoint: string; id
         })}</ol>
         <Button type="button" variant="outline" className="mt-3 w-full" disabled={saving} onClick={() => add()}><Plus aria-hidden="true" />{t("wf.edit.add")}</Button>
       </section>
-      {wide ? <aside ref={panel} aria-label={title || t("wf.edit.pick")} className="sticky top-4 grid max-h-[calc(100dvh-7rem)] min-w-0 gap-4 overflow-y-auto rounded-group border border-dtsc-border bg-dtsc-surface p-4">
-        {form ? <><h2 className="text-heading text-dtsc-ink [overflow-wrap:anywhere]">{title}</h2>{body}<div className="flex flex-wrap justify-end gap-2 border-t border-dtsc-border pt-4">{buttons}</div></> : <p className="text-body text-dtsc-muted">{t("wf.edit.pick")}</p>}
+      {wide ? <aside ref={panel} aria-label={title || t("wf.edit.pick")} className="sticky top-4 flex max-h-[calc(100dvh-7rem)] min-w-0 flex-col overflow-hidden rounded-group border border-dtsc-border bg-dtsc-surface">
+        {form ? <><div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-4"><h2 className="text-heading text-dtsc-ink [overflow-wrap:anywhere]">{title}</h2>{body}</div><div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-dtsc-border p-4">{buttons}</div></> : <p className="p-4 text-body text-dtsc-muted">{t("wf.edit.pick")}</p>}
       </aside> : null}
     </div>
     {wide ? null : <Dialog open={Boolean(form)} title={title} onClose={() => { if (!saving) close(); }} footer={buttons}><div className="grid min-w-0 gap-4">{body}</div></Dialog>}
