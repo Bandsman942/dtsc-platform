@@ -1,3 +1,11 @@
+## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
+
+- `lib/partner-api/keys.ts` (pur) : clés `dtsc_<test|live>_<id>_<secret>` de 256 bits, SHA-256 stocké, préfixe unique en clair, comparaison en temps constant, lecture de `Authorization: Bearer`.
+- `lib/partner-api/scopes.ts` (pur) : catalogue fermé de quatre portées en lecture, sans donnée clinique ; une portée s’utilise seulement si la clé et l’établissement la donnent.
+- `lib/partner-api/access.ts` : authentification d’une clé, contrôle d’accès à une organisation, création et suspension d’un partenaire, émission, rotation avec délai de grâce et révocation d’une clé, consentement et retrait d’un établissement ; chaque changement audité sans la clé. Aucune route ne l’appelle encore.
+- Migration `20270101180000_partner_api_identity` : `ApiPartner`, `ApiPartnerCredential`, `ApiPartnerGrant`, contraintes de format ; additive. Aucune variable d’environnement.
+- Tests : `scripts/qa-partner-api-keys-1538.mjs` dans la régression, `scripts/qa-partner-api-access-postgres-1538.mjs` dans les Quality gates. [Règles](PARTNER_API.md).
+
 ## 2027-01-01 — v1.102.0 candidate — Harnais IA lot 9 4/5 : ce que l’agent produit (#1526)
 
 - `lib/ai/agent/run-outputs.ts` : deux outils de contrôle de la boucle, `AGENT_DOCUMENT_CREATE` (titre de 120 caractères, format `TEXT`, `TABLE` ou `PRESENTATION`, Markdown de 20 000 caractères au plus) et `AGENT_ACTION_DRAFT_PREPARE` (une des six actions d’entreprise du Studio, arguments vérifiés par le même schéma `enterpriseActionInputs`). Trois documents et trois brouillons au plus par exécution. Hors du Tool Gateway : un brouillon n’écrit aucune donnée métier. Proposés seulement à côté d’outils métier et avec une conversation ; les brouillons seulement si la personne peut préparer des actions (`canUseActionDrafts`) et sans profil spécialiste.

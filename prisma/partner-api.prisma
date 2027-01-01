@@ -1,0 +1,72 @@
+// API et MCP partenaires, lot 1 (#1538, programme #1537).
+// A partner is an identity of its own, never a person or a session. Keys are
+// stored as a SHA-256 of the whole key; only the prefix is kept in clear.
+// lib/partner-api/access.ts is the only writer.
+
+model ApiPartner {
+  id              String    @id @default(cuid())
+  name            String
+  // ACTIVE | SUSPENDED | ARCHIVED
+  status          String    @default("ACTIVE")
+  contactEmail    String?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  suspendedAt     DateTime?
+
+  credentials   ApiPartnerCredential[]
+  grants        ApiPartnerGrant[]
+  createdByUser User?                  @relation("ApiPartner_createdByUserId", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([status, name])
+}
+
+model ApiPartnerCredential {
+  id              String    @id @default(cuid())
+  partnerId       String
+  // TEST | LIVE, also written in the key itself
+  environment     String
+  label           String
+  // dtsc_<env>_<id>, shown in lists and logs instead of the key
+  keyPrefix       String    @unique
+  secretHash      String
+  scopes          String[]  @default([])
+  expiresAt       DateTime
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  revokedReason   String?
+  rotatedFromId   String?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+
+  partner       ApiPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdByUser User?      @relation("ApiPartnerCredential_createdByUserId", fields: [createdByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([partnerId, revokedAt])
+  @@index([expiresAt])
+}
+
+model ApiPartnerGrant {
+  id                 String    @id @default(cuid())
+  partnerId          String
+  organizationId     String
+  // TEST | LIVE: a test key never reads a production grant
+  environment        String
+  scopes             String[]  @default([])
+  purpose            String
+  consentTextVersion String
+  grantedByUserId    String?
+  grantedAt          DateTime  @default(now())
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  revokedByUserId    String?
+  revokedReason      String?
+
+  partner       ApiPartner   @relation(fields: [partnerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  organization  Organization @relation("ApiPartnerGrant_organizationId", fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  grantedByUser User?        @relation("ApiPartnerGrant_grantedByUserId", fields: [grantedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  revokedByUser User?        @relation("ApiPartnerGrant_revokedByUserId", fields: [revokedByUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([partnerId, environment, revokedAt])
+  @@index([organizationId, revokedAt])
+}
