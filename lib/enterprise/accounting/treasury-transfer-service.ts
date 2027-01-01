@@ -67,6 +67,7 @@ async function resolveTransferPostingContext(
     sourceLedgerAccountId: string;
     targetLedgerAccountId: string;
     transferDate: Date;
+    actorUserId: string;
   },
 ) {
   const preferredJournalType = preferredTransferJournalType(input.sourceAccountType);
@@ -94,7 +95,7 @@ async function resolveTransferPostingContext(
     throw new EnterpriseAccountingError("TREASURY_LEDGER_ACCOUNT_INVALID", 409);
   }
 
-  const period = await getPostingPeriod(tx, organizationId, input.transferDate, { allowSoftClosed: true });
+  const period = await getPostingPeriod(tx, organizationId, input.transferDate, { allowSoftClosed: true, provisionForActor: input.actorUserId });
   return { journalId: journal.id, fiscalPeriodId: period.id };
 }
 
@@ -246,6 +247,7 @@ export async function confirmTreasuryTransfer(
         sourceLedgerAccountId: source.ledgerAccountId,
         targetLedgerAccountId: target.ledgerAccountId,
         transferDate: transfer.transferDate,
+        actorUserId,
       });
       return {
         transfer,
@@ -278,6 +280,7 @@ export async function confirmTreasuryTransfer(
       sourceLedgerAccountId: source.ledgerAccountId,
       targetLedgerAccountId: target.ledgerAccountId,
       transferDate: transfer.transferDate,
+      actorUserId,
     });
 
     await snapshotExchangeRate(tx, {

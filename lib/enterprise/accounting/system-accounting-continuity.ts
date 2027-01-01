@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { coversFiscalDate } from "@/lib/enterprise/accounting/fiscal-day";
 import { publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 
 export const SYSTEM_ACCOUNTING_CHART_CODE = "DTSC-SYSTEM-OHADA";
@@ -23,6 +24,26 @@ function utcMonthlyPeriods(year: number) {
   });
 }
 
+/** The chart that DTSC keeps for the company: its calendar is ours to continue. */
+async function readActiveChart(tx: Prisma.TransactionClient, organizationId: string) {
+  return tx.enterpriseChartOfAccounts.findFirst({
+    where: { organizationId, status: "ACTIVE" },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, code: true },
+  });
+}
+
+/**
+ * Says, without writing anything, whether the first entry of this date will create
+ * its fiscal year (#1521). A control made before a sale must not refuse what the
+ * posting is about to settle.
+ */
+export async function willProvisionSystemFiscalCalendarTx(tx: Prisma.TransactionClient, organizationId: string, accountingDate: Date) {
+  const activeChart = await readActiveChart(tx, organizationId);
+  if (activeChart?.code !== SYSTEM_ACCOUNTING_CHART_CODE) return false;
+  return !(await tx.enterpriseFiscalYear.findFirst({ where: { organizationId, ...coversFiscalDate(accountingDate) }, select: { id: true } }));
+}
+
 /**
  * Keep the hidden DTSC system ledger postable across calendar years without
  * inventing fiscal policy for companies that already own their accounting setup.
@@ -37,11 +58,7 @@ export async function ensureSystemFiscalCalendarForDateTx(
   actorUserId: string,
   accountingDate: Date,
 ) {
-  const activeChart = await tx.enterpriseChartOfAccounts.findFirst({
-    where: { organizationId, status: "ACTIVE" },
-    orderBy: { updatedAt: "desc" },
-    select: { id: true, code: true },
-  });
+  const activeChart = await readActiveChart(tx, organizationId);
   if (activeChart?.code !== SYSTEM_ACCOUNTING_CHART_CODE) {
     return { managed: false, created: false, fiscalYearId: null as string | null };
   }
@@ -52,8 +69,7 @@ export async function ensureSystemFiscalCalendarForDateTx(
   const existing = await tx.enterpriseFiscalYear.findFirst({
     where: {
       organizationId,
-      startDate: { lte: accountingDate },
-      endDate: { gte: accountingDate },
+      ...coversFiscalDate(accountingDate),
     },
     orderBy: { startDate: "desc" },
   });

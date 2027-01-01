@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { assertFinanceReady } from "@/lib/enterprise/accounting/configuration-service";
 import { resolveExchangeRate } from "@/lib/enterprise/accounting/currency";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
-import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
+import { assertPostingDateCovered } from "@/lib/enterprise/accounting/periods";
 import { prisma } from "@/lib/prisma";
 
 type RetailSaleAccountingPreflightInput = {
@@ -32,7 +32,7 @@ export async function assertRetailSaleAccountingPreflight(
       throw new EnterpriseAccountingError("INVENTORY_WEIGHTED_AVERAGE_REQUIRED", 409);
     }
 
-    await getPostingPeriod(tx, organizationId, accountingDate);
+    await assertPostingDateCovered(tx, organizationId, accountingDate);
     await resolveExchangeRate(tx, {
       organizationId,
       sourceCurrencyCode: input.currencyCode,

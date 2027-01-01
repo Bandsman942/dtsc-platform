@@ -2,20 +2,22 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { assertIndependentActor } from "@/lib/enterprise/accounting/access";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { endOfFiscalDay } from "@/lib/enterprise/accounting/fiscal-day";
 import { publishFinanceEvent, serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
 
 export async function calculateFinancialCloseChecklist(organizationId: string, fiscalPeriodId: string) {
   const period = await prisma.enterpriseFiscalPeriod.findFirst({ where: { id: fiscalPeriodId, organizationId }, include: { fiscalYear: true } });
   if (!period) throw new EnterpriseAccountingError("FISCAL_PERIOD_NOT_FOUND", 404);
+  const periodEnd = endOfFiscalDay(period.endDate);
   const [unbalancedRows, journalDrafts, failedPostings, openCashSessions, openReconciliations, salesDrafts, supplierDrafts, unreconciledTreasury, approvedPayrollRows, clearingRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "EnterpriseJournalEntry" WHERE "organizationId" = ${organizationId} AND status = 'POSTED' AND "accountingDate" BETWEEN ${period.startDate} AND ${period.endDate} AND "totalDebit" <> "totalCredit"`),
-    prisma.enterpriseJournalEntry.count({ where: { organizationId, accountingDate: { gte: period.startDate, lte: period.endDate }, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } } }),
-    prisma.enterprisePostingBatch.count({ where: { organizationId, createdAt: { gte: period.startDate, lte: period.endDate }, status: "FAILED" } }),
-    prisma.enterpriseCashSession.count({ where: { organizationId, openedAt: { lte: period.endDate }, status: { in: ["OPEN", "CLOSING", "PENDING_VALIDATION"] } } }),
-    prisma.enterpriseReconciliationSession.count({ where: { organizationId, periodEnd: { lte: period.endDate }, status: { not: "COMPLETED" } } }),
-    prisma.enterpriseSalesInvoice.count({ where: { organizationId, invoiceDate: { gte: period.startDate, lte: period.endDate }, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } } }),
-    prisma.enterpriseSupplierInvoice.count({ where: { organizationId, invoiceDate: { gte: period.startDate, lte: period.endDate }, status: { in: ["DRAFT", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED"] } } }),
-    prisma.enterpriseTreasuryTransaction.count({ where: { organizationId, transactionDate: { gte: period.startDate, lte: period.endDate }, status: "CONFIRMED", reconciliationStatus: "UNRECONCILED" } }),
+    prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`SELECT COUNT(*)::bigint AS count FROM "EnterpriseJournalEntry" WHERE "organizationId" = ${organizationId} AND status = 'POSTED' AND "accountingDate" BETWEEN ${period.startDate} AND ${periodEnd} AND "totalDebit" <> "totalCredit"`),
+    prisma.enterpriseJournalEntry.count({ where: { organizationId, accountingDate: { gte: period.startDate, lte: periodEnd }, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } } }),
+    prisma.enterprisePostingBatch.count({ where: { organizationId, createdAt: { gte: period.startDate, lte: periodEnd }, status: "FAILED" } }),
+    prisma.enterpriseCashSession.count({ where: { organizationId, openedAt: { lte: periodEnd }, status: { in: ["OPEN", "CLOSING", "PENDING_VALIDATION"] } } }),
+    prisma.enterpriseReconciliationSession.count({ where: { organizationId, periodEnd: { lte: periodEnd }, status: { not: "COMPLETED" } } }),
+    prisma.enterpriseSalesInvoice.count({ where: { organizationId, invoiceDate: { gte: period.startDate, lte: periodEnd }, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED"] } } }),
+    prisma.enterpriseSupplierInvoice.count({ where: { organizationId, invoiceDate: { gte: period.startDate, lte: periodEnd }, status: { in: ["DRAFT", "PENDING_REVIEW", "PENDING_APPROVAL", "APPROVED"] } } }),
+    prisma.enterpriseTreasuryTransaction.count({ where: { organizationId, transactionDate: { gte: period.startDate, lte: periodEnd }, status: "CONFIRMED", reconciliationStatus: "UNRECONCILED" } }),
     prisma.$queryRaw<Array<{ count: bigint }>>(Prisma.sql`
       SELECT COUNT(*)::bigint AS count
       FROM "EnterprisePayrollRun" run
@@ -24,7 +26,7 @@ export async function calculateFinancialCloseChecklist(organizationId: string, f
         AND period."organizationId" = run."organizationId"
       WHERE run."organizationId" = ${organizationId}
         AND run.status = 'APPROVED'
-        AND period."periodStart" <= ${period.endDate}
+        AND period."periodStart" <= ${periodEnd}
         AND period."periodEnd" >= ${period.startDate}
         AND NOT EXISTS (
           SELECT 1
@@ -40,7 +42,7 @@ export async function calculateFinancialCloseChecklist(organizationId: string, f
       SELECT a.id AS "accountId", COALESCE(SUM(l.debit - l.credit), 0) AS balance
       FROM "EnterpriseLedgerAccount" a
       LEFT JOIN "EnterpriseJournalLine" l ON l."ledgerAccountId" = a.id AND l."organizationId" = a."organizationId"
-      LEFT JOIN "EnterpriseJournalEntry" e ON e.id = l."journalEntryId" AND e."organizationId" = l."organizationId" AND e.status IN ('POSTED', 'REVERSED') AND e."accountingDate" <= ${period.endDate}
+      LEFT JOIN "EnterpriseJournalEntry" e ON e.id = l."journalEntryId" AND e."organizationId" = l."organizationId" AND e.status IN ('POSTED', 'REVERSED') AND e."accountingDate" <= ${periodEnd}
       WHERE a."organizationId" = ${organizationId} AND a."accountSubtype" = 'CLEARING'
       GROUP BY a.id
       HAVING ABS(COALESCE(SUM(CASE WHEN e.id IS NOT NULL THEN l.debit - l.credit ELSE 0 END), 0)) > 0.000001

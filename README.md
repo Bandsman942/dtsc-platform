@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.96.2
+## Version du dépôt · v1.96.3
+
+Changement d’année (#1521) : une boutique vend et transfère de nouveau dès le 1er janvier. L’exercice que DTSC gère pour l’entreprise se poursuit à la première écriture, et un contrôle fait avant une vente ne la refuse plus à tort. Le dernier jour d’une période est couvert en entier. Une entreprise qui tient sa propre comptabilité ouvre elle-même son exercice. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#changement-dexercice-1521)
 
 Un document d’entreprise classé santé, paie, finance ou juridique ne part plus chez OpenAI (#1514) : il est refusé avant tout stockage, avec la raison. Le sujet se choisit dans une liste. L’ajout d’un document confirme maintenant l’envoi et met la liste à jour. [Règles](docs/STANDARD_AI_DATA_CLASSIFICATION.md)
 
