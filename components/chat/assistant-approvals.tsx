@@ -197,12 +197,16 @@ export function ApprovalDecision({ item, locale, resumesAgent, note, busy, onApp
         body: JSON.stringify({ confirmationId: item.id, changes }),
       });
       const body = await response.json().catch(() => null) as { confirmation?: PendingConfirmation; error?: string } | null;
-      if (!response.ok || !body?.confirmation) throw new Error(body?.error === "EDIT_UNCHANGED" ? t("editApprovalUnchanged") : t("editApprovalError"));
+      if (!response.ok || !body?.confirmation) {
+        toastError(t(body?.error === "EDIT_UNCHANGED" ? "editApprovalUnchanged" : "editApprovalError"));
+        return;
+      }
       setEditing(false);
       onRevised(body.confirmation);
       toastSuccess(t("editApprovalSaved"));
-    } catch (error) {
-      toastError(error instanceof Error ? error.message : t("editApprovalError"));
+    } catch {
+      // A network failure never shows its technical text.
+      toastError(t("editApprovalError"));
     } finally {
       setSaving(false);
     }
