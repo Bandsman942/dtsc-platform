@@ -35,7 +35,9 @@ export async function GET(req: Request, { params }: Params) {
   // The list holds what opens: a title that leads to a refusal says too much.
   const visible = await enterpriseDocumentVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canManage });
   const mine: Where = { OR: [{ createdByUserId: session.userId }, { ownerUserId: session.userId }] };
-  const lists: Record<string, Where> = { ALL: {}, MINE: mine, SHARED: { AND: [{ access: { some: { organizationId, userId: session.userId } } }, { NOT: mine }] } };
+  // Written out rather than denied: a document without a person in charge is neither theirs nor "not theirs" for the database.
+  const others: Where = { createdByUserId: { not: session.userId }, OR: [{ ownerUserId: null }, { ownerUserId: { not: session.userId } }] };
+  const lists: Record<string, Where> = { ALL: {}, MINE: mine, SHARED: { AND: [{ access: { some: { organizationId, userId: session.userId } } }, others] } };
   const list = lists[read("list")] || lists.ALL;
   const filters: Where[] = [
     ...(search ? [{ OR: [{ title: { contains: search, mode: "insensitive" as const } }, { description: { contains: search, mode: "insensitive" as const } }, { category: { contains: search, mode: "insensitive" as const } }] }] : []),

@@ -9,7 +9,7 @@ export function meetingViews(organizationId: string, userId: string, now = new D
   const open = leftOpenSince(now);
   return {
     upcoming: { OR: [{ status: "SCHEDULED", endAt: { gte: now } }, { status: "IN_PROGRESS", endAt: { gte: open } }] },
-    invitations: { status: "SCHEDULED", endAt: { gte: now }, participants: { some: { organizationId, userId, responseStatus: "INVITED" } } },
+    invitations: { status: "SCHEDULED", endAt: { gte: now }, organizerUserId: { not: userId }, participants: { some: { organizationId, userId, responseStatus: "INVITED" } } },
     past: { OR: [{ status: { in: ["COMPLETED", "CANCELLED"] } }, { status: "SCHEDULED", endAt: { lt: now } }, { status: "IN_PROGRESS", endAt: { lt: open } }] },
     inProgress: { status: "IN_PROGRESS" }, cancelled: { status: "CANCELLED" }, all: {},
   };
@@ -26,12 +26,13 @@ export async function presentMeetings<M extends Read>(organizationId: string, me
     departmentNames(organizationId, meetings.map((meeting) => meeting.departmentId)),
     groups.length ? prisma.collaborationGroup.findMany({ where: { id: { in: groups }, organizationId }, select: { id: true, name: true } }) : [],
   ]);
-  return meetings.map((meeting) => ({
+  return meetings.map((meeting) => ({ meeting, guests: meeting.participants.filter((participant) => participant.userId !== meeting.organizerUserId) })).map(({ meeting, guests }) => ({
     ...meeting, organizerName: name(meeting.organizerUserId), department: meeting.departmentId ? departments.get(meeting.departmentId) ?? null : null,
     groupName: groupNames.find((group) => group.id === meeting.collaborationGroupId)?.name ?? null,
     participants: meeting.participants.map((participant) => ({ ...participant, name: name(participant.userId) })),
     ownResponse: meeting.participants.find((participant) => participant.userId === userId)?.responseStatus ?? null,
-    accepted: meeting.participants.filter((participant) => participant.responseStatus === "ACCEPTED").length,
+    // Whoever calls a meeting is there: what is counted is its guests, and who said yes among them.
+    guests: guests.length, accepted: guests.filter((participant) => participant.responseStatus === "ACCEPTED").length,
     organizedByMe: meeting.organizerUserId === userId, moment: meetingMoment(meeting, now), steps: meetingSteps(meeting, userId, rights, now),
   }));
 }

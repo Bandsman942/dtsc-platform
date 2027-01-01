@@ -191,7 +191,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName, 
     { key: "hours", labelFr: "Horaire", labelEn: "Time", get: (row) => meetingHours(locale, row as unknown as Meeting) },
     { key: "where", labelFr: "Lieu", labelEn: "Place", get: (row) => meetingPlace(locale, row as unknown as Meeting) },
     { key: "organizer", labelFr: "Organisée par", labelEn: "Organised by", get: (row) => String(row.organizerName || "") },
-    { key: "people", labelFr: "Invités", labelEn: "Invited", get: (row) => Array.isArray(row.participants) ? row.participants.length : 0 },
+    { key: "people", labelFr: "Invités", labelEn: "Invited", get: (row) => Number(row.guests || 0) },
     { key: "accepted", labelFr: "Ont accepté", labelEn: "Accepted", get: (row) => Number(row.accepted || 0) },
     departmentColumn(locale),
   ], [locale]);
@@ -204,7 +204,7 @@ export function EnterpriseMeetingsWorkspace({ organizationId, organizationName, 
   const past = tab === "past";
   const tabs = [{ id: "upcoming" as const, label: t("mt.upcoming"), count: read.lists?.upcoming }, { id: "invitations" as const, label: t("mt.toAnswer"), count: read.lists?.invitations }, { id: "past" as const, label: t("mt.past"), count: read.lists?.past }];
   const people = (item: Meeting) => item.organizedByMe || item.moment === "PAST"
-    ? [t(item.participants.length === 1 ? "mt.guestOne" : "mt.guests", { count: item.participants.length }), item.moment === "AHEAD" && item.accepted ? t(item.accepted === 1 ? "mt.acceptedOne" : "mt.accepted", { count: item.accepted }) : ""].filter(Boolean).join(" · ")
+    ? [t(item.guests === 0 ? "mt.guestNone" : item.guests === 1 ? "mt.guestOne" : "mt.guests", { count: item.guests }), item.moment === "AHEAD" && item.accepted ? t(item.accepted === 1 ? "mt.acceptedOne" : "mt.accepted", { count: item.accepted }) : ""].filter(Boolean).join(" · ")
     : item.organizerName ? t("mt.by", { name: item.organizerName }) : "";
 
   return <ModuleWorkspace density="compact">

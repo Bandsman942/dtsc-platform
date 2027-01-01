@@ -78,6 +78,7 @@ export function NewDocumentForm({ endpoint, source, members, departments, onClos
         } else if (created.current.sent !== sent) {
           const { document } = await professionalMutation(`${endpoint}/${created.current.id}`, { ...details, revision: created.current.revision }, "PATCH") as { document: { revision: number } };
           created.current = { ...created.current, revision: document.revision, sent };
+          onChanged();
         }
         if (file instanceof File) await sendFile(`${endpoint}/${created.current.id}/versions`, created.current.revision, file);
       } catch (issue) { throw workError(locale, issue); }

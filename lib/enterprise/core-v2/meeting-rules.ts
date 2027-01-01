@@ -28,7 +28,7 @@ export function meetingSteps(meeting: Standing, userId: string, rights: MeetingR
   const from = (action: keyof typeof MEETING_TRANSITIONS) => MEETING_TRANSITIONS[action].from.includes(meeting.status as never);
   const moment = meetingMoment(meeting, now);
   const may: Record<MeetingStep, boolean> = {
-    RESPOND: meeting.status === "SCHEDULED" && moment !== "PAST" && meeting.participants.some((participant) => participant.userId === userId),
+    RESPOND: meeting.status === "SCHEDULED" && moment !== "PAST" && !organizer && meeting.participants.some((participant) => participant.userId === userId),
     START: leads && from("START"), COMPLETE: leads && from("COMPLETE"),
     EDIT: leads && ["SCHEDULED", "IN_PROGRESS"].includes(meeting.status),
     DUPLICATE: organizer && rights.create,

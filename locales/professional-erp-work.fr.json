@@ -454,7 +454,6 @@
   "wk.dc.shareTold": "Cette personne reçoit une notification, sans le titre du document. Vous pouvez retirer son accès à tout moment.",
   "wk.dc.withdraw": "Retirer l’accès",
   "wk.dc.links": "Lié à",
-  "wk.dc.noLinks": "Ce document n’est lié à aucune fiche.",
   "wk.dc.targetKind": "Type de fiche",
   "wk.dc.target": "Fiche",
   "wk.dc.chooseTarget": "Choisir une fiche",
@@ -612,5 +611,9 @@
   "wk.ev.MEETING_MINUTES_PUBLISHED": "Compte rendu publié",
   "wk.ev.MEETING_MINUTES_VERSION_SAVED": "Compte rendu enregistré",
   "wk.ev.MEETING_FOLLOW_UP_TASK_LINKED": "Tâche de suivi liée",
-  "wk.ev.MEETING_FOLLOW_UP_TASK_UNLINKED": "Tâche de suivi déliée"
+  "wk.ev.MEETING_FOLLOW_UP_TASK_UNLINKED": "Tâche de suivi déliée",
+  "wk.dc.readers.RESTRICTED": "Pour l’instant, seuls son responsable et les responsables du module le voient.",
+  "wk.dc.readers.DEPARTMENT": "Tout le département le lit.",
+  "wk.dc.readers.ORGANIZATION": "Toute l’entreprise le lit.",
+  "wk.mt.guestNone": "Aucun invité"
 }

@@ -454,7 +454,6 @@
   "wk.dc.shareTold": "This person gets a notification, without the document’s title. You can remove their access at any time.",
   "wk.dc.withdraw": "Remove access",
   "wk.dc.links": "Linked to",
-  "wk.dc.noLinks": "This document is not linked to any record.",
   "wk.dc.targetKind": "Kind of record",
   "wk.dc.target": "Record",
   "wk.dc.chooseTarget": "Choose a record",
@@ -612,5 +611,9 @@
   "wk.ev.MEETING_MINUTES_PUBLISHED": "Minutes published",
   "wk.ev.MEETING_MINUTES_VERSION_SAVED": "Minutes saved",
   "wk.ev.MEETING_FOLLOW_UP_TASK_LINKED": "Follow-up task linked",
-  "wk.ev.MEETING_FOLLOW_UP_TASK_UNLINKED": "Follow-up task unlinked"
+  "wk.ev.MEETING_FOLLOW_UP_TASK_UNLINKED": "Follow-up task unlinked",
+  "wk.dc.readers.RESTRICTED": "For now, only the person in charge and whoever manages the module can see it.",
+  "wk.dc.readers.DEPARTMENT": "The whole department can read it.",
+  "wk.dc.readers.ORGANIZATION": "The whole company can read it.",
+  "wk.mt.guestNone": "No guests"
 }

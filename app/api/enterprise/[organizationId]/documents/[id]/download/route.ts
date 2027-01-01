@@ -16,7 +16,8 @@ export async function GET(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   // "open": a plain link of the page, that no phone blocks. It leads to the file, or back to the record when it cannot.
   const open = new URL(req.url).searchParams.get("open") === "1";
-  const back = () => NextResponse.redirect(new URL(`/enterprise-modules/DOCUMENTS?${new URLSearchParams({ document: id, file: "unavailable" })}`, req.url), { status: 303, headers: { "Cache-Control": "private, no-store" } });
+  // A relative address: the host a server sees is not always the one that the person is signed in to.
+  const back = () => new NextResponse(null, { status: 303, headers: { Location: `/enterprise-modules/DOCUMENTS?${new URLSearchParams({ document: id, file: "unavailable" })}`, "Cache-Control": "private, no-store" } });
   const document = await canAccessEnterpriseDocument({ organizationId, userId: session.userId, canManage: access.canManage, documentId: id, forDownload: true });
   if (!document) return open ? back() : NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const search = new URL(req.url).searchParams;

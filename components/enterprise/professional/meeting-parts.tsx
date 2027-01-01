@@ -15,7 +15,7 @@ export type Meeting = {
   locationMode: string; conferenceMode?: string | null; physicalLocation: string | null; meetingLink: string | null; minutes: string | null;
   organizerUserId: string; organizerName: string | null; organizedByMe: boolean; collaborationGroupId?: string | null; groupName: string | null;
   departmentId: string | null; department: { labelFr: string; labelEn: string } | null;
-  participants: MeetingPerson[]; accepted: number; ownResponse: string | null; decisions: MeetingDecision[]; moment: MeetingMoment; steps: MeetingStep[];
+  participants: MeetingPerson[]; guests: number; accepted: number; ownResponse: string | null; decisions: MeetingDecision[]; moment: MeetingMoment; steps: MeetingStep[];
 };
 
 /** The hours are the ones of the reader, wherever the meeting was planned from. */

@@ -171,7 +171,7 @@ export function EnterpriseDocumentsWorkspace({ organizationId, organizationName,
         {document.description ? <RecordWords title={t("description")}>{document.description}</RecordWords> : null}
         {document.people ? <People document={document} people={document.people} busy={saving} onShare={ask({ kind: "share", document })} onLevel={(person) => ask({ kind: "share", document, person })()}
           onRemove={(person) => void save(async () => { try { await professionalMutation(`${endpoint}/${document.id}/access`, { userId: person.userId }, "DELETE"); } catch (issue) { throw workError(locale, issue); } }, t("dc.withdrawn"), () => {})} /> : null}
-        {document.links.length || document.actions.includes("LINK") ? <Links links={document.links} busy={saving} onAdd={document.actions.includes("LINK") ? ask({ kind: "link", document }) : undefined}
+        {document.links.length ? <Links links={document.links} busy={saving} onAdd={document.actions.includes("LINK") ? ask({ kind: "link", document }) : undefined}
           onRemove={document.actions.includes("LINK") ? (link) => void save(async () => { try { await professionalMutation(`${endpoint}/${document.id}/links?link=${encodeURIComponent(link.id)}`, {}, "DELETE"); } catch (issue) { throw workError(locale, issue); } }, t("dc.unlinked"), () => {}) : undefined} /> : null}
         {document.versions.length > 1 ? <RecordSection title={t("dc.versions")} count={document.versions.length}>
           <BusinessList ariaLabel={t("dc.versions")}>{document.versions.map((version) => <BusinessListItem key={version.id} title={t("dc.versionOne", { count: version.number })} status={version.current ? <StatusBadge>{t("dc.current")}</StatusBadge> : undefined}
@@ -195,7 +195,7 @@ function People({ document, people, busy, onShare, onLevel, onRemove }: { docume
   const t = workText(locale);
   const may = document.actions.includes("SHARE");
   return <RecordSection title={t("dc.people")} count={people.length + 1}>
-    <p className="text-meta text-dtsc-muted">{t(`dc.peopleTold.${document.visibility as "RESTRICTED"}`)}</p>
+    <p className="text-meta text-dtsc-muted">{t(`${people.length ? "dc.peopleTold" : "dc.readers"}.${document.visibility as "RESTRICTED"}`)}</p>
     <BusinessList ariaLabel={t("dc.people")}>
       <BusinessListItem title={document.holderName || t("dc.someone")} meta={t("dc.holderOf")} />
       {people.map((person) => <BusinessListItem key={person.userId} title={person.name || t("dc.someone")} meta={t(`dc.can.${person.level as "READ"}`)}
@@ -212,8 +212,8 @@ function Links({ links, busy, onAdd, onRemove }: { links: DocumentLink[]; busy: 
   const t = workText(locale);
   const name = (link: DocumentLink) => link.title || link.reference || linkTargetLabel(locale, { ...link, status: null });
   return <RecordSection title={t("dc.links")} count={links.length}>
-    {links.length ? <BusinessList ariaLabel={t("dc.links")}>{links.map((link) => <BusinessListItem key={link.id} title={name(link)} meta={[localizedChoice(locale, "documents.target", link.type).label, link.title ? link.reference : "", link.date ? professionalErpDate(link.date, locale) : ""].filter(Boolean).join(" · ")} href={link.url || undefined} openLabel={link.url ? t("open", { name: name(link) }) : undefined}
-      actions={link.removable && onRemove ? <ContextActions label={t("actionsFor", { name: name(link) })} actions={[{ id: "remove", label: t("remove"), icon: X, destructive: true, disabled: busy, onSelect: () => onRemove(link) }]} /> : undefined} />)}</BusinessList> : <p className="text-meta text-dtsc-muted">{t("dc.noLinks")}</p>}
+    <BusinessList ariaLabel={t("dc.links")}>{links.map((link) => <BusinessListItem key={link.id} title={name(link)} meta={[localizedChoice(locale, "documents.target", link.type).label, link.title ? link.reference : "", link.date ? professionalErpDate(link.date, locale) : ""].filter(Boolean).join(" · ")} href={link.url || undefined} openLabel={link.url ? t("open", { name: name(link) }) : undefined}
+      actions={link.removable && onRemove ? <ContextActions label={t("actionsFor", { name: name(link) })} actions={[{ id: "remove", label: t("remove"), icon: X, destructive: true, disabled: busy, onSelect: () => onRemove(link) }]} /> : undefined} />)}</BusinessList>
     {onAdd ? <Button type="button" variant="outline" className="w-fit" disabled={busy} onClick={onAdd}><Link2 aria-hidden="true" />{t("dc.act.LINK")}</Button> : null}
   </RecordSection>;
 }
