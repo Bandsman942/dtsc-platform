@@ -1,3 +1,9 @@
+## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
+
+- `lib/ai/agent/policy.ts` : `SERVER_LIMITS` passe, pour `ENTERPRISE`, à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD et 280 s ; pour `BUSINESS`, à 20 étapes, 96 000 jetons et 170 s (10 outils et 1 USD inchangés). `STARTER` ne change pas. Les plafonds de la Console ne font toujours que baisser ces valeurs.
+- Routes `/api/chat/agent`, `/api/enterprise/ai/agent`, `/api/collaborators/ai/agent`, `/api/ai/agent/runs/[id]/resume` et `/answer` : `maxDuration` passe de 60 à 300 s, au-dessus du plafond le plus long et dans la limite de tous les plans Vercel.
+- `scripts/qa-standard-ai-agent-budgets.mjs` fixe les nouvelles valeurs (ordre strict Essentiel < Professionnel < Entreprise gardé) et vérifie les cinq routes. Guides du mode Agent FR/EN mis à jour. Aucune migration ni variable d’environnement.
+
 ## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
 
 - `lib/partner-api/consent.ts` : portées accordables par secteur (pharmacie : catalogue et stock ; clinique : créneaux de rendez-vous ; jamais `partner:read` ni une portée clinique), registre des textes de consentement publiés (vide : un texte n’y entre qu’après relecture juridique), autorisation d’un an au plus, vue de l’organisation (partenaires actifs, ses autorisations et leur état).

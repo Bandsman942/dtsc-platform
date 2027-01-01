@@ -121,6 +121,13 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Plafonds du mode Agent relevés (#1541)
+
+- [ ] Console DTSC, « Plafonds de sécurité du mode Agent » : Entreprise 40 étapes, 40 outils, 200 000 jetons ; Professionnel 20 étapes, 10 outils, 96 000 jetons ; Essentiel inchangé.
+- [ ] Agent de l’IA entreprise au niveau Entreprise : une demande en nombreuses étapes dépasse 18 étapes et une minute sans s’arrêter, puis se termine avant 280 secondes.
+- [ ] Au niveau Professionnel, l’exécution s’arrête au plus tard à 20 étapes ou 170 secondes, avec le message de limite prévu.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA lot 9 4/5 : ce que l’agent produit
 
 - [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander « prépare un compte rendu en tableau des ventes du mois » ; le volet Résultats montre le document ; « Ouvrir au Studio » remplit l’éditeur ; Enregistrer une version l’ajoute à la réponse ; Copier copie le texte.

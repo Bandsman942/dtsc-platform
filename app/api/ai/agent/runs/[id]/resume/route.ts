@@ -9,7 +9,8 @@ import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const maxDuration = 60;
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 function requestLocale(req: Request) {
   return req.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "fr";
