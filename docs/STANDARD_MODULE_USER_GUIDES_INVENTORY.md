@@ -33,6 +33,7 @@ Un guide utilisateur :
 - `docs/user-guides/MEETINGS.md`
 - `docs/user-guides/WORKFLOWS.md`
 - `docs/user-guides/DOCUMENTS.md`
+- `docs/user-guides/REPORTS.md`
 
 ## Guide ajouté après les tests E2E du propriétaire
 

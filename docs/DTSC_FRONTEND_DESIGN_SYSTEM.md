@@ -193,7 +193,7 @@ Tailwind range ses classes dans la couche `utilities`. Une règle écrite hors c
 
 ## Vues, filtres et sélection
 
-Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384, #1389, #1392, #1416, #1431, #1440, #1501 et #1513, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque, Rapprochements, Comptabilité, Taxes, Clôture, États financiers, Immobilisations, Valorisation du stock, Ressources humaines, Congés, présence et feuilles de temps, Paie, Mon espace RH, Projets, Livrables, Actifs et maintenance, Tâches, Demandes internes et Validations.
+Livré par #1359, #1363, #1366, #1368, #1370, #1373, #1377, #1384, #1389, #1392, #1416, #1431, #1440, #1501, #1513, #1530 et #1532, modules de référence : Notifications, Tableau de bord, Stock, Ventes, Clients, Opportunités, Contrats, Catalogue, Achats, Factures clients, Factures fournisseurs, Paiements, Vue d’ensemble Finance, Budgets et dépenses, Trésorerie, Caisse, Banque, Rapprochements, Comptabilité, Taxes, Clôture, États financiers, Immobilisations, Valorisation du stock, Ressources humaines, Congés, présence et feuilles de temps, Paie, Mon espace RH, Projets, Livrables, Actifs et maintenance, Tâches, Demandes internes, Validations, Réunions, Documents, Rapports et Workflows.
 
 Tableau (#1513) : `HrRegister` accepte `instead`, une autre disposition lue sous les mêmes filtres. Elle n’est proposée qu’à partir de 1 024 px, et chaque carte garde un menu qui fait la même chose au clavier.
 

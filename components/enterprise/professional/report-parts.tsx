@@ -26,6 +26,9 @@ export type ReportOptions = Record<"departments" | "suppliers" | "budgets" | "cu
 const NAMED = ["BUDGET_VS_ACTUAL", "EXPENSE_SUMMARY", "PROCUREMENT_SUMMARY", "FINANCE_OVERVIEW", "RETAIL_EXECUTIVE", "RETAIL_COGS_RECONCILIATION", "ENTERPRISE_ADMIN_OVERVIEW"] as const;
 export const reportKindName = (locale: ProfessionalErpLocale, type: string) => workText(locale)((NAMED as readonly string[]).includes(type) ? `rp.kind.${type as (typeof NAMED)[number]}` : "rp.kind.other");
 
+/** A report that nobody named bears the name of its kind, in the language of the reader rather than of its author. */
+export const reportName = (locale: ProfessionalErpLocale, report: { title?: string | null; reportType: string }) => !report.title || (["fr", "en"] as const).some((language) => report.title === reportKindName(language, report.reportType)) ? reportKindName(locale, report.reportType) : report.title;
+
 /** A month, a quarter or a year by its name; other periods by their two days. */
 export function periodWords(locale: ProfessionalErpLocale, from: string | null, to: string | null) {
   const t = workText(locale);

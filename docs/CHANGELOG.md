@@ -1,3 +1,17 @@
+## 2027-01-01 — v1.108.0 candidate — Rapports et Workflows au nouveau design (#1532)
+
+- Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
+- Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Les rapports déjà préparés ne changent pas.
+- Un rapport demandé reste visible sur tous les appareils pendant sa préparation. Un échec dit sa cause et garde les réponses.
+- Rapports programmés : dans le même formulaire, avec notification quand ils sont prêts ou manquent. Un échec n’arrête plus les suivants. « 7 » et « 30 derniers jours » sont des jours entiers.
+- La publication d’un rapport ne prévient plus que les personnes qui peuvent l’ouvrir.
+- Workflows : « À corriger » en premier, avec la cause et quoi faire. Un arrêt prévient ceux qui peuvent relancer, une fois, avec le seul nom du workflow.
+- Un refus métier garde sa raison et se relance après correction. Il restait « à rapprocher » sans fin.
+- Éditeur par étapes, en phrases, utilisable au téléphone et au clavier ; enregistrement immédiat, vingt changements annulables. Le plan à déplacer à la souris et la configuration en JSON disparaissent ; les positions déjà enregistrées sont conservées.
+- Une entreprise crée un workflow depuis un modèle ou de zéro, sans écrire de code.
+- Passages nommés d’après leur fiche ; un participant ne lit que son étape.
+- Le lien d’un passage vers son activité d’origine, les mots et les formulaires sont partagés avec les autres modules. Aucune migration. Règles : [rapports](REPORTING_2_634.md#règles-depuis-1532), [workflows](ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
+
 ## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».

@@ -90,7 +90,6 @@ async function choose(page, scope, name) {
 /** A list or a box, by its label: a help beside it repeats the same words. */
 const pick = (scope, label) => scope.getByRole("combobox", { name: new RegExp(`^${label}`) });
 const row = (page, name) => page.getByRole("listitem").filter({ hasText: name });
-const notice = (suffix, title) => db.notification.findFirst({ where: { userId: who(suffix), organizationId: org, title }, orderBy: { createdAt: "desc" } });
 async function accessible(page, where) {
   // A message that leaves by itself covers the corner of a phone for a few seconds: the screen is measured once it has left.
   await expect(page.locator('div[aria-live] > [role="status"], div[aria-live] > [role="alert"]')).toHaveCount(0);
@@ -271,7 +270,7 @@ test("a workflow is made from a template, changed step by step, published, stops
 test("a published version is changed beside the one that works, on a computer, in English, and a member sees only what is theirs", async ({ browser }, testInfo) => {
   test.setTimeout(300_000);
   const wide = { viewport: { width: 1440, height: 900 } };
-  const boss = await enter(browser, "boss", wide), clerk = await enter(browser, "clerk", { colorScheme: "dark", viewport: { width: 320, height: 640 } }), asker = await enter(browser, "asker");
+  const boss = await enter(browser, "boss", wide), clerk = await enter(browser, "clerk", { colorScheme: "dark", viewport: { width: 320, height: 640 } });
   const definition = await db.enterpriseWorkflowDefinition.findFirstOrThrow({ where: { organizationId: org } });
   try {
     const page = await boss.newPage();
@@ -304,6 +303,9 @@ test("a published version is changed beside the one that works, on a computer, i
     await page.getByRole("button", { name: "Actions pour Validation de dépense" }).click();
     await page.getByRole("menuitem", { name: "Annuler le dernier changement" }).click();
     await expect.poll(async () => (await db.enterpriseWorkflowStep.findFirstOrThrow({ where: { organizationId: org, code: "NOTIFY_REJECTED", version: { versionNumber: 2 } } })).configurationJson.titleTemplate).toBe("Validation rejetée");
+    await page.getByRole("button", { name: "Actions pour Validation de dépense" }).click();
+    await page.getByRole("menuitem", { name: "Rétablir le changement annulé" }).click();
+    await expect.poll(async () => (await db.enterpriseWorkflowStep.findFirstOrThrow({ where: { organizationId: org, code: "NOTIFY_REJECTED", version: { versionNumber: 2 } } })).configurationJson.titleTemplate).toBe("Dépense refusée");
     expect((await db.enterpriseWorkflowDefinition.findUniqueOrThrow({ where: { id: definition.id } })).status).toBe("ACTIVE");
 
     // The run that waits is cancelled with a reason; the history keeps it.
@@ -311,6 +313,7 @@ test("a published version is changed beside the one that works, on a computer, i
     await accessible(page, "main");
     await page.screenshot({ path: testInfo.outputPath("runs-1440.png") });
     await press(page, "Ouvrir Réparation du véhicule");
+    await expect(dialog(page, "Réparation du véhicule")).toContainText("Ce qui s’est passé");
     await page.screenshot({ path: testInfo.outputPath("run-1440.png") });
     await choose(page, dialog(page, "Réparation du véhicule"), "Annuler ce passage");
     await dialog(page).locator('[name="reason"]').fill("Véhicule vendu");
@@ -332,6 +335,32 @@ test("a published version is changed beside the one that works, on a computer, i
     const report = await db.enterpriseReport.findFirstOrThrow({ where: { organizationId: org } });
     expect((await clerk.request.get(`${api}/reports/${report.id}`)).status()).toBe(404);
     expect((await clerk.request.get(`${api}/reports/schedules`)).status()).toBe(403);
-    void asker;
-  } finally { await Promise.all([boss.close(), clerk.close(), asker.close()]); }
+
+    // The same screens in English: no French word is left, on a computer as on a phone.
+    await db.user.update({ where: { id: who("boss") }, data: { locale: "en" } });
+    await boss.addCookies([{ name: "dtsc_locale", value: "en", url: base }]);
+    const french = /\b(le|la|les|des|une|est|pas|avec|pour|Rapports?|Aucune?|Dépens|Achats|Arrêté|Terminé|Brouillon)\b/;
+    await page.goto(`${modules}/REPORTS`);
+    await expect(page.getByRole("button", { name: "New report" })).toBeVisible();
+    // Nobody named it: it bears the name of its kind in the language of the reader.
+    await expect(row(page, "Budget against actual")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(french);
+    await accessible(page, "main");
+    await page.screenshot({ path: testInfo.outputPath("reports-en-1440.png") });
+    await press(page, "New report");
+    await expect(dialog(page, "New report")).not.toContainText(french);
+    await page.screenshot({ path: testInfo.outputPath("report-new-en-1440.png") });
+    await press(dialog(page, "New report"), "Close");
+    await page.goto(`${modules}/REPORTS?report=${report.id}`);
+    await expect(dialog(page)).toContainText("Where these figures come from");
+    await accessible(page, '[role="dialog"]');
+    await page.screenshot({ path: testInfo.outputPath("report-en-1440.png") });
+    await page.goto(`${modules}/WORKFLOWS`);
+    await expect(page.getByRole("button", { name: "New workflow" })).toBeVisible();
+    await accessible(page, "main");
+    await page.screenshot({ path: testInfo.outputPath("workflows-en-1440.png") });
+    await press(page, "New workflow");
+    await expect(dialog(page, "New workflow")).not.toContainText(french);
+    await press(dialog(page, "New workflow"), "Close");
+  } finally { await Promise.all([boss.close(), clerk.close()]); }
 });

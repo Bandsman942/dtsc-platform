@@ -111,7 +111,7 @@ check(!reports.includes("label(en"), "Reports must not use the legacy local repo
 const reportParts = ["parts", "body", "forms", "schedules"].map((name) => read(`components/enterprise/professional/report-${name}.tsx`));
 const reportScreen = [reports, ...reportParts].join("\n");
 const reportWords = Object.fromEntries(["fr", "en"].map((locale) => [locale, JSON.parse(read(`locales/professional-erp-work.${locale}.json`))]));
-check(reportScreen.includes("reportKindName(locale, item.reportType)") && reportScreen.includes("`rp.kind.${type as"), "Report type must be localized");
+check(reportScreen.includes("reportName(locale, item)") && reportScreen.includes("reportKindName(locale, report.reportType)") && reportScreen.includes("`rp.kind.${type as"), "Report type must be localized");
 check(reportScreen.includes("t(`rp.chip.${id}`)"), "Report families must be localized");
 check(reportScreen.includes("`rp.source.${report.reportType}`"), "Report source must be projected through a business label");
 check(reportScreen.includes('t("rp.readOn", { source, date'), "Report freshness must be said with its date");

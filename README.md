@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.107.0
+## Version du dépôt · v1.108.0
+
+Rapports et Workflows passent au nouveau design (#1532). Un rapport demande deux choses, lequel et quelle période ; il dit d’abord l’essentiel et ce qui dépasse, puis le détail. Il peut se refaire tout seul, et la personne qui l’a programmé est prévenue quand il est prêt ou s’il manque. Le dernier jour d’une période compte désormais jusqu’à minuit. Un workflow qui s’arrête prévient ceux qui peuvent le relancer, dit pourquoi et quoi corriger, puis reprend où il en était. Ses étapes se lisent et se modifient comme des phrases, aussi sur téléphone. Aucune migration. [Rapports](docs/REPORTING_2_634.md#règles-depuis-1532), [workflows](docs/ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
 
 L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
 

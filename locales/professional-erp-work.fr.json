@@ -1304,5 +1304,5 @@
   "wk.wf.why.rightsBoth": "Le demandeur ou le responsable n’a pas les droits nécessaires dans le module de la fiche. Vérifiez-les dans Collaborateurs et postes.",
   "wk.wf.edit.redo": "Rétablir le changement annulé",
   "wk.wf.edit.redone": "Changement rétabli.",
-  "wk.wf.name.approveTitle": "Valider {title}"
+  "wk.wf.name.approveTitle": "Valider {{title}}"
 }
