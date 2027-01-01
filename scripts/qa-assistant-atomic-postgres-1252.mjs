@@ -30,7 +30,8 @@ let user,org,plan,assistant,conversation;
 try{
  const tag=randomUUID();
  user=await prisma.user.create({data:{name:"QA Atomic",email:"qa-atomic-"+tag+"@example.test",passwordHash:"disabled-test-fixture"}});
- org=await prisma.organization.create({data:{name:"QA Atomic",slug:"qa-atomic-"+tag,status:"ACTIVE"}});
+ // #1532: a period is read at the hour of the company. This one lives in UTC, so that the bounds below are its own midnights.
+ org=await prisma.organization.create({data:{name:"QA Atomic",slug:"qa-atomic-"+tag,status:"ACTIVE",timezone:"UTC"}});
  const member=await prisma.organizationMember.create({data:{organizationId:org.id,userId:user.id,role:"OWNER",status:"ACTIVE"}});
  await prisma.enterpriseAiSetting.create({data:{organizationId:org.id,enabled:true,allowActionDrafts:true}});
  plan=await prisma.billingPlan.findUniqueOrThrow({where:{slug:"org-premium"}});
