@@ -1,3 +1,9 @@
+## Documents d’entreprise sensibles · #1514
+
+- [ ] Assistant d’entreprise, « Sources internes », « Ajouter une source » : le sujet « Finance » affiche l’explication et bloque l’envoi.
+- [ ] Sujet « Général » : la confirmation s’affiche, puis le document devient « Prêt ».
+- [ ] Un document finance déjà en échec donne sa raison, sans « Relancer la préparation ».
+
 ## Assistant du site public et secours · #1503
 
 - [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.

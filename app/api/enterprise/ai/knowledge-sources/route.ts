@@ -9,6 +9,7 @@ import {
   indexPreparedEnterpriseAiKnowledgeSource,
   prepareEnterpriseAiKnowledgeSource,
 } from "@/lib/enterprise-ai/knowledge";
+import { isKnowledgePreparationRefused, KNOWLEDGE_SENSITIVE_REFUSED } from "@/lib/enterprise-ai/knowledge-classification";
 import {
   enterpriseAiKnowledgeListSchema,
   enterpriseAiKnowledgeUploadSchema,
@@ -80,6 +81,7 @@ export async function GET(req: Request) {
       createdAt: source.createdAt.toISOString(),
       updatedAt: source.updatedAt.toISOString(),
       errorMessage: source.errorMessage,
+      preparationRefused: isKnowledgePreparationRefused(source),
       archivedAt: source.archivedAt?.toISOString() || null,
     })),
     nextCursor: sources.length > 20 ? page[page.length - 1]?.createdAt.toISOString() || null : null,
@@ -142,6 +144,12 @@ export async function POST(req: Request) {
       { status: 403 }
     );
   }
+  const sectorCode = parsed.data.sectorCode || access.sectorCode;
+  // A company of the health sector keeps its rule, whatever sector the form gives (#1514).
+  if ([sectorCode, access.sectorCode].some((sector) => isKnowledgePreparationRefused({ ...parsed.data, sectorCode: sector }))) {
+    await writeApiLog({ request: req, statusCode: 422, userId: session.userId, startedAt, metadata: { organizationId: parsed.data.organizationId, reasonCode: KNOWLEDGE_SENSITIVE_REFUSED } });
+    return NextResponse.json({ error: KNOWLEDGE_SENSITIVE_REFUSED, reasonCode: KNOWLEDGE_SENSITIVE_REFUSED, message: "Ce document ne peut pas être ajouté : son texte serait envoyé à un service externe." }, { status: 422 });
+  }
   if (!canIndexEnterpriseAiFile(file)) {
     await writeApiLog({
       request: req,
@@ -181,7 +189,7 @@ export async function POST(req: Request) {
       organizationId: parsed.data.organizationId,
       assistantId: access.assistantId,
       userId: session.userId,
-      sectorCode: parsed.data.sectorCode || access.sectorCode,
+      sectorCode,
       moduleCode: parsed.data.moduleCode || null,
       title: parsed.data.title || null,
       confidentiality: parsed.data.confidentiality,

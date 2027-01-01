@@ -1,3 +1,4 @@
+import { NEVER_EMBEDDED_CLASSIFICATIONS } from "@/lib/ai/data-sensitivity";
 import type { AiProviderContinuationState } from "@/lib/ai/provider-continuation";
 import type { AiDataClassification } from "@/lib/ai/types";
 import type { AiToolMode } from "@/lib/ai/tool-registry";
@@ -50,7 +51,5 @@ export type AiAgentCompletion = {
 };
 
 export function containsSensitiveAgentDomain(classifications: AiDataClassification[]) {
-  return classifications.some((classification) =>
-    ["RESTRICTED", "HEALTH_SENSITIVE", "HR_SENSITIVE", "FINANCIAL_SENSITIVE", "LEGAL_SENSITIVE", "SECRET"].includes(classification)
-  );
+  return classifications.some((classification) => NEVER_EMBEDDED_CLASSIFICATIONS.includes(classification));
 }

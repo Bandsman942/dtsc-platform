@@ -32,8 +32,10 @@ Le provider actif accepte les lots. L’indexation envoie jusqu’à 48 chunks p
 
 - `PROCESSING` : stockage/extraction ou indexation en cours ;
 - `READY` : index complet disponible ;
-- `FAILED` : erreur explicite, source rejouable si le texte extrait est présent ;
+- `FAILED` : erreur explicite, source rejouable si le texte extrait est présent. Une source sensible (`EMBEDDING_SENSITIVE_REFUSED`) n’est pas rejouable ;
 - `ARCHIVED` : source Enterprise hors retrieval actif.
+
+Une source restaurée après archivage redevient `READY` seulement si elle a un contenu préparé. Sinon elle est `FAILED`.
 
 Un échec ne doit jamais produire un faux `READY`.
 
