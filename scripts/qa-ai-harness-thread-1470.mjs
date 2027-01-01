@@ -88,7 +88,9 @@ assert.match(approvals, /EMAIL_NOT_CONFIRMED/);
 assert.match(approvals, /scope === "enterprise" \? runIdFromTurnId\(item\.turnId\) : null/, "only the enterprise assistant resumes its agent");
 assert.match(chat, /<AssistantApprovals scope="chatbot"/);
 assert.match(enterprise, /<AssistantApprovals scope="enterprise"/);
-assert.match(agent, /<ApprovalCard /, "the agent's approval uses the same card");
+// Lot 9 1/5: the agent shows the shared decision, which draws the same card.
+assert.match(agent, /<ApprovalDecision /, "the agent's approval uses the same card");
+assert.match(approvals, /<ApprovalCard /, "the shared decision draws the approval card");
 assert.doesNotMatch(agent, /amber-400\/35/, "the agent's amber insert is gone");
 assert.match(history, /<ToolCallRow /, "verified actions are tool call rows");
 // Lot 8 3/4: the numbered citation chips become buttons that open their source.

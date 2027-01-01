@@ -178,6 +178,24 @@ export const AI_HARNESS = Object.freeze({
     limits: Object.freeze({ perMessage: 4, documentBytes: 2 * 1024 * 1024, imageBytes: 4 * 1024 * 1024 }),
     keys: Object.freeze(["stepAttachments", "stepAttachmentsOne", "attach", "attachHint", "attachments", "attachmentUploading", "attachmentReady", "attachmentLimit", "attachmentTooLarge", "attachmentType", "attachmentEmpty", "attachmentImageModel", "attachmentUnavailable", "attachmentSendError"]),
   }),
+  /** Lot 9 1/5 (#1509): approvals that go through in the three agent modes. */
+  approvals: Object.freeze({
+    tools: Object.freeze(["SUPPORT_TICKET_CREATE", "DTSC_CONTACT_EMAIL_SEND", "ERP_MANUFACTURING_ORDER_SUBMIT", "ERP_TAILORING_FITTING_COMPLETE", "ERP_TAILORING_ALTERATION_UPDATE", "ERP_TAILORING_FINISHING_UPDATE", "ENTERPRISE_FORM_BATCH_IMPORT"]),
+    contract: "lib/ai/tools/confirmation-preview-contract.ts",
+    resolver: "lib/ai/tools/confirmation-preview.ts",
+    pendingRoute: "app/api/ai/tools/pending/route.ts",
+    reviseRoute: "app/api/ai/tools/revise/route.ts",
+    /** The agent of /chat and of the enterprise assistant, the copilot, and the thread of both assistants. */
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx", "components/chat/assistant-approvals.tsx"]),
+    classes: Object.freeze({
+      table: "max-h-80 min-w-0 overflow-auto overscroll-contain rounded-control bg-dtsc-soft",
+      editInput: "min-h-11 w-full min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface",
+    }),
+    markers: Object.freeze(["data-assistant-approval-table", "data-assistant-approval-edit", "data-assistant-approval-edit-form"]),
+    keys: Object.freeze(["manufacturingSubmitTitle", "fittingCompleteTitle", "alterationUpdateTitle", "finishingUpdateTitle", "formImportTitle", "flagYes", "flagNo", "importRows", "optional", "editApprovalHint", "editApprovalSave", "editApprovalSaved", "editApprovalError", "editApprovalUnchanged", "agentResumeFailed", "agentResumePending", "continueAgent"]),
+    /** An action that changes data is never authorized for good. */
+    retired: /Toujours autoriser|Always allow|alwaysAllow/,
+  }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,
 });

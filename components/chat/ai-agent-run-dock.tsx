@@ -11,9 +11,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
-import { ApprovalCard } from "@/components/chat/assistant-thread-ui";
 import { AgentRunPanel } from "@/components/chat/assistant-agent-panel";
-import { approvalPreview } from "@/components/chat/assistant-approvals";
+import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -63,12 +62,6 @@ type AgentSnapshot = {
   steps: AgentStep[];
 };
 
-type PendingConfirmation = {
-  id: string;
-  toolCode: string;
-  preview?: { subject?: string | null; message?: string | null; priority?: string | null } | null;
-};
-
 type AgentFailureResponse = {
   reasonCode?: string;
   message?: string;
@@ -95,15 +88,13 @@ function humanToolLabel(code: string, en: boolean) {
     SUPPORT_TICKET_CREATE: ["Création d’un ticket d’assistance", "Create a support ticket"],
     DTSC_CONTACT_EMAIL_SEND: ["Envoi d’un message à DTSC", "Send a message to DTSC"],
     TASK_DRAFT_PREPARE: ["Préparation d’une tâche", "Prepare a task"],
+    ERP_MANUFACTURING_ORDER_SUBMIT: ["Soumission d’un ordre de production", "Production order submission"],
+    ERP_TAILORING_FITTING_COMPLETE: ["Clôture d’un essayage", "Fitting completion"],
+    ERP_TAILORING_ALTERATION_UPDATE: ["Mise à jour d’une retouche", "Alteration update"],
+    ERP_TAILORING_FINISHING_UPDATE: ["Mise à jour d’une finition", "Finishing update"],
+    ENTERPRISE_FORM_BATCH_IMPORT: ["Import de lignes de formulaire", "Form rows import"],
   };
   return names[code]?.[en ? 1 : 0] || (en ? "Authorized business tool" : "Outil métier autorisé");
-}
-
-function humanPriorityLabel(code: string | null | undefined, en: boolean) {
-  const priorities: Record<string, [string, string]> = {
-    LOW: ["Faible", "Low"], MEDIUM: ["Normale", "Medium"], HIGH: ["Élevée", "High"], URGENT: ["Urgente", "Urgent"],
-  };
-  return code ? priorities[code]?.[en ? 1 : 0] || null : null;
 }
 
 function statusLabel(status: string, en: boolean) {
@@ -141,6 +132,7 @@ function approvalFailureMessage(code: unknown, en: boolean, action: "approve" | 
   const known: Record<string, [string, string]> = {
     CONFIRMATION_NOT_FOUND_OR_EXPIRED: ["Cette validation a expiré ou a déjà été traitée. Actualisez l'exécution avant de réessayer.", "This approval has expired or was already handled. Refresh the run before trying again."],
     CONFIRMATION_INVALID_OR_EXPIRED: ["La validation n'est plus applicable. Actualisez l'exécution.", "This approval is no longer applicable. Refresh the run."],
+    CONFIRMATION_PREVIEW_INCOMPLETE: ["L’aperçu de cette action est incomplet : elle ne peut être que refusée.", "This action’s preview is incomplete: it can only be rejected."],
     ORGANIZATION_ACCESS_DENIED: ["Vous n'avez plus accès à l'entreprise active. Changez de contexte ou contactez son administrateur.", "You no longer have access to the active organization. Switch context or contact its administrator."],
     RATE_LIMITED: ["Trop de validations récentes. Réessayez après la limite de sécurité.", "Too many recent approvals. Retry after the security limit."],
     UNAUTHORIZED: ["Votre session a expiré. Reconnectez-vous avant de valider.", "Your session has expired. Sign in before approving."],
@@ -274,13 +266,6 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const chosenProfile=profiles.find(item=>item.code===profile);
   const isActive = busy || Boolean(runId && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)));
   const latestSteps = useMemo(() => [...(snapshot?.steps || [])].sort((a, b) => a.stepIndex - b.stepIndex).slice(-6), [snapshot?.steps]);
-  const canApprovePreview = Boolean(
-    confirmation
-    && (confirmation.toolCode === "SUPPORT_TICKET_CREATE" || confirmation.toolCode === "DTSC_CONTACT_EMAIL_SEND")
-    && confirmation.preview?.subject?.trim()
-    && confirmation.preview?.message?.trim()
-    && (confirmation.toolCode !== "SUPPORT_TICKET_CREATE" || humanPriorityLabel(confirmation.preview?.priority, en)),
-  );
 
   const otherConversation = inline && Boolean(conversationId && conversationId !== selectedConversationId);
   useEffect(() => { onActiveChange?.(isActive); }, [isActive, onActiveChange]);
@@ -364,9 +349,11 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     }
   }
 
+  // Valider runs the action and resumes the agent with the same press (lot 9 1/5).
   async function confirmAction() {
-    if (!confirmation || confirmBusy || !canApprovePreview) return;
+    if (!confirmation || confirmBusy) return;
     setConfirmBusy(true);
+    let confirmed = false;
     try {
       const response = await fetch("/api/ai/tools/confirm", {
         method: "POST",
@@ -376,12 +363,17 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.ok) throw new Error(approvalFailureMessage(body?.error || body?.reasonCode, en, "approve"));
       setConfirmation(null);
-      await refreshRun(runId);
-      toastSuccess(en ? "Action confirmed. The agent can now resume." : "Action confirmée. L’agent peut maintenant reprendre.");
+      confirmed = true;
     } catch (error) {
       toastError(error instanceof Error ? error.message : approvalFailureMessage(null, en, "approve"));
     } finally {
       setConfirmBusy(false);
+    }
+    if (!confirmed) return;
+    toastSuccess(translate(locale, "aiHarness.agentResumed"));
+    if (!await resumeRun()) {
+      toastError(translate(locale, "aiHarness.agentResumeFailed"));
+      await refreshRun(runId);
     }
   }
 
@@ -410,8 +402,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     }
   }
 
-  async function resumeRun() {
-    if (!runId || busy) return;
+  async function resumeRun(): Promise<boolean> {
+    if (!runId || busy) return false;
     setBusy(true);
     setAwaitingResponse(true);
     try {
@@ -427,8 +419,10 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       setAwaitingResponse(false);
       await refreshRun(runId);
       if (inline && conversationId && await onRefreshHistory?.(conversationId)) setAnswer("");
+      return true;
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
+      return false;
     } finally {
       setAwaitingResponse(false);
       setBusy(false);
@@ -457,9 +451,10 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
           {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
-           {snapshot?.status === "READY_TO_RESUME" ? (
-            <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-control">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}
+           {snapshot?.status === "READY_TO_RESUME" && !busy ? (
+            // Only after a reload or a failed resume: approving already resumes the agent.
+            <div className="flex flex-wrap gap-2" data-agent-resume-fallback><p role="status" className="w-full text-meta text-dtsc-muted">{translate(locale, "aiHarness.agentResumePending")}</p><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-control">
+              <RefreshCw className="h-4 w-4" />{translate(locale, "aiHarness.continueAgent")}
             </Button><Button type="button" variant="outline" onClick={() => void cancelRun()} disabled={busy || confirmBusy}>{en ? "Stop agent" : "Arrêter l’agent"}</Button></div>
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
@@ -539,11 +534,9 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
           ) : null}
 
           {confirmation ? (
-            <ApprovalCard locale={locale} title={humanToolLabel(confirmation.toolCode, en)}
-              fields={canApprovePreview && confirmation.preview ? approvalPreview({ ...confirmation, conversationId: null, turnId: null, expiresAt: "", createdAt: "" }, locale).fields : []}
-              consequence={translate(locale, "aiHarness.consequenceAgent")}
-              incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}
-              busy={confirmBusy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()} />
+            <ApprovalDecision item={confirmation} locale={locale} resumesAgent
+              busy={confirmBusy || busy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()}
+              onRevised={(next) => setConfirmation(next)} />
           ) : null}
       </div>
 
