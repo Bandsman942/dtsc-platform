@@ -1,3 +1,11 @@
+## 2027-01-01 — v1.104.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
+
+- Comptabilité annonce la fin de l’exercice 30 jours avant, puis signale en rouge un exercice qui manque.
+- Une seule confirmation ouvre l’exercice suivant avec ses périodes, mois par mois ou en une fois. Un brouillon déjà créé est complété. L’exercice précédent reste ouvert.
+- Le service de rappels commun (#1513) prévient les personnes qui gèrent la comptabilité, avant la fin puis quand l’exercice manque. Délai réglable par entreprise, 30 jours par défaut. Aucune nouvelle tâche planifiée.
+- Rien ne s’affiche quand DTSC gère le calendrier : l’exercice se poursuit seul.
+- Aucune migration. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
 ## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
 
 - `lib/partner-api/keys.ts` (pur) : clés `dtsc_<test|live>_<id>_<secret>` de 256 bits, SHA-256 stocké, préfixe unique en clair, comparaison en temps constant, lecture de `Authorization: Bearer`.

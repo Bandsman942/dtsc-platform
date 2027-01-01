@@ -85,7 +85,7 @@ Cron Vercel candidat : /api/internal/workflows/process?meetingReminders=1 toutes
 
 ### Service de rappels
 
-`lib/enterprise/reminders` rappelle douze sortes de dates : tâche, demande sans réponse, validation en attente, contrat, contrat de travail et essai, devis, facture à encaisser, facture à payer, entretien, retour de matériel, jalon ou livrable, lot proche de la péremption.
+`lib/enterprise/reminders` rappelle treize sortes de dates : tâche, demande sans réponse, validation en attente, contrat, contrat de travail et essai, devis, facture à encaisser, facture à payer, entretien, retour de matériel, jalon ou livrable, lot proche de la péremption, exercice comptable suivant à ouvrir (#1524).
 
 - Passage toutes les 15 minutes (`/api/internal/workflows/process?workReminders=1`) ; une entreprise est lue une fois par jour, entre 7 h et 20 h chez elle.
 - Une date est dite une fois avant et, si elle est dépassée depuis moins de 7 jours, une fois après. Une attente est rappelée trois fois au plus. Une date qui change est rappelée de nouveau.
