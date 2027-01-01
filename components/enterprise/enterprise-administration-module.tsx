@@ -7,6 +7,7 @@ import { BadgeDollarSign } from "lucide-react";
 import { assistanceText } from "@/components/enterprise/assistance-copy";
 import { AssistanceBanner, AssistancePanel } from "@/components/enterprise/assistance-panel";
 import { EnterpriseAdminSectionActivator } from "@/components/enterprise/enterprise-admin-section-activator";
+import { EnterprisePartnerAccessPanel } from "@/components/enterprise/enterprise-partner-access-panel";
 import { EnterpriseRolesPermissionsPanel } from "@/components/enterprise/enterprise-governance-panels";
 import { EnterpriseAdministrationSummary } from "@/components/enterprise/enterprise-administration-summary";
 import { EnterpriseRelationshipCodePanel } from "@/components/enterprise/identity-links/enterprise-relationship-code-panel";
@@ -49,6 +50,7 @@ const ADMIN_SECTIONS = [
   { code: "settings", fr: "Paramètres entreprise & finances", en: "Company & finance settings" },
   { code: "security", fr: "Sécurité", en: "Security" },
   { code: "assistance", fr: "Accès d’assistance", en: "Assistance access" },
+  { code: "partners", fr: "Accès partenaires", en: "Partner access" },
   { code: "audit", fr: "Audit & historique", en: "Audit & history" },
   { code: "pending", fr: "Actions en cours", en: "Pending actions" },
 ] as const;
@@ -325,6 +327,12 @@ export function EnterpriseAdministrationModule(
         <div id="enterprise-admin-assistance" className="scroll-mt-24 outline-none">
           <ModuleSection title={assistanceText(locale === "en" ? "en" : "fr")("title")} description={assistanceText(locale === "en" ? "en" : "fr")("description")}>
             <AssistancePanel assistance={assistance} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} timezone={timezone} fromDtsc={fromDtsc} />
+          </ModuleSection>
+        </div>
+
+        <div id="enterprise-admin-partners" className="scroll-mt-24 outline-none">
+          <ModuleSection title={tx(locale, "Accès partenaires", "Partner access")} description={tx(locale, "Les partenaires que votre établissement autorise à lire certaines de ses données, pour une finalité et une durée choisies, et le retrait de cet accès.", "The partners your establishment authorizes to read some of its data, for a chosen purpose and duration, and the withdrawal of that access.")}>
+            <EnterprisePartnerAccessPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} />
           </ModuleSection>
         </div>
 

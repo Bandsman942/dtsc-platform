@@ -13,6 +13,7 @@ const ALLOWED_SECTIONS = new Set([
   "settings",
   "security",
   "assistance",
+  "partners",
   "audit",
   "pending",
 ]);
