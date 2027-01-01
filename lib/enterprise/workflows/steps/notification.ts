@@ -4,7 +4,17 @@ import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflow
 import { renderWorkflowTemplate } from "@/lib/enterprise/workflows/template";
 import { resolveWorkflowExecutionUser } from "@/lib/enterprise/workflows/runtime-utils";
 import { workflowStepSchema } from "@/lib/enterprise/workflows/validators";
+import { workflowSourceLink } from "@/lib/enterprise/workflows/source-names";
 import type { WorkflowStepHandler } from "@/lib/enterprise/workflows/steps/types";
+
+/**
+ * Where the notice leads. The front page of a module is not an answer to "your request was approved": the record itself opens.
+ * An address that someone chose inside a module is kept.
+ */
+export function workflowNoticeLink(chosen: string | undefined, run: { id: string; sourceEntityType: string; sourceEntityId: string }) {
+  const front = !chosen || /^\/enterprise-modules\/[A-Z_]+\/?$/.test(chosen);
+  return (front ? workflowSourceLink(run.sourceEntityType, run.sourceEntityId) : null) || chosen || `/enterprise-modules/WORKFLOWS?run=${encodeURIComponent(run.id)}`;
+}
 
 export const executeNotificationStep: WorkflowStepHandler = async ({ run, step, stepRun, workflowName, adapter, entity, previousStepActorUserId }) => {
   const parsed = workflowStepSchema.parse({ code: step.code, name: step.name, stepType: "NOTIFICATION", position: 0, configuration: step.configurationJson });
@@ -24,7 +34,7 @@ export const executeNotificationStep: WorkflowStepHandler = async ({ run, step, 
       title: renderWorkflowTemplate(parsed.configuration.titleTemplate, values, adapter.placeholders),
       body: renderWorkflowTemplate(parsed.configuration.bodyTemplate, values, adapter.placeholders),
       type: "WORKFLOW",
-      targetUrl: parsed.configuration.targetUrl || `/enterprise-modules/WORKFLOWS?runId=${encodeURIComponent(run.id)}`,
+      targetUrl: workflowNoticeLink(parsed.configuration.targetUrl, run),
       idempotencyKey: workflowActionIdempotencyKey(run.id, step.id, "NOTIFICATION"),
     });
     await completeWorkflowActionAttempt(action.attempt, { entityType: "Notification", entityId: notification?.id || null });

@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { FINANCE_REPORT_GENERATION_EVENT_TYPE } from "@/lib/enterprise/bulk-jobs/constants";
 import { enterpriseBulkJobStatus } from "@/lib/enterprise/bulk-jobs/queue";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { reportFailure, type ReportFailure } from "@/lib/enterprise/finance/report-rules";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string; jobId: string }> };
@@ -19,16 +20,12 @@ function payloadObject(value: unknown): ReportGenerationPayload {
   return value && typeof value === "object" && !Array.isArray(value) ? value as ReportGenerationPayload : {};
 }
 
-function failureMessage(code: string | null) {
-  if (!code) return null;
-  if (code === "FINANCE_REPORT_GENERATION_ACCESS_REVOKED" || code === "REPORT_FINANCE_SOURCE_FORBIDDEN" || code === "REPORT_PROCUREMENT_SOURCE_FORBIDDEN") {
-    return "Les autorisations nécessaires à ce rapport ne sont plus disponibles.";
-  }
-  if (code === "INVALID_REPORT_BUDGET" || code === "REPORT_CURRENCY_MISMATCH" || code === "FINANCE_REPORT_GENERATION_INPUT_INVALID") {
-    return "Les paramètres ou la source de ce rapport ne sont plus valides.";
-  }
-  return "La génération du rapport n’a pas pu être terminée. Vous pouvez réessayer avec les mêmes paramètres.";
-}
+const SAID: Record<ReportFailure, string> = {
+  NO_DATA: "Aucune donnée ne correspond à ces choix. Changez la période ou les filtres.",
+  RIGHTS: "Les autorisations nécessaires à ce rapport ne sont plus disponibles.",
+  INPUT: "Les paramètres ou la source de ce rapport ne sont plus valides.",
+  OTHER: "La génération du rapport n’a pas pu être terminée. Vous pouvez réessayer avec les mêmes paramètres.",
+};
 
 export async function GET(_req: Request, { params }: Params) {
   const session = await getSession();
@@ -74,7 +71,7 @@ export async function GET(_req: Request, { params }: Params) {
       processedAt: job.processedAt?.toISOString() || payload.completedAt || null,
       updatedAt: job.updatedAt.toISOString(),
       durationMs: typeof payload.durationMs === "number" ? payload.durationMs : null,
-      message: status === "FAILED" || status === "DEAD" ? failureMessage(job.lastError) : null,
+      message: (status === "FAILED" || status === "DEAD") && job.lastError ? SAID[reportFailure(job.lastError)] : null,
       report: status === "COMPLETED" ? report : null,
     },
   }, { headers: { "Cache-Control": "private, no-store" } });

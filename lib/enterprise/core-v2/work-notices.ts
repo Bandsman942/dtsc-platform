@@ -7,7 +7,7 @@ import { buildWebPushDomainEventData } from "@/lib/push/queue";
 import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 /**
- * What happens to a task, a request, an approval or a document, told once to each person it concerns, in their language, with a link to
+ * What happens to a task, a request, an approval, a document, a report or a workflow, told once to each person it concerns, in their language, with a link to
  * the record itself. A reason is never written here: a notice shows on a locked phone, the record keeps the reason.
  */
 const SAID = {
@@ -36,11 +36,15 @@ const SAID = {
   "approval.cancelled": ["Validation annulée", "Approval cancelled"],
   "document.shared": ["Un document est partagé avec vous", "A document was shared with you"],
   "document.owner": ["Un document vous est confié", "A document is now in your charge"],
+  "report.published": ["Rapport publié", "Report published"],
+  "report.ready": ["Votre rapport programmé est prêt", "Your scheduled report is ready"],
+  "report.failed": ["Un rapport programmé n’a pas pu être préparé", "A scheduled report could not be prepared"],
+  "workflow.stopped": ["Un workflow s’est arrêté", "A workflow has stopped"],
 } as const satisfies Record<string, readonly [string, string]>;
 export type WorkNotice = keyof typeof SAID;
 
-const TYPE = { task: "ENTERPRISE_TASK", request: "ENTERPRISE_REQUEST", approval: "ENTERPRISE_APPROVAL", document: "ENTERPRISE_DOCUMENT" } as const;
-const LINK = { task: "TASK", request: "REQUEST", approval: "APPROVAL", document: "DOCUMENT" } as const;
+const TYPE = { task: "ENTERPRISE_TASK", request: "ENTERPRISE_REQUEST", approval: "ENTERPRISE_APPROVAL", document: "ENTERPRISE_DOCUMENT", report: "ENTERPRISE_REPORT", workflow: "WORKFLOW" } as const;
+const LINK = { task: "TASK", request: "REQUEST", approval: "APPROVAL", document: "DOCUMENT", report: "REPORT", workflow: "WORKFLOW_RUN" } as const;
 
 /** The title of a document, or what a meeting decided, can say too much on a locked phone. */
 const UNNAMED = ["Ouvrez la fiche pour la consulter.", "Open it to read it."] as const;
