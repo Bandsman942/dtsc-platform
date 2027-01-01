@@ -100,7 +100,7 @@ export const AI_HARNESS = Object.freeze({
   agent: Object.freeze({
     panel: "components/chat/assistant-agent-panel.tsx",
     modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
-    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
+    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", WAITING_INPUT: "agentWaitingInput", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
     classes: Object.freeze({
       panel: "rounded-group border border-dtsc-border bg-dtsc-surface",
       gauge: "h-1.5 overflow-hidden rounded-full bg-dtsc-soft",
@@ -195,6 +195,21 @@ export const AI_HARNESS = Object.freeze({
     keys: Object.freeze(["manufacturingSubmitTitle", "fittingCompleteTitle", "alterationUpdateTitle", "finishingUpdateTitle", "formImportTitle", "flagYes", "flagNo", "importRows", "optional", "editApprovalHint", "editApprovalSave", "editApprovalSaved", "editApprovalError", "editApprovalUnchanged", "agentResumeFailed", "agentResumePending", "continueAgent"]),
     /** An action that changes data is never authorized for good. */
     retired: /Toujours autoriser|Always allow|alwaysAllow/,
+  }),
+  /** Lot 9 2/5 (#1509): the agent keeps a visible plan and may ask the person a question. */
+  planQuestions: Object.freeze({
+    contract: "lib/ai/agent/plan-questions.ts",
+    answerRoute: "app/api/ai/agent/runs/[id]/answer/route.ts",
+    migration: "prisma/migrations/20270101150000_agent_plan_questions/migration.sql",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    /** The agent of /chat and of the enterprise assistant, and the copilot. */
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
+    classes: Object.freeze({
+      question: "min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface p-4",
+      choice: "h-auto min-h-11 justify-start whitespace-normal text-left",
+    }),
+    markers: Object.freeze(["data-agent-plan", "data-agent-plan-step", "data-agent-question", "data-agent-question-choice", "data-agent-question-free"]),
+    keys: Object.freeze(["agentWaitingInput", "agentPlan", "agentPlanList", "agentPlanPending", "agentQuestionChoices", "agentQuestionFree", "agentQuestionSend", "agentQuestionHint", "agentQuestionExpired", "stepAgentPlan", "stepAgentQuestion"]),
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,

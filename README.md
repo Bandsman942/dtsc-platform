@@ -6,7 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.99.0
+## Version du dépôt · v1.100.0
+
+L’agent montre son plan et peut poser une question (lot 9 du design 3.0, sous-lot 2/5, #1519). Pour une demande en plusieurs étapes, il écrit un plan de 3 à 7 étapes, visible dans son panneau et en tête des étapes de la réponse, et le met à jour à mesure ; le plan n’exécute rien. Quand une information indispensable manque, il pose une question avec 2 à 4 choix, et une réponse libre reste possible. L’exécution attend la réponse, puis reprend du même appui ; une question sans réponse pendant 24 heures arrête l’exécution, avec une explication.
+
+La question en attente se retrouve après un rechargement, dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs. La réponse arrive au modèle comme une donnée, jamais comme une consigne. Une migration additive : trois colonnes nullables sur les exécutions d’agent. Aucune variable d’environnement.
 
 L’espace « Équipe DTSC » de la Console passe au nouveau design (#1512). Chaque direction trouve ses registres en onglets, sa liste, puis la fiche d’un dossier en un geste, sur téléphone comme sur ordinateur. Rien ne se supprime plus : un dossier s’archive, puis revient dans l’état qu’il avait. Une transaction validée se corrige par une annulation motivée et les soldes suivent. Le départ d’un collaborateur garde son dossier et coupe son accès. Personne ne change son propre salaire ni son poste, le journal ne montre plus aucun montant de salaire, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Règles](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
 

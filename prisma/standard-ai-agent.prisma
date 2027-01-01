@@ -23,6 +23,12 @@ model AiAgentRun {
   totalTokens              Int      @default(0)
   estimatedCost            Decimal  @default(0) @db.Decimal(14, 8)
   pendingConfirmationId    String?
+  /// Lot 9 2/5 (#1509): the agent's plan, 3 to 7 steps written by the agent and checked as it works.
+  planJson                 Json?
+  /// The question the agent asked the person, its choices and, once given, the answer; cleared on resume.
+  pendingQuestionJson      Json?
+  /// A question left unanswered past this time stops the run.
+  questionExpiresAt        DateTime?
   reasonCode               String?
   cancelRequestedAt        DateTime?
   metadataJson             Json?
