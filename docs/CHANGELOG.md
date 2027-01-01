@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.100.0 candidate — Réunions et Documents au nouveau design (#1530)
+## 2027-01-01 — v1.102.0 candidate — Réunions et Documents au nouveau design (#1530)
 
 - Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
 - Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
@@ -10,6 +10,22 @@
 - Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
 - Service de rappels : treizième sorte de date, les documents à renouveler.
 - Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
+## 2027-01-01 — v1.101.0 candidate — Harnais IA lot 9 3/5 : écrire pendant le travail (#1522)
+
+- `lib/ai/agent/run-notes.ts` (pur) : un message de 2 000 caractères au plus, cinq en attente par exécution, accepté en `PENDING`, `RUNNING`, `RETRYING`, `WAITING_CONFIRMATION` et `READY_TO_RESUME` ; vue `PENDING`, `READ` ou `UNREAD` (exécution terminée avant lecture).
+- Boucle d’agent : avant chaque tour du modèle, `claimAiAgentRunNotes` marque lus les messages en attente et rend leur texte en une seule instruction SQL ; ils entrent comme message de la personne, et l’étape `NOTE` `READ` est enregistrée. La reprise après validation ou réponse garde les messages déjà lus.
+- `POST /api/ai/agent/runs/[id]/notes`, `PATCH` et `DELETE /api/ai/agent/runs/[id]/notes/[noteId]` : même origine, session, limite de débit, appartenance active, Zod ; seuls les messages non lus de sa propre exécution se modifient ou se retirent (`409 AGENT_NOTE_ALREADY_READ`) ; AuditLog `AI_AGENT_NOTE_ADDED`, `UPDATED`, `REMOVED` sans le texte. `GET /api/ai/agent/runs/[id]` renvoie `notes` et `acceptsNotes`.
+- Interface : `AgentNotes` dans le panneau de l’agent ; dans l’agent de /chat et de l’IA entreprise, la saisie de l’objectif écrit à l’agent pendant son travail ; le Copilote a sa saisie dans le panneau. Discussion : `useQueuedQuestions` (trois questions, dans la page seulement) et la file au-dessus de `AssistantComposer`, avec Modifier, Retirer et « Envoyer maintenant » après un arrêt.
+- Migration `20270101160000_agent_run_notes` : table `AiAgentRunNote`, supprimée avec son exécution ; la conservation de l’assistant entreprise l’efface avec la conversation. Contrat `AI_HARNESS.writeWhileWorking`, `scripts/qa-ai-agent-notes-lot9-3.mjs` dans la régression. Aucune variable d’environnement.
+
+## 2027-01-01 — v1.100.0 candidate — Harnais IA lot 9 2/5 : plan visible et questions (#1519)
+
+- `lib/ai/agent/plan-questions.ts` (pur) : deux outils de contrôle de la boucle d’agent, `AGENT_PLAN_UPDATE` (3 à 7 étapes `PENDING`, `IN_PROGRESS` ou `DONE`) et `AGENT_ASK_USER` (une question, 2 à 4 choix distincts, réponse libre jusqu’à 2 000 caractères, 24 heures pour répondre). Hors du Tool Gateway : ils ne lisent et n’écrivent aucune donnée métier, et ne sont proposés qu’à côté d’outils métier.
+- `lib/ai/agent/runtime.ts` : le plan est enregistré et renvoyé au modèle ; une question met l’exécution en `WAITING_INPUT` (`QUESTION_ASKED`) et compte dans son budget. `resumeAiAgentRun` reprend une question répondue (`claimAiAgentAnswerResume`) et donne la réponse au modèle comme résultat de la question, marquée comme donnée.
+- `POST /api/ai/agent/runs/[id]/answer` : même origine, session, limite de débit, appartenance active, Zod, une seule réponse par question non expirée de la personne, AuditLog `AI_AGENT_QUESTION_ANSWERED` (longueur seulement), puis reprise en flux (`X-AI-Execution: AGENT_ANSWER_V1`). `GET /api/ai/agent/runs/[id]` renvoie `plan`, `question` et `questionExpired` ; une question expirée arrête l’exécution (`QUESTION_EXPIRED`). `/runs/active` retrouve une question en attente.
+- Interface : plan en liste ordonnée dans `AgentRunPanel`, `AgentQuestionCard` (choix, réponse libre, envoyer) dans l’agent de /chat et de l’IA entreprise et dans le Copilote ; étapes `AGENT_PLAN` et `AGENT_QUESTION` dans la réponse ; état « En attente de votre réponse ».
+- Migration `20270101150000_agent_plan_questions` : `AiAgentRun.planJson`, `pendingQuestionJson`, `questionExpiresAt`, nullables. La conservation de l’assistant entreprise efface le plan, la question et sa réponse avec le reste du contenu. Contrat `AI_HARNESS.planQuestions`, `scripts/qa-ai-agent-plan-lot9-2.mjs` dans la régression ; `qa-ai-agent-capability-guidance` et `qa-ai-agent-approvals-lot9-1` acceptent le nouvel état d’attente sans contrôle retiré. Aucune variable d’environnement.
 
 ## 2027-01-01 — v1.99.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
 

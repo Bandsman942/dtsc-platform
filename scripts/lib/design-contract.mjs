@@ -100,7 +100,7 @@ export const AI_HARNESS = Object.freeze({
   agent: Object.freeze({
     panel: "components/chat/assistant-agent-panel.tsx",
     modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
-    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
+    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", WAITING_INPUT: "agentWaitingInput", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
     classes: Object.freeze({
       panel: "rounded-group border border-dtsc-border bg-dtsc-surface",
       gauge: "h-1.5 overflow-hidden rounded-full bg-dtsc-soft",
@@ -195,6 +195,38 @@ export const AI_HARNESS = Object.freeze({
     keys: Object.freeze(["manufacturingSubmitTitle", "fittingCompleteTitle", "alterationUpdateTitle", "finishingUpdateTitle", "formImportTitle", "flagYes", "flagNo", "importRows", "optional", "editApprovalHint", "editApprovalSave", "editApprovalSaved", "editApprovalError", "editApprovalUnchanged", "agentResumeFailed", "agentResumePending", "continueAgent"]),
     /** An action that changes data is never authorized for good. */
     retired: /Toujours autoriser|Always allow|alwaysAllow/,
+  }),
+  /** Lot 9 3/5 (#1509): the person writes while the agent works; questions wait their turn in the discussion. */
+  writeWhileWorking: Object.freeze({
+    contract: "lib/ai/agent/run-notes.ts",
+    notesRoute: "app/api/ai/agent/runs/[id]/notes/route.ts",
+    noteRoute: "app/api/ai/agent/runs/[id]/notes/[noteId]/route.ts",
+    migration: "prisma/migrations/20270101160000_agent_run_notes/migration.sql",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    queueHook: "components/chat/use-queued-questions.ts",
+    /** IA générale and IA entreprise. */
+    discussions: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    classes: Object.freeze({
+      note: "min-w-0 rounded-control bg-dtsc-soft px-3 py-2",
+      queue: "mx-auto mb-2 w-full max-w-[45rem] rounded-group border border-dtsc-border bg-dtsc-surface p-2",
+    }),
+    markers: Object.freeze(["data-agent-notes", "data-agent-note", "data-agent-note-edit", "data-agent-note-remove", "data-agent-note-reuse", "data-agent-note-input", "data-assistant-queue", "data-assistant-queued", "data-assistant-queue-add"]),
+    keys: Object.freeze(["agentNotes", "agentNotePending", "agentNoteRead", "agentNoteUnread", "agentNoteEdit", "agentNoteRemove", "agentNoteReuse", "agentNoteWrite", "agentNoteSend", "agentNoteHint", "agentNotePlaceholder", "agentNoteLimit", "agentNoteClosed", "agentNoteAlreadyRead", "agentNoteError", "agentNoteCancel", "queueTitle", "queueHint", "queuePaused", "queueSendNow", "queueEdit", "queueRemove", "queueSave", "queueAdd", "queueFull", "queueNoFiles"]),
+  }),
+  /** Lot 9 2/5 (#1509): the agent keeps a visible plan and may ask the person a question. */
+  planQuestions: Object.freeze({
+    contract: "lib/ai/agent/plan-questions.ts",
+    answerRoute: "app/api/ai/agent/runs/[id]/answer/route.ts",
+    migration: "prisma/migrations/20270101150000_agent_plan_questions/migration.sql",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    /** The agent of /chat and of the enterprise assistant, and the copilot. */
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
+    classes: Object.freeze({
+      question: "min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface p-4",
+      choice: "h-auto min-h-11 justify-start whitespace-normal text-left",
+    }),
+    markers: Object.freeze(["data-agent-plan", "data-agent-plan-step", "data-agent-question", "data-agent-question-choice", "data-agent-question-free"]),
+    keys: Object.freeze(["agentWaitingInput", "agentPlan", "agentPlanList", "agentPlanPending", "agentQuestionChoices", "agentQuestionFree", "agentQuestionSend", "agentQuestionHint", "agentQuestionExpired", "stepAgentPlan", "stepAgentQuestion"]),
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,

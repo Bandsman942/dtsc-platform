@@ -6,9 +6,17 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.100.0
+## Version du dépôt · v1.102.0
 
 Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
+
+On peut écrire pendant que l’agent travaille (lot 9 du design 3.0, sous-lot 3/5, #1522). Dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs, la saisie reste ouverte : un message envoyé s’affiche « Sera pris à l’étape suivante » et l’agent le lit entre deux étapes. Tant qu’il n’est pas lu, il peut être modifié ou retiré ; si l’agent termine avant de le lire, il revient dans la saisie d’un appui.
+
+Dans la discussion de l’IA générale et de l’IA entreprise, une question tapée pendant une réponse attend son tour au-dessus de la saisie, modifiable et supprimable, puis part à la fin de la réponse. Arrêter la réponse met la file en pause. Une migration additive : une table des messages écrits pendant une exécution. Aucune variable d’environnement.
+
+L’agent montre son plan et peut poser une question (lot 9 du design 3.0, sous-lot 2/5, #1519). Pour une demande en plusieurs étapes, il écrit un plan de 3 à 7 étapes, visible dans son panneau et en tête des étapes de la réponse, et le met à jour à mesure ; le plan n’exécute rien. Quand une information indispensable manque, il pose une question avec 2 à 4 choix, et une réponse libre reste possible. L’exécution attend la réponse, puis reprend du même appui ; une question sans réponse pendant 24 heures arrête l’exécution, avec une explication.
+
+La question en attente se retrouve après un rechargement, dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs. La réponse arrive au modèle comme une donnée, jamais comme une consigne. Une migration additive : trois colonnes nullables sur les exécutions d’agent. Aucune variable d’environnement.
 
 L’espace « Équipe DTSC » de la Console passe au nouveau design (#1512). Chaque direction trouve ses registres en onglets, sa liste, puis la fiche d’un dossier en un geste, sur téléphone comme sur ordinateur. Rien ne se supprime plus : un dossier s’archive, puis revient dans l’état qu’il avait. Une transaction validée se corrige par une annulation motivée et les soldes suivent. Le départ d’un collaborateur garde son dossier et coupe son accès. Personne ne change son propre salaire ni son poste, le journal ne montre plus aucun montant de salaire, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Règles](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
 

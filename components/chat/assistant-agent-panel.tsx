@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2, ChevronDown, CircleStop, Loader2, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Circle, CheckCircle2, ChevronDown, CircleStop, Loader2, MessageCircleQuestion, RotateCcw, Send } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ToolCallRow } from "@/components/chat/assistant-thread-ui";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusBadgeTone } from "@/components/workspace/status-badge";
@@ -24,12 +24,18 @@ export type AgentPanelRun = {
   totalTokens?: number;
   maxTokens?: number;
   steps: AgentPanelStep[];
+  /** Lot 9 2/5: the plan written by the agent, checked as it works. */
+  plan?: AgentPanelPlanStep[] | null;
 };
+export type AgentPanelPlanStep = { title: string; status: "PENDING" | "IN_PROGRESS" | "DONE" | string };
 
 /** A step named by what it does, never by the technical name of its tool. */
 export function agentStepLabel(step: { kind: string; status: string; toolCode?: string | null }, locale: string | null | undefined) {
   const en = locale === "en";
   if (step.kind === "SYSTEM" && step.status === "RETRYING") return en ? "AI service recovery" : "Reprise du service IA";
+  if (step.kind === "SYSTEM" && step.status === "PLAN_UPDATED") return en ? "Plan updated" : "Plan mis à jour";
+  if (step.kind === "QUESTION") return en ? "Question to you" : "Question pour vous";
+  if (step.kind === "NOTE") return en ? "Your message read" : "Votre message lu";
   const labels: Record<string, [string, string]> = {
     MODEL: ["Analyse de la demande", "Request analysis"],
     TOOL: ["Lecture d’un outil autorisé", "Authorized tool read"],
@@ -45,6 +51,7 @@ export function agentStateBadge(run: AgentPanelRun | null): { key: string; tone:
   const retrying = run.steps.some((step) => step.status === "RETRYING");
   switch (run.status) {
     case "WAITING_CONFIRMATION": return { key: "toApprove", tone: "warning" };
+    case "WAITING_INPUT": return { key: "agentWaitingInput", tone: "warning" };
     case "READY_TO_RESUME": return { key: "agentReady", tone: "info" };
     case "COMPLETED": return { key: "agentDone", tone: "success" };
     case "FAILED": return { key: "agentFailed", tone: "danger" };
@@ -151,6 +158,21 @@ export function AgentRunPanel({
           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />{t(locale, "agentStarting")}
         </div>
       ) : null}
+      {run?.plan?.length ? (
+        <div data-agent-plan className="min-w-0 border-t border-dtsc-border px-3 py-2">
+          <p className="text-meta font-semibold text-dtsc-muted">{t(locale, "agentPlan").replace("{done}", String(run.plan.filter((item) => item.status === "DONE").length)).replace("{total}", String(run.plan.length))}</p>
+          <ol className="mt-1 grid min-w-0 gap-1" aria-label={t(locale, "agentPlanList")}>
+            {run.plan.map((item, index) => (
+              <li key={index} data-agent-plan-step={item.status} className={cn("flex min-h-8 min-w-0 items-start gap-2 text-body", item.status === "DONE" ? "text-dtsc-muted" : "text-dtsc-ink")}>
+                {item.status === "DONE" ? <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-dtsc-success" />
+                  : item.status === "IN_PROGRESS" ? <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-dtsc-info motion-reduce:animate-none" />
+                  : <Circle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-dtsc-muted" />}
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item.title}<span className="sr-only"> · {t(locale, item.status === "DONE" ? "toolDone" : item.status === "IN_PROGRESS" ? "toolRunning" : "agentPlanPending")}</span></span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
       {run && open ? (
         <div data-agent-run-steps className="grid min-w-0 gap-1 border-t border-dtsc-border px-3 py-2">
           {budgetLine ? <div className="grid gap-1">
@@ -185,5 +207,173 @@ export function AgentRunPanel({
       {children}
       {action ? <div data-agent-run-action className="flex flex-wrap justify-end gap-2 border-t border-dtsc-border px-3 py-2">{action}</div> : null}
     </section>
+  );
+}
+
+/**
+ * The agent's question to the person (lot 9 2/5): 2 to 4 choices and a free answer.
+ * The same card in the three agent modes; answering resumes the run.
+ */
+export function AgentQuestionCard({ locale, question, choices, busy, onAnswer }: {
+  locale?: string | null;
+  question: string;
+  choices: string[];
+  busy?: boolean;
+  onAnswer: (answer: string) => void;
+}) {
+  const [free, setFree] = useState("");
+  const titleId = useId();
+  const fieldId = useId();
+  const cardRef = useRef<HTMLElement>(null);
+  // The question arrives in place of the agent's work: it takes the focus once, for keyboards and screen readers.
+  useEffect(() => { cardRef.current?.focus({ preventScroll: true }); }, [question]);
+  return (
+    <section ref={cardRef} data-agent-question tabIndex={-1} aria-labelledby={titleId} className="min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <MessageCircleQuestion aria-hidden="true" className="h-4 w-4 shrink-0 text-dtsc-warning" />
+        <StatusBadge tone="warning">{t(locale, "agentWaitingInput")}</StatusBadge>
+      </div>
+      <h3 id={titleId} className="mt-2 text-heading text-dtsc-ink [overflow-wrap:anywhere]">{question}</h3>
+      <div role="group" aria-label={t(locale, "agentQuestionChoices")} className="mt-3 grid gap-2">
+        {choices.map((choice) => (
+          <Button key={choice} type="button" variant="outline" disabled={busy} onClick={() => onAnswer(choice)} data-agent-question-choice className="h-auto min-h-11 justify-start whitespace-normal text-left">
+            {choice}
+          </Button>
+        ))}
+      </div>
+      <form className="mt-3 grid min-w-0 gap-1" onSubmit={(event) => { event.preventDefault(); if (free.trim() && !busy) onAnswer(free.trim()); }}>
+        <label htmlFor={fieldId} className="text-meta font-semibold text-dtsc-muted">{t(locale, "agentQuestionFree")}</label>
+        <div className="flex min-w-0 items-end gap-2">
+          <textarea id={fieldId} data-agent-question-free value={free} onChange={(event) => setFree(event.target.value)} rows={2} maxLength={2000} disabled={busy}
+            className="min-h-11 min-w-0 flex-1 resize-y rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
+          <Button type="submit" size="icon" disabled={busy || !free.trim()} aria-label={t(locale, "agentQuestionSend")} title={t(locale, "agentQuestionSend")} className="h-11 w-11 shrink-0 rounded-full">
+            {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className="h-4 w-4" />}
+          </Button>
+        </div>
+      </form>
+      <p className="mt-3 text-meta text-dtsc-muted">{t(locale, "agentQuestionHint")}</p>
+    </section>
+  );
+}
+
+/** A message the person wrote while the agent works (lot 9 3/5), as the server shows it. */
+export type AgentPanelNote = { id: string; content: string; status: "PENDING" | "READ" | "UNREAD"; createdAt: string };
+
+/** Sends a message to a working agent; the agent reads it before its next step. */
+export async function sendAgentNote(runId: string, content: string) {
+  const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  }).catch(() => null);
+  const body = response ? await response.json().catch(() => null) as { error?: string } | null : null;
+  return { ok: Boolean(response?.ok), error: body?.error || null };
+}
+
+/** The key of the sentence that explains a refused message, never the server's code. */
+export function agentNoteErrorKey(error: string | null) {
+  return error === "AGENT_NOTE_LIMIT" ? "agentNoteLimit" : error === "AGENT_NOTE_RUN_UNAVAILABLE" ? "agentNoteClosed" : error === "AGENT_NOTE_ALREADY_READ" ? "agentNoteAlreadyRead" : "agentNoteError";
+}
+
+/**
+ * Messages written while the agent works (lot 9 3/5): each says whether the agent will read it at
+ * its next step, has read it, or finished before reading it. Until it is read, it can be edited or removed.
+ * With `composer`, the list carries its own input (the copilot); otherwise the mode's input sends them.
+ */
+export function AgentNotes({ locale, runId, notes, acceptsNotes, composer = false, onChanged, onReuse, onError }: {
+  locale?: string | null;
+  runId: string;
+  notes: AgentPanelNote[];
+  acceptsNotes: boolean;
+  composer?: boolean;
+  onChanged: () => void;
+  onReuse?: (content: string) => void;
+  onError?: (message: string) => void;
+}) {
+  const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const fieldId = useId();
+  const listId = useId();
+  if (!notes.length && !(composer && acceptsNotes)) return null;
+
+  async function call(path: string, method: "PATCH" | "DELETE", content?: string) {
+    setBusy(true);
+    try {
+      const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}/notes/${encodeURIComponent(path)}`, {
+        method,
+        headers: content === undefined ? undefined : { "Content-Type": "application/json" },
+        body: content === undefined ? undefined : JSON.stringify({ content }),
+      }).catch(() => null);
+      const body = response ? await response.json().catch(() => null) as { error?: string } | null : null;
+      if (!response?.ok) onError?.(t(locale, agentNoteErrorKey(body?.error || null)));
+      setEditing(null);
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    const content = draft.trim();
+    if (!content || busy) return;
+    setBusy(true);
+    try {
+      const sent = await sendAgentNote(runId, content);
+      if (!sent.ok) return onError?.(t(locale, agentNoteErrorKey(sent.error)));
+      setDraft("");
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div data-agent-notes className="min-w-0 border-t border-dtsc-border px-3 py-2">
+      {notes.length ? <p id={listId} className="text-meta font-semibold text-dtsc-muted">{t(locale, "agentNotes")}</p> : null}
+      {notes.length ? <ul aria-labelledby={listId} className="mt-1 grid min-w-0 gap-2">
+        {notes.map((note) => (
+          <li key={note.id} data-agent-note={note.status} className="min-w-0 rounded-control bg-dtsc-soft px-3 py-2">
+            {editing?.id === note.id ? (
+              <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (editing.content.trim()) void call(note.id, "PATCH", editing.content.trim()); }}>
+                <label htmlFor={`${fieldId}-${note.id}`} className="sr-only">{t(locale, "agentNoteEdit")}</label>
+                <textarea id={`${fieldId}-${note.id}`} value={editing.content} onChange={(event) => setEditing({ id: note.id, content: event.target.value })} rows={2} maxLength={2000} disabled={busy}
+                  className="min-h-11 w-full min-w-0 resize-y rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditing(null)}>{t(locale, "agentNoteCancel")}</Button>
+                  <Button type="submit" size="sm" disabled={busy || !editing.content.trim()}>{t(locale, "editApprovalSave")}</Button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <p className="whitespace-pre-wrap text-body text-dtsc-ink [overflow-wrap:anywhere]">{note.content}</p>
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="text-meta text-dtsc-muted">{t(locale, note.status === "READ" ? "agentNoteRead" : note.status === "UNREAD" ? "agentNoteUnread" : "agentNotePending")}</span>
+                  {note.status === "PENDING" ? <span className="ml-auto flex gap-1">
+                    <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={busy} data-agent-note-edit onClick={() => setEditing({ id: note.id, content: note.content })}>{t(locale, "agentNoteEdit")}</Button>
+                    <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={busy} data-agent-note-remove onClick={() => void call(note.id, "DELETE")}>{t(locale, "agentNoteRemove")}</Button>
+                  </span> : null}
+                  {note.status === "UNREAD" && onReuse ? <Button type="button" variant="ghost" size="sm" className="ml-auto min-h-11" data-agent-note-reuse onClick={() => onReuse(note.content)}>{t(locale, "agentNoteReuse")}</Button> : null}
+                </div>
+              </>
+            )}
+          </li>
+        ))}
+      </ul> : null}
+      {composer && acceptsNotes ? (
+        <form className="mt-2 grid min-w-0 gap-1" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+          <label htmlFor={fieldId} className="text-meta font-semibold text-dtsc-muted">{t(locale, "agentNoteWrite")}</label>
+          <div className="flex min-w-0 items-end gap-2">
+            <textarea id={fieldId} data-agent-note-input value={draft} onChange={(event) => setDraft(event.target.value)} rows={1} maxLength={2000} disabled={busy}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
+              className="min-h-11 min-w-0 flex-1 resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
+            <Button type="submit" size="icon" disabled={busy || !draft.trim()} aria-label={t(locale, "agentNoteSend")} title={t(locale, "agentNoteSend")} className="h-11 w-11 shrink-0 rounded-full">
+              {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className="h-4 w-4" />}
+            </Button>
+          </div>
+          <p className="text-meta text-dtsc-muted">{t(locale, "agentNoteHint")}</p>
+        </form>
+      ) : null}
+    </div>
   );
 }

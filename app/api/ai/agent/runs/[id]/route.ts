@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { classifyAiAgentFailure } from "@/lib/ai/agent/failures";
-import { getAiAgentRunForUser } from "@/lib/ai/agent/persistence";
+import { expireAiAgentQuestions, getAiAgentRunForUser, listAiAgentRunNotes } from "@/lib/ai/agent/persistence";
+import { acceptsAgentNotes, agentNoteView } from "@/lib/ai/agent/run-notes";
+import { readAgentPlan, readAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 
 type Params = { params: Promise<{ id: string }> };
@@ -16,12 +18,15 @@ export async function GET(req: Request, { params }: Params) {
   if (session.activeContext === "ORGANIZATION" && (!organizationId || !await requireActiveOrganizationMembership(session, organizationId))) {
     return NextResponse.json({ error: "ORGANIZATION_ACCESS_DENIED" }, { status: 403 });
   }
+  // A question left unanswered for 24 hours stops its run before it is shown again.
+  await expireAiAgentQuestions({ userId: session.userId, organizationId, runId: id });
   const run = await getAiAgentRunForUser({ runId: id, userId: session.userId, organizationId });
   if (!run) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt, metadata: { action: "ai_agent_run_not_found" } });
     return NextResponse.json({ error: "AGENT_RUN_NOT_FOUND" }, { status: 404 });
   }
 
+  const notes = await listAiAgentRunNotes(run.id);
   const payload = {
     id: run.id,
     scope: run.scope,
@@ -45,6 +50,16 @@ export async function GET(req: Request, { params }: Params) {
       estimatedCost: Number(run.estimatedCost),
     },
     pendingConfirmationId: run.pendingConfirmationId,
+    // Lot 9 2/5: the plan written by the agent and the question waiting for the person.
+    plan: readAgentPlan(run.planJson)?.steps || null,
+    question: (() => {
+      const question = run.status === "WAITING_INPUT" ? readAgentQuestion(run.pendingQuestionJson) : null;
+      return question ? { question: question.question, choices: question.choices, expiresAt: question.expiresAt } : null;
+    })(),
+    questionExpired: run.status === "CANCELLED" && run.reasonCode === "QUESTION_EXPIRED",
+    // Lot 9 3/5: messages written while the agent works, and whether one more is accepted now.
+    notes: notes.map((note) => agentNoteView(note, run.status)),
+    acceptsNotes: acceptsAgentNotes(run.status) && !run.cancelRequestedAt,
     failureCategory: classifyAiAgentFailure(run.reasonCode, run.status),
     budgetReason: run.status === "BUDGET_EXHAUSTED"
       && ["MAX_STEPS", "MAX_TOKENS", "MAX_ESTIMATED_COST", "MAX_DURATION", "MAX_TOOL_CALLS"].includes(run.reasonCode || "")

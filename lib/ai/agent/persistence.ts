@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { parseAiProviderContinuationState } from "@/lib/ai/provider-continuation";
 import { prisma } from "@/lib/prisma";
 import type { AiAgentBudget, AiAgentExecutionClass, AiAgentRunStatus, AiAgentScope, AiAgentUsage } from "@/lib/ai/agent/types";
+import { AGENT_QUESTION_TTL_MS, readAgentQuestion, type AgentPlan, type AgentQuestion } from "@/lib/ai/agent/plan-questions";
+import { AGENT_NOTE_ACCEPTING_STATUSES, AGENT_NOTE_LIMITS } from "@/lib/ai/agent/run-notes";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
@@ -45,7 +47,7 @@ export async function createAiAgentRun(input: {
 export async function recordAiAgentStep(input: {
   runId: string;
   stepIndex: number;
-  kind: "MODEL" | "TOOL" | "CONFIRMATION" | "SYSTEM";
+  kind: "MODEL" | "TOOL" | "CONFIRMATION" | "SYSTEM" | "QUESTION" | "NOTE";
   status: string;
   toolCode?: string | null;
   providerCode?: string | null;
@@ -155,7 +157,7 @@ export async function requestAiAgentCancellation(input: { runId: string; userId:
       where: scopedWhere,
       select: { id: true, status: true, pendingConfirmationId: true },
     });
-    if (!run || !["RUNNING", "WAITING_CONFIRMATION", "READY_TO_RESUME"].includes(run.status)) return false;
+    if (!run || !["RUNNING", "WAITING_CONFIRMATION", "WAITING_INPUT", "READY_TO_RESUME"].includes(run.status)) return false;
     const now = new Date();
     if (run.status === "RUNNING") {
       const updated = await tx.aiAgentRun.updateMany({
@@ -289,4 +291,136 @@ export async function forgetAiAgentRunCopilotInstruction(runId: string) {
   const { instruction: _instruction, ...kept } = copilot;
   void _instruction;
   await prisma.aiAgentRun.update({ where: { id: runId }, data: { metadataJson: { ...metadata, copilot: kept } } });
+}
+
+/** Lot 9 2/5: the agent's plan, replaced as a whole each time the agent writes it. */
+export async function saveAiAgentPlan(input: { runId: string; plan: AgentPlan }) {
+  return prisma.aiAgentRun.update({
+    where: { id: input.runId },
+    data: { planJson: jsonValue({ steps: input.plan.steps, updatedAt: new Date().toISOString() }) },
+  });
+}
+
+/** The run waits for the person's answer; the question stops it after 24 hours. */
+export async function askAiAgentQuestion(input: { runId: string; question: string; choices: string[]; toolCallId: string; currentStep: number; toolCallCount: number; usage: AiAgentUsage }) {
+  const askedAt = new Date();
+  const expiresAt = new Date(askedAt.getTime() + AGENT_QUESTION_TTL_MS);
+  const stored: AgentQuestion = { question: input.question, choices: input.choices, toolCallId: input.toolCallId, askedAt: askedAt.toISOString(), expiresAt: expiresAt.toISOString(), answer: null, answeredAt: null };
+  return prisma.aiAgentRun.update({
+    where: { id: input.runId },
+    data: {
+      status: "WAITING_INPUT",
+      pendingQuestionJson: jsonValue(stored),
+      questionExpiresAt: expiresAt,
+      currentStep: input.currentStep,
+      toolCallCount: input.toolCallCount,
+      inputTokens: input.usage.inputTokens,
+      outputTokens: input.usage.outputTokens,
+      totalTokens: input.usage.totalTokens,
+      estimatedCost: input.usage.estimatedCost,
+      reasonCode: null,
+    },
+  });
+}
+
+/**
+ * Records the person's answer and makes the run resumable, once: only a run of this person
+ * and organization that still waits on an unexpired question. Returns false otherwise.
+ */
+export async function answerAiAgentQuestion(input: { runId: string; userId: string; organizationId: string | null; answer: string }) {
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const run = await tx.aiAgentRun.findFirst({
+      where: { id: input.runId, userId: input.userId, organizationId: input.organizationId, status: "WAITING_INPUT", cancelRequestedAt: null, questionExpiresAt: { gt: now } },
+      select: { pendingQuestionJson: true },
+    });
+    const question = readAgentQuestion(run?.pendingQuestionJson ?? null);
+    if (!run || !question || question.answer) return false;
+    const updated = await tx.aiAgentRun.updateMany({
+      where: { id: input.runId, userId: input.userId, organizationId: input.organizationId, status: "WAITING_INPUT" },
+      data: { status: "READY_TO_RESUME", pendingQuestionJson: jsonValue({ ...question, answer: input.answer, answeredAt: now.toISOString() }) },
+    });
+    return updated.count === 1;
+  });
+}
+
+/** A question left unanswered for 24 hours stops its run, with a reason the interface explains. */
+export async function expireAiAgentQuestions(input: { userId: string; organizationId: string | null; runId?: string }) {
+  const now = new Date();
+  return prisma.aiAgentRun.updateMany({
+    where: { userId: input.userId, organizationId: input.organizationId, status: "WAITING_INPUT", questionExpiresAt: { lte: now }, ...(input.runId ? { id: input.runId } : {}) },
+    data: { status: "CANCELLED", reasonCode: "QUESTION_EXPIRED", pendingQuestionJson: Prisma.DbNull, completedAt: now, cancelledAt: now },
+  });
+}
+
+/** Claims an answered question for one resume; the stored question and answer are cleared. */
+export async function claimAiAgentAnswerResume(input: { runId: string; userId: string; organizationId?: string | null }) {
+  const result = await prisma.aiAgentRun.updateMany({
+    where: { id: input.runId, userId: input.userId, organizationId: input.organizationId || null, status: "READY_TO_RESUME", pendingConfirmationId: null, cancelRequestedAt: null, NOT: { pendingQuestionJson: { equals: Prisma.DbNull } } },
+    data: { status: "RUNNING", pendingQuestionJson: Prisma.DbNull, questionExpiresAt: null, reasonCode: null },
+  });
+  return result.count === 1;
+}
+
+/** The provider state of the last model turn, to resume a run after a question. */
+export async function getLatestAiAgentModelContinuation(runId: string) {
+  const step = await prisma.aiAgentStep.findFirst({ where: { runId, kind: "MODEL", status: "SUCCESS" }, orderBy: { createdAt: "desc" }, select: { metadataJson: true } });
+  return readProviderContinuation(step?.metadataJson ?? null);
+}
+
+// Lot 9 3/5 (#1509): messages the person writes while the agent works.
+
+/** Adds a message to the person's own run, while it works or waits for an approval; at most five wait at once. */
+export async function addAiAgentRunNote(input: { runId: string; userId: string; organizationId: string | null; content: string }) {
+  return prisma.$transaction(async (tx) => {
+    const run = await tx.aiAgentRun.findFirst({
+      where: { id: input.runId, userId: input.userId, organizationId: input.organizationId, status: { in: [...AGENT_NOTE_ACCEPTING_STATUSES] }, cancelRequestedAt: null },
+      select: { id: true, status: true },
+    });
+    if (!run) return { ok: false as const, code: "AGENT_NOTE_RUN_UNAVAILABLE" };
+    const pending = await tx.aiAgentRunNote.count({ where: { runId: run.id, status: "PENDING" } });
+    if (pending >= AGENT_NOTE_LIMITS.pendingPerRun) return { ok: false as const, code: "AGENT_NOTE_LIMIT" };
+    const note = await tx.aiAgentRunNote.create({ data: { id: randomUUID(), runId: run.id, userId: input.userId, content: input.content }, select: { id: true, content: true, status: true, createdAt: true } });
+    return { ok: true as const, note, runStatus: run.status };
+  });
+}
+
+/** Edits a message the agent has not read yet; false once it is read or gone. */
+export async function updateAiAgentRunNote(input: { runId: string; noteId: string; userId: string; organizationId: string | null; content: string }) {
+  const result = await prisma.aiAgentRunNote.updateMany({
+    where: { id: input.noteId, runId: input.runId, userId: input.userId, status: "PENDING", run: { userId: input.userId, organizationId: input.organizationId } },
+    data: { content: input.content },
+  });
+  return result.count === 1;
+}
+
+/** Removes a message the agent has not read yet; false once it is read or gone. */
+export async function removeAiAgentRunNote(input: { runId: string; noteId: string; userId: string; organizationId: string | null }) {
+  const result = await prisma.aiAgentRunNote.deleteMany({
+    where: { id: input.noteId, runId: input.runId, userId: input.userId, status: "PENDING", run: { userId: input.userId, organizationId: input.organizationId } },
+  });
+  return result.count === 1;
+}
+
+/**
+ * The agent reads the waiting messages before its next step. One statement marks them read and
+ * returns their words as they stand, so an edit made at the same moment is either read or refused.
+ */
+export async function claimAiAgentRunNotes(input: { runId: string; stepIndex: number }) {
+  const rows = await prisma.$queryRaw<Array<{ id: string; content: string; createdAt: Date }>>`
+    UPDATE "AiAgentRunNote"
+    SET "status" = 'READ', "readAt" = NOW(), "stepIndex" = ${input.stepIndex}, "updatedAt" = NOW()
+    WHERE "runId" = ${input.runId} AND "status" = 'PENDING'
+    RETURNING "id", "content", "createdAt"`;
+  return [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/** Messages of a run, oldest first, for the run's own person. */
+export async function listAiAgentRunNotes(runId: string) {
+  return prisma.aiAgentRunNote.findMany({ where: { runId }, orderBy: { createdAt: "asc" }, take: AGENT_NOTE_LIMITS.shownPerRun, select: { id: true, content: true, status: true, createdAt: true } });
+}
+
+/** Messages the agent read before a pause, so a resumed run still knows them. */
+export async function listReadAiAgentRunNotes(runId: string) {
+  return prisma.aiAgentRunNote.findMany({ where: { runId, status: "READ" }, orderBy: { createdAt: "asc" }, take: AGENT_NOTE_LIMITS.shownPerRun, select: { content: true } });
 }

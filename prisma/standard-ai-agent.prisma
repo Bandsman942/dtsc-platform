@@ -23,6 +23,12 @@ model AiAgentRun {
   totalTokens              Int      @default(0)
   estimatedCost            Decimal  @default(0) @db.Decimal(14, 8)
   pendingConfirmationId    String?
+  /// Lot 9 2/5 (#1509): the agent's plan, 3 to 7 steps written by the agent and checked as it works.
+  planJson                 Json?
+  /// The question the agent asked the person, its choices and, once given, the answer; cleared on resume.
+  pendingQuestionJson      Json?
+  /// A question left unanswered past this time stops the run.
+  questionExpiresAt        DateTime?
   reasonCode               String?
   cancelRequestedAt        DateTime?
   metadataJson             Json?
@@ -32,6 +38,7 @@ model AiAgentRun {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
   steps                    AiAgentStep[]
+  notes                    AiAgentRunNote[]
 
   @@index([userId, organizationId, createdAt])
   @@index([conversationId, createdAt])
@@ -63,4 +70,23 @@ model AiAgentStep {
   @@index([runId, stepIndex, createdAt])
   @@index([kind, status, createdAt])
   @@index([toolCode, status, createdAt])
+}
+
+/// Lot 9 3/5 (#1509): a message the person writes while the agent works, read by the model between two steps.
+model AiAgentRunNote {
+  id        String     @id
+  runId     String
+  userId    String
+  /// The person's own words, at most 2 000 characters.
+  content   String
+  /// PENDING until the agent reads it (READ); a pending message can still be edited or removed.
+  status    String     @default("PENDING")
+  /// The step of the run before which the agent read it.
+  stepIndex Int?
+  readAt    DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  run       AiAgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status, createdAt])
 }
