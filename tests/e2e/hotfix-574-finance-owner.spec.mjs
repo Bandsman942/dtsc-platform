@@ -93,16 +93,6 @@ async function assertHealthyMobilePage(page, pageErrors) {
   ).toBeLessThanOrEqual(2);
 }
 
-async function openFinanceSection(page, name) {
-  const closedSection = page.locator('[data-workspace-section-open="false"]');
-  const sectionButton = closedSection.and(page.getByRole("region", { name })).getByRole("button");
-  await expect(sectionButton).toBeVisible();
-  await sectionButton.click();
-  const dialog = page.locator('[data-workspace-section-open="true"]').and(page.getByRole("dialog", { name }));
-  await expect(dialog).toBeVisible();
-  return dialog;
-}
-
 async function openAuthenticatedMobilePage(browser, path) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
@@ -262,25 +252,29 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
     const { context, page, pageErrors } = await openAuthenticatedMobilePage(browser, "/enterprise-modules/REPORTS");
     try {
       const reportsPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/reports?`) && response.request().method() === "GET");
-      const catalogPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/reports/catalog`) && response.request().method() === "GET");
+      // #1532: the list is in the page; the catalogue and what it can be narrowed by arrive with the choices of the form.
+      const optionsPromise = page.waitForResponse((response) => response.url().includes(`/api/enterprise/${organizationId}/reports/options`) && response.request().method() === "GET");
       await page.goto(`${baseUrl}/enterprise-modules/REPORTS`);
       expect((await reportsPromise).ok()).toBeTruthy();
-      expect((await catalogPromise).ok()).toBeTruthy();
+      const optionsResponse = await optionsPromise;
+      expect(optionsResponse.ok()).toBeTruthy();
+      expect((await optionsResponse.json()).reports.find((report) => report.code === "BUDGET_VS_ACTUAL").supportedFilters).toContain("budgetId");
 
-      const reportsSection = await openFinanceSection(page, /^(Rapports|Reports)$/i);
-      await reportsSection.getByRole("button", { name: /Générer un rapport|Generate report/i }).click();
-      const reportDialog = page.getByRole("dialog", { name: /Générer un rapport|Generate report/i });
+      await page.getByRole("button", { name: /^(Nouveau rapport|New report)$/ }).click();
+      const reportDialog = page.getByRole("dialog", { name: /^(Nouveau rapport|New report)$/ });
       await expect(reportDialog).toBeVisible();
-      await setNamedControl(reportDialog, "title", reportTitle);
-      await setNamedControl(reportDialog, "reportType", "BUDGET_VS_ACTUAL");
-      await setNamedControl(reportDialog, "currency", "USD");
+      await reportDialog.locator('input[name="reportKind"][value="BUDGET_VS_ACTUAL"]').check();
+      await reportDialog.getByText(/^(Choisir|Choose)$/).click();
       await setNamedControl(reportDialog, "periodStart", "2026-01-01");
       await setNamedControl(reportDialog, "periodEnd", "2026-12-31");
+      await reportDialog.getByText(/^(Plus d’options|More options)$/).click();
+      await setNamedControl(reportDialog, "title", reportTitle);
+      await setNamedControl(reportDialog, "currency", "USD");
 
       const generatePromise = page.waitForResponse((response) =>
         response.url().endsWith(`/api/enterprise/${organizationId}/reports/generate`) && response.request().method() === "POST",
       );
-      await reportDialog.getByRole("button", { name: /Générer le snapshot|Generate snapshot/i }).click();
+      await reportDialog.getByRole("button", { name: /^(Préparer|Prepare)$/ }).click();
       const generateResponse = await generatePromise;
       expect(generateResponse.status()).toBe(202);
       const accepted = await generateResponse.json();
@@ -290,14 +284,14 @@ test.describe.serial("Hotfix #574 — OWNER_E2E Finance budgets, overview and re
       const completed = await waitForDurableReport(page.context().request, accepted.job.statusUrl);
       expect(completed.status).toBe("COMPLETED");
       expect(completed.report?.id).toBeTruthy();
-      await expect(page.getByText(/Le rapport est prêt|The report is ready/i).first()).toBeVisible({ timeout: 10_000 });
-      await expect(reportsSection.getByText(reportTitle, { exact: false }).first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/Votre rapport est prêt|Your report is ready/i).first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator("[data-business-list-item]").filter({ hasText: reportTitle }).first()).toBeVisible({ timeout: 10_000 });
 
       const stored = await prisma.enterpriseReport.findFirst({ where: { organizationId, title: reportTitle } });
       expect(stored).toBeTruthy();
       expect(stored.status).toBe("GENERATED");
       expect(stored.schemaVersion).toBeGreaterThanOrEqual(1);
-      expect(stored.calculationVersion).toBeGreaterThanOrEqual(1);
+      expect(stored.calculationVersion).toBeGreaterThanOrEqual(2);
       expect(stored.generationKey).toBeTruthy();
       expect(stored.snapshotJson).toBeTruthy();
       await assertHealthyMobilePage(page, pageErrors);
