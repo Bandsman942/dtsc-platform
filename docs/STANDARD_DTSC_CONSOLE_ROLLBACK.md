@@ -1,6 +1,6 @@
 # Rollback Console Itération 07
 
-1. Désactiver les mutations sensibles par capacité/feature flag.
+1. Retirer les permissions « Gérer » concernées (Droits d’accès → Permissions individuelles), ou activer le mode maintenance pour arrêter les enregistrements des clients.
 2. Conserver les routes historiques via aliases.
 3. Basculer les sections en lecture seule.
 4. Désactiver réconciliation et retries webhook.

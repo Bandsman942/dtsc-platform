@@ -17,6 +17,8 @@ La source canonique est `lib/console/console-routes.ts`.
 | `/admin/hr-cfo` | `hrCfo` |
 | `/admin/legal` | `la` |
 
+Plateforme (#1533) : `/admin/access?focus=access-roles|access-people|access-approval`, `/admin/platform-settings?focus=platform-preferences|platform-identity|platform-history`, `/admin/security-audit?focus=security-traces|security-incidents|security-access`. `&open=` ouvre un compte, une ligne du journal ou un incident. Les délais de traitement sont dans `/admin/coo?focus=sla`.
+
 Les sept directions ouvrent leurs vues avec `?focus=<vue>` et un dossier avec `&open=<dossier>` (#1512). `?panel=` reste lu pour les liens déjà envoyés.
 
 ## Six espaces (#1426)

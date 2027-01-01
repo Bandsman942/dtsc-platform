@@ -1,8 +1,28 @@
-# Paramètres plateforme et feature flags
+# Réglages de la plateforme
 
-Les paramètres globaux sont typés par le schéma serveur. Toute modification exige une capacité forte, un motif et crée `PlatformSettingHistory` avec avant/après, environnement, effet et request ID.
+## Réglages généraux (#1533)
 
-Les feature flags définissent code, descriptions FR/EN, statut, audience, environnement, pourcentage, organisations, utilisateurs, période et propriétaire. Le pourcentage est contraint entre 0 et 100.
+Console → Plateforme → Réglages. La liste, les effets et les bornes viennent de `lib/console/platform-settings-catalog.ts`.
+
+- Un réglage affiché est lu par l’application. `pnpm qa:console-platform` échoue sinon : le brancher ou le retirer de l’écran.
+- `PATCH /api/admin/settings` reçoit seulement les réglages changés, avec un motif. Il exige `CONSOLE_SETTINGS_MANAGE` et une identité confirmée. `PlatformSettingHistory` et le journal gardent avant et après.
+- Les limites par défaut de l’assistant concernent l’équipe DTSC. Un client suit la limite de son offre.
+- L’écran des fonctionnalités activables est retiré : aucun code ne lisait la table `FeatureFlag`. La table reste, sans écriture.
+
+## Mode maintenance (#1533)
+
+`lib/maintenance.ts`, appliqué par `middleware.ts`.
+
+| Qui | Pendant la maintenance |
+| --- | --- |
+| Client | Lit ses pages. Un enregistrement reçoit `503 MAINTENANCE` et un message dans sa langue. |
+| Équipe DTSC | Travaille normalement. L’assistant IA est arrêté pour tous. |
+| Visiteur | Lit le site et écrit à DTSC. L’inscription est fermée. |
+
+- Restent ouverts : connexion, compte, support, webhooks, retour de paiement, tâches automatiques, site public.
+- Le réglage vit dans la base. L’API écrit d’abord la clé Redis `dtsc:platform:maintenance`, que le middleware relit toutes les 15 secondes au plus. Redis indisponible : rien ne change (`503 MAINTENANCE_UNAVAILABLE`).
+- Redis devient indisponible pendant la maintenance : les clients peuvent enregistrer de nouveau. Une panne n’arrête jamais leur travail.
+- La page des réglages compare les deux valeurs et prévient si elles diffèrent.
 
 Aucune valeur complète de secret n’est affichée. Une surface de secret doit seulement indiquer `CONFIGURÉ`, `NON CONFIGURÉ`, `INVALIDE` ou `EXPIRANT`.
 

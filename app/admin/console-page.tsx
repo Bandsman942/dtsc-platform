@@ -4,13 +4,12 @@ import { UserRole } from "@prisma/client";
 import { ConsoleIdentityDialog } from "@/components/admin/console-identity-dialog";
 import { ConsoleWorkspaceShell } from "@/components/admin/console-workspace-shell";
 import { AppShell } from "@/components/layout/app-shell";
-import { canAccessAdministration, parseAdminRoleAccess, type AdminBlockId } from "@/lib/admin-access";
+import { canAccessAdministration, parseAdminRoleAccess } from "@/lib/admin-access";
 import { getSession, requireUser } from "@/lib/auth";
-import { canManageAdminSection } from "@/lib/business-roles";
-import { CONSOLE_CAPABILITIES, getConsoleAccessDecision, type ConsoleCapability } from "@/lib/console/console-capabilities";
+import { getConsoleAccessDecision, type ConsoleCapability } from "@/lib/console/console-capabilities";
 import { resolveConsoleView } from "@/lib/console/console-depth-registry";
-import { buildConsoleNavigation, firstSectionOfSpace, getConsoleSectionAccess } from "@/lib/console/console-navigation";
-import { CONSOLE_SECTION_ADMIN_BLOCK, getConsoleSectionHref, getConsoleSectionPath, resolveConsoleSection, resolveConsoleSpace, type ConsoleSectionId } from "@/lib/console/console-routes";
+import { buildConsoleNavigation, canManageConsoleSection, firstSectionOfSpace, getConsoleSectionAccess } from "@/lib/console/console-navigation";
+import { getConsoleSectionHref, getConsoleSectionPath, resolveConsoleSection, resolveConsoleSpace, type ConsoleSectionId } from "@/lib/console/console-routes";
 import { getDashboardUrl } from "@/lib/domains";
 import { translate } from "@/lib/i18n";
 import { isDtscInternalSession } from "@/lib/organizations";
@@ -49,22 +48,6 @@ const SECTION_PAGES: Record<ConsoleSectionId, () => Promise<SectionModule>> = {
   legal: department,
 };
 
-const manageCapability: Partial<Record<ConsoleSectionId, ConsoleCapability>> = {
-  "module-maturity": CONSOLE_CAPABILITIES.MODULE_MATURITY_MANAGE,
-  "platform-settings": CONSOLE_CAPABILITIES.SETTINGS_MANAGE,
-  "ai-control-center": CONSOLE_CAPABILITIES.AI_MANAGE,
-  promotions: CONSOLE_CAPABILITIES.CONTENT_MANAGE,
-  content: CONSOLE_CAPABILITIES.CONTENT_MANAGE,
-  "public-site": CONSOLE_CAPABILITIES.CONTENT_MANAGE,
-  users: CONSOLE_CAPABILITIES.USERS_MANAGE,
-  organizations: CONSOLE_CAPABILITIES.ORGANIZATIONS_MANAGE,
-  subscriptions: CONSOLE_CAPABILITIES.SUBSCRIPTIONS_MANAGE,
-  "site-messages": CONSOLE_CAPABILITIES.USERS_MANAGE,
-  mailings: CONSOLE_CAPABILITIES.USERS_MANAGE,
-  support: CONSOLE_CAPABILITIES.SUPPORT_MANAGE,
-  "security-audit": CONSOLE_CAPABILITIES.SECURITY_MANAGE,
-};
-
 /** Checks who opens which section, then hands the verified context to the file of that section. */
 export async function DtscConsolePage({ forcedSection, searchParams }: { forcedSection?: string; searchParams: Promise<ConsoleSearchParams> }) {
   const user = await requireUser();
@@ -90,10 +73,7 @@ export async function DtscConsolePage({ forcedSection, searchParams }: { forcedS
   if (!allowedMap.get(activeSection)) redirect(navigation.sections[0].href);
 
   const can = async (capability: ConsoleCapability) => (await getConsoleAccessDecision({ user, capability, adminRoleAccess })).allowed;
-  const activeManageCapability = manageCapability[activeSection];
-  const canManage = activeManageCapability
-    ? await can(activeManageCapability)
-    : Boolean(CONSOLE_SECTION_ADMIN_BLOCK[activeSection] && await canManageAdminSection(user, CONSOLE_SECTION_ADMIN_BLOCK[activeSection] as AdminBlockId, adminRoleAccess));
+  const canManage = await canManageConsoleSection(user, activeSection, adminRoleAccess);
   // A read-only Console user may open /admin/users but must not be routed into
   // a management-only view via an arbitrary ?focus= URL.
   const asked = resolveConsoleView(activeSection, stringParams);

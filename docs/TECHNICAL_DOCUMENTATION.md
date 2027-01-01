@@ -134,6 +134,8 @@ Admission locale dans HealthAdmission, FK composite vers HealthPatient, index pa
 
 > **Couleurs DTSC · #1322** — Une couleur utilisée dans une classe doit être déclarée dans `@theme inline` (`app/globals.css`). `scripts/qa-design-tokens-1322.mjs` refuse un nom inconnu, un texte blanc sur `bg-dtsc-blue` et, dans `components/admin`, une pastille, un état vide ou un contrôle hors des composants communs.
 
+> **Plateforme · #1533** — `lib/console/audit-catalog.ts` (phrases du journal et liste des actions de DTSC), `platform-settings-catalog.ts` (réglages et effets), `console-account.ts` (fiche d’un compte), `lib/maintenance.ts` (maintenance appliquée par le middleware). `components/admin/console-board.tsx` porte la liste et la fiche communes, `console-panel-form.tsx` le formulaire latéral. [Réglages](STANDARD_DTSC_PLATFORM_SETTINGS.md), [journal](STANDARD_DTSC_SECURITY_AUDIT_CONSOLE.md), [comptes](STANDARD_DTSC_GLOBAL_USER_ADMINISTRATION.md). `pnpm qa:console-platform`.
+
 > **Équipe DTSC · #1512** — `lib/console/registers/` porte les registres internes : `catalog.ts` (vues), `record-service.ts` (archive, retour, verrous, version, journal), `record-history.ts` (historique d’une fiche). `lib/console/console-department.ts` prépare la liste, la fiche et le formulaire sans envoyer de salaire dans une liste. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512). `pnpm qa:console-team`.
 
 > **Administration DTSC · #1508** — [Tickets : à qui le tour, réouverture, notes](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508) ; [envois par groupes, publications et bannières](STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508). `pnpm qa:console-messages-content`.
@@ -743,7 +745,7 @@ Règles : aucun IDOR, aucune référence inter-tenant, aucun secret côté clien
 
 Les codes d’erreur Finance sont transformés en messages métier actionnables sans perdre leur valeur d’observabilité.
 
-**API partenaires (#1537).** Un partenaire est une identité `ApiPartner`, jamais une session : il présente une clé `Authorization: Bearer dtsc_<test|live>_…`, stockée hachée, et ne lit une organisation que par une autorisation `ApiPartnerGrant` active de cette organisation, du même environnement, pour une portée donnée à la fois par la clé et par l’établissement (`resolvePartnerOrganizationAccess`). Catalogue de portées fermé, en lecture, sans donnée clinique. Lot 1 (#1538) : modèle, clés et contrôles, sans route. Détails : `docs/PARTNER_API.md`.
+**API partenaires (#1537).** Un partenaire est une identité `ApiPartner`, jamais une session : il présente une clé `Authorization: Bearer dtsc_<test|live>_…`, stockée hachée, et ne lit une organisation que par une autorisation `ApiPartnerGrant` active de cette organisation, du même environnement, pour une portée donnée à la fois par la clé et par l’établissement (`resolvePartnerOrganizationAccess`). Catalogue de portées fermé, en lecture, sans donnée clinique. Lot 1 (#1538) : modèle, clés et contrôles. Lot 2 (#1540) : socle `/api/v1` (`runPartnerRequest`), cookie refusé, erreurs problem+json, limite par clé fermée, `GET /api/v1/me`. Détails : `docs/PARTNER_API.md`.
 
 ## 12. UI/UX
 

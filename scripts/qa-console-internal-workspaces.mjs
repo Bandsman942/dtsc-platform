@@ -22,7 +22,7 @@ assert.match(consolePage, /getConsoleAccessDecision/);
 assert.match(consolePage, /canAccessAdminSection/);
 // The views that decide or show money are offered to the people who may use them, and only to them.
 assert.match(page, /const readsInvoices = section === "hr-cfo" && await can\(CONSOLE_CAPABILITIES\.HR_CFO_INVOICES_READ\)/);
-assert.match(page, /panel === "invoices" \? readsInvoices : panel === "payroll" \? holdsPost : panel === "payroll-approvals" \|\| panel === "work-approvals" \? canManage && holdsPost : true/);
+assert.match(page, /panel === "invoices" \? readsInvoices : panel === "payroll" \? holdsPost : panel === "payroll-approvals" \|\| panel === "work-approvals" \? canManage && holdsPost : panel === "sla" \? managesSla : true/);
 assert.match(page, /const role = section === "ceo" \? "CEO" : "COO";/);
 assert.match(page, /approverRole=\{role\}/);
 assert.match(page, /reviewerRole=\{role\}/);

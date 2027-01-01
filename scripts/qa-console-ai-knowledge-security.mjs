@@ -13,7 +13,7 @@ assert(data.includes("archivedAt: null"), "Archived enterprise sources must be e
 assert(data.includes("prisma.aiModelCall.groupBy") && data.includes("prisma.aiToolExecution.groupBy"), "AI failures and denied tools must read canonical audit metadata");
 assert(data.includes("Promise.allSettled"), "Partial outages must be isolated by source");
 assert(data.includes('indexVersion: "legacy-openai-1536-v1"') && data.includes("legacyEnterprise: enterpriseLegacy.value"), "Index reports must use canonical metadata and preserve historical unknown models");
-assert(panel.includes("data.indexing === null") && panel.includes("No document is changed."), "UI must not imply mass reindex or hide missing measurements");
+assert(panel.includes("data.indexing === null") && panel.includes("No document is changed here"), "UI must not imply mass reindex or hide missing measurements");
 assert(data.includes("prisma.knowledgeDocument.count") && data.includes("prisma.enterpriseAiKnowledgeSource.count") && data.includes("Math.min(25, personalReindex.value)") && data.includes("reindexPreview:") && data.includes("executable: false"), "Console previews must query only aggregate counts, cap at 25 and never load private candidate IDs");
 assert(panel.includes("data.reindexPreview === null") && panel.includes("maxPerDomain"), "Reindex preview must show the cap and unavailable state");
 assert(data.includes("safeReasonCode") && data.includes("^[A-Z][A-Z0-9_]") && data.includes("reasonCode: safeReasonCode(r.reasonCode)"), "Only strict machine-readable reason codes may reach the global Console");
@@ -26,11 +26,11 @@ for (const path of ["/api/chat/v2", "/api/chat/agent", "/api/enterprise/ai/chat"
   assert(data.includes(path), `CAG telemetry missing a prepared assistant route: ${path}`);
 }
 assert(data.includes('status: "UNAVAILABLE"') && data.includes('"NO_OBSERVATIONS"') && data.includes('"MEASURED"'), "CAG telemetry outage, missing observations and real hits must remain distinct");
-assert(panel.includes("data.cag.status === \"UNAVAILABLE\"") && panel.includes('instance-local cache') && !panel.includes("CAG cache hit rate: not instrumented"), "CAG UX must report actual local-cache observations, not fictitious global telemetry");
+assert(panel.includes("data.cag.status === \"UNAVAILABLE\"") && panel.includes("Partial measure: it does not cover the whole platform.") && !panel.includes("CAG cache hit rate: not instrumented"), "CAG UX must report actual local-cache observations, not fictitious global telemetry");
 assert(!data.includes("alertHealth"), "Governed alert health must come only from alert rules");
-assert(data.includes('citationProof: { status: "NOT_INSTRUMENTED", certifiedUsageCount: null }') && panel.includes("Proof of citations actually used"), "Do not invent citation-use metrics without source evidence");
+assert(data.includes('citationProof: { status: "NOT_INSTRUMENTED", certifiedUsageCount: null }') && panel.includes("The sources actually quoted in an answer are not measured yet."), "Do not invent citation-use metrics without source evidence");
 assert(data.includes('FROM "EnterpriseAiMessage"') && data.includes('jsonb_array_length(') && data.includes('AND "deletedAt" IS NULL') && data.includes('citationAttachments.status === "fulfilled"'), "Citation metrics must aggregate only persisted answer attachments, filter deleted records and represent outage as unavailable");
-assert(data.includes('meaning: "RETRIEVAL_CANDIDATES_NOT_PROVEN_USED"') && panel.includes("data.citationAttachments === null") && panel.includes("not proof it was referenced"), "Console must distinguish retrieved candidates from actual citation usage");
+assert(data.includes('meaning: "RETRIEVAL_CANDIDATES_NOT_PROVEN_USED"') && panel.includes("data.citationAttachments === null") && panel.includes("not proof it was quoted in it"), "Console must distinguish retrieved candidates from actual citation usage");
 
 assert(!data.includes("select: { id: true }") && !data.includes("title: true") && !data.includes("argumentsJson") && !data.includes("extractedText: true"), "No document IDs, private text, user identities, tool arguments or prompts projected into Console");
 assert(panel.includes("data.knowledge === null") && panel.includes("data.modelFailures === null") && panel.includes("data.toolDenials === null"), "UI must distinguish not measured from zero");

@@ -235,7 +235,7 @@ reset("ADMIN");
 await load("lib/console/console-users.ts").getConsoleUsersDataset();
 const [listRead] = store.userReads;
 assert.ok(listRead.select && !listRead.include);
-const declared = read("components/admin/admin-data-tables.tsx").match(/export type ManagedUser = \{([\s\S]*?)\n\};/)[1];
+const declared = read("components/admin/account-board.tsx").match(/export type AccountRow = \{([\s\S]*?)\n\};/)[1];
 const columns = [...declared.matchAll(/^ {2}(\w+):/gm)].map(([, name]) => name);
 assert.deepEqual(Object.keys(listRead.select).sort(), columns.sort());
 
@@ -249,9 +249,9 @@ assert.deepEqual(sources.filter((file) => file.startsWith("components/") && /pas
 
 // 9. The screens offer what the server accepts.
 assert.match(read("components/admin/create-user-form.tsx"), /canAssignAdmin \? <option value="ADMIN">/);
-assert.match(read("components/admin/user-role-select.tsx"), /canAssignAdmin \|\| value !== "ADMIN"/);
+assert.match(read("components/admin/account-board.tsx"), /\.filter\(\(value\) => admin \|\| value !== "ADMIN"\)/);
 const page = readConsolePages();
-assert.match(page, /canManage \? <CreateUserForm canAssignAdmin=\{user\.role === UserRole\.ADMIN\}/);
-assert.match(page, /canManageAdmins=\{user\.role === UserRole\.ADMIN\}/);
+assert.match(page, /const admin = user\.role === UserRole\.ADMIN;[\s\S]*canManage \? <CreateUserForm canAssignAdmin=\{admin\}/);
+assert.match(page, /may=\{\{ manage: canManage, admin, self: account\?\.id === user\.id/);
 
 console.log(`Console access model #1420: ${checked} personal refusals, account and subscription rules verified.`);

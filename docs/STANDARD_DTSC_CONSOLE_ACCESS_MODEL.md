@@ -29,6 +29,10 @@ Un écran nomme dans `select` les colonnes qu’il affiche. Le client Prisma par
 
 Contrôle : `pnpm qa:console-access-model`, qui exécute les vrais modules pour chaque rôle et chaque capacité.
 
+## Origine d’un droit (#1533)
+
+`explainConsoleRights()` dans `lib/console/console-navigation.ts` explique chaque rubrique dans l’ordre de décision ci-dessus. La page, le menu et la fiche d’un compte lisent la même réponse : `getConsoleSectionAccess()` pour ouvrir, `canManageConsoleSection()` pour modifier. Les droits portent les noms du menu (`lib/admin-access.ts`, `lib/console/console-capability-catalog.ts`).
+
 ## Consulter et gérer un espace de poste (#1424)
 
 Les espaces HR & CFO, SCO, COO, CEO, MPO, CTO et LA ont deux permissions individuelles :
