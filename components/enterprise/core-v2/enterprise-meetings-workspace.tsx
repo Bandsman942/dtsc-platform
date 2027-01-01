@@ -52,9 +52,9 @@ function meetingPayload(form: FormData, locale: string) {
     participants: form.getAll("participantIds").map((userId) => ({ userId: String(userId), role: String(form.get("participantRole:" + userId) || "PARTICIPANT") })),
   };
 }
-const peopleOf = (meeting: Meeting) => ({ participantIds: meeting.participants.map((person) => person.userId), participantRoles: Object.fromEntries(meeting.participants.map((person) => [person.userId, person.role])), participantNames: Object.fromEntries(meeting.participants.map((person) => [person.userId, person.name])) });
+const peopleOf = (meeting: Pick<Meeting, "participants">) => ({ participantIds: meeting.participants.map((person) => person.userId), participantRoles: Object.fromEntries(meeting.participants.map((person) => [person.userId, person.role])), participantNames: Object.fromEntries(meeting.participants.map((person) => [person.userId, person.name])) });
 /** A new meeting like another one: what it is and where, never when. */
-const like = (meeting: Meeting): MeetingFormValue => ({ title: meeting.title, agenda: meeting.agenda, locationMode: meeting.locationMode, conferenceMode: meeting.conferenceMode, physicalLocation: meeting.physicalLocation, departmentId: meeting.departmentId, reminderMinutes: meeting.reminderMinutes, ...peopleOf(meeting) });
+const like = (meeting: Meeting): MeetingFormValue => ({ title: meeting.title, agenda: meeting.agenda, locationMode: meeting.locationMode, conferenceMode: meeting.conferenceMode, physicalLocation: meeting.physicalLocation, departmentId: meeting.departmentId, reminderMinutes: meeting.reminderMinutes, ...peopleOf({ participants: meeting.participants.filter((person) => person.userId !== meeting.organizerUserId) }) });
 const fromDraft = ({ payload }: Draft): MeetingFormValue => ({ ...payload, participantIds: payload.participants.map((person) => person.userId), participantRoles: Object.fromEntries(payload.participants.map((person) => [person.userId, person.role])) });
 
 /** The meetings to come, the ones that wait for an answer, and what was decided in the others. */

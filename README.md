@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.98.1
+## Version du dépôt · v1.99.0
+
+Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
 
 La comptabilité date chaque écriture du jour que vit l’entreprise, dans son fuseau (#1527). Entre minuit et 1 h à Kinshasa, une vente prenait la date de la veille, parfois le mois ou l’exercice précédent. Les contrôles, les annulations, les taux de change et les factures de comptoir suivent la même règle. Une date choisie à la main ne change pas. [Règle](docs/ERP_FINANCE_ARCHITECTURE.md#jour-de-lentreprise-1527)
 

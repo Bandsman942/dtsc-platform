@@ -162,15 +162,15 @@ export function EnterpriseMeetingForm({ title, members, departments, value, onSu
               <Field label={enterpriseCoreT(locale, "meetings.group.existing")} help=""><NativeSelect name="collaborationGroupId" required items={groups} value={groupId} onChange={setGroupId} disabled={groupLoading || groupError} /></Field>
               {groupLoading ? <p role="status" className={`text-meta text-dtsc-muted ${WIDE}`}>{enterpriseCoreT(locale, "common.loading")}</p> : groupError ? <p role="alert" className={`text-meta text-dtsc-danger ${WIDE}`}>{enterpriseCoreT(locale, "meetings.group.unavailable")}</p> : !groups.length ? <p className={`text-meta text-dtsc-muted ${WIDE}`}>{enterpriseCoreT(locale, "meetings.group.empty")}</p> : null}
             </> : null}
-            {groupMode === "new" ? <div className={WIDE}><Field label={enterpriseCoreT(locale, "meetings.group.name")} help={enterpriseCoreT(locale, "meetings.group.inviteHelp")}><Input maxLength={120} value={groupName} placeholder={name.trim().slice(0, 120)} onChange={(event) => setGroupName(event.target.value)} /></Field></div> : null}
+            {groupMode === "new" ? <div className={WIDE}><Field label={enterpriseCoreT(locale, "meetings.group.name")} help=""><Input maxLength={120} value={groupName} placeholder={name.trim().slice(0, 120)} onChange={(event) => setGroupName(event.target.value)} /></Field></div> : null}
           </> : null}
           {creating ? <div className={WIDE}><MeetingPlanningPanel organizationId={organizationId} startAt={slot.startAt} endAt={slot.endAt} participantIds={selected} members={members} locale={locale} recurrence={recurrenceFrequency ? { frequency: recurrenceFrequency, interval: recurrenceInterval, count: recurrenceCount } : undefined} /></div> : null}
         </div>
       </details>
       {choosesGroup && groupMode === "new" ? <input type="hidden" name="newGroupName" value={newGroupName} /> : null}
-      {creating ? <p className={`text-meta text-dtsc-muted ${WIDE}`}>{t("mt.told")}</p> : null}
+      <p className={`text-meta text-dtsc-muted ${WIDE}`}>{t(creating ? "mt.told" : "mt.askAgain")}</p>
       {creating ? <div className={`flex flex-wrap gap-2 ${WIDE}`}>
-        <Button type="button" variant="ghost" disabled={submitting} onClick={slot.now}>{enterpriseCoreT(locale, "meetings.quick.now")}</Button>
+        <Button type="button" variant="ghost" disabled={submitting} onClick={slot.now}>{t("mt.slotNow")}</Button>
         {onSaveDraft ? <Button type="button" variant="ghost" disabled={submitting || groupLoading} onClick={() => { const current = form(); if (current) onSaveDraft(new FormData(current)); }}>{t("mt.keepDraft")}</Button> : null}
         {onDiscardDraft ? <Button type="button" variant="ghost" className="text-dtsc-danger" disabled={submitting} onClick={onDiscardDraft}>{enterpriseCoreT(locale, "meetings.draft.discard")}</Button> : null}
       </div> : null}

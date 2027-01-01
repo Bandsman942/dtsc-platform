@@ -81,11 +81,11 @@ Cron Vercel candidat : /api/internal/workflows/process?meetingReminders=1 toutes
 
 ### Notices de travail
 
-`tellWork` écrit la notification et l’envoi au téléphone dans la même transaction, dans la langue de la personne, avec un lien vers la fiche. Une même étape n’est dite qu’une fois. Un motif, un client ou un montant n’y figure jamais.
+`tellWork` écrit la notification et l’envoi au téléphone dans la même transaction, dans la langue de la personne, avec un lien vers la fiche. Une même étape n’est dite qu’une fois. Un motif, un client ou un montant n’y figure jamais. Le titre d’un document et la décision d’une réunion non plus (#1530).
 
 ### Service de rappels
 
-`lib/enterprise/reminders` rappelle douze sortes de dates : tâche, demande sans réponse, validation en attente, contrat, contrat de travail et essai, devis, facture à encaisser, facture à payer, entretien, retour de matériel, jalon ou livrable, lot proche de la péremption.
+`lib/enterprise/reminders` rappelle treize sortes de dates : tâche, demande sans réponse, validation en attente, document à renouveler (#1530), contrat, contrat de travail et essai, devis, facture à encaisser, facture à payer, entretien, retour de matériel, jalon ou livrable, lot proche de la péremption.
 
 - Passage toutes les 15 minutes (`/api/internal/workflows/process?workReminders=1`) ; une entreprise est lue une fois par jour, entre 7 h et 20 h chez elle.
 - Une date est dite une fois avant et, si elle est dépassée depuis moins de 7 jours, une fois après. Une attente est rappelée trois fois au plus. Une date qui change est rappelée de nouveau.

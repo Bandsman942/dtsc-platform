@@ -15,7 +15,7 @@ const pilotSurfaces = [
 const enterpriseCoreSurfaces = [
   "components/enterprise/core-v2/erp-v2-ui.tsx",
   "components/enterprise/core-v2/enterprise-tasks-workspace.tsx",
-  "components/enterprise/core-v2/task-form.tsx",
+  "components/enterprise/professional/work-forms.tsx",
   "components/enterprise/core-v2/task-coordination-panel.tsx",
 ];
 

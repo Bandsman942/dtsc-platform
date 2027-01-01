@@ -54,3 +54,15 @@ L'archivage est logique : les fichiers, versions, liens et audits sont conservé
 - La restauration d'une version historique comme version active dépend des routes réellement exposées.
 - Le partage public externe est désactivé par défaut.
 - Les obligations légales de rétention sont configurées par secteur et juridiction ; elles ne sont pas déduites automatiquement.
+
+## Règles depuis #1530
+
+- `lib/enterprise/procurement/document-rules.ts` dit qui ouvre, complète, partage, modifie, lie, archive et restaure. La liste, la fiche et les routes lisent la même règle.
+- L’auteur et le responsable gèrent leur document avec le droit de participer (`canSubmit`). Ils ne pouvaient pas y ajouter de fichier sans le droit d’écriture du module.
+- Accès `DOWNLOAD` : « Lire ». Accès `EDIT` : « Modifier », soit en plus la fiche et une version, sans la visibilité, le responsable ni le département. `READ`, donné par l’API seule, montre la fiche sans le fichier.
+- Un accès vaut aussi pour un document de département. Il exige que la personne puisse ouvrir le module.
+- La liste ne montre que ce qui s’ouvre. Un validateur y lisait des titres qu’il ne pouvait pas ouvrir.
+- `storageBucket` et `storagePath` ne sortent plus du serveur. `GET …/download?open=1` mène au fichier par une URL signée, ou revient à la fiche avec l’explication.
+- Les fiches proposées pour un lien, et celles affichées dans un document, suivent les droits de leur module.
+- `POST /documents/{id}` restaure un document archivé. `DELETE /documents/{id}/links?link=` retire un lien créé depuis le document.
+- La date de fin est un jour de l’entreprise. Le service de rappels la dit 30 jours avant à la personne responsable, sans le titre.

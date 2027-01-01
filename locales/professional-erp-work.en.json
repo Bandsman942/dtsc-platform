@@ -615,5 +615,9 @@
   "wk.dc.readers.RESTRICTED": "For now, only the person in charge and whoever manages the module can see it.",
   "wk.dc.readers.DEPARTMENT": "The whole department can read it.",
   "wk.dc.readers.ORGANIZATION": "The whole company can read it.",
-  "wk.mt.guestNone": "No guests"
+  "wk.mt.guestNone": "No guests",
+  "wk.mt.slotNow": "Start now",
+  "wk.dc.kilo": "{{size}} KB",
+  "wk.dc.mega": "{{size}} MB",
+  "wk.mt.askAgain": "Changing the date or time asks guests to answer again."
 }

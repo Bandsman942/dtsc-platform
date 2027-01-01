@@ -1,3 +1,16 @@
+## 2027-01-01 — v1.99.0 candidate — Réunions et Documents au nouveau design (#1530)
+
+- Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
+- Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
+- « Marquer comme tenue » termine une réunion que personne n’a démarrée. Une tâche née d’une décision garde le jour saisi.
+- Documents : « Tous », « À moi », « Partagés avec moi » et « À renouveler ». Le fichier d’abord, qui donne son nom au document.
+- Un membre ajoute le fichier du document qu’il crée : le serveur le lui refusait.
+- Partage en lecture ou en modification, avec notification sans titre, et retrait à tout moment. Le droit « Modifier » est maintenant effectif.
+- La liste ne montre plus de titres qui ne s’ouvrent pas. Un document peut être lié aux seules fiches que l’on peut ouvrir. L’emplacement de stockage d’un fichier ne sort plus du serveur.
+- Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
+- Service de rappels : treizième sorte de date, les documents à renouveler.
+- Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
 ## 2027-01-01 — v1.98.1 candidate — Écritures datées du jour de l’entreprise (#1527)
 
 - Entre minuit et 1 h à Kinshasa, les écritures automatiques prenaient la date de la veille : ventes, retours, mobile money, recharges, stock, factures et paiements de comptoir, annulations. Elles prennent le jour de l’entreprise, dans son fuseau.

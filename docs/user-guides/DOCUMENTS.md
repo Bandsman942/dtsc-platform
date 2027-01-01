@@ -11,42 +11,44 @@ Le module **Documents** conserve des métadonnées privées, des fichiers réels
 
 Le bouton **Guide utilisateur** ouvre ce guide directement dans l’application.
 
-## Créer un document
+## Trouver un document
 
-Renseignez le titre, la description, le type, la catégorie, la visibilité, le propriétaire, le département et la date d’expiration éventuelle.
+La liste s’ouvre sur **Tous**, **À moi** et **Partagés avec moi**. Chaque ligne dit ce qui demande une action : **Expiré**, **Expire dans 12 jours**, **Fichier manquant**, **Accès limité**.
 
-La création des métadonnées ne remplace pas le téléversement d’un fichier réel.
+**À renouveler** réunit les documents expirés et ceux qui expirent dans les 30 jours, le plus proche en premier. **Filtres** ajoute le type, le responsable, le département, l’accès et la période. La liste ne montre que ce que vous pouvez ouvrir.
 
-## Téléverser une version
+## Ajouter un document
 
-Chaque téléversement vérifie :
+1. Touchez **Ajouter** et choisissez le fichier : il donne son nom au document.
+2. Vérifiez le type, la date de fin s’il y en a une, et qui peut le voir.
+3. **Plus d’options** : description, responsable, département, catégorie.
 
-- la session ;
-- l’organisation active ;
-- les permissions ;
-- le type MIME ;
-- l’extension ;
-- la taille ;
-- le stockage privé ;
-- la révision courante.
+Formats acceptés : PDF, Word, Excel et images, 10 Mo au plus. Si le fichier ne peut pas être enregistré, la fiche est gardée : réessayez, elle n’est pas créée deux fois.
 
-Chaque fichier accepté crée une nouvelle version. L’ancienne version reste conservée.
+Tout membre du module ajoute un document et son fichier. Il gère ensuite ce qu’il a ajouté.
 
-## Recherche, aperçu et téléchargement
+## Ouvrir un document et ses versions
 
-La liste est paginée et filtrable. Le téléchargement utilise une URL signée temporaire créée après contrôle d’accès.
+**Ouvrir** affiche la dernière version dans un nouvel onglet, par un lien privé de courte durée. **Ajouter une version** garde les précédentes : la fiche les liste avec leur auteur et leur date.
 
-Les images et PDF peuvent être prévisualisés lorsque le navigateur et le service le permettent. Une URL signée ne constitue jamais un lien public permanent.
+## Partager
+
+**Partager** donne un accès à une personne :
+
+- **Lire** : ouvrir le fichier et ses versions ;
+- **Modifier** : en plus, corriger la fiche et ajouter une version.
+
+La personne reçoit une notification, sans le titre du document. Elle ne peut pas le partager à son tour, ni changer qui le voit. Retirez ou changez un accès dans **Qui y a accès**. Une personne sans accès au module Documents doit d’abord l’obtenir d’un administrateur.
 
 ## Lier un document
 
-Un même document peut être relié à plusieurs tâches, demandes, validations, réunions, contrats, projets, actifs, fournisseurs ou achats sans dupliquer le fichier.
+**Lier à une fiche** rattache un document à une tâche, une demande, une validation, une réunion, un contrat, un projet, un actif, un fournisseur ou un achat. Le fichier n’est pas copié. Seules les fiches que vous pouvez ouvrir sont proposées et affichées.
 
-Le lien canonique utilise l’identifiant de l’objet et son organisation.
+Depuis une autre fiche, **Documents** ouvre l’ajout déjà lié à elle.
 
-## Versions et historique
+## Être prévenu avant une échéance
 
-Le détail affiche les versions, numéros, noms de fichiers, auteurs et dates. Une nouvelle version ne remplace pas silencieusement l’historique.
+La personne responsable reçoit un rappel 30 jours avant la fin d’un document. L’entreprise règle ce délai dans **Administration › Paramètres › Rappels**, une fois le service activé par DTSC.
 
 ## Indexation documentaire avancée
 
@@ -83,7 +85,7 @@ Toutes les routes de lecture, version, lien, indexation et comparaison revérifi
 
 ## Archivage
 
-L’archivage retire le document des listes actives sans supprimer immédiatement les fichiers, versions ou liens historiques.
+Un responsable du module archive un document avec un motif. Il sort des listes ; ses versions et son historique sont conservés. **Filtres › Archivés** le retrouve, et **Restaurer** le remet en place.
 
 ## Accès et permissions
 

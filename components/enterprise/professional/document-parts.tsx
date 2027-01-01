@@ -7,7 +7,7 @@ import { RegisterStanding } from "@/components/enterprise/professional/register-
 import { workText, type Choice } from "@/components/enterprise/professional/work-parts";
 import { statusLabel } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { StatusBadge } from "@/components/workspace/status-badge";
-import { enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
+import { enterpriseCoreIntlLocale, enterpriseCoreT, type EnterpriseCoreKey } from "@/lib/enterprise-core-i18n";
 import type { DocumentAction } from "@/lib/enterprise/procurement/document-rules";
 
 export type DocumentRow = {
@@ -44,9 +44,9 @@ export function linkTargetLabel(locale: ProfessionalErpLocale, target: LinkTarge
 const KINDS: Record<string, string> = { "application/pdf": "PDF", "application/msword": "Word", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word", "application/vnd.ms-excel": "Excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel" };
 export function fileWords(locale: ProfessionalErpLocale, file: { name: string; mimeType: string; size: number }) {
   const kind = KINDS[file.mimeType] || (file.mimeType.startsWith("image/") ? "Image" : file.name.split(".").pop()?.toUpperCase() || "");
-  const units = locale === "en" ? ["KB", "MB"] : ["Ko", "Mo"];
+  const t = workText(locale);
   const kilo = file.size / 1024;
-  const size = kilo < 1000 ? `${Math.max(1, Math.round(kilo))} ${units[0]}` : `${new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: 1 }).format(kilo / 1024)} ${units[1]}`;
+  const size = kilo < 1000 ? t("dc.kilo", { size: Math.max(1, Math.round(kilo)) }) : t("dc.mega", { size: new Intl.NumberFormat(enterpriseCoreIntlLocale(locale), { maximumFractionDigits: 1 }).format(kilo / 1024) });
   return [kind, size].filter(Boolean).join(", ");
 }
 export function DocumentIcon({ document }: { document: Pick<DocumentRow, "file"> }) {

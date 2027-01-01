@@ -8,7 +8,7 @@ const i18n = read("lib/i18n.ts");
 const helper = read("lib/enterprise-core-i18n.ts");
 const ui = read("components/enterprise/core-v2/erp-v2-ui.tsx");
 const tasks = read("components/enterprise/core-v2/enterprise-tasks-workspace.tsx");
-const form = read("components/enterprise/core-v2/task-form.tsx");
+const form = read("components/enterprise/professional/work-forms.tsx");
 const coordination = read("components/enterprise/core-v2/task-coordination-panel.tsx");
 const fr = JSON.parse(read("locales/enterprise-core.fr.json"));
 const en = JSON.parse(read("locales/enterprise-core.en.json"));
@@ -47,7 +47,7 @@ expect(ui.includes("enterpriseCoreT") && ui.includes("enterpriseCoreIntlLocale")
 
 for (const [path, source] of [
   ["enterprise-tasks-workspace.tsx", tasks],
-  ["task-form.tsx", form],
+  ["work-forms.tsx", form],
   ["task-coordination-panel.tsx", coordination],
 ]) {
   expect(!source.includes('const en = locale === "en"'), `#292: drapeau locale local résiduel dans ${path}`);

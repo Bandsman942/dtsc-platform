@@ -1,3 +1,14 @@
+## Réunions et documents · #1530
+
+- [ ] `node scripts/qa-meetings-documents-1530.mjs`, puis `tests/e2e/issue-1530-meetings-documents.spec.mjs`.
+- [ ] Avec un simple membre, sur téléphone : Documents › Ajouter un PDF, puis **Ouvrir**. Le fichier s’affiche.
+- [ ] Le partager en « Modifier » avec un collègue : il est prévenu sans le titre, ajoute une version, et ne peut pas le partager.
+- [ ] Retirer son accès : le document quitte sa liste.
+- [ ] Réunions : programmer une réunion qui commence maintenant. Elle est en tête, sous « En ce moment ».
+- [ ] La démarrer, écrire un début de compte rendu, noter une décision : le texte est toujours là. Terminer, publier.
+- [ ] Créer une tâche depuis la décision, avec un jour : ce jour est celui de la tâche.
+- [ ] Avec un invité : la réunion attend dans « À répondre », et le compte rendu publié se lit dans « Passées ».
+
 ## Jour de l’entreprise · #1527
 
 - [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.

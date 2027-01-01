@@ -11,7 +11,8 @@ const targets = [
   "components/enterprise/core-v2/meeting-form.tsx",
   "components/enterprise/core-v2/meeting-coordination-panel.tsx",
   "components/enterprise/core-v2/enterprise-requests-workspace.tsx",
-  "components/enterprise/core-v2/request-form.tsx",
+  "components/enterprise/professional/work-forms.tsx",
+  "components/enterprise/professional/meeting-parts.tsx",
   "components/enterprise/core-v2/request-coordination-panel.tsx",
   "components/enterprise/core-v2/enterprise-approvals-workspace.tsx",
   "components/enterprise/core-v2/approval-coordination-panel.tsx",
@@ -37,17 +38,19 @@ for (const file of targets) {
   check(!source.includes("toLocaleString(enterpriseCoreT("), `${file} must not translate a locale identifier as customer copy`);
 }
 
+// #1530: the list, the record and the words of a meeting are in two files: the same guarantees are read where they live.
 const meetings = read("components/enterprise/core-v2/enterprise-meetings-workspace.tsx");
-check(meetings.includes('searchParams.get("meeting")'), "Meetings deep-link contract must remain intact");
-check(meetings.includes("meetingLocationModeLabel(locale, meeting.locationMode)"), "Meeting location mode must be projected through a localized label");
-check(meetings.includes("meetingActions(meeting, Boolean(collection.meta.canManage ?? canManage), currentUserId, locale"), "Meeting action helper must receive locale explicitly");
-check(meetings.includes('enterpriseCoreT(locale, "meetings.open.named", { title: meeting.title })'), "Meeting dynamic open label must be canonical i18n");
+const meetingParts = read("components/enterprise/professional/meeting-parts.tsx");
+check(meetings.includes('address.get("meeting")'), "Meetings deep-link contract must remain intact");
+check(meetings.includes("meetingPlace(locale, item)") && meetingParts.includes("meetingLocationModeLabel(locale, meeting.locationMode)"), "Meeting location mode must be projected through a localized label");
+check(meetings.includes("t(`mt.act.${action}`)") && meetings.includes('t("mt.act.START")'), "Meeting action helper must receive locale explicitly");
+check(meetings.includes('openLabel={t("open", { name: item.title })}'), "Meeting dynamic open label must be canonical i18n");
 check(!meetings.includes("{meeting.locationMode}</StatusBadge>"), "Raw meeting location mode must not render in the detail badge");
 check(!meetings.includes("pendingAction?.action} ·"), "Raw meeting action code must not render in the confirmation dialog");
 
 const meetingForm = read("components/enterprise/core-v2/meeting-form.tsx");
-check(meetingForm.includes('enterpriseCoreT(locale, "meeting.locationMode.ONLINE")'), "Meeting form must localize ONLINE mode");
-check(meetingForm.includes('enterpriseCoreT(locale, "meeting.locationMode.HYBRID")'), "Meeting form must localize HYBRID mode");
+check(meetingForm.includes("MEETING_LOCATION_MODES.map((id) => ({ id, label: meetingLocationModeLabel(locale, id) }))"), "Meeting form must localize every mode");
+for (const mode of ["ONLINE", "PHYSICAL", "HYBRID"]) check(meetingParts.includes(`enterpriseCoreT(locale, "meeting.locationMode.${mode}")`), `Meeting words must localize ${mode} mode`);
 
 const meetingCoordination = read("components/enterprise/core-v2/meeting-coordination-panel.tsx");
 check(meetingCoordination.includes("coreFormatEnterpriseDate(conflict.startAt, locale)"), "Meeting conflict date must use the locale-aware Enterprise helper");
@@ -65,8 +68,8 @@ check(requests.includes('openLabel={t("open", { name: entry.title })}'), "Reques
 check(!requests.includes("priorityChoicesEn") && !requests.includes("priorityChoicesFr"), "Request workspace must not use parallel FR/EN priority arrays");
 check(!requests.includes("pendingAction?.action} ·"), "Raw request action code must not render in the confirmation dialog");
 
-const requestForm = read("components/enterprise/core-v2/request-form.tsx");
-check(requestForm.includes("items={corePriorityChoices(locale)}"), "Request form must use canonical locale-aware priority choices");
+const requestForm = read("components/enterprise/professional/work-forms.tsx");
+check(requestForm.includes("items={priorityItems(locale)}"), "Request form must use canonical locale-aware priority choices");
 check(!requestForm.includes("priorityChoicesEn") && !requestForm.includes("priorityChoicesFr"), "Request form must not use parallel FR/EN priority arrays");
 
 const workParts = read("components/enterprise/professional/work-parts.tsx");

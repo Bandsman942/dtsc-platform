@@ -8,7 +8,7 @@ const TABLES = {
   names: {
     organization: "organizations", organizationMember: "members", enterpriseWorkReminder: "ledger", notification: "notices", enterpriseDomainEvent: "outbox", enterpriseDepartment: "departments", user: "users", enterpriseOperationalEvent: "events",
     enterpriseTask: "tasks", enterpriseTaskChecklistItem: "points", enterpriseTaskBlocker: "blockers", enterpriseTaskDependency: "links", enterpriseRequest: "requests", enterpriseApproval: "approvals", enterpriseContract: "contracts", enterpriseEmploymentContract: "jobs", enterpriseQuote: "quotes",
-    enterpriseSalesInvoice: "invoices", enterpriseReceivable: "receivables", enterpriseSupplierInvoice: "bills", enterprisePayable: "payables", enterpriseAssetMaintenance: "works", enterpriseAssetAssignment: "held", enterpriseProjectMilestone: "milestones", enterpriseProjectDeliverable: "deliverables", enterpriseStockLot: "lots", enterpriseStockBalance: "balances",
+    enterpriseSalesInvoice: "invoices", enterpriseReceivable: "receivables", enterpriseSupplierInvoice: "bills", enterprisePayable: "payables", enterpriseAssetMaintenance: "works", enterpriseAssetAssignment: "held", enterpriseProjectMilestone: "milestones", enterpriseProjectDeliverable: "deliverables", enterpriseStockLot: "lots", enterpriseDocument: "documents", enterpriseStockBalance: "balances",
   },
   // A member is read with their account, and what stands in another record with that record.
   joined: (name, row) => name === "members" ? { ...row, user: { status: "ACTIVE", locale: row.locale || "fr" } } : row,
@@ -83,7 +83,7 @@ const refused = (promise, code) => assert.rejects(promise, (error) => { assert.e
 }
 // 3. The reminders: once for each step, in the morning of the company, to whoever still has the right.
 const MORNING = at("2027-01-04T07:00:00.000Z"); // 8 am in Kinshasa
-const only = (...kinds) => ({ settingsJson: { theme: "kept", reminders: Object.fromEntries(["TASK", "REQUEST", "APPROVAL", "CONTRACT", "EMPLOYMENT", "QUOTE", "RECEIVABLE", "PAYABLE", "MAINTENANCE", "ASSET_RETURN", "PROJECT", "LOT"].map((kind) => [kind, { on: kinds.includes(kind) }])) } });
+const only = (...kinds) => ({ settingsJson: { theme: "kept", reminders: Object.fromEntries(["TASK", "REQUEST", "APPROVAL", "CONTRACT", "EMPLOYMENT", "QUOTE", "RECEIVABLE", "PAYABLE", "MAINTENANCE", "ASSET_RETURN", "PROJECT", "LOT", "DOCUMENT"].map((kind) => [kind, { on: kinds.includes(kind) }])) } });
 const company = (...kinds) => [{ id: "org", status: "ACTIVE", organizationType: "CLIENT", deletedAt: null, timezone: "Africa/Kinshasa", ...only(...kinds) }];
 {
   const s = system({ organizations: company("TASK"), tasks: [task("soon", { dueAt: at("2027-01-05T22:59:00.000Z") }), task("today", { dueAt: at("2027-01-04T15:00:00.000Z") }), task("late", { dueAt: at("2027-01-02T22:59:00.000Z") }), task("old", { dueAt: at("2026-11-02T22:59:00.000Z") }), task("far", { dueAt: at("2027-01-20T22:59:00.000Z") }), task("over", { status: "DONE", dueAt: at("2027-01-05T10:00:00.000Z") }), task("alone", { assignedToUserId: null, dueAt: at("2027-01-05T10:00:00.000Z") })] });
@@ -139,7 +139,7 @@ const company = (...kinds) => [{ id: "org", status: "ACTIVE", organizationType: 
 {
   const { load } = system();
   const { readReminderSettings, REMINDER_KINDS, REMINDER_KIND_CODES } = load("@/lib/enterprise/reminders/catalog");
-  assert.equal(REMINDER_KIND_CODES.length, 12);
+  assert.equal(REMINDER_KIND_CODES.length, 13);
   assert.deepEqual(readReminderSettings({ reminders: { TASK: { on: false, days: 3 }, LOT: { days: 9000 }, QUOTE: "no" } }).TASK, { on: false, days: 3 });
   assert.deepEqual(readReminderSettings({ reminders: { LOT: { days: 9000 } } }).LOT, { on: true, days: REMINDER_KINDS.LOT.days }, "out of bounds: the proposal holds");
   const { REMINDER_SOURCES } = load("@/lib/enterprise/reminders/sources");

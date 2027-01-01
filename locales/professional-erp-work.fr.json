@@ -615,5 +615,9 @@
   "wk.dc.readers.RESTRICTED": "Pour l’instant, seuls son responsable et les responsables du module le voient.",
   "wk.dc.readers.DEPARTMENT": "Tout le département le lit.",
   "wk.dc.readers.ORGANIZATION": "Toute l’entreprise le lit.",
-  "wk.mt.guestNone": "Aucun invité"
+  "wk.mt.guestNone": "Aucun invité",
+  "wk.mt.slotNow": "Commencer maintenant",
+  "wk.dc.kilo": "{{size}} Ko",
+  "wk.dc.mega": "{{size}} Mo",
+  "wk.mt.askAgain": "Changer la date ou l’heure redemande leur réponse aux invités."
 }
