@@ -1,4 +1,4 @@
-## 2027-01-02 — v1.108.0 candidate — Console : accès d’assistance (#1546)
+## 2027-01-02 — v1.109.0 candidate — Console : accès d’assistance (#1546)
 
 - Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
 - Lecture seule, pour la personne nommée, à partir d’une liste fermée : réglages et droits, ventes, achats, stock, finance. Un bandeau rappelle l’heure de fin des deux côtés.
@@ -10,6 +10,11 @@
 - Création d’un compte : la personne reçoit un lien et choisit son mot de passe. Le mot de passe temporaire disparaît.
 - Migration `20270102090000_assistance_access` : deux tables et un réglage, aucune ligne existante modifiée. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md).
 
+## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
+
+- `lib/partner-api/consent.ts` : portées accordables par secteur (pharmacie : catalogue et stock ; clinique : créneaux de rendez-vous ; jamais `partner:read` ni une portée clinique), registre des textes de consentement publiés (vide : un texte n’y entre qu’après relecture juridique), autorisation d’un an au plus, vue de l’organisation (partenaires actifs, ses autorisations et leur état).
+- `GET` et `POST /api/enterprise/[organizationId]/partner-access` (`action` `grant` ou `revoke`, un seul fichier de route pour tenir le budget ROUTES-01) : administrateur de l’organisation active (`ADMIN_DASHBOARD`, `manage`), même origine, limite `enterprise-partner-access:` en `security-critical`, Zod strict, `ApiLog` ; l’`AuditLog` est écrit par `lib/partner-api/access.ts`.
+- `scripts/qa-partner-api-consent-postgres-1544.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3--consentement-des-établissements).
 ## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
