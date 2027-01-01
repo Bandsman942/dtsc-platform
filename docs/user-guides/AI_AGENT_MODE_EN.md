@@ -16,8 +16,8 @@ The organization’s active commercial plan automatically determines the run cei
 | DTSC plan | Max steps | Max tool calls | Max tokens/run | Max estimated cost/run | Max active duration |
 |---|---:|---:|---:|---:|---:|
 | Starter | 4 | 3 | 8,000 | USD 0.15 | 25 s |
-| Business | 10 | 10 | 32,000 | USD 1 | 45 s |
-| Enterprise / Premium | 18 | 20 | 64,000 | USD 4 | 55 s |
+| Business | 20 | 10 | 96,000 | USD 1 | 170 s |
+| Enterprise / Premium | 40 | 40 | 200,000 | USD 10 | 280 s |
 
 Legacy offers named **Premium**, **Enterprise** or **Entreprise** use the **Enterprise** tier. These per-run ceilings do not replace global commercial message/token quotas, rate limits, permissions or security policies. A Premium cross-module analysis can therefore perform more authorized reads in one run—for example across Treasury, Bank, Payments, Reconciliation and other Finance modules—without gaining any additional data permission.
 

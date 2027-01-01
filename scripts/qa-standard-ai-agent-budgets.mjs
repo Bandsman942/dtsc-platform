@@ -49,10 +49,13 @@ for (const key of keys) {
 }
 
 if (readNumber(enterprise, "maxToolCalls") < 15) fail("ENTERPRISE must allow at least 15 tool calls for cross-module analysis");
-if (readNumber(enterprise, "maxToolCalls") !== 20) fail("ENTERPRISE maxToolCalls must remain 20 for the #554 contract");
-if (readNumber(enterprise, "maxSteps") !== 18) fail("ENTERPRISE maxSteps must remain 18 for the #554 contract");
-if (readNumber(enterprise, "maxTokens") !== 64_000) fail("ENTERPRISE maxTokens must remain 64000 for the #554 contract");
-if (readNumber(enterprise, "maxDurationMs") !== 55_000) fail("ENTERPRISE maxDurationMs must remain 55000 for the #554 contract");
+if (readNumber(enterprise, "maxToolCalls") !== 40) fail("ENTERPRISE maxToolCalls must be 40 (#554, raised by #1541)");
+if (readNumber(enterprise, "maxSteps") !== 40) fail("ENTERPRISE maxSteps must be 40 (#554, raised by #1541)");
+if (readNumber(enterprise, "maxTokens") !== 200_000) fail("ENTERPRISE maxTokens must be 200000 (#554, raised by #1541)");
+if (readNumber(enterprise, "maxDurationMs") !== 280_000) fail("ENTERPRISE maxDurationMs must be 280000 (#554, raised by #1541)");
+if (readNumber(enterprise, "maxEstimatedCost") !== 10) fail("ENTERPRISE maxEstimatedCost must be 10 (#1541)");
+if (readNumber(business, "maxSteps") !== 20 || readNumber(business, "maxTokens") !== 96_000 || readNumber(business, "maxDurationMs") !== 170_000) fail("BUSINESS ceilings must be 20 steps, 96000 tokens and 170 s (#1541)");
+if (readNumber(starter, "maxSteps") !== 4 || readNumber(starter, "maxTokens") !== 8_000 || readNumber(starter, "maxDurationMs") !== 25_000) fail("STARTER ceilings stay unchanged (#1541)");
 
 for (const alias of ["premium", "enterprise", "entreprise"]) {
   if (!plans.includes(`${alias}: "ENTERPRISE"`)) fail(`${alias} must resolve to ENTERPRISE`);
@@ -61,7 +64,12 @@ for (const alias of ["premium", "enterprise", "entreprise"]) {
 if (!policy.includes("Math.min")) fail("client-requested budgets must remain server-clamped");
 if (!policy.includes('mode === "READ" || mode === "PREPARE"')) fail("sensitive domains must remain READ/PREPARE only");
 
-for (const [name, source] of [["global", globalAgentRoute], ["enterprise", enterpriseAgentRoute]]) {
+const copilotAgentRoute = read("app/api/collaborators/ai/agent/route.ts");
+const resumeAgentRoute = read("app/api/ai/agent/runs/[id]/resume/route.ts");
+const answerAgentRoute = read("app/api/ai/agent/runs/[id]/answer/route.ts");
+for (const [name, source] of [["global", globalAgentRoute], ["enterprise", enterpriseAgentRoute], ["copilot", copilotAgentRoute], ["resume", resumeAgentRoute], ["answer", answerAgentRoute]]) {
+  // 300 s is the default and the highest duration every Vercel plan allows (#1541).
+  if (Number(source.match(/export const maxDuration = (\d+);/)?.[1] || 0) > 300) fail(`${name} Agent route duration must stay at 300 s or less`);
   const routeDuration = Number(source.match(/export const maxDuration = (\d+);/)?.[1] || 0) * 1_000;
   if (routeDuration <= readNumber(enterprise, "maxDurationMs")) {
     fail(`${name} Agent route duration must stay above the ENTERPRISE active budget`);

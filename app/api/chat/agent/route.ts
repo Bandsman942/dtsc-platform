@@ -34,7 +34,8 @@ import { attachAiAgentRunOutputs } from "@/lib/ai/agent/persistence";
 /** Lot 9 4/5: the outputs of a run open with its answer, not with a notice that it waits. */
 const WAITING_STATUSES = new Set(["WAITING_CONFIRMATION", "WAITING_INPUT"]);
 
-export const maxDuration = 60;
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 function requestLocale(req: Request) {
   return req.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "fr";

@@ -3,6 +3,10 @@ import type { AiDataClassification } from "@/lib/ai/types";
 import type { AiToolMode } from "@/lib/ai/tool-registry";
 import { containsSensitiveAgentDomain, type AiAgentBudget, type AiAgentBudgetRequest } from "@/lib/ai/agent/types";
 
+/**
+ * Static safety ceilings per plan (#554, raised by #1541). The agent routes run for 300 s at most,
+ * above the longest ceiling; platform ceilings in the Console can only lower these values.
+ */
 export const SERVER_LIMITS: Record<SaasPlanCode, AiAgentBudget> = {
   STARTER: {
     maxSteps: 4,
@@ -13,19 +17,19 @@ export const SERVER_LIMITS: Record<SaasPlanCode, AiAgentBudget> = {
     allowedToolModes: ["READ", "PREPARE"],
   },
   BUSINESS: {
-    maxSteps: 10,
+    maxSteps: 20,
     maxToolCalls: 10,
-    maxTokens: 32_000,
+    maxTokens: 96_000,
     maxEstimatedCost: 1,
-    maxDurationMs: 45_000,
+    maxDurationMs: 170_000,
     allowedToolModes: ["READ", "PREPARE", "MUTATE"],
   },
   ENTERPRISE: {
-    maxSteps: 18,
-    maxToolCalls: 20,
-    maxTokens: 64_000,
-    maxEstimatedCost: 4,
-    maxDurationMs: 55_000,
+    maxSteps: 40,
+    maxToolCalls: 40,
+    maxTokens: 200_000,
+    maxEstimatedCost: 10,
+    maxDurationMs: 280_000,
     allowedToolModes: ["READ", "PREPARE", "MUTATE"],
   },
 };
