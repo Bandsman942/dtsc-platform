@@ -63,6 +63,13 @@ Un workflow est en brouillon, actif ou arrêté. Un passage est en cours, attend
 
 Une notification donne le nom du workflow, jamais la fiche, le montant ni la cause. Tout reste limité à l’entreprise active, et le serveur vérifie les droits à chaque action.
 
+## Dépannage
+
+- **Personne ne peut décider** : le département n’a pas de responsable, ou cette personne n’a pas le droit d’approuver dans le module.
+- **La même personne demande et décide** : choisissez quelqu’un d’autre dans le workflow.
+- **« Vérifier et publier » reste grisé** : ouvrez les étapes marquées « À revoir ».
+- **Un workflow ne se lance pas** : vérifiez qu’il est actif. Un brouillon ne se lance pas.
+
 ## Limites
 
 Une étape dont le résultat n’est pas certain n’est jamais refaite toute seule : regardez la fiche avant de relancer. Les modèles Finance suivent une validation déjà demandée par leur module ; ils ne comptabilisent rien et ne confirment aucun paiement. Les workflows gardés par l’ancien module se lisent sous « Fiches d’une ancienne version » et ne s’exécutent plus.

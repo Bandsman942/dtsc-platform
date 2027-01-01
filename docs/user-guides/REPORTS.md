@@ -48,6 +48,13 @@ Un rapport est non publié, publié ou archivé. Ses chiffres ne changent plus a
 
 Une notification ne donne jamais un montant ni le titre d’un rapport publié. Tout reste limité à l’entreprise active.
 
+## Dépannage
+
+- **Rien à compter sur cette période** : changez la période ou retirez un filtre, avec **Reprendre**.
+- **Il faut avoir accès aux budgets ou aux achats** : demandez ce droit à un administrateur.
+- **Un filtre n’existe plus** : choisissez-le à nouveau.
+- **Un total diffère d’un autre écran** : regardez la date de lecture. Le rapport garde les chiffres de ce moment.
+
 ## Limites
 
 L’envoi par e-mail n’est proposé que s’il est configuré. Un rapport de budget montre au plus les 500 premières lignes, et le dit.
