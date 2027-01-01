@@ -6,7 +6,10 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.106.0
+## Version du dépôt · v1.107.0
+
+L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
 L’API partenaires a son socle (lot 2 de #1537, #1540). Sous `/api/v1`, un partenaire s’identifie seulement avec sa clé : la session d’un navigateur est refusée. Chaque réponse porte un identifiant de requête que le partenaire peut donner au support, et chaque erreur suit un même format standard avec un code stable. Une clé fait au plus 600 appels par minute ; si le compteur partagé ne répond plus, l’API refuse plutôt que d’ouvrir sans limite. Un premier point d’accès dit au partenaire qui il est et quelles cliniques ou pharmacies l’ont autorisé. Aucune clé n’existe encore tant que l’espace partenaires de la console n’est pas livré. Aucune migration, aucune variable d’environnement. [Règles](docs/PARTNER_API.md#lot-2--socle-apiv1).
 
 Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
@@ -82,7 +85,7 @@ Le routage s’appuie sur [lib/domains.ts](lib/domains.ts) et [middleware.ts](mi
 
 ### Console interne DTSC
 
-La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Équipe DTSC** donne à chaque direction ses registres : une liste, une fiche avec son historique, et une archive à la place de la suppression. **Site public** et **Plateforme** regroupent les autres opérations.
+La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Équipe DTSC** donne à chaque direction ses registres : une liste, une fiche avec son historique, et une archive à la place de la suppression. **Plateforme** réunit les comptes et leurs droits, le journal, les incidents, l’IA et les réglages. **Site public** regroupe les contenus du site.
 
 Chaque rubrique de la fiche vérifie les droits de lecture ou de gestion. L’historique y retrace les interventions de DTSC. Certaines décisions sensibles peuvent exiger un [second accord](docs/STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md) indépendant lorsque cette option est activée. Les [directions internes](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) sont accessibles selon le rattachement et les permissions internes.
 

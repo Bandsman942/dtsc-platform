@@ -201,14 +201,12 @@ export function OperationalSlaPanel() {
   const labelFor = (value: string) => displayReference(value, locale, copy);
 
   return (
-    <section className="dtsc-card min-w-0 overflow-hidden p-4 sm:p-6">
+    <section data-operational-sla className="min-w-0">
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-300"><Gauge className="h-4 w-4" /> {copy.eyebrow}</p>
-          <h2 className="mt-2 text-2xl font-black text-dtsc-ink">{copy.title}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-dtsc-muted">{copy.description}</p>
+          <p className="max-w-3xl text-sm text-dtsc-muted">{copy.description}</p>
         </div>
-        <Button type="button" variant="outline" onClick={() => void evaluate()} disabled={saving} className="rounded-xl border-dtsc-border bg-dtsc-surface text-dtsc-blue"><RefreshCcw className="h-4 w-4" /> {copy.evaluateNow}</Button>
+        <Button type="button" variant="outline" onClick={() => void evaluate()} disabled={saving}><RefreshCcw className="h-4 w-4" /> {copy.evaluateNow}</Button>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -219,35 +217,35 @@ export function OperationalSlaPanel() {
 
       <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="grid min-w-0 gap-4 self-start">
-          <form onSubmit={createPolicy} className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
+          <form onSubmit={createPolicy} className="grid min-w-0 gap-3 rounded-group border border-dtsc-border bg-dtsc-page p-4">
             <div>
-              <h3 className="font-black text-dtsc-ink">{copy.policy.title}</h3>
+              <h3 className="font-semibold text-dtsc-ink">{copy.policy.title}</h3>
               <p className="mt-1 text-sm leading-6 text-dtsc-muted">{copy.policy.description}</p>
             </div>
-            <FormField label={copy.policy.name} hint={copy.policy.nameHint}><Input name="name" required minLength={3} maxLength={160} className="h-12 rounded-xl bg-dtsc-surface" /></FormField>
+            <FormField label={copy.policy.name} hint={copy.policy.nameHint}><Input name="name" required minLength={3} maxLength={160} className="h-12 rounded-control bg-dtsc-surface" /></FormField>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <FormField label={copy.policy.objectType} hint={copy.policy.objectTypeHint}>
-                <select name="objectType" value={policyObjectType} onChange={(event) => setPolicyObjectType(event.target.value as OperationalSlaObjectType)} className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
+                <select name="objectType" value={policyObjectType} onChange={(event) => setPolicyObjectType(event.target.value as OperationalSlaObjectType)} className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
                   {OPERATIONAL_SLA_OBJECT_TYPES.map((value) => <option key={value} value={value}>{copy.objectTypes[value]}</option>)}
                 </select>
               </FormField>
               <FormField label={copy.policy.priority} hint={policyReference?.priorities.length ? copy.policy.priorityHint : copy.policy.priorityUnavailableHint}>
-                <select name="priority" disabled={!policyReference?.priorities.length} className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
+                <select name="priority" disabled={!policyReference?.priorities.length} className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
                   <option value="">{copy.policy.allPriorities}</option>
                   {(policyReference?.priorities || []).map((value) => <option key={value} value={value}>{labelFor(value)}</option>)}
                 </select>
               </FormField>
               <FormField label={copy.policy.startStatus} hint={copy.policy.startStatusHint}>
-                <select name="startStatus" className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
+                <select name="startStatus" className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
                   <option value="">{copy.policy.anyStartStatus}</option>
                   {(policyReference?.statuses || []).map((value) => <option key={value} value={value}>{labelFor(value)}</option>)}
                 </select>
               </FormField>
-              <FormField label={copy.policy.targetMinutes} hint={copy.policy.targetMinutesHint}><Input name="targetMinutes" type="number" min={5} max={525600} defaultValue={1440} required className="h-12 rounded-xl bg-dtsc-surface" /></FormField>
-              <FormField label={copy.policy.warningMinutes} hint={copy.policy.warningMinutesHint}><Input name="warningMinutes" type="number" min={1} max={525599} defaultValue={120} className="h-12 rounded-xl bg-dtsc-surface" /></FormField>
+              <FormField label={copy.policy.targetMinutes} hint={copy.policy.targetMinutesHint}><Input name="targetMinutes" type="number" min={5} max={525600} defaultValue={1440} required className="h-12 rounded-control bg-dtsc-surface" /></FormField>
+              <FormField label={copy.policy.warningMinutes} hint={copy.policy.warningMinutesHint}><Input name="warningMinutes" type="number" min={1} max={525599} defaultValue={120} className="h-12 rounded-control bg-dtsc-surface" /></FormField>
             </div>
             <FormField label={copy.policy.stopStatuses} hint={copy.policy.stopStatusesHint}>
-              <div className="grid max-h-56 min-w-0 gap-2 overflow-y-auto rounded-xl border border-dtsc-border bg-dtsc-surface p-3 sm:grid-cols-2">
+              <div className="grid max-h-56 min-w-0 gap-2 overflow-y-auto rounded-control border border-dtsc-border bg-dtsc-surface p-3 sm:grid-cols-2">
                 {(policyReference?.statuses || []).map((status) => (
                   <label key={status} className="flex min-w-0 items-start gap-2 rounded-lg px-2 py-2 text-sm text-dtsc-ink hover:bg-dtsc-page">
                     <input type="checkbox" name="stopStatuses" value={status} className="mt-0.5 h-4 w-4 shrink-0" />
@@ -256,39 +254,39 @@ export function OperationalSlaPanel() {
                 ))}
               </div>
             </FormField>
-            <Button type="submit" disabled={saving} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><Plus className="h-4 w-4" /> {copy.policy.create}</Button>
+            <Button type="submit" disabled={saving}><Plus className="h-4 w-4" /> {copy.policy.create}</Button>
           </form>
 
-          <form onSubmit={bindInstance} className="grid min-w-0 gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
+          <form onSubmit={bindInstance} className="grid min-w-0 gap-3 rounded-group border border-dtsc-border bg-dtsc-page p-4">
             <div>
-              <h3 className="flex items-center gap-2 font-black text-dtsc-ink"><Link2 className="h-4 w-4 text-cyan-700 dark:text-cyan-300" /> {copy.binding.title}</h3>
+              <h3 className="flex items-center gap-2 font-semibold text-dtsc-ink"><Link2 className="h-4 w-4 text-dtsc-blue" /> {copy.binding.title}</h3>
               <p className="mt-1 text-sm leading-6 text-dtsc-muted">{copy.binding.description}</p>
             </div>
             <FormField label={copy.binding.objectType} hint={copy.binding.objectTypeHint}>
-              <select value={bindingObjectType} onChange={(event) => setBindingObjectType(event.target.value as OperationalSlaObjectType)} className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
+              <select value={bindingObjectType} onChange={(event) => setBindingObjectType(event.target.value as OperationalSlaObjectType)} className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink">
                 {OPERATIONAL_SLA_OBJECT_TYPES.map((value) => <option key={value} value={value}>{copy.objectTypes[value]}</option>)}
               </select>
             </FormField>
             <FormField label={copy.binding.target} hint={copy.binding.targetHint}>
-              <select value={bindingObjectId} onChange={(event) => { setBindingObjectId(event.target.value); setBindingPolicyId(""); }} disabled={targetsLoading} className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
+              <select value={bindingObjectId} onChange={(event) => { setBindingObjectId(event.target.value); setBindingPolicyId(""); }} disabled={targetsLoading} className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
                 <option value="">{targetsLoading ? copy.binding.loading : copy.binding.selectTarget}</option>
                 {targets.map((target) => <option key={target.id} value={target.id}>{target.title} · {labelFor(target.status)}{target.priority ? ` · ${labelFor(target.priority)}` : ""}</option>)}
               </select>
             </FormField>
             <FormField label={copy.binding.policy} hint={copy.binding.policyHint}>
-              <select value={bindingPolicyId} onChange={(event) => setBindingPolicyId(event.target.value)} disabled={!bindingObjectId} className="h-12 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
+              <select value={bindingPolicyId} onChange={(event) => setBindingPolicyId(event.target.value)} disabled={!bindingObjectId} className="h-12 min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink disabled:opacity-60">
                 <option value="">{copy.binding.selectPolicy}</option>
                 {matchingPolicies.map((policy) => <option key={policy.id} value={policy.id}>{policy.name} · {formatDuration(policy.targetMinutes, locale)}</option>)}
               </select>
             </FormField>
-            {selectedTarget && !matchingPolicies.length ? <p role="status" className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">{copy.binding.noMatch(labelFor(selectedTarget.status), selectedTarget.priority ? labelFor(selectedTarget.priority) : null)}</p> : null}
-            <Button type="submit" disabled={saving || !bindingObjectId || !bindingPolicyId} className="rounded-xl bg-dtsc-action text-dtsc-action-text"><AlarmClockCheck className="h-4 w-4" /> {copy.binding.start}</Button>
+            {selectedTarget && !matchingPolicies.length ? <p role="status" className="rounded-control border border-amber-300/60 bg-amber-50/70 p-3 text-sm leading-6 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">{copy.binding.noMatch(labelFor(selectedTarget.status), selectedTarget.priority ? labelFor(selectedTarget.priority) : null)}</p> : null}
+            <Button type="submit" disabled={saving || !bindingObjectId || !bindingPolicyId}><AlarmClockCheck className="h-4 w-4" /> {copy.binding.start}</Button>
             <p className="text-xs leading-5 text-dtsc-muted">{copy.binding.reference(copy.objectTypes[bindingObjectType])}</p>
           </form>
         </div>
 
-        <div className="min-w-0 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-          <h3 className="font-black text-dtsc-ink">{copy.policies.title}</h3>
+        <div className="min-w-0 rounded-group border border-dtsc-border bg-dtsc-page p-4">
+          <h3 className="font-semibold text-dtsc-ink">{copy.policies.title}</h3>
           <div className="mt-4 max-h-[76dvh] space-y-3 overflow-y-auto pr-1">
             {policies.map((policy) => {
               const reference = getOperationalSlaReference(policy.objectType);
@@ -300,7 +298,7 @@ export function OperationalSlaPanel() {
               );
               const objectLabel = isObjectType(policy.objectType) ? copy.objectTypes[policy.objectType] : policy.objectType;
               return (
-                <article key={policy.id} className="rounded-xl border border-dtsc-border bg-dtsc-surface p-4">
+                <article key={policy.id} className="rounded-control border border-dtsc-border bg-dtsc-surface p-4">
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap gap-2">
@@ -308,7 +306,7 @@ export function OperationalSlaPanel() {
                         {policy.priority ? <StatusBadge>{copy.policies.priority}: {labelFor(policy.priority)}</StatusBadge> : null}
                         {policy.startStatus ? <StatusBadge>{copy.policies.start}: {labelFor(policy.startStatus)}</StatusBadge> : null}
                       </div>
-                      <h4 className="mt-2 break-words font-black text-dtsc-ink">{policy.name}</h4>
+                      <h4 className="mt-2 break-words font-semibold text-dtsc-ink">{policy.name}</h4>
                       <p className="mt-2 text-xs leading-5 text-dtsc-muted">{copy.policies.target}: {formatDuration(policy.targetMinutes, locale)} · {copy.policies.warning} {policy.warningMinutes ? `${formatDuration(policy.warningMinutes, locale)} ${copy.policies.before}` : copy.policies.warningDisabled} · {instances.filter((instance) => instance.policyId === policy.id).length} {copy.policies.tracking}</p>
                       <p className="mt-1 text-xs leading-5 text-dtsc-muted">{copy.policies.stop}: {stops.length ? stops.map(labelFor).join(", ") : copy.policies.noAutomaticStop}</p>
                       {invalid ? <p className="mt-2 rounded-lg border border-amber-300/60 bg-amber-50/70 px-2 py-1 text-xs leading-5 text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">{copy.policies.legacyWarning}</p> : null}
@@ -328,7 +326,7 @@ export function OperationalSlaPanel() {
 }
 
 function Metric({ label, value, icon: Icon }: { label: string; value: number; icon: typeof Gauge }) {
-  return <div className="rounded-2xl border border-dtsc-border bg-dtsc-page p-4"><div className="flex items-center justify-between gap-3"><p className="text-xs font-black uppercase tracking-[0.1em] text-dtsc-muted">{label}</p><Icon className="h-4 w-4 text-cyan-700 dark:text-cyan-300" /></div><p className="mt-2 text-3xl font-black text-dtsc-ink">{value}</p></div>;
+  return <div className="rounded-group border border-dtsc-border bg-dtsc-page p-4"><div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold text-dtsc-muted">{label}</p><Icon className="h-4 w-4 text-dtsc-blue" /></div><p className="mt-2 text-3xl font-semibold text-dtsc-ink">{value}</p></div>;
 }
 
 function stringArray(value: unknown) {

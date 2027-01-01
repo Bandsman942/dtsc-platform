@@ -83,7 +83,7 @@ for (const file of [
 }
 for (const file of [
   "components/admin/billing-reconciliation-control.tsx",
-  "components/admin/admin-audit-tables.tsx",
+  "components/admin/audit-log.tsx",
   "components/admin/operational-sla-panel.tsx",
   "components/calendar/calendar-advanced-tools/panel.tsx",
   "components/enterprise/professional/retail-global-readiness.tsx",

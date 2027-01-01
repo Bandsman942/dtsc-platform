@@ -14,10 +14,10 @@ assert.match(page, /getConsoleAccessDecision/);
 assert.match(page, /canAccessAdminSection/);
 assert.doesNotMatch(page, /<Accordion|<AccordionItem/, "legacy wrappers must not surround Console work areas");
 assert.match(page, /<ConsoleSubsection id="platform-indicators"/);
-for (const id of ["ai-usage", "ai-models", "ai-connectors", "ai-safety", "mailings-broadcast", "mailings-newsletter", "mailings-subscribers", "users-list", "platform-identity", "platform-preferences", "platform-flags", "billing-plans", "billing-manual", "billing-payments", "billing-subscriptions", "security-incidents", "security-traces", "security-access"]) {
+for (const id of ["ai-usage", "ai-models", "ai-connectors", "ai-safety", "mailings-broadcast", "mailings-newsletter", "mailings-subscribers", "users-list", "platform-identity", "platform-preferences", "billing-plans", "billing-manual", "billing-payments", "billing-subscriptions", "security-incidents", "security-traces", "security-access"]) {
   assert.ok(page.includes(`id="${id}"`), `Missing workspace subsection ${id}`);
 }
-for (const lib of ["ConsoleAiConfigurationPanel", "ConsoleAiPolicyManager", "ConsoleAiMcpPanel", "ConsoleAiKnowledgeSecurityPanel", "ConsoleAiAlertPanel", "AdminSettingsPanel", "DtscIdentityPanel", "FeatureFlagManager", "PublicPublicationsManager", "CreateUserForm", "ClientOrganizationsPanel", "BillingPlanManager", "ManualSubscriptionPaymentsAdmin", "AdminBillingSubscriptions", "TicketBoard", "AdminAuditTables", "PlatformIncidentManager"]) {
+for (const lib of ["ConsoleAiConfigurationPanel", "ConsoleAiPolicyManager", "ConsoleAiMcpPanel", "ConsoleAiKnowledgeSecurityPanel", "ConsoleAiAlertPanel", "PlatformSettingsForm", "DtscIdentityPanel", "PublicPublicationsManager", "CreateUserForm", "ClientOrganizationsPanel", "BillingPlanManager", "ManualSubscriptionPaymentsAdmin", "AdminBillingSubscriptions", "TicketBoard", "AuditLog", "IncidentBoard", "AccountBoard", "RoleAccessMatrix", "IndividualPermissions"]) {
   assert.match(page, new RegExp(`<${lib}\\b`), `Functional panel lost: ${lib}`);
 }
 assert.match(subsection, /scroll-mt-24/);
@@ -30,7 +30,7 @@ assert.match(subsection, /<section id=\{id\}/);
 const ids = [...page.matchAll(/<ConsoleSubsection id="([^"]+)"/g)].map((m) => m[1]);
 assert.equal(new Set(ids).size, ids.length, "subsection anchors must be unique per rendering branch");
 for (const [name, dict] of [["FR", fr], ["EN", en]]) {
-  for (const key of ["platformIndicators", "aiUsage", "aiModels", "aiConnectors", "aiSafety", "createUser", "mailingsBroadcast", "mailingsNewsletter", "mailingsSubscribers", "userList", "platformIdentity", "platformIdentityText", "platformPreferences", "platformFlags", "billingPlans", "billingManual", "billingPayments", "billingSubscriptions", "incidents", "auditLogs", "securityAccess"]) {
+  for (const key of ["platformIndicators", "aiUsage", "aiModels", "aiConnectors", "aiSafety", "createUser", "mailingsBroadcast", "mailingsNewsletter", "mailingsSubscribers", "userList", "platformIdentity", "platformIdentityText", "platformPreferences", "billingPlans", "billingManual", "billingPayments", "billingSubscriptions", "incidents", "auditLogs", "securityAccess"]) {
     assert.ok(typeof dict[key] === "string" && dict[key].trim(), `${name} missing ${key}`);
   }
 }

@@ -1,3 +1,18 @@
+## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
+
+- Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
+- Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
+- Comptes : une liste et une fiche pour tous les écrans. La fiche montre les rubriques ouvertes, le niveau (gère, consulte, fermé) et l’origine du droit, avec les mêmes règles que les pages.
+- Droits d’accès : trois vues, « Rôles », « Permissions individuelles » et « Second accord ». Les changements sont annoncés avant l’enregistrement. Les droits portent les noms du menu.
+- Réglages : chaque réglage dit son effet et s’enregistre seul, avec un motif. Un contrôle échoue si un réglage affiché n’est lu nulle part.
+- Mode maintenance : les clients lisent leurs pages, l’enregistrement est refusé avec un message clair, et un bandeau les prévient. Connexion, compte, support et paiements déjà commencés restent ouverts.
+- Les limites par défaut de l’assistant ne concernent plus que l’équipe DTSC : un client suit la limite de son offre.
+- L’écran « Fonctionnalités » et ses routes disparaissent : aucun code ne lisait ces interrupteurs. La table reste.
+- Sécurité : incidents en liste et fiche avec leur chronologie ; règle de double authentification avec le nombre de comptes déjà protégés ; connexions en cours lisibles.
+- Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
+- Délais de traitement : déplacés dans Équipe DTSC → Opérations.
+- Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
 ## 2027-01-01 — v1.106.0 candidate — API partenaires lot 2 : socle /api/v1 (#1540)
 
 - `lib/partner-api/http.ts` (pur) : identifiant de requête `req_…`, erreurs `application/problem+json` (RFC 9457) avec code stable, `WWW-Authenticate`, `Retry-After`, en-têtes `RateLimit-*`, pagination par curseur opaque (`limit` 1 à 100, paramètres inconnus refusés).

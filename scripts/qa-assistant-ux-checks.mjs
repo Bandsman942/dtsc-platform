@@ -200,7 +200,7 @@ for (const dangerous of ['"create_draft"', '"label_message"', '"create_event"', 
 }
 assert(googleMcpBindings.includes("isApprovedMcpReadToolName(binding.serverCode, binding.remoteToolName)") && mcpToolAdapter.includes("isApprovedMcpReadToolName(server.code, binding.remoteToolName)"), "Both configuration and runtime must reject unreviewed Google MCP operations");
 assert(mcpGovernance.includes('eventType: "TOOL_CALL", status: "SUCCESS"') && mcpGovernance.includes("_max: { createdAt: true }") && mcpGovernance.includes("readEvidence:"), "MCP real-READ evidence must come only from actual successful remote tool calls, never OAuth or discovery");
-assert(mcpConsoleUi.includes("server.readEvidence === null") && mcpConsoleUi.includes("La recette E2E reste obligatoire"), "MCP Console must distinguish observed historical success, telemetry outage and owner E2E certification");
+assert(mcpConsoleUi.includes("server.readEvidence === null") && mcpConsoleUi.includes("Ces lectures passées ne prouvent pas que le service répond maintenant."), "MCP Console must distinguish observed historical success, telemetry outage and owner E2E certification");
 
 
 

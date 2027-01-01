@@ -1041,7 +1041,7 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
     await signIn(page);
     const key = `E2E-1373-${Date.now()}`;
     const base = `/api/enterprise/${organizationId}`;
-    const modules = ["SUPPLIERS_PURCHASES", "MEETINGS"];
+    const modules = ["SUPPLIERS_PURCHASES", "SITES_WAREHOUSES"];
     const previous = await prisma.enterpriseModule.findMany({ where: { organizationId, moduleCode: { in: modules } }, select: { moduleCode: true, isEnabled: true } });
     const user = await prisma.user.findUniqueOrThrow({ where: { id: fixture.userId }, select: { locale: true } });
     const day = (offset) => new Date(Date.now() + offset * 24 * 60 * 60 * 1000);
@@ -1116,9 +1116,9 @@ test.describe.serial("Shop 2.0 Iteration 4 global behavioral acceptance", () => 
       await expect(rows).toHaveCount(0);
       expect((await prisma.enterpriseSupplier.findUniqueOrThrow({ where: { id: suppliers[0].id } })).archivedAt).not.toBeNull();
 
-      // The keyboard contract of the rail of indicators, formerly read on Stock (#1366), Sales (#1368), Purchases and Validations (#1513): in Meetings it must overflow at 320 px.
+      // The keyboard contract of the rail of indicators, formerly read on Stock (#1366), Sales (#1368), Purchases, Validations (#1513) and Meetings (#1530): in Sites and warehouses it must overflow at 320 px.
       await page.setViewportSize({ width: 320, height: 900 });
-      await page.goto("/enterprise-modules/MEETINGS");
+      await page.goto("/enterprise-modules/SITES_WAREHOUSES");
       await expectMetricRailKeyboard(page, page.locator("[data-workspace-metrics] [data-horizontal-rail]").first());
     } finally {
       await prisma.user.update({ where: { id: fixture.userId }, data: { locale: user.locale } });

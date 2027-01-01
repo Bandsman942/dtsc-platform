@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildUrlForHostType, getAuthCookieDomain, getCurrentHostType, getDashboardUrl, getSignInUrl, type HostType } from "@/lib/domains";
+import { maintenanceMessage, maintenanceRefuses } from "@/lib/maintenance";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { SESSION_HEARTBEAT_THROTTLE_MS } from "@/lib/session-config";
 import { shouldUseSecureSessionCookie } from "@/lib/session-cookie-security";
@@ -249,6 +250,10 @@ export async function middleware(request: NextRequest) {
       if (!hasDtscInternalContext(session)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+    }
+    if (isMutatingApiRequest && await maintenanceRefuses(pathname, { staff: hasDtscInternalContext(session), signedIn: Boolean(session) })) {
+      const message = maintenanceMessage(request.cookies.get("dtsc_locale")?.value);
+      return NextResponse.json({ error: message, message, reasonCode: "MAINTENANCE" }, { status: 503, headers: { "Retry-After": "300", "Cache-Control": "no-store" } });
     }
     return NextResponse.next();
   }

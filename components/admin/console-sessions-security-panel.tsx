@@ -1,38 +1,22 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { MonitorSmartphone, Search, ShieldCheck, RefreshCw, ShieldAlert } from "lucide-react";
+import { Search } from "lucide-react";
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import { securityRefusal } from "@/lib/console/security-refusals";
+import { formatUserDateTime, type UserDatePreferences } from "@/lib/user-format";
 
 type Row = { id: string; userId: string; name: string; email: string; device: string; createdAt: string; lastSeenAt: string; current: boolean };
 type Result = { sessions: Row[]; total: number; nextCursor: string | null };
 
-const messages = {
-  fr: {
-    title: "Sécurité des connexions", help: "Registre des sessions actives : accès réservé aux responsables habilités de DTSC.",
-    search: "Utilisateur, email ou nom", refresh: "Actualiser", total: "Sessions actives",
-    last: "Dernière activité", current: "Session actuelle", load: "Afficher plus", revoke: "Révoquer",
-    empty: "Aucune session trouvée.", error: "Impossible de charger les sessions.", reason: "Motif obligatoire de révocation",
-    password: "Votre mot de passe DTSC", confirm: "Confirmer la révocation", cancel: "Annuler",
-    warning: "Cette action interrompt immédiatement les accès serveur de cette session. Le motif et l'auteur sont audités.",
-    success: "Session révoquée avec succès.", disabled: "Lecture seule : seuls les profils autorisés peuvent révoquer.",
-  },
-  en: {
-    title: "Sign-in security", help: "Active session register: access restricted to authorized DTSC personnel.",
-    search: "User, email or name", refresh: "Refresh", total: "Active sessions",
-    last: "Last activity", current: "Current session", load: "Load more", revoke: "Revoke",
-    empty: "No sessions found.", error: "Unable to load sessions.", reason: "Mandatory revocation reason",
-    password: "Your DTSC password", confirm: "Confirm revocation", cancel: "Cancel",
-    warning: "This immediately terminates server access from the selected session. The reason and actor are audited.",
-    success: "Session revoked.", disabled: "Read-only: only authorized staff can revoke sessions.",
-  },
-} as const;
-
-export function ConsoleSessionsSecurityPanel({ locale = "fr", canManage = false }: { locale?: string; canManage?: boolean }) {
-  const t = locale === "en" ? messages.en : messages.fr;
+export function ConsoleSessionsSecurityPanel({ canManage, preferences }: { canManage: boolean; preferences: UserDatePreferences }) {
+  const { tr, locale } = useConsoleCopy();
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
@@ -50,12 +34,12 @@ export function ConsoleSessionsSecurityPanel({ locale = "fr", canManage = false 
       if (nextCursor) params.set("cursor", nextCursor);
       const res = await fetch("/api/admin/security/sessions?" + params.toString(), { cache: "no-store" });
       const body = await res.json().catch(() => null) as Result & { error?: string };
-      if (!res.ok) throw new Error(body?.error || t.error);
+      if (!res.ok) throw new Error(tr("Les connexions n’ont pas pu être lues. Réessayez."));
       setRows((prev) => nextCursor ? [...prev, ...body.sessions] : body.sessions);
       setTotal(body.total);
       setCursor(body.nextCursor);
       setLoaded(true);
-    } catch (e) { toastError(e instanceof Error ? e.message : t.error); }
+    } catch (e) { toastError(e instanceof Error ? e.message : tr("Connexion interrompue. Réessayez.")); }
     finally { setBusy(false); }
   }
   useEffect(() => { void load(undefined, ""); }, []); // Initial request, no background polling.
@@ -68,64 +52,57 @@ export function ConsoleSessionsSecurityPanel({ locale = "fr", canManage = false 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId: selected.userId, sessionId: selected.id, reason, password }),
       });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error || t.error);
+      if (!res.ok) throw new Error(securityRefusal(res.status, locale));
       setSelected(null); setPassword(""); setReason("");
-      toastSuccess(t.success);
+      toastSuccess(tr("Connexion fermée."));
       if (selected.current) window.location.assign("/session-expired");
       else await load();
-    } catch (e) { toastError(e instanceof Error ? e.message : t.error); }
+    } catch (e) { toastError(e instanceof Error ? e.message : tr("Connexion interrompue. Réessayez.")); }
     finally { setBusy(false); }
   }
+  /** A browser says who it is in a long technical line: only its name and its system are useful here. */
+  const device = (agent: string) => {
+    const browser = /Edg\//.test(agent) ? "Edge" : /OPR\//.test(agent) ? "Opera" : /Firefox\//.test(agent) ? "Firefox" : /Chrome\//.test(agent) ? "Chrome" : /Safari\//.test(agent) ? "Safari" : null;
+    const system = /Android/.test(agent) ? "Android" : /iPhone|iPad/.test(agent) ? "iOS" : /Windows/.test(agent) ? "Windows" : /Mac OS/.test(agent) ? "macOS" : /Linux/.test(agent) ? "Linux" : null;
+    return [browser, system].filter(Boolean).join(" · ") || tr("Appareil non reconnu");
+  };
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-base font-bold text-dtsc-ink"><ShieldCheck className="h-5 w-5 text-dtsc-blue" />{t.title}</h3>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-dtsc-muted">{t.help}</p>
-          <p className="mt-2 text-sm font-bold text-dtsc-blue">{t.total} : {total}</p>
-        </div>
-        <Button variant="outline" disabled={busy} onClick={() => void load()} className="min-h-11 rounded-xl"><RefreshCw className="mr-2 h-4 w-4" />{t.refresh}</Button>
+    <section data-console-sessions className="min-w-0 space-y-4 border-t border-dtsc-border pt-6">
+      <div className="min-w-0">
+        <h3 className="text-heading text-dtsc-ink">{tr("Connexions en cours")}</h3>
+        <p className="mt-1 max-w-3xl text-sm text-dtsc-muted">{loaded ? tr("Connexions ouvertes, tous comptes confondus : {0}.", [total.toLocaleString(preferences.locale === "en" ? "en-US" : "fr-FR")]) : tr("Lecture…")} {canManage ? tr("En fermer une déconnecte la personne aussitôt.") : ""}</p>
       </div>
-      {!canManage && <p className="text-xs text-dtsc-muted">{t.disabled}</p>}
-      <form onSubmit={(e) => { e.preventDefault(); void load(undefined, search); }} className="flex flex-col gap-2 sm:flex-row">
-        <label className="min-w-0 flex-1 space-y-1 text-sm font-semibold text-dtsc-ink">
-          <span>{t.search}</span>
-          <Input type="search" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} placeholder={t.search} />
-        </label>
-        <Button type="submit" disabled={busy} className="min-h-11 self-end"><Search className="mr-2 h-4 w-4" />{t.search}</Button>
+      <form role="search" onSubmit={(e) => { e.preventDefault(); void load(undefined, search); }} className="flex min-w-0 gap-2 sm:max-w-xl">
+        <Input type="search" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} aria-label={tr("Nom ou e-mail")} placeholder={tr("Nom ou e-mail")} />
+        <Button type="submit" variant="outline" disabled={busy}><Search aria-hidden="true" />{tr("Chercher")}</Button>
       </form>
-      <div className="space-y-2" aria-live="polite">
-        {rows.map((row) => <article key={row.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <MonitorSmartphone className="mt-0.5 h-5 w-5 shrink-0 text-dtsc-blue" />
-            <div className="min-w-0 space-y-1">
-              <p className="break-words text-sm font-semibold text-dtsc-ink">{row.name} · {row.email}</p>
-              <p className="break-words text-xs text-dtsc-muted">{row.device}</p>
-              <p className="text-xs text-dtsc-muted">{t.last} : {new Date(row.lastSeenAt).toLocaleString(locale === "en" ? "en-GB" : "fr-FR")}</p>
-              {row.current ? <p className="text-xs font-semibold text-dtsc-blue">{t.current}</p> : null}
+      <div className="min-w-0 divide-y divide-dtsc-border border-y border-dtsc-border" aria-live="polite">
+        {rows.map((row) => (
+          <div key={row.id} data-console-session className="min-w-0 py-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="break-words text-body font-semibold text-dtsc-ink [overflow-wrap:anywhere]">{row.name}</p>
+                <p className="break-words text-meta text-dtsc-muted [overflow-wrap:anywhere]">{row.email} · {device(row.device)} · {tr("vu le {0}", [formatUserDateTime(row.lastSeenAt, preferences)])}</p>
+                {row.current ? <StatusBadge tone="info">{tr("Cet appareil")}</StatusBadge> : null}
+              </div>
+              {canManage && selected?.id !== row.id ? <Button type="button" disabled={busy} variant="outline" aria-label={tr("Fermer la connexion de {0}", [row.name])} onClick={() => { setSelected(row); setReason(""); setPassword(""); }}>{tr("Fermer")}</Button> : null}
             </div>
+            {selected?.id === row.id ? (
+              <form onSubmit={(e) => void revoke(e)} className="mt-3 grid min-w-0 max-w-xl gap-4 rounded-group border border-dtsc-warning/25 bg-dtsc-warning-soft p-4">
+                <p className="text-sm text-dtsc-ink">{tr("La personne devra se connecter de nouveau. Votre motif est gardé dans le journal.")}</p>
+                <FormField label={tr("Motif")} hint={tr("10 caractères au moins.")} required><Input required minLength={10} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></FormField>
+                <FormField label={tr("Votre mot de passe")} required><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></FormField>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={busy || reason.trim().length < 10 || !password}>{tr("Fermer la connexion")}</Button>
+                  <Button variant="outline" type="button" disabled={busy} onClick={() => { setSelected(null); setPassword(""); }}>{tr("Annuler")}</Button>
+                </div>
+              </form>
+            ) : null}
           </div>
-          {canManage ? <Button type="button" disabled={busy} variant="outline" onClick={() => { setSelected(row); setReason(""); setPassword(""); }}
-            className="min-h-11 w-full rounded-xl sm:w-auto sm:shrink-0"><ShieldAlert className="mr-2 h-4 w-4" />{t.revoke}</Button> : null}
-        </article>)}
-        {loaded && rows.length === 0 ? <p className="p-4 text-sm text-dtsc-muted">{t.empty}</p> : null}
+        ))}
+        {loaded && rows.length === 0 ? <p className="py-4 text-sm text-dtsc-muted">{tr("Aucune connexion ne correspond.")}</p> : null}
       </div>
-      {cursor ? <Button type="button" variant="outline" onClick={() => void load(cursor)} disabled={busy}>{t.load}</Button> : null}
-      {canManage && selected ? <form onSubmit={(e) => void revoke(e)} className="space-y-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4">
-        <h4 className="text-sm font-bold text-dtsc-ink">{t.confirm} · {selected.email}</h4>
-        <p className="text-sm leading-6 text-dtsc-muted">{t.warning}</p>
-        <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">{t.reason}
-          <Input required minLength={10} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
-        </label>
-        <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">{t.password}
-          <PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || reason.trim().length < 10 || !password}>{t.confirm}</Button>
-          <Button variant="outline" type="button" disabled={busy} onClick={() => { setSelected(null); setPassword(""); }}>{t.cancel}</Button>
-        </div>
-      </form> : null}
+      {cursor ? <Button type="button" variant="outline" onClick={() => void load(cursor)} disabled={busy}>{tr("Afficher plus")}</Button> : null}
     </section>
   );
 }

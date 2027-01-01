@@ -189,7 +189,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       new URLSearchParams({ organizationId: rows[1].id, search: email }));
     expect(filtered.ok()).toBeTruthy();
     expect((await filtered.json()).pagination.total).toBe(0);
-    await visit("/admin/platform-settings?focus=platform-flags");
+    await visit("/admin/platform-settings?focus=platform-history");
     await visit("/admin/legal");
     await visit("/admin/security-audit?source=API&result=ERROR");
     await visit("/admin/content?published=archived");
@@ -198,9 +198,10 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await expect(page.locator('input[name="' + role + '"][type="checkbox"]')).toHaveCount(17);
     }
     await page.route("**/api/admin/access", route => route.abort());
-    const saveAccess = page.locator("[data-admin-access-form] button");
+    await page.locator('input[name="SUPPORT"][value="visits"]').click();
+    const saveAccess = page.locator("[data-role-access-changes]").getByRole("button", { name: "Enregistrer", exact: true });
     await saveAccess.click();
-    await expect(page.getByText("Les droits d’administration n’ont pas été confirmés", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("Connexion interrompue. Votre choix est conservé", { exact: false }).first()).toBeVisible();
     await expect(saveAccess).toBeEnabled();
     await page.unroute("**/api/admin/access");
     const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
@@ -225,7 +226,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await expect(page.locator("a[href='/admin/module-maturity']").filter({hasText:"Preuves en attente"})).toBeVisible();
     const profile=await ctx.request.get(base+"/api/admin/exports/audit?version=2&source=API&result=ERROR");
     expect(profile.ok()).toBeTruthy();
-    expect(await profile.text()).toContain('"Source"');
+    expect(await profile.text()).toContain('"Événement"');
     // #1320: business labels, mobile accounts, browser Back and the main action in dark mode.
     await visit("/admin/users?search=" + email);
     await page.locator("[data-list-filters]").click();
@@ -234,21 +235,24 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.keyboard.press("Escape");
     await expect(panel1426).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
-    const accounts = page.locator("[data-console-users-mobile]");
-    const account = page.locator("[data-console-user-detail]");
-    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    // #1533: one sheet for every width. It has its own address, so Back closes it.
+    const accounts = page.locator("[data-account-list]");
+    const account = page.locator("[data-console-record]");
+    await accounts.locator("a").first().click();
     await expect(account).toBeVisible();
-    await account.getByLabel("Messages par jour").fill("77");
-    await account.getByRole("button", { name: "Enregistrer" }).click();
+    await account.getByRole("button", { name: "Limites de l’assistant" }).click();
+    const limits = page.getByRole("dialog", { name: /Limites/ });
+    await limits.getByLabel("Messages par jour").fill("77");
+    await limits.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id: prefix } })).dailyMessageLimit).toBe(77);
     // The save refreshes the page: the detail stays open and Back still closes it, on the same address.
     await expect(account).toBeVisible();
     await page.goBack();
     await expect(account).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/admin/users");
-    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    await accounts.locator("a").first().click();
     await expect(account).toBeVisible();
-    await page.getByRole("button", { name: "Fermer la vue plein écran" }).click();
+    await account.getByRole("link", { name: "Retour à la liste" }).click();
     await expect(account).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
     // #1512: the list of a register, its form in one step, and Back that never loses what was typed.
@@ -279,7 +283,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await chip.hover();
     await expect(chip).toHaveCSS("background-color", designRgb("soft"));
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit", "/admin/security-audit?focus=security-access"]) {
+    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings", "/admin/security-audit", "/admin/security-audit?focus=security-access"]) {
       await visit(path);
       const small = await page.locator("main").first().evaluate(main => [...main.querySelectorAll("button, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])")]
         .map(element => ({ box: element.getBoundingClientRect(), name: element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("name") }))
@@ -297,8 +301,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       ["/admin/overview", ["Active client organizations", "Platform health"]],
       ["/admin/users?search=" + email, ["Accounts", "Administrator"]],
       ["/admin/subscriptions?search=" + prefix, ["Active"]],
-      ["/admin/access", ["Administration access rights", "Site visits"]],
-      ["/admin/platform-settings?focus=platform-preferences", ["Global settings"]],
+      ["/admin/access", ["Access", "Security and log"]],
+      ["/admin/platform-settings?focus=platform-preferences", ["Maintenance mode"]],
     ]) {
       await visit(path);
       const main = page.locator("main").first();
