@@ -1,109 +1,185 @@
 "use client";
 
-import { ErpDesign2Metric, ErpDesign2RegisterSection } from "@/components/enterprise/professional/erp-design2-register";
-import { CoordinationDesign2Tools, coordinationDesign2Locale } from "@/components/enterprise/professional/coordination-design2-tools";
-
-import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
-import { enterpriseApprovalTargetLabel as canonicalApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
-import { Eye } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
-import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
-import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleSection } from "@/components/workspace/module-workspace";
-import { StatusBadge } from "@/components/workspace/status-badge";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCheck, ExternalLink, RefreshCcw, Send, Undo2, UserRoundCog, X } from "lucide-react";
+import { ApprovalCoordinationPanel, type ApprovalRecord, type ApprovalRow } from "@/components/enterprise/core-v2/approval-coordination-panel";
+import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
+import { approvalStatus, approvalTone } from "@/components/enterprise/core-v2/request-coordination-panel";
+import { performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
+import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { FinanceDecisionDialog, FinanceRecordDialog, type FinanceDecision } from "@/components/enterprise/professional/finance-register";
+import { useHrSaver } from "@/components/enterprise/professional/hr-contracts-view";
+import { HrRegister } from "@/components/enterprise/professional/hr-register";
+import { professionalErpDate, professionalErpMoney, useProfessionalErpLocale, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { ProfessionalLoading, ProfessionalTabs, professionalMutation, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { RegisterStanding, useAddress } from "@/components/enterprise/professional/register-parts";
+import { FormerRecords, isConflict, priorityWords, workError, workText, type FormerRecord } from "@/components/enterprise/professional/work-parts";
 import { useToastMessage } from "@/components/ui/use-toast-message";
-import { ApprovalCoordinationPanel } from "@/components/enterprise/core-v2/approval-coordination-panel";
-import { NativeSelect, formatEnterpriseDate, statusLabel, statusTone } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { useEnterpriseV2Collection } from "@/components/enterprise/core-v2/use-enterprise-v2-collection";
+import { BusinessListItem } from "@/components/workspace/business-list";
+import type { BusinessContextAction } from "@/components/workspace/context-actions";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { StatusBadge } from "@/components/workspace/status-badge";
+import { enterpriseApprovalTargetLabel as canonicalApprovalTargetLabel } from "@/lib/enterprise/approval-targets";
 
-type Approval = { id: string; targetEntityType: string; targetEntityId: string; requestedByUserId: string; approverUserId: string; status: string; requestedAt: string; decidedAt: string | null; decisionComment: string | null; revision: number; target: { title: string; priority?: string | null; status?: string | null } | null };
-type LegacyRecord = { id: string; title: string; description: string | null; status: string; updatedAt: string };
+const QUEUES = ["pending", "corrections", "mine", "treated", "all"] as const;
+type Queue = (typeof QUEUES)[number];
+type Extra = { lists?: Partial<Record<Queue, number>>; statusTotals?: Record<string, number> };
+const FAMILIES = ["MONEY", "PEOPLE", "STOCK", "WORK"] as const;
+type Decision = "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "DELEGATE" | "RESUBMIT" | "CANCEL";
+const ID = /^[A-Za-z0-9_-]{1,191}$/;
 
-const APPROVAL_TARGET_TYPES = [
-  "EnterpriseRequest",
-  "EnterpriseTask",
-  "EnterpriseMeeting",
-  "EnterprisePurchase",
-  "EnterpriseStockTransfer",
-  "EnterpriseInventoryCount",
-  "EnterpriseStockAdjustment",
-  "EnterpriseStockLotReclassification",
-  "EnterpriseSupplierReturnRequest",
-  "EnterpriseInventoryReturnRecoveryAssessment",
-  "EnterpriseBudget",
-  "EnterpriseExpense",
-  "EnterpriseAccountTransfer",
-  "EnterpriseFundingOperation",
-  "EnterpriseJournalEntry",
-  "EnterprisePayment",
-  "EnterpriseSalesInvoice",
-  "EnterpriseSupplierInvoiceReview",
-  "EnterpriseSupplierInvoiceApproval",
-  "EnterpriseFinancialClose",
-  "EnterpriseCashSession",
-  "EnterpriseReconciliationSession",
-  "EnterpriseOpeningBalanceApproval",
-  "EnterpriseSalesCreditNoteApproval",
-  "EnterpriseSupplierCreditNoteApproval",
-  "EnterpriseLeaveRequest",
-  "EnterpriseEmploymentContract",
-  "EnterpriseTimesheet",
-  "EnterprisePayrollRun",
-  "EnterpriseProjectMilestone",
-  "PharmacyQualityIncident",
-] as const;
+/** The kind, then the name: the same words in the list, in the record and in the notification. */
+const nameOf = (locale: ProfessionalErpLocale, approval: ApprovalRow) => [canonicalApprovalTargetLabel(approval.targetEntityType, locale), approval.fact?.name].filter(Boolean).join(" · ");
+const amountOf = (locale: ProfessionalErpLocale, approval: ApprovalRow) => approval.fact?.amount && approval.fact.currency ? professionalErpMoney(approval.fact.amount, approval.fact.currency, locale) : undefined;
 
-export function EnterpriseApprovalsWorkspace({ organizationId, organizationName = "Entreprise", locale, legacyRecords = [] }: { organizationId: string; organizationName?: string; locale?: string | null; legacyRecords?: LegacyRecord[] }) {
-  const searchParams = useSearchParams(); const deepLinkedApprovalId = searchParams.get("approval");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [status, setStatus] = useState("");
-  const [queue, setQueue] = useState("pending"); const [entityType, setEntityType] = useState(""); const [search, setSearch] = useState(""); const [page, setPage] = useState(1); const [refreshKey, setRefreshKey] = useState(0); const [detail, setDetail] = useState<Approval | null>(null); const [deepLinkResolved, setDeepLinkResolved] = useState(false); const [message, setMessage] = useState("");
-  useToastMessage(message);
-  const params = useMemo(() => { const value = new URLSearchParams({ page: String(page), pageSize: "20", queue }); if (entityType) value.set("entityType", entityType); if (search.trim()) value.set("search", search.trim()); if (status) value.set("status", status); if (dateFrom) value.set("dateFrom", dateFrom); if (dateTo) value.set("dateTo", dateTo); return value; }, [dateFrom, dateTo, entityType, page, queue, search, status]);
-  const collection = useEnterpriseV2Collection<Approval>({ endpoint: `/api/enterprise/${organizationId}/approvals`, params, refreshKey });
+/** What waits for a decision of this person, the oldest first; then what comes back to them, what they wait for, and what is behind. */
+export function EnterpriseApprovalsWorkspace({ organizationId, organizationName, title, legacyRecords = [], footer }: { organizationId: string; organizationName: string; title: string; legacyRecords?: FormerRecord[]; footer?: ReactNode }) {
+  const locale = useProfessionalErpLocale();
+  const t = workText(locale);
+  const router = useRouter();
+  const endpoint = `/api/enterprise/${organizationId}/approvals`;
+  const [address, changeAddress] = useAddress();
+  const asked = address.get("queue") || "";
+  const queue: Queue = QUEUES.find((id) => id === asked) || "pending";
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [lists, setLists] = useState<Extra["lists"]>();
+  const [opened, setOpened] = useState<{ id: string; name: string } | null>(null);
+  const [record, setRecord] = useState<ApprovalRecord | null>(null);
+  const [recordError, setRecordError] = useState("");
+  const [decision, setDecision] = useState<FinanceDecision | null>(null);
+  const [message, setMessage] = useState("");
+  const turn = useRef(0);
+  useToastMessage(message, "error");
 
+  const open = useCallback(async (id: string, name = "", keep = false) => {
+    const mine = ++turn.current;
+    const url = `${endpoint}/${encodeURIComponent(id)}`;
+    const load = () => professionalRequest<ApprovalRecord>(`${url}/coordination`);
+    setOpened({ id, name });
+    if (!keep) setRecord(null);
+    setRecordError("");
+    try {
+      let body = await load();
+      const { capabilities, versions, approval } = body;
+      // Whoever decides judges a version that can no longer change. It is written as they open it, and nobody has to ask for it.
+      if (!versions.length && (capabilities.canApprove || capabilities.canReject || capabilities.canRequestCorrection)) {
+        await professionalMutation(`${url}/actions`, { action: "PREPARE_REVIEW", revision: approval.revision });
+        body = await load();
+      }
+      if (mine === turn.current) setRecord(body);
+      return true;
+    } catch (issue) { if (mine === turn.current) setRecordError(workError(locale, issue).message || workText(locale)("unavailable")); return false; }
+  }, [endpoint, locale]);
+  const changed = useCallback(() => { setRefreshKey((value) => value + 1); setOpened((current) => { if (current) void open(current.id, current.name, true); return current; }); }, [open]);
+  const { saving, error, setError, save } = useHrSaver(changed);
+
+  const linked = address.get("approval") || (address.get("entityType") === "EnterpriseApproval" ? address.get("recordId") : "") || "";
   useEffect(() => {
-    if (!deepLinkedApprovalId || deepLinkResolved) return;
-    const visible = collection.items.find((item) => item.id === deepLinkedApprovalId);
-    if (visible) { setDetail(visible); setDeepLinkResolved(true); return; }
-    if (collection.loading) return;
-    void fetch(`/api/enterprise/${organizationId}/approvals/${deepLinkedApprovalId}/coordination`, { cache: "no-store" })
-      .then(async (response) => ({ response, body: await response.json().catch(() => null) as { approval?: Omit<Approval, "target">; message?: string } | null }))
-      .then(({ response, body }) => { if (response.ok && body?.approval) setDetail({ ...body.approval, target: null }); else setMessage(body?.message || enterpriseCoreT(locale, "approvals.this.approval.is.unavailable")); setDeepLinkResolved(true); });
-  }, [collection.items, collection.loading, deepLinkResolved, deepLinkedApprovalId, locale, organizationId]);
+    if (!ID.test(linked)) return;
+    void open(linked).then((found) => { if (!found) { setOpened(null); setMessage(""); setMessage(workText(locale)("unavailable")); } });
+  }, [linked, locale, open]);
+  const close = () => { turn.current++; setOpened(null); setRecord(null); if (linked) changeAddress((params) => ["approval", "recordId", "entityType"].forEach((name) => params.delete(name))); };
 
-  const targetChoices = APPROVAL_TARGET_TYPES.map((targetType) => ({ id: targetType, label: approvalTargetLabel(locale, targetType) }));
+  function decide(action: Decision) {
+    if (!record || !opened) return;
+    const { approval, capabilities, versions, delegates } = record;
+    const [latest] = versions;
+    const identity = (action === "APPROVE" && capabilities.approveNeedsIdentity) || (action === "REJECT" && capabilities.rejectNeedsIdentity);
+    const label = t(`a.act.${action}`);
+    const held = { opened, record };
+    setError("");
+    setDecision({
+      title: label, description: [nameOf(locale, approval), amountOf(locale, approval)].filter(Boolean).join(" · "), confirmLabel: label, consequence: t(`a.told.${action}`), destructive: action === "REJECT" || action === "CANCEL",
+      reason: action === "APPROVE" || action === "DELEGATE" ? "optional" : action === "CANCEL" ? undefined : "required", reasonMax: 3000, stepUp: identity ? "APPROVE" : undefined,
+      fields: action === "DELEGATE" ? <Field label={t("a.delegate")} help=""><NativeSelect name="delegateUserId" required items={[{ id: "", label: t("a.choosePerson") }, ...delegates]} /></Field> : undefined,
+      submit: async (form) => {
+        await save(async () => {
+          if (identity) await performFinanceCriticalStepUp(form, "APPROVE", locale);
+          try {
+            await professionalMutation(`${endpoint}/${approval.id}/actions`, {
+              action, revision: approval.revision, decisionComment: String(form.get("reason") || "").trim() || undefined, delegateUserId: String(form.get("delegateUserId") || "") || undefined,
+              // The decision bears on the version that was read, and on no other.
+              reviewedVersionId: action === "APPROVE" || action === "REJECT" ? latest?.id : undefined, idempotencyKey: `ui:${approval.id}:${approval.revision}:${action}:${latest?.id || "none"}`,
+            });
+          } catch (issue) { if (isConflict(issue)) changed(); throw workError(locale, issue); }
+        }, t(action === "APPROVE" || action === "REJECT" ? "a.done" : "a.doneOther"), () => setDecision(null));
+      },
+    });
+    // The foot of the record closed it: it stays under the decision.
+    setOpened(held.opened); setRecord(held.record);
+  }
+  const actions = record ? approvalActions(record, locale, decide, (url) => router.push(url)) : [];
+  const next = ["APPROVE", "decide", "RESUBMIT", "fix"].find((id) => actions.some((action) => action.id === id));
 
-  return <div className="grid min-w-0 gap-5">
-    <ModuleMetrics label={enterpriseCoreT(locale, "approvals.approval.indicators")}><ErpDesign2Metric tone="sky" label={enterpriseCoreT(locale, "approvals.queue")} value={collection.pagination.total} /><ErpDesign2Metric tone="amber" label={enterpriseCoreT(locale, "approvals.pending.here")} value={collection.items.filter((item) => item.status === "PENDING").length} /><ErpDesign2Metric tone="emerald" label={enterpriseCoreT(locale, "approvals.corrections")} value={collection.items.filter((item) => item.status === "CORRECTION_REQUESTED").length} /><ErpDesign2Metric tone="violet" label={enterpriseCoreT(locale, "tasks.historicalMetric")} value={legacyRecords.length} /></ModuleMetrics>
-    <ErpDesign2RegisterSection title={enterpriseCoreT(locale, "approvals.approval.queue")} description={enterpriseCoreT(locale, "approvals.the.default.view.prioritizes.decisions.assigned.to.you")} count={`${collection.pagination.total}`}>
-      <div className="grid gap-2 border-y border-dtsc-border py-3 md:grid-cols-3">
-        <div className="flex min-w-0 gap-2 overflow-x-auto"><Button variant={queue === "pending" ? "default" : "outline"} onClick={() => { setQueue("pending"); setStatus(""); setPage(1); }} className="shrink-0">{enterpriseCoreT(locale, "status.PENDING")}</Button><Button variant={queue === "corrections" ? "default" : "outline"} onClick={() => { setQueue("corrections"); setStatus(""); setPage(1); }} className="shrink-0">{enterpriseCoreT(locale, "approvals.corrections")}</Button><Button variant={queue === "treated" ? "default" : "outline"} onClick={() => { setQueue("treated"); setStatus(""); setPage(1); }} className="shrink-0">{enterpriseCoreT(locale, "approvals.processed")}</Button></div>
-        <NativeSelect value={entityType} onChange={(value) => { setEntityType(value); setPage(1); }} items={[{ id: "", label: enterpriseCoreT(locale, "approvals.all.business.contexts") }, ...targetChoices]} />
-        <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={enterpriseCoreT(locale, "approvals.search.context")} />
-      </div>
-      <CoordinationDesign2Tools kind="approvals" organizationId={organizationId} organizationName={organizationName}
-        title={enterpriseCoreT(locale, "approvals.approval.queue")} locale={coordinationDesign2Locale(locale)} filters={params}
-        status={status} statuses={[{ id: "", label: enterpriseCoreT(locale, "requests.all.statuses") }, ...["PENDING", "CORRECTION_REQUESTED", "APPROVED", "REJECTED", "CANCELLED"].map((id) => ({ id, label: statusLabel(locale, id) }))]}
-        onStatusChange={(next) => { setStatus(next); if (next === "PENDING") setQueue("pending"); else if (next === "CORRECTION_REQUESTED") setQueue("corrections"); else if (next) setQueue("treated"); setPage(1); }} dateFrom={dateFrom} dateTo={dateTo}
-        onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} />
-      {collection.loading ? <p className="py-8 text-center text-sm text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : collection.items.length ? <BusinessList ariaLabel={enterpriseCoreT(locale, "approvals.approvals")}>{collection.items.map((approval) => <BusinessListItem key={approval.id} title={approval.target?.title || approvalTargetLabel(locale, approval.targetEntityType)} status={<StatusBadge tone={statusTone(approval.status)}>{statusLabel(locale, approval.status)}</StatusBadge>} meta={`${approvalTargetLabel(locale, approval.targetEntityType)} · ${formatEnterpriseDate(approval.requestedAt, locale)}`} description={approval.decisionComment || (approval.status === "PENDING" ? enterpriseCoreT(locale, "approvals.decision.required") : enterpriseCoreT(locale, "meetings.decision.recorded"))} onOpen={() => setDetail(approval)} openLabel={enterpriseCoreT(locale, "approvals.open.approval")} actions={<ContextActions label={enterpriseCoreT(locale, "approvals.approval.actions")} actions={approvalActions(approval, locale, setDetail)} />} />)}</BusinessList> : <EmptyState compact title={enterpriseCoreT(locale, "approvals.no.approvals")} description={collection.error || enterpriseCoreT(locale, "approvals.nothing.to.process.in.this.view")} />}
-      <div className="mt-3 flex items-center justify-between border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{enterpriseCoreT(locale, "common.page", { current: collection.pagination.page, total: collection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{enterpriseCoreT(locale, "common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "common.next")}</Button></div></div>
-    </ErpDesign2RegisterSection>
-    {legacyRecords.length ? <ModuleSection title={enterpriseCoreT(locale, "approvals.historical.validations")} description={enterpriseCoreT(locale, "approvals.legacy.validation.records.are.read.only")}><BusinessList ariaLabel={enterpriseCoreT(locale, "approvals.legacy.aria")}>{legacyRecords.map((record) => <BusinessListItem key={record.id} title={record.title} status={<StatusBadge>{enterpriseCoreT(locale, "tasks.historyBadge")}</StatusBadge>} meta={statusLabel(locale, record.status)} description={record.description || formatEnterpriseDate(record.updatedAt, locale)} />)}</BusinessList></ModuleSection> : null}
-    <Dialog open={Boolean(detail)} onClose={() => setDetail(null)} title={detail?.target?.title || (detail ? approvalTargetLabel(locale, detail.targetEntityType) : "")} presentation="editor" className="max-w-5xl">{detail ? <div className="grid gap-3 text-sm"><StatusBadge tone={statusTone(detail.status)}>{statusLabel(locale, detail.status)}</StatusBadge><p>{enterpriseCoreT(locale, "approvals.requested")} : {formatEnterpriseDate(detail.requestedAt, locale)}</p><p>{enterpriseCoreT(locale, "approvals.target")} : {approvalTargetLabel(locale, detail.targetEntityType)}</p>{detail.decisionComment ? <p className="rounded-xl border border-dtsc-border p-3 text-dtsc-muted">{detail.decisionComment}</p> : null}<ApprovalCoordinationPanel organizationId={organizationId} approvalId={detail.id} locale={locale} onChanged={() => { setRefreshKey((value) => value + 1); }} /></div> : null}</Dialog>
-  </div>;
+  const columns = useMemo<FinanceExportColumn[]>(() => {
+    const row = (value: Record<string, unknown>) => value as unknown as ApprovalRow;
+    return [
+      { key: "kind", labelFr: "Nature", labelEn: "Kind", get: (value) => canonicalApprovalTargetLabel(row(value).targetEntityType, locale) },
+      { key: "name", labelFr: "Objet", labelEn: "Subject", get: (value) => row(value).fact?.name || "" },
+      { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (value) => row(value).fact?.reference || "" },
+      { key: "amount", labelFr: "Montant", labelEn: "Amount", get: (value) => row(value).fact?.amount || "" },
+      { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (value) => row(value).fact?.currency || "" },
+      { key: "status", labelFr: "Statut", labelEn: "Status", get: (value) => approvalStatus(locale, row(value).status) },
+      { key: "requester", labelFr: "Demandé par", labelEn: "Asked by", get: (value) => row(value).requesterName || "" },
+      { key: "approver", labelFr: "Décision de", labelEn: "Decision of", get: (value) => row(value).approverName || "" },
+      { key: "asked", labelFr: "Demandé le", labelEn: "Asked on", get: (value) => String(row(value).requestedAt || "").slice(0, 10) },
+      { key: "decided", labelFr: "Décidé le", labelEn: "Decided on", get: (value) => String(row(value).decidedAt || "").slice(0, 10) },
+    ];
+  }, [locale]);
+  const onRead = useCallback((extra: Partial<Extra>) => { if (extra.lists) setLists(extra.lists); }, []);
+  const tabs = QUEUES.filter((id) => id !== "all" || lists?.all !== undefined || queue === "all").map((id) => ({ id, label: t(`a.${id}`), ...(id === "treated" ? {} : { count: lists?.[id] }) }));
+
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={title} />
+    <ProfessionalTabs value={queue} onChange={(id) => changeAddress((search) => { if (id === "pending") search.delete("queue"); else search.set("queue", id); })} items={tabs} label={t("views")} />
+    <HrRegister<ApprovalRow, Extra> key={queue} kind={{ id: "approvals", columns }} endpoint={endpoint} organizationId={organizationId} organizationName={organizationName} refreshKey={refreshKey}
+      title={t("a.register")} searchLabel={t("a.search")} onRead={onRead} scopes={FAMILIES.map((id) => ({ id, label: t(`a.${id}`) }))} statuses={queue === "treated" ? (["APPROVED", "REJECTED", "CANCELLED"] as const).map((id) => ({ id, label: t(`a.status.${id}`) })) : []} quick={[...FAMILIES]}
+      narrowed={{ params: { queue }, applied: [], fields: null }}
+      empty={{ title: t(`a.none.${queue}`), description: t("a.noneHelp") }}
+      item={(approval) => <BusinessListItem key={approval.id} title={nameOf(locale, approval)} status={<ApprovalStanding approval={approval} locale={locale} />}
+        meta={[approval.mine || approval.fact?.name === approval.requesterName ? "" : approval.requesterName ? t("a.by", { name: approval.requesterName }) : "", approval.yours || !approval.approverName ? "" : `${t("a.approver")} ${approval.approverName}`, waiting(locale, approval)].filter(Boolean).join(" · ")}
+        description={approval.fact ? [days(locale, approval), approval.fact.priority ? priorityWords(locale, approval.fact.priority) : "", approval.fact.reference].filter(Boolean).join(" · ") || undefined : undefined}
+        onOpen={() => void open(approval.id, nameOf(locale, approval))} openLabel={t("open", { name: nameOf(locale, approval) })} />} />
+    <FormerRecords records={legacyRecords} locale={locale} />
+    {footer}
+
+    <FinanceRecordDialog open={Boolean(opened) && !decision} wide locale={locale} title={record ? nameOf(locale, record.approval) : opened?.name || t("a.register")} actions={actions} next={next} busy={saving} error={recordError} onClose={close}>
+      {!record ? recordError ? null : <ProfessionalLoading /> : <>
+        <ApprovalStanding approval={record.approval} locale={locale} inRecord />
+        <ApprovalCoordinationPanel record={record} locale={locale} />
+      </>}
+    </FinanceRecordDialog>
+    <FinanceDecisionDialog organizationId={organizationId} locale={locale} rawLocale={locale} decision={decision} busy={saving} error={error} onClose={() => { setError(""); setDecision(null); }} />
+  </ModuleWorkspace>;
 }
 
-function approvalTargetLabel(locale: string | null | undefined, entityType: string) {
-  return canonicalApprovalTargetLabel(entityType, locale);
+function ApprovalStanding({ approval, locale, inRecord = false }: { approval: ApprovalRow; locale: ProfessionalErpLocale; inRecord?: boolean }) {
+  const t = workText(locale);
+  return <RegisterStanding amount={amountOf(locale, approval)} inRecord={inRecord}>
+    {approval.yours ? <StatusBadge tone="warning">{t("a.yours")}</StatusBadge> : <StatusBadge tone={approval.status === "PENDING" ? "neutral" : approvalTone(approval.status)}>{approval.status === "QUEUED" ? t("a.queued") : approvalStatus(locale, approval.status)}</StatusBadge>}
+  </RegisterStanding>;
 }
+function waiting(locale: ProfessionalErpLocale, approval: ApprovalRow) {
+  const t = workText(locale);
+  if (approval.decidedAt) return t("a.decidedOn", { date: professionalErpDate(approval.decidedAt, locale) });
+  return approval.waitingDays === null ? "" : approval.waitingDays === 0 ? t("a.waitsToday") : approval.waitingDays === 1 ? t("a.waitsOne") : t("a.waits", { count: approval.waitingDays });
+}
+const days = (locale: ProfessionalErpLocale, approval: ApprovalRow) => [approval.fact?.from, approval.fact?.to].flatMap((value) => value ? [professionalErpDate(value, locale)] : []).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
 
-function approvalActions(approval: Approval, locale: string | null | undefined, detail: (item: Approval) => void): BusinessContextAction[] { return [{ id: "open", label: approval.status === "PENDING" ? enterpriseCoreT(locale, "approvals.open.approval") : enterpriseCoreT(locale, "common.open"), icon: Eye, onSelect: () => detail(approval) }]; }
+/** The steps that the server opens to this person, on this approval. The ones taken elsewhere lead there. */
+function approvalActions({ approval, capabilities, versions }: ApprovalRecord, locale: ProfessionalErpLocale, decide: (action: Decision) => void, go: (url: string) => void): BusinessContextAction[] {
+  const t = workText(locale);
+  const step = (id: Decision, icon: BusinessContextAction["icon"], allowed: boolean, destructive = false): BusinessContextAction[] => allowed ? [{ id, label: t(`a.act.${id}`), icon, destructive, onSelect: () => decide(id) }] : [];
+  const url = approval.recordUrl;
+  const elsewhere = Boolean(url && capabilities.canDecideElsewhere);
+  const fix = Boolean(url && approval.status === "CORRECTION_REQUESTED" && approval.mine);
+  return [
+    ...(elsewhere ? [{ id: "decide", label: t("a.decideThere"), icon: ExternalLink, onSelect: () => go(url!) }] : []),
+    ...step("APPROVE", CheckCheck, capabilities.canApprove && versions.length > 0),
+    ...(fix ? [{ id: "fix", label: t("a.fixThere"), icon: ExternalLink, onSelect: () => go(url!) }] : []),
+    ...step("RESUBMIT", Send, capabilities.canResubmit), ...step("REQUEST_CORRECTION", RefreshCcw, capabilities.canRequestCorrection), ...step("DELEGATE", UserRoundCog, capabilities.canDelegate),
+    ...(url && !elsewhere && !fix ? [{ id: "open", label: t("a.openRecord"), icon: ExternalLink, onSelect: () => go(url) }] : []),
+    ...step("REJECT", X, capabilities.canReject && versions.length > 0, true), ...step("CANCEL", Undo2, capabilities.canCancel, true),
+  ];
+}

@@ -23,6 +23,7 @@ import {
   professionalMutation,
   useProfessionalCollection,
 } from "@/components/enterprise/professional/professional-erp-ui";
+import { useAddressedRecord } from "@/components/enterprise/professional/register-parts";
 import {
   professionalErpDate,
   professionalErpEnumLabel,
@@ -269,6 +270,8 @@ export function EnterpriseSalesOperationsWorkspace({
     if (dateTo) value.set("dateTo", dateTo);
     return value;
   };
+  // A reminder names one quote: it opens over the list.
+  const forgetQuote = useAddressedRecord<Quote>({ param: "quote", entityType: "EnterpriseQuote", endpoint: `/api/enterprise/${organizationId}/quotes`, onFound: setQuoteDetail, onMissing: () => { setMessage(""); setMessage(t("common.recordUnavailable")); } });
   const quotes = useProfessionalCollection<Quote, SalesAnalytics>({ endpoint: `/api/enterprise/${organizationId}/quotes`, params: paramsFor("QUOTES"), refreshKey });
   const orders = useProfessionalCollection<SalesOrder, SalesAnalytics>({ endpoint: `/api/enterprise/${organizationId}/sales-orders`, params: paramsFor("ORDERS"), refreshKey });
   const activeCollection = tab === "QUOTES" ? quotes : orders;
@@ -667,8 +670,8 @@ export function EnterpriseSalesOperationsWorkspace({
         </form>
       </Dialog>
 
-      <Dialog open={Boolean(quoteDetail)} onClose={() => { if (!busy) setQuoteDetail(null); }} title={quoteDetail?.title || t("sales.quoteDetail")} description={quoteDetail ? `${customer(quoteDetail)} · ${quoteDetail.reference}` : undefined} className="max-w-3xl"
-        footer={quoteDetail ? detailFooter(t("sales.quoteActions"), quoteActions(quoteDetail), () => setQuoteDetail(null)) : undefined}>
+      <Dialog open={Boolean(quoteDetail)} onClose={() => { if (!busy) { setQuoteDetail(null); forgetQuote(); } }} title={quoteDetail?.title || t("sales.quoteDetail")} description={quoteDetail ? `${customer(quoteDetail)} · ${quoteDetail.reference}` : undefined} className="max-w-3xl"
+        footer={quoteDetail ? detailFooter(t("sales.quoteActions"), quoteActions(quoteDetail), () => { setQuoteDetail(null); forgetQuote(); }) : undefined}>
         {quoteDetail ? <div role="group" aria-label={t("sales.quoteDetail")} tabIndex={0} className="grid min-w-0 gap-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus">
           {message ? <ProfessionalError message={message} /> : null}
           <div className="grid min-w-0 gap-1">{standing(quoteDetail, quoteValidityIsOver(quoteDetail) ? t("sales.validityOver") : undefined, true)}{quoteDetail.validUntil ? <p className="text-meta text-dtsc-muted">{t("sales.validUntil", { date: professionalErpDate(quoteDetail.validUntil, locale) })}</p> : null}</div>

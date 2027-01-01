@@ -52,7 +52,8 @@ for (const [path, source] of [
 ]) {
   expect(!source.includes('const en = locale === "en"'), `#292: drapeau locale local résiduel dans ${path}`);
   expect(!/\ben\s*\?\s*["']/.test(source), `#292: ternaire FR/EN local résiduel dans ${path}`);
-  expect(source.includes("enterpriseCoreT"), `#292: helper canonique absent dans ${path}`);
+  // #1513: the screen and the record of a task read the catalogue of the daily work, through the same engine.
+  expect(source.includes("enterpriseCoreT") || source.includes("workText(locale)"), `#292: helper canonique absent dans ${path}`);
 }
 
 for (const forbidden of [
@@ -77,20 +78,21 @@ expect(coordination.includes("statusLabel(locale, blocker.status)"), "#292: stat
 
 for (const marker of [
   "/api/enterprise/${organizationId}/tasks",
-  "revision: edit.revision",
-  "revision: pendingAction.task.revision",
-  "action: pendingAction.action",
-  "deepLinkedTaskId",
-  "collection.meta.currentUserId",
+  // An edit names the revision it started from, and a step the last one that was read.
+  'send(form.editing, "", body, { method: "PATCH", strict: true })',
+  'send(entry, "/actions", { action',
+  'address.get("task")',
+  // The server says what each person may do: the screen no longer works it out from their identifier.
+  "entry.actions.includes(action)",
+  'action: "ADD_BLOCKER"',
 ]) expect(tasks.includes(marker), `#292: invariant Tasks absent: ${marker}`);
 
 for (const marker of [
-  "/api/enterprise/${organizationId}/tasks/${taskId}/coordination",
+  "${endpoint}/${task.id}/coordination",
   'action: "ADD_CHECKLIST"',
   'action: "ADD_DEPENDENCY"',
-  'action: "ADD_BLOCKER"',
   'action: "RESOLVE_BLOCKER"',
-  "body.capabilities?.canUpdate",
+  "task.canEdit",
 ]) expect(coordination.includes(marker), `#292: invariant coordination absent: ${marker}`);
 
 if (failures.length) {

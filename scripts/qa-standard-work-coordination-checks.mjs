@@ -73,18 +73,20 @@ function calendarChecks() {
 function taskChecks() {
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseTaskChecklistItem", "model EnterpriseTaskDependency", "model EnterpriseTaskBlocker"]);
   requireText("lib/standard-work-coordination/task-coordination.ts", ["DEPENDENCY_CYCLE", "wouldCreateDependencyCycle", "TASK_BLOCKER_RESOLVED", "progress:"]);
-  requireText("app/api/enterprise/[organizationId]/tasks/[id]/actions/route.ts", [
-    "TASK_ACTION_REASON_REQUIRED",
+  requireText("app/api/enterprise/[organizationId]/tasks/[id]/actions/route.ts", ["TASK_ACTION_REASON_REQUIRED", "mayActOnTask(", "transitionEnterpriseTask("]);
+  // #1513: a task is checked where it is completed, under the same lock, whoever asks for it.
+  requireText("lib/enterprise/core-v2/service.ts", [
+    "assertTaskMayBeCompleted(",
     "TASK_CHECKLIST_INCOMPLETE",
     "TASK_OPEN_BLOCKERS",
     "TASK_DEPENDENCIES_INCOMPLETE",
     "enterpriseTaskChecklistItem.count",
     "enterpriseTaskBlocker.count",
     "enterpriseTaskDependency.findMany",
-    'status: "DONE"',
+    'status: { notIn: ["DONE", "CANCELLED"] }',
   ]);
   requireText("app/api/enterprise/[organizationId]/tasks/[id]/coordination/route.ts", ["isSameOriginRequest", "rateLimit", "context.canMutate", "coordinationMutable", "TASK_COORDINATION_LOCKED", '["DONE", "CANCELLED"]']);
-  requireText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["collection.meta.currentUserId", "TaskCoordinationPanel", "actionComment", "aria-invalid", 'presentation="editor"']);
+  requireText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["entry.actions.includes(action)", "TaskCoordinationPanel", 'reason: "required"', "<ProjectActDialog", "<TaskForm"]);
   requireNoText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["|| Boolean(detail.assignedToUserId)"]);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-tasks-workspace.tsx");
   requireText("app/api/operations/checklists/route.ts", ["operationalChecklistProgress", "syncDerivedOperationalProgress", "OPERATIONAL_CHECKLIST_ITEM_UPDATED"]);
@@ -103,8 +105,11 @@ function requestChecks() {
   requireText("lib/enterprise/core-v2/validators.ts", ["requestType: z.enum(REQUEST_TYPES)"]);
   requireText("components/enterprise/core-v2/request-form.tsx", ["requestTypeChoices", 'name="requestType"', "NativeSelect"]);
   requireNoText("components/enterprise/core-v2/request-form.tsx", ['<Input name="requestType"']);
-  requireText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["requestTypeChoices", "requestTypeLabel", 'presentation="editor"']);
+  requireText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["requestTypeChoices", "requestTypeLabel", "<RequestForm"]);
   requireNoText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["WAITING_REQUESTER", "RESOLVED", "CLOSED", "REOPENED", "ASSIGNED", "IN_PROGRESS"]);
+  // The forms of a task and of a request keep their size, and a dialog asks for the reason it needs.
+  requireText("components/enterprise/professional/work-forms.tsx", ["FinanceFormDialog", "requestTypeChoices", 'name="requestType"']);
+  requireText("components/enterprise/professional/finance-register.tsx", ['presentation={editor ? "editor" : undefined}', 'required={decision.reason === "required"}']);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-requests-workspace.tsx");
 }
 
@@ -112,9 +117,9 @@ function validationChecks() {
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseApprovalSubmissionVersion", "model EnterpriseApprovalDecision", "idempotencyKey"]);
   requireText("lib/standard-work-coordination/approval-coordination.ts", ["CORRECTION_REASON_REQUIRED", "VERSION_MISMATCH", "recordApprovalDecision", "versionNumber", "plannedAmount: true", "assertEnterpriseApprovalCandidate", "enterpriseApprovalModuleForTarget"]);
   requireText("lib/enterprise/core-v2/validators.ts", ["reviewedVersionId: optionalId"]);
-  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["PREPARE_REVIEW", "REQUEST_CORRECTION", "RESUBMIT", "DELEGATE", "decideAssignedEnterpriseApproval", "notifyUser", "reviewedVersionId", "APPROVAL_REVIEW_REQUIRED", "ENTERPRISE_APPROVAL_REVIEW_PREPARED"]);
-  requireText("components/enterprise/core-v2/approval-coordination-panel.tsx", ["PREPARE_REVIEW", "reviewedVersionId", "snapshotJson", "aria-invalid"]);
-  requireText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["ApprovalCoordinationPanel", 'presentation="editor"', "function approvalActions"]);
+  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["PREPARE_REVIEW", "REQUEST_CORRECTION", "RESUBMIT", "DELEGATE", "decideAssignedEnterpriseApproval", "tellWork(", "reviewedVersionId", "APPROVAL_REVIEW_REQUIRED", "ENTERPRISE_APPROVAL_REVIEW_PREPARED"]);
+  requireText("components/enterprise/core-v2/approval-coordination-panel.tsx", ["snapshotJson", "Submitted"]);
+  requireText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["ApprovalCoordinationPanel", "PREPARE_REVIEW", "reviewedVersionId", "versions.length > 0", "FinanceDecisionDialog", "function approvalActions"]);
   requireNoText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["CheckCircle2", "XCircle", "enterpriseV2Mutation", 'action: "APPROVE"', 'action: "REJECT"']);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-approvals-workspace.tsx");
   requireText("lib/enterprise/approval-assignment.ts", ["assertEnterpriseApprovalDecision", "canUseSelfApprovalOverride", "SELF_APPROVAL_FORBIDDEN", "policy.selfApprovalModuleCodes.includes"]);
@@ -279,7 +284,8 @@ function documentChecks() {
 
 function notificationChecks() {
   requireText("lib/standard-work-coordination/deep-links.ts", ["workCoordinationDeepLink", "isInternalWorkCoordinationLink"]);
-  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["workCoordinationDeepLink", "notifyUser"]);
+  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["tellWork("]);
+  requireText("lib/enterprise/core-v2/work-notices.ts", ["workCoordinationDeepLink", "deterministicNotificationId", "buildWebPushDomainEventData"]);
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseWorkReminder", "idempotencyKey"]);
 }
 

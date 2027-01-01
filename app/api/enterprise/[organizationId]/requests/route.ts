@@ -7,20 +7,16 @@ import { enterpriseRequestVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createEnterpriseRequest } from "@/lib/enterprise/core-v2/service";
 import { enterpriseRequestCreateSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUser } from "@/lib/notifications";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import { openIn, presentRequests, requestLists, requestViews } from "@/lib/enterprise/core-v2/request-record";
+import { tellWork, whoAnswers } from "@/lib/enterprise/core-v2/work-notices";
+import { companyClock, dayRange, dueInstant, pageByPriority, pagination, workAccess } from "@/lib/enterprise/core-v2/work-record";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
-function pagination(url: URL) {
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
-  return { page, pageSize };
-}
-
+/** The requests to handle, the ones this person made, or all they can read: the urgent ones first, then the ones that wait the longest. */
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
   const session = await getSession();
@@ -30,40 +26,42 @@ export async function GET(req: Request, { params }: Params) {
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const url = new URL(req.url);
   const { page, pageSize } = pagination(url);
-  const id = url.searchParams.get("id")?.trim() || "";
-  const search = url.searchParams.get("search")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
-  const requestType = url.searchParams.get("type")?.trim() || "";
-  const requester = url.searchParams.get("requester")?.trim() || "";
-  const department = url.searchParams.get("department")?.trim() || "";
-  const priority = url.searchParams.get("priority")?.trim() || "";
-  const from = url.searchParams.get("from");
-  const to = url.searchParams.get("to");
-  const filters: Prisma.EnterpriseRequestWhereInput[] = [];
+  const read = (key: string) => url.searchParams.get(key)?.trim() || "";
+  const id = read("id"); const search = read("search"); const status = read("status"); const scope = read("scope").toUpperCase(); const list = read("list").toUpperCase();
   const civilRange = financeBusinessDateRange(req);
   if (!civilRange.ok) return civilRange.response;
-  if (civilRange.from || civilRange.to) filters.push({ createdAt: { gte: civilRange.from || undefined, lte: civilRange.to || undefined } });
-
-  if (id) filters.push({ id });
-  if (search) filters.push({ OR: [{ title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }, { requestType: { contains: search, mode: "insensitive" } }] });
-  if (status) filters.push({ status });
-  if (requestType) filters.push({ requestType });
-  if (requester) filters.push({ requestedByUserId: requester });
-  if (department) filters.push({ departmentId: department });
-  if (priority) filters.push({ priority });
-  if (from || to) {
-    const createdAt: { gte?: Date; lte?: Date } = {};
-    if (from) createdAt.gte = new Date(from);
-    if (to) createdAt.lte = new Date(to);
-    filters.push({ createdAt });
-  }
-  const where: Prisma.EnterpriseRequestWhereInput = { AND: [enterpriseRequestVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), ...filters] };
-  const [items, total] = await Promise.all([
-    prisma.enterpriseRequest.findMany({ where, orderBy: [{ priority: "desc" }, { updatedAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
-    prisma.enterpriseRequest.count({ where }),
+  const clock = await companyClock(organizationId);
+  const range = dayRange(url.searchParams, clock.timezone);
+  const matching = { contains: search, mode: "insensitive" as const };
+  const people = search ? (await prisma.organizationMember.findMany({ where: { organizationId, user: { name: matching } }, select: { userId: true }, take: 50 })).map((member) => member.userId) : [];
+  const visible = enterpriseRequestVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const lists = requestLists(session.userId, access.canManage);
+  const base: Prisma.EnterpriseRequestWhereInput = { AND: [
+    visible, ...(lists[list] ? [lists[list]] : []),
+    ...(id ? [{ id }] : []),
+    ...(search ? [{ OR: [{ title: matching }, { description: matching }, ...(people.length ? [{ assignedToUserId: { in: people } }, { requestedByUserId: { in: people } }] : [])] }] : []),
+    ...(read("type") ? [{ requestType: read("type") }] : []),
+    ...(read("priority") ? [{ priority: read("priority") }] : []),
+    ...(read("department") ? [{ departmentId: read("department") }] : []),
+    ...(range ? [{ createdAt: range }] : []),
+  ] };
+  const views = requestViews(clock);
+  // What is over is found by its status or by a search. An unknown view lists nothing: it must not pass for the whole list.
+  const where: Prisma.EnterpriseRequestWhereInput = { AND: [base, ...(status ? [{ status }] : []), ...(scope ? [views[scope] ?? { id: { in: [] } }] : []), ...(status || scope || search || id ? [] : [openIn(list)])] };
+  const [{ rows, total }, byStatus, viewCounts, listCounts] = await Promise.all([
+    pageByPriority(where, { page, pageSize }, (ranked, skip, take) => prisma.enterpriseRequest.findMany({ where: ranked, orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }], skip, take })),
+    prisma.enterpriseRequest.groupBy({ by: ["status"], where: base, _count: { _all: true }, orderBy: { status: "asc" } }),
+    Promise.all(Object.values(views).map((view) => prisma.enterpriseRequest.count({ where: { AND: [base, view] } }))),
+    list ? Promise.all([...Object.entries(lists), ...(access.canSeeAll ? [["ALL", {}] as const] : [])].map(async ([key, own]) => [key, await prisma.enterpriseRequest.count({ where: { AND: [visible, own, openIn(key)] } })] as const)) : null,
   ]);
+  const items = await presentRequests(organizationId, rows, session.userId, workAccess(access), clock);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests", page, pageSize, focusedId: id || null } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId });
+  return NextResponse.json({
+    items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
+    statusTotals: { ...Object.fromEntries(byStatus.map((group) => [group.status, group._count._all])), ...Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]])) },
+    ...(listCounts ? { lists: Object.fromEntries(listCounts) } : {}),
+    canSeeAll: access.canSeeAll, canWrite: access.canCreate, canManage: access.canManage, currentUserId: session.userId,
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -87,15 +85,14 @@ export async function POST(req: Request, { params }: Params) {
       priority: data.priority,
       assignedToUserId: data.assignedToUserId || undefined,
       departmentId: data.departmentId || undefined,
-      dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
+      dueAt: data.dueOn ? dueInstant(data.dueOn, (await companyClock(organizationId)).timezone) || undefined : data.dueAt instanceof Date ? data.dueAt : undefined,
       sourceModule: data.sourceModule || undefined,
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
-      initialStatus: "DRAFT",
+      initialStatus: data.submit ? "SUBMITTED" : "DRAFT",
     });
-    if (requestRecord.assignedToUserId && requestRecord.assignedToUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.assignedToUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Nouvelle demande interne", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",requestRecord.id) });
-    }
+    // A draft is told to nobody. Sent without a recipient, it is told to whoever answers for the module.
+    if (requestRecord.status !== "DRAFT") await tellWork(prisma, { organizationId, actorUserId: session.userId, notice: "request.received", people: requestRecord.assignedToUserId ? [requestRecord.assignedToUserId] : await whoAnswers(organizationId, "INTERNAL_REQUESTS", requestRecord.departmentId), id: requestRecord.id, revision: requestRecord.revision, name: requestRecord.title });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_REQUEST_CREATED", entity: "EnterpriseRequest", entityId: requestRecord.id, request: req, metadata: { organizationId, requestType: requestRecord.requestType } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests" } });
     return NextResponse.json({ ok: true, request: requestRecord }, { status: 201 });

@@ -133,7 +133,8 @@ requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.
   "rejectAssignedFundingOperation",
   '"EnterpriseFundingOperation"',
 ]);
-requireTokens("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ['"EnterpriseFundingOperation"']);
+// #1513: Validations names every kind from one table instead of a list of its own.
+requireTokens("lib/enterprise/approval-facts.ts", ["EnterpriseFundingOperation: {"]);
 requireTokens("lib/standard-work-coordination/approval-coordination.ts", ["enterpriseFundingOperation.findFirst"]);
 
 const syscohada = JSON.parse(read("lib/enterprise/accounting/templates/syscohada/syscohada.bootstrap.v0.1.0.json"));

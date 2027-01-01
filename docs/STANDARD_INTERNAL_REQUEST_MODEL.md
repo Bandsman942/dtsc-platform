@@ -45,3 +45,10 @@ Aucun SLA n'est déduit d'une simple échéance. Un indicateur SLA ne peut être
 
 - Les catégories avancées et matrices SLA ne sont pas introduites par cette migration.
 - Certains anciens boutons d'action continuent d'utiliser les transitions Core v2 historiques ; le panneau de coordination expose les nouveaux parcours sans supprimer la compatibilité.
+
+## Règles depuis #1513
+
+- Une demande est envoyée dès sa création (`submit: true`) ; un brouillon n’est lu que par son auteur.
+- Sans destinataire, `whoAnswers` prévient le responsable du département, sinon les administrateurs qui ont accès au module.
+- `RESOLVE` avec une réponse remplace `FULFILL` et `CLOSE` à l’écran ; les deux restent acceptés par l’API. Une validation en attente bloque `RESOLVE` comme `FULFILL`.
+- `RESPOND` n’est proposé qu’après une question.

@@ -6,9 +6,10 @@ import {
 } from "@/lib/enterprise/approval-assignment";
 import type { EnterpriseFinanceModuleCode } from "@/lib/enterprise/accounting/constants";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
-import { financeRefusalIsTold, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
+import { financeRefusalIsTold, tellFinanceApprover, tellFinanceAuthor } from "@/lib/enterprise/accounting/finance-notices";
 import { enqueueWebPushNotification } from "@/lib/push/queue";
-import { enterpriseApprovalTargetDeepLink } from "@/lib/enterprise/approval-targets";
+import { APPROVALS_DECIDED_ELSEWHERE, enterpriseApprovalTargetDeepLink } from "@/lib/enterprise/approval-targets";
+import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 import { assertRetailInvoiceFinanceApproverTx, assertRetailPaymentFinanceApproverTx } from "@/lib/enterprise/retail/invoice-approval";
 import { hasRetailSelfApprovalGrant } from "@/lib/enterprise/retail/site-access";
 
@@ -43,6 +44,8 @@ async function createAccountingApprovalNotification(
   tx: Prisma.TransactionClient,
   input: { approvalId: string; organizationId: string; approverUserId: string; targetEntityType?: string; targetEntityId?: string },
 ) {
+  // Named by its number, in the language of whoever decides. It opens Validations, or the screen of the record when that is where it is decided.
+  if (input.targetEntityType && input.targetEntityId && financeRefusalIsTold(input.targetEntityType)) return tellFinanceApprover(tx, { organizationId: input.organizationId, approvalId: input.approvalId, targetEntityType: input.targetEntityType, targetEntityId: input.targetEntityId, recipientUserId: input.approverUserId, targetUrl: APPROVALS_DECIDED_ELSEWHERE.includes(input.targetEntityType) ? undefined : workCoordinationDeepLink("APPROVAL", input.approvalId) });
   const invoice = input.targetEntityType === "EnterpriseSalesInvoice" && input.targetEntityId
     ? await tx.enterpriseSalesInvoice.findFirst({ where: { id: input.targetEntityId, organizationId: input.organizationId }, select: { number: true } }) : null;
   const notification = await tx.notification.create({
