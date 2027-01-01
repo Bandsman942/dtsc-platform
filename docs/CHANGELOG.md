@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.102.0 candidate — Console : Plateforme au nouveau design (#1533)
+## 2027-01-01 — v1.103.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
 - Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
@@ -12,6 +12,14 @@
 - Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
 - Délais de traitement : déplacés dans Équipe DTSC → Opérations.
 - Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.102.0 candidate — Harnais IA lot 9 4/5 : ce que l’agent produit (#1526)
+
+- `lib/ai/agent/run-outputs.ts` : deux outils de contrôle de la boucle, `AGENT_DOCUMENT_CREATE` (titre de 120 caractères, format `TEXT`, `TABLE` ou `PRESENTATION`, Markdown de 20 000 caractères au plus) et `AGENT_ACTION_DRAFT_PREPARE` (une des six actions d’entreprise du Studio, arguments vérifiés par le même schéma `enterpriseActionInputs`). Trois documents et trois brouillons au plus par exécution. Hors du Tool Gateway : un brouillon n’écrit aucune donnée métier. Proposés seulement à côté d’outils métier et avec une conversation ; les brouillons seulement si la personne peut préparer des actions (`canUseActionDrafts`) et sans profil spécialiste.
+- Boucle d’agent : un document ou un brouillon accepté est gardé (`saveAiAgentRunOutput`) avec l’étape `SYSTEM` `DOCUMENT_CREATED` ou `DRAFT_PREPARED` (sinon `OUTPUT_REFUSED`) ; la réponse finale de l’exécution, directe ou après reprise, porte ses résultats (`attachAiAgentRunOutputs`). `GET /api/ai/agent/runs/[id]` renvoie `outputs`.
+- Pièces jointes en mode Agent : `attachmentIds` (quatre au plus) sur `/api/chat/agent` et `/api/enterprise/ai/agent`, liés au message de la personne comme dans la discussion (`409 ATTACHMENTS_UNAVAILABLE`) ; `lib/ai/agent/attachment-turn.ts` les donne au modèle, et une image demande un modèle de vision. La reprise relit les fichiers de la conversation. Refusées avec un profil spécialiste.
+- Interface : `AgentResults` (volet Résultats, Copier, « Ouvrir au Studio », « Vérifier au Studio ») dans le panneau de l’agent ; l’événement `dtsc:agent-open-studio` ouvre le Studio de la conversation affichée, avec `initialDocument` (le document remplit l’éditeur de la dernière version, Enregistrer crée une version) ou `initialAction` (le formulaire d’action s’ouvre rempli). `fileTransferHandlers` : glisser-déposer et coller dans la saisie de la discussion et de l’agent ; bouton Joindre dans l’agent.
+- Migration `20270101170000_agent_run_outputs` : table `AiAgentRunOutput`, supprimée avec son exécution ; la conservation de l’assistant entreprise l’efface avec la conversation ; supprimer une conversation personnelle efface ses résultats et les messages écrits à son agent. Contrat `AI_HARNESS.agentResults`, `scripts/qa-ai-agent-results-lot9-4.mjs` dans la régression. Aucune variable d’environnement.
 
 ## 2027-01-01 — v1.101.0 candidate — Harnais IA lot 9 3/5 : écrire pendant le travail (#1522)
 

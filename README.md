@@ -6,10 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.102.0
+## Version du dépôt · v1.103.0
 
 L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
 
+L’agent garde ce qu’il produit dans un volet Résultats (lot 9 du design 3.0, sous-lot 4/5, #1526). Dans l’agent du chatbot et de l’assistant entreprise, un document (texte, tableau ou présentation) s’ouvre au Studio, où l’on le retouche et l’enregistre comme version de la réponse. Dans l’assistant entreprise, l’agent peut aussi préparer un brouillon de tâche, de demande interne, de réunion, de prospect, de budget ou de rapport d’achats : le brouillon n’écrit rien, et « Vérifier au Studio » ouvre le formulaire rempli, que la personne vérifie et valide elle-même.
+
+Le mode Agent accepte les pièces jointes de la discussion, et l’on peut glisser-déposer ou coller un fichier dans la saisie de la discussion comme dans celle de l’agent. Une migration additive : une table des résultats d’une exécution. Aucune variable d’environnement.
 On peut écrire pendant que l’agent travaille (lot 9 du design 3.0, sous-lot 3/5, #1522). Dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs, la saisie reste ouverte : un message envoyé s’affiche « Sera pris à l’étape suivante » et l’agent le lit entre deux étapes. Tant qu’il n’est pas lu, il peut être modifié ou retiré ; si l’agent termine avant de le lire, il revient dans la saisie d’un appui.
 
 Dans la discussion de l’IA générale et de l’IA entreprise, une question tapée pendant une réponse attend son tour au-dessus de la saisie, modifiable et supprimable, puis part à la fin de la réponse. Arrêter la réponse met la file en pause. Une migration additive : une table des messages écrits pendant une exécution. Aucune variable d’environnement.

@@ -7,6 +7,7 @@ import { ArrowLeft, Archive, BarChart3, Bot, Copy, Database, Download, Edit3, Fi
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
+import { AGENT_OPEN_STUDIO_EVENT, type AgentOpenStudioDetail } from "@/components/chat/assistant-agent-panel";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
 import { enterpriseAnswerSteps, parseAssistantSteps, type AssistantStep } from "@/lib/ai/assistant-steps";
@@ -127,7 +128,17 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
   const [sourceToArchive, setSourceToArchive] = useState<SourceItem | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState("");
   const [memoryOpen, setMemoryOpen] = useState(false);
-  const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string } | null>(null);
+  const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string; document?: AgentOpenStudioDetail["document"]; action?: AgentOpenStudioDetail["action"] } | null>(null);
+  // Lot 9 4/5: the agent's Results panel opens what it produced in this Studio.
+  useEffect(() => {
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<AgentOpenStudioDetail>).detail;
+      if (!detail || detail.scope !== "enterprise" || detail.conversationId !== activeConversationIdRef.current) return;
+      setArtifactSource({ conversationId: detail.conversationId, messageId: detail.messageId, document: detail.document, action: detail.action });
+    };
+    window.addEventListener(AGENT_OPEN_STUDIO_EVENT, open);
+    return () => window.removeEventListener(AGENT_OPEN_STUDIO_EVENT, open);
+  }, []);
   const messageScrollRef = useRef<HTMLDivElement>(null);
   const followOutputRef = useRef(true);
 
@@ -543,7 +554,7 @@ export function EnterpriseAiWorkspace({ organizationId, organizationName, sector
     <Dialog open={messageDialog === "delete"} title={en ? "Delete message" : "Supprimer le message"} onClose={() => setMessageDialog(null)} footer={<><Button variant="outline" onClick={() => setMessageDialog(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void deleteMessage()}>{en ? "Delete" : "Supprimer"}</Button></>}><p className="text-sm text-dtsc-muted">{deletionCopy("message", Boolean(retention?.active), locale)}</p></Dialog>
     <Dialog open={Boolean(sourceToArchive)} title={en ? "Archive source" : "Archiver la source"} onClose={() => setSourceToArchive(null)} footer={<><Button variant="outline" onClick={() => setSourceToArchive(null)}>{en ? "Cancel" : "Annuler"}</Button><Button variant="destructive" onClick={() => void archiveSource()}>{en ? "Archive" : "Archiver"}</Button></>}><p className="text-sm text-dtsc-muted">{sourceToArchive?.title}</p></Dialog>
     {memoryOpen && activeTab === "chat" ? <AssistantMemoryDialog key={organizationId} scope="enterprise" locale={locale} onClose={() => setMemoryOpen(false)} canInsert={!message.trim() && !loadingChat && permissions.canChat && activeConversation?.status !== "ARCHIVED" && !historyRecovery && !recoveringHistory} onInsert={value => { if (!message.trim() && !requestRef.current && !historyRecovery && permissions.canChat && activeConversation?.status !== "ARCHIVED" && !recoveringHistory) { setMessage(value); setMemoryOpen(false); } }} /> : null}
-    {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId} scope="enterprise" messageId={artifactSource.messageId} locale={locale} onClose={() => setArtifactSource(null)} /> : null}
+    {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId + (artifactSource.document || artifactSource.action ? ":agent" : "")} scope="enterprise" messageId={artifactSource.messageId} locale={locale} initialDocument={artifactSource.document} initialAction={artifactSource.action} onClose={() => setArtifactSource(null)} /> : null}
   </div>;
 }
 

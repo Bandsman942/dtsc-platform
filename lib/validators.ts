@@ -40,6 +40,11 @@ export const chatRequestSchema = z.object({
   model: z.string().min(1).optional(),
 });
 
+/** Agent turn of the chatbot (lot 9 4/5): a goal and the files joined to it. */
+export const chatAgentRequestSchema = chatRequestSchema.extend({
+  attachmentIds: z.array(z.string().regex(/^att_[a-f0-9]{32}$/)).max(4).default([]),
+});
+
 /** Chatbot turn: a new question, an edited question (`editMessageId`) or a regenerated answer (`regenerateMessageId`). */
 export const chatTurnRequestSchema = z.object({
   conversationId: z.string().optional(),
