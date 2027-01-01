@@ -10,7 +10,9 @@ function check(path, ...tokens) {
 const root = "components/enterprise/";
 const ops = ["tasks", "requests", "approvals", "meetings"];
 for (const name of ops) {
-  check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterSection", "CoordinationDesign2Tools", "dateFrom", "dateTo", "onDateChange", "onStatusChange");
+  // #1513: the list first, the figures became its filters. The period, the status and the export belong to the shared register.
+  if (name !== "meetings") check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "<HrRegister<", "quick={", "statuses={", "columns }");
+  else check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterSection", "CoordinationDesign2Tools", "dateFrom", "dateTo", "onDateChange", "onStatusChange");
   check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "organizationId", "civilRange");
 }
 check(`${root}core-v2/enterprise-workflows-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterTools", "runFrom", "runTo", "onDateChange");
@@ -35,7 +37,7 @@ for (const name of ["work-schedules", "attendance", "timesheets", "payroll-perio
 check(`${root}enterprise-activities-module.tsx`, "ErpDesign2Metric", "EnterpriseRequestsPanel", "organizationName={organization.name}");
 check(`${root}enterprise-activities-panels.tsx`, "ErpDesign2RegisterTools", "useEnterpriseV2Collection", "activity-requests", "onStatusChange", "onDateChange");
 check("app/api/enterprise/[organizationId]/activity-requests/route.ts", "requireEnterpriseMembership", "canUseFeature", "financeBusinessDateRange", "projectEnterpriseActivityRequestWorkflows", "organizationId", "createdById", "assignedToUserId");
-check(`${root}enterprise-module-workspace.tsx`, 'density={["TASKS_OPERATIONS"', "organizationName={organizationName}");
+check(`${root}enterprise-module-workspace.tsx`, "<EnterpriseTasksWorkspace {...daily} {...people} />", "<EnterpriseRequestsWorkspace {...daily} {...people} />", "<EnterpriseApprovalsWorkspace {...daily} />", 'density={["MEETINGS"', "organizationName={organizationName}");
 check(`${root}professional/finance-design2-controls.tsx`, "total > 1000", "downloadProfessionalXlsx", "downloadProfessionalPdf");
 const e2e = read("docs/OWNER_E2E_1203_OPERATIONS_HR_ACTIVITIES_DESIGN2.md");
 assert.match(e2e, /NON EXÉCUTÉ|NOT_EXECUTED/); assert.match(e2e, /320|360/); count += 2;

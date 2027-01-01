@@ -8,20 +8,17 @@ import { enterpriseTaskVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createEnterpriseTask } from "@/lib/enterprise/core-v2/service";
 import { enterpriseTaskCreateSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUser } from "@/lib/notifications";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import { presentTasks, readProjectWork, TASK_LISTS, taskViews } from "@/lib/enterprise/core-v2/task-record";
+import { tellWork } from "@/lib/enterprise/core-v2/work-notices";
+import { companyClock, dayRange, dueInstant, pagination, workAccess } from "@/lib/enterprise/core-v2/work-record";
+import { TASK_OPEN } from "@/lib/enterprise/core-v2/work-rules";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
-function pageParams(url: URL) {
-  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
-  const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
-  return { page, pageSize };
-}
-
+/** The tasks of a person, or of everyone they can see. The projects have theirs: what this person has in charge there. */
 export async function GET(req: Request, { params }: Params) {
   const startedAt = Date.now();
   const accessStartedAt = performance.now();
@@ -33,48 +30,53 @@ export async function GET(req: Request, { params }: Params) {
   const accessMs = Number((performance.now() - accessStartedAt).toFixed(2));
 
   const url = new URL(req.url);
-  const { page, pageSize } = pageParams(url);
-  const id = url.searchParams.get("id")?.trim() || "";
-  const search = url.searchParams.get("search")?.trim() || "";
-  const status = url.searchParams.get("status")?.trim() || "";
-  const priority = url.searchParams.get("priority")?.trim() || "";
-  const assignee = url.searchParams.get("assignee")?.trim() || "";
-  const department = url.searchParams.get("department")?.trim() || "";
-  const overdue = url.searchParams.get("overdue") === "true";
-  const from = url.searchParams.get("from");
-  const to = url.searchParams.get("to");
-  const now = new Date();
-
-  const filters: Prisma.EnterpriseTaskWhereInput[] = [];
+  const { page, pageSize } = pagination(url);
+  const read = (key: string) => url.searchParams.get(key)?.trim() || "";
+  const id = read("id"); const search = read("search"); const status = read("status"); const scope = read("scope").toUpperCase(); const list = read("list").toUpperCase();
   const civilRange = financeBusinessDateRange(req);
   if (!civilRange.ok) return civilRange.response;
-  if (civilRange.from || civilRange.to) filters.push({ dueAt: { gte: civilRange.from || undefined, lte: civilRange.to || undefined } });
-
-  if (id) filters.push({ id });
-  if (search) filters.push({ OR: [{ title: { contains: search, mode: "insensitive" } }, { description: { contains: search, mode: "insensitive" } }] });
-  if (status) filters.push({ status });
-  if (priority) filters.push({ priority });
-  if (assignee) filters.push({ assignedToUserId: assignee });
-  if (department) filters.push({ departmentId: department });
-  if (overdue) filters.push({ dueAt: { lt: now }, status: { in: ["TODO", "IN_PROGRESS", "BLOCKED"] } });
-  if (from || to) {
-    const dueAt: Prisma.DateTimeNullableFilter = {};
-    if (from) dueAt.gte = new Date(from);
-    if (to) dueAt.lte = new Date(to);
-    filters.push({ dueAt });
+  const clock = await companyClock(organizationId);
+  const range = dayRange(url.searchParams, clock.timezone);
+  const matching = { contains: search, mode: "insensitive" as const };
+  const people = search ? (await prisma.organizationMember.findMany({ where: { organizationId, user: { name: matching } }, select: { userId: true }, take: 50 })).map((member) => member.userId) : [];
+  const visible = enterpriseTaskVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const narrowed: Prisma.EnterpriseTaskWhereInput[] = [
+    visible,
+    ...(id ? [{ id }] : []),
+    ...(search ? [{ OR: [{ title: matching }, { description: matching }, ...(people.length ? [{ assignedToUserId: { in: people } }, { createdByUserId: { in: people } }] : [])] }] : []),
+    ...(read("priority") ? [{ priority: read("priority") }] : []),
+    ...(read("assignee") ? [{ assignedToUserId: read("assignee") }] : []),
+    ...(read("department") ? [{ departmentId: read("department") }] : []),
+    ...(range ? [{ dueAt: range }] : []),
+  ];
+  const lists = { MINE: TASK_LISTS.MINE(session.userId), TEAM: TASK_LISTS.TEAM(session.userId) };
+  if (list === "PROJECTS") {
+    const [items, MINE, TEAM] = await Promise.all([readProjectWork(session, organizationId, clock), ...Object.values(lists).map((own) => prisma.enterpriseTask.count({ where: { AND: [visible, own, { status: { in: TASK_OPEN } }] } }))]);
+    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "tasks", list } });
+    return NextResponse.json({ items: items || [], pagination: { page: 1, pageSize: 300, total: items?.length || 0, pageCount: 1 }, lists: { MINE, TEAM, ...(items ? { PROJECTS: items.length } : {}) }, canSeeAll: access.canSeeAll }, { headers: { "Cache-Control": "private, no-store" } });
   }
-
-  const where: Prisma.EnterpriseTaskWhereInput = {
-    AND: [enterpriseTaskVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }), ...filters],
-  };
+  const base: Prisma.EnterpriseTaskWhereInput = { AND: [...narrowed, ...(list === "MINE" || list === "TEAM" ? [lists[list]] : [])] };
+  const views = taskViews(clock);
+  // What is over is found by its status or by a search. An unknown view lists nothing: it must not pass for the whole list.
+  const where: Prisma.EnterpriseTaskWhereInput = { AND: [base, ...(status ? [{ status }] : []), ...(scope ? [views[scope] ?? { id: { in: [] } }] : []), ...(status || scope || search || id ? [] : [{ status: { in: TASK_OPEN } }])] };
   const dataStartedAt = performance.now();
-  const [items, total] = await Promise.all([
-    prisma.enterpriseTask.findMany({ where, orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+  const [rows, total, byStatus, viewCounts, listCounts, projects] = await Promise.all([
+    prisma.enterpriseTask.findMany({ where, orderBy: status === "DONE" ? [{ completedAt: { sort: "desc", nulls: "last" } }, { id: "asc" }] : [{ completedAt: { sort: "desc", nulls: "first" } }, { dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize }),
     prisma.enterpriseTask.count({ where }),
+    prisma.enterpriseTask.groupBy({ by: ["status"], where: base, _count: { _all: true }, orderBy: { status: "asc" } }),
+    Promise.all(Object.values(views).map((view) => prisma.enterpriseTask.count({ where: { AND: [base, view] } }))),
+    list ? Promise.all(Object.values(lists).map((mine) => prisma.enterpriseTask.count({ where: { AND: [visible, mine, { status: { in: TASK_OPEN } }] } }))) : null,
+    list && read("counts") ? readProjectWork(session, organizationId, clock) : null,
   ]);
+  const items = await presentTasks(organizationId, rows, session.userId, workAccess(access), clock);
   const dataMs = Number((performance.now() - dataStartedAt).toFixed(2));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "tasks", page, pageSize, focusedId: id || null, scale7ReadPhaseMs: { access: accessMs, data: dataMs } } });
-  return NextResponse.json({ items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) }, canManage: access.canManage, currentUserId: session.userId }, { headers: { "Server-Timing": `access;dur=${accessMs}, data;dur=${dataMs}` } });
+  return NextResponse.json({
+    items, pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
+    statusTotals: { ...Object.fromEntries(byStatus.map((group) => [group.status, group._count._all])), ...Object.fromEntries(Object.keys(views).map((view, index) => [view, viewCounts[index]])) },
+    ...(listCounts ? { lists: { ...Object.fromEntries(Object.keys(lists).map((key, index) => [key, listCounts[index]])), ...(projects ? { PROJECTS: projects.length } : {}) } } : {}),
+    canSeeAll: access.canSeeAll, canWrite: access.canCreate, canManage: access.canManage, currentUserId: session.userId,
+  }, { headers: { "Server-Timing": `access;dur=${accessMs}, data;dur=${dataMs}`, "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(req: Request, { params }: Params) {
@@ -100,15 +102,13 @@ export async function POST(req: Request, { params }: Params) {
       assignedToUserId: data.assignedToUserId || undefined,
       departmentId: data.departmentId || undefined,
       startAt: data.startAt instanceof Date ? data.startAt : undefined,
-      dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
+      dueAt: data.dueOn ? dueInstant(data.dueOn, (await companyClock(organizationId)).timezone) || undefined : data.dueAt instanceof Date ? data.dueAt : undefined,
       parentTaskId: data.parentTaskId || undefined,
       sourceModule: data.sourceModule || undefined,
       sourceEntityType: data.sourceEntityType || undefined,
       sourceEntityId: data.sourceEntityId || undefined,
     });
-    if (task.assignedToUserId && task.assignedToUserId !== session.userId) {
-      await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Nouvelle tâche assignée", body: task.title, targetUrl: workCoordinationDeepLink("TASK",task.id) });
-    }
+    await tellWork(prisma, { organizationId, actorUserId: session.userId, notice: "task.assigned", people: [task.assignedToUserId], id: task.id, revision: task.revision, name: task.title });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, assignedToUserId: task.assignedToUserId, taskType: task.taskType } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "tasks" } });
     return NextResponse.json({ ok: true, task }, { status: 201 });

@@ -98,10 +98,3 @@ export function planFiscalContinuity(years: FiscalYearRow[], today: Date): Fisca
     },
   };
 }
-
-/** The reminder that a day calls for. Each one is sent once per year and per person. */
-export function fiscalReminderStage(plan: FiscalContinuity): "MONTH" | "WEEK" | "MISSING" | null {
-  if (plan.state === "NEVER" || plan.state === "COVERED") return null;
-  if (plan.state === "MISSING") return "MISSING";
-  return plan.daysLeft <= 7 ? "WEEK" : "MONTH";
-}

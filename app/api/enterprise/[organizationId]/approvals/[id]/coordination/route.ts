@@ -4,7 +4,10 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { requiresApprovalStepUp } from "@/lib/auth/critical-actions";
 import { listEnterpriseApprovalCandidates } from "@/lib/enterprise/approval-assignment";
-import { enterpriseApprovalModuleForTarget, enterpriseApprovalTargetDeepLink } from "@/lib/enterprise/approval-targets";
+import { approvalContext, mayReadApprovalDetail, readableApprovalTypes } from "@/lib/enterprise/approval-facts";
+import { APPROVALS_DECIDED_ELSEWHERE, enterpriseApprovalModuleForTarget } from "@/lib/enterprise/approval-targets";
+import { APPROVALS_TAKEN_BACK_HERE, presentApprovals } from "@/lib/enterprise/core-v2/approval-record";
+import { peopleNames } from "@/lib/enterprise/core-v2/work-record";
 import { enterpriseApprovalVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { prisma } from "@/lib/prisma";
 import { requireLotReclassificationOrganizationWideScope } from "@/lib/enterprise/inventory/lot-reclassification";
@@ -42,10 +45,11 @@ export async function GET(req: Request, { params }: Params) {
     ? await prisma.enterpriseSupplierReturnRequest.findFirst({ where: { organizationId, id: approval.targetEntityId }, select: { purchaseId: true, sourceMovementId: true, status:true, cancelledAfterApprovalAt:true, cancellationReason:true } })
     : null;
   if (approval.targetEntityType === SUPPLIER_RETURN_TARGET && !supplierReturn) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
-  const [versions, decisions, comments] = await Promise.all([
+  const readable = await readableApprovalTypes(organizationId, session.userId);
+  const detail = mayReadApprovalDetail(approval, session.userId, readable);
+  const [versions, decisions] = await Promise.all([
     prisma.enterpriseApprovalSubmissionVersion.findMany({ where: { organizationId, approvalId: id }, orderBy: { versionNumber: "desc" }, take: 100 }),
     prisma.enterpriseApprovalDecision.findMany({ where: { organizationId, approvalId: id }, orderBy: { createdAt: "desc" }, take: 100 }),
-    prisma.enterpriseOperationalComment.findMany({ where: { organizationId, entityType: "EnterpriseApproval", entityId: id, deletedAt: null }, orderBy: { createdAt: "asc" }, take: 300 }),
   ]);
 
   const moduleCode = enterpriseApprovalModuleForTarget(approval.targetEntityType);
@@ -60,31 +64,38 @@ export async function GET(req: Request, { params }: Params) {
   const selfApprovalAllowed = candidateResult.candidates.some((candidate) => candidate.userId === session.userId && candidate.selfApprovalOverride);
   const requiresIndependentReview = ["EnterpriseStockLotReclassification", SUPPLIER_RETURN_TARGET, RECOVERY_ASSESSMENT_TARGET].includes(approval.targetEntityType);
   const canDecide = approval.status === "PENDING" && isAssignedValidator && (!isRequester || (!requiresIndependentReview && selfApprovalAllowed));
+  // Some kinds are judged with what their own screen shows: Validations opens it instead of deciding without it.
+  const elsewhere = APPROVALS_DECIDED_ELSEWHERE.includes(approval.targetEntityType);
+  const decides = canDecide && !elsewhere;
   const correctionSupported = supportsProfessionalApprovalCorrection(approval.targetEntityType);
   const capabilities = {
     canView: true,
     canComment: true,
-    canApprove: canDecide,
-    canReject: canDecide,
+    canApprove: decides,
+    canReject: decides,
+    canDecideElsewhere: canDecide && elsewhere,
     // Asked by the panel before it sends the decision; the server checks it again.
-    approveNeedsIdentity: canDecide && requiresApprovalStepUp(approval.targetEntityType, "APPROVE"),
-    rejectNeedsIdentity: canDecide && requiresApprovalStepUp(approval.targetEntityType, "REJECT"),
-    canRequestCorrection: correctionSupported && canDecide,
-    canCancel: requiresIndependentReview && approval.status === "PENDING" && isRequester,
+    approveNeedsIdentity: decides && requiresApprovalStepUp(approval.targetEntityType, "APPROVE"),
+    rejectNeedsIdentity: decides && requiresApprovalStepUp(approval.targetEntityType, "REJECT"),
+    canRequestCorrection: decides && (correctionSupported || approval.targetEntityType === "EnterpriseSalesInvoice"),
+    canCancel: approval.status === "PENDING" && isRequester && APPROVALS_TAKEN_BACK_HERE.includes(approval.targetEntityType),
     canDelegate: !requiresIndependentReview && approval.status === "PENDING" && Boolean(moduleCode) && delegates.length > 0 && (access.canManage || (isAssignedValidator && !isRequester)),
     canResubmit: correctionSupported && approval.status === "CORRECTION_REQUESTED" && (access.canManage || isRequester),
   };
 
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, approvalId: id, domain: "approval-coordination", moduleCode } });
+  const [[shown], name, context] = await Promise.all([
+    presentApprovals(organizationId, [approval], session.userId, readable), peopleNames([...versions.map((version) => version.submittedByUserId), ...decisions.map((decision) => decision.actorUserId)]),
+    detail && approval.status === "PENDING" ? approvalContext(organizationId, approval, session.userId) : {},
+  ]);
   return NextResponse.json({
-    approval,
-    versions,
-    decisions,
-    comments,
-    delegates: delegates.map((candidate) => ({ id: candidate.userId, label: candidate.positionTitle ? `${candidate.name} · ${candidate.positionTitle}` : candidate.name, email: candidate.email })),
-    sourceDeepLink: recoveryAssessment ? `/enterprise-modules/INVENTORY_LOGISTICS?custodyId=${encodeURIComponent(recoveryAssessment.custodyId)}` : supplierReturn ? `/enterprise-modules/SUPPLIERS_PURCHASES?purchase=${encodeURIComponent(supplierReturn.purchaseId)}&returnMovement=${encodeURIComponent(supplierReturn.sourceMovementId)}` : enterpriseApprovalTargetDeepLink(approval.targetEntityType, approval.targetEntityId, approval.id),
+    approval: shown, context, sourceDeepLink: shown.recordUrl,
+    // What was submitted holds amounts, dates and names: without the right to read the record, it stays there.
+    versions: detail ? versions.map((version) => ({ id: version.id, versionNumber: version.versionNumber, submittedAt: version.submittedAt, submissionComment: version.submissionComment, submittedByName: name(version.submittedByUserId), snapshotJson: version.snapshotJson })) : [],
+    decisions: detail ? decisions.map((decision) => ({ id: decision.id, decision: decision.decision, reason: decision.reason === "SELF_APPROVAL_OVERRIDE" ? null : decision.reason, actorName: name(decision.actorUserId), createdAt: decision.createdAt })) : [],
+    delegates: delegates.map((candidate) => ({ id: candidate.userId, label: candidate.positionTitle ? `${candidate.name} · ${candidate.positionTitle}` : candidate.name })),
     capabilities,
-    recoveryAssessment:recoveryAssessment?{status:recoveryAssessment.status,withdrawnAt:recoveryAssessment.withdrawnAt,withdrawalReason:recoveryAssessment.withdrawalReason,custodyStatus:recoveryAssessment.custody.status,executedAt:recoveryAssessment.executedAt,recoveryJournalEntryId:recoveryAssessment.recoveryJournalEntryId,stale:recoveryAssessment.status!=="EXECUTED"&&recoveryAssessment.custodyRevision!==recoveryAssessment.custody.revision,physicalReleaseAuthorized:false,accountingRecognitionAuthorized:false}:null,
-    supplierReturn: supplierReturn ? { status:supplierReturn.status,cancelledAfterApprovalAt:supplierReturn.cancelledAfterApprovalAt,cancellationReason:supplierReturn.cancellationReason } : null,
+    recoveryAssessment:recoveryAssessment&&detail?{status:recoveryAssessment.status,withdrawnAt:recoveryAssessment.withdrawnAt,withdrawalReason:recoveryAssessment.withdrawalReason,custodyStatus:recoveryAssessment.custody.status,executedAt:recoveryAssessment.executedAt,recoveryJournalEntryId:recoveryAssessment.recoveryJournalEntryId,stale:recoveryAssessment.status!=="EXECUTED"&&recoveryAssessment.custodyRevision!==recoveryAssessment.custody.revision,physicalReleaseAuthorized:false,accountingRecognitionAuthorized:false}:null,
+    supplierReturn: supplierReturn && detail ? { status:supplierReturn.status,cancelledAfterApprovalAt:supplierReturn.cancelledAfterApprovalAt,cancellationReason:supplierReturn.cancellationReason } : null,
   });
 }

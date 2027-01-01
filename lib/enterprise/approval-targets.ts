@@ -30,7 +30,16 @@ export const ENTERPRISE_APPROVAL_MODULE_BY_TARGET: Readonly<Record<string, strin
   EnterpriseTimesheet: "TIME_ATTENDANCE",
   EnterprisePayrollRun: "PAYROLL_OPERATIONS",
   EnterpriseProjectMilestone: "PROJECTS_SERVICES",
+  EnterpriseContract: "CONTRACTS",
+  EnterpriseProductionOrder: "PRODUCTION_ORDERS",
+  EnterpriseSupplierClaimCompensation: "FINANCE_PAYABLES",
 };
+
+/** These are decided in their own screen, with what it takes to judge them. Validations says what they are and opens it. */
+export const APPROVALS_DECIDED_ELSEWHERE: readonly string[] = [
+  "EnterprisePayment", "EnterpriseJournalEntry", "EnterpriseSupplierInvoiceReview", "EnterpriseSupplierInvoiceApproval", "EnterpriseSupplierClaimCompensation", "EnterpriseFinancialClose",
+  "EnterpriseReconciliationSession", "EnterpriseOpeningBalanceApproval", "EnterpriseSalesCreditNoteApproval", "EnterpriseSupplierCreditNoteApproval", "EnterpriseContract", "EnterpriseProductionOrder",
+];
 
 const ENTERPRISE_APPROVAL_TARGET_LABELS: Readonly<Record<string, { fr: string; en: string }>> = {
   EnterpriseAccountTransfer: { fr: "Transfert de trésorerie", en: "Treasury transfer" },
@@ -64,6 +73,9 @@ const ENTERPRISE_APPROVAL_TARGET_LABELS: Readonly<Record<string, { fr: string; e
   EnterpriseTimesheet: { fr: "Feuille de temps", en: "Timesheet" },
   EnterprisePayrollRun: { fr: "Cycle de paie", en: "Payroll run" },
   EnterpriseProjectMilestone: { fr: "Jalon de projet", en: "Project milestone" },
+  EnterpriseContract: { fr: "Contrat commercial", en: "Commercial contract" },
+  EnterpriseProductionOrder: { fr: "Ordre de production", en: "Production order" },
+  EnterpriseSupplierClaimCompensation: { fr: "Compensation fournisseur", en: "Supplier offset" },
 };
 
 export function enterpriseApprovalModuleForTarget(targetEntityType: string) {
@@ -105,5 +117,8 @@ export function enterpriseApprovalTargetDeepLink(targetEntityType: string, targe
   if (targetEntityType === "EnterpriseTimesheet") return `/enterprise-modules/TIME_ATTENDANCE?timesheet=${id}`;
   if (targetEntityType === "EnterprisePayrollRun") return `/enterprise-modules/PAYROLL_OPERATIONS?payroll=${id}`;
   if (targetEntityType === "EnterpriseProjectMilestone") return `/enterprise-modules/PROJECTS_SERVICES?milestone=${id}`;
+  if (targetEntityType === "EnterpriseContract") return `/enterprise-modules/CONTRACTS?contract=${id}&section=validation`;
+  if (targetEntityType === "EnterpriseProductionOrder") return `/enterprise-modules/PRODUCTION_ORDERS?order=${id}`;
+  if (targetEntityType === "EnterpriseSupplierClaimCompensation") return "/enterprise-modules/FINANCE_PAYABLES";
   return `/enterprise-modules/VALIDATIONS${approvalId ? `?approval=${encodeURIComponent(approvalId)}` : ""}`;
 }

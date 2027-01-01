@@ -10,7 +10,6 @@ const inDays = (days) => new Date(today.getTime() + days * DAY);
 const text = (date) => date.toISOString().slice(0, 10);
 let db;
 let owner;
-const reminded = [];
 
 test.use({ serviceWorkers: "block", locale: "fr-FR" });
 test.describe.configure({ mode: "serial" });
@@ -18,8 +17,10 @@ test.describe.configure({ mode: "serial" });
 async function clean() {
   await db.enterpriseFiscalPeriod.deleteMany({ where: { organizationId: org } });
   await db.enterpriseFiscalYear.deleteMany({ where: { organizationId: org } });
-  await db.enterpriseDomainEvent.deleteMany({ where: { entityId: { in: reminded } } });
-  await db.notification.deleteMany({ where: { organizationId: org, targetUrl: { contains: "tab=years" } } });
+  const notices = await db.notification.findMany({ where: { organizationId: org, type: "WORK_REMINDER", targetUrl: { contains: "tab=years" } }, select: { id: true } });
+  await db.enterpriseDomainEvent.deleteMany({ where: { entityId: { in: notices.map(({ id }) => id) } } });
+  await db.notification.deleteMany({ where: { id: { in: notices.map(({ id }) => id) } } });
+  await db.enterpriseWorkReminder.deleteMany({ where: { organizationId: org } });
 }
 /** A year typed by the company, which ends at midnight at the start of its last day. */
 async function endedYear(endDate, code = "QA-PREV") {
@@ -100,25 +101,43 @@ test("a draft left without period is completed, and an outdated confirmation is 
   expect([opened.id, opened.status, opened.periods.map((period) => [text(period.startDate), text(period.endDate)])]).toEqual([draft.id, "OPEN", [[text(inDays(10)), text(inDays(374))]]]);
 });
 
-test("the people who manage the accounting are told once per stage", async ({ request }) => {
-  await endedYear(inDays(20));
-  const run = async () => (await (await request.get(`${base}/api/internal/workflows/process?fiscalYearReminders=1`, { headers: { authorization: `Bearer ${process.env.E2E_CRON_SECRET || process.env.CRON_SECRET}` } })).json()).reminders;
-  expect((await request.get(`${base}/api/internal/workflows/process?fiscalYearReminders=1`)).status()).toBe(401);
-  expect(await run()).toMatchObject({ due: 1, failed: 0 });
-  const told = () => db.notification.findMany({ where: { organizationId: org, targetUrl: { contains: "tab=years" } } });
-  const first = await told();
-  reminded.push(...first.map(({ id }) => id));
-  expect(first.filter(({ userId }) => userId === owner.id)).toHaveLength(1);
-  expect(first[0].body).toContain("20");
-  expect(await run()).toMatchObject({ sent: 0, failed: 0 });
-  expect(await told()).toHaveLength(first.length);
-  // A member who deletes the reminder is not told again for this stage.
-  await db.notification.deleteMany({ where: { id: first[0].id } });
-  expect(await run()).toMatchObject({ due: 1, sent: 0, failed: 0 });
+test("the people who manage the accounting are told once before, and once it is missing", async ({ request }) => {
+  const organization = await db.organization.findUniqueOrThrow({ where: { id: org }, select: { timezone: true, settingsJson: true } });
+  // The service speaks in the daytime of a company: this one lives where it is day now.
+  const day = (timezone) => new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())}T00:00:00.000Z`);
+  const timezone = ["Africa/Kinshasa", "Asia/Tokyo", "America/Los_Angeles"].find((zone) => { const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", hourCycle: "h23" }).format(new Date())); return hour >= 8 && hour < 19; });
+  const KINDS = ["TASK", "REQUEST", "APPROVAL", "CONTRACT", "EMPLOYMENT", "QUOTE", "RECEIVABLE", "PAYABLE", "MAINTENANCE", "ASSET_RETURN", "PROJECT", "LOT"];
+  const secret = { authorization: `Bearer ${process.env.E2E_CRON_SECRET || process.env.CRON_SECRET}` };
+  const run = async () => {
+    // A new morning of the company.
+    await db.enterpriseWorkReminder.deleteMany({ where: { organizationId: org, reminderType: "WORK_DATE_DAY_1513" } });
+    for (let turn = 0; turn < 40; turn += 1) {
+      const { reminders } = await (await request.get(`${base}/api/internal/workflows/process?workReminders=1`, { headers: secret })).json();
+      expect(reminders.failed).toBe(0);
+      if (!reminders.remaining) return;
+    }
+  };
+  const told = async () => (await db.notification.findMany({ where: { organizationId: org, type: "WORK_REMINDER" }, orderBy: { createdAt: "asc" } })).map(({ userId, title, targetUrl }) => [userId, title, targetUrl]);
+  const url = "/enterprise-modules/FINANCE_ACCOUNTING?tab=years";
+  await db.organization.update({ where: { id: org }, data: { timezone, settingsJson: { reminders: Object.fromEntries(KINDS.map((kind) => [kind, { on: false, days: 1 }])) } } });
+  try {
+    const at = (days) => new Date(day(timezone).getTime() + days * DAY);
+    const year = await endedYear(at(20));
+    await run();
+    expect(await told()).toEqual([[owner.id, "Le prochain exercice comptable est à ouvrir", url]]);
+    await run();
+    expect(await told()).toHaveLength(1);
 
-  // DTSC keeps this chart: the next year opens by itself, so nobody is disturbed.
-  const chart = await db.enterpriseChartOfAccounts.create({ data: { organizationId: org, code: "DTSC-SYSTEM-OHADA", nameFr: "QA", nameEn: "QA", status: "ACTIVE", createdByUserId: owner.id } });
-  await db.notification.deleteMany({ where: { id: { in: first.map(({ id }) => id) } } });
-  expect(await run()).toMatchObject({ due: 0, sent: 0, failed: 0 });
-  await db.enterpriseChartOfAccounts.delete({ where: { id: chart.id } });
+    // DTSC keeps this chart: the next year opens by itself, so nobody is disturbed.
+    await db.enterpriseFiscalPeriod.updateMany({ where: { fiscalYearId: year.id }, data: { endDate: at(-1) } });
+    await db.enterpriseFiscalYear.update({ where: { id: year.id }, data: { endDate: at(-1) } });
+    const chart = await db.enterpriseChartOfAccounts.create({ data: { organizationId: org, code: "DTSC-SYSTEM-OHADA", nameFr: "QA", nameEn: "QA", status: "ACTIVE", createdByUserId: owner.id } });
+    await run();
+    expect(await told()).toHaveLength(1);
+    await db.enterpriseChartOfAccounts.delete({ where: { id: chart.id } });
+    await run();
+    expect((await told())[1]).toEqual([owner.id, "Le nouvel exercice comptable n’est pas ouvert", url]);
+  } finally {
+    await db.organization.update({ where: { id: org }, data: { timezone: organization.timezone, settingsJson: organization.settingsJson ?? {} } });
+  }
 });

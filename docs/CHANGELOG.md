@@ -1,10 +1,22 @@
-## 2027-01-01 — v1.97.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
+## 2027-01-01 — v1.98.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
 
 - Comptabilité annonce la fin de l’exercice 30 jours avant, puis signale en rouge un exercice qui manque.
 - Une seule confirmation ouvre l’exercice suivant avec ses périodes, mois par mois ou en une fois. Un brouillon déjà créé est complété. L’exercice précédent reste ouvert.
-- Les responsables comptables reçoivent une notification par étape : 30 jours, 7 jours, exercice manquant. Éteint en Production jusqu’à l’accord du propriétaire (`FISCAL_YEAR_REMINDER_CRON_ENABLED`).
+- Le service de rappels commun (#1513) prévient les personnes qui gèrent la comptabilité, avant la fin puis quand l’exercice manque. Délai réglable par entreprise, 30 jours par défaut. Aucune nouvelle tâche planifiée.
 - Rien ne s’affiche quand DTSC gère le calendrier : l’exercice se poursuit seul.
 - Aucune migration. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
+## 2027-01-01 — v1.97.0 candidate — Tâches, demandes et validations au nouveau design, et rappels (#1513)
+
+- Tâches : « Mes tâches », « Équipe » et « Projets ». En retard, aujourd’hui et bloquées en un geste. Tableau à glisser sur ordinateur. Une tâche terminée se rouvre.
+- Un membre peut cocher les points de sa tâche, signaler un blocage et répondre à une demande : le serveur le lui refusait.
+- Demandes : envoyées dès leur création. Sans destinataire, quelqu’un est toujours prévenu. Un brouillon n’est lu que par son auteur. Une validation en attente bloque aussi « Marquer comme traitée ».
+- Validations : nature, nom, montant, demandeur et ancienneté dans la liste. Quatre familles. La version à juger est figée à l’ouverture, sans étape de plus. Budget restant et collègues absents dans la fiche. Une facture client peut y être décidée.
+- Le détail d’une validation n’est plus lisible par une personne sans accès au module d’origine.
+- Retirer une demande d’argent ou de stock se fait dans son écran : la retirer ici laissait la fiche en attente.
+- Notifications dans la langue de chacun, avec un lien vers la fiche, sans motif ni montant.
+- Service de rappels pour douze sortes de dates, réglable par entreprise dans Administration › Paramètres. Désactivé tant que la plateforme ne l’active pas. Un devis s’ouvre depuis son rappel.
+- Aucune migration. [Règles](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#règles-depuis-1513).
 
 ## 2027-01-01 — v1.96.3 candidate — Changement d’année : ventes et transferts acceptés (#1521)
 

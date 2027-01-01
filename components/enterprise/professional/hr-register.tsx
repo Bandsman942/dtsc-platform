@@ -34,7 +34,7 @@ export type RegisterView = { id: string; label: string };
  * One list of time, pay or projects: what waits for someone first, then the statuses, a search and a period, and one page at a
  * time. Every total is counted by the server under the same filters, so that a filter says what it opens.
  */
-export function HrRegister<T extends { id: string }, X extends Record<string, unknown> = Record<string, never>>({ kind, endpoint, organizationId, organizationName, title, searchLabel, scopes = [], statuses, quick, initialView = "", refreshKey, menu, empty, item, onRead, before, narrowed, after }: {
+export function HrRegister<T extends { id: string }, X extends Record<string, unknown> = Record<string, never>>({ kind, endpoint, organizationId, organizationName, title, searchLabel, scopes = [], statuses, quick, initialView = "", refreshKey, menu, empty, item, onRead, before, narrowed, after, instead }: {
   /** A list of HR, or the columns that another module exports. */
   kind: HrKind | { id: string; columns: FinanceExportColumn[] }; endpoint: string; organizationId: string; organizationName: string; title: string; searchLabel: string;
   /** Views the server knows how to count, which are not a status: what this person decides, who is away. */
@@ -44,6 +44,7 @@ export function HrRegister<T extends { id: string }, X extends Record<string, un
   /** What else narrows the list: its fields in the filters, and what each one says once it is set. */
   narrowed?: { params: Record<string, string>; fields: ReactNode; applied: Array<{ key: string; label: string; onRemove: () => void }> };
   /** Under the list, with the totals read with it. */ after?: (extra: Partial<X>) => ReactNode;
+  /** Another way to lay out what the filters keep, such as a board: it reads its own records under the same filters. */ instead?: (filters: URLSearchParams) => ReactNode;
 }) {
   const locale = useProfessionalErpLocale();
   const t = (key: Parameters<typeof professionalErpT>[1]) => professionalErpT(locale, key);
@@ -93,12 +94,12 @@ export function HrRegister<T extends { id: string }, X extends Record<string, un
           menu: menu?.map((action) => ({ key: action.id, label: action.label, icon: action.icon, onSelect: action.onSelect })) || [],
         }} />} />
     {before}
-    <ErpDesign2RegisterSection id={typeof kind === "string" ? `hr-${kind}-register` : `${kind.id}-register`} hideHeading title={title}>
+    {instead ? instead(params) : <><ErpDesign2RegisterSection id={typeof kind === "string" ? `hr-${kind}-register` : `${kind.id}-register`} hideHeading title={title}>
       {collection.error ? <ProfessionalError message={collection.error} /> : collection.loading ? <ProfessionalLoading />
         : !collection.items.length ? <EmptyState compact title={filtered ? t("sales.noMatch") : empty.title} description={filtered ? t("common.noMatchHelp") : empty.description} />
           : <BusinessList ariaLabel={title}>{collection.items.map(item)}</BusinessList>}
     </ErpDesign2RegisterSection>
     <RegisterPager page={page} pageCount={collection.error ? 1 : collection.pagination.pageCount} onPage={setPage} />
-    {after && !collection.error && collection.items.length ? after(extra as Partial<X>) : null}
+    {after && !collection.error && collection.items.length ? after(extra as Partial<X>) : null}</>}
   </>;
 }

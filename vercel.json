@@ -50,6 +50,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/internal/workflows/process?workReminders=1",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/internal/workflows/process?meetingMedia=1",
       "schedule": "* * * * *"
     },
@@ -69,7 +73,6 @@
       "path": "/api/internal/workflows/process?dataRetention=1",
       "schedule": "40 3 * * *"
     },
-    { "path": "/api/internal/workflows/process?fiscalYearReminders=1", "schedule": "20 6 * * *" },
     { "path": "/api/internal/workflows/process?healthEncryption=1", "schedule": "50 3 * * *" }
   ],
   "git": {

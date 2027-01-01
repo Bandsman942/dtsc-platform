@@ -5,8 +5,9 @@ import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { EnterpriseCoreV2Error, normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { transitionEnterpriseRequest } from "@/lib/enterprise/core-v2/service";
 import { enterpriseRequestActionSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUser } from "@/lib/notifications";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
+import { tellWork } from "@/lib/enterprise/core-v2/work-notices";
+import { workAccess } from "@/lib/enterprise/core-v2/work-record";
+import { mayActOnRequest } from "@/lib/enterprise/core-v2/work-rules";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -28,15 +29,7 @@ export async function POST(req: Request, { params }: Params) {
   const requestRecord = await prisma.enterpriseRequest.findFirst({ where: { id, organizationId, archivedAt: null } });
   if (!requestRecord) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const data = parsed.data;
-  const isRequester = requestRecord.requestedByUserId === session.userId;
-  const isAssignee = requestRecord.assignedToUserId === session.userId;
-  const allowed = data.action === "SUBMIT"
-    ? isRequester
-    : data.action === "TAKE" || data.action === "FULFILL"
-      ? access.canManage || isAssignee
-      : data.action === "CANCEL"
-        ? access.canManage || isRequester
-        : access.canManage;
+  const allowed = mayActOnRequest(requestRecord, data.action, session.userId, workAccess(access));
   if (!allowed) return NextResponse.json({ error: "Forbidden", message: "Vous n’êtes pas autorisé à exécuter cette transition." }, { status: 403 });
 
   const comment = (data.comment || "").trim();
@@ -64,19 +57,14 @@ export async function POST(req: Request, { params }: Params) {
               fromStatus: "SUBMITTED",
               toStatus: "IN_REVIEW",
               actorUserId: session.userId,
-              metadataJson: { assignedToUserId: session.userId },
+              metadataJson: { assignedToUserId: session.userId, ...(comment ? { comment } : {}) },
             },
           });
+          await tellWork(tx, { organizationId, actorUserId: session.userId, notice: "request.taken", people: [requestRecord.requestedByUserId], id, revision: data.revision + 1, name: requestRecord.title });
           return tx.enterpriseRequest.findUnique({ where: { id } });
         })
       : await transitionEnterpriseRequest({ organizationId, requestId: id, actorUserId: session.userId, action: data.action, revision: data.revision, comment: comment || undefined });
 
-    if (data.action === "TAKE" && requestRecord.requestedByUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: "Demande prise en charge", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",id) });
-    }
-    if ((data.action === "FULFILL" || data.action === "CANCEL") && requestRecord.requestedByUserId !== session.userId) {
-      await notifyUser({ userId: requestRecord.requestedByUserId, organizationId, type: "ENTERPRISE_REQUEST", title: data.action === "FULFILL" ? "Demande traitée" : "Demande annulée", body: requestRecord.title, targetUrl: workCoordinationDeepLink("REQUEST",id) });
-    }
     await writeAuditLog({ userId: session.userId, action: `ENTERPRISE_REQUEST_${data.action}`, entity: "EnterpriseRequest", entityId: id, request: req, metadata: { organizationId, fromStatus: requestRecord.status, toStatus: updated?.status, assignedToUserId: updated?.assignedToUserId, reason: comment || null } });
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests", requestId: id, action: data.action } });
     return NextResponse.json({ ok: true, request: updated });

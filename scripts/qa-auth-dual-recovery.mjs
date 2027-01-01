@@ -99,7 +99,7 @@ assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(data, \"
 // #1431: the same decision keeps the same proof when it is taken from Validations.
 const approvalActions = read("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts");
 assert.match(approvalActions, /requiresApprovalStepUp\(current\.targetEntityType, data\.action\) && !\(await hasRecentStepUp\(session\)\)[\s\S]*?status: 428 \}\);\n    \}\n    await decideDomainApproval/, "Validations asks for the proof before it decides");
-assert.ok(read("components/enterprise/core-v2/approval-coordination-panel.tsx").includes("performFinanceCriticalStepUp("), "Validations UI requires proof");
+assert.ok(read("components/enterprise/core-v2/enterprise-approvals-workspace.tsx").includes("if (identity) await performFinanceCriticalStepUp(form"), "Validations UI requires proof");
 const manualPaymentRoute = read("app/api/admin/manual-subscription-payments/[id]/route.ts");
 const manualPaymentUi = read("components/admin/manual-subscription-payments-admin.tsx");
 assert.ok(manualPaymentRoute.includes("hasRecentStepUp(session)"), "Manual subscription payment must require recent strong authentication");

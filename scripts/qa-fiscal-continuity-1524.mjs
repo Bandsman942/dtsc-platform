@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 
 registerHooks({ resolve: (specifier, context, next) => next(specifier.startsWith("@/") ? pathToFileURL(`${process.cwd()}/${specifier.slice(2)}.ts`).href : specifier, context) });
 const read = (path) => readFileSync(path, "utf8");
-const { planFiscalContinuity, fiscalReminderStage } = await import("../lib/enterprise/accounting/fiscal-continuity.ts");
+const { planFiscalContinuity } = await import("../lib/enterprise/accounting/fiscal-continuity.ts");
 const at = (text) => new Date(`${text}T00:00:00.000Z`);
 const text = (date) => date.toISOString().slice(0, 10);
 const period = (start, end) => ({ startDate: at(start), endDate: at(end) });
@@ -13,8 +13,8 @@ const year = (code, start, end, { status = "OPEN", periods = [period(start, end)
 const y2026 = year("2026", "2026-01-01", "2026-12-31");
 
 // 1. The notice starts 30 days before the end, and the last day still belongs to the year.
-const states = (years, ...days) => days.map((day) => { const plan = planFiscalContinuity(years, at(day)); return [plan.state, plan.daysLeft, fiscalReminderStage(plan)]; });
-assert.deepEqual(states([y2026], "2026-11-30", "2026-12-01", "2026-12-24", "2026-12-31", "2027-01-01"), [["COVERED", 31, null], ["DUE", 30, "MONTH"], ["DUE", 7, "WEEK"], ["DUE", 0, "WEEK"], ["MISSING", -1, "MISSING"]]);
+const states = (years, ...days) => days.map((day) => { const plan = planFiscalContinuity(years, at(day)); return [plan.state, plan.daysLeft]; });
+assert.deepEqual(states([y2026], "2026-11-30", "2026-12-01", "2026-12-24", "2026-12-31", "2027-01-01"), [["COVERED", 31], ["DUE", 30], ["DUE", 7], ["DUE", 0], ["MISSING", -1]]);
 
 // 2. The year that follows starts the next day and lasts twelve months, with no gap between its periods.
 const plan = (years, day) => planFiscalContinuity(years, at(day)).next;
@@ -50,16 +50,13 @@ assert.doesNotMatch(service, /status: "CLOSED"|status: "LOCKED"/, "Opening a yea
 const route = read("app/api/enterprise/[organizationId]/fiscal-years/next/route.ts");
 assert.match(route, /"FINANCE_ACCOUNTING", "manage", \{ mutation: true/);
 assert.match(route, /ENTERPRISE_FISCAL_YEAR_OPENED/);
-const reminders = read("lib/enterprise/accounting/fiscal-reminders.ts");
-assert.ok(reminders.indexOf("automatic") < reminders.indexOf("organizationMember.findMany") && /canManage\) continue;/.test(reminders));
-
-// 6. The sending stays off in Production until the owner agrees.
-const worker = read("app/api/internal/workflows/process/route.ts");
-const branch = worker.slice(worker.indexOf('get("fiscalYearReminders")'), worker.indexOf('get("meetingReminders")'));
-const order = ["authorize(request)", 'isSharedCronDispatchPaused(request, "FISCAL_YEAR_REMINDER_CRON_ENABLED")', "processFiscalYearReminders()"].map((step) => branch.indexOf(step));
-assert.ok(order.every((position, index) => position > (order[index - 1] ?? -1)));
-assert.equal(JSON.parse(read("vercel.json")).crons.filter(({ path }) => path.includes("fiscalYearReminders")).length, 1);
-
+// 6. The reminder belongs to the one service of the platform (#1513): its settings, its hours and its activation.
+const sources = read("lib/enterprise/reminders/sources.ts");
+const source = sources.slice(sources.indexOf("  FISCAL_YEAR: async"), sources.indexOf("  // A batch names nobody"));
+const order = ["getFiscalContinuity(organizationId, clock.start, db)", "if (automatic || plan.state === \"NEVER\" || plan.daysLeft > before) return [];", "organizationMember.findMany", ".canManage)"].map((step) => source.indexOf(step));
+assert.ok(order.every((position, index) => position > (order[index - 1] ?? -1)), order.join());
+assert.match(read("lib/enterprise/reminders/worker.ts"), /reminder\.kind === "FISCAL_YEAR" \? rights\?\.canManage/);
+assert.match(read("app/api/enterprise/[organizationId]/administration/reminders/route.ts"), /EnterpriseFiscalYear: "FISCAL_YEAR"/);
 // The browser scenario runs on every Finance change, not only when a label asks for it.
 assert.match(read(".github/workflows/accounting-acceptance.yml"), /playwright test tests\/e2e\/issue-1524-next-fiscal-year\.spec\.mjs/);
 
@@ -69,4 +66,4 @@ const keys = Object.keys(fr).filter((key) => key.startsWith("nextYear"));
 assert.equal(keys.length, 19);
 for (const key of keys) assert.deepEqual((fr[key].match(/\{\w+\}/g) || []).sort(), (en[key]?.match(/\{\w+\}/g) || []).sort(), key);
 
-console.log("PASS fiscal continuity #1524 — notice 30 days before, next year planned without gap, drafts completed, sending off by default");
+console.log("PASS fiscal continuity #1524 — notice 30 days before, next year planned without gap, drafts completed, one reminder service");

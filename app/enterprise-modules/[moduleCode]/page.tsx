@@ -249,7 +249,7 @@ export default async function EnterpriseModulePage({ params, searchParams }: Par
       where: { organizationId },
       orderBy: [{ sortOrder: "asc" }, { labelFr: "asc" }],
       take: 200,
-      select: { id: true, labelFr: true, departmentCode: true, isActive: true },
+      select: { id: true, labelFr: true, labelEn: true, departmentCode: true, isActive: true },
     }),
     prisma.enterprisePosition.findMany({
       where: { organizationId },

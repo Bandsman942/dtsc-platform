@@ -50,9 +50,9 @@ Les appels, médias, commentaires, présence et modération sont des capacités 
 | Calendrier | `/calendar` | `InternalCalendarEvent` + projections des sources | agenda unifié, période bornée, déduplication et deep links |
 | Activités DTSC | `/activities` | domaines internes COO/CEO/CTO/MPO/SCO/Legal existants | guide et intégration calendrier/coordination sans migration forcée |
 | Activités entreprise | `/enterprise-activities` | `EnterpriseActivityRequest` liée à `EnterpriseRequest` | chaîne de demande explicite et documentation de la coexistence |
-| Tâches & opérations | `/enterprise-modules/TASKS_OPERATIONS` | `EnterpriseTask` | checklist, dépendances, blocages, filtres et deep link exact |
-| Demandes internes | `/enterprise-modules/INTERNAL_REQUESTS` | `EnterpriseRequest` | information, réponse, résolution, clôture, réouverture et historique |
-| Validations | `/enterprise-modules/VALIDATIONS` | `EnterpriseApproval` | versions de soumission, correction, délégation et décision idempotente |
+| Tâches & opérations | `/enterprise-modules/TASKS_OPERATIONS` | `EnterpriseTask` | points à cocher, blocages, tâches attendues, tableau, réouverture et rappels (#1513) |
+| Demandes internes | `/enterprise-modules/INTERNAL_REQUESTS` | `EnterpriseRequest` | envoi direct, précision, réponse, tâche et validation liées, réouverture et rappels (#1513) |
+| Validations | `/enterprise-modules/VALIDATIONS` | `EnterpriseApproval` | montant et contexte, version figée à l’ouverture, correction, délégation, décision idempotente et rappels (#1513) |
 | Réunions | `/enterprise-modules/MEETINGS` | `EnterpriseMeeting` | ordre du jour, versions de compte rendu et tâches de suivi |
 | Workflows | `/enterprise-modules/WORKFLOWS` | moteur `EnterpriseWorkflow*` existant | réutilisation versionnée, projection calendrier et QA transverse |
 | Documents | `/enterprise-modules/DOCUMENTS` | `EnterpriseDocument*` + `EnterpriseEntityLink` | liens multiples canoniques, aucun stockage ou lien parallèle |

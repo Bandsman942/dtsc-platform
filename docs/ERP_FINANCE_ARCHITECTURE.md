@@ -134,8 +134,8 @@ Preuves : `scripts/qa-fiscal-rollover-1521.mjs` et `scripts/qa-fiscal-rollover-1
 ## Exercice suivant (#1524)
 
 - **Lecture.** `planFiscalContinuity()` dit où s’arrête le calendrier de l’entreprise et propose l’exercice suivant : il commence le lendemain, dure douze mois et ses périodes se suivent sans trou. Seuls comptent les exercices ouverts avec au moins une période.
-- **Annonce.** 30 jours avant la fin, puis 7 jours avant, puis après la fin. Calendrier géré par DTSC : aucune annonce, l’exercice se poursuit seul.
+- **Annonce.** Dans Comptabilité, 30 jours avant la fin, puis en rouge quand l’exercice manque. Calendrier géré par DTSC : aucune annonce, l’exercice se poursuit seul.
 - **Ouverture.** `POST /api/enterprise/{organizationId}/fiscal-years/next`, réservé à la gestion de `FINANCE_ACCOUNTING`. Transaction sérialisable et auditée. Un brouillon existant est complété, jamais doublé. Une confirmation devenue ancienne répond `409 FISCAL_YEAR_NEXT_CHANGED`. L’exercice précédent reste ouvert.
-- **Rappel.** `GET /api/internal/workflows/process?fiscalYearReminders=1`, chaque jour à 6 h 20 UTC. Un rappel par étape et par responsable comptable, sans montant. Un rappel supprimé ne revient pas. Le traitement répond `503` tant que `FISCAL_YEAR_REMINDER_CRON_ENABLED` n’est pas `true`.
+- **Rappel.** Date `FISCAL_YEAR` du service commun `lib/enterprise/reminders` (#1513) : une fois avant, une fois quand l’exercice manque, aux personnes qui gèrent la comptabilité. Mêmes heures, réglages et activation que les autres dates. [Service](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#service-de-rappels)
 
 Preuves : `scripts/qa-fiscal-continuity-1524.mjs` et `tests/e2e/issue-1524-next-fiscal-year.spec.mjs`.

@@ -30,12 +30,13 @@ export const DEDICATED_CORE_MODULE_CODES = new Set<string>(Object.values(ENTERPR
 export const TASK_TYPES = ["TASK", "OPERATION", "ACTION"] as const;
 export const TASK_PRIORITIES = ["LOW", "NORMAL", "HIGH", "CRITICAL"] as const;
 export const TASK_STATUSES = ["TODO", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"] as const;
-export const TASK_ACTIONS = ["START", "BLOCK", "RESUME", "COMPLETE", "CANCEL", "ARCHIVE"] as const;
+export const TASK_ACTIONS = ["START", "BLOCK", "RESUME", "COMPLETE", "REOPEN", "CANCEL", "ARCHIVE"] as const;
 export const TASK_TRANSITIONS: Record<(typeof TASK_ACTIONS)[number], { from: readonly (typeof TASK_STATUSES)[number][]; to?: (typeof TASK_STATUSES)[number] }> = {
   START: { from: ["TODO"], to: "IN_PROGRESS" },
-  BLOCK: { from: ["IN_PROGRESS"], to: "BLOCKED" },
+  BLOCK: { from: ["TODO", "IN_PROGRESS"], to: "BLOCKED" },
   RESUME: { from: ["BLOCKED"], to: "IN_PROGRESS" },
-  COMPLETE: { from: ["IN_PROGRESS"], to: "DONE" },
+  COMPLETE: { from: ["TODO", "IN_PROGRESS"], to: "DONE" },
+  REOPEN: { from: ["DONE", "CANCELLED"], to: "TODO" },
   CANCEL: { from: ["TODO", "IN_PROGRESS", "BLOCKED"], to: "CANCELLED" },
   ARCHIVE: { from: ["TODO", "IN_PROGRESS", "BLOCKED", "DONE", "CANCELLED"] },
 };

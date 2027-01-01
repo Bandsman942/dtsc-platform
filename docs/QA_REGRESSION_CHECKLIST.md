@@ -5,6 +5,7 @@
 - [ ] Un exercice 2027 en brouillon est complété, sans doublon.
 - [ ] Entreprise dont DTSC gère le calendrier : aucun message.
 - [ ] Membre sans droit de gestion : le message s’affiche sans bouton.
+- [ ] Administration › Paramètres › Rappels : « Exercice comptable suivant à ouvrir », 30 jours avant.
 
 ## Changement d’année · #1521
 
@@ -171,6 +172,14 @@
 - [ ] Exécuter `pnpm qa:semver` et `pnpm qa:delivery-governance`. Contrôler le refus d’une note absente, dupliquée, vide, périmée ou seulement renumérotée.
 - [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
 - [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
+## Tâches, demandes, validations et rappels · #1513
+
+- [ ] Tâches : créer et confier, cocher, bloquer, résoudre, terminer, rouvrir ; sur ordinateur, glisser une carte du tableau.
+- [ ] Demandes : envoyer sans destinataire, demander une précision, répondre, créer une tâche, traiter ; un brouillon reste invisible des autres comptes.
+- [ ] Validations : ouvrir une dépense et une paie, approuver, refuser avec un motif, demander une correction ; « Ouvrir pour décider » sur un paiement.
+- [ ] Avec un compte sans accès à la paie : la ligne se voit, son détail non.
+- [ ] Rappels, une fois le service activé : régler un délai, recevoir la notification le lendemain matin, l’ouvrir.
 
 ## Actifs et maintenance · #1501
 

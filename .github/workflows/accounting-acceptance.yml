@@ -26,6 +26,7 @@ on:
       - "components/enterprise/professional/closing-operations-panel.tsx"
       - "components/enterprise/professional/asset-disposal-panel.tsx"
       - "lib/enterprise/accounting/**"
+      - "lib/enterprise/reminders/**"
       - "lib/enterprise/sector-convergence/**"
       - "lib/pharmacy-cash.ts"
       - "app/api/enterprise/**/pharmacy/cash/**"
@@ -116,6 +117,8 @@ jobs:
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
       CRON_SECRET: accounting-acceptance-cron-secret-longer-than-twenty-four-characters
       E2E_CRON_SECRET: accounting-acceptance-cron-secret-longer-than-twenty-four-characters
+      WORK_REMINDER_WORKER_ENABLED: "true"
+      WORK_REMINDER_CRON_ENABLED: "true"
       UPSTASH_REDIS_REST_URL: http://127.0.0.1:8079
       UPSTASH_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}
       CI_REDIS_REST_TOKEN: dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}

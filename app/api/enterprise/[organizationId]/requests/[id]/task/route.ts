@@ -5,7 +5,8 @@ import { getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createEnterpriseTask } from "@/lib/enterprise/core-v2/service";
 import { enterpriseTaskCreateSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUser } from "@/lib/notifications";
+import { tellWork } from "@/lib/enterprise/core-v2/work-notices";
+import { companyClock, dueInstant } from "@/lib/enterprise/core-v2/work-record";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -42,15 +43,13 @@ export async function POST(req: Request, { params }: Params) {
       assignedToUserId: data.assignedToUserId || undefined,
       departmentId: data.departmentId || requestRecord.departmentId || undefined,
       startAt: data.startAt instanceof Date ? data.startAt : undefined,
-      dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
+      dueAt: data.dueOn ? dueInstant(data.dueOn, (await companyClock(organizationId)).timezone) || undefined : data.dueAt instanceof Date ? data.dueAt : undefined,
       parentTaskId: data.parentTaskId || undefined,
       sourceModule: "INTERNAL_REQUESTS",
       sourceEntityType: "EnterpriseRequest",
       sourceEntityId: requestRecord.id,
     });
-    if (task.assignedToUserId && task.assignedToUserId !== session.userId) {
-      await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Tâche issue d’une demande", body: task.title, targetUrl: "/enterprise-modules/TASKS_OPERATIONS" });
-    }
+    await tellWork(prisma, { organizationId, actorUserId: session.userId, notice: "task.assigned", people: [task.assignedToUserId], id: task.id, revision: task.revision, name: task.title });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_REQUEST_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, requestId: id } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "requests", requestId: id, taskId: task.id } });
     return NextResponse.json({ ok: true, task }, { status: 201 });
