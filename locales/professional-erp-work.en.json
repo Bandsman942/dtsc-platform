@@ -603,7 +603,7 @@
   "wk.err.MEETING_DECISION_NOT_AVAILABLE": "Start the meeting before noting a decision.",
   "wk.err.DECISION_TASK_ALREADY_EXISTS": "This decision already has its task.",
   "wk.err.DECISION_REQUEST_ALREADY_EXISTS": "This decision already has its request, in Internal requests.",
-  "wk.err.MEETING_DRAFT_CONFLICT": "This draft changed elsewhere. Open it again from the menu of the list.",
+  "wk.err.MEETING_DRAFT_CONFLICT": "You already have a draft, perhaps changed elsewhere. Open it from the menu of the list.",
   "wk.err.DUPLICATE_MEETING_PARTICIPANT": "Someone is invited twice.",
   "wk.ev.MEETING_AGENDA_ITEM_ADDED": "Topic added to the agenda",
   "wk.ev.MEETING_AGENDA_STATUS_CHANGED": "Agenda topic updated",

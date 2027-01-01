@@ -130,8 +130,8 @@ export function EnterpriseMeetingForm({ title, members, departments, value, onSu
       <input type="hidden" name="startAt" value={slot.startAt} /><input type="hidden" name="endAt" value={slot.endAt} />
 
       <fieldset className={`grid gap-2 ${WIDE}`}><legend className="mb-1.5 text-meta font-medium text-dtsc-ink">{enterpriseCoreT(locale, "meetings.participants.2")}{selected.length ? ` · ${selected.length}` : ""}</legend>
-        {selected.length ? <ul className="divide-y divide-dtsc-border border-y border-dtsc-border">{selected.map((id) => <li key={id} className="flex min-w-0 items-center gap-2 py-1.5">
-          <input type="hidden" name="participantIds" value={id} /><span className="min-w-0 flex-1 text-body text-dtsc-ink [overflow-wrap:anywhere]">{nameOf(id)}</span>
+        {selected.length ? <ul className="divide-y divide-dtsc-border border-y border-dtsc-border">{selected.map((id) => <li key={id} className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
+          <input type="hidden" name="participantIds" value={id} /><span className="min-w-0 flex-1 basis-28 text-body text-dtsc-ink [overflow-wrap:anywhere]">{nameOf(id)}</span>
           <select name={"participantRole:" + id} aria-label={nameOf(id) + " · " + enterpriseCoreT(locale, "meetings.participant.role")} defaultValue={value?.participantRoles?.[id] || "PARTICIPANT"} className="h-11 w-36 min-w-0 shrink-0 truncate rounded-control border border-dtsc-border bg-dtsc-surface px-2 text-base text-dtsc-ink md:text-sm">{MEETING_PARTICIPANT_ROLES.map((role) => <option key={role} value={role}>{roleLabel(locale, role)}</option>)}</select>
           <Button type="button" variant="ghost" size="icon" aria-label={t("mt.removePerson", { name: nameOf(id) })} onClick={() => setSelected((current) => current.filter((entry) => entry !== id))}><X aria-hidden="true" /></Button>
         </li>)}</ul> : null}

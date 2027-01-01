@@ -416,7 +416,7 @@
   "meetings.recurrence.MONTHLY": "Tous les mois",
   "meetings.recurrence.interval": "Intervalle (1 à 4)",
   "meetings.recurrence.count": "Nombre de réunions (2 à 8)",
-  "meetings.recurrence.created": "{count} réunions programmées.",
+  "meetings.recurrence.created": "{{count}} réunions programmées.",
   "meetings.recurrence.occurrence": "Réunion",
   "meetings.mediaAttendance.title": "Présences techniques (connexion média)",
   "meetings.mediaAttendance.help": "Uniquement les connexions attestées par le fournisseur. Une invitation ou une admission ne confirme pas la présence. Les durées ne représentent ni le travail ni la paie.",
