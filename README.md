@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.102.0
+## Version du dépôt · v1.103.0
+Première brique de l’API partenaires (lot 1 de #1537, #1538). Un partenaire, intégrateur ou éditeur, devient une identité distincte d’une personne, avec ses clés de test et de production : chaque clé est affichée une seule fois, gardée seulement sous forme hachée, limitée dans le temps, révocable et remplaçable sans coupure. Un partenaire ne lira une clinique ou une pharmacie que si elle l’a autorisé, dans le même environnement et pour ce qu’elle a accordé ; aucune donnée clinique n’est prévue dans la première version. Aucune route n’est encore ouverte. Une migration additive : trois tables nouvelles. Aucune variable d’environnement. [Règles](docs/PARTNER_API.md).
+
 L’agent garde ce qu’il produit dans un volet Résultats (lot 9 du design 3.0, sous-lot 4/5, #1526). Dans l’agent du chatbot et de l’assistant entreprise, un document (texte, tableau ou présentation) s’ouvre au Studio, où l’on le retouche et l’enregistre comme version de la réponse. Dans l’assistant entreprise, l’agent peut aussi préparer un brouillon de tâche, de demande interne, de réunion, de prospect, de budget ou de rapport d’achats : le brouillon n’écrit rien, et « Vérifier au Studio » ouvre le formulaire rempli, que la personne vérifie et valide elle-même.
 
 Le mode Agent accepte les pièces jointes de la discussion, et l’on peut glisser-déposer ou coller un fichier dans la saisie de la discussion comme dans celle de l’agent. Une migration additive : une table des résultats d’une exécution. Aucune variable d’environnement.
