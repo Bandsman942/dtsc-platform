@@ -1,7 +1,7 @@
 import { consoleInterval } from "./console-filters";
 import { Prisma } from "@prisma/client";
 import { buildConsolePagination, normalizeConsoleSearch, parseConsolePagination } from "@/lib/console/console-pagination";
-import { redactConsoleText, redactConsoleValue } from "@/lib/console/console-redaction";
+import { redactConsoleText, redactConsoleValue, staffLogMetadata } from "@/lib/console/console-redaction";
 import { classifyAuditSeverity } from "@/lib/console/console-utils";
 import { consoleCopy } from "@/lib/i18n";
 import { prisma } from "@/lib/prisma";
@@ -79,7 +79,7 @@ export async function getConsoleAuditDataset(input: {
   const logAuditItems = auditLogs.map((event) => ({
     id: event.id, source: "Audit" as const, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système ou utilisateur supprimé"),
     status: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString(), requestId: event.requestId,
-    metadata: redactConsoleValue({ before: event.beforeJson, after: event.afterJson, metadata: event.metadata, reasonCode: event.reasonCode, organizationId: event.organizationId }),
+    metadata: redactConsoleValue({ before: event.beforeJson, after: event.afterJson, metadata: staffLogMetadata(event.entity, event.metadata), reasonCode: event.reasonCode, organizationId: event.organizationId }),
   }));
   return baseResult({ auditLogs, logAuditItems, total, paging, source, search });
 }

@@ -37,7 +37,13 @@ export function AssistantArtifactOpen({ locale, onOpen }: { locale: string; onOp
   return <button type="button" data-assistant-artifact-open aria-label={label} title={label} onClick={onOpen} className="inline-flex min-h-10 items-center gap-1 rounded-md px-2 text-xs font-semibold text-dtsc-muted hover:bg-dtsc-soft focus-visible:outline focus-visible:outline-2"><FilePenLine aria-hidden="true" className="h-4 w-4" /><span>{label}</span></button>;
 }
 
-export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: { scope: ArtifactScope; messageId: string; locale: string; onClose: () => void }) {
+export function AssistantArtifactStudio({ scope, messageId, locale, onClose, initialDocument, initialAction }: {
+  scope: ArtifactScope; messageId: string; locale: string; onClose: () => void;
+  /** Lot 9 4/5: a document the agent produced, put in the editor to be saved as a version. */
+  initialDocument?: { title: string; content: string } | null;
+  /** Lot 9 4/5: an action draft the agent prepared, put in the action form to be checked and approved. */
+  initialAction?: { toolCode: string; arguments: Record<string, unknown> } | null;
+}) {
   const t = useCallback((key: string) => translate(locale, "assistantArtifact." + key), [locale]);
   const [snapshot, setSnapshot] = useState<ArtifactSnapshot | null>(null);
   const [title, setTitle] = useState("");
@@ -54,6 +60,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
   const studioRef = useRef<HTMLDivElement>(null);
   const busyRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
+  const initialDocumentRef = useRef(initialDocument || null);
   const dirty = snapshot !== null && (title !== (snapshot.selected?.title ?? t("defaultTitle")) || content !== (snapshot.selected?.content ?? snapshot.original));
   const latest = !!snapshot && (snapshot.selected?.revision ?? 0) === snapshot.latestRevision;
   const canSave = !!snapshot?.canEdit && latest && snapshot.latestRevision < ARTIFACT_VERSION_LIMIT && !!title.trim() && !!content.trim() && (dirty || !snapshot.selected);
@@ -77,6 +84,12 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         setTitle(restoreFrom.title);
         setDraft(resetDraftHistory(restoreFrom.content));
         toastSuccess(t("restoreDraftApplied"));
+      } else if (initialDocumentRef.current && data.canEdit && (data.selected?.revision ?? 0) === data.latestRevision && data.latestRevision < ARTIFACT_VERSION_LIMIT) {
+        // The agent's document fills the editor once; saving it makes a new version of the answer.
+        const initial = initialDocumentRef.current;
+        initialDocumentRef.current = null;
+        setTitle(initial.title.slice(0, 160));
+        setDraft(resetDraftHistory(initial.content.slice(0, ARTIFACT_CONTENT_LIMIT)));
       } else {
         setTitle(data.selected?.title ?? t("defaultTitle"));
         setDraft(resetDraftHistory(data.selected?.content ?? data.original));
@@ -279,6 +292,13 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
     target.scrollIntoView({ block: "start", behavior: "auto" });
     target.focus({ preventScroll: true });
   }
+  // Lot 9 4/5: a draft prepared by the agent opens where the person checks and approves it.
+  const draftShownRef = useRef(false);
+  useEffect(() => {
+    if (!initialAction || draftShownRef.current || !snapshot?.canEdit || !latest) return;
+    draftShownRef.current = true;
+    requestAnimationFrame(() => goToSection("research"));
+  });
 
   return <Dialog open title={t("studioTitle")} description={t("description")} onClose={() => void close()} presentation="panel" mobileFullscreen className="max-w-5xl">
     <div ref={studioRef} data-assistant-artifact-studio className="min-w-0 max-w-full space-y-3 px-3 pb-4 text-sm sm:px-5">
@@ -361,7 +381,7 @@ export function AssistantArtifactStudio({ scope, messageId, locale, onClose }: {
         </div> : <p className="text-xs text-dtsc-muted">{t("empty")}</p>}
       </form> : null}
       {snapshot?.selected&&snapshot.canEdit?<AssistantArtifactSharePanel key={snapshot.selected.id} scope={scope} messageId={messageId} version={snapshot.selected} locale={locale} disabled={loading||saving}/>:null}
-      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2">{scope==="enterprise"?<><AssistantPrivateResearchPanel key={messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantActionPreview key={"action:"+messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantEnterpriseRadar key={"radar:"+messageId} locale={locale} disabled={loading||saving}/></>:null}<AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
+      {snapshot && snapshot.canEdit && latest ? <div data-studio-section="research" tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2">{scope==="enterprise"?<><AssistantPrivateResearchPanel key={messageId} messageId={messageId} locale={locale} disabled={loading||saving}/><AssistantActionPreview key={"action:"+messageId} messageId={messageId} locale={locale} disabled={loading||saving} initial={initialAction || null}/><AssistantEnterpriseRadar key={"radar:"+messageId} locale={locale} disabled={loading||saving}/></>:null}<AssistantResearchPanel scope={scope} messageId={messageId} locale={locale} disabled={loading || saving} onAppend={report => { setContent(current => current.length + report.length + 2 <= ARTIFACT_CONTENT_LIMIT ? current + "\n\n" + report : current); }} remaining={Math.max(0, ARTIFACT_CONTENT_LIMIT - content.length - 2)} /></div> : null}
       {snapshot ? <details data-studio-section="evidence" tabIndex={-1} data-artifact-evidence className="min-w-0 scroll-mt-16 rounded-lg border border-dtsc-border p-3">
         <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold"><StudioSectionLabel kind="evidence">{t("evidenceTitle")}</StudioSectionLabel></summary>
         <p className="mt-2 text-xs text-dtsc-muted">{t("evidenceHelp")}</p>

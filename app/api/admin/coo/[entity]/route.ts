@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { invalidRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { detectCalendarConflicts } from "@/lib/internal-calendar";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -58,11 +59,9 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown COO entity", message: "Module COO introuvable." }, { status: 404 });
   }
 
+  const input = { req, session, register: entity, startedAt };
   const parsed = parseCooEntity(entity, await req.json());
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
-    return NextResponse.json({ error: "Invalid COO payload", message: "Les données COO envoyées sont invalides ou incomplètes." }, { status: 400 });
-  }
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid COO payload" }, parsed.error.issues);
 
   try {
     const record = await createRecord(entity, { ...parsed.data, createdById: session.userId });
@@ -76,9 +75,7 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { entity } });
     return NextResponse.json({ ok: true, record }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Création COO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "COO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "COO_RULE_FAILED" }, error);
   }
 }
 

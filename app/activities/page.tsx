@@ -29,7 +29,7 @@ export default async function ActivitiesPage({searchParams}:{searchParams:Promis
       orderBy:[{fullName:"asc"},{id:"asc"}],select:{id:true,fullName:true,userId:true},take:250,
     }),
     prisma.cooOperation.findMany({
-      where:scope.executive?{}:{OR:[{leadEmployeeId:scope.id},{createdById:user.id}]},
+      where:{status:{not:"ARCHIVED"},...(scope.executive?{}:{OR:[{leadEmployeeId:scope.id},{createdById:user.id}]})},
       select:{id:true,title:true},orderBy:[{title:"asc"},{id:"asc"}],take:200,
     }),
     filters.view==="hr" ? prisma.hrcfoPayroll.findMany({

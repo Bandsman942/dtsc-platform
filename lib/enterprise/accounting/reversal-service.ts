@@ -7,6 +7,7 @@ import { financeReference, publishFinanceEvent } from "@/lib/enterprise/accounti
 import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
 import { assertAcquisitionJournalCorrectionAllowedTx } from "@/lib/enterprise/accounting/inventory-acquisition-cost-guards";
 import { assertNoCashVarianceCanonicalLinkTx } from "@/lib/enterprise/accounting/cash-variance-canonical-service";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 export type JournalReversalAuthorization = "USER" | "APPROVED_PERIODIC_TEMPLATE" | "SYSTEM_CLOSING" | "DOMAIN_INVERSE" | "CASH_VARIANCE_REVIEW" | "SUPPLIER_REFUND_INVERSE";
 
@@ -18,6 +19,7 @@ export async function reverseJournalEntryTx(
   input: { reason: string; accountingDate: Date },
   options?: { authorization?: JournalReversalAuthorization },
 ) {
+  input = { ...input, accountingDate: await onCompanyDayTx(tx, organizationId, input.accountingDate) };
   await tx.$executeRaw(Prisma.sql`SELECT id FROM "EnterpriseJournalEntry" WHERE id = ${originalEntryId} AND "organizationId" = ${organizationId} FOR UPDATE`);
   const original = await tx.enterpriseJournalEntry.findFirst({
     where: { id: originalEntryId, organizationId },

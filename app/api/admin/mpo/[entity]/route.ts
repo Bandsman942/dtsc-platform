@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { invalidRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { prisma } from "@/lib/prisma";
 import { mpoSchemas } from "@/lib/validators";
 
@@ -24,11 +25,9 @@ export async function POST(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown MPO entity", message: "Module MPO introuvable." }, { status: 404 });
   }
 
+  const input = { req, session, register: entity, startedAt };
   const parsed = mpoSchemas[entity].safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity } });
-    return NextResponse.json({ error: "Invalid MPO payload", message: "Les données MPO sont invalides." }, { status: 400 });
-  }
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid MPO payload" }, parsed.error.issues);
 
   try {
     const record = await createRecord(entity, { ...parsed.data, createdById: session.userId });
@@ -37,9 +36,7 @@ export async function POST(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { entity } });
     return NextResponse.json({ ok: true, record }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Création MPO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, message } });
-    return NextResponse.json({ error: "MPO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "MPO_RULE_FAILED" }, error);
   }
 }
 

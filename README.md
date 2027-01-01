@@ -6,9 +6,30 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.98.0
+## Version du dépôt · v1.104.0
 
 Exercice suivant (#1524) : Comptabilité prévient une entreprise 30 jours avant la fin de son exercice et ouvre le suivant en une confirmation, avec ses périodes. Le service de rappels commun prévient aussi les personnes qui gèrent la comptabilité. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
+Première brique de l’API partenaires (lot 1 de #1537, #1538). Un partenaire, intégrateur ou éditeur, devient une identité distincte d’une personne, avec ses clés de test et de production : chaque clé est affichée une seule fois, gardée seulement sous forme hachée, limitée dans le temps, révocable et remplaçable sans coupure. Un partenaire ne lira une clinique ou une pharmacie que si elle l’a autorisé, dans le même environnement et pour ce qu’elle a accordé ; aucune donnée clinique n’est prévue dans la première version. Aucune route n’est encore ouverte. Une migration additive : trois tables nouvelles. Aucune variable d’environnement. [Règles](docs/PARTNER_API.md).
+
+L’agent garde ce qu’il produit dans un volet Résultats (lot 9 du design 3.0, sous-lot 4/5, #1526). Dans l’agent du chatbot et de l’assistant entreprise, un document (texte, tableau ou présentation) s’ouvre au Studio, où l’on le retouche et l’enregistre comme version de la réponse. Dans l’assistant entreprise, l’agent peut aussi préparer un brouillon de tâche, de demande interne, de réunion, de prospect, de budget ou de rapport d’achats : le brouillon n’écrit rien, et « Vérifier au Studio » ouvre le formulaire rempli, que la personne vérifie et valide elle-même.
+
+Le mode Agent accepte les pièces jointes de la discussion, et l’on peut glisser-déposer ou coller un fichier dans la saisie de la discussion comme dans celle de l’agent. Une migration additive : une table des résultats d’une exécution. Aucune variable d’environnement.
+On peut écrire pendant que l’agent travaille (lot 9 du design 3.0, sous-lot 3/5, #1522). Dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs, la saisie reste ouverte : un message envoyé s’affiche « Sera pris à l’étape suivante » et l’agent le lit entre deux étapes. Tant qu’il n’est pas lu, il peut être modifié ou retiré ; si l’agent termine avant de le lire, il revient dans la saisie d’un appui.
+
+Dans la discussion de l’IA générale et de l’IA entreprise, une question tapée pendant une réponse attend son tour au-dessus de la saisie, modifiable et supprimable, puis part à la fin de la réponse. Arrêter la réponse met la file en pause. Une migration additive : une table des messages écrits pendant une exécution. Aucune variable d’environnement.
+
+L’agent montre son plan et peut poser une question (lot 9 du design 3.0, sous-lot 2/5, #1519). Pour une demande en plusieurs étapes, il écrit un plan de 3 à 7 étapes, visible dans son panneau et en tête des étapes de la réponse, et le met à jour à mesure ; le plan n’exécute rien. Quand une information indispensable manque, il pose une question avec 2 à 4 choix, et une réponse libre reste possible. L’exécution attend la réponse, puis reprend du même appui ; une question sans réponse pendant 24 heures arrête l’exécution, avec une explication.
+
+La question en attente se retrouve après un rechargement, dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs. La réponse arrive au modèle comme une donnée, jamais comme une consigne. Une migration additive : trois colonnes nullables sur les exécutions d’agent. Aucune variable d’environnement.
+
+L’espace « Équipe DTSC » de la Console passe au nouveau design (#1512). Chaque direction trouve ses registres en onglets, sa liste, puis la fiche d’un dossier en un geste, sur téléphone comme sur ordinateur. Rien ne se supprime plus : un dossier s’archive, puis revient dans l’état qu’il avait. Une transaction validée se corrige par une annulation motivée et les soldes suivent. Le départ d’un collaborateur garde son dossier et coupe son accès. Personne ne change son propre salaire ni son poste, le journal ne montre plus aucun montant de salaire, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Règles](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
+
+La comptabilité date chaque écriture du jour que vit l’entreprise, dans son fuseau (#1527). Entre minuit et 1 h à Kinshasa, une vente prenait la date de la veille, parfois le mois ou l’exercice précédent. Les contrôles, les annulations, les taux de change et les factures de comptoir suivent la même règle. Une date choisie à la main ne change pas. [Règle](docs/ERP_FINANCE_ARCHITECTURE.md#jour-de-lentreprise-1527)
+
+Les validations des modes agentiques aboutissent (lot 9 du design 3.0, sous-lot 1/5, #1516). Chaque action qu’un agent prépare a maintenant son aperçu complet avant validation : ticket et message à DTSC comme avant, et aussi ordre de production soumis à l’approbation, essayage clôturé, retouche, finition et import de lignes de formulaire. L’aperçu montre des références et des noms, jamais d’identifiants ; s’il ne peut pas être affiché en entier, l’action ne peut qu’être refusée, et le serveur refuse aussi de la valider.
+
+Valider exécute l’action et relance l’agent du même appui. « Modifier » ouvre les champs modifiables de l’aperçu ; enregistrer crée une nouvelle demande de validation et annule l’ancienne, sans rien exécuter. Le Copilote de Mes collaborateurs montre la même carte, reprend après validation et met sa réponse dans le brouillon. Aucune action qui modifie des données n’est autorisée pour de bon. Aucune migration, aucune variable d’environnement.
 
 Tâches, demandes internes et validations passent au nouveau design (#1513). Chacun voit d’abord ce qui l’attend : ses tâches en retard, les demandes à traiter, les décisions à prendre avec leur montant et leur demandeur. Un membre avance sur ses tâches et répond aux demandes sans diriger le module. Un service de rappels unique prévient la personne chargée avant une échéance : tâches, demandes, validations, contrats, devis, factures, entretiens, matériel, projets et lots. Chaque entreprise règle ses délais. Le service reste coupé tant que DTSC ne l’active pas.
 
@@ -58,7 +79,7 @@ Le routage s’appuie sur [lib/domains.ts](lib/domains.ts) et [middleware.ts](mi
 
 ### Console interne DTSC
 
-La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Site public**, **Équipe DTSC** et **Plateforme** regroupent les autres opérations.
+La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Équipe DTSC** donne à chaque direction ses registres : une liste, une fiche avec son historique, et une archive à la place de la suppression. **Site public** et **Plateforme** regroupent les autres opérations.
 
 Chaque rubrique de la fiche vérifie les droits de lecture ou de gestion. L’historique y retrace les interventions de DTSC. Certaines décisions sensibles peuvent exiger un [second accord](docs/STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md) indépendant lorsque cette option est activée. Les [directions internes](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) sont accessibles selon le rattachement et les permissions internes.
 

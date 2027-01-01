@@ -80,6 +80,7 @@ vm.runInNewContext(compiled, {
     if (name === "@/lib/enterprise/accounting/access") return { assertIndependentActor: () => {} };
     if (name === "@/lib/enterprise/accounting/helpers") return { financeReference: () => "CN-1", publishFinanceEvent: async () => {} };
     if (name === "@/lib/enterprise/accounting/posting-service") return { postBusinessEventTx: async () => {} };
+    if (name === "@/lib/enterprise/accounting/company-day") return { onCompanyDayTx: async (_tx, _organizationId, at) => at };
     if (name === "@/lib/enterprise/accounting/reversal-service") return { reverseJournalEntryTx: async () => {} };
     if (name === "@/lib/enterprise/accounting/payments-service") return { resolveCashSessionForConfirmation: async () => ({ id: "cash-session" }) };
     if (name === "@/lib/enterprise/retail/site-access") return { retailFinanceReadSiteScope: async () => state.allowedSites, RETAIL_OWNER_ROLES: new Set(["OWNER", "ADMIN"]), requireRetailSiteCapability: async () => { throw new Error("Unexpected Retail self-approval in legacy Finance refund"); } };

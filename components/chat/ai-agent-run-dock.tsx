@@ -4,16 +4,20 @@ import {
   Bot,
   Loader2,
   Play,
+  Paperclip,
   RefreshCw,
+  Send,
   ShieldCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
-import { ApprovalCard } from "@/components/chat/assistant-thread-ui";
-import { AgentRunPanel } from "@/components/chat/assistant-agent-panel";
-import { approvalPreview } from "@/components/chat/assistant-approvals";
+import { AgentNotes, AgentQuestionCard, AgentResults, AgentRunPanel, agentNoteErrorKey, openAgentOutputInStudio, sendAgentNote, type AgentPanelNote, type AgentPanelOutput, type AgentPanelPlanStep } from "@/components/chat/assistant-agent-panel";
+import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
+import { assistantAttachmentIcon, fileTransferHandlers, useAssistantAttachments } from "@/components/chat/assistant-attachments";
+import { ContextChip } from "@/components/chat/assistant-thread-ui";
+import { ASSISTANT_ATTACHMENT_ACCEPT } from "@/lib/ai/assistant-attachment-contract";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -61,12 +65,12 @@ type AgentSnapshot = {
     estimatedCost: number;
   };
   steps: AgentStep[];
-};
-
-type PendingConfirmation = {
-  id: string;
-  toolCode: string;
-  preview?: { subject?: string | null; message?: string | null; priority?: string | null } | null;
+  plan?: AgentPanelPlanStep[] | null;
+  question?: { question: string; choices: string[]; expiresAt: string } | null;
+  questionExpired?: boolean;
+  notes?: AgentPanelNote[];
+  acceptsNotes?: boolean;
+  outputs?: AgentPanelOutput[];
 };
 
 type AgentFailureResponse = {
@@ -95,21 +99,20 @@ function humanToolLabel(code: string, en: boolean) {
     SUPPORT_TICKET_CREATE: ["Création d’un ticket d’assistance", "Create a support ticket"],
     DTSC_CONTACT_EMAIL_SEND: ["Envoi d’un message à DTSC", "Send a message to DTSC"],
     TASK_DRAFT_PREPARE: ["Préparation d’une tâche", "Prepare a task"],
+    ERP_MANUFACTURING_ORDER_SUBMIT: ["Soumission d’un ordre de production", "Production order submission"],
+    ERP_TAILORING_FITTING_COMPLETE: ["Clôture d’un essayage", "Fitting completion"],
+    ERP_TAILORING_ALTERATION_UPDATE: ["Mise à jour d’une retouche", "Alteration update"],
+    ERP_TAILORING_FINISHING_UPDATE: ["Mise à jour d’une finition", "Finishing update"],
+    ENTERPRISE_FORM_BATCH_IMPORT: ["Import de lignes de formulaire", "Form rows import"],
   };
   return names[code]?.[en ? 1 : 0] || (en ? "Authorized business tool" : "Outil métier autorisé");
-}
-
-function humanPriorityLabel(code: string | null | undefined, en: boolean) {
-  const priorities: Record<string, [string, string]> = {
-    LOW: ["Faible", "Low"], MEDIUM: ["Normale", "Medium"], HIGH: ["Élevée", "High"], URGENT: ["Urgente", "Urgent"],
-  };
-  return code ? priorities[code]?.[en ? 1 : 0] || null : null;
 }
 
 function statusLabel(status: string, en: boolean) {
   const labels: Record<string, [string, string]> = {
     RUNNING: ["Analyse en cours", "Analysis in progress"],
     WAITING_CONFIRMATION: ["Validation requise", "Approval required"],
+    WAITING_INPUT: ["En attente de votre réponse", "Waiting for your answer"],
     READY_TO_RESUME: ["Prêt à reprendre", "Ready to resume"],
     COMPLETED: ["Terminé", "Completed"],
     FAILED: ["Échec", "Failed"],
@@ -122,6 +125,12 @@ function statusLabel(status: string, en: boolean) {
 function stepLabel(step: AgentStep, en: boolean) {
   if (step.kind === "SYSTEM" && step.status === "MODEL_REPLACED") return en ? "Another model took over" : "Un autre modèle a pris le relais";
   if (step.kind === "SYSTEM" && step.status === "RETRYING") return en ? "AI service recovery" : "Reprise du service IA";
+  if (step.kind === "SYSTEM" && step.status === "PLAN_UPDATED") return en ? "Plan updated" : "Plan mis à jour";
+  if (step.kind === "SYSTEM" && step.status === "DOCUMENT_CREATED") return en ? "Document ready for the Studio" : "Document prêt pour le Studio";
+  if (step.kind === "SYSTEM" && step.status === "DRAFT_PREPARED") return en ? "Draft ready for review" : "Brouillon prêt à vérifier";
+  if (step.kind === "SYSTEM" && step.status === "OUTPUT_REFUSED") return en ? "Result not kept" : "Résultat non gardé";
+  if (step.kind === "QUESTION") return en ? "Question to you" : "Question pour vous";
+  if (step.kind === "NOTE") return en ? "Your message read" : "Votre message lu";
   if (step.toolCode) return humanToolLabel(step.toolCode, en);
   const labels: Record<string, [string, string]> = {
     MODEL: ["Analyse du modèle", "Model analysis"],
@@ -141,6 +150,7 @@ function approvalFailureMessage(code: unknown, en: boolean, action: "approve" | 
   const known: Record<string, [string, string]> = {
     CONFIRMATION_NOT_FOUND_OR_EXPIRED: ["Cette validation a expiré ou a déjà été traitée. Actualisez l'exécution avant de réessayer.", "This approval has expired or was already handled. Refresh the run before trying again."],
     CONFIRMATION_INVALID_OR_EXPIRED: ["La validation n'est plus applicable. Actualisez l'exécution.", "This approval is no longer applicable. Refresh the run."],
+    CONFIRMATION_PREVIEW_INCOMPLETE: ["L’aperçu de cette action est incomplet : elle ne peut être que refusée.", "This action’s preview is incomplete: it can only be rejected."],
     ORGANIZATION_ACCESS_DENIED: ["Vous n'avez plus accès à l'entreprise active. Changez de contexte ou contactez son administrateur.", "You no longer have access to the active organization. Switch context or contact its administrator."],
     RATE_LIMITED: ["Trop de validations récentes. Réessayez après la limite de sécurité.", "Too many recent approvals. Retry after the security limit."],
     UNAUTHORIZED: ["Votre session a expiré. Reconnectez-vous avant de valider.", "Your session has expired. Sign in before approving."],
@@ -273,14 +283,15 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const canStart = recoveryLoaded && !disabled && (variant === "chatbot" || Boolean(organizationId && contextLoaded));
   const chosenProfile=profiles.find(item=>item.code===profile);
   const isActive = busy || Boolean(runId && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)));
+  // Lot 9 3/5: while the agent works, the goal input writes to it; the message is read at its next step.
+  const canWriteNote = Boolean(isActive && runId && snapshot?.acceptsNotes);
+  const [noteBusy, setNoteBusy] = useState(false);
+  // Lot 9 4/5: files join the agent's goal, with the rules of lot 8; dropped or pasted as well.
+  const agentAttachments = useAssistantAttachments({ surface: variant === "enterprise" ? "ENTERPRISE" : "CHAT", organizationId, locale });
+  const attachInputRef = useRef<HTMLInputElement>(null);
+  const attachDisabled = isActive || busy || !canStart;
+  const transfer = fileTransferHandlers(agentAttachments.addFiles, attachDisabled);
   const latestSteps = useMemo(() => [...(snapshot?.steps || [])].sort((a, b) => a.stepIndex - b.stepIndex).slice(-6), [snapshot?.steps]);
-  const canApprovePreview = Boolean(
-    confirmation
-    && (confirmation.toolCode === "SUPPORT_TICKET_CREATE" || confirmation.toolCode === "DTSC_CONTACT_EMAIL_SEND")
-    && confirmation.preview?.subject?.trim()
-    && confirmation.preview?.message?.trim()
-    && (confirmation.toolCode !== "SUPPORT_TICKET_CREATE" || humanPriorityLabel(confirmation.preview?.priority, en)),
-  );
 
   const otherConversation = inline && Boolean(conversationId && conversationId !== selectedConversationId);
   useEffect(() => { onActiveChange?.(isActive); }, [isActive, onActiveChange]);
@@ -302,6 +313,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   async function startAgent(retryContent?: string) {
     const content = (retryContent ?? prompt).trim();
     if (!content || isActive) return;
+    if (agentAttachments.uploading) return;
     if (!canStart || (inline && otherConversation)) return toastError(en ? "The agent is not available in this conversation." : "L’agent n’est pas disponible dans cette conversation.");
 
     setBusy(true);
@@ -314,8 +326,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     setStartedAt(Date.now());
     try {
       const payload = variant === "enterprise"
-        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}) }
-        : { conversationId: (inline ? selectedConversationId : conversationId) || undefined, content };
+        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}), ...(!retryContent && !profile && agentAttachments.ids.length ? { attachmentIds: agentAttachments.ids } : {}) }
+        : { conversationId: (inline ? selectedConversationId : conversationId) || undefined, content, ...(!retryContent && agentAttachments.ids.length ? { attachmentIds: agentAttachments.ids } : {}) };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -334,6 +346,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       const returnedProfile=response.headers.get("X-AI-Intelligence-Profile");
       if(variant==="enterprise"&&returnedProfile&&profiles.some(item=>item.code===returnedProfile))setProfile(returnedProfile as IntelligenceProfileCode);
       setPrompt("");
+      agentAttachments.clear();
       await readTextStream(response, (chunk) => {
         if (chunk.trim()) setAwaitingResponse(false);
         setAnswer((current) => current + chunk);
@@ -347,6 +360,25 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       setAwaitingResponse(false);
       setBusy(false);
     }
+  }
+
+  async function sendNote() {
+    const content = prompt.trim();
+    if (!content || !canWriteNote || noteBusy) return;
+    setNoteBusy(true);
+    try {
+      const sent = await sendAgentNote(runId, content);
+      if (!sent.ok) return toastError(translate(locale, "aiHarness." + agentNoteErrorKey(sent.error)));
+      setPrompt("");
+      await refreshRun(runId);
+    } finally {
+      setNoteBusy(false);
+    }
+  }
+
+  function submitGoal() {
+    if (canWriteNote) return void sendNote();
+    if (prompt.trim() && !busy && !isActive && canStart) void startAgent();
   }
 
   async function cancelRun() {
@@ -364,9 +396,11 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     }
   }
 
+  // Valider runs the action and resumes the agent with the same press (lot 9 1/5).
   async function confirmAction() {
-    if (!confirmation || confirmBusy || !canApprovePreview) return;
+    if (!confirmation || confirmBusy) return;
     setConfirmBusy(true);
+    let confirmed = false;
     try {
       const response = await fetch("/api/ai/tools/confirm", {
         method: "POST",
@@ -376,12 +410,17 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.ok) throw new Error(approvalFailureMessage(body?.error || body?.reasonCode, en, "approve"));
       setConfirmation(null);
-      await refreshRun(runId);
-      toastSuccess(en ? "Action confirmed. The agent can now resume." : "Action confirmée. L’agent peut maintenant reprendre.");
+      confirmed = true;
     } catch (error) {
       toastError(error instanceof Error ? error.message : approvalFailureMessage(null, en, "approve"));
     } finally {
       setConfirmBusy(false);
+    }
+    if (!confirmed) return;
+    toastSuccess(translate(locale, "aiHarness.agentResumed"));
+    if (!await resumeRun()) {
+      toastError(translate(locale, "aiHarness.agentResumeFailed"));
+      await refreshRun(runId);
     }
   }
 
@@ -410,12 +449,19 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     }
   }
 
-  async function resumeRun() {
-    if (!runId || busy) return;
+  /** Lot 9 2/5: the person's answer resumes the run, like an approval. */
+  function answerQuestion(answer: string) {
+    return resumeRun({ path: "answer", body: { answer } });
+  }
+
+  async function resumeRun(via: { path: "resume" | "answer"; body?: Record<string, unknown> } = { path: "resume" }): Promise<boolean> {
+    if (!runId || busy) return false;
     setBusy(true);
     setAwaitingResponse(true);
     try {
-      const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}/resume`, { method: "POST" });
+      const response = await fetch(`/api/ai/agent/runs/${encodeURIComponent(runId)}/${via.path}`, via.body
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(via.body) }
+        : { method: "POST" });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as AgentFailureResponse | null;
         throw new Error(safeFailureMessage(body, locale));
@@ -427,8 +473,10 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       setAwaitingResponse(false);
       await refreshRun(runId);
       if (inline && conversationId && await onRefreshHistory?.(conversationId)) setAnswer("");
+      return true;
     } catch (error) {
       toastError(error instanceof Error ? error.message : getAiAgentClientFailureMessage("UNAVAILABLE", locale));
+      return false;
     } finally {
       setAwaitingResponse(false);
       setBusy(false);
@@ -456,29 +504,43 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   ) : null;
   const footer = (
 <div data-agent-footer className="col-span-2 w-full min-w-0">
-          {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
-           {snapshot?.status === "READY_TO_RESUME" ? (
-            <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-control">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}{en ? "Resume agent" : "Reprendre l’agent"}
+          {inline && variant === "chatbot" && awaitingResponse && snapshot?.status !== "WAITING_CONFIRMATION" && snapshot?.status !== "WAITING_INPUT" && (!snapshot || !TERMINAL_STATUSES.has(snapshot.status)) ? <div className="mb-2"><AssistantThinkingIndicator locale={locale} /></div> : null}
+           {snapshot?.status === "READY_TO_RESUME" && !busy ? (
+            // Only after a reload or a failed resume: approving already resumes the agent.
+            <div className="flex flex-wrap gap-2" data-agent-resume-fallback><p role="status" className="w-full text-meta text-dtsc-muted">{translate(locale, "aiHarness.agentResumePending")}</p><Button type="button" onClick={() => void resumeRun()} disabled={busy} className="flex-1 rounded-control">
+              <RefreshCw className="h-4 w-4" />{translate(locale, "aiHarness.continueAgent")}
             </Button><Button type="button" variant="outline" onClick={() => void cancelRun()} disabled={busy || confirmBusy}>{en ? "Stop agent" : "Arrêter l’agent"}</Button></div>
           ) : (
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
               {inline ? suggestions : null}
               <label className={inline ? "sr-only" : "text-meta font-semibold text-dtsc-ink"} htmlFor="dtsc-agent-goal">{copy("goal")}</label>
-              {inline ? <div data-agent-composer className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
-                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={1} maxLength={10000} disabled={isActive}
-                  onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); if (prompt.trim() && !busy && !isActive && canStart) void startAgent(); } }}
-                  placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"}
+              {agentAttachments.items.length || agentAttachments.message ? <div data-agent-attachments className="flex min-w-0 flex-wrap gap-1">
+                {agentAttachments.items.map((item) => <ContextChip key={item.key} locale={locale} label={item.fileName} icon={assistantAttachmentIcon(item.kind, item.status === "uploading")} onRemove={() => agentAttachments.remove(item.key)} removeDisabled={item.status === "uploading" || busy} className="max-w-56" />)}
+                {agentAttachments.message ? <p role="status" className="w-full text-caption text-dtsc-muted [overflow-wrap:anywhere]">{agentAttachments.message}</p> : null}
+              </div> : null}
+              <input ref={attachInputRef} type="file" multiple hidden tabIndex={-1} accept={ASSISTANT_ATTACHMENT_ACCEPT} data-agent-attachment-input aria-label={translate(locale, "aiHarness.attach")}
+                onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; if (files.length) agentAttachments.addFiles(files); }} />
+              {inline ? <div data-agent-composer onDragOver={transfer.onDragOver} onDrop={transfer.onDrop} className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
+                {!canWriteNote ? <Button type="button" size="icon" variant="ghost" onClick={() => attachInputRef.current?.click()} disabled={attachDisabled || Boolean(profile)} data-agent-attach aria-label={translate(locale, "aiHarness.attach")} title={translate(locale, "aiHarness.attach")} className="h-11 w-11 shrink-0 rounded-full text-dtsc-muted">
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
+                </Button> : null}
+                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} onPaste={canWriteNote ? undefined : transfer.onPaste} rows={1} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy}
+                  onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); submitGoal(); } }}
+                  placeholder={canWriteNote ? translate(locale, "aiHarness.agentNotePlaceholder") : en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"}
                   className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-dtsc-ink outline-none placeholder:text-dtsc-muted" />
-                <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
+                {canWriteNote ? <Button type="button" size="icon" onClick={() => void sendNote()} disabled={!prompt.trim() || noteBusy} data-agent-note-send aria-label={translate(locale, "aiHarness.agentNoteSend")} title={translate(locale, "aiHarness.agentNoteSend")} className="h-11 w-11 shrink-0 rounded-full">
+                  {noteBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+                </Button> : <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart || agentAttachments.uploading} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
-                </Button>
+                </Button>}
               </div> : <>
-              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={10000} disabled={isActive} placeholder={en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
+              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} onPaste={canWriteNote ? undefined : transfer.onPaste} onDragOver={transfer.onDragOver} onDrop={transfer.onDrop} rows={2} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy} placeholder={canWriteNote ? translate(locale, "aiHarness.agentNotePlaceholder") : en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <div className="flex items-center gap-2">
-                <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
+                {canWriteNote ? <Button type="button" onClick={() => void sendNote()} disabled={!prompt.trim() || noteBusy} data-agent-note-send className="min-h-11 min-w-0 flex-1 rounded-control">
+                  {noteBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{translate(locale, "aiHarness.agentNoteSend")}
+                </Button> : <>{!profile ? <Button type="button" variant="outline" onClick={() => attachInputRef.current?.click()} disabled={attachDisabled} data-agent-attach className="min-h-11 shrink-0 rounded-control"><Paperclip className="h-4 w-4" aria-hidden="true" />{translate(locale, "aiHarness.attach")}</Button> : null}<Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart || agentAttachments.uploading} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{copy("start")}
-                </Button>
+                </Button></>}
               </div></>}
               {inline ? <details data-agent-safety className="text-meta text-dtsc-muted">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden"><ShieldCheck className="h-4 w-4 shrink-0 text-dtsc-success" aria-hidden="true" />{translate(locale, "aiHarness.agentSafety")}</summary>
@@ -526,24 +588,41 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                 toolCallCount: snapshot.toolCallCount, maxToolCalls: snapshot.limits.maxToolCalls,
                 totalTokens: snapshot.usage.totalTokens, maxTokens: snapshot.limits.maxTokens,
                 steps: latestSteps.map((step) => ({ id: step.id, label: stepLabel(step, en), status: step.status, totalTokens: step.totalTokens, durationMs: step.durationMs })),
+                plan: snapshot.plan || null,
               } : null}
               onStop={runId ? () => void cancelRun() : undefined} stopDisabled={confirmBusy}
               explanation={snapshot?.status === "BUDGET_EXHAUSTED" ? <div role="status">
                 <p className="font-semibold text-dtsc-ink">{budgetExplanation(snapshot.budgetReason, en)}</p>
                 <p className="mt-1">{en ? "The agent has stopped. To continue, start a new run with a smaller request or review the plan's available quotas. A completed external action is never retried automatically." : "L'agent est arrêté. Pour poursuivre, lancez une nouvelle demande plus courte ou vérifiez les quotas du forfait. Une action externe déjà effectuée n'est jamais rejouée automatiquement."}</p>
-              </div> : snapshot?.status === "FAILED" ? <p role="alert"><span className="font-semibold text-dtsc-ink">{en ? "The analysis stopped." : "L’analyse s’est interrompue."}</span> {getAiAgentClientFailureMessage(snapshot.failureCategory || "UNAVAILABLE", locale)}</p> : null}
+              </div> : snapshot?.status === "CANCELLED" && snapshot.questionExpired ? <p role="status">{translate(locale, "aiHarness.agentQuestionExpired")}</p> : snapshot?.status === "FAILED" ? <p role="alert"><span className="font-semibold text-dtsc-ink">{en ? "The analysis stopped." : "L’analyse s’est interrompue."}</span> {getAiAgentClientFailureMessage(snapshot.failureCategory || "UNAVAILABLE", locale)}</p> : null}
               action={snapshot?.status === "FAILED" && lastPrompt ? <Button type="button" onClick={() => void startAgent(lastPrompt)} disabled={busy || !canStart}><RefreshCw aria-hidden="true" />{translate(locale, "aiHarness.retry")}</Button>
                 : snapshot?.status === "BUDGET_EXHAUSTED" && lastPrompt ? <Button type="button" variant="outline" onClick={() => { setPrompt(lastPrompt); window.requestAnimationFrame(() => document.getElementById("dtsc-agent-goal")?.focus()); }}>{translate(locale, "aiHarness.continueRun")}</Button>
                 : snapshot?.status === "COMPLETED" && onViewResult ? <Button type="button" onClick={onViewResult}>{translate(locale, "aiHarness.viewResult")}</Button>
-                : null} />
+                : null}>
+              {snapshot?.outputs?.length ? <AgentResults locale={locale} outputs={snapshot.outputs}
+                onOpen={conversationId ? (output) => {
+                  if (!output.messageId) return;
+                  openAgentOutputInStudio({
+                    scope: variant === "enterprise" ? "enterprise" : "personal", conversationId, messageId: output.messageId,
+                    ...(output.kind === "DOCUMENT" && output.content ? { document: { title: output.title, content: output.content } } : {}),
+                    ...(output.kind === "ACTION_DRAFT" && output.toolCode && output.arguments ? { action: { toolCode: output.toolCode, arguments: output.arguments } } : {}),
+                  });
+                } : undefined} /> : null}
+              {runId && snapshot?.notes?.length ? <AgentNotes locale={locale} runId={runId} notes={snapshot.notes} acceptsNotes={canWriteNote}
+                onChanged={() => void refreshRun(runId)} onError={toastError}
+                onReuse={(content) => { setPrompt(content); window.requestAnimationFrame(() => document.getElementById("dtsc-agent-goal")?.focus()); }} /> : null}
+            </AgentRunPanel>
           ) : null}
 
           {confirmation ? (
-            <ApprovalCard locale={locale} title={humanToolLabel(confirmation.toolCode, en)}
-              fields={canApprovePreview && confirmation.preview ? approvalPreview({ ...confirmation, conversationId: null, turnId: null, expiresAt: "", createdAt: "" }, locale).fields : []}
-              consequence={translate(locale, "aiHarness.consequenceAgent")}
-              incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}
-              busy={confirmBusy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()} />
+            <ApprovalDecision item={confirmation} locale={locale} resumesAgent
+              busy={confirmBusy || busy} onApprove={() => void confirmAction()} onReject={() => void rejectAction()}
+              onRevised={(next) => setConfirmation(next)} />
+          ) : null}
+
+          {snapshot?.status === "WAITING_INPUT" && snapshot.question ? (
+            <AgentQuestionCard locale={locale} question={snapshot.question.question} choices={snapshot.question.choices} busy={busy}
+              onAnswer={(answer) => void answerQuestion(answer)} />
           ) : null}
       </div>
 

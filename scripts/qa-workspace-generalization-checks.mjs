@@ -4,10 +4,12 @@ const checks = [];
 const read = (path) => fs.readFileSync(path, "utf8");
 const expect = (name, condition) => checks.push({ name, ok: Boolean(condition) });
 
-const operations = read("components/admin/operations-admin-panel.tsx");
-const ceo = read("components/admin/ceo-executive-summary.tsx");
-const legal = read("components/admin/legal-dashboard-summary.tsx");
+const board = read("components/admin/registers/register-board.tsx");
+const record = read("components/admin/registers/register-record.tsx");
+const form = read("components/admin/registers/register-form.tsx");
+const summary = read("components/admin/department-summary.tsx");
 const adminPage = read("app/admin/page.tsx");
+const consolePage = read("app/admin/console-page.tsx");
 const appShell = read("components/layout/app-shell.tsx");
 const localeProvider = read("components/i18n/locale-provider.tsx");
 const i18n = read("lib/i18n.ts");
@@ -20,13 +22,12 @@ const healthPatients = read("components/enterprise/health-patients-workspace.tsx
 const pharmacy = read("components/enterprise/pharmacy-admin-workspace.tsx");
 const actionMenu = read("components/ui/action-menu.tsx");
 
-expect("internal operations use compact full-screen workspace primitives", operations.includes("ModuleWorkspace") && operations.includes("ModuleHeader") && operations.includes("InternalFullScreenSurface") && operations.includes("data-dtsc-register-fullscreen") && operations.includes("data-dtsc-record-detail") && operations.includes("BusinessList") && operations.includes("ContextActions"));
-expect("internal operations preserve smart list controls", operations.includes("ListControls") && operations.includes("useSmartList"));
-expect("internal operations removed decorative accordion/card shell", !operations.includes("<Accordion") && !operations.includes("dtsc-card") && !operations.includes("dtsc-glass-list-item"));
-expect("internal operations preserve real CRUD endpoints", operations.includes("consoleFetch(dataset.endpoint") && operations.includes("method: \"PATCH\"") && operations.includes("method: \"DELETE\"") && operations.includes("/api/admin/operation-files"));
-expect("CEO summary uses paged full-screen workspace architecture", ceo.includes("ModuleWorkspace") && ceo.includes("ModuleHeader") && ceo.includes("InternalFullScreenSurface") && ceo.includes("ListControls") && ceo.includes("ContextActions") && !ceo.includes("dtsc-card"));
-expect("Legal summary uses workspace architecture", legal.includes("ModuleWorkspace") && legal.includes("ModuleHeader") && legal.includes("ModuleMetrics") && !legal.includes("dtsc-card"));
-expect("admin server still guards DTSC internal access", adminPage.includes("isDtscInternalSession") && adminPage.includes("canAccessAdminSection") && adminPage.includes("OperationsAdminPanel"));
+expect("internal registers use the list and record primitives", board.includes("LinkRow") && board.includes("StatusBadge") && board.includes("EmptyState") && record.includes("BusinessDetail") && form.includes("FormField"));
+expect("internal registers keep search and filters", read("app/admin/sections/department.tsx").includes("<ConsoleListTools") && read("app/admin/sections/department.tsx").includes("<ConsoleServerPagination"));
+expect("internal registers have no decorative shell", ![board, record, form].some((source) => source.includes("<Accordion") || source.includes("dtsc-card") || source.includes("dtsc-glass-list-item")));
+expect("internal registers write through the real endpoints and never erase", form.includes("consoleFetch(detail ? `${register.endpoint}/${detail.id}` : register.endpoint") && record.includes("method: \"PATCH\"") && ![board, record, form].some((source) => source.includes("method: \"DELETE\"")) && form.includes("/api/admin/operation-files"));
+expect("CEO and legal summaries show every figure on one page", summary.includes("data-department-summary") && summary.includes("<dl") && !summary.includes("dtsc-card"));
+expect("admin server still guards DTSC internal access", adminPage.includes("isDtscInternalSession") && consolePage.includes("isDtscInternalSession") && read("lib/console/console-navigation.ts").includes("await canAccessAdminSection(user, block, adminRoleAccess)"));
 expect("private app shell propagates user locale", appShell.includes("LocaleProvider") && appShell.includes("locale={user.locale}") && localeProvider.includes("LocaleContext") && localeProvider.includes("useAppLocale"));
 expect("workspace generalization exposes FR and EN shell dictionary", i18n.includes("workspaceGeneralizationDictionaries") && i18n.includes("translateWorkspaceGeneralization") && i18n.includes("pharmacyTitle") && i18n.includes("enterpriseAdministration"));
 expect("enterprise page preserves tenant and module permission checks", enterprisePage.includes("requireEnterpriseMembership") && enterprisePage.includes("canAccessEnterpriseModule") && enterprisePage.includes("organizationId"));

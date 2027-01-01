@@ -36,7 +36,7 @@ Les espaces HR & CFO, SCO, COO, CEO, MPO, CTO et LA ont deux permissions individ
 | Permission | Effet |
 |---|---|
 | `admin.section.<bloc>.read` | Ouvre l’espace en consultation. |
-| `admin.section.<bloc>.manage` | Ouvre l’espace et permet d’y créer, modifier et supprimer. |
+| `admin.section.<bloc>.manage` | Ouvre l’espace et permet d’y créer, modifier et archiver. Aucun registre interne ne supprime (#1512). |
 
 `canManageAdminSection()` autorise l’écriture à l’administrateur, au titulaire du poste officiel et à la personne qui a la permission « Gérer ». Le titulaire garde tous ses gestes, que l’espace soit ouvert par son rôle ou par une permission. Un refus de `manage` laisse la consultation ; un refus de `read` ferme tout.
 
@@ -79,7 +79,7 @@ Réglage `AppSetting.consoleSecondApproval`, faux par défaut. `PUT /api/admin/a
 - **Décider** : `POST /api/admin/access` avec identité confirmée. `decideApproval()` verrouille la demande, revérifie les droits de l’auteur et l’état du dossier, puis écrit le changement et la réponse dans la même transaction. Une seconde réponse reçoit `CLOSED`. Un dossier modifié entre-temps donne `OBSOLETE`.
 - **Garder** : `ConsoleApprovalRequest` conserve l’avant, l’après, le motif et les deux noms. Le contenu à rejouer est vidé dès la fermeture. Une demande ne contient jamais de mot de passe : un compte créé administrateur s’ouvre avec le rôle Client, puis le rôle est demandé.
 - **Couper reste immédiat** : suspendre un compte, retirer un rôle ou une permission, refuser un accès, fermer une rubrique. `tellAccessCut()` avertit le CEO et le COO.
-- Un titulaire CEO ou COO ne se supprime pas tant que la règle est active.
+- Personne ne demande pour soi : changer son propre salaire, son poste ou son dossier est refusé, même avec un second accord (#1512).
 - Personne d’autre que l’auteur et l’approbateur ne lit une demande.
 
 Contrôle : `pnpm qa:console-approvals` exécute la règle et échoue si une nouvelle route écrit un poste, un salaire, une permission ou l’état d’un client sans passer par là. `tests/e2e/issue-1434-console-approvals.spec.mjs` joue les parcours sur une base réelle.

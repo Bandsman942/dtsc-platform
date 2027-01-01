@@ -17,6 +17,8 @@ La source canonique est `lib/console/console-routes.ts`.
 | `/admin/hr-cfo` | `hrCfo` |
 | `/admin/legal` | `la` |
 
+Les sept directions ouvrent leurs vues avec `?focus=<vue>` et un dossier avec `&open=<dossier>` (#1512). `?panel=` reste lu pour les liens déjà envoyés.
+
 ## Six espaces (#1426)
 
 `CONSOLE_SECTION_GROUPS` et `CONSOLE_SPACE_SECTIONS` donnent les espaces, leurs rubriques et leur ordre. Une rubrique appartient à un seul espace. Son adresse ne change pas.

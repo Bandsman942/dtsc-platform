@@ -34,12 +34,14 @@ export async function GET(req: Request) {
       userId: session.userId,
       organizationId,
       scope: variant === "enterprise" ? "ENTERPRISE_CHAT" : "GLOBAL_CHAT",
-      status: { in: ["WAITING_CONFIRMATION", "READY_TO_RESUME"] },
+      // The copilot's runs have no conversation: they are followed in Mes collaborateurs.
+      ...(variant === "chatbot" ? { conversationId: { not: null } } : {}),
+      status: { in: ["WAITING_CONFIRMATION", "WAITING_INPUT", "READY_TO_RESUME"] },
       createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
     },
     orderBy: { createdAt: "desc" },
     take: 20,
-    select: { id: true, status: true, pendingConfirmationId: true, conversationId: true, enterpriseConversationId: true },
+    select: { id: true, status: true, pendingConfirmationId: true, conversationId: true, enterpriseConversationId: true, questionExpiresAt: true, pendingQuestionJson: true },
   });
   const ids = candidates.map((run) => run.pendingConfirmationId).filter((id): id is string => Boolean(id));
   const confirmations = ids.length
@@ -50,6 +52,9 @@ export async function GET(req: Request) {
     : [];
   const confirmed = new Map(confirmations.map((row) => [row.id, row] as const));
   const run = candidates.find((candidate) => {
+    // Lot 9 2/5: a question still open, or answered and waiting for its resume.
+    if (candidate.status === "WAITING_INPUT") return Boolean(candidate.questionExpiresAt && candidate.questionExpiresAt > now);
+    if (candidate.status === "READY_TO_RESUME" && !candidate.pendingConfirmationId) return candidate.pendingQuestionJson !== null;
     const confirmation = candidate.pendingConfirmationId && confirmed.get(candidate.pendingConfirmationId);
     if (!confirmation) return false;
     return candidate.status === "WAITING_CONFIRMATION"

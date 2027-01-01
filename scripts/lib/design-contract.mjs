@@ -100,7 +100,7 @@ export const AI_HARNESS = Object.freeze({
   agent: Object.freeze({
     panel: "components/chat/assistant-agent-panel.tsx",
     modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
-    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
+    states: Object.freeze({ PENDING: "agentWaiting", RUNNING: "agentRunning", RETRYING: "agentRetrying", WAITING_CONFIRMATION: "toApprove", WAITING_INPUT: "agentWaitingInput", READY_TO_RESUME: "agentReady", COMPLETED: "agentDone", FAILED: "agentFailed", CANCELLED: "agentStopped", BUDGET_EXHAUSTED: "agentBudget" }),
     classes: Object.freeze({
       panel: "rounded-group border border-dtsc-border bg-dtsc-surface",
       gauge: "h-1.5 overflow-hidden rounded-full bg-dtsc-soft",
@@ -177,6 +177,73 @@ export const AI_HARNESS = Object.freeze({
     migration: "prisma/migrations/20261231140000_assistant_attachments/migration.sql",
     limits: Object.freeze({ perMessage: 4, documentBytes: 2 * 1024 * 1024, imageBytes: 4 * 1024 * 1024 }),
     keys: Object.freeze(["stepAttachments", "stepAttachmentsOne", "attach", "attachHint", "attachments", "attachmentUploading", "attachmentReady", "attachmentLimit", "attachmentTooLarge", "attachmentType", "attachmentEmpty", "attachmentImageModel", "attachmentUnavailable", "attachmentSendError"]),
+  }),
+  /** Lot 9 1/5 (#1509): approvals that go through in the three agent modes. */
+  approvals: Object.freeze({
+    tools: Object.freeze(["SUPPORT_TICKET_CREATE", "DTSC_CONTACT_EMAIL_SEND", "ERP_MANUFACTURING_ORDER_SUBMIT", "ERP_TAILORING_FITTING_COMPLETE", "ERP_TAILORING_ALTERATION_UPDATE", "ERP_TAILORING_FINISHING_UPDATE", "ENTERPRISE_FORM_BATCH_IMPORT"]),
+    contract: "lib/ai/tools/confirmation-preview-contract.ts",
+    resolver: "lib/ai/tools/confirmation-preview.ts",
+    pendingRoute: "app/api/ai/tools/pending/route.ts",
+    reviseRoute: "app/api/ai/tools/revise/route.ts",
+    /** The agent of /chat and of the enterprise assistant, the copilot, and the thread of both assistants. */
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx", "components/chat/assistant-approvals.tsx"]),
+    classes: Object.freeze({
+      table: "max-h-80 min-w-0 overflow-auto overscroll-contain rounded-control bg-dtsc-soft",
+      editInput: "min-h-11 w-full min-w-0 rounded-control border border-dtsc-border bg-dtsc-surface",
+    }),
+    markers: Object.freeze(["data-assistant-approval-table", "data-assistant-approval-edit", "data-assistant-approval-edit-form"]),
+    keys: Object.freeze(["manufacturingSubmitTitle", "fittingCompleteTitle", "alterationUpdateTitle", "finishingUpdateTitle", "formImportTitle", "flagYes", "flagNo", "importRows", "optional", "editApprovalHint", "editApprovalSave", "editApprovalSaved", "editApprovalError", "editApprovalUnchanged", "agentResumeFailed", "agentResumePending", "continueAgent"]),
+    /** An action that changes data is never authorized for good. */
+    retired: /Toujours autoriser|Always allow|alwaysAllow/,
+  }),
+  /** Lot 9 4/5 (#1509): what the agent produces (Studio documents, action drafts), attachments in Agent mode, drop and paste. */
+  agentResults: Object.freeze({
+    contract: "lib/ai/agent/run-outputs.ts",
+    attachments: "lib/ai/agent/attachment-turn.ts",
+    migration: "prisma/migrations/20270101170000_agent_run_outputs/migration.sql",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    dock: "components/chat/ai-agent-run-dock.tsx",
+    studio: "components/chat/assistant-artifact-studio.tsx",
+    actionForm: "components/chat/assistant-action-preview.tsx",
+    /** IA générale and IA entreprise open the Studio on what the agent produced. */
+    discussions: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    classes: Object.freeze({
+      result: "flex min-w-0 flex-wrap items-center gap-2 rounded-control bg-dtsc-soft px-3 py-2",
+    }),
+    markers: Object.freeze(["data-agent-results", "data-agent-result", "data-agent-result-open", "data-agent-result-copy", "data-agent-attach", "data-agent-attachments", "data-agent-attachment-input", "data-assistant-drop-target"]),
+    keys: Object.freeze(["agentResults", "agentResultsHint", "agentResultAfterAnswer", "agentDocumentOpen", "agentDraftOpen", "agentDocumentText", "agentDocumentTable", "agentDocumentPresentation", "agentDraftTask", "agentDraftRequest", "agentDraftMeeting", "agentDraftProspect", "agentDraftBudget", "agentDraftReport", "agentDraftAction"]),
+  }),
+  /** Lot 9 3/5 (#1509): the person writes while the agent works; questions wait their turn in the discussion. */
+  writeWhileWorking: Object.freeze({
+    contract: "lib/ai/agent/run-notes.ts",
+    notesRoute: "app/api/ai/agent/runs/[id]/notes/route.ts",
+    noteRoute: "app/api/ai/agent/runs/[id]/notes/[noteId]/route.ts",
+    migration: "prisma/migrations/20270101160000_agent_run_notes/migration.sql",
+    composer: "components/chat/assistant-conversation-ui.tsx",
+    queueHook: "components/chat/use-queued-questions.ts",
+    /** IA générale and IA entreprise. */
+    discussions: Object.freeze(["components/chat/chat-workspace-v2.tsx", "components/enterprise/enterprise-ai-workspace.tsx"]),
+    classes: Object.freeze({
+      note: "min-w-0 rounded-control bg-dtsc-soft px-3 py-2",
+      queue: "mx-auto mb-2 w-full max-w-[45rem] rounded-group border border-dtsc-border bg-dtsc-surface p-2",
+    }),
+    markers: Object.freeze(["data-agent-notes", "data-agent-note", "data-agent-note-edit", "data-agent-note-remove", "data-agent-note-reuse", "data-agent-note-input", "data-assistant-queue", "data-assistant-queued", "data-assistant-queue-add"]),
+    keys: Object.freeze(["agentNotes", "agentNotePending", "agentNoteRead", "agentNoteUnread", "agentNoteEdit", "agentNoteRemove", "agentNoteReuse", "agentNoteWrite", "agentNoteSend", "agentNoteHint", "agentNotePlaceholder", "agentNoteLimit", "agentNoteClosed", "agentNoteAlreadyRead", "agentNoteError", "agentNoteCancel", "queueTitle", "queueHint", "queuePaused", "queueSendNow", "queueEdit", "queueRemove", "queueSave", "queueAdd", "queueFull", "queueNoFiles"]),
+  }),
+  /** Lot 9 2/5 (#1509): the agent keeps a visible plan and may ask the person a question. */
+  planQuestions: Object.freeze({
+    contract: "lib/ai/agent/plan-questions.ts",
+    answerRoute: "app/api/ai/agent/runs/[id]/answer/route.ts",
+    migration: "prisma/migrations/20270101150000_agent_plan_questions/migration.sql",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    /** The agent of /chat and of the enterprise assistant, and the copilot. */
+    modes: Object.freeze(["components/chat/ai-agent-run-dock.tsx", "components/chat/VoiceConversationComposer.tsx"]),
+    classes: Object.freeze({
+      question: "min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface p-4",
+      choice: "h-auto min-h-11 justify-start whitespace-normal text-left",
+    }),
+    markers: Object.freeze(["data-agent-plan", "data-agent-plan-step", "data-agent-question", "data-agent-question-choice", "data-agent-question-free"]),
+    keys: Object.freeze(["agentWaitingInput", "agentPlan", "agentPlanList", "agentPlanPending", "agentQuestionChoices", "agentQuestionFree", "agentQuestionSend", "agentQuestionHint", "agentQuestionExpired", "stepAgentPlan", "stepAgentQuestion"]),
   }),
   /** Text the 3.0 styles replace: under 12 px, weights above 600, capitals and letter spacing. */
   retiredText: /text-\[|text-xs|font-black|font-bold|uppercase|tracking-/,

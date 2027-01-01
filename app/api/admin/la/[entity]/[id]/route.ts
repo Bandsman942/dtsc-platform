@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
-import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { writeApiLog } from "@/lib/audit";
+import { invalidRecord, logRecordChange, openRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { prisma } from "@/lib/prisma";
 import { laSchemas } from "@/lib/validators";
 
@@ -23,109 +24,47 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown LA entity", message: "Module LA introuvable." }, { status: 404 });
   }
 
-  const parsed = laSchemas[entity].partial().safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ error: "Invalid LA update", message: "La mise à jour juridique est invalide." }, { status: 400 });
-  }
+  const raw = await req.json().catch(() => null);
+  const input = { req, session, section: "legal" as const, register: entity, id, startedAt };
+  const opened = await openRecord(input, raw);
+  if (opened.response) return opened.response;
+  const parsed = laSchemas[entity].partial().safeParse(raw);
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid LA update" }, parsed.error.issues);
 
   try {
-    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>);
-    await writeAuditLog({ userId: session.userId, action: `LA_${entity.toUpperCase()}_UPDATED`, entity, entityId: id, request: req });
+    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>, opened.before.updatedAt);
+    await logRecordChange(input, opened.before, parsed.data as Record<string, unknown>);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
     return NextResponse.json({ ok: true, record });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Mise à jour LA impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "LA_UPDATE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "LA_UPDATE_FAILED" }, error);
   }
 }
 
-export async function DELETE(req: Request, { params }: Params) {
-  const startedAt = Date.now();
-  const { session, response } = await requireConsoleWrite(req, { block: "la" }, { identity: "RECORD_DELETION" });
-  if (!session) {
-    return response || NextResponse.json({ error: "Forbidden", message: "Accès LA refusé." }, { status: 403 });
-  }
-  const { entity, id } = await params;
-  if (!isLaEntity(entity)) {
-    await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Unknown LA entity", message: "Module LA introuvable." }, { status: 404 });
-  }
-
-  try {
-    await deleteRecord(entity, id);
-    await writeAuditLog({ userId: session.userId, action: `LA_${entity.toUpperCase()}_DELETED`, entity, entityId: id, request: req });
-    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Suppression LA impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "LA_DELETE_FAILED", message }, { status: 400 });
-  }
-}
-
-async function updateRecord(entity: LaEntity, id: string, data: Record<string, unknown>) {
+async function updateRecord(entity: LaEntity, id: string, data: Record<string, unknown>, updatedAt: Date) {
   const enriched = await enrichLegalData(data);
   if (entity === "cases") {
-    return prisma.legalCase.update({ where: { id }, data: enriched as never });
+    return prisma.legalCase.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "contracts") {
-    return prisma.legalContract.update({ where: { id }, data: enriched as never });
+    return prisma.legalContract.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "templates") {
-    return prisma.legalTemplate.update({ where: { id }, data: enriched as never });
+    return prisma.legalTemplate.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "risks") {
-    return prisma.legalRisk.update({ where: { id }, data: enriched as never });
+    return prisma.legalRisk.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "documents") {
-    return prisma.legalDocument.update({ where: { id }, data: enriched as never });
+    return prisma.legalDocument.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "disputes") {
-    return prisma.legalDispute.update({ where: { id }, data: enriched as never });
+    return prisma.legalDispute.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "requests") {
-    return prisma.legalRequest.update({ where: { id }, data: enriched as never });
+    return prisma.legalRequest.update({ where: { id, updatedAt }, data: enriched as never });
   }
-  return prisma.legalReport.update({ where: { id }, data: enriched as never });
-}
-
-async function deleteRecord(entity: LaEntity, id: string) {
-  if (entity === "cases") {
-    const linkedContracts = await prisma.legalContract.count({ where: { legalCaseId: id } });
-    const linkedDocuments = await prisma.legalDocument.count({ where: { legalCaseId: id } });
-    if (linkedContracts || linkedDocuments) {
-      throw new Error("Ce dossier possède des contrats ou documents liés. Archivez-le avant suppression.");
-    }
-    await prisma.legalCase.delete({ where: { id } });
-    return;
-  }
-  if (entity === "contracts") {
-    await prisma.legalContract.delete({ where: { id } });
-    return;
-  }
-  if (entity === "templates") {
-    await prisma.legalTemplate.delete({ where: { id } });
-    return;
-  }
-  if (entity === "risks") {
-    await prisma.legalRisk.delete({ where: { id } });
-    return;
-  }
-  if (entity === "documents") {
-    await prisma.legalDocument.delete({ where: { id } });
-    return;
-  }
-  if (entity === "disputes") {
-    await prisma.legalDispute.delete({ where: { id } });
-    return;
-  }
-  if (entity === "requests") {
-    await prisma.legalRequest.delete({ where: { id } });
-    return;
-  }
-  await prisma.legalReport.delete({ where: { id } });
+  return prisma.legalReport.update({ where: { id, updatedAt }, data: enriched as never });
 }
 
 async function enrichLegalData(data: Record<string, unknown>) {

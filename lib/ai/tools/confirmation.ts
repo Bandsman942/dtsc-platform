@@ -103,3 +103,49 @@ export async function consumeAiToolConfirmation(input: {
   `);
   return consumed[0] || null;
 }
+
+/**
+ * Lot 9 1/5 (#1509): « Modifier » never approves the stored action. In one transaction the
+ * pending confirmation is cancelled, a new one is stored with the edited arguments (same
+ * person, organization, conversation and turn), and the agent run that waited on the old
+ * one waits on the new one. Returns null when the old confirmation is no longer pending.
+ */
+export async function reviseAiToolConfirmation(input: {
+  confirmationId: string;
+  toolCode: string;
+  args: unknown;
+  context: AiToolRuntimeContext;
+  ttlMs?: number;
+}) {
+  const id = randomUUID();
+  const argumentsHash = hashAiToolArguments(input.args);
+  const expiresAt = new Date(Date.now() + Math.max(60_000, input.ttlMs || DEFAULT_CONFIRMATION_TTL_MS));
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const cancelled = await tx.aiToolConfirmation.updateMany({
+      where: {
+        id: input.confirmationId,
+        userId: input.context.userId,
+        organizationId: input.context.organizationId || null,
+        toolCode: input.toolCode,
+        status: "PENDING",
+        expiresAt: { gt: now },
+      },
+      data: { status: "CANCELLED", cancelledAt: now, argumentsJson: Prisma.DbNull, updatedAt: now },
+    });
+    if (cancelled.count !== 1) return null;
+    await tx.$executeRaw(Prisma.sql`
+      INSERT INTO "AiToolConfirmation" (
+        "id", "userId", "organizationId", "conversationId", "turnId", "toolCode", "argumentsHash", "argumentsJson", "status", "expiresAt", "createdAt", "updatedAt"
+      ) VALUES (
+        ${id}, ${input.context.userId}, ${input.context.organizationId || null}, ${input.context.conversationId || null},
+        ${input.context.turnId || null}, ${input.toolCode}, ${argumentsHash}, ${jsonValue(input.args)}, 'PENDING', ${expiresAt}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+      )
+    `);
+    const runs = await tx.aiAgentRun.updateMany({
+      where: { pendingConfirmationId: input.confirmationId, userId: input.context.userId, organizationId: input.context.organizationId || null, status: "WAITING_CONFIRMATION" },
+      data: { pendingConfirmationId: id },
+    });
+    return { id, argumentsHash, expiresAt, agentRunUpdated: runs.count > 0 };
+  });
+}

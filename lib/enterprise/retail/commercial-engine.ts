@@ -12,6 +12,7 @@ import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import type { retailSaleCreateSchema } from "@/lib/enterprise/retail/schemas";
 import { prisma } from "@/lib/prisma";
 import type { z } from "zod";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type RetailSaleInput = z.infer<typeof retailSaleCreateSchema>;
 
@@ -336,7 +337,7 @@ async function resolvePricingDecisions(
       ratesBySource.set(sourceCurrencyCode, rate);
     }
   }
-  const taxByItemId = await resolveTaxByItem(organizationId, items, effectiveAt, input.siteId);
+  const taxByItemId = await resolveTaxByItem(organizationId, items, await onCompanyDayTx(prisma, organizationId, effectiveAt), input.siteId);
 
   const prices = await prisma.enterpriseCatalogPrice.findMany({
     where: {

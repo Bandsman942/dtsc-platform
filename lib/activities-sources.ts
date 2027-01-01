@@ -48,7 +48,7 @@ export function activitySources(scope:Scope, f:ActivityFilters, focus?: string) 
     context:sql`concat_ws(' · ',a."departmentName",a."deadlineTime",nullif(a."responsibleName",a."assigneeName"))`,
     body:sql`concat_ws(E'\n',a.description,a."managerComment",a."assigneeComment")`,priority:sql`a.priority`,progress:sql`a.progress`,
     extra:sql`jsonb_build_object('reason',a."blockerReason",'minutes',a."estimatedMinutes",
-      'canExecute',${scope.manage} OR ${own},'canReview',${canReview},'canPlan',${scope.review},
+      'canExecute',${scope.manage} OR ${own},'canReview',${canReview},'canPlan',${scope.review}::boolean,
       'waiting',p.id IS NOT NULL AND p.status <> 'VALIDATED',
       'prerequisite',CASE WHEN ${prereq} THEN p.title END,
       'prerequisiteId',CASE WHEN ${prereq} THEN p.id END,

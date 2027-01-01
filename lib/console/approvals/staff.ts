@@ -10,7 +10,7 @@ const POSTS = ["CEO", "COO"];
 const amount = (value: unknown) => value === null || value === undefined || value === "" ? null : Number(value).toFixed(2);
 
 /** Pay, post, and who decides: the changes of a staff record that wait for a second person. The other fields are written at once. */
-export async function holdStaffChange(req: Request, session: AdminSession, entity: string, id: string | null, data: Data) {
+export async function holdStaffChange(req: Request, session: AdminSession, entity: string, id: string | null, data: Data, reason?: string) {
   if (!["employees", "positions"].includes(entity) || !await approvalsActive()) return null;
   if (entity === "positions") {
     if (!id || !data.code) return null;
@@ -43,12 +43,21 @@ export async function holdStaffChange(req: Request, session: AdminSession, entit
   // Leaving or coming back moves the two posts that approve, and gives a former collaborator their rights again.
   if (data.status && data.status !== employee.status && (POSTS.includes(getEmployeePositionCode(employee)) || employee.status === "EXITED")) changes.push({ field: "employeeStatus", before: employee.status, after: String(data.status) });
   if (!changes.length) return null;
-  return holdForSecondApproval(req, session, { action: "EMPLOYEE_CHANGE", targetId: id, targetLabel: employee.fullName, subjectUserId: employee.userId, payload: data, changes });
+  return holdForSecondApproval(req, session, { action: "EMPLOYEE_CHANGE", targetId: id, targetLabel: employee.fullName, subjectUserId: employee.userId, payload: data, changes, reason });
 }
 
-/** While the rule is on, a holder of the CEO or COO post is not deleted: their post is changed first, with a second approval. */
-export async function protectsApprover(entity: string, id: string) {
-  if (entity !== "employees" || !await approvalsActive()) return false;
-  const employee = await prisma.hrcfoEmployee.findUnique({ where: { id }, select: { positionCode: true, jobTitle: true, position: { select: { code: true } } } });
-  return Boolean(employee && POSTS.includes(getEmployeePositionCode(employee)));
+/**
+ * Nobody writes their own pay, post or record, whatever their role and whether the second approval is on or not (#1512).
+ * The other fields of one's own record stay open to a person who manages the area.
+ */
+export async function changesOwnRecord(session: AdminSession, entity: string, id: string | null, data: Data) {
+  if (entity === "employees" && !id) return data.userId === session.userId;
+  if (!id || !["employees", "positions"].includes(entity)) return false;
+  const own = await prisma.hrcfoEmployee.findUnique({ where: { userId: session.userId }, select: { id: true, status: true, monthlyCompensation: true, positionId: true, position: { select: { code: true } } } });
+  if (!own) return false;
+  if (entity === "positions") return own.positionId === id && Boolean(data.code) && normalizePositionCode(data.code) !== own.position?.code;
+  if (own.id !== id) return false;
+  return Boolean(data.positionId && data.positionId !== own.positionId)
+    || (data.monthlyCompensation !== undefined && Number(data.monthlyCompensation || 0) !== Number(own.monthlyCompensation || 0))
+    || Boolean(data.status && data.status !== own.status);
 }

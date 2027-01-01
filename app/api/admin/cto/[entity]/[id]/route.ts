@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
-import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { writeApiLog } from "@/lib/audit";
+import { invalidRecord, logRecordChange, openRecord, recordFailure } from "@/lib/console/registers/record-service";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
 import { prisma } from "@/lib/prisma";
 import { ctoSchemas } from "@/lib/validators";
@@ -23,11 +24,12 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Unknown CTO entity", message: "Module CTO introuvable." }, { status: 404 });
   }
-  const parsed = ctoSchemas[entity].partial().safeParse(await req.json().catch(() => null));
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ error: "Invalid CTO update", message: "La mise à jour CTO est invalide." }, { status: 400 });
-  }
+  const raw = await req.json().catch(() => null);
+  const input = { req, session, section: "cto" as const, register: entity, id, startedAt };
+  const opened = await openRecord(input, raw);
+  if (opened.response) return opened.response;
+  const parsed = ctoSchemas[entity].partial().safeParse(raw);
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid CTO update" }, parsed.error.issues);
 
   try {
     const objectType = entity === "projects" ? "CTO_PROJECT" : "CTO_RECORD";
@@ -36,58 +38,24 @@ export async function PATCH(req: Request, { params }: Params) {
       const closureError = await validateOperationalClosure(objectType, id, nextStatus);
       if (closureError) throw new Error(closureError);
     }
-    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>);
+    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>, opened.before.updatedAt);
     const derived = await syncDerivedOperationalProgress(objectType, id);
     const synchronizedRecord = entity === "records" ? { ...record, progress: derived.progress } : record;
-    await writeAuditLog({ userId: session.userId, action: `CTO_${entity.toUpperCase()}_UPDATED`, entity, entityId: id, request: req });
+    await logRecordChange(input, opened.before, parsed.data as Record<string, unknown>);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
     return NextResponse.json({ ok: true, record: synchronizedRecord });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Mise à jour CTO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "CTO_UPDATE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "CTO_UPDATE_FAILED" }, error);
   }
 }
 
-export async function DELETE(req: Request, { params }: Params) {
-  const startedAt = Date.now();
-  const { session, response } = await requireConsoleWrite(req, { block: "cto" }, { identity: "RECORD_DELETION" });
-  if (!session) {
-    return response || NextResponse.json({ error: "Forbidden", message: "Accès CTO refusé." }, { status: 403 });
-  }
-  const { entity, id } = await params;
-  if (!isCtoEntity(entity)) {
-    await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Unknown CTO entity", message: "Module CTO introuvable." }, { status: 404 });
-  }
-
-  try {
-    if (entity === "projects") {
-      const linked = await prisma.ctoTechnicalProject.findUnique({ where: { id }, include: { _count: { select: { records: true } } } });
-      if (linked?._count.records) {
-        throw new Error("Ce projet technique possède des registres liés. Archivez-le ou retirez les liens avant suppression.");
-      }
-      await prisma.ctoTechnicalProject.delete({ where: { id } });
-    } else {
-      await prisma.ctoTechnicalRecord.delete({ where: { id } });
-    }
-    await writeAuditLog({ userId: session.userId, action: `CTO_${entity.toUpperCase()}_DELETED`, entity, entityId: id, request: req });
-    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Suppression CTO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "CTO_DELETE_FAILED", message }, { status: 400 });
-  }
-}
-
-async function updateRecord(entity: CtoEntity, id: string, data: Record<string, unknown>) {
+async function updateRecord(entity: CtoEntity, id: string, data: Record<string, unknown>, updatedAt: Date) {
   const enriched = await enrichCtoData(data);
   delete enriched.progress;
   if (entity === "projects") {
-    return prisma.ctoTechnicalProject.update({ where: { id }, data: enriched as never });
+    return prisma.ctoTechnicalProject.update({ where: { id, updatedAt }, data: enriched as never });
   }
-  return prisma.ctoTechnicalRecord.update({ where: { id }, data: enriched as never });
+  return prisma.ctoTechnicalRecord.update({ where: { id, updatedAt }, data: enriched as never });
 }
 
 async function enrichCtoData(data: Record<string, unknown>) {

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ConsoleActiveView } from "@/components/admin/console-active-view";
 import { FilterChip, FilterRail } from "@/components/workspace/view-switch";
 import { getConsoleSectionHref, type ConsoleSectionId } from "@/lib/console/console-routes";
 
@@ -8,11 +9,11 @@ export type ConsoleView = { id: string; label: string };
 export function ConsoleViews({ section, items, active, label }: { section: ConsoleSectionId; items: ConsoleView[]; active: string | null; label: string }) {
   if (items.length < 2) return null;
   return (
-    <div data-console-views>
+    <ConsoleActiveView active={active}>
       <FilterRail label={label}>
         {items.map((item) => <FilterChip key={item.id} href={getConsoleSectionHref(section, { focus: item.id })} active={item.id === active}>{item.label}</FilterChip>)}
       </FilterRail>
-    </div>
+    </ConsoleActiveView>
   );
 }
 

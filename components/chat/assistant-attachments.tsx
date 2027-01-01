@@ -109,3 +109,30 @@ export function AssistantAttachmentChips({ attachments, locale }: { attachments?
     </div>
   );
 }
+
+/**
+ * Lot 9 4/5: files dropped on an input or pasted into it join the next question, like « Joindre ».
+ * Text pasted without a file stays ordinary text; nothing is sent before the person sends it.
+ */
+export function fileTransferHandlers(onFiles: ((files: File[]) => void) | null | undefined, disabled?: boolean) {
+  const filesOf = (transfer: DataTransfer | null) => Array.from(transfer?.files || []).filter((file) => file.size > 0);
+  return {
+    onDragOver(event: { dataTransfer: DataTransfer | null; preventDefault: () => void }) {
+      if (!onFiles || disabled || !Array.from(event.dataTransfer?.types || []).includes("Files")) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    },
+    onDrop(event: { dataTransfer: DataTransfer | null; preventDefault: () => void }) {
+      const files = filesOf(event.dataTransfer);
+      if (!onFiles || disabled || !files.length) return;
+      event.preventDefault();
+      onFiles(files);
+    },
+    onPaste(event: { clipboardData: DataTransfer | null; preventDefault: () => void }) {
+      const files = filesOf(event.clipboardData);
+      if (!onFiles || disabled || !files.length) return;
+      event.preventDefault();
+      onFiles(files);
+    },
+  };
+}

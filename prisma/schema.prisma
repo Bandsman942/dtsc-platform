@@ -78,6 +78,10 @@ model User {
   role                                  UserRole                          @default(CLIENT)
   authSessions                          AuthSession[]
   knownBrowsers                          AuthKnownBrowser[]
+  apiPartnersCreated                    ApiPartner[]                      @relation("ApiPartner_createdByUserId")
+  apiPartnerCredentialsCreated          ApiPartnerCredential[]            @relation("ApiPartnerCredential_createdByUserId")
+  apiPartnerGrantsGiven                 ApiPartnerGrant[]                 @relation("ApiPartnerGrant_grantedByUserId")
+  apiPartnerGrantsRevoked               ApiPartnerGrant[]                 @relation("ApiPartnerGrant_revokedByUserId")
   mfaRecoveryRequired                   Boolean                           @default(false)
   mfaRecoveryInvalidBefore              DateTime?
   mfaRecoveryTargets                    AuthMfaRecoveryRequest[]          @relation("AuthMfaRecoveryTarget")
@@ -85,6 +89,8 @@ model User {
   mfaRecoveryApproved                   AuthMfaRecoveryRequest[]          @relation("AuthMfaRecoveryApprover")
   consoleApprovalsRequested             ConsoleApprovalRequest[]          @relation("ConsoleApprovalRequester")
   consoleApprovalsDecided               ConsoleApprovalRequest[]          @relation("ConsoleApprovalDecider")
+  recordsArchived                       DtscRecordArchive[]               @relation("DtscRecordArchivedBy")
+  recordsRestored                       DtscRecordArchive[]               @relation("DtscRecordRestoredBy")
   authTotpFactor                        AuthTotpFactor?
   authMfaChallenges                     AuthMfaChallenge[]
   companyName                           String?
@@ -1088,6 +1094,7 @@ model Organization {
   enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_organizationId")
   enterpriseSectorSyncStates EnterpriseSectorSyncState[] @relation("EnterpriseSectorSyncState_organizationId")
   enterpriseWorkflowDefinitions EnterpriseWorkflowDefinition[] @relation("EnterpriseWorkflowDefinition_organizationId")
+  apiPartnerGrants ApiPartnerGrant[] @relation("ApiPartnerGrant_organizationId")
   healthBillingExtensions HealthBillingExtension[] @relation("HealthBillingExtension_organizationId")
   healthInsuranceProviderExtensions HealthInsuranceProviderExtension[] @relation("HealthInsuranceProviderExtension_organizationId")
   healthInsuranceReceivableExtensions HealthInsuranceReceivableExtension[] @relation("HealthInsuranceReceivableExtension_organizationId")

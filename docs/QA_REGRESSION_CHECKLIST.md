@@ -7,6 +7,24 @@
 - [ ] Membre sans droit de gestion : le message s’affiche sans bouton.
 - [ ] Administration › Paramètres › Rappels : « Exercice comptable suivant à ouvrir », 30 jours avant.
 
+## Équipe DTSC · #1512
+
+- [ ] `pnpm qa:console-team`, puis `tests/e2e/issue-1512-console-team.spec.mjs`.
+- [ ] Équipe DTSC → Achats et logistique → Fournisseurs : ajouter un fournisseur, l’archiver, le retrouver avec « Archivés », le remettre en service.
+- [ ] RH et finances → Départements : archiver un département occupé. Le refus dit combien de personnes y sont rattachées.
+- [ ] Transactions : enregistrer une petite sortie validée, vérifier que son montant ne se modifie plus, l’annuler avec un motif et relire le solde du compte.
+- [ ] Ouvrir sa propre fiche et changer son salaire : refusé.
+- [ ] Ouvrir le même dossier dans deux onglets et enregistrer deux fois : la seconde saisie reste à l’écran.
+- [ ] Téléphone : une fiche s’ouvre d’un geste, « Retour à la liste » garde la recherche, le retour du téléphone demande avant de perdre une saisie.
+- [ ] Une ancienne notification de paie ou de prestation ouvre la bonne vue.
+- [ ] Les mêmes écrans en anglais et en sombre.
+
+## Jour de l’entreprise · #1527
+
+- [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.
+- [ ] Le 1er d’un mois, entre minuit et 1 h, vendre alors que le mois précédent est clôturé : la vente est acceptée.
+- [ ] Le même jour, le rapport de boutique et le grand livre comptent la vente à la même date.
+
 ## Changement d’année · #1521
 
 - [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.
@@ -78,6 +96,52 @@
 - [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
 - [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 4/5 : ce que l’agent produit
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander « prépare un compte rendu en tableau des ventes du mois » ; le volet Résultats montre le document ; « Ouvrir au Studio » remplit l’éditeur ; Enregistrer une version l’ajoute à la réponse ; Copier copie le texte.
+- [ ] Agent de l’IA entreprise, avec le droit de préparer des actions : demander une tâche et une réunion ; le volet montre deux brouillons ; « Vérifier au Studio » ouvre le formulaire rempli ; rien n’est créé avant la validation au Studio. Sans ce droit ou avec un profil spécialiste, aucun brouillon n’est proposé.
+- [ ] Pendant l’exécution, un résultat est visible mais s’ouvre après la réponse ; après une validation ou une question, la réponse reprise porte les résultats.
+- [ ] Mode Agent : joindre un PDF avec le trombone, puis par glisser-déposer, puis en collant une image ; l’agent s’en sert ; une image sans modèle de vision donne l’explication prévue. Avec un profil spécialiste, Joindre est inactif.
+- [ ] Discussion de l’IA générale et de l’IA entreprise : glisser-déposer et coller un fichier dans la saisie.
+- [ ] Supprimer une conversation personnelle ou laisser la conservation effacer une conversation d’entreprise : ses résultats disparaissent.
+- [ ] Lecteur d’écran : le volet et ses boutons sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 3/5 : écrire pendant le travail
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : pendant une exécution, écrire « ajoute aussi le mois dernier » et envoyer ; le message s’affiche « Sera pris à l’étape suivante », puis « Lu par l’agent », et la réponse en tient compte.
+- [ ] Avant sa lecture, modifier un message puis en retirer un autre : l’agent lit le texte modifié et jamais le message retiré. Après sa lecture, Modifier et Retirer disparaissent.
+- [ ] Envoyer un message juste avant la fin : il est marqué non lu ; « Reprendre dans la saisie » le remet dans la saisie.
+- [ ] Six messages de suite : le sixième est refusé avec l’explication prévue. Pendant une carte de validation, un message est accepté et lu après Valider.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : mêmes messages depuis le panneau ; rien n’est envoyé dans le fil du groupe.
+- [ ] IA générale puis IA entreprise : pendant une réponse, taper deux questions ; elles attendent au-dessus de la saisie, se modifient et se retirent, puis partent l’une après l’autre.
+- [ ] Arrêter une réponse avec une question en file : la file est en pause ; « Envoyer maintenant » l’envoie. Une question avec fichier reste dans la saisie, avec l’explication prévue.
+- [ ] Lecteur d’écran : la file et les messages sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 2/5 : plan visible et questions
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : une demande en plusieurs étapes (par exemple comparer deux périodes de ventes) ; le panneau montre un plan de 3 à 7 étapes, qui avance à mesure ; les étapes de la réponse commencent par le plan.
+- [ ] Une demande à laquelle il manque une information (par exemple « prépare un ticket pour mon problème ») : l’agent pose une question avec des choix ; l’état devient « En attente de votre réponse » ; choisir une réponse : l’agent reprend sans second appui.
+- [ ] Même parcours avec une réponse libre écrite dans le champ : l’agent en tient compte.
+- [ ] Recharger la page pendant la question : la carte revient ; répondre termine l’exécution.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : même question, même carte ; dans le Copilote, la réponse finale arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Une question restée sans réponse plus de 24 heures : l’exécution est arrêtée, avec l’explication prévue ; répondre n’est plus possible.
+- [ ] Lecteur d’écran : le plan se lit comme une liste numérotée ; la question, ses choix et le champ libre sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 1/5 : validations qui aboutissent
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander un ticket d’assistance ; la carte montre objet, priorité et message en entier ; Valider crée le ticket et l’agent reprend sans second appui, jusqu’à sa réponse.
+- [ ] Même parcours, Modifier : changer la priorité et le message, enregistrer ; la carte montre les nouvelles valeurs ; Valider crée le ticket avec ces valeurs.
+- [ ] Agent de l’IA entreprise (secteur fabrication) : demander de soumettre un ordre de production ; la carte montre la référence, la désignation, le statut, la quantité et le nom de l’approbateur, aucun identifiant ; Valider soumet et l’agent reprend.
+- [ ] Couture : clôture d’essayage, retouche, finition ; chaque carte montre les références, le statut actuel et le nouveau, la checklist ; Modifier change le statut ou les notes, jamais la référence.
+- [ ] Import de formulaire : la carte montre le formulaire, le nombre de lignes et le tableau complet des lignes ; pas de Modifier ; Refuser arrête l’agent.
+- [ ] Copilote de Mes collaborateurs : une consigne qui mène à un ticket montre la même carte sous la saisie ; Valider puis la réponse arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Recharger la page pendant la carte puis après une validation : la carte revient ; après validation, « Continuer l’agent » termine l’exécution.
+- [ ] Lecteur d’écran : la carte, le tableau (légende « Lignes à importer ») et les champs de Modifier sont nommés ; aucune option « Toujours autoriser ».
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
 ## Harnais IA lot 8 4/4 : pièces jointes

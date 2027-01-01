@@ -11,6 +11,10 @@ export type OperationRecord = {
   href?: string | null;
   hrefLabel?: string | null;
   values?: Record<string, string>;
+  /** Version of the record: a change made on an older one is refused. */
+  updatedAt?: string;
+  /** Columns of the table, for the server only. Never handed to the browser. */
+  row?: Record<string, unknown>;
 };
 
 export type OperationField = {

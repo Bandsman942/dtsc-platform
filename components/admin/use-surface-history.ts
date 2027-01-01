@@ -3,7 +3,9 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { isTopmostModal } from "@/lib/client-focus-management";
 
-type OpenSurface = { element: RefObject<HTMLElement | null>; close: () => void };
+/** « stay »: the surface asks a question first, and keeps its place meanwhile. */
+type Closing = void | "stay";
+type OpenSurface = { element: RefObject<HTMLElement | null>; close: () => Closing };
 
 /**
  * One history entry per open full-screen surface, so the browser Back button closes the surface on top first.
@@ -54,12 +56,14 @@ function onPopState(event: PopStateEvent) {
   const top = surfaces[surfaces.length - 1];
   // A dialog above the surface may hold an unsaved input: keep everything open.
   if (!isTopmostModal(top.element.current)) return schedule();
-  for (const surface of surfaces.slice(entryDepth).reverse()) surface.close();
+  const answers = surfaces.slice(entryDepth).reverse().map((surface) => surface.close());
+  // Given back at once: a second Back during the question must not leave the page.
+  if (answers.includes("stay")) return reconcile();
   // A surface that refuses to close gets its history entry back.
   schedule(150);
 }
 
-export function useSurfaceHistory(open: boolean, element: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useSurfaceHistory(open: boolean, element: RefObject<HTMLElement | null>, onClose: () => Closing) {
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; }, [onClose]);
   useEffect(() => {

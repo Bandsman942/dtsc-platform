@@ -155,7 +155,7 @@ export async function evaluateSlaInstances({ organizationId, now = new Date() }:
     if (!policy) continue;
     const target = stateByKey.get(stateKey(instance.objectType, instance.objectId));
     const filters = resolveOperationalSlaPolicyFilters(policy);
-    if (target && filters.stopStatuses.includes(target.status)) {
+    if (target && (target.status === "ARCHIVED" || filters.stopStatuses.includes(target.status))) {
       await prisma.operationalSlaInstance.update({
         where: { id: instance.id },
         data: { status: "COMPLETED", completedAt: now, lastEvaluatedAt: now },
