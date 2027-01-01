@@ -5,7 +5,8 @@ import type { AiAgentBudget, AiAgentBudgetRequest, AiAgentCompletion, AiAgentUsa
 import { classifyAiAgentFailure, getAiAgentClientFailureMessage, getAiAgentInternalReasonCode, isRetryableAgentModelError } from "@/lib/ai/agent/failures";
 import { resolveAiAgentBudget, isAgentBudgetExceeded } from "@/lib/ai/agent/policy";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
-import { createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
+import { askAiAgentQuestion, createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
+import { AGENT_PLAN_INSTRUCTION, AGENT_PLAN_TOOL, AGENT_QUESTION_TOOL, agentControlProviderTools, agentControlResult, parseAgentPlan, parseAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
 import { detectPublicAgentSearchIntent } from "@/lib/ai/mcp/public-knowledge-chat-intent";
 import { isEnterpriseRiskRead, selectRiskReadCodes } from "@/lib/ai/agent/operational-risk-plan";
@@ -18,8 +19,9 @@ import { getCanonicalAiUsageLimits } from "@/lib/billing/ai-usage-limits";
 
 // Receipt minimization is delegated to tool-result.ts: minimizeToolResult semantics, TOOL_RESULT_PRIVATE_KEYS filtering, and the "ne le recopie jamais brut" contract remain enforced there.
 
-function humanMessage(locale: string, reason: "WAITING_CONFIRMATION" | "BUDGET" | "CANCELLED") {
+function humanMessage(locale: string, reason: "WAITING_CONFIRMATION" | "WAITING_INPUT" | "BUDGET" | "CANCELLED") {
   const en = locale === "en";
+  if (reason === "WAITING_INPUT") return en ? "The agent has a question for you before it continues." : "L’agent a une question pour vous avant de continuer.";
   if (reason === "WAITING_CONFIRMATION") return en ? "An action is ready and requires your confirmation before the agent can continue." : "Une action est prête et nécessite votre confirmation avant que l’agent puisse continuer.";
   if (reason === "BUDGET") return en ? "The agent stopped because its execution budget was reached." : "L’agent s’est arrêté car sa limite d’exécution a été atteinte.";
   return en ? "The agent run was cancelled." : "L’exécution de l’agent a été annulée.";
@@ -98,7 +100,10 @@ async function createAgentLoopStream(input: AgentLoopInput) {
     : authorizedTools;
   // Never execute a model-proposed tool that was excluded from the current scope.
   const authorizedByCode = new Map(offeredTools.map(entry => [entry.definition.code, entry]));
-  const providerTools = offeredTools.map(entry => entry.providerTool);
+  // Lot 9 2/5: the plan and the question are control tools of the loop, offered in every mode;
+  // they read and write no business data and never pass through the Tool Gateway.
+  // A run without any business tool keeps its tool-free model routing.
+  const providerTools = [...offeredTools.map(entry => entry.providerTool), ...(offeredTools.length ? agentControlProviderTools() : [])];
   const controllerAbort = new AbortController();
   if (input.signal) {
     if (input.signal.aborted) controllerAbort.abort();
@@ -184,7 +189,7 @@ async function createAgentLoopStream(input: AgentLoopInput) {
                 context: input.contextCode,
                 locale: input.locale,
                 messages,
-                instructions: isOperationalRiskAnalysis ? input.instructions + (input.locale === "en" ? "\nRisk diagnosis: distinguish successful, empty, denied and unconsulted sources. Never invent amounts or coverage; explicitly acknowledge missing evidence." : "\nDiagnostic de risques : distingue sources lues, vides, refusées et non consultées. N'invente ni montants ni couverture ; indique explicitement les preuves manquantes.") : input.instructions,
+                instructions: `${AGENT_PLAN_INSTRUCTION}\n` + (isOperationalRiskAnalysis ? input.instructions + (input.locale === "en" ? "\nRisk diagnosis: distinguish successful, empty, denied and unconsulted sources. Never invent amounts or coverage; explicitly acknowledge missing evidence." : "\nDiagnostic de risques : distingue sources lues, vides, refusées et non consultées. N'invente ni montants ni couverture ; indique explicitement les preuves manquantes.") : input.instructions),
                 userId: input.userId,
                 // Storage ownership may be organization-scoped; PERSONAL may never
                 // grant a tenant data classification or ERP tool authority.
@@ -274,6 +279,28 @@ async function createAgentLoopStream(input: AgentLoopInput) {
           messages.push({ role: "assistant", content: turn.content, toolCalls: canonicalToolCalls, providerContinuation: turn.providerContinuation });
 
           for (const toolCall of canonicalToolCalls) {
+            if (toolCall.name === AGENT_PLAN_TOOL) {
+              const plan = parseAgentPlan(toolCall.arguments);
+              if (plan) await saveAiAgentPlan({ runId: input.runId, plan });
+              await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "SYSTEM", status: plan ? "PLAN_UPDATED" : "PLAN_INVALID", metadata: { providerToolCallId: toolCall.id, stepCount: plan?.steps.length || 0 } });
+              messages.push({ role: "tool", toolCallId: toolCall.id, name: AGENT_PLAN_TOOL, content: agentControlResult({ kind: plan ? "PLAN_SAVED" : "PLAN_INVALID" }) });
+              hasStructuredToolContext = true;
+              continue;
+            }
+            if (toolCall.name === AGENT_QUESTION_TOOL) {
+              const question = parseAgentQuestion(toolCall.arguments);
+              if (!question) {
+                messages.push({ role: "tool", toolCallId: toolCall.id, name: AGENT_QUESTION_TOOL, content: agentControlResult({ kind: "QUESTION_INVALID" }) });
+                hasStructuredToolContext = true;
+                continue;
+              }
+              // The question is a step of the budget; the run waits, like an approval, then resumes.
+              await askAiAgentQuestion({ runId: input.runId, question: question.question, choices: question.choices, toolCallId: toolCall.id, currentStep, toolCallCount, usage });
+              await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "QUESTION", status: "PENDING", metadata: { providerToolCallId: toolCall.id, choiceCount: question.choices.length } });
+              const content = humanMessage(input.locale, "WAITING_INPUT");
+              await finish({ runId: input.runId, status: "WAITING_INPUT", content, reasonCode: "QUESTION_ASKED", providerCode: lastProviderCode, modelCode: lastModelCode, usage });
+              return;
+            }
             if (toolCallCount >= input.budget.maxToolCalls) {
               const content = humanMessage(input.locale, "BUDGET");
               await updateAiAgentRunProgress({ runId: input.runId, status: "BUDGET_EXHAUSTED", currentStep, toolCallCount, usage, reasonCode: "MAX_TOOL_CALLS", completed: true });

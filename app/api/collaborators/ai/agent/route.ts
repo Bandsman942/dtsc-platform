@@ -119,7 +119,7 @@ export async function POST(req: Request) {
       // Kept only so an approved action can resume the run (lot 9 1/5); removed when the run ends.
       copilot: { groupId, instruction },
       onFinished: async (result) => {
-        if (result.status !== "WAITING_CONFIRMATION") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
+        if (result.status !== "WAITING_CONFIRMATION" && result.status !== "WAITING_INPUT") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
         await writeApiLog({
           request: req,
           statusCode: result.status === "FAILED" ? 502 : result.status === "CANCELLED" ? 499 : 200,

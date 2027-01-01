@@ -1,3 +1,26 @@
+## 2027-01-01 — v1.101.0 candidate — Console : Plateforme au nouveau design (#1533)
+
+- Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
+- Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
+- Comptes : une liste et une fiche pour tous les écrans. La fiche montre les rubriques ouvertes, le niveau (gère, consulte, fermé) et l’origine du droit, avec les mêmes règles que les pages.
+- Droits d’accès : trois vues, « Rôles », « Permissions individuelles » et « Second accord ». Les changements sont annoncés avant l’enregistrement. Les droits portent les noms du menu.
+- Réglages : chaque réglage dit son effet et s’enregistre seul, avec un motif. Un contrôle échoue si un réglage affiché n’est lu nulle part.
+- Mode maintenance : les clients lisent leurs pages, l’enregistrement est refusé avec un message clair, et un bandeau les prévient. Connexion, compte, support et paiements déjà commencés restent ouverts.
+- Les limites par défaut de l’assistant ne concernent plus que l’équipe DTSC : un client suit la limite de son offre.
+- L’écran « Fonctionnalités » et ses routes disparaissent : aucun code ne lisait ces interrupteurs. La table reste.
+- Sécurité : incidents en liste et fiche avec leur chronologie ; règle de double authentification avec le nombre de comptes déjà protégés ; connexions en cours lisibles.
+- Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
+- Délais de traitement : déplacés dans Équipe DTSC → Opérations.
+- Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.100.0 candidate — Harnais IA lot 9 2/5 : plan visible et questions (#1519)
+
+- `lib/ai/agent/plan-questions.ts` (pur) : deux outils de contrôle de la boucle d’agent, `AGENT_PLAN_UPDATE` (3 à 7 étapes `PENDING`, `IN_PROGRESS` ou `DONE`) et `AGENT_ASK_USER` (une question, 2 à 4 choix distincts, réponse libre jusqu’à 2 000 caractères, 24 heures pour répondre). Hors du Tool Gateway : ils ne lisent et n’écrivent aucune donnée métier, et ne sont proposés qu’à côté d’outils métier.
+- `lib/ai/agent/runtime.ts` : le plan est enregistré et renvoyé au modèle ; une question met l’exécution en `WAITING_INPUT` (`QUESTION_ASKED`) et compte dans son budget. `resumeAiAgentRun` reprend une question répondue (`claimAiAgentAnswerResume`) et donne la réponse au modèle comme résultat de la question, marquée comme donnée.
+- `POST /api/ai/agent/runs/[id]/answer` : même origine, session, limite de débit, appartenance active, Zod, une seule réponse par question non expirée de la personne, AuditLog `AI_AGENT_QUESTION_ANSWERED` (longueur seulement), puis reprise en flux (`X-AI-Execution: AGENT_ANSWER_V1`). `GET /api/ai/agent/runs/[id]` renvoie `plan`, `question` et `questionExpired` ; une question expirée arrête l’exécution (`QUESTION_EXPIRED`). `/runs/active` retrouve une question en attente.
+- Interface : plan en liste ordonnée dans `AgentRunPanel`, `AgentQuestionCard` (choix, réponse libre, envoyer) dans l’agent de /chat et de l’IA entreprise et dans le Copilote ; étapes `AGENT_PLAN` et `AGENT_QUESTION` dans la réponse ; état « En attente de votre réponse ».
+- Migration `20270101150000_agent_plan_questions` : `AiAgentRun.planJson`, `pendingQuestionJson`, `questionExpiresAt`, nullables. La conservation de l’assistant entreprise efface le plan, la question et sa réponse avec le reste du contenu. Contrat `AI_HARNESS.planQuestions`, `scripts/qa-ai-agent-plan-lot9-2.mjs` dans la régression ; `qa-ai-agent-capability-guidance` et `qa-ai-agent-approvals-lot9-1` acceptent le nouvel état d’attente sans contrôle retiré. Aucune variable d’environnement.
+
 ## 2027-01-01 — v1.99.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
 
 - Une page commune pour les sept directions : registres en onglets, recherche, filtres « Échéance passée » et « Archivés » dans l’adresse, liste paginée, fiche à côté sur ordinateur et à la place de la liste sur téléphone.

@@ -19,6 +19,9 @@ export const ASSISTANT_STEP_KINDS = [
   "AGENT_TOOL",
   "AGENT_APPROVAL",
   "MODEL_REPLACED",
+  // Lot 9 2/5: the agent's plan (count = its steps) and a question asked to the person.
+  "AGENT_PLAN",
+  "AGENT_QUESTION",
 ] as const;
 export type AssistantStepKind = (typeof ASSISTANT_STEP_KINDS)[number];
 export const ASSISTANT_STEP_STATUSES = ["running", "done", "failed"] as const;
@@ -64,13 +67,20 @@ export function enterpriseAnswerSteps(input: { citations: unknown; toolResults: 
 }
 
 /** Steps of an agent run, from its recorded steps: what each step did, never what the model thought. */
-export function agentRunSteps(rows: Array<{ kind: string; status: string }>): AssistantStep[] {
+export function agentRunSteps(rows: Array<{ kind: string; status: string }>, plan?: { total: number; done: number } | null): AssistantStep[] {
   const steps: AssistantStep[] = [];
+  // The plan the agent kept, once, at the head of its steps (lot 9 2/5).
+  if (plan && plan.total > 0) steps.push({ kind: "AGENT_PLAN", status: plan.done >= plan.total ? "done" : "running", count: plan.total });
   for (const row of rows) {
-    const kind: AssistantStepKind | null = row.kind === "TOOL" ? "AGENT_TOOL" : row.kind === "MODEL" ? "AGENT_MODEL" : row.kind === "CONFIRMATION" ? "AGENT_APPROVAL" : row.status === "MODEL_REPLACED" ? "MODEL_REPLACED" : null;
+    const kind: AssistantStepKind | null = row.kind === "TOOL" ? "AGENT_TOOL" : row.kind === "MODEL" ? "AGENT_MODEL" : row.kind === "CONFIRMATION" ? "AGENT_APPROVAL" : row.kind === "QUESTION" ? "AGENT_QUESTION" : row.status === "MODEL_REPLACED" ? "MODEL_REPLACED" : null;
     if (!kind) continue;
+    // A question is asked, then answered: one step, done once answered.
+    if (kind === "AGENT_QUESTION" && row.status === "ANSWERED") {
+      const asked = [...steps].reverse().find((step) => step.kind === "AGENT_QUESTION" && step.status === "running");
+      if (asked) { asked.status = "done"; continue; }
+    }
     const status: AssistantStepStatus = ["FAILED", "DENIED", "INVALID_INPUT", "INVALID_OUTPUT"].includes(row.status) ? "failed" : ["PENDING", "CONFIRMATION_REQUIRED"].includes(row.status) ? "running" : "done";
     steps.push({ kind, status });
   }
-  return steps.slice(-MAX_ASSISTANT_STEPS);
+  return steps.length > MAX_ASSISTANT_STEPS && plan ? [steps[0], ...steps.slice(-(MAX_ASSISTANT_STEPS - 1))] : steps.slice(-MAX_ASSISTANT_STEPS);
 }

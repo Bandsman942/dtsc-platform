@@ -5,7 +5,7 @@ import type { AiToolMode } from "@/lib/ai/tool-registry";
 
 export type AiAgentExecutionClass = "INTERACTIVE" | "DURABLE";
 export type AiAgentScope = "GLOBAL_CHAT" | "ENTERPRISE_CHAT";
-export type AiAgentRunStatus = "RUNNING" | "WAITING_CONFIRMATION" | "READY_TO_RESUME" | "COMPLETED" | "FAILED" | "CANCELLED" | "BUDGET_EXHAUSTED";
+export type AiAgentRunStatus = "RUNNING" | "WAITING_CONFIRMATION" | "WAITING_INPUT" | "READY_TO_RESUME" | "COMPLETED" | "FAILED" | "CANCELLED" | "BUDGET_EXHAUSTED";
 
 export type AiAgentBudget = {
   maxSteps: number;

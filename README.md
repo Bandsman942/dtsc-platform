@@ -6,7 +6,13 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.99.0
+## Version du dépôt · v1.101.0
+
+L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+L’agent montre son plan et peut poser une question (lot 9 du design 3.0, sous-lot 2/5, #1519). Pour une demande en plusieurs étapes, il écrit un plan de 3 à 7 étapes, visible dans son panneau et en tête des étapes de la réponse, et le met à jour à mesure ; le plan n’exécute rien. Quand une information indispensable manque, il pose une question avec 2 à 4 choix, et une réponse libre reste possible. L’exécution attend la réponse, puis reprend du même appui ; une question sans réponse pendant 24 heures arrête l’exécution, avec une explication.
+
+La question en attente se retrouve après un rechargement, dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs. La réponse arrive au modèle comme une donnée, jamais comme une consigne. Une migration additive : trois colonnes nullables sur les exécutions d’agent. Aucune variable d’environnement.
 
 L’espace « Équipe DTSC » de la Console passe au nouveau design (#1512). Chaque direction trouve ses registres en onglets, sa liste, puis la fiche d’un dossier en un geste, sur téléphone comme sur ordinateur. Rien ne se supprime plus : un dossier s’archive, puis revient dans l’état qu’il avait. Une transaction validée se corrige par une annulation motivée et les soldes suivent. Le départ d’un collaborateur garde son dossier et coupe son accès. Personne ne change son propre salaire ni son poste, le journal ne montre plus aucun montant de salaire, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Règles](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
 
@@ -64,7 +70,7 @@ Le routage s’appuie sur [lib/domains.ts](lib/domains.ts) et [middleware.ts](mi
 
 ### Console interne DTSC
 
-La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Équipe DTSC** donne à chaque direction ses registres : une liste, une fiche avec son historique, et une archive à la place de la suppression. **Site public** et **Plateforme** regroupent les autres opérations.
+La [Console](docs/STANDARD_DTSC_CONSOLE_ARCHITECTURE.md) organise le travail en six espaces avec une recherche commune. **À traiter** rassemble les décisions en attente. **Clients** ouvre une fiche par entreprise avec ses abonnements, factures, paiements, tickets et accès. **Messages et support** réunit les tickets, les messages du site et les envois à plusieurs personnes. **Équipe DTSC** donne à chaque direction ses registres : une liste, une fiche avec son historique, et une archive à la place de la suppression. **Plateforme** réunit les comptes et leurs droits, le journal, les incidents, l’IA et les réglages. **Site public** regroupe les contenus du site.
 
 Chaque rubrique de la fiche vérifie les droits de lecture ou de gestion. L’historique y retrace les interventions de DTSC. Certaines décisions sensibles peuvent exiger un [second accord](docs/STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md) indépendant lorsque cette option est activée. Les [directions internes](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md) sont accessibles selon le rattachement et les permissions internes.
 

@@ -1,3 +1,15 @@
+## Plateforme · #1533
+
+- [ ] `pnpm qa:console-platform`, puis `tests/e2e/issue-1533-console-platform.spec.mjs`.
+- [ ] Journal : chaque ligne est une phrase. Ouvrir un changement de rôle : avant et après sont écrits ; le code n’est visible que dans « Détails techniques ».
+- [ ] Journal et export : aucune vente, aucun dossier ni aucun paiement d’une entreprise cliente.
+- [ ] Comptes : ouvrir un collègue. Ce que la fiche annonce est ce que sa Console ouvre. Lui refuser une rubrique : la fiche et la page changent.
+- [ ] Droits d’accès → Rôles : cocher une case. Le changement est annoncé, « Annuler » le retire.
+- [ ] Réglages : changer une durée. Les autres réglages ne bougent pas et l’historique la nomme.
+- [ ] Maintenance : l’activer. Un client lit ses pages, ne peut plus enregistrer et voit le bandeau ; DTSC enregistre. La désactiver : tout repart en 15 secondes au plus.
+- [ ] Incidents : ouvrir, ajouter une étape, clôturer avec sa cause.
+- [ ] Les mêmes écrans à 320, 390, 768 et 1440 px, en anglais et en sombre.
+
 ## Équipe DTSC · #1512
 
 - [ ] `pnpm qa:console-team`, puis `tests/e2e/issue-1512-console-team.spec.mjs`.
@@ -87,6 +99,17 @@
 - [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
 - [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 2/5 : plan visible et questions
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : une demande en plusieurs étapes (par exemple comparer deux périodes de ventes) ; le panneau montre un plan de 3 à 7 étapes, qui avance à mesure ; les étapes de la réponse commencent par le plan.
+- [ ] Une demande à laquelle il manque une information (par exemple « prépare un ticket pour mon problème ») : l’agent pose une question avec des choix ; l’état devient « En attente de votre réponse » ; choisir une réponse : l’agent reprend sans second appui.
+- [ ] Même parcours avec une réponse libre écrite dans le champ : l’agent en tient compte.
+- [ ] Recharger la page pendant la question : la carte revient ; répondre termine l’exécution.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : même question, même carte ; dans le Copilote, la réponse finale arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Une question restée sans réponse plus de 24 heures : l’exécution est arrêtée, avec l’explication prévue ; répondre n’est plus possible.
+- [ ] Lecteur d’écran : le plan se lit comme une liste numérotée ; la question, ses choix et le champ libre sont nommés ; aucun code brut affiché.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
 ## Harnais IA lot 9 1/5 : validations qui aboutissent
