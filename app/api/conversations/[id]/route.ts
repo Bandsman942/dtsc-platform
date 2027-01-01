@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { isPersonalWorkspace, wantsPrivateProfile } from "@/lib/company-context";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
@@ -184,6 +185,11 @@ export async function DELETE(req: Request, { params }: Params) {
 
   await prisma.$transaction([
     prisma.chatConversationPreference.deleteMany({ where: { conversationId: id, userId: session.userId, organizationId } }),
+    // Lot 9: what the agent kept for this conversation leaves with it (messages written during a run,
+    // documents and drafts, the plan and the question).
+    prisma.aiAgentRunNote.deleteMany({ where: { run: { conversationId: id, userId: session.userId } } }),
+    prisma.aiAgentRunOutput.deleteMany({ where: { run: { conversationId: id, userId: session.userId } } }),
+    prisma.aiAgentRun.updateMany({ where: { conversationId: id, userId: session.userId }, data: { planJson: Prisma.DbNull, pendingQuestionJson: Prisma.DbNull } }),
     prisma.conversation.deleteMany({ where: { id, userId: session.userId, organizationId } }),
   ]);
   // The files joined to its questions go with the conversation (lot 8 4/4).

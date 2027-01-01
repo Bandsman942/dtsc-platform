@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import type { AiAgentBudget, AiAgentExecutionClass, AiAgentRunStatus, AiAgentScope, AiAgentUsage } from "@/lib/ai/agent/types";
 import { AGENT_QUESTION_TTL_MS, readAgentQuestion, type AgentPlan, type AgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { AGENT_NOTE_ACCEPTING_STATUSES, AGENT_NOTE_LIMITS } from "@/lib/ai/agent/run-notes";
+import { AGENT_OUTPUT_LIMITS } from "@/lib/ai/agent/run-outputs";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
@@ -423,4 +424,39 @@ export async function listAiAgentRunNotes(runId: string) {
 /** Messages the agent read before a pause, so a resumed run still knows them. */
 export async function listReadAiAgentRunNotes(runId: string) {
   return prisma.aiAgentRunNote.findMany({ where: { runId, status: "READ" }, orderBy: { createdAt: "asc" }, take: AGENT_NOTE_LIMITS.shownPerRun, select: { content: true } });
+}
+
+// Lot 9 4/5 (#1509): documents and action drafts produced by the agent.
+
+/** Saves one output of a run, within the per-run limits; false once the limit is reached. */
+export async function saveAiAgentRunOutput(input: { runId: string; userId: string; kind: "DOCUMENT" | "ACTION_DRAFT"; title: string; format?: string | null; content?: string | null; toolCode?: string | null; argumentsJson?: unknown }) {
+  return prisma.$transaction(async (tx) => {
+    const count = await tx.aiAgentRunOutput.count({ where: { runId: input.runId, kind: input.kind } });
+    const limit = input.kind === "DOCUMENT" ? AGENT_OUTPUT_LIMITS.documentsPerRun : AGENT_OUTPUT_LIMITS.draftsPerRun;
+    if (count >= limit) return null;
+    return tx.aiAgentRunOutput.create({
+      data: {
+        id: randomUUID(), runId: input.runId, userId: input.userId, kind: input.kind, title: input.title,
+        format: input.format ?? null, content: input.content ?? null, toolCode: input.toolCode ?? null,
+        ...(input.argumentsJson === undefined ? {} : { argumentsJson: jsonValue(input.argumentsJson) }),
+      },
+      select: { id: true },
+    });
+  });
+}
+
+/** Links the outputs of a run to its saved answer, where the Studio opens them. */
+export async function attachAiAgentRunOutputs(input: { runId: string; messageId?: string | null; enterpriseMessageId?: string | null }) {
+  if (!input.messageId && !input.enterpriseMessageId) return;
+  await prisma.aiAgentRunOutput.updateMany({
+    where: { runId: input.runId, messageId: null, enterpriseMessageId: null },
+    data: input.messageId ? { messageId: input.messageId } : { enterpriseMessageId: input.enterpriseMessageId },
+  });
+}
+
+export async function listAiAgentRunOutputs(runId: string) {
+  return prisma.aiAgentRunOutput.findMany({
+    where: { runId }, orderBy: { createdAt: "asc" }, take: AGENT_OUTPUT_LIMITS.documentsPerRun + AGENT_OUTPUT_LIMITS.draftsPerRun,
+    select: { id: true, kind: true, title: true, format: true, content: true, toolCode: true, argumentsJson: true, messageId: true, enterpriseMessageId: true },
+  });
 }

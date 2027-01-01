@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { PersonalDocumentPicker, PersonalWork } from "@/components/chat/personal-work";
 import { AssistantMemoryDialog } from "@/components/chat/assistant-memory-dialog";
 import { AssistantArtifactStudio, AssistantArtifactOpen } from "@/components/chat/assistant-artifact-studio";
+import { AGENT_OPEN_STUDIO_EVENT, type AgentOpenStudioDetail } from "@/components/chat/assistant-agent-panel";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
 import { ASSISTANT_EVENT_MEDIA_TYPE, readAssistantResponse } from "@/lib/ai/assistant-text-stream";
@@ -148,7 +149,17 @@ export function ChatWorkspaceV2({
   // Lot 9 3/5: a question typed during an answer waits its turn, in the page only.
   const queue = useQueuedQuestions(activeConversationId);
   const [memoryOpen, setMemoryOpen] = useState(false);
-  const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string } | null>(null);
+  const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string; document?: AgentOpenStudioDetail["document"]; action?: AgentOpenStudioDetail["action"] } | null>(null);
+  // Lot 9 4/5: the agent's Results panel opens what it produced in this Studio.
+  useEffect(() => {
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<AgentOpenStudioDetail>).detail;
+      if (!detail || detail.scope !== "personal" || detail.conversationId !== activeConversationIdRef.current) return;
+      setArtifactSource({ conversationId: detail.conversationId, messageId: detail.messageId, document: detail.document, action: detail.action });
+    };
+    window.addEventListener(AGENT_OPEN_STUDIO_EVENT, open);
+    return () => window.removeEventListener(AGENT_OPEN_STUDIO_EVENT, open);
+  }, []);
   const [dailyUsage, setDailyUsage] = useState(usage);
   const messageScrollRef = useRef<HTMLDivElement>(null);
   const followOutputRef = useRef(true);
@@ -744,7 +755,7 @@ export function ChatWorkspaceV2({
         </div>
       </main>
       {memoryOpen ? <AssistantMemoryDialog scope="personal" locale={locale} onClose={() => setMemoryOpen(false)} canInsert={!input.trim() && !isStreaming && !limitReached && !activePreference.archivedAt && !historyRecovery && !recoveringHistory} onInsert={value => { if (!input.trim() && !requestRef.current && !historyRecovery && !activePreference.archivedAt && !limitReached && !recoveringHistory) { setInput(value); setMemoryOpen(false); } }} /> : null}
-      {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId} scope="personal" messageId={artifactSource.messageId} locale={locale} onClose={() => setArtifactSource(null)} /> : null}
+      {artifactSource && artifactSource.conversationId === activeConversationId ? <AssistantArtifactStudio key={artifactSource.messageId + (artifactSource.document || artifactSource.action ? ":agent" : "")} scope="personal" messageId={artifactSource.messageId} locale={locale} initialDocument={artifactSource.document} initialAction={artifactSource.action} onClose={() => setArtifactSource(null)} /> : null}
 
       <AssistantConversationSettingsDialog open={settingsOpen} saving={savingSettings} onClose={() => { if (!savingSettings) setSettingsOpen(false); }}
         title={en ? "General chatbot settings" : "Paramètres du chatbot général"} preference={settingsDraft}
