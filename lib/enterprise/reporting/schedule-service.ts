@@ -88,8 +88,10 @@ function resolvePeriod(filters: ScheduleFilters, dueAt: Date, timeZone: string) 
   if (filters.periodMode === "CUSTOM") return { periodStart: filters.periodStart || "", periodEnd: filters.periodEnd || "" };
   const due = localParts(dueAt, timeZone); const dueDate = dateString(due.year, due.month, due.day);
   if (filters.periodMode === "CURRENT_MONTH") return { periodStart: dateString(due.year, due.month, 1), periodEnd: dueDate };
-  if (filters.periodMode === "LAST_7_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -6), periodEnd: dueDate };
-  if (filters.periodMode === "LAST_30_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -29), periodEnd: dueDate };
+  // Whole days, up to the day before: a report made on Monday at 7 would otherwise leave the rest of that Monday out of every week.
+  const eve = dateOnlyShift(due.year, due.month, due.day, -1);
+  if (filters.periodMode === "LAST_7_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -7), periodEnd: eve };
+  if (filters.periodMode === "LAST_30_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -30), periodEnd: eve };
   let year = due.year; let month = due.month - 1; if (month < 1) { month = 12; year -= 1; }
   return { periodStart: dateString(year, month, 1), periodEnd: dateString(year, month, daysInMonth(year, month)) };
 }

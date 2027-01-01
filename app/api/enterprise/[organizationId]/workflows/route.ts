@@ -7,6 +7,8 @@ import { listReadableWorkflowEntityTypes, requireWorkflowSourceAccess } from "@/
 import { createWorkflowDefinition, createWorkflowFromTemplate, listWorkflowDefinitions } from "@/lib/enterprise/workflows/definitions";
 import { companyClock, dayRange, pagination } from "@/lib/enterprise/core-v2/work-record";
 import { isCivilDate } from "@/lib/enterprise/retail/civil-date";
+import { getWorkflowEntityAdapter } from "@/lib/enterprise/workflows/adapters";
+import { WORKFLOW_DOMAIN_EVENTS } from "@/lib/enterprise/workflows/constants";
 import { readableRuns, stoppedRunIds } from "@/lib/enterprise/workflows/run-record";
 import { definitionActions } from "@/lib/enterprise/workflows/run-rules";
 import { normalizeWorkflowError } from "@/lib/enterprise/workflows/errors";
@@ -19,6 +21,7 @@ import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ organizationId: string }> };
 const plain = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const HEARD = new Set<string>(WORKFLOW_DOMAIN_EVENTS);
 const templateRequestSchema = z.object({ templateCode: z.string().trim().min(1).max(80), locale: z.enum(["fr", "en"]).default("fr") });
 
 export async function GET(req: Request, { params }: Params) {
@@ -69,6 +72,8 @@ export async function GET(req: Request, { params }: Params) {
   for (const item of kept) statusTotals[item.status] = (statusTotals[item.status] || 0) + 1;
   return NextResponse.json({
     items, definitions: items, statusTotals, stopped: stopped.length, pagination: { ...page, total: shown.length, pageCount: Math.max(1, Math.ceil(shown.length / page.pageSize)) }, canWrite: access.canCreateDraft, canManage: access.canPublish,
+    // What a new workflow can start from: the events that the engine hears, on the records this person may change.
+    starts: access.canCreateDraft ? readableTypes.filter((type) => type !== "EnterpriseMeetingMinutesVersion").map((entityType) => ({ entityType, events: [...getWorkflowEntityAdapter(entityType).triggerEvents].filter((event) => HEARD.has(event)) })).filter((entry) => entry.events.length) : [],
     templates, legacy: { count: legacyCount, strategy: "CATALOG_READ_ONLY" }, permissions: access,
   });
 }

@@ -40,7 +40,7 @@ export async function stoppedRunIds(readable: Where, now = new Date()) {
 
 export const RUN_ROW = {
   definition: { select: { id: true, code: true, name: true, status: true, allowManualStart: true } }, version: { select: { versionNumber: true } },
-  stepRuns: { orderBy: { createdAt: "asc" }, select: { id: true, workflowStepId: true, status: true, attemptCount: true, assignedUserId: true, startedAt: true, completedAt: true, failedAt: true, step: { select: { code: true, name: true, stepType: true, position: true } } } },
+  stepRuns: { orderBy: { createdAt: "asc" }, select: { id: true, workflowStepId: true, status: true, failureCode: true, attemptCount: true, assignedUserId: true, startedAt: true, completedAt: true, failedAt: true, step: { select: { code: true, name: true, stepType: true, position: true } } } },
 } as const satisfies Prisma.EnterpriseWorkflowRunInclude;
 type Row = Prisma.EnterpriseWorkflowRunGetPayload<{ include: typeof RUN_ROW }>;
 
@@ -62,7 +62,8 @@ export async function presentRuns(organizationId: string, rows: Row[], userId: s
       id: row.id, revision: row.revision, status: row.status, sourceEntityType: row.sourceEntityType, sourceEntityId: row.sourceEntityId, triggerType: row.triggerType,
       title: source?.title ?? null, reference: source?.reference ?? null, url: source?.url ?? null, department: source?.departmentId ? departments.get(source.departmentId) ?? null : null,
       startedAt: row.startedAt, updatedAt: row.updatedAt, completedAt: row.completedAt, resumeAt: row.resumeAt, startedByName: person(row.startedByUserId),
-      failureCode: row.failureCode, failureMessage: row.failureMessage, definition: { id: row.definition.id, code: row.definition.code, name: row.definition.name }, version: row.version,
+      // Once its tries are spent, the reason of the last one is still what has to be corrected.
+      failureCode: row.failureCode === "WORKFLOW_MAX_ATTEMPTS_REACHED" ? current?.failureCode || row.failureCode : row.failureCode, definition: { id: row.definition.id, code: row.definition.code, name: row.definition.name }, version: row.version,
       stepName: whole || current?.assignedUserId === userId ? current?.step.name ?? null : null, stepNumber: current ? row.stepRuns.indexOf(current) + 1 : null, waitsFor: whole ? waitsFor : null,
       actions: runActions({ status: row.status, attemptsLeft: Boolean(current && current.attemptCount < WORKFLOW_LIMITS.maxAttempts), restartable: row.definition.allowManualStart && row.definition.status === "ACTIVE" }, access),
     };

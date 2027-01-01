@@ -2,7 +2,7 @@ import { createMinutesWorkflowApproval } from "@/lib/enterprise/core-v2/meeting-
 import { requireWorkflowExecution,workflowLeaseLost } from "@/lib/enterprise/workflows/execution-lease";
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { resolveWorkflowAssignment } from "@/lib/enterprise/workflows/adapters";
-import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflowActionAttempt } from "@/lib/enterprise/workflows/action-attempts";
+import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflowActionAttempt, workflowRefusal } from "@/lib/enterprise/workflows/action-attempts";
 import { EnterpriseWorkflowError } from "@/lib/enterprise/workflows/errors";
 import { resolveWorkflowExecutionUser, workflowSourceModule } from "@/lib/enterprise/workflows/runtime-utils";
 import { workflowStepSchema } from "@/lib/enterprise/workflows/validators";
@@ -175,7 +175,8 @@ export const executeCreateApprovalStep: WorkflowStepHandler = async ({ run, step
     await completeWorkflowActionAttempt(action.attempt, { entityType: "EnterpriseApproval", entityId: approval.id });
     return { kind: "WAITING", runStatus: "WAITING_APPROVAL", assignedUserId: approverUserId, output: { approvalId: approval.id } };
   } catch (error) {
-    await failWorkflowActionAttempt(action.attempt, error);
-    throw error;
+    const refusal = workflowRefusal(error);
+    await failWorkflowActionAttempt(action.attempt, refusal || error, Boolean(refusal));
+    throw refusal || error;
   }
 };

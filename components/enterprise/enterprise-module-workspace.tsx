@@ -142,6 +142,9 @@ export function EnterpriseModuleWorkspace({
   if (enterpriseModule.code === "INTERNAL_REQUESTS") return <EnterpriseRequestsWorkspace {...daily} {...people} />;
   if (enterpriseModule.code === "VALIDATIONS") return <EnterpriseApprovalsWorkspace {...daily} />;
   if (enterpriseModule.code === "MEETINGS") return <EnterpriseMeetingsWorkspace {...daily} {...people} />;
+  if (enterpriseModule.code === "REPORTS") return <EnterpriseReportsWorkspace {...daily} organizationLogoUrl={organizationLogoUrl} members={people.members} canCreate={canCreate} canManage={canManage} legacyRecords={coreRecords.filter((record) => record.recordType === "REPORT")}
+    footer={<><EnterpriseFinanceRelatedLinks organizationId={organizationId} fromCode="REPORTS" locale={locale} />{daily.footer}</>} />;
+  if (enterpriseModule.code === "WORKFLOWS") return <EnterpriseWorkflowsWorkspace organizationId={organizationId} organizationName={organizationName} title={enterpriseModule.label} footer={daily.footer} />;
   if (enterpriseModule.code === "DOCUMENTS") return <EnterpriseDocumentsWorkspace {...daily} {...people} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />;
 
   return (
@@ -195,17 +198,12 @@ export function EnterpriseModuleWorkspace({
         </ModuleMetrics>
       ) : null}
 
-      {enterpriseModule.code === "REPORTS" ? <EnterpriseFinanceRelatedLinks organizationId={organizationId} fromCode="REPORTS" locale={locale} /> : null}
       <ModuleContent density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
         {enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
           <div className="grid gap-8">
             <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
             <EnterprisePurchasesWorkspace organizationId={organizationId} members={memberChoices} departments={departmentChoices} capabilities={capabilities} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "PURCHASE")} />
           </div>
-        ) : enterpriseModule.code === "REPORTS" ? (
-          <EnterpriseReportsWorkspace organizationId={organizationId} organizationName={organizationName} organizationLogoUrl={organizationLogoUrl} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "REPORT")} />
-        ) : enterpriseModule.code === "WORKFLOWS" ? (
-          <EnterpriseWorkflowsWorkspace organizationId={organizationId} organizationName={organizationName} canManage={canManage} locale={locale} members={memberChoices} departments={departmentChoices} legacyWorkflows={coreData.workflows} />
         ) : commonDefinition ? (
           <EnterpriseCoreWorkspace
             organizationId={organizationId}
