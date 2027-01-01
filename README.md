@@ -6,7 +6,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.107.0
+## Version du dépôt · v1.108.0
+Une clinique ou une pharmacie pourra autoriser un partenaire et retirer cet accès (lot 3 de #1537, #1544). Son administrateur choisit le partenaire, l’environnement de test ou de production, les données proposées pour son secteur (catalogue et stock pour une pharmacie, créneaux de rendez-vous pour une clinique), une finalité et une date de fin d’un an au plus. Aucune donnée clinique n’est proposée. L’accord exige un texte de consentement publié par DTSC : aucun ne l’est encore, il sera ajouté après sa relecture juridique, et d’ici là toute autorisation est refusée avec une explication. Ce lot ne contient que le serveur ; l’écran viendra ensuite. Aucune migration, aucune variable d’environnement. [Règles](docs/PARTNER_API.md#lot-3--consentement-des-établissements).
 
 L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
 
