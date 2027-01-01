@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.109.0 candidate — Rapports et Workflows au nouveau design (#1532)
+## 2027-01-01 — v1.110.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
 - Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Les rapports déjà préparés ne changent pas.
@@ -11,6 +11,12 @@
 - Une entreprise crée un workflow depuis un modèle ou de zéro, sans écrire de code.
 - Passages nommés d’après leur fiche ; un participant ne lit que son étape.
 - Le lien d’un passage vers son activité d’origine, les mots et les formulaires sont partagés avec les autres modules. Aucune migration. Règles : [rapports](REPORTING_2_634.md#règles-depuis-1532), [workflows](ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
+
+## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
+
+- `lib/ai/agent/policy.ts` : `SERVER_LIMITS` passe, pour `ENTERPRISE`, à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD et 280 s ; pour `BUSINESS`, à 20 étapes, 96 000 jetons et 170 s (10 outils et 1 USD inchangés). `STARTER` ne change pas. Les plafonds de la Console ne font toujours que baisser ces valeurs.
+- Routes `/api/chat/agent`, `/api/enterprise/ai/agent`, `/api/collaborators/ai/agent`, `/api/ai/agent/runs/[id]/resume` et `/answer` : `maxDuration` passe de 60 à 300 s, au-dessus du plafond le plus long et dans la limite de tous les plans Vercel.
+- `scripts/qa-standard-ai-agent-budgets.mjs` fixe les nouvelles valeurs (ordre strict Essentiel < Professionnel < Entreprise gardé) et vérifie les cinq routes. Guides du mode Agent FR/EN mis à jour. Aucune migration ni variable d’environnement.
 
 ## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
 

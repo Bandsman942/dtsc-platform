@@ -12,7 +12,8 @@ import { isSameOriginRequest } from "@/lib/request-security";
 
 type Params = { params: Promise<{ id: string }> };
 
-export const maxDuration = 60;
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 const bodySchema = z.object({ answer: z.string().min(1).max(4000) }).strict();
 

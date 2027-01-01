@@ -18,7 +18,8 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { isCollaborationBlocked } from "@/lib/standard-collaboration";
 
-export const maxDuration = 60;
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 const schema = z.object({
   groupId: z.string().min(1).max(100),

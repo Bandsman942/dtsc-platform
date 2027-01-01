@@ -16,8 +16,8 @@ Le plan commercial actif de l’entreprise détermine automatiquement le plafond
 | Plan DTSC | Étapes max. | Appels outils max. | Tokens max./run | Coût estimé max./run | Durée active max. |
 |---|---:|---:|---:|---:|---:|
 | Essentiel | 4 | 3 | 8 000 | 0,15 USD | 25 s |
-| Professionnel | 10 | 10 | 32 000 | 1 USD | 45 s |
-| Entreprise / Premium | 18 | 20 | 64 000 | 4 USD | 55 s |
+| Professionnel | 20 | 10 | 96 000 | 1 USD | 170 s |
+| Entreprise / Premium | 40 | 40 | 200 000 | 10 USD | 280 s |
 
 Les anciennes offres nommées **Premium**, **Enterprise** ou **Entreprise** utilisent le niveau **Entreprise**. Ces plafonds de run ne remplacent pas les quotas commerciaux globaux de messages/tokens, le rate limiting, les permissions ou les règles de sécurité. Une analyse transversale Premium peut ainsi utiliser plus de lectures autorisées dans un même run, par exemple pour rapprocher Trésorerie, Banque, Paiements, Rapprochement et d’autres modules Finance, sans donner de droit supplémentaire sur les données.
 
