@@ -1,4 +1,4 @@
-## 2027-01-02 — v1.109.0 candidate — Console : accès d’assistance (#1546)
+## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
 
 - Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
 - Lecture seule, pour la personne nommée, à partir d’une liste fermée : réglages et droits, ventes, achats, stock, finance. Un bandeau rappelle l’heure de fin des deux côtés.
@@ -9,6 +9,12 @@
 - Les comptes DTSC membres d’une entreprise sont signalés à l’entreprise et sur sa fiche. La Console n’en ajoute plus à une entreprise qui a ses propres personnes.
 - Création d’un compte : la personne reçoit un lien et choisit son mot de passe. Le mot de passe temporaire disparaît.
 - Migration `20270102090000_assistance_access` : deux tables et un réglage, aucune ligne existante modifiée. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md).
+
+## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
+
+- `lib/ai/agent/policy.ts` : `SERVER_LIMITS` passe, pour `ENTERPRISE`, à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD et 280 s ; pour `BUSINESS`, à 20 étapes, 96 000 jetons et 170 s (10 outils et 1 USD inchangés). `STARTER` ne change pas. Les plafonds de la Console ne font toujours que baisser ces valeurs.
+- Routes `/api/chat/agent`, `/api/enterprise/ai/agent`, `/api/collaborators/ai/agent`, `/api/ai/agent/runs/[id]/resume` et `/answer` : `maxDuration` passe de 60 à 300 s, au-dessus du plafond le plus long et dans la limite de tous les plans Vercel.
+- `scripts/qa-standard-ai-agent-budgets.mjs` fixe les nouvelles valeurs (ordre strict Essentiel < Professionnel < Entreprise gardé) et vérifie les cinq routes. Guides du mode Agent FR/EN mis à jour. Aucune migration ni variable d’environnement.
 
 ## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
 
