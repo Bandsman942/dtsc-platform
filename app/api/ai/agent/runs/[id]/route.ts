@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { classifyAiAgentFailure } from "@/lib/ai/agent/failures";
-import { expireAiAgentQuestions, getAiAgentRunForUser, listAiAgentRunNotes } from "@/lib/ai/agent/persistence";
+import { expireAiAgentQuestions, getAiAgentRunForUser, listAiAgentRunNotes, listAiAgentRunOutputs } from "@/lib/ai/agent/persistence";
+import { agentOutputView } from "@/lib/ai/agent/run-outputs";
 import { acceptsAgentNotes, agentNoteView } from "@/lib/ai/agent/run-notes";
 import { readAgentPlan, readAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
@@ -26,7 +27,7 @@ export async function GET(req: Request, { params }: Params) {
     return NextResponse.json({ error: "AGENT_RUN_NOT_FOUND" }, { status: 404 });
   }
 
-  const notes = await listAiAgentRunNotes(run.id);
+  const [notes, outputs] = await Promise.all([listAiAgentRunNotes(run.id), listAiAgentRunOutputs(run.id)]);
   const payload = {
     id: run.id,
     scope: run.scope,
@@ -60,6 +61,8 @@ export async function GET(req: Request, { params }: Params) {
     // Lot 9 3/5: messages written while the agent works, and whether one more is accepted now.
     notes: notes.map((note) => agentNoteView(note, run.status)),
     acceptsNotes: acceptsAgentNotes(run.status) && !run.cancelRequestedAt,
+    // Lot 9 4/5: documents and action drafts of the run, opened in the Studio once it has answered.
+    outputs: outputs.map(agentOutputView),
     failureCategory: classifyAiAgentFailure(run.reasonCode, run.status),
     budgetReason: run.status === "BUDGET_EXHAUSTED"
       && ["MAX_STEPS", "MAX_TOKENS", "MAX_ESTIMATED_COST", "MAX_DURATION", "MAX_TOOL_CALLS"].includes(run.reasonCode || "")

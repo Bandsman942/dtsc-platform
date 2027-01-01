@@ -4,6 +4,7 @@ import {
   Bot,
   Loader2,
   Play,
+  Paperclip,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -12,8 +13,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
-import { AgentNotes, AgentQuestionCard, AgentRunPanel, agentNoteErrorKey, sendAgentNote, type AgentPanelNote, type AgentPanelPlanStep } from "@/components/chat/assistant-agent-panel";
+import { AgentNotes, AgentQuestionCard, AgentResults, AgentRunPanel, agentNoteErrorKey, openAgentOutputInStudio, sendAgentNote, type AgentPanelNote, type AgentPanelOutput, type AgentPanelPlanStep } from "@/components/chat/assistant-agent-panel";
 import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
+import { assistantAttachmentIcon, fileTransferHandlers, useAssistantAttachments } from "@/components/chat/assistant-attachments";
+import { ContextChip } from "@/components/chat/assistant-thread-ui";
+import { ASSISTANT_ATTACHMENT_ACCEPT } from "@/lib/ai/assistant-attachment-contract";
 import { translate } from "@/lib/i18n";
 import { Streamdown } from "streamdown";
 import { useFloatingAction } from "@/components/floating-actions/floating-action-hub";
@@ -66,6 +70,7 @@ type AgentSnapshot = {
   questionExpired?: boolean;
   notes?: AgentPanelNote[];
   acceptsNotes?: boolean;
+  outputs?: AgentPanelOutput[];
 };
 
 type AgentFailureResponse = {
@@ -121,6 +126,9 @@ function stepLabel(step: AgentStep, en: boolean) {
   if (step.kind === "SYSTEM" && step.status === "MODEL_REPLACED") return en ? "Another model took over" : "Un autre modèle a pris le relais";
   if (step.kind === "SYSTEM" && step.status === "RETRYING") return en ? "AI service recovery" : "Reprise du service IA";
   if (step.kind === "SYSTEM" && step.status === "PLAN_UPDATED") return en ? "Plan updated" : "Plan mis à jour";
+  if (step.kind === "SYSTEM" && step.status === "DOCUMENT_CREATED") return en ? "Document ready for the Studio" : "Document prêt pour le Studio";
+  if (step.kind === "SYSTEM" && step.status === "DRAFT_PREPARED") return en ? "Draft ready for review" : "Brouillon prêt à vérifier";
+  if (step.kind === "SYSTEM" && step.status === "OUTPUT_REFUSED") return en ? "Result not kept" : "Résultat non gardé";
   if (step.kind === "QUESTION") return en ? "Question to you" : "Question pour vous";
   if (step.kind === "NOTE") return en ? "Your message read" : "Votre message lu";
   if (step.toolCode) return humanToolLabel(step.toolCode, en);
@@ -278,6 +286,11 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   // Lot 9 3/5: while the agent works, the goal input writes to it; the message is read at its next step.
   const canWriteNote = Boolean(isActive && runId && snapshot?.acceptsNotes);
   const [noteBusy, setNoteBusy] = useState(false);
+  // Lot 9 4/5: files join the agent's goal, with the rules of lot 8; dropped or pasted as well.
+  const agentAttachments = useAssistantAttachments({ surface: variant === "enterprise" ? "ENTERPRISE" : "CHAT", organizationId, locale });
+  const attachInputRef = useRef<HTMLInputElement>(null);
+  const attachDisabled = isActive || busy || !canStart;
+  const transfer = fileTransferHandlers(agentAttachments.addFiles, attachDisabled);
   const latestSteps = useMemo(() => [...(snapshot?.steps || [])].sort((a, b) => a.stepIndex - b.stepIndex).slice(-6), [snapshot?.steps]);
 
   const otherConversation = inline && Boolean(conversationId && conversationId !== selectedConversationId);
@@ -300,6 +313,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   async function startAgent(retryContent?: string) {
     const content = (retryContent ?? prompt).trim();
     if (!content || isActive) return;
+    if (agentAttachments.uploading) return;
     if (!canStart || (inline && otherConversation)) return toastError(en ? "The agent is not available in this conversation." : "L’agent n’est pas disponible dans cette conversation.");
 
     setBusy(true);
@@ -312,8 +326,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     setStartedAt(Date.now());
     try {
       const payload = variant === "enterprise"
-        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}) }
-        : { conversationId: (inline ? selectedConversationId : conversationId) || undefined, content };
+        ? { organizationId, conversationId: conversationId || undefined, content, useKnowledge: !profile, useTools: true, ...(profile?{intelligenceProfile:profile}:{}), ...(!retryContent && !profile && agentAttachments.ids.length ? { attachmentIds: agentAttachments.ids } : {}) }
+        : { conversationId: (inline ? selectedConversationId : conversationId) || undefined, content, ...(!retryContent && agentAttachments.ids.length ? { attachmentIds: agentAttachments.ids } : {}) };
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -332,6 +346,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
       const returnedProfile=response.headers.get("X-AI-Intelligence-Profile");
       if(variant==="enterprise"&&returnedProfile&&profiles.some(item=>item.code===returnedProfile))setProfile(returnedProfile as IntelligenceProfileCode);
       setPrompt("");
+      agentAttachments.clear();
       await readTextStream(response, (chunk) => {
         if (chunk.trim()) setAwaitingResponse(false);
         setAnswer((current) => current + chunk);
@@ -499,24 +514,33 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
               {inline ? suggestions : null}
               <label className={inline ? "sr-only" : "text-meta font-semibold text-dtsc-ink"} htmlFor="dtsc-agent-goal">{copy("goal")}</label>
-              {inline ? <div data-agent-composer className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
-                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={1} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy}
+              {agentAttachments.items.length || agentAttachments.message ? <div data-agent-attachments className="flex min-w-0 flex-wrap gap-1">
+                {agentAttachments.items.map((item) => <ContextChip key={item.key} locale={locale} label={item.fileName} icon={assistantAttachmentIcon(item.kind, item.status === "uploading")} onRemove={() => agentAttachments.remove(item.key)} removeDisabled={item.status === "uploading" || busy} className="max-w-56" />)}
+                {agentAttachments.message ? <p role="status" className="w-full text-caption text-dtsc-muted [overflow-wrap:anywhere]">{agentAttachments.message}</p> : null}
+              </div> : null}
+              <input ref={attachInputRef} type="file" multiple hidden tabIndex={-1} accept={ASSISTANT_ATTACHMENT_ACCEPT} data-agent-attachment-input aria-label={translate(locale, "aiHarness.attach")}
+                onChange={(event) => { const files = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; if (files.length) agentAttachments.addFiles(files); }} />
+              {inline ? <div data-agent-composer onDragOver={transfer.onDragOver} onDrop={transfer.onDrop} className="flex min-w-0 items-end gap-2 rounded-group border border-input bg-dtsc-surface p-1.5 focus-within:border-dtsc-focus focus-within:ring-1 focus-within:ring-dtsc-focus">
+                {!canWriteNote ? <Button type="button" size="icon" variant="ghost" onClick={() => attachInputRef.current?.click()} disabled={attachDisabled || Boolean(profile)} data-agent-attach aria-label={translate(locale, "aiHarness.attach")} title={translate(locale, "aiHarness.attach")} className="h-11 w-11 shrink-0 rounded-full text-dtsc-muted">
+                  <Paperclip className="h-4 w-4" aria-hidden="true" />
+                </Button> : null}
+                <textarea ref={goalRef} id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} onPaste={canWriteNote ? undefined : transfer.onPaste} rows={1} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy}
                   onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { event.preventDefault(); submitGoal(); } }}
                   placeholder={canWriteNote ? translate(locale, "aiHarness.agentNotePlaceholder") : en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"}
                   className="max-h-40 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-body text-dtsc-ink outline-none placeholder:text-dtsc-muted" />
                 {canWriteNote ? <Button type="button" size="icon" onClick={() => void sendNote()} disabled={!prompt.trim() || noteBusy} data-agent-note-send aria-label={translate(locale, "aiHarness.agentNoteSend")} title={translate(locale, "aiHarness.agentNoteSend")} className="h-11 w-11 shrink-0 rounded-full">
                   {noteBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-                </Button> : <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
+                </Button> : <Button type="button" size="icon" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart || agentAttachments.uploading} data-agent-start aria-label={copy("start")} title={copy("start")} className="h-11 w-11 shrink-0 rounded-full">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                 </Button>}
               </div> : <>
-              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={2} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy} placeholder={canWriteNote ? translate(locale, "aiHarness.agentNotePlaceholder") : en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
+              <textarea id="dtsc-agent-goal" data-agent-goal value={prompt} onChange={(event) => setPrompt(event.target.value)} onPaste={canWriteNote ? undefined : transfer.onPaste} onDragOver={transfer.onDragOver} onDrop={transfer.onDrop} rows={2} maxLength={canWriteNote ? 2000 : 10000} disabled={(isActive && !canWriteNote) || noteBusy} placeholder={canWriteNote ? translate(locale, "aiHarness.agentNotePlaceholder") : en ? "Describe the goal for the agent…" : "Décrivez l’objectif à confier à l’agent…"} className="min-h-12 min-w-0 max-w-full resize-none rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink placeholder:text-dtsc-muted focus-visible:outline-2 focus-visible:outline-dtsc-focus" />
               <div className="flex items-center gap-2">
                 {canWriteNote ? <Button type="button" onClick={() => void sendNote()} disabled={!prompt.trim() || noteBusy} data-agent-note-send className="min-h-11 min-w-0 flex-1 rounded-control">
                   {noteBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{translate(locale, "aiHarness.agentNoteSend")}
-                </Button> : <Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
+                </Button> : <>{!profile ? <Button type="button" variant="outline" onClick={() => attachInputRef.current?.click()} disabled={attachDisabled} data-agent-attach className="min-h-11 shrink-0 rounded-control"><Paperclip className="h-4 w-4" aria-hidden="true" />{translate(locale, "aiHarness.attach")}</Button> : null}<Button type="button" onClick={() => void startAgent()} disabled={!prompt.trim() || busy || isActive || !canStart || agentAttachments.uploading} data-agent-start className="min-h-11 min-w-0 flex-1 rounded-control">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}{copy("start")}
-                </Button>}
+                </Button></>}
               </div></>}
               {inline ? <details data-agent-safety className="text-meta text-dtsc-muted">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-dtsc-focus [&::-webkit-details-marker]:hidden"><ShieldCheck className="h-4 w-4 shrink-0 text-dtsc-success" aria-hidden="true" />{translate(locale, "aiHarness.agentSafety")}</summary>
@@ -575,6 +599,15 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                 : snapshot?.status === "BUDGET_EXHAUSTED" && lastPrompt ? <Button type="button" variant="outline" onClick={() => { setPrompt(lastPrompt); window.requestAnimationFrame(() => document.getElementById("dtsc-agent-goal")?.focus()); }}>{translate(locale, "aiHarness.continueRun")}</Button>
                 : snapshot?.status === "COMPLETED" && onViewResult ? <Button type="button" onClick={onViewResult}>{translate(locale, "aiHarness.viewResult")}</Button>
                 : null}>
+              {snapshot?.outputs?.length ? <AgentResults locale={locale} outputs={snapshot.outputs}
+                onOpen={conversationId ? (output) => {
+                  if (!output.messageId) return;
+                  openAgentOutputInStudio({
+                    scope: variant === "enterprise" ? "enterprise" : "personal", conversationId, messageId: output.messageId,
+                    ...(output.kind === "DOCUMENT" && output.content ? { document: { title: output.title, content: output.content } } : {}),
+                    ...(output.kind === "ACTION_DRAFT" && output.toolCode && output.arguments ? { action: { toolCode: output.toolCode, arguments: output.arguments } } : {}),
+                  });
+                } : undefined} /> : null}
               {runId && snapshot?.notes?.length ? <AgentNotes locale={locale} runId={runId} notes={snapshot.notes} acceptsNotes={canWriteNote}
                 onChanged={() => void refreshRun(runId)} onError={toastError}
                 onReuse={(content) => { setPrompt(content); window.requestAnimationFrame(() => document.getElementById("dtsc-agent-goal")?.focus()); }} /> : null}

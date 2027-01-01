@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/workspace/empty-state";
 import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
 import { ASSISTANT_ATTACHMENT_ACCEPT } from "@/lib/ai/assistant-attachment-contract";
-import { assistantAttachmentIcon, type ComposerAttachment } from "@/components/chat/assistant-attachments";
+import { assistantAttachmentIcon, fileTransferHandlers, type ComposerAttachment } from "@/components/chat/assistant-attachments";
 import type { QueuedQuestion } from "@/components/chat/use-queued-questions";
 import { ASSISTANT_COMMAND_GROUPS as COMMAND_GROUPS, assistantCommandQuery, filterAssistantCommands, type AssistantCommand } from "@/lib/ai/assistant-commands";
 
@@ -233,10 +233,16 @@ export function AssistantComposer({
   ];
   const stopping = Boolean(sending && onStop);
   const canQueue = Boolean(sending && queue && !queue.full && value.trim());
+  // Lot 9 4/5: a file dropped on the input or pasted into it joins the next question.
+  const transfer = fileTransferHandlers(attachments ? attachments.onFiles : null, attachments?.disabled || disabled);
   return (
     <div data-assistant-composer-root data-compact={compact ? "true" : undefined} className="shrink-0 bg-dtsc-page px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-3">
       {queue?.items.length ? <QueuedQuestions locale={lang} queue={queue} sending={Boolean(sending)} /> : null}
       <form
+        data-assistant-drop-target={attachments ? "" : undefined}
+        onDragOver={transfer.onDragOver}
+        onDrop={transfer.onDrop}
+        onPaste={transfer.onPaste}
         onSubmit={onSubmit}
         onKeyDown={(event) => {
           // Escape stops a response in progress, without leaving the draft.

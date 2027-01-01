@@ -5,8 +5,9 @@ import type { AiAgentBudget, AiAgentBudgetRequest, AiAgentCompletion, AiAgentUsa
 import { classifyAiAgentFailure, getAiAgentClientFailureMessage, getAiAgentInternalReasonCode, isRetryableAgentModelError } from "@/lib/ai/agent/failures";
 import { resolveAiAgentBudget, isAgentBudgetExceeded } from "@/lib/ai/agent/policy";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
-import { askAiAgentQuestion, claimAiAgentRunNotes, createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
+import { askAiAgentQuestion, claimAiAgentRunNotes, createAiAgentRun, saveAiAgentRunOutput, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
 import { agentNotesMessage } from "@/lib/ai/agent/run-notes";
+import { AGENT_ACTION_DRAFT_TOOL, AGENT_DOCUMENT_TOOL, AGENT_OUTPUT_INSTRUCTION, agentOutputProviderTools, agentOutputResult, parseAgentActionDraft, parseAgentDocument } from "@/lib/ai/agent/run-outputs";
 import { AGENT_PLAN_INSTRUCTION, AGENT_PLAN_TOOL, AGENT_QUESTION_TOOL, agentControlProviderTools, agentControlResult, parseAgentPlan, parseAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
 import { detectPublicAgentSearchIntent } from "@/lib/ai/mcp/public-knowledge-chat-intent";
@@ -36,6 +37,10 @@ async function resolvePlanCode(userId: string, organizationId: string | null | u
 
 type AgentLoopInput = {
   runId: string;
+  /** Lot 9 4/5: the person may prepare enterprise action drafts (checked by the route). */
+  actionDrafts?: boolean;
+  /** Lot 9 4/5: images are joined to a question, so only a model that reads them may answer. */
+  vision?: boolean;
   session: SessionPayload;
   userId: string;
   organizationId?: string | null;
@@ -104,7 +109,10 @@ async function createAgentLoopStream(input: AgentLoopInput) {
   // Lot 9 2/5: the plan and the question are control tools of the loop, offered in every mode;
   // they read and write no business data and never pass through the Tool Gateway.
   // A run without any business tool keeps its tool-free model routing.
-  const providerTools = [...offeredTools.map(entry => entry.providerTool), ...(offeredTools.length ? agentControlProviderTools() : [])];
+  // Lot 9 4/5: documents for the Studio, and enterprise action drafts where the person may prepare them.
+  // They open with the run's answer, so a run without a conversation (the copilot) produces none.
+  const outputsAvailable = Boolean(offeredTools.length && input.sourceConversationId);
+  const providerTools = [...offeredTools.map(entry => entry.providerTool), ...(offeredTools.length ? agentControlProviderTools() : []), ...(outputsAvailable ? agentOutputProviderTools({ actionDrafts: Boolean(input.actionDrafts) }) : [])];
   const controllerAbort = new AbortController();
   if (input.signal) {
     if (input.signal.aborted) controllerAbort.abort();
@@ -196,14 +204,14 @@ async function createAgentLoopStream(input: AgentLoopInput) {
                 context: input.contextCode,
                 locale: input.locale,
                 messages,
-                instructions: `${AGENT_PLAN_INSTRUCTION}\n` + (isOperationalRiskAnalysis ? input.instructions + (input.locale === "en" ? "\nRisk diagnosis: distinguish successful, empty, denied and unconsulted sources. Never invent amounts or coverage; explicitly acknowledge missing evidence." : "\nDiagnostic de risques : distingue sources lues, vides, refusées et non consultées. N'invente ni montants ni couverture ; indique explicitement les preuves manquantes.") : input.instructions),
+                instructions: `${AGENT_PLAN_INSTRUCTION}\n${outputsAvailable ? AGENT_OUTPUT_INSTRUCTION + "\n" : ""}` + (isOperationalRiskAnalysis ? input.instructions + (input.locale === "en" ? "\nRisk diagnosis: distinguish successful, empty, denied and unconsulted sources. Never invent amounts or coverage; explicitly acknowledge missing evidence." : "\nDiagnostic de risques : distingue sources lues, vides, refusées et non consultées. N'invente ni montants ni couverture ; indique explicitement les preuves manquantes.") : input.instructions),
                 userId: input.userId,
                 // Storage ownership may be organization-scoped; PERSONAL may never
                 // grant a tenant data classification or ERP tool authority.
                 organizationId: input.contextCode === "PERSONAL" ? null : input.organizationId,
                 assistantCode: input.assistantCode,
                 dataClassifications: input.dataClassifications,
-                requiredCapabilities: turnTools.length ? { tools: true } : undefined,
+                requiredCapabilities: turnTools.length ? { tools: true, ...(input.vision ? { vision: true } : {}) } : input.vision ? { vision: true } : undefined,
                 tools: turnTools,
                 tags: [...(input.tags || []), "runtime:agent-v1", `agent-run:${input.runId}`],
                 signal: controllerAbort.signal,
@@ -308,6 +316,20 @@ async function createAgentLoopStream(input: AgentLoopInput) {
               await finish({ runId: input.runId, status: "WAITING_INPUT", content, reasonCode: "QUESTION_ASKED", providerCode: lastProviderCode, modelCode: lastModelCode, usage });
               return;
             }
+            // Lot 9 4/5: a document or a draft is saved for the person; neither runs a business tool.
+            if (outputsAvailable && (toolCall.name === AGENT_DOCUMENT_TOOL || toolCall.name === AGENT_ACTION_DRAFT_TOOL)) {
+              const isDocument = toolCall.name === AGENT_DOCUMENT_TOOL;
+              const document = isDocument ? parseAgentDocument(toolCall.arguments) : null;
+              const draft = !isDocument && input.actionDrafts ? parseAgentActionDraft(toolCall.arguments) : null;
+              const saved = document
+                ? await saveAiAgentRunOutput({ runId: input.runId, userId: input.userId, kind: "DOCUMENT", title: document.title, format: document.format, content: document.content })
+                : draft ? await saveAiAgentRunOutput({ runId: input.runId, userId: input.userId, kind: "ACTION_DRAFT", title: draft.title, toolCode: draft.toolCode, argumentsJson: draft.arguments }) : null;
+              const result = saved ? (isDocument ? "DOCUMENT_SAVED" : "DRAFT_SAVED") : (document || draft) ? "LIMIT" : isDocument ? "DOCUMENT_INVALID" : "DRAFT_INVALID";
+              await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "SYSTEM", status: saved ? (isDocument ? "DOCUMENT_CREATED" : "DRAFT_PREPARED") : "OUTPUT_REFUSED", metadata: { providerToolCallId: toolCall.id } });
+              messages.push({ role: "tool", toolCallId: toolCall.id, name: toolCall.name, content: agentOutputResult(result) });
+              hasStructuredToolContext = true;
+              continue;
+            }
             if (toolCallCount >= input.budget.maxToolCalls) {
               const content = humanMessage(input.locale, "BUDGET");
               await updateAiAgentRunProgress({ runId: input.runId, status: "BUDGET_EXHAUSTED", currentStep, toolCallCount, usage, reasonCode: "MAX_TOOL_CALLS", completed: true });
@@ -404,13 +426,15 @@ export async function createInteractiveAiAgentStream(input: {
   reasoningEffort?: AiReasoningEffort | null;
   /** What a resume needs to rebuild a run that has no conversation (the copilot, lot 9 1/5). */
   copilot?: { groupId: string; instruction: string } | null;
+  vision?: boolean;
+  actionDrafts?: boolean;
   onFinished?: (result: AiAgentCompletion) => Promise<void> | void;
 }) {
   const planCode = await resolvePlanCode(input.userId, input.organizationId, input.contextCode);
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.budgetRequest, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
   const run = await createAiAgentRun({ userId: input.userId, organizationId: input.organizationId, scope: input.scope, executionClass: "INTERACTIVE", contextCode: input.contextCode, assistantCode: input.assistantCode, conversationId: input.conversationId, enterpriseConversationId: input.enterpriseConversationId, budget, metadata: { locale: input.locale, taskType: input.taskType, tags: input.tags || [], planCode, requestedModel: input.requestedModel || null, ...(input.scope === "GLOBAL_CHAT" && input.sourceMessageId ? { sourceMessageId: input.sourceMessageId } : {}), ...(input.scope === "GLOBAL_CHAT" && !input.conversationId && input.copilot ? { copilot: input.copilot } : {}) } });
-  return createAgentLoopStream({ personalTools: input.personalTools, runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
+  return createAgentLoopStream({ vision: input.vision, actionDrafts: input.actionDrafts, personalTools: input.personalTools, runId: run.id, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.enterpriseConversationId || input.conversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, reasoningEffort: input.reasoningEffort, dataClassifications: input.dataClassifications, explicitPublicUserRequest: input.explicitPublicUserRequest, budget, currentStep: 0, toolCallCount: 0, usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCost: 0 }, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }
 
 export async function resumeInteractiveAiAgentStream(input: {
@@ -418,10 +442,12 @@ export async function resumeInteractiveAiAgentStream(input: {
   messages: AiProviderInputMessage[]; instructions: string; taskType: AiTaskType; assistantCode?: string | null; requestedModel?: string | null; dataClassifications: AiDataClassification[];
   personalTools?: "private" | "no-apps" | "standard";
   persistedBudget: AiAgentBudgetRequest; currentStep: number; toolCallCount: number; usage: AiAgentUsage; activeDurationMs: number; request?: Request | null; signal?: AbortSignal; tags?: string[];
+  vision?: boolean;
+  actionDrafts?: boolean;
   onFinished?: (result: AiAgentCompletion) => Promise<void> | void;
 }) {
   const planCode = await resolvePlanCode(input.userId, input.organizationId, input.contextCode);
   const platformPolicy = await getAiPlatformPolicy();
   const budget = resolveAiAgentBudget({ planCode, requested: input.persistedBudget, dataClassifications: input.dataClassifications, runtimeCeilings: platformPolicy.agentCeilings[planCode] });
-  return createAgentLoopStream({ personalTools: input.personalTools, runId: input.runId, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.sourceConversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, dataClassifications: input.dataClassifications, budget, currentStep: input.currentStep, toolCallCount: input.toolCallCount, usage: input.usage, activeDurationMs: input.activeDurationMs, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
+  return createAgentLoopStream({ vision: input.vision, actionDrafts: input.actionDrafts, personalTools: input.personalTools, runId: input.runId, session: input.session, userId: input.userId, organizationId: input.organizationId, sourceConversationId: input.sourceConversationId || null, contextCode: input.contextCode, locale: input.locale, messages: input.messages, instructions: input.instructions, taskType: input.taskType, assistantCode: input.assistantCode, requestedModel: input.requestedModel, dataClassifications: input.dataClassifications, budget, currentStep: input.currentStep, toolCallCount: input.toolCallCount, usage: input.usage, activeDurationMs: input.activeDurationMs, request: input.request, signal: input.signal, tags: input.tags, onFinished: input.onFinished });
 }
