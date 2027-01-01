@@ -21,7 +21,7 @@ export type ReportDetail = {
   filterReferences: { department: Named | null; supplier: { label: string } | null; budget: { label: string } | null };
 };
 export type ReportOption = { id: string; label: string; labelEn?: string };
-export type ReportOptions = Record<"departments" | "suppliers" | "budgets" | "currencies" | "categories", ReportOption[]> & { sourceAvailability?: { finance?: boolean; procurement?: boolean }; /** Known by whoever can program a report. */ emailReady?: boolean };
+export type ReportOptions = Record<"departments" | "suppliers" | "budgets" | "currencies" | "categories", ReportOption[]> & { /** The catalogue of the server: each report, and what it can be narrowed by. */ reports?: Array<{ code: string; supportedFilters: readonly string[] }>; sourceAvailability?: { finance?: boolean; procurement?: boolean }; /** Known by whoever can program a report. */ emailReady?: boolean };
 
 const NAMED = ["BUDGET_VS_ACTUAL", "EXPENSE_SUMMARY", "PROCUREMENT_SUMMARY", "FINANCE_OVERVIEW", "RETAIL_EXECUTIVE", "RETAIL_COGS_RECONCILIATION", "ENTERPRISE_ADMIN_OVERVIEW"] as const;
 export const reportKindName = (locale: ProfessionalErpLocale, type: string) => workText(locale)((NAMED as readonly string[]).includes(type) ? `rp.kind.${type as (typeof NAMED)[number]}` : "rp.kind.other");
@@ -48,7 +48,7 @@ export function dayWords(locale: ProfessionalErpLocale, value: string, today: st
   const gone = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
   return gone === 0 ? t("rp.today") : gone === 1 ? t("rp.yesterday") : professionalErpDate(day, locale);
 }
-export const momentWords = (locale: ProfessionalErpLocale, value: string, timeZone?: string) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short", ...(timeZone ? { timeZone } : {}) }).format(new Date(value));
+export const momentWords = (locale: ProfessionalErpLocale, value: string, timeZone?: string) => new Intl.DateTimeFormat(enterpriseCoreIntlLocale(locale), { dateStyle: "long", timeStyle: "short", ...(timeZone ? { timeZone } : {}) }).format(new Date(value));
 export const reportScope = (locale: ProfessionalErpLocale, report: Pick<ReportRow, "periodFrom" | "periodTo" | "currency">) => [periodWords(locale, report.periodFrom, report.periodTo), report.currency].filter(Boolean).join(" · ");
 
 export function ReportStanding({ report, locale, inRecord = false }: { report: Pick<ReportRow, "status" | "archivedAt">; locale: ProfessionalErpLocale; inRecord?: boolean }) {

@@ -1301,5 +1301,8 @@
   "wk.wf.edit.cancel": "Cancel",
   "wk.wf.begunByHand": "Started by hand",
   "wk.wf.begunAlone": "Started by itself",
-  "wk.wf.why.rightsBoth": "The requester or the manager lacks the necessary rights in the module of the record. Check them in People and positions."
+  "wk.wf.why.rightsBoth": "The requester or the manager lacks the necessary rights in the module of the record. Check them in People and positions.",
+  "wk.wf.edit.redo": "Redo the undone change",
+  "wk.wf.edit.redone": "Change redone.",
+  "wk.wf.name.approveTitle": "Approve {title}"
 }

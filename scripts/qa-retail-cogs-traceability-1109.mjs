@@ -59,11 +59,14 @@ for (const path of [
   "app/api/enterprise/[organizationId]/reports/[id]/export/route.ts",
   "app/api/enterprise/[organizationId]/reports/[id]/actions/route.ts",
 ]) {
-  assert.match(read(path), /reportType === "RETAIL_COGS_RECONCILIATION"/, `${path}: sensitive COGS report type must be checked`);
-  assert.match(read(path), /FINANCE_ACCOUNTING/, `${path}: report access requires independent accounting permission`);
-  assert.match(read(path), /INVENTORY_LOGISTICS/, `${path}: report access requires independent inventory permission`);
+  // #1532: one rule names the reports that read other modules; every door asks it.
+  assert.match(read(path), /await unreadableReportTypes\(organizationId, session\.userId\)\)\.includes\((report|target)\.reportType\)\) return NextResponse\.json\(\{ error: "Forbidden" \}, \{ status: 403 \}\)/, `${path}: sensitive COGS report type must be checked`);
 }
-assert.match(read("app/api/enterprise/[organizationId]/reports/route.ts"), /reportType: \{ not: "RETAIL_COGS_RECONCILIATION" \}/, "Reports list also hides sensitive COGS reports from unentitled readers");
+const reportRecord = read("lib/enterprise/finance/report-record.ts");
+assert.match(reportRecord, /RETAIL_COGS_RECONCILIATION: \[[^\]]*"FINANCE_ACCOUNTING"/, "COGS report access requires independent accounting permission");
+assert.match(reportRecord, /RETAIL_COGS_RECONCILIATION: \[[^\]]*"INVENTORY_LOGISTICS"/, "COGS report access requires independent inventory permission");
+assert.match(reportRecord, /needed\.some\(\(code\) => !readable\.has\(code\)\)/, "One missing permission is enough to close the report");
+assert.match(read("app/api/enterprise/[organizationId]/reports/route.ts"), /const closed = await unreadableReportTypes[\s\S]*reportType: \{ notIn: closed \}/, "Reports list also hides sensitive COGS reports from unentitled readers");
 
 const dashboard = read("components/enterprise/professional/retail-site-overview.tsx");
 const drill = read("components/enterprise/professional/retail-cogs-workspace.tsx");

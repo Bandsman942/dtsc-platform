@@ -9,11 +9,12 @@ import { departmentLabel, workText } from "@/components/enterprise/professional/
 import { statusLabel } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { Button } from "@/components/ui/button";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { enterpriseCoreIntlLocale } from "@/lib/enterprise-core-i18n";
 import { isReportKind } from "@/lib/enterprise/finance/report-rules";
 import type { CurrencyFigures, PartKind, ReportFigures, ReportLine, ReportPart } from "@/lib/enterprise/finance/report-figures";
 
 const SHOWN = 6, LINES = 25;
-const percent = (locale: ProfessionalErpLocale, part: number, whole: number) => whole > 0 ? new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", { style: "percent", maximumFractionDigits: 0 }).format(part / whole) : "";
+const percent = (locale: ProfessionalErpLocale, part: number, whole: number) => whole > 0 ? new Intl.NumberFormat(enterpriseCoreIntlLocale(locale), { style: "percent", maximumFractionDigits: 0 }).format(part / whole) : "";
 type Names = (kind: PartKind, part: ReportPart) => string;
 
 /** One figure: its name, its amount, and what it is compared with. */

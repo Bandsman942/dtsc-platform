@@ -93,16 +93,21 @@ for (const route of mutatingRoutes) {
 const access = includes("lib/enterprise/workflows/access.ts", ["activeContext !== \"ORGANIZATION\"", "activeOrganizationId !== organizationId", "organizationType: \"CLIENT\"", "removedAt: null", "canPublish", "canRetry", "canCancel"]);
 ok(!access.includes("session.role === \"ADMIN\""), "Global DTSC ADMIN must not bypass client membership.");
 
-const workspace = includes("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", ["Définitions", "Exécutions", "À surveiller", "readiness", "Ajouter une étape structurée", "Timeline du workflow", "Réessayer l’étape", "Cancel workflow run"]);
-ok(workspace.includes("BusinessList") && workspace.includes("ModuleMetrics"), "Workflow UI must follow the mobile-first workspace architecture.");
-ok(workspace.includes("Ready to publish") && workspace.includes("Publication blockers"), "Workflow readiness must be explicit in FR/EN.");
+// #1532: the screen is made of several files, and its words live in the dictionary of the daily work, in both languages.
+const workspace = includes("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", ['t("wf.toFix")', 't("wf.all")', 't("wf.history")', "RETRY: retry", "CANCEL: cancel", "<WorkflowEditor"]);
+const workflowEditor = includes("components/enterprise/professional/workflow-editor.tsx", ["record?.readiness[version.id]", 't("wf.edit.add")', "<PublishWorkflowDialog"]);
+includes("components/enterprise/professional/workflow-record.tsx", ['t("wf.happened")', "causeWords(locale", "run.ahead.map"]);
+const workWords = Object.fromEntries(["fr", "en"].map((locale) => [locale, JSON.parse(read(`locales/professional-erp-work.${locale}.json`))]));
+ok(workspace.includes("<HrRegister<DefinitionRow") && workspace.includes("<HrRegister<RunRow"), "Workflow UI must follow the mobile-first workspace architecture.");
+ok(workflowEditor.includes('t("wf.edit.ready")') && ["fr", "en"].every((locale) => workWords[locale]["wk.wf.edit.ready"] && workWords[locale]["wk.wf.edit.blockers"] && workWords[locale]["wk.wf.p.blocked"]), "Workflow readiness must be explicit in FR/EN.");
+ok(["fr", "en"].every((locale) => ["RETRY", "RESTART", "CANCEL"].every((action) => workWords[locale][`wk.wf.act.${action}`])), "Retry, restart and cancel must be named in FR/EN.");
 const moduleWorkspace = read("components/enterprise/enterprise-module-workspace.tsx");
 ok(moduleWorkspace.includes("EnterpriseWorkflowsWorkspace") && moduleWorkspace.includes('enterpriseModule.code === "WORKFLOWS"'), "WORKFLOWS module must mount the dedicated Sprint 9 workspace.");
 
 const legacyLoader = read("lib/enterprise/enterprise-workflows-loader.ts");
 const legacyActivityLoader = read("lib/enterprise/enterprise-activity-workflows-loader.ts");
 ok(legacyLoader.includes("prisma.enterpriseWorkflow") && legacyActivityLoader.includes("prisma.enterpriseWorkflow"), "Legacy workflow catalog/loaders must remain available.");
-ok(workspace.includes("CATALOG") || workspace.includes("Catalogue historique"), "UI must explain that legacy workflows are read-only catalog entries.");
+ok(workspace.includes("<FormerRecords records={former}") && moduleWorkspace.includes("former={coreData.workflows.map(") && workWords.fr["wk.formerHelp"].includes("ne se modifient plus"), "UI must explain that legacy workflows are read-only catalog entries.");
 
 ok(exists("lib/enterprise/workflows/AGENTS.md"), "Scoped permanent workflow-engine rules are required.");
 ok(exists("docs/ENTERPRISE_WORKFLOW_ENGINE.md"), "Workflow engine technical/operations documentation is required.");

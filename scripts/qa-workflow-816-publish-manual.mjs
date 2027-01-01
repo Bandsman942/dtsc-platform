@@ -53,8 +53,15 @@ assert.ok(manual.includes("isWorkflowManualSourceSelectable"), "Manual starter m
 const sourceRoute = fs.readFileSync("app/api/enterprise/[organizationId]/workflow-runs/sources/route.ts", "utf8");
 assert.ok(sourceRoute.includes("requireWorkflowSourceAccess") && sourceRoute.includes("canStartManual"));
 const ui = fs.readFileSync("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", "utf8");
-assert.match(ui, /parameters\.get\("run"\)\s*\|\|\s*parameters\.get\("runId"\)/, "Both canonical and legacy run deep links must open their workflow");
-for (const token of ["submitManualStart", "sourceEntityId", "runPage", "runPageCount", "runTotal", "runFilter", "new URLSearchParams(window.location.search)"]) assert.ok(ui.includes(token), `Missing real UI behavior: ${token}`);
+assert.match(ui, /address\.get\("run"\)\s*\|\|\s*address\.get\("runId"\)/, "Both canonical and legacy run deep links must open their workflow");
+// #1532: the start has its form, and the pages belong to the register shared by every list.
+const forms = fs.readFileSync("components/enterprise/professional/workflow-forms.tsx", "utf8");
+const register = fs.readFileSync("components/enterprise/professional/hr-register.tsx", "utf8");
+const addressBar = fs.readFileSync("components/enterprise/professional/register-parts.tsx", "utf8");
+for (const token of ["<StartWorkflowForm", "<HrRegister<RunRow", "RUN_STATUSES.map(", "useAddress()", "workflow, entityType: entity"]) assert.ok(ui.includes(token), `Missing real UI behavior: ${token}`);
+for (const token of ["`${runsEndpoint}/start`", "sourceEntityType: read?.sourceEntityType, sourceEntityId"]) assert.ok(forms.includes(token), `Missing real UI behavior: ${token}`);
+for (const token of ["pageCount", "setPage(", "total"]) assert.ok(register.includes(token), `Missing real UI behavior: ${token}`);
+assert.match(addressBar, /export function useAddress[\s\S]{0,400}(useSearchParams|window\.location\.search)/, "Missing real UI behavior: the address is read");
 const acl = fs.readFileSync("lib/enterprise/workflows/manual-source-access.ts", "utf8");
 const sourceQueries = fs.readFileSync("lib/enterprise/workflows/manual-source-options.ts", "utf8");
 assert.ok(acl.includes("findWorkflowManualSources") && acl.includes("sourceEntityId: entityId"), "POST reuses exact picker predicate");

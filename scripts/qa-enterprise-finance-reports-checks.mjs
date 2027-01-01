@@ -149,14 +149,11 @@ ok(
 );
 ok(overviewWorkspace.includes('presentation="editor"') && overviewWorkspace.includes('useToastMessage(error, "error")'), "Finance overview configuration must follow editor and explicit error-toast contracts.");
 
-ok(
-  reportsWorkspace.includes("BusinessList")
-    && (reportsWorkspace.includes("Export CSV") || reportsWorkspace.includes('t("reports.action.export")'))
-    && reportsWorkspace.includes("/reports/${item.id}/export"),
-  "Reports workspace must use the DTSC business list and lightweight export.",
-);
-ok(reportsWorkspace.includes("item.capabilities?.canPublish") && reportsWorkspace.includes("reports.meta.metrics?.published") && reportsWorkspace.includes("reports.meta.latestGeneratedAt"), "Reports UI must consume server capabilities and server-wide summary metadata instead of current-page approximations.");
-ok(reportsWorkspace.includes('useToastMessage(errorMessage, "error")') && reportsWorkspace.includes('presentation="editor"'), "Reports forms must preserve input on errors, use global error feedback and editor dialogs.");
+// #1532: the list is the shared register, which exports it. Each report says what this person may do with it.
+const reportForms = read("components/enterprise/professional/report-forms.tsx");
+ok(reportsWorkspace.includes("<HrRegister<ReportRow") && reportsWorkspace.includes("columns }") && reportsWorkspace.includes("downloadProfessionalCsv"), "Reports workspace must use the DTSC business list and lightweight export.");
+ok(reportsWorkspace.includes("item.actions.map((action)") && reportsWorkspace.includes("count: read.all") && read("components/enterprise/professional/hr-register.tsx").includes("statusTotals?.[id]"), "Reports UI must consume server capabilities and server-wide totals instead of current-page approximations.");
+ok(reportsWorkspace.includes('useToastMessage(message, "error")') && reportForms.includes("useHrSaver(") && reportForms.includes("<FinanceFormDialog open") && reportsWorkspace.includes("start: item.input"), "Reports forms must preserve input on errors, use global error feedback and editor dialogs.");
 const reportsRoute = read("app/api/enterprise/[organizationId]/reports/route.ts");
 ok(reportsRoute.includes("capabilities") && reportsRoute.includes("latestGeneratedAt") && reportsRoute.includes("publishedCount"), "Reports route must expose item capabilities and global report summary metadata.");
 

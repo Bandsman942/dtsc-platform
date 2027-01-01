@@ -72,14 +72,17 @@ for (const path of [
   "app/api/enterprise/[organizationId]/workflow-runs/[id]/route.ts",
 ]) {
   const content = fs.readFileSync(path, "utf8");
-  assert.ok(content.includes("listReadableWorkflowEntityTypes"), `${path} must filter module visibility`);
+  // #1532: one rule says which runs are readable; the list and the record both start from it.
+  assert.ok(content.includes("await readableRuns(organizationId, session.userId, access)"), `${path} must filter module visibility`);
 }
 const listing = fs.readFileSync("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "utf8");
-assert.match(listing, /groupBy\(\{ by: \["status"\], where,/, "Metrics must reuse the scoped run predicate");
-assert.ok(listing.includes("entityType ? { AND: [{ sourceEntityType: entityType }] }"), "User entity filter must not replace the authorized source allowlist");
-assert.ok(listing.includes("stepRuns: run.stepRuns.filter"), "List must redact other assignees’ steps");
+const record = fs.readFileSync("lib/enterprise/workflows/run-record.ts", "utf8");
+assert.ok(record.includes("const permittedEntityTypes = await listReadableWorkflowEntityTypes(userId, organizationId);") && record.includes("sourceEntityType: { in: permittedEntityTypes }"), "The readable runs must filter module visibility");
+assert.match(listing, /groupBy\(\{ by: \["status"\], where: \{ AND: \[readable, \.\.\.scope, \.\.\.filters\] \}/, "Metrics must reuse the scoped run predicate");
+assert.ok(listing.includes("const where: Where = { AND: [readable, ...scope, ...filters") && listing.includes("entityType ? [{ sourceEntityType: entityType }] : []"), "User entity filter must not replace the authorized source allowlist");
+assert.ok(listing.includes("await presentRuns(organizationId, rows, session.userId, access)") && !listing.includes("stepRuns") && record.includes("stepName: whole || current?.assignedUserId === userId ?") && record.includes("waitsFor: whole ? waitsFor : null"), "List must redact other assignees’ steps");
 const detail = fs.readFileSync("app/api/enterprise/[organizationId]/workflow-runs/[id]/route.ts", "utf8");
-assert.ok(detail.includes("events: [], stepRuns: run.stepRuns.filter"), "Assignee must not read all decisions and history");
+assert.ok(detail.includes("run.stepRuns.filter((step) => whole || step.assignedUserId === session.userId)") && /events: whole \? [^\n]* : \[\]/.test(detail) && detail.includes("const ahead = whole &&") && detail.includes("const assignment = whole &&"), "Assignee must not read all decisions and history");
 const notification = fs.readFileSync("lib/enterprise/workflows/steps/notification.ts", "utf8");
 assert.ok(notification.includes("await resolveWorkflowExecutionUser("), "Outbound notifications require a live mandate");
 const assign = fs.readFileSync("lib/enterprise/workflows/steps/assign.ts", "utf8");

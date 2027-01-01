@@ -10,7 +10,6 @@ const targets = [
   "components/enterprise/professional/document-parts.tsx",
   "components/enterprise/core-v2/enterprise-suppliers-workspace.tsx",
   "components/enterprise/core-v2/enterprise-purchases-workspace.tsx",
-  "components/enterprise/core-v2/enterprise-reports-workspace.tsx",
 ];
 
 const procurementFr = JSON.parse(read("locales/enterprise-procurement.fr.json"));
@@ -23,8 +22,8 @@ for (const key of frKeys) {
   check(typeof procurementEn[key] === "string" && procurementEn[key].trim().length > 0, `Missing English procurement/Core copy for ${key}`);
 }
 
-// #1530: the screen and the forms of a document read the catalogue of the daily work, through the same engine.
-for (const file of ["components/enterprise/core-v2/enterprise-documents-workspace.tsx", "components/enterprise/professional/document-forms.tsx"]) {
+// #1530: the screen and the forms of a document (#1532: and the ones of a report) read the catalogue of the daily work, through the same engine.
+for (const file of ["components/enterprise/core-v2/enterprise-documents-workspace.tsx", "components/enterprise/professional/document-forms.tsx", "components/enterprise/core-v2/enterprise-reports-workspace.tsx", ...["body", "forms", "schedules"].map((name) => `components/enterprise/professional/report-${name}.tsx`)]) {
   const source = read(file);
   check(source.includes("workText(locale)"), `${file} must use a canonical translator`);
   check(!/\ben\s*\?\s*["'`]/.test(source) && !/locale\s*===\s*["']en["']\s*\?/.test(source), `${file} still contains a local customer-copy ternary`);
@@ -108,22 +107,21 @@ const reports = read("components/enterprise/core-v2/enterprise-reports-workspace
 check(!/const\s+fr\s*:\s*Record/.test(reports), "Reports must not keep a local French label dictionary");
 check(!reports.includes("enLabels"), "Reports must not keep a local English label dictionary");
 check(!reports.includes("label(en"), "Reports must not use the legacy local report label switch");
-check(reports.includes("reportTypeLabel(locale, item.code)"), "Report catalog type must be localized");
-check(reports.includes("reportFamilyLabel(locale, item.family)"), "Report catalog family must be localized");
-check(reports.includes("reportSourceLabel(locale, item.sourcePolicyCode)"), "Report source policy must be projected through a business label");
-check(reports.includes("reportFreshnessLabel(locale, item.freshnessPolicyCode)"), "Report freshness policy must be projected through a business label");
-check(reports.includes("reportMetricLabel(locale, metric.code)"), "Report metric codes must be projected through business labels");
-check(reports.includes("reportVisibilityLabel(locale, view.visibility)"), "Saved report view visibility must be localized");
-check(reports.includes("<ProfessionalReportView model={detailModel} locale={locale} logoUrl={organizationLogoUrl} />"), "Professional report view must receive locale and organization branding explicitly");
+// #1532: the words of the reports are the ones of the daily work, and the screen is made of several files.
+const reportParts = ["parts", "body", "forms", "schedules"].map((name) => read(`components/enterprise/professional/report-${name}.tsx`));
+const reportScreen = [reports, ...reportParts].join("\n");
+const reportWords = Object.fromEntries(["fr", "en"].map((locale) => [locale, JSON.parse(read(`locales/professional-erp-work.${locale}.json`))]));
+check(reportScreen.includes("reportKindName(locale, item.reportType)") && reportScreen.includes("`rp.kind.${type as"), "Report type must be localized");
+check(reportScreen.includes("t(`rp.chip.${id}`)"), "Report families must be localized");
+check(reportScreen.includes("`rp.source.${report.reportType}`"), "Report source must be projected through a business label");
+check(reportScreen.includes('t("rp.readOn", { source, date'), "Report freshness must be said with its date");
+check(reportScreen.includes("t(`rp.by.${kind}`)") && reportScreen.includes('t("rp.spent")'), "Report figures must be projected through business labels");
+check(reportScreen.includes('t("rp.keepShared")') && !reportScreen.includes("{view.visibility}"), "Saved filters must say who sees them, without their code");
+check(reports.includes("<ProfessionalReportView model={modelOf(detail)} locale={locale} logoUrl={organizationLogoUrl}"), "Professional report view must receive locale and organization branding explicitly");
+for (const words of Object.values(reportWords)) for (const kind of ["BUDGET_VS_ACTUAL", "EXPENSE_SUMMARY", "PROCUREMENT_SUMMARY", "FINANCE_OVERVIEW", "RETAIL_EXECUTIVE", "RETAIL_COGS_RECONCILIATION", "ENTERPRISE_ADMIN_OVERVIEW"]) check(Boolean(words[`wk.rp.kind.${kind}`]), `Report kind ${kind} must be named in FR and EN`);
 check(!reports.includes("SnapshotView"), "Legacy raw snapshot view must not return after professional reporting convergence");
-check(!reports.includes("<StatusBadge tone=\"info\">{item.family}</StatusBadge>"), "Raw report family code must not render");
-check(!reports.includes("view.isFavorite ?") || reports.includes("reportVisibilityLabel(locale, view.visibility)"), "Saved report view must not render raw visibility");
-for (const contract of [
-  "/reports/generate",
-  "/reports/views",
-  "/reports/${item.id}/actions",
-  "/reports/${item.id}/export",
-]) check(reports.includes(contract), `Reports contract must remain intact: ${contract}`);
+check(!/StatusBadge[^>]*>\{(item|report)\.(status|family|reportType)\}/.test(reportScreen), "Raw report codes must not render");
+for (const contract of ["`${endpoint}/generate`", "`${endpoint}/views`", '"/actions", { action }', "`${endpoint}/schedules`", "/reports`"]) check(reportScreen.includes(contract), `Reports contract must remain intact: ${contract}`);
 
 for (const key of [
   "documents.visibility.ORGANIZATION",

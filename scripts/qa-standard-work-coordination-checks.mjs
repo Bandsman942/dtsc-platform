@@ -263,10 +263,14 @@ function meetingChecks() {
 }
 
 function workflowChecks() {
-  requireText("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", ["EnterpriseWorkflowsWorkspace", "WorkflowPublishReview", "draftDirty", "stepError", "transitionError", 'presentation="editor"']);
-  requireNoText("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", ["acknowledgeReadiness: true"]);
+  requireText("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", ["EnterpriseWorkflowsWorkspace", "<PublishWorkflowDialog", "<WorkflowEditor", "stepError"]);
+  // #1532: the editor, its step form and the review each have their file.
+  requireText("components/enterprise/professional/workflow-editor.tsx", ["dirty.current", "blockers.filter((blocker) => blocker.stepCode === chosen.code)", "<ProfessionalError message={error}", "editToken: record.editTokens[version.id]"]);
+  requireText("components/enterprise/professional/workflow-step-form.tsx", ["data-step-form={type}", "workflowReadinessMessage(blocker.code, locale)"]);
+  for (const file of ["core-v2/enterprise-workflows-workspace", "professional/workflow-editor"]) requireNoText(`components/enterprise/${file}.tsx`, ["acknowledgeReadiness: true"]);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-workflows-workspace.tsx");
-  requireText("components/enterprise/core-v2/workflow-publish-review.tsx", ["reviewToken", "reviewedVersionId", "Publish reviewed version", "Publier la version revue", 'presentation="editor"']);
+  requireText("components/enterprise/professional/workflow-forms.tsx", ["reviewToken: review.reviewToken", "reviewedVersionId: review.version.id", "disabled={!review?.readiness.ready}", 't("wf.p.go")', "<Trail locale={locale}"]);
+  for (const locale of ["fr", "en"]) requireText(`locales/professional-erp-work.${locale}.json`, ['"wk.wf.p.go"', '"wk.wf.p.title"']);
   requireText("lib/enterprise/workflows/validators.ts", ["reviewedVersionId: idSchema", "reviewToken:", "^[a-f0-9]{64}$"]);
   requireText("app/api/enterprise/[organizationId]/workflows/[id]/versions/[versionId]/publish/route.ts", ["createHash", 'createHash("sha256")', "WORKFLOW_REVIEW_VERSION_MISMATCH", "WORKFLOW_REVIEW_STALE", "reviewedVersionId", "reviewToken", "loadPublishReview"]);
   requireText("prisma/enterprise-workflow-engine.prisma", ["model EnterpriseWorkflowVersion", "model EnterpriseWorkflowActionAttempt", "idempotencyKey", "workflowVersionId"]);

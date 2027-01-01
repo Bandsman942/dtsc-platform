@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { ENTERPRISE_REPORT_CATALOG } from "@/lib/enterprise/reporting/metric-registry";
 import { isReportEmailDeliveryConfigured } from "@/lib/enterprise/reporting/schedule-service";
 import { prisma } from "@/lib/prisma";
 
@@ -120,6 +121,8 @@ export async function GET(req: Request, { params }: Params) {
     currencies: currencies.map((id) => ({ id, label: id })),
     categories: categories.map((id) => ({ id, label: id })),
     ...(reportsAccess.canManage ? { emailReady: isReportEmailDeliveryConfigured() } : {}),
+    // What each report can be narrowed by: the form proposes these questions, and no other.
+    reports: ENTERPRISE_REPORT_CATALOG.map(({ code, supportedFilters }) => ({ code, supportedFilters })),
     sourceAvailability: {
       finance: financeCapabilities.canRead,
       procurement: procurementCapabilities.canRead,

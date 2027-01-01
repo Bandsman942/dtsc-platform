@@ -7,7 +7,7 @@ import type { FinanceExportColumn } from "@/components/enterprise/professional/f
 import { FinanceRecordDialog, HeaderActionLabel } from "@/components/enterprise/professional/finance-register";
 import { useHrSaver } from "@/components/enterprise/professional/hr-contracts-view";
 import { HrRegister } from "@/components/enterprise/professional/hr-register";
-import { useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { professionalErpDate, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
 import { ProfessionalLoading, ProfessionalTabs, professionalMutation, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
 import { ProjectActDialog, type ProjectAct } from "@/components/enterprise/professional/project-acts";
 import { RecordHistory, RecordWords } from "@/components/enterprise/professional/record-sections";
@@ -40,7 +40,9 @@ const ICONS: Record<ReportAction, BusinessContextAction["icon"]> = { PDF: FileTe
 const ID = /^[A-Za-z0-9_-]{1,191}$/;
 const CHIPS = ["BUDGET_VS_ACTUAL", "EXPENSE_SUMMARY", "PROCUREMENT_SUMMARY"] as const;
 const OTHER_KINDS = ["RETAIL_EXECUTIVE", "RETAIL_COGS_RECONCILIATION", "ENTERPRISE_ADMIN_OVERVIEW"];
-const ASK_AGAIN_MS = 3000;
+/** A report is asked about every few seconds for five minutes. One that takes longer shows at the next refresh, or in the notices. */
+const REPORT_GENERATION_POLL_MS = 3000;
+const REPORT_GENERATION_MAX_POLLS = 100;
 const NO_OPTIONS: ReportOptions = { departments: [], suppliers: [], budgets: [], currencies: [], categories: [] };
 const NO_FILTERS: Filters = { view: "", search: "", dateFrom: "", dateTo: "" };
 const word = (value: unknown) => typeof value === "string" ? value : "";
@@ -103,8 +105,10 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
   useEffect(() => {
     if (!waiting) return;
     let active = true;
+    let polls = 0;
     const timer = setInterval(() => {
       if (document.hidden) return;
+      if (++polls > REPORT_GENERATION_MAX_POLLS) { clearInterval(timer); return; }
       void professionalRequest<{ preparing: PreparingReport[] }>(`${endpoint}?part=preparing`).then(({ preparing: now }) => {
         if (!active) return;
         setPreparing((before) => {
@@ -114,7 +118,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
           return now;
         });
       }).catch(() => undefined);
-    }, ASK_AGAIN_MS);
+    }, REPORT_GENERATION_POLL_MS);
     return () => { active = false; clearInterval(timer); };
   }, [endpoint, locale, refresh, waiting]);
   const onRead = useCallback((extra: Partial<Extra>) => { if (extra.preparing) { setPreparing(extra.preparing); setRead(extra); } }, []);
@@ -161,7 +165,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
     { key: "title", labelFr: "Titre", labelEn: "Title", get: (row) => String(row.title || "") }, { key: "kind", labelFr: "Rapport", labelEn: "Report", get: (row) => reportKindName(locale, String(row.reportType || "")) },
     { key: "period", labelFr: "Période", labelEn: "Period", get: (row) => reportScope(locale, { ...(row as unknown as ReportRow), currency: null }) }, { key: "currency", labelFr: "Devise", labelEn: "Currency", get: (row) => String(row.currency || "") },
     { key: "status", labelFr: "État", labelEn: "Status", get: (row) => say(row.archivedAt ? "rp.filed" : row.status === "PUBLISHED" ? "rp.published" : "rp.unpublished") },
-    { key: "author", labelFr: "Préparé par", labelEn: "Prepared by", get: (row) => String(row.generatedByName || "") }, { key: "date", labelFr: "Préparé le", labelEn: "Prepared on", get: (row) => String(row.generatedAt || "").slice(0, 10) }, { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
+    { key: "author", labelFr: "Préparé par", labelEn: "Prepared by", get: (row) => String(row.generatedByName || "") }, { key: "date", labelFr: "Préparé le", labelEn: "Prepared on", get: (row) => row.generatedAt ? professionalErpDate(String(row.generatedAt), locale) : "" }, { key: "reference", labelFr: "Référence", labelEn: "Reference", get: (row) => String(row.reference || "") },
   ]; }, [locale]);
   const mayCreate = canCreate && (!options || kinds.length > 0);
   const figures = detail ? reportFigures(detail.report.snapshotJson) : null;

@@ -20,7 +20,7 @@ const text = (data: FormData, name: string) => String(data.get(name) || "").trim
 export function blankStep(type: WorkflowStepType, choices: WorkflowChoices, locale: ProfessionalErpLocale): Omit<DraftStep, "code" | "position"> {
   const who: Assignment = { strategy: choices.people[0] };
   const title = `{{entity.title}}`, number = choices.fields.find((field) => field.type === "NUMBER") || choices.fields[0];
-  const configuration = type === "CREATE_APPROVAL" ? { assignment: who, titleTemplate: locale === "en" ? `Approve ${title}` : `Valider ${title}` }
+  const configuration = type === "CREATE_APPROVAL" ? { assignment: who, titleTemplate: workText(locale)("wf.name.approveTitle", { title }) }
     : type === "NOTIFICATION" ? { recipient: { strategy: choices.people.includes("ENTITY_REQUESTER") ? "ENTITY_REQUESTER" : "ENTITY_CREATOR" }, titleTemplate: "{{workflow.name}}", bodyTemplate: title }
       : type === "CREATE_TASK" ? { titleTemplate: title, taskType: "TASK", priority: "NORMAL", assignment: who }
         : type === "CONDITION" ? { condition: { field: number?.id || "status", operator: number?.type === "NUMBER" ? "GREATER_THAN" : "EQUALS", value: number?.type === "NUMBER" ? 0 : number?.values?.[0] || "" } }
