@@ -34,6 +34,8 @@ export async function GET(req: Request) {
       userId: session.userId,
       organizationId,
       scope: variant === "enterprise" ? "ENTERPRISE_CHAT" : "GLOBAL_CHAT",
+      // The copilot's runs have no conversation: they are followed in Mes collaborateurs.
+      ...(variant === "chatbot" ? { conversationId: { not: null } } : {}),
       status: { in: ["WAITING_CONFIRMATION", "READY_TO_RESUME"] },
       createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
     },

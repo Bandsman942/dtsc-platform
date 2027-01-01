@@ -128,7 +128,7 @@ The six iteration 5 modules are `PROFESSIONAL_READY` and remain `commercializabl
 - Un instant garde son heure si UTC lit le même jour. Sinon il prend le bord le plus proche du jour de l’entreprise : 00:30 à Kinshasa le 1er février donne `2027-02-01T00:00:00.000Z`.
 - La règle s’applique une fois à chaque entrée : `postBusinessEventTx()`, `reverseJournalEntryTx()`, `assertPostingDateCovered()`, l’état de préparation de Finance, la lecture d’un taux, et la création d’une facture, d’un paiement ou d’un avoir de comptoir. Un constructeur d’écriture transmet le moment de sa source, sans le convertir.
 - Un lecteur qui s’arrête à « maintenant » passe par la même règle : juste après minuit, le jour de l’entreprise n’a pas encore commencé en UTC.
-- Une écriture comptabilisée avant la version 1.97.1 garde sa date. Elle se corrige par contre-passation.
+- Une écriture comptabilisée avant la version 1.98.1 garde sa date. Elle se corrige par contre-passation.
 
 Preuves : `scripts/qa-accounting-company-day-1527.mjs` et `scripts/qa-accounting-company-day-1527-postgres.mjs`.
 

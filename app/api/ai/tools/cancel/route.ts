@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { forgetAiAgentRunCopilotInstruction } from "@/lib/ai/agent/persistence";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
   }
   // Approval invalidation and Agent state change are one operation: a
   // cancelled confirmation cannot outlive its rejected run.
+  const waitingRun = await prisma.aiAgentRun.findFirst({ where: { pendingConfirmationId: parsed.data.confirmationId, userId: session.userId, organizationId }, select: { id: true } });
   const cancelled = await prisma.$transaction(async (tx) => {
     const now = new Date();
     const updated = await tx.aiToolConfirmation.updateMany({
@@ -61,6 +63,8 @@ export async function POST(req: Request) {
     return true;
   });
   if (!cancelled) return NextResponse.json({ error: "CONFIRMATION_NOT_FOUND_OR_EXPIRED" }, { status: 404 });
+  // A rejected copilot run no longer needs the instruction it kept for a resume.
+  if (waitingRun) await forgetAiAgentRunCopilotInstruction(waitingRun.id).catch(() => undefined);
 
   return NextResponse.json({ ok: true, status: "CANCELLED" });
 }

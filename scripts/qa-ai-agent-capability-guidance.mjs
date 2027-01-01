@@ -54,14 +54,17 @@ assert(activeAgentApi.includes('"Cache-Control": "private, no-store"') && agentD
 assert(activeAgentApi.includes('take: 20') && activeAgentApi.includes('prisma.aiToolConfirmation.findMany({') && activeAgentApi.includes('confirmation.status === "PENDING" && confirmation.expiresAt > now') && activeAgentApi.includes('confirmation.status === "CONSUMED"'), "Run recovery must reject expired approvals and unconsumed actions, even when a run row is still marked resumable");
 
 
-assert(pendingApi.includes('toolCode !== "SUPPORT_TICKET_CREATE"') && pendingApi.includes('toolCode !== "DTSC_CONTACT_EMAIL_SEND"') && pendingApi.includes('message,'), "Only supported actions expose complete, stored confirmation previews");
+// Lot 9 1/5 (#1509): every confirmable tool has a server-built preview; any other tool has none.
+const previewContract = read("lib/ai/tools/confirmation-preview-contract.ts");
+const previewResolver = read("lib/ai/tools/confirmation-preview.ts");
+assert(pendingApi.includes("resolveConfirmationPreview({ toolCode, args, organizationId") && pendingApi.includes("preview(row.toolCode, row.argumentsJson)") && previewResolver.includes("if (!isPreviewedConfirmationTool(input.toolCode)) return null;") && previewContract.includes("if (!isPreviewedConfirmationTool(input.toolCode)) return null;") && previewContract.includes('{ code: "message", value: message, long: true }'), "Only supported actions expose complete, stored confirmation previews");
 // #1470: the agent's approval is the shared card of the thread.
 const approvalCard = read("components/chat/assistant-thread-ui.tsx");
 const approvalPreviews = read("components/chat/assistant-approvals.tsx");
-assert(agentDock.includes("canApprovePreview") && agentDock.includes('incompleteReason={canApprovePreview ? null : translate(locale, "aiHarness.incompletePreview")}') && approvalCard.includes("disabled={busy || Boolean(incompleteReason)}"), "Unknown/incomplete mutation previews cannot be blindly approved");
+assert(agentDock.includes("<ApprovalDecision ") && approvalPreviews.includes("const incomplete = !preview || !fields.length || !isPreviewedConfirmationTool(item.toolCode);") && approvalPreviews.includes('incompleteReason={incomplete ? t("incompletePreview") : null}') && approvalCard.includes("disabled={busy || Boolean(incompleteReason)}") && confirmApi.includes("CONFIRMATION_PREVIEW_INCOMPLETE"), "Unknown/incomplete mutation previews cannot be blindly approved, in the interface or on the server");
 assert(agentDock.includes("approvalFailureMessage") && agentDock.includes("ORGANIZATION_ACCESS_DENIED") && agentDock.includes("CONFIRMATION_NOT_FOUND_OR_EXPIRED") && agentDock.includes("RATE_LIMITED"), "Agent approvals must surface specific, localized and safe error causes");
 assert(agentDock.includes('approvalFailureMessage(body?.error || body?.reasonCode, en, "approve")') && agentDock.includes('approvalFailureMessage(body?.error, en, "reject")'), "Approval and rejection must both use backend reason codes, not generic toast errors");
-assert(agentDock.includes("approvalPreview({ ...confirmation") && approvalPreviews.includes("value: preview.message, long: true") && approvalCard.includes('field.long && "whitespace-pre-wrap"') && approvalCard.includes("[overflow-wrap:anywhere]"), "Human approval must display full action text, not only a subject");
+assert(approvalPreviews.includes("const { fields, table, incomplete } = approvalPreview(item, locale);") && approvalPreviews.includes("long: field.long,") && approvalCard.includes('field.long && "whitespace-pre-wrap"') && approvalCard.includes("[overflow-wrap:anywhere]"), "Human approval must display full action text, not only a subject");
 assert(agentPersistence.includes('return prisma.$transaction(async (tx) => {') && agentPersistence.includes('tx.aiToolConfirmation.updateMany({'), "Rejecting an Agent action must atomically invalidate its PENDING confirmation");
 assert(agentPersistence.includes('status: "CANCELLED", argumentsJson: Prisma.DbNull') && agentPersistence.includes('pendingConfirmationId: true'), "Rejected approval payload must be invalidated and its arguments purged");
 assert(agentPersistence.includes('where: { ...scopedWhere, status: run.status }') && agentPersistence.includes('organizationId: input.organizationId || null'), "Cancellation must be race-guarded and isolated to the current organization");
@@ -73,5 +76,5 @@ for (const [code, source] of [["recovery", activeAgentApi], ["run-status", agent
 assert(cancelApi.includes('argumentsJson: Prisma.DbNull') && cancelApi.includes('cancelledAt: now') && cancelApi.includes('completedAt: now'), "Rejecting a confirmation must purge its private arguments and mark the Agent terminal");
 
 
-assert(agentDock.includes("humanToolLabel(step.toolCode, en)") && agentDock.includes("humanToolLabel(confirmation.toolCode, en)") && !agentDock.includes("${confirmation.toolCode}"), "Human-facing status must not reveal raw tool codes");
+assert(agentDock.includes("humanToolLabel(step.toolCode, en)") && approvalPreviews.includes('translate(locale, "aiHarness." + (TITLE_KEYS[item.toolCode] || "actionTitle"))') && !agentDock.includes("${confirmation.toolCode}"), "Human-facing status must not reveal raw tool codes");
 console.log("PASS AI-AGENT-01 initial tool: live scoped product status, canonical READ gateway, no MCP operational claims");
