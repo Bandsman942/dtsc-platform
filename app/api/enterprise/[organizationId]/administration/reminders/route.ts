@@ -26,7 +26,7 @@ async function authorize(req: Request, organizationId: string, mutation: boolean
 }
 const KIND_OF: Record<string, ReminderKind> = {
   EnterpriseTask: "TASK", EnterpriseRequest: "REQUEST", EnterpriseApproval: "APPROVAL", EnterpriseContract: "CONTRACT", EnterpriseEmploymentContract: "EMPLOYMENT", EnterpriseQuote: "QUOTE", EnterpriseSalesInvoice: "RECEIVABLE", EnterpriseSupplierInvoice: "PAYABLE",
-  EnterpriseAssetMaintenance: "MAINTENANCE", EnterpriseAssetAssignment: "ASSET_RETURN", EnterpriseProjectMilestone: "PROJECT", EnterpriseProjectDeliverable: "PROJECT", EnterpriseStockLot: "LOT",
+  EnterpriseAssetMaintenance: "MAINTENANCE", EnterpriseAssetAssignment: "ASSET_RETURN", EnterpriseProjectMilestone: "PROJECT", EnterpriseProjectDeliverable: "PROJECT", EnterpriseStockLot: "LOT", EnterpriseFiscalYear: "FISCAL_YEAR",
 };
 
 /** The reminders of the modules this company uses, and what they told lately. */

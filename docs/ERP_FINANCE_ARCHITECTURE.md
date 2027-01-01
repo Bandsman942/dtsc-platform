@@ -141,3 +141,12 @@ Preuves : `scripts/qa-accounting-company-day-1527.mjs` et `scripts/qa-accounting
 - **Dernier jour.** Une date de fin saisie vaut minuit au début du jour. Comparer avec `coversFiscalDate()` ou `endOfFiscalDay()`, jamais avec l’heure.
 
 Preuves : `scripts/qa-fiscal-rollover-1521.mjs` et `scripts/qa-fiscal-rollover-1521-postgres.mjs`.
+
+## Exercice suivant (#1524)
+
+- **Lecture.** `planFiscalContinuity()` dit où s’arrête le calendrier de l’entreprise et propose l’exercice suivant : il commence le lendemain, dure douze mois et ses périodes se suivent sans trou. Seuls comptent les exercices ouverts avec au moins une période.
+- **Annonce.** Dans Comptabilité, 30 jours avant la fin, puis en rouge quand l’exercice manque. Calendrier géré par DTSC : aucune annonce, l’exercice se poursuit seul.
+- **Ouverture.** `POST /api/enterprise/{organizationId}/fiscal-years/next`, réservé à la gestion de `FINANCE_ACCOUNTING`. Transaction sérialisable et auditée. Un brouillon existant est complété, jamais doublé. Une confirmation devenue ancienne répond `409 FISCAL_YEAR_NEXT_CHANGED`. L’exercice précédent reste ouvert.
+- **Rappel.** Date `FISCAL_YEAR` du service commun `lib/enterprise/reminders` (#1513) : une fois avant, une fois quand l’exercice manque, aux personnes qui gèrent la comptabilité. Mêmes heures, réglages et activation que les autres dates. [Service](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#service-de-rappels)
+
+Preuves : `scripts/qa-fiscal-continuity-1524.mjs` et `tests/e2e/issue-1524-next-fiscal-year.spec.mjs`.

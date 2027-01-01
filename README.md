@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.104.0
+## Version du dépôt · v1.105.0
 
 L’espace « Plateforme » de la Console passe au nouveau design (#1533). Le journal se lit en phrases et ne contient que le travail de DTSC. La fiche d’un compte montre ce que la personne ouvre et par quelle règle : rôle, poste ou permission individuelle. Chaque réglage affiché a un effet vérifié. La maintenance laisse les clients lire leurs pages sans pouvoir enregistrer, pendant que DTSC continue de travailler. Les incidents se suivent étape par étape, une alerte de l’IA arrive dans « À traiter », et plus aucun code technique n’apparaît hors des détails. [Règles](docs/STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+Exercice suivant (#1524) : Comptabilité prévient une entreprise 30 jours avant la fin de son exercice et ouvre le suivant en une confirmation, avec ses périodes. Le service de rappels commun prévient aussi les personnes qui gèrent la comptabilité. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
 
 Première brique de l’API partenaires (lot 1 de #1537, #1538). Un partenaire, intégrateur ou éditeur, devient une identité distincte d’une personne, avec ses clés de test et de production : chaque clé est affichée une seule fois, gardée seulement sous forme hachée, limitée dans le temps, révocable et remplaçable sans coupure. Un partenaire ne lira une clinique ou une pharmacie que si elle l’a autorisé, dans le même environnement et pour ce qu’elle a accordé ; aucune donnée clinique n’est prévue dans la première version. Aucune route n’est encore ouverte. Une migration additive : trois tables nouvelles. Aucune variable d’environnement. [Règles](docs/PARTNER_API.md).
 

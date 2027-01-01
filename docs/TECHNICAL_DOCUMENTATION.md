@@ -10,6 +10,8 @@ Les routes existantes `/api/enterprise/{organizationId}/healthcare/medical-recor
 
 Admission locale dans HealthAdmission, FK composite vers HealthPatient, index partiel d’unicité du séjour ouvert, idempotence ciblée, CAS de clôture, audit dans la transaction. Le handler réutilise la route patient et les droits Patients (aucune route supplémentaire), sans INS national. Le contrat pharmacien partage VALIDATED entre stock et adaptateur financier. Voir [contrats, rétention, limites et matrice des preuves](DTSC_SIH_3_ANICNS.md).
 
+> **Exercice suivant · #1524** : `/api/enterprise/{organizationId}/fiscal-years/next` annonce la fin du calendrier comptable et ouvre l’exercice suivant en une confirmation. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
 > **Documents sensibles · #1514** : un document d’entreprise classé santé, paie, finance ou juridique est refusé avant stockage et avant tout envoi pour préparation. [Règles](STANDARD_AI_DATA_CLASSIFICATION.md)
 
 > **Secours en dernier · #1503** : `listAvailableAiModels()` rend les modèles de secours en dernier. L’assistant du site public appelle deux modèles habituels, puis un modèle de secours. [Règles](STANDARD_AI_PROVIDER_MODEL_CATALOG.md)

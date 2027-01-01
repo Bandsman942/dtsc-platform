@@ -275,6 +275,8 @@
   "wk.m.to.ASSET_RETURN": "to the person who handed it over, then the next day",
   "wk.m.PROJECT": "Milestones and deliverables",
   "wk.m.to.PROJECT": "to the person in charge, then the next day if the date has passed",
+  "wk.m.FISCAL_YEAR": "Next fiscal year to open",
+  "wk.m.to.FISCAL_YEAR": "to the people who manage the accounting, then the day it is missing",
   "wk.m.LOT": "Batches close to expiry",
   "wk.m.to.LOT": "to the administrators who can open the stock",
   "wk.ev.TASK_CREATED": "Task created",
