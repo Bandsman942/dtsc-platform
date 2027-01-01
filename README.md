@@ -6,7 +6,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.105.0
+## Version du dépôt · v1.106.0
+L’API partenaires a son socle (lot 2 de #1537, #1540). Sous `/api/v1`, un partenaire s’identifie seulement avec sa clé : la session d’un navigateur est refusée. Chaque réponse porte un identifiant de requête que le partenaire peut donner au support, et chaque erreur suit un même format standard avec un code stable. Une clé fait au plus 600 appels par minute ; si le compteur partagé ne répond plus, l’API refuse plutôt que d’ouvrir sans limite. Un premier point d’accès dit au partenaire qui il est et quelles cliniques ou pharmacies l’ont autorisé. Aucune clé n’existe encore tant que l’espace partenaires de la console n’est pas livré. Aucune migration, aucune variable d’environnement. [Règles](docs/PARTNER_API.md#lot-2--socle-apiv1).
 
 Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
 

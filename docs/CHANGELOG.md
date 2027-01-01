@@ -1,3 +1,9 @@
+## 2027-01-01 — v1.106.0 candidate — API partenaires lot 2 : socle /api/v1 (#1540)
+
+- `lib/partner-api/http.ts` (pur) : identifiant de requête `req_…`, erreurs `application/problem+json` (RFC 9457) avec code stable, `WWW-Authenticate`, `Retry-After`, en-têtes `RateLimit-*`, pagination par curseur opaque (`limit` 1 à 100, paramètres inconnus refusés).
+- `lib/partner-api/request.ts` : `runPartnerRequest` (clé dans `Authorization: Bearer` seulement, cookie de session refusé et jamais lu, limite de 600 appels par minute et par clé, fermée si le limiteur est injoignable, portée de la clé, `ApiLog` avec requête, partenaire, préfixe, environnement et organisation, sans la clé) et `handlePartnerMe`.
+- `GET /api/v1/me` ; toute autre adresse sous `/api/v1` répond `NOT_FOUND` en problem+json. Règle de limite `partner-api:` en `security-critical`.
+- `scripts/qa-partner-api-v1-postgres-lot2.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-2--socle-apiv1).
 ## 2027-01-01 — v1.105.0 candidate — Réunions et Documents au nouveau design (#1530)
 
 - Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
