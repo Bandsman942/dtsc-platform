@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.103.0 candidate — Réunions et Documents au nouveau design (#1530)
+## 2027-01-01 — v1.104.0 candidate — Réunions et Documents au nouveau design (#1530)
 
 - Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
 - Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
@@ -10,6 +10,14 @@
 - Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
 - Service de rappels : treizième sorte de date, les documents à renouveler.
 - Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
+## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
+
+- `lib/partner-api/keys.ts` (pur) : clés `dtsc_<test|live>_<id>_<secret>` de 256 bits, SHA-256 stocké, préfixe unique en clair, comparaison en temps constant, lecture de `Authorization: Bearer`.
+- `lib/partner-api/scopes.ts` (pur) : catalogue fermé de quatre portées en lecture, sans donnée clinique ; une portée s’utilise seulement si la clé et l’établissement la donnent.
+- `lib/partner-api/access.ts` : authentification d’une clé, contrôle d’accès à une organisation, création et suspension d’un partenaire, émission, rotation avec délai de grâce et révocation d’une clé, consentement et retrait d’un établissement ; chaque changement audité sans la clé. Aucune route ne l’appelle encore.
+- Migration `20270101180000_partner_api_identity` : `ApiPartner`, `ApiPartnerCredential`, `ApiPartnerGrant`, contraintes de format ; additive. Aucune variable d’environnement.
+- Tests : `scripts/qa-partner-api-keys-1538.mjs` dans la régression, `scripts/qa-partner-api-access-postgres-1538.mjs` dans les Quality gates. [Règles](PARTNER_API.md).
 
 ## 2027-01-01 — v1.102.0 candidate — Harnais IA lot 9 4/5 : ce que l’agent produit (#1526)
 
