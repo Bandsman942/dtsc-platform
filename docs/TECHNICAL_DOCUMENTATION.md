@@ -743,6 +743,8 @@ Règles : aucun IDOR, aucune référence inter-tenant, aucun secret côté clien
 
 Les codes d’erreur Finance sont transformés en messages métier actionnables sans perdre leur valeur d’observabilité.
 
+**API partenaires (#1537).** Un partenaire est une identité `ApiPartner`, jamais une session : il présente une clé `Authorization: Bearer dtsc_<test|live>_…`, stockée hachée, et ne lit une organisation que par une autorisation `ApiPartnerGrant` active de cette organisation, du même environnement, pour une portée donnée à la fois par la clé et par l’établissement (`resolvePartnerOrganizationAccess`). Catalogue de portées fermé, en lecture, sans donnée clinique. Lot 1 (#1538) : modèle, clés et contrôles, sans route. Détails : `docs/PARTNER_API.md`.
+
 ## 12. UI/UX
 
 Primitives : `ModuleWorkspace`, `ModuleHeader`, `ModuleMetrics`, `ModuleToolbar`, `ModuleContent`, `ModuleSection`, `BusinessList`, `BusinessDetail`, `ContextActions`, `StatusBadge` et `EmptyState`.

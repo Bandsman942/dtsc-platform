@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.103.0 candidate — Console : Plateforme au nouveau design (#1533)
+## 2027-01-01 — v1.104.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
 - Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
@@ -12,6 +12,14 @@
 - Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
 - Délais de traitement : déplacés dans Équipe DTSC → Opérations.
 - Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
+
+- `lib/partner-api/keys.ts` (pur) : clés `dtsc_<test|live>_<id>_<secret>` de 256 bits, SHA-256 stocké, préfixe unique en clair, comparaison en temps constant, lecture de `Authorization: Bearer`.
+- `lib/partner-api/scopes.ts` (pur) : catalogue fermé de quatre portées en lecture, sans donnée clinique ; une portée s’utilise seulement si la clé et l’établissement la donnent.
+- `lib/partner-api/access.ts` : authentification d’une clé, contrôle d’accès à une organisation, création et suspension d’un partenaire, émission, rotation avec délai de grâce et révocation d’une clé, consentement et retrait d’un établissement ; chaque changement audité sans la clé. Aucune route ne l’appelle encore.
+- Migration `20270101180000_partner_api_identity` : `ApiPartner`, `ApiPartnerCredential`, `ApiPartnerGrant`, contraintes de format ; additive. Aucune variable d’environnement.
+- Tests : `scripts/qa-partner-api-keys-1538.mjs` dans la régression, `scripts/qa-partner-api-access-postgres-1538.mjs` dans les Quality gates. [Règles](PARTNER_API.md).
 
 ## 2027-01-01 — v1.102.0 candidate — Harnais IA lot 9 4/5 : ce que l’agent produit (#1526)
 

@@ -221,6 +221,13 @@ const LABELS: Record<AuditTopic, Record<string, readonly [string, string]>> = {
     AI_ALERT_RULE_DISABLED: ["Alerte de l’IA désactivée", "AI alert turned off"],
     MCP_SERVER_SUSPENDED: ["Connecteur de l’IA suspendu", "AI connector suspended"],
     MCP_SERVER_RESUMED: ["Connecteur de l’IA réactivé", "AI connector resumed"],
+    // Partners and keys belong to DTSC (#1538). The consent of a company, PARTNER_API_GRANT_*, stays in its own log.
+    PARTNER_API_PARTNER_CREATED: ["Partenaire créé", "Partner created"],
+    PARTNER_API_PARTNER_SUSPENDED: ["Partenaire suspendu", "Partner suspended"],
+    PARTNER_API_PARTNER_RESUMED: ["Partenaire réactivé", "Partner resumed"],
+    PARTNER_API_KEY_ISSUED: ["Clé de partenaire créée", "Partner key created"],
+    PARTNER_API_KEY_ROTATED: ["Clé de partenaire remplacée", "Partner key replaced"],
+    PARTNER_API_KEY_REVOKED: ["Clé de partenaire retirée", "Partner key revoked"],
     COLLABORATION_VOICE_SETTINGS_UPDATED: ["Réglages des appels modifiés", "Call settings changed"],
     COMMERCIAL_MATURITY_TRANSITION_APPLIED: ["Maturité d’un module modifiée", "Module maturity changed"],
     NOTIFICATION_RETENTION_APPLIED: ["Anciennes notifications effacées", "Old notifications erased"],
