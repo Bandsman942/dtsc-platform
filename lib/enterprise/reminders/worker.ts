@@ -94,7 +94,8 @@ async function stillTheirs(organizationId: string, userId: string, reminders: Ke
   return { locale: member.user.locale, reminders: reminders.filter((reminder) => {
     const rights = access.get(REMINDER_KINDS[reminder.kind].module);
     // The contracts of the staff are read by whoever handles them, not by everyone who opens the module for themselves.
-    if (reminder.kind === "EMPLOYMENT" ? !rights?.canWrite : !rights?.canRead) return false;
+    // A fiscal year is opened by whoever manages the accounting.
+    if (!(reminder.kind === "EMPLOYMENT" ? rights?.canWrite : reminder.kind === "FISCAL_YEAR" ? rights?.canManage : rights?.canRead)) return false;
     if (shops === null || (reminder.kind !== "RECEIVABLE" && reminder.kind !== "PAYABLE")) return true;
     return Boolean(reminder.siteId && shops.includes(reminder.siteId));
   }) };

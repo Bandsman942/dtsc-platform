@@ -12,6 +12,7 @@ export const REMINDER_KINDS = {
   MAINTENANCE: { module: "ASSETS_MAINTENANCE", days: 7, max: 90, mode: "before" },
   ASSET_RETURN: { module: "ASSETS_MAINTENANCE", days: 2, max: 30, mode: "before" },
   PROJECT: { module: "PROJECTS_SERVICES", days: 3, max: 60, mode: "before" },
+  FISCAL_YEAR: { module: "FINANCE_ACCOUNTING", days: 30, max: 90, mode: "before" },
   LOT: { module: "INVENTORY_LOGISTICS", days: 60, max: 365, mode: "before" },
 } as const satisfies Record<string, { module: string; days: number; max: number; /** Before a day, or once something has waited. */ mode: "before" | "after" }>;
 export type ReminderKind = keyof typeof REMINDER_KINDS;

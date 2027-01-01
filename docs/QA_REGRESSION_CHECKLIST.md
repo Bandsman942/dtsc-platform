@@ -9,6 +9,15 @@
 - [ ] Créer une tâche depuis la décision, avec un jour : ce jour est celui de la tâche.
 - [ ] Avec un invité : la réunion attend dans « À répondre », et le compte rendu publié se lit dans « Passées ».
 
+## Exercice comptable suivant · #1524
+
+- [ ] Entreprise qui tient sa comptabilité, sans exercice 2027 : Comptabilité affiche « L’exercice 2027 n’est pas ouvert ».
+- [ ] « Ouvrir l’exercice 2027 », puis confirmer : douze périodes ouvertes, et l’exercice 2026 reste ouvert.
+- [ ] Un exercice 2027 en brouillon est complété, sans doublon.
+- [ ] Entreprise dont DTSC gère le calendrier : aucun message.
+- [ ] Membre sans droit de gestion : le message s’affiche sans bouton.
+- [ ] Administration › Paramètres › Rappels : « Exercice comptable suivant à ouvrir », 30 jours avant.
+
 ## Équipe DTSC · #1512
 
 - [ ] `pnpm qa:console-team`, puis `tests/e2e/issue-1512-console-team.spec.mjs`.

@@ -277,6 +277,8 @@
   "wk.m.to.ASSET_RETURN": "à la personne qui l’a confié, puis le lendemain",
   "wk.m.PROJECT": "Jalons et livrables",
   "wk.m.to.PROJECT": "au responsable, puis le lendemain si la date est dépassée",
+  "wk.m.FISCAL_YEAR": "Exercice comptable suivant à ouvrir",
+  "wk.m.to.FISCAL_YEAR": "aux personnes qui gèrent la comptabilité, puis le jour où il manque",
   "wk.m.LOT": "Lots proches de la péremption",
   "wk.m.to.LOT": "aux administrateurs qui ont accès au stock",
   "wk.ev.TASK_CREATED": "Tâche créée",

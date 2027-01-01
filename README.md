@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.104.0
+## Version du dépôt · v1.105.0
 
 Réunions et Documents passent au nouveau design (#1530). Une réunion se programme en six réponses, reste en tête de liste pendant qu’elle a lieu, et garde ensemble ses décisions, son compte rendu et les tâches qui en sortent. Un membre écrit le compte rendu de la réunion qu’il organise et ajoute le fichier du document qu’il crée, sans diriger le module. Un document se partage en lecture ou en modification, se retire et se restaure ; la personne responsable est prévenue avant sa date de fin. Aucune migration. [Réunions](docs/STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](docs/STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530)
+
+Exercice suivant (#1524) : Comptabilité prévient une entreprise 30 jours avant la fin de son exercice et ouvre le suivant en une confirmation, avec ses périodes. Le service de rappels commun prévient aussi les personnes qui gèrent la comptabilité. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
 
 Première brique de l’API partenaires (lot 1 de #1537, #1538). Un partenaire, intégrateur ou éditeur, devient une identité distincte d’une personne, avec ses clés de test et de production : chaque clé est affichée une seule fois, gardée seulement sous forme hachée, limitée dans le temps, révocable et remplaçable sans coupure. Un partenaire ne lira une clinique ou une pharmacie que si elle l’a autorisé, dans le même environnement et pour ce qu’elle a accordé ; aucune donnée clinique n’est prévue dans la première version. Aucune route n’est encore ouverte. Une migration additive : trois tables nouvelles. Aucune variable d’environnement. [Règles](docs/PARTNER_API.md).
 

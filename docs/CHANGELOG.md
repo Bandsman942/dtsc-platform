@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.104.0 candidate — Réunions et Documents au nouveau design (#1530)
+## 2027-01-01 — v1.105.0 candidate — Réunions et Documents au nouveau design (#1530)
 
 - Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
 - Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
@@ -10,6 +10,14 @@
 - Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
 - Service de rappels : treizième sorte de date, les documents à renouveler.
 - Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
+## 2027-01-01 — v1.104.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
+
+- Comptabilité annonce la fin de l’exercice 30 jours avant, puis signale en rouge un exercice qui manque.
+- Une seule confirmation ouvre l’exercice suivant avec ses périodes, mois par mois ou en une fois. Un brouillon déjà créé est complété. L’exercice précédent reste ouvert.
+- Le service de rappels commun (#1513) prévient les personnes qui gèrent la comptabilité, avant la fin puis quand l’exercice manque. Délai réglable par entreprise, 30 jours par défaut. Aucune nouvelle tâche planifiée.
+- Rien ne s’affiche quand DTSC gère le calendrier : l’exercice se poursuit seul.
+- Aucune migration. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
 
 ## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
 

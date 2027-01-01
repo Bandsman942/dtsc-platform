@@ -1,9 +1,11 @@
 import type { Prisma } from "@prisma/client";
+import { getFiscalContinuity } from "@/lib/enterprise/accounting/fiscal-continuity-service";
 import { formatEnterpriseBusinessDate, storedDay } from "@/lib/enterprise/business-context";
 import { TASK_OPEN } from "@/lib/enterprise/core-v2/work-rules";
 import { whoAnswers } from "@/lib/enterprise/core-v2/work-notices";
 import { DELIVERABLE_SETTLED, MILESTONE_DONE, PROJECT_FINISHED_STATUSES } from "@/lib/enterprise/projects-assets/project-rules";
 import { ASSET_RETIRED, MAINTENANCE_OPEN } from "@/lib/enterprise/projects-assets/asset-rules";
+import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
 import type { ReminderKind } from "@/lib/enterprise/reminders/catalog";
 import type { CompanyClock } from "@/lib/enterprise/core-v2/work-record";
 
@@ -91,6 +93,17 @@ export const REMINDER_SOURCES: Record<ReminderKind, Read> = {
       ...recalled(milestones, clock, "EnterpriseProjectMilestone", (row) => row.dueDate, (row) => row.ownerUserId, (row) => link("PROJECTS_SERVICES", "milestone", row.id), (row) => row.reference),
       ...recalled(deliverables, clock, "EnterpriseProjectDeliverable", (row) => row.dueDate, (row) => row.ownerUserId, (row) => link("PROJECTS_SERVICES", "deliverable", row.id), (row) => row.reference),
     ];
+  },
+  // The day the next year begins, as long as nobody opened it. Late without a limit: sales are refused until then.
+  FISCAL_YEAR: async (db, organizationId, clock, before) => {
+    const { plan, automatic } = await getFiscalContinuity(organizationId, clock.start, db);
+    if (automatic || plan.state === "NEVER" || plan.daysLeft > before) return [];
+    const members = await db.organizationMember.findMany({ where: { organizationId, status: "ACTIVE", removedAt: null, user: { status: "ACTIVE" } }, select: { userId: true }, orderBy: { createdAt: "asc" }, take: LIMIT });
+    const reminders: Reminder[] = [];
+    for (const { userId } of members) if ((await resolveEnterpriseModuleCapabilities({ userId, organizationId, moduleCode: "FINANCE_ACCOUNTING", db })).canManage) {
+      reminders.push({ entityType: "EnterpriseFiscalYear", entityId: organizationId, userId, when: storedDay(plan.next.startDate), stage: plan.state === "MISSING" ? "LATE" : "BEFORE", url: "/enterprise-modules/FINANCE_ACCOUNTING?tab=years", reference: plan.next.code });
+    }
+    return reminders;
   },
   // A batch names nobody: whoever answers for the stock of the whole company learns of it.
   LOT: async (db, organizationId, clock, before) => {

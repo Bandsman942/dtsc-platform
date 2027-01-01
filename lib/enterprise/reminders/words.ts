@@ -13,6 +13,7 @@ const COMING: Record<Exclude<ReminderKind, "REQUEST" | "APPROVAL">, Words> = {
   MAINTENANCE: { fr: ["Un entretien approche", "{count} entretiens approchent"], en: ["A maintenance is due soon", "{count} maintenances are due soon"] },
   ASSET_RETURN: { fr: ["Un matériel doit revenir bientôt", "{count} matériels doivent revenir bientôt"], en: ["An asset is due back soon", "{count} assets are due back soon"] },
   PROJECT: { fr: ["Une échéance de projet approche", "{count} échéances de projet approchent"], en: ["A project date is near", "{count} project dates are near"] },
+  FISCAL_YEAR: { fr: ["Le prochain exercice comptable est à ouvrir", "{count} exercices comptables sont à ouvrir"], en: ["The next fiscal year is to be opened", "{count} fiscal years are to be opened"] },
   LOT: { fr: ["Un lot approche de sa péremption", "{count} lots approchent de leur péremption"], en: ["A batch is close to its expiry date", "{count} batches are close to their expiry date"] },
 };
 const LATE: Partial<Record<ReminderKind, Words>> = {
@@ -21,6 +22,7 @@ const LATE: Partial<Record<ReminderKind, Words>> = {
   PAYABLE: { fr: ["Une facture fournisseur est échue", "{count} factures fournisseurs sont échues"], en: ["A supplier invoice is overdue", "{count} supplier invoices are overdue"] },
   MAINTENANCE: { fr: ["Un entretien est en retard", "{count} entretiens sont en retard"], en: ["A maintenance is overdue", "{count} maintenances are overdue"] },
   ASSET_RETURN: { fr: ["Un matériel n’est pas revenu à la date prévue", "{count} matériels ne sont pas revenus à la date prévue"], en: ["An asset is not back on time", "{count} assets are not back on time"] },
+  FISCAL_YEAR: { fr: ["Le nouvel exercice comptable n’est pas ouvert", "{count} exercices comptables ne sont pas ouverts"], en: ["The new fiscal year is not open", "{count} fiscal years are not open"] },
   PROJECT: { fr: ["Une échéance de projet est dépassée", "{count} échéances de projet sont dépassées"], en: ["A project date has passed", "{count} project dates have passed"] },
 };
 const WAITING: Record<"REQUEST" | "APPROVAL", Words> = {
