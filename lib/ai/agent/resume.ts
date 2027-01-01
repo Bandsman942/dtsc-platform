@@ -5,6 +5,7 @@ import type { AiContextCode, AiProviderInputMessage } from "@/lib/ai/types";
 import type { AiToolMode } from "@/lib/ai/tool-registry";
 import {
   claimAiAgentRunResume,
+  forgetAiAgentRunCopilotInstruction,
   getAiAgentRunForUser,
   getConfirmedAiToolExecutionForRun,
   recordAiAgentStep,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/ai/agent/persistence";
 import { resumeInteractiveAiAgentStream } from "@/lib/ai/agent/runtime";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
+import { buildCopilotAgentTurn, checkCopilotGroupAccess } from "@/lib/ai/agent/copilot-turn";
 import { prepareAiTurn } from "@/lib/ai/assistant-runtime";
 import { classifyAiTask } from "@/lib/ai/classifier";
 import { GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "@/lib/ai/chat-history-window";
@@ -65,6 +67,15 @@ function asContextCode(value: string): AiContextCode {
   return value as AiContextCode;
 }
 
+/** The copilot context a run kept for its resume; null for any other run. */
+function readCopilotContext(value: Prisma.JsonValue | null) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const copilot = (value as Prisma.JsonObject).copilot;
+  if (!copilot || typeof copilot !== "object" || Array.isArray(copilot)) return null;
+  const { groupId, instruction } = copilot as Prisma.JsonObject;
+  return typeof groupId === "string" && groupId && typeof instruction === "string" && instruction.trim() ? { groupId, instruction } : null;
+}
+
 function deltaUsage(total: { inputTokens: number; outputTokens: number; totalTokens: number; estimatedCost: number }, initial: { inputTokens: number; outputTokens: number; totalTokens: number; estimatedCost: number }) {
   return {
     inputTokens: Math.max(0, total.inputTokens - initial.inputTokens),
@@ -93,7 +104,8 @@ export async function resumeAiAgentRun(input: {
   if (!execution) throw new AiAgentResumeError("AGENT_CONFIRMED_EXECUTION_NOT_FOUND", 409);
 
   const contextCode = asContextCode(run.contextCode);
-  if (run.scope === "GLOBAL_CHAT" && contextCode !== "PERSONAL") throw new AiAgentResumeError("AGENT_CONTEXT_INVALID", 409);
+  const copilot = run.scope === "GLOBAL_CHAT" && !run.conversationId ? readCopilotContext(run.metadataJson) : null;
+  if (run.scope === "GLOBAL_CHAT" && !copilot && contextCode !== "PERSONAL") throw new AiAgentResumeError("AGENT_CONTEXT_INVALID", 409);
   const initialUsage = {
     inputTokens: run.inputTokens,
     outputTokens: run.outputTokens,
@@ -148,7 +160,34 @@ export async function resumeAiAgentRun(input: {
     tags: string[];
   };
 
-  if (run.scope === "GLOBAL_CHAT") {
+  if (copilot) {
+    // The copilot of Mes collaborateurs (lot 9 1/5): same group, same thread rules, the
+    // instruction kept by the run; the answer goes back into the person's draft, not a thread.
+    const access = await checkCopilotGroupAccess(copilot.groupId, input.session);
+    if (!access.ok) throw new AiAgentResumeError("AGENT_COPILOT_GROUP_UNAVAILABLE", 403);
+    const user = await prisma.user.findUnique({ where: { id: input.session.userId }, select: { status: true, locale: true, preferredModel: true } });
+    if (!user || user.status !== "ACTIVE") throw new AiAgentResumeError("ACCOUNT_UNAVAILABLE", 403);
+    const locale = user.locale === "en" ? "en" : "fr";
+    const preparedTurn = await prepareAiTurn({ userId: input.session.userId, contextCode, organizationId: input.organizationId, assistantCode: "DTSC_GENERAL" });
+    const turn = await buildCopilotAgentTurn({ session: input.session, groupId: copilot.groupId, instruction: copilot.instruction, locale });
+    prepared = {
+      locale,
+      messages: [...turn.messages, ...resumedToolMessages],
+      instructions: `${turn.instructions}\n\nReprise d'un run agent DTSC après confirmation structurelle. Le résultat d'outil est canonique et déjà exécuté; ne redemande jamais la même mutation sans nouveau besoin explicite.`,
+      taskType: classifyAiTask(copilot.instruction),
+      assistantCode: preparedTurn.routePolicy.assistantCode,
+      requestedModel: user.preferredModel || undefined,
+      dataClassifications: preparedTurn.routePolicy.dataClassifications,
+      sourceConversationId: "",
+      persistedBudget,
+      tags: ["feature:collaborators-agent", "execution:agent-resume-v1", `group:${copilot.groupId}`, `assistant:${preparedTurn.executionContext.profile.code}`],
+      onFinished: async (result) => {
+        if (result.status !== "WAITING_CONFIRMATION") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
+        const delta = deltaUsage(result.usage, initialUsage);
+        await writeApiLog({ request: input.request, statusCode: result.status === "FAILED" ? 502 : result.status === "CANCELLED" ? 499 : 200, userId: input.session.userId, metadata: { action: "collaborators_agent_resumed", runId: run.id, status: result.status, groupId: copilot.groupId, deltaTokens: delta.totalTokens, deltaEstimatedCost: delta.estimatedCost, reasonCode: result.reasonCode || null } });
+      },
+    };
+  } else if (run.scope === "GLOBAL_CHAT") {
     if (!run.conversationId) throw new AiAgentResumeError("AGENT_CONVERSATION_MISSING", 409);
     const [conversation, user, preference] = await Promise.all([
       prisma.conversation.findFirst({ where: { id: run.conversationId, userId: input.session.userId, organizationId: input.organizationId } }),

@@ -16,6 +16,7 @@ import { assertSupplierPaymentCapacityTx, lockSupplierReturnInvoiceTx } from "@/
 import type { paymentCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
 import { paymentPostingEvent } from "@/lib/enterprise/accounting/source-posting-events";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type PaymentInput = z.infer<typeof paymentCreateSchema> & { cashSessionId?: string | null };
 
@@ -237,6 +238,7 @@ export async function resolveCashSessionForConfirmation(
  * DRAFT payment with a tenant-scoped intent inside one atomic transaction. */
 export async function createEnterprisePaymentTx(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: PaymentInput) {
     await assertActiveClientOrganization(tx, organizationId);
+    input = { ...input, paymentDate: await onCompanyDayTx(tx, organizationId, input.paymentDate) };
     const amount = new Prisma.Decimal(input.amount);
     if (!amount.greaterThan(0)) throw new EnterpriseAccountingError("PAYMENT_AMOUNT_INVALID", 400);
     if (input.paymentType === "SUPPLIER_RETURN_REFUND") {

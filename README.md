@@ -6,9 +6,15 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.98.0
+## Version du dépôt · v1.99.0
 
 L’espace « Équipe DTSC » de la Console passe au nouveau design (#1512). Chaque direction trouve ses registres en onglets, sa liste, puis la fiche d’un dossier en un geste, sur téléphone comme sur ordinateur. Rien ne se supprime plus : un dossier s’archive, puis revient dans l’état qu’il avait. Une transaction validée se corrige par une annulation motivée et les soldes suivent. Le départ d’un collaborateur garde son dossier et coupe son accès. Personne ne change son propre salaire ni son poste, le journal ne montre plus aucun montant de salaire, et deux personnes ne peuvent plus effacer le travail l’une de l’autre. [Règles](docs/STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
+
+La comptabilité date chaque écriture du jour que vit l’entreprise, dans son fuseau (#1527). Entre minuit et 1 h à Kinshasa, une vente prenait la date de la veille, parfois le mois ou l’exercice précédent. Les contrôles, les annulations, les taux de change et les factures de comptoir suivent la même règle. Une date choisie à la main ne change pas. [Règle](docs/ERP_FINANCE_ARCHITECTURE.md#jour-de-lentreprise-1527)
+
+Les validations des modes agentiques aboutissent (lot 9 du design 3.0, sous-lot 1/5, #1516). Chaque action qu’un agent prépare a maintenant son aperçu complet avant validation : ticket et message à DTSC comme avant, et aussi ordre de production soumis à l’approbation, essayage clôturé, retouche, finition et import de lignes de formulaire. L’aperçu montre des références et des noms, jamais d’identifiants ; s’il ne peut pas être affiché en entier, l’action ne peut qu’être refusée, et le serveur refuse aussi de la valider.
+
+Valider exécute l’action et relance l’agent du même appui. « Modifier » ouvre les champs modifiables de l’aperçu ; enregistrer crée une nouvelle demande de validation et annule l’ancienne, sans rien exécuter. Le Copilote de Mes collaborateurs montre la même carte, reprend après validation et met sa réponse dans le brouillon. Aucune action qui modifie des données n’est autorisée pour de bon. Aucune migration, aucune variable d’environnement.
 
 Tâches, demandes internes et validations passent au nouveau design (#1513). Chacun voit d’abord ce qui l’attend : ses tâches en retard, les demandes à traiter, les décisions à prendre avec leur montant et leur demandeur. Un membre avance sur ses tâches et répond aux demandes sans diriger le module. Un service de rappels unique prévient la personne chargée avant une échéance : tâches, demandes, validations, contrats, devis, factures, entretiens, matériel, projets et lots. Chaque entreprise règle ses délais. Le service reste coupé tant que DTSC ne l’active pas.
 

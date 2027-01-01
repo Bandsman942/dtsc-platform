@@ -117,6 +117,8 @@ jobs:
         run: pnpm qa:data-intelligence-1228
       - name: "Fiscal rollover #1521 PostgreSQL"
         run: node scripts/qa-fiscal-rollover-1521-postgres.mjs
+      - name: "Accounting day of the company #1527 PostgreSQL"
+        run: node scripts/qa-accounting-company-day-1527-postgres.mjs
       - name: "Data Intelligence #1228 PostgreSQL physical quantity capacity"
         run: pnpm qa:data-intelligence-1228:postgres
         env:

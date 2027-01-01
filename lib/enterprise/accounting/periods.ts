@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 import { coversFiscalDate } from "@/lib/enterprise/accounting/fiscal-day";
 import { ensureSystemFiscalCalendarForDateTx, willProvisionSystemFiscalCalendarTx } from "@/lib/enterprise/accounting/system-accounting-continuity";
 
@@ -29,6 +30,7 @@ export async function assertPostingDateCovered(
   accountingDate: Date,
   options?: { allowSoftClosed?: boolean },
 ) {
+  accountingDate = await onCompanyDayTx(tx, organizationId, accountingDate);
   try {
     await getPostingPeriod(tx, organizationId, accountingDate, { allowSoftClosed: options?.allowSoftClosed });
   } catch (error) {

@@ -10,6 +10,12 @@
 - [ ] Une ancienne notification de paie ou de prestation ouvre la bonne vue.
 - [ ] Les mêmes écrans en anglais et en sombre.
 
+## Jour de l’entreprise · #1527
+
+- [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.
+- [ ] Le 1er d’un mois, entre minuit et 1 h, vendre alors que le mois précédent est clôturé : la vente est acceptée.
+- [ ] Le même jour, le rapport de boutique et le grand livre comptent la vente à la même date.
+
 ## Changement d’année · #1521
 
 - [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.
@@ -81,6 +87,18 @@
 - [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
 - [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 1/5 : validations qui aboutissent
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander un ticket d’assistance ; la carte montre objet, priorité et message en entier ; Valider crée le ticket et l’agent reprend sans second appui, jusqu’à sa réponse.
+- [ ] Même parcours, Modifier : changer la priorité et le message, enregistrer ; la carte montre les nouvelles valeurs ; Valider crée le ticket avec ces valeurs.
+- [ ] Agent de l’IA entreprise (secteur fabrication) : demander de soumettre un ordre de production ; la carte montre la référence, la désignation, le statut, la quantité et le nom de l’approbateur, aucun identifiant ; Valider soumet et l’agent reprend.
+- [ ] Couture : clôture d’essayage, retouche, finition ; chaque carte montre les références, le statut actuel et le nouveau, la checklist ; Modifier change le statut ou les notes, jamais la référence.
+- [ ] Import de formulaire : la carte montre le formulaire, le nombre de lignes et le tableau complet des lignes ; pas de Modifier ; Refuser arrête l’agent.
+- [ ] Copilote de Mes collaborateurs : une consigne qui mène à un ticket montre la même carte sous la saisie ; Valider puis la réponse arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Recharger la page pendant la carte puis après une validation : la carte revient ; après validation, « Continuer l’agent » termine l’exécution.
+- [ ] Lecteur d’écran : la carte, le tableau (légende « Lignes à importer ») et les champs de Modifier sont nommés ; aucune option « Toujours autoriser ».
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
 ## Harnais IA lot 8 4/4 : pièces jointes

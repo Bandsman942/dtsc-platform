@@ -14,6 +14,7 @@ import type {
 } from "@/lib/enterprise/gaming/tournament-schemas";
 import { prisma } from "@/lib/prisma";
 import type { z } from "zod";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type CreateInput = z.infer<typeof gamingTournamentCreateSchema>;
 type UpdateInput = z.infer<typeof gamingTournamentUpdateSchema>;
@@ -278,7 +279,7 @@ export async function registerGamingTournamentParticipant(organizationId: string
             number: financeReference("INV"),
             businessPartyId: participant.id,
             status: "PENDING_APPROVAL",
-            invoiceDate: now,
+            invoiceDate: await onCompanyDayTx(tx, organizationId, now),
             dueDate: tournament.startsAt,
             currencyCode: fee.price.currency,
             subtotal: fee.net,

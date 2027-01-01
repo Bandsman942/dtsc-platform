@@ -77,6 +77,7 @@ vm.runInNewContext(ts.transpileModule(source, {
       financeReference: () => "CN-TEST", publishFinanceEvent: async () => {},
     };
     if (id === "@/lib/enterprise/accounting/posting-service") return { postBusinessEventTx: async () => {} };
+    if (id === "@/lib/enterprise/accounting/company-day") return { onCompanyDayTx: async (_tx, _organizationId, at) => at };
     if (id === "@/lib/enterprise/accounting/reversal-service") return { reverseJournalEntryTx: async () => {} };
     if (id === "@/lib/enterprise/accounting/payments-service") return { resolveCashSessionForConfirmation: async () => ({ id: "cash" }) };
     if (id === "@/lib/enterprise/retail/site-access") return { retailFinanceReadSiteScope: async () => ["shop-A"], RETAIL_OWNER_ROLES: new Set(["OWNER", "ADMIN"]), requireRetailSiteCapability: async () => { throw new Error("Legacy Finance bypass must not self-authorize Retail return"); } };

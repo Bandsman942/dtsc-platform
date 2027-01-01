@@ -1,4 +1,5 @@
 import { getEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 import { coversFiscalDate } from "@/lib/enterprise/accounting/fiscal-day";
 import { willProvisionSystemFiscalCalendarTx } from "@/lib/enterprise/accounting/system-accounting-continuity";
 import { prisma } from "@/lib/prisma";
@@ -6,7 +7,8 @@ import { prisma } from "@/lib/prisma";
 const RETAIL_REQUIRED_ACCOUNT_MAPPINGS = ["SALES_REVENUE", "TAX_PAYABLE", "COST_OF_SALES", "INVENTORY"] as const;
 const RETAIL_REQUIRED_JOURNAL_TYPES = ["SALES", "INVENTORY"] as const;
 
-export async function getRetailAccountingReadiness(organizationId: string, at = new Date()) {
+export async function getRetailAccountingReadiness(organizationId: string, moment = new Date()) {
+  const at = await onCompanyDayTx(prisma, organizationId, moment);
   const [financeReadiness, mappings, journals, currentPeriod] = await Promise.all([
     getEnterpriseFinanceReadiness(organizationId, { mode: "POSTING", asOf: at }),
     prisma.enterpriseAccountMapping.findMany({
