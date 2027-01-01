@@ -24,3 +24,7 @@ Les SLA reposent sur des échéances persistées de première réponse et de ré
 - Une recherche ou un lien vers une entreprise montre tous les tickets, pas seulement ceux à traiter.
 
 Contrôles : `pnpm qa:console-messages-content` rejoue la route, `tests/e2e/issue-1508-console-messages-content.spec.mjs` rejoue l’écran.
+
+## Voir l’espace du client
+
+Depuis #1546, un ticket permet de demander un [accès d’assistance](STANDARD_DTSC_ASSISTANCE_ACCESS.md). Le client accepte, choisit la durée et relit ce qui a été ouvert.

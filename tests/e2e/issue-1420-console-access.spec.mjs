@@ -98,7 +98,8 @@ test("Console access model · reading and managing, account roles, company subsc
     const account = newAccount("ADMIN");
     await dialog.locator("input[name='name']").fill(account.name);
     await dialog.locator("input[name='email']").fill(account.email);
-    await dialog.locator("input[name='password']").fill(account.password);
+    // The person chooses the password (#1546): DTSC is never asked for one.
+    await expect(dialog.locator("input[name='password']")).toHaveCount(0);
     await expect(identity).toHaveCount(0);
     await dialog.locator("select[name='role']").selectOption("ADMIN");
     await identity.locator("input").first().fill("incorrect");

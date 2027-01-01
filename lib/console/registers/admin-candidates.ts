@@ -2,6 +2,7 @@ import { requireConsoleCapability } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { buildConsolePagination, parseConsolePagination } from "@/lib/console/console-pagination";
 import { consoleUserWhere } from "@/lib/console/console-users";
+import { companyRefusesDtscAccounts, dtscAccount } from "@/lib/dtsc-accounts";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(req: Request) {
@@ -12,7 +13,10 @@ export async function GET(req: Request) {
   if (newsletter && access.session.role !== "ADMIN") return new Response(null, { status: 403 });
   const { page, take } = parseConsolePagination({ page: params.get("page"), pageSize: 12 });
   const organizationId = newsletter ? null : params.get("organizationId");
+  // The company has its own people: an account of DTSC is not offered, and the server refuses it too.
+  const withoutDtsc = organizationId ? await companyRefusesDtscAccounts(organizationId) : false;
   const where = {
+    ...(withoutDtsc ? { NOT: dtscAccount } : {}),
     ...consoleUserWhere({ status: newsletter ? undefined : "ACTIVE", search: params.get("search") }),
     ...(organizationId ? {
       organizationMemberships: { none: {

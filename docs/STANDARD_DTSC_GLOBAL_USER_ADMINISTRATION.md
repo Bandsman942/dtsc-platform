@@ -11,6 +11,10 @@ Console → Plateforme → Comptes. La liste est paginée par le serveur, avec u
 - **Connexion** : seulement pour une personne qui ouvre « Sécurité et journal ».
 - **Historique** : les dix derniers changements du compte, avant et après.
 
+## Nouveau compte (#1546)
+
+DTSC ne choisit plus de mot de passe. La personne reçoit un lien à usage unique, valable 72 heures. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md#comptes-de-dtsc-dans-une-entreprise).
+
 ## Protections
 
 Changer un rôle, un état ou des limites exige `CONSOLE_USERS_MANAGE`. Le rôle et l’état demandent en plus une identité confirmée. Personne ne change son propre rôle ni ne se suspend. Un accès administrateur est donné, modifié ou suspendu par un administrateur seulement ([règles](STANDARD_DTSC_CONSOLE_ACCESS_MODEL.md#comptes-administrateur-1420)), et le dernier administrateur reste. L’historique métier n’est jamais supprimé. L’export est borné et journalisé. Aucune connexion à la place d’une autre personne n’existe.

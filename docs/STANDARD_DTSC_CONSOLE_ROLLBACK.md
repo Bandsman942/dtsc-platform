@@ -6,4 +6,5 @@
 4. Désactiver réconciliation et retries webhook.
 5. Revenir au rendu Support précédent sans supprimer les tickets.
 6. Conserver tous les audits, versions, incidents, paiements et contenus.
-7. Rollback applicatif uniquement ; la migration additive reste compatible et aucune colonne n’est supprimée.
+7. Fermer l’accès d’assistance (Plateforme → Réglages) : les accès ouverts s’arrêtent, les comptes rendus restent.
+8. Rollback applicatif uniquement ; la migration additive reste compatible et aucune colonne n’est supprimée.

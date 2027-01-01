@@ -20,7 +20,6 @@ import type { ToastTone } from "@/lib/client-toast";
 type UserField =
   | "name"
   | "email"
-  | "password"
   | "role"
   | "companyName"
   | "phone"
@@ -30,6 +29,8 @@ type UserField =
 type FieldErrors = Partial<Record<UserField, string>>;
 type AdminCreateUserResponse = {
   ok?: boolean;
+  /** False when the e-mail with the link did not leave. */
+  linkSent?: boolean;
   reasonCode?: string;
   message?: string;
   fieldErrors?: Partial<Record<UserField, string>>;
@@ -38,7 +39,6 @@ type AdminCreateUserResponse = {
 const fieldErrorCopy: Record<UserField, AdminCreateUserCopyKey> = {
   name: "nameError",
   email: "emailError",
-  password: "passwordError",
   role: "roleError",
   companyName: "companyError",
   phone: "phoneError",
@@ -154,8 +154,11 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false, limits }: { 
         return;
       }
 
-      setMessageTone("success");
-      if (!awaitsApproval(response)) setMessage(t("success"));
+      // A change that waits for a second person is already announced.
+      const noLink = body?.linkSent === false;
+      setMessageTone(noLink ? "warning" : "success");
+      if (noLink) setMessage(t("linkNotSent"));
+      else if (!awaitsApproval(response)) setMessage(t("success"));
       form.reset();
       resetIdentity();
       setOpen(false);
@@ -186,19 +189,6 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false, limits }: { 
           </FormField>
           <FormField label={t("emailLabel")} hint={t("emailHint")} error={fieldErrors.email} required>
             <Input name="email" type="email" placeholder={t("emailPlaceholder")} maxLength={180} required onInput={() => clearFieldError("email")} />
-          </FormField>
-          <FormField label={t("passwordLabel")} hint={t("passwordHint")} error={fieldErrors.password} required>
-            <PasswordInput
-              name="password"
-              placeholder={t("passwordPlaceholder")}
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={128}
-              required
-              showPasswordLabel={t("showPassword")}
-              hidePasswordLabel={t("hidePassword")}
-              onInput={() => clearFieldError("password")}
-            />
           </FormField>
           <FormField label={t("roleLabel")} hint={t("roleHint")} error={fieldErrors.role} required>
             <select

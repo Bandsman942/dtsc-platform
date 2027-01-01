@@ -1,7 +1,10 @@
 import { TicketPriority, TicketStatus } from "@prisma/client";
+import AssistancePage from "@/app/admin/sections/assistance";
+import { AssistanceRequest } from "@/components/admin/assistance-request";
 import { ConsoleListTools } from "@/components/admin/console-list-tools";
 import { categories, label, priorities, statuses } from "@/components/support/support-copy";
 import { TicketBoard } from "@/components/support/ticket-board";
+import { consoleAssistance } from "@/lib/assistance/lists";
 import { clientCompanyName } from "@/lib/console/console-client-record";
 import { clientCompanyHref } from "@/lib/console/console-routes";
 import { getConsoleSupportDataset } from "@/lib/console/console-support";
@@ -9,7 +12,11 @@ import { prisma } from "@/lib/prisma";
 import type { ConsoleSectionContext } from "./context";
 import { companyFilter, enumValue } from "./section-utils";
 
-export default async function SupportSection({ user, locale, t, params, pageSize, canManage, allowedMap }: ConsoleSectionContext) {
+export default function SupportSection(context: ConsoleSectionContext) {
+  return context.params.assistance ? <AssistancePage {...context} /> : <Tickets {...context} />;
+}
+
+async function Tickets({ user, locale, t, params, pageSize, canManage, allowedMap }: ConsoleSectionContext) {
   const filters = {
     page: params.page, pageSize, search: params.search, status: enumValue(TicketStatus, params.status), priority: enumValue(TicketPriority, params.priority),
     open: params.open === "1", organizationId: params.organizationId, assignedToDtscUserId: params.assignedTo, overdueOnly: params.overdue === "true",
@@ -22,12 +29,14 @@ export default async function SupportSection({ user, locale, t, params, pageSize
     params.assignedTo ? prisma.user.findUnique({ where: { id: params.assignedTo }, select: { name: true } }) : null,
   ]);
   const owner = dataset.detail?.organization;
+  const assistance = canManage && owner && !owner.deletedAt ? await consoleAssistance({ organizationId: owner.id, ticketId: dataset.detail!.id, userId: user.id }) : null;
   const companyHref = owner && !owner.deletedAt && allowedMap.get("organizations") ? clientCompanyHref(owner.id) : undefined;
   const options = (codes: string[]) => codes.map((value) => ({ value, label: label(value, locale) }));
   return (
     <div id="tickets" className="min-w-0">
       <TicketBoard
         consoleView dataset={dataset} filters={filters} canManage={canManage} currentUserId={user.id} timezone={user.timezone} locale={locale} companyHref={companyHref}
+        assistance={assistance ? <AssistanceRequest assistance={assistance} timezone={user.timezone} /> : undefined}
         tools={(
           <ConsoleListTools
             search={params.search} searchLabel={t("console.filters.searchTickets")} total={dataset.pagination.total} pageSize={pageSize} userId={user.id}

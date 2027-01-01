@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma, SubscriptionStatus, UserRole } from "@prisma/client";
+import { sendWelcomeLink, unknownPassword } from "@/lib/account-welcome";
 import { requireConsoleCapability } from "@/lib/admin-api";
 import { writeAuditLog } from "@/lib/audit";
 import { hasRecentStepUp } from "@/lib/auth/step-up";
@@ -113,14 +114,15 @@ export async function POST(req: Request) {
         data: {
           name: body.data.name,
           email: body.data.email,
-          passwordHash: hashPassword(body.data.password),
+          // Known to nobody: the person chooses a password with the link below.
+          passwordHash: hashPassword(unknownPassword()),
           role: openingRole,
           companyName: body.data.companyName || null,
           phone: body.data.phone || null,
           dailyMessageLimit: body.data.dailyMessageLimit,
           dailyTokenLimit: body.data.dailyTokenLimit,
         },
-        select: { id: true, role: true },
+        select: { id: true, role: true, name: true, email: true, locale: true },
       });
 
       await tx.subscription.create({
@@ -146,11 +148,12 @@ export async function POST(req: Request) {
       request: req,
     });
 
+    const linkSent = await sendWelcomeLink(user, req).catch(() => false);
     if (waitsForAdmin) {
       const held = await holdForSecondApproval(req, access.session, { action: "ADMIN_ROLE", targetId: user.id, targetLabel: body.data.name, subjectUserId: user.id, payload: { role: UserRole.ADMIN }, changes: [{ field: "role", before: openingRole, after: UserRole.ADMIN }] });
       if (held) return held;
     }
-    return NextResponse.json({ ok: true, user: { id: user.id }, reasonCode: "USER_CREATED" }, { status: 201 });
+    return NextResponse.json({ ok: true, user: { id: user.id }, linkSent, reasonCode: "USER_CREATED" }, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       await auditRejectedCreate({ userId: access.session.userId, reasonCode: "EMAIL_ALREADY_EXISTS", request: req });
