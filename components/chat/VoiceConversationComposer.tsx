@@ -10,7 +10,7 @@ import { COLLABORATION_TEXT_LIMIT, parseCollaborationText, serializeCollaboratio
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { collaborationTextToEditorHtml, richClipboardToText } from "@/lib/collaboration-clipboard";
 import { CollaborationFormattedText } from "@/components/chat/collaboration-formatted-text";
-import { AGENT_TERMINAL_STATUSES, AgentQuestionCard, AgentRunPanel, agentStepLabel, type AgentPanelRun } from "@/components/chat/assistant-agent-panel";
+import { AGENT_TERMINAL_STATUSES, AgentNotes, AgentQuestionCard, AgentRunPanel, agentStepLabel, type AgentPanelNote, type AgentPanelRun } from "@/components/chat/assistant-agent-panel";
 import { translate } from "@/lib/i18n";
 import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
 
@@ -124,6 +124,9 @@ export function VoiceConversationComposer({
   const [aiBusy, setAiBusy] = useState(false);
   const [replyContext, setReplyContext] = useState("");
   const [agentInstruction, setAgentInstruction] = useState("");
+  // Lot 9 3/5: messages written to the copilot's agent while it works.
+  const [agentNotes, setAgentNotes] = useState<{ notes: AgentPanelNote[]; accepts: boolean }>({ notes: [], accepts: false });
+  const [agentNotesTick, setAgentNotesTick] = useState(0);
   const [activeAiGroupId, setActiveAiGroupId] = useState("");
   // The copilot's agent run, followed in the page rather than behind a window (#1472).
   const [agentRunId, setAgentRunId] = useState("");
@@ -337,6 +340,7 @@ export function VoiceConversationComposer({
         plan: Array.isArray(body.plan) ? body.plan : null,
       });
       setAgentQuestion(body.status === "WAITING_INPUT" && body.question ? { question: body.question.question, choices: body.question.choices } : null);
+      setAgentNotes({ notes: Array.isArray(body.notes) ? body.notes : [], accepts: body.acceptsNotes === true });
       const pendingId = body.status === "WAITING_CONFIRMATION" && typeof body.pendingConfirmationId === "string" ? body.pendingConfirmationId : null;
       if (!pendingId) setAgentConfirmation(null);
       else {
@@ -349,7 +353,7 @@ export function VoiceConversationComposer({
     };
     let timer = window.setTimeout(() => void read(), 600);
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [agentRunId, aiLocale]);
+  }, [agentRunId, aiLocale, agentNotesTick]);
 
   async function stopAgent() {
     agentRequestRef.current?.abort();
@@ -359,7 +363,7 @@ export function VoiceConversationComposer({
   }
 
   function dismissAgent() {
-    setAgentRunId(""); setAgentRun(null); setAgentStartedAt(null); setAgentWaiting(false); setAgentConfirmation(null); setAgentQuestion(null);
+    setAgentRunId(""); setAgentRun(null); setAgentStartedAt(null); setAgentWaiting(false); setAgentConfirmation(null); setAgentQuestion(null); setAgentNotes({ notes: [], accepts: false });
   }
 
   async function agentRunStatus(runId: string) {
@@ -822,7 +826,11 @@ export function VoiceConversationComposer({
         {agentWaiting || agentRun ? (
           <AgentRunPanel className="mt-2" locale={aiLocale} title={translate(aiLocale, "aiHarness.copilotAgent")} run={agentRun} waiting={agentWaiting} startedAt={agentStartedAt}
             onStop={aiBusy ? () => void stopAgent() : undefined}
-            action={!aiBusy && !agentConfirmation && !agentQuestion ? <Button type="button" variant="outline" onClick={dismissAgent}>{translate(aiLocale, "aiHarness.close")}</Button> : null} />
+            action={!aiBusy && !agentConfirmation && !agentQuestion ? <Button type="button" variant="outline" onClick={dismissAgent}>{translate(aiLocale, "aiHarness.close")}</Button> : null}>
+            {agentRunId ? <AgentNotes locale={aiLocale} runId={agentRunId} notes={agentNotes.notes} acceptsNotes={agentNotes.accepts && Boolean(agentRun && !AGENT_TERMINAL_STATUSES.has(agentRun.status))} composer
+              onChanged={() => setAgentNotesTick((value) => value + 1)} onError={(message) => onError?.(message)}
+              onReuse={(content) => { setAgentInstruction(content); setAiOpen(true); }} /> : null}
+          </AgentRunPanel>
         ) : null}
         {agentQuestion ? (
           <div className="mt-2" data-collaboration-copilot-question>

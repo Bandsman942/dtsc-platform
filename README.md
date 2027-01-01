@@ -6,7 +6,10 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.100.0
+## Version du dépôt · v1.101.0
+On peut écrire pendant que l’agent travaille (lot 9 du design 3.0, sous-lot 3/5, #1522). Dans l’agent du chatbot, de l’assistant entreprise et du Copilote de Mes collaborateurs, la saisie reste ouverte : un message envoyé s’affiche « Sera pris à l’étape suivante » et l’agent le lit entre deux étapes. Tant qu’il n’est pas lu, il peut être modifié ou retiré ; si l’agent termine avant de le lire, il revient dans la saisie d’un appui.
+
+Dans la discussion de l’IA générale et de l’IA entreprise, une question tapée pendant une réponse attend son tour au-dessus de la saisie, modifiable et supprimable, puis part à la fin de la réponse. Arrêter la réponse met la file en pause. Une migration additive : une table des messages écrits pendant une exécution. Aucune variable d’environnement.
 
 L’agent montre son plan et peut poser une question (lot 9 du design 3.0, sous-lot 2/5, #1519). Pour une demande en plusieurs étapes, il écrit un plan de 3 à 7 étapes, visible dans son panneau et en tête des étapes de la réponse, et le met à jour à mesure ; le plan n’exécute rien. Quand une information indispensable manque, il pose une question avec 2 à 4 choix, et une réponse libre reste possible. L’exécution attend la réponse, puis reprend du même appui ; une question sans réponse pendant 24 heures arrête l’exécution, avec une explication.
 

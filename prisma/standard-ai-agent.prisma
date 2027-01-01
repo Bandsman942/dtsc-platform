@@ -38,6 +38,7 @@ model AiAgentRun {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
   steps                    AiAgentStep[]
+  notes                    AiAgentRunNote[]
 
   @@index([userId, organizationId, createdAt])
   @@index([conversationId, createdAt])
@@ -69,4 +70,23 @@ model AiAgentStep {
   @@index([runId, stepIndex, createdAt])
   @@index([kind, status, createdAt])
   @@index([toolCode, status, createdAt])
+}
+
+/// Lot 9 3/5 (#1509): a message the person writes while the agent works, read by the model between two steps.
+model AiAgentRunNote {
+  id        String     @id
+  runId     String
+  userId    String
+  /// The person's own words, at most 2 000 characters.
+  content   String
+  /// PENDING until the agent reads it (READ); a pending message can still be edited or removed.
+  status    String     @default("PENDING")
+  /// The step of the run before which the agent read it.
+  stepIndex Int?
+  readAt    DateTime?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  run       AiAgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status, createdAt])
 }

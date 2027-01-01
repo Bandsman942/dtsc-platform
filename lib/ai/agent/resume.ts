@@ -10,6 +10,7 @@ import {
   getLatestAiAgentModelContinuation,
   getAiAgentRunForUser,
   getConfirmedAiToolExecutionForRun,
+  listReadAiAgentRunNotes,
   recordAiAgentStep,
   updateAiAgentRunProgress,
 } from "@/lib/ai/agent/persistence";
@@ -17,6 +18,7 @@ import { resumeInteractiveAiAgentStream } from "@/lib/ai/agent/runtime";
 import { buildAgentToolResultMessage } from "@/lib/ai/agent/tool-result";
 import { buildCopilotAgentTurn, checkCopilotGroupAccess } from "@/lib/ai/agent/copilot-turn";
 import { AGENT_QUESTION_TOOL, agentControlResult, readAgentQuestion } from "@/lib/ai/agent/plan-questions";
+import { agentNotesMessage } from "@/lib/ai/agent/run-notes";
 import { prepareAiTurn } from "@/lib/ai/assistant-runtime";
 import { classifyAiTask } from "@/lib/ai/classifier";
 import { GLOBAL_CHAT_HISTORY_LIMIT, GLOBAL_CHAT_HISTORY_MAX_BYTES } from "@/lib/ai/chat-history-window";
@@ -161,6 +163,13 @@ export async function resumeAiAgentRun(input: {
       },
       { role: "tool", toolCallId: resumedToolCallId, name: AGENT_QUESTION_TOOL, content: agentControlResult({ kind: "ANSWER", question: question.question, answer: question.answer! }) },
     ];
+  }
+
+  // Lot 9 3/5: what the person wrote and the agent already read before the pause stays in its context.
+  const readNotes = await listReadAiAgentRunNotes(run.id);
+  if (readNotes.length) {
+    const metadataLocale = run.metadataJson && typeof run.metadataJson === "object" && !Array.isArray(run.metadataJson) ? (run.metadataJson as Record<string, unknown>).locale : null;
+    resumedToolMessages = [{ role: "user", content: agentNotesMessage(readNotes, metadataLocale === "en" ? "en" : "fr") }, ...resumedToolMessages];
   }
 
   let prepared: {
