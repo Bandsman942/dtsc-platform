@@ -98,6 +98,9 @@ for (const column of ['"planJson" JSONB', '"pendingQuestionJson" JSONB', '"quest
 assert.doesNotMatch(migration, /DROP|NOT NULL|ALTER COLUMN/, "an additive migration");
 assert.match(read("prisma/standard-ai-agent.prisma"), /planJson\s+Json\?[\s\S]*pendingQuestionJson\s+Json\?[\s\S]*questionExpiresAt\s+DateTime\?/);
 
+// Retention of the enterprise assistant clears the plan, the question and its answer with the rest.
+assert.match(read("lib/enterprise-ai/retention.ts"), /aiAgentRun\.updateMany\(\{ where: \{ enterpriseConversationId: \{ in: ids \} \}, data: \{ metadataJson: Prisma\.DbNull, planJson: Prisma\.DbNull, pendingQuestionJson: Prisma\.DbNull \} \}\)/);
+
 // 7. Interface: the plan and the question card in the agent panel, used by the agent and the copilot.
 const panel = read(contract.panel);
 assert.match(panel, /export function AgentQuestionCard/);
