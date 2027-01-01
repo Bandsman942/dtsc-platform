@@ -63,7 +63,7 @@ export function ConsoleAiAlertPanel({
       } : alert));
       setEditing(null);
       setReason("");
-      setFeedback(t("Règle d'alerte enregistrée avec audit.", "Alert policy published with audit."));
+      setFeedback(t("Alerte enregistrée.", "Alert saved."));
     } catch {
       setFeedback(t("Connexion interrompue. Aucun enregistrement confirmé.", "Connection interrupted. No confirmed save."));
     } finally {
@@ -78,24 +78,23 @@ export function ConsoleAiAlertPanel({
     return t("Indisponible", "Unavailable");
   };
   return <section className="dtsc-card min-w-0 space-y-3 p-4">
-    <h3 className="text-base font-black text-dtsc-ink">{t("Alertes de supervision IA", "AI monitoring alerts")}</h3>
-    <p className="text-xs text-dtsc-muted">{t("Signaux calculés sur la période choisie, pas de notifications automatiques.", "Signals evaluated within the selected period; no automatic notifications.")} {initial.period.from.slice(0, 10)} – {initial.period.to.slice(0, 10)} · {t("Actualisé", "Refreshed")}: {new Date(initial.period.refreshedAt).toLocaleString(en ? "en-US" : "fr-FR")}</p>
-    <div className="grid min-w-0 gap-3 md:grid-cols-3">{alerts.map((alert) => <article key={alert.code} className="min-w-0 rounded-xl border border-dtsc-border p-3">
+    <h3 className="text-base font-semibold text-dtsc-ink">{t("Alertes", "Alerts")}</h3>
+    <p className="text-xs text-dtsc-muted">{t("Un seuil atteint ces dernières 24 heures apparaît dans « À traiter ». Aucun e-mail n’est envoyé.", "A threshold reached in the last 24 hours appears in “To do”. No e-mail is sent: no automatic notifications.")} {initial.period.from.slice(0, 10)} – {initial.period.to.slice(0, 10)} · {t("Actualisé :", "Refreshed:")} {new Date(initial.period.refreshedAt).toLocaleString(en ? "en-US" : "fr-FR")}</p>
+    <div className="grid min-w-0 gap-3 md:grid-cols-3">{alerts.map((alert) => <article key={alert.code} className="min-w-0 rounded-control border border-dtsc-border p-3">
       <h4 className="text-sm font-bold text-dtsc-ink">{TITLES[alert.code][en ? "en" : "fr"]}</h4>
-      <p className="mt-1 break-words text-xs text-dtsc-muted">{alert.source}</p>
-      <p className="mt-2 text-lg font-black text-dtsc-ink">{alert.total === null ? "—" : alert.total.toLocaleString(en ? "en-US" : "fr-FR")}</p>
-      <p className="text-xs text-dtsc-muted">{stateLabel(alert.state)} · {t("Seuil", "Threshold")}: {alert.threshold ?? "—"} · {t("Priorité", "Severity")}: {alert.severity ?? "—"}</p>
-      {canManage && alert.state !== "UNAVAILABLE" ? <button type="button" onClick={() => open(alert.code)} className="mt-3 min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">{t("Configurer", "Configure")}</button> : null}
+      <p className="mt-2 text-lg font-semibold text-dtsc-ink">{alert.total === null ? "—" : alert.total.toLocaleString(en ? "en-US" : "fr-FR")}</p>
+      <p className="text-xs text-dtsc-muted">{stateLabel(alert.state)} · {t("Seuil :", "Threshold:")} {alert.threshold ?? "—"} · {t("Gravité :", "Severity:")} {alert.severity === "CRITICAL" ? t("critique", "critical") : alert.severity ? t("attention", "warning") : "—"}</p>
+      {canManage && alert.state !== "UNAVAILABLE" ? <button type="button" onClick={() => open(alert.code)} className="mt-3 min-h-11 rounded-lg border border-dtsc-border px-3 text-xs font-bold text-dtsc-ink focus-visible:outline-2 focus-visible:outline-dtsc-focus">{t("Régler", "Set")}</button> : null}
     </article>)}</div>
-    {selected && canManage ? <form onSubmit={save} className="space-y-3 rounded-xl border border-dtsc-border p-3">
-      <h4 className="text-sm font-bold text-dtsc-ink">{TITLES[selected.code][en ? "en" : "fr"]} — {t("révision", "revision")} {selected.revision}</h4>
-      <label className="flex min-h-10 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={enabled} disabled={busy} onChange={(e) => setEnabled(e.target.checked)} /> {t("Règle active", "Rule enabled")}</label>
+    {selected && canManage ? <form onSubmit={save} className="space-y-3 rounded-control border border-dtsc-border p-3">
+      <h4 className="text-sm font-bold text-dtsc-ink">{TITLES[selected.code][en ? "en" : "fr"]}</h4>
+      <label className="flex min-h-10 items-center gap-2 text-sm text-dtsc-ink"><input type="checkbox" checked={enabled} disabled={busy} onChange={(e) => setEnabled(e.target.checked)} /> {t("Alerte active", "Alert on")}</label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm text-dtsc-ink">{t("Seuil sur la période", "Threshold per selected period")}<input type="number" min={1} max={1000000} value={threshold} disabled={busy} onChange={(e) => setThreshold(Number(e.target.value))} className="mt-1 block min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink" /></label>
-        <label className="text-sm text-dtsc-ink">{t("Criticité", "Severity")}<select value={severity} disabled={busy} onChange={(e) => setSeverity(e.target.value as "WARNING" | "CRITICAL")} className="mt-1 block min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink"><option value="WARNING">{t("Attention", "Warning")}</option><option value="CRITICAL">{t("Critique", "Critical")}</option></select></label>
+        <label className="text-sm text-dtsc-ink">{t("Seuil", "Threshold")}<input type="number" min={1} max={1000000} value={threshold} disabled={busy} onChange={(e) => setThreshold(Number(e.target.value))} className="mt-1 block min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink" /></label>
+        <label className="text-sm text-dtsc-ink">{t("Gravité", "Severity")}<select value={severity} disabled={busy} onChange={(e) => setSeverity(e.target.value as "WARNING" | "CRITICAL")} className="mt-1 block min-h-11 w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink"><option value="WARNING">{t("Attention", "Warning")}</option><option value="CRITICAL">{t("Critique", "Critical")}</option></select></label>
       </div>
-      <label className="block text-sm text-dtsc-ink">{t("Justification obligatoire", "Required reason")}<textarea value={reason} disabled={busy} required minLength={8} maxLength={500} rows={2} onChange={(e) => setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink" /></label>
-      <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || reason.trim().length < 8} className="min-h-11 rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-xs font-bold text-dtsc-action-text disabled:opacity-50">{t("Publier et auditer", "Publish and audit")}</button><button type="button" disabled={busy} onClick={() => setEditing(null)} className="min-h-11 rounded-lg border border-dtsc-border px-4 text-xs text-dtsc-ink">{t("Annuler", "Cancel")}</button></div>
+      <label className="block text-sm text-dtsc-ink">{t("Motif", "Reason")}<textarea value={reason} disabled={busy} required minLength={8} maxLength={500} rows={2} onChange={(e) => setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-dtsc-border bg-dtsc-page p-2 text-dtsc-ink" /></label>
+      <div className="flex flex-wrap gap-2"><button type="submit" disabled={busy || reason.trim().length < 8} className="min-h-11 rounded-lg bg-dtsc-action hover:bg-dtsc-action-hover px-4 text-xs font-bold text-dtsc-action-text disabled:opacity-50">{t("Enregistrer", "Save")}</button><button type="button" disabled={busy} onClick={() => setEditing(null)} className="min-h-11 rounded-lg border border-dtsc-border px-4 text-xs text-dtsc-ink">{t("Annuler", "Cancel")}</button></div>
     </form> : null}
     {feedback ? <p role="status" aria-live="polite" className="text-sm text-dtsc-muted">{feedback}</p> : null}
   </section>;

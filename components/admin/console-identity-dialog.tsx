@@ -65,7 +65,7 @@ export function ConsoleIdentityDialog() {
     <Dialog
       open={open}
       title={tr("Confirmez votre identité")}
-      description={tr("Cette action est sensible. Elle part dès que votre mot de passe est vérifié. La confirmation reste valable cinq minutes.")}
+      description={tr("Cette action est sensible. Elle part dès que votre mot de passe est vérifié. La confirmation vaut cinq minutes au plus.")}
       onClose={cancel}
       className="max-w-md"
     >

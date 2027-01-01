@@ -1,3 +1,15 @@
+## Plateforme · #1533
+
+- [ ] `pnpm qa:console-platform`, puis `tests/e2e/issue-1533-console-platform.spec.mjs`.
+- [ ] Journal : chaque ligne est une phrase. Ouvrir un changement de rôle : avant et après sont écrits ; le code n’est visible que dans « Détails techniques ».
+- [ ] Journal et export : aucune vente, aucun dossier ni aucun paiement d’une entreprise cliente.
+- [ ] Comptes : ouvrir un collègue. Ce que la fiche annonce est ce que sa Console ouvre. Lui refuser une rubrique : la fiche et la page changent.
+- [ ] Droits d’accès → Rôles : cocher une case. Le changement est annoncé, « Annuler » le retire.
+- [ ] Réglages : changer une durée. Les autres réglages ne bougent pas et l’historique la nomme.
+- [ ] Maintenance : l’activer. Un client lit ses pages, ne peut plus enregistrer et voit le bandeau ; DTSC enregistre. La désactiver : tout repart en 15 secondes au plus.
+- [ ] Incidents : ouvrir, ajouter une étape, clôturer avec sa cause.
+- [ ] Les mêmes écrans à 320, 390, 768 et 1440 px, en anglais et en sombre.
+
 ## Réunions et documents · #1530
 
 - [ ] `node scripts/qa-meetings-documents-1530.mjs`, puis `tests/e2e/issue-1530-meetings-documents.spec.mjs`.

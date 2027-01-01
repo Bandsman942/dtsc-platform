@@ -74,8 +74,13 @@ test("Console access model · reading and managing, account roles, company subsc
     page.setDefaultTimeout(20000);
     const list = await page.goto(base + "/admin/users?search=" + prefix, { waitUntil: "domcontentloaded" });
     expect(await list.text()).not.toContain("passwordHash");
-    await expect(page.locator("table select[name='role'], table [aria-label='Changer le rôle utilisateur']")).toHaveCount(2);
-    await expect(page.locator("table option[value='ADMIN']")).toHaveCount(0);
+    // The sheet of an account (#1533): a manager never offers the administrator role, and cannot touch an administrator.
+    await page.goto(`${base}/admin/users?open=${ids.client}`, { waitUntil: "load" });
+    await page.locator("[data-console-record]").getByRole("button", { name: "Rôle et état" }).click();
+    await expect(page.locator("select[name='role'] option")).toHaveText(["Client", "Support", "Manager"]);
+    await page.goto(`${base}/admin/users?open=${ids.admin}`, { waitUntil: "load" });
+    await expect(page.locator("[data-console-record]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Rôle et état" })).toHaveCount(0);
 
     // An administrator confirms their identity before creating another one.
     await admin.context.clearCookies({ name: "dtsc_stepup" });

@@ -43,14 +43,14 @@ assert(!data.includes("McpUserOAuthConnection") && !data.includes("encryptedCred
 assert(ui.includes("overflow-x-auto") && ui.includes("min-w-0") && ui.includes("sm:grid-cols-2"), "AI layout must remain usable on mobile");
 assert(ui.includes('role="group"') && ui.includes("aria-current") && ui.includes("focus-visible"), "Date navigation must be keyboard accessible");
 assert(ui.includes('formatMoment(data.period.refreshedAt, locale)') && ui.includes("sourceMeta"), "AI metrics must include source, unit, period and freshness");
-assert(ui.includes("Disponibilité non mesurée") && ui.includes("Outils MCP opérationnels"), "MCP configuration must not be presented as operational certification");
+assert(ui.includes("Disponibilité non mesurée") && ui.includes("Connecteurs qui répondent") && ui.includes("être configuré ne prouve pas que le service répond"), "MCP configuration must not be presented as operational certification");
 const config = read("lib/console/console-ai-configuration.ts");
 const configUi = read("components/admin/console-ai-configuration-panel.tsx");
 assert(config.includes("getAiModelCatalog") && config.includes("getAiProviderCatalog"), "AI model and provider console must read canonical catalogs");
 assert(config.includes("SERVER_LIMITS") && config.includes("getSaasPlanLabel"), "Agent budgets must read canonical safety caps");
 assert(config.includes("prisma.billingPlan.findMany") && !config.includes("prisma.user.findMany"), "Commercial limits must read BillingPlan, never scan private users");
 assert(config.includes("credentialConfigured: configured.has") && !config.includes("apiKey: process.env"), "Expose only secret presence, never credential values");
-assert(configUi.includes("data.commercialOffers === null") && configUi.includes("BillingPlan"), "Unknown offer data must not be shown as zero or from a duplicate table");
+assert(configUi.includes("data.commercialOffers === null") && configUi.includes("Ces limites se règlent dans « Abonnements », vue « Offres »."), "Unknown offer data must not be shown as zero or from a duplicate table");
 assert(configUi.includes("data.agentBudgets") && configUi.includes("maxDurationMs"), "Agent safety ceilings must be visible separately from offer entitlements");
 assert(configUi.includes("overflow-x-auto") && configUi.includes("text-dtsc-muted"), "Budget and model tables must remain mobile-usable");
 assert(consolePage.includes("ConsoleAiConfigurationPanel") && consolePage.includes("getConsoleAiConfiguration"), "Console must expose the canonical read projection when authorized");

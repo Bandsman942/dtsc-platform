@@ -4,6 +4,7 @@ import { ConsoleServerPagination } from "@/components/admin/console-server-pagin
 import { ConsoleSubsection, ConsoleViews } from "@/components/admin/console-subsection";
 import { HrcfoInvoiceList } from "@/components/admin/hrcfo-invoice-list";
 import { InternalTreasury } from "@/components/admin/internal-treasury";
+import { OperationalSlaPanel } from "@/components/admin/operational-sla-panel";
 import { PayrollApprovalPanel } from "@/components/admin/payroll-approval-panel";
 import { PayrollWorkflowPanel } from "@/components/admin/payroll-workflow-panel";
 import { RegisterBoard } from "@/components/admin/registers/register-board";
@@ -15,6 +16,7 @@ import { getRegisterDataset } from "@/lib/console/console-department";
 import { getDepartmentSummary } from "@/lib/console/console-department-summary";
 import { DEPARTMENT_VIEWS, type DepartmentView } from "@/lib/console/registers/catalog";
 import { getOperationalActor, resolveOperationalObjectAccess, type OperationalObjectType } from "@/lib/operational-access";
+import { canManageOperationalSla } from "@/lib/operational-sla";
 import { getEmployeePositionCode, getPayrollActor } from "@/lib/payroll-workflow";
 import type { ConsoleSectionContext } from "./context";
 import { validDate } from "./section-utils";
@@ -32,7 +34,8 @@ export default async function DepartmentSection(props: ConsoleSectionContext) {
   // Payroll and its approvals belong to the holder of the post, whatever the role: nobody else is led to a refusal.
   const employee = DEPARTMENT_VIEWS[section].some(({ panel }) => panel && POST_VIEWS.includes(panel)) ? await getPayrollActor(context.user.id) : null;
   const holdsPost = Boolean(employee) && getEmployeePositionCode(employee!) === (section === "hr-cfo" ? "HR_CFO" : section.toUpperCase());
-  const views = DEPARTMENT_VIEWS[section].filter(({ panel }) => panel === "invoices" ? readsInvoices : panel === "payroll" ? holdsPost : panel === "payroll-approvals" || panel === "work-approvals" ? canManage && holdsPost : true);
+  const managesSla = section === "coo" && await canManageOperationalSla(context.user);
+  const views = DEPARTMENT_VIEWS[section].filter(({ panel }) => panel === "invoices" ? readsInvoices : panel === "payroll" ? holdsPost : panel === "payroll-approvals" || panel === "work-approvals" ? canManage && holdsPost : panel === "sla" ? managesSla : true);
   const view = views.find(({ id }) => id === asked) ?? views[0];
   const word = (item: DepartmentView) => item.label[locale === "en" ? 1 : 0];
   return (
@@ -50,6 +53,7 @@ async function Panel({ section, panel, params, user, locale, t, canManage, reads
   if (panel === "payroll") return <PayrollWorkflowPanel locale={user.locale} canManage={canManage} embedded />;
   if (panel === "invoices") return <HrcfoInvoiceList canRead={readsInvoices} />;
   if (panel === "treasury") return <InternalTreasury locale={locale} />;
+  if (panel === "sla") return <OperationalSlaPanel />;
   if (panel === "payroll-approvals") return <PayrollApprovalPanel approverRole={role} locale={user.locale} embedded />;
   if (panel === "work-approvals") return <WorkSubmissionReviewPanel reviewerRole={role} locale={user.locale} embedded />;
   if (section === "legal") {

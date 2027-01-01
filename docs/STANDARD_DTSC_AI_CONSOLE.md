@@ -29,6 +29,9 @@
 
 ## UX
 
+- Depuis #1533, l’écran n’affiche ni table, ni code, ni nom de permission : `aiWord()` (`lib/console/ai-words.ts`) et `refusalLabel()` / `toolRefusalLabel()` donnent les mots. Les sources ci-dessus restent la référence technique.
+- Une alerte atteinte ces dernières 24 heures apparaît dans « À traiter ». Aucun e-mail n’est envoyé.
+
 - Indicateurs et tables compactes, choix de 24 h / 7 j / 30 j / 90 j.
 - Période, unité, source et actualisation visibles.
 - FR/EN, mode sombre, responsive mobile, lisibilité des tableaux avec défilement local et navigation clavier.

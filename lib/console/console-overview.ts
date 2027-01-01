@@ -1,9 +1,13 @@
 import { currentSubscriptions } from "./current-subscriptions";
 import { DocumentStatus, PaymentStatus, TicketPriority, TicketStatus, UserStatus } from "@prisma/client";
+import { getConsoleAiAlertSnapshot } from "@/lib/ai/governance-alerts";
+import { auditLabel, auditTopicActions, dtscAuditRows } from "@/lib/console/audit-catalog";
+import { requestLabel, webhookLabel } from "@/lib/console/audit-words";
 import { getConsoleSectionHref } from "@/lib/console/console-routes";
-import { classifyAuditSeverity, buildMetricPoints, type RawMetricRow } from "@/lib/console/console-utils";
+import { buildMetricPoints, type RawMetricRow } from "@/lib/console/console-utils";
 import { countContactMessagesToHandle } from "@/lib/contact-messages/console-messages";
 import { consoleCopy } from "@/lib/i18n";
+import { formatEnumLabelForLocale } from "@/lib/labels-i18n";
 import { prisma } from "@/lib/prisma";
 
 type RawModelRow = { model: string; count: number | bigint; tokens: number | bigint };
@@ -58,6 +62,7 @@ export async function getConsoleOverviewMetrics(input: {
   locale?: string | null;
 }) {
   const tr = consoleCopy(input.locale);
+  const language = input.locale === "en" ? "en" : "fr";
   const { selectedDate, selectedPeriod, visitEnd, visitStart } = input;
   const periodWhere = { createdAt: { gte: visitStart, lte: visitEnd } };
   const now = new Date();
@@ -72,7 +77,7 @@ export async function getConsoleOverviewMetrics(input: {
     contactsInPeriod, subscribersInPeriod, paidPaymentsInPeriod, failedPayments, apiErrorsInPeriod, webhookFailures,
     readyDocuments, publishedPublicationsCount, draftPublicationsCount, roleBreakdown, ticketBreakdown, paymentBreakdown, topModels,
     activeClientOrganizations, clientOrganizations, subscriptions, incidentCount,
-    openTickets, criticalTickets, enabledModules, persistedIncidents, recentApiIncidents, recentWebhookIncidents, sensitiveAudits, securityEvents,
+    openTickets, criticalTickets, enabledModules, persistedIncidents, recentApiIncidents, recentWebhookIncidents, sensitiveAudits, securityEvents, aiAlerts,
     averageResolutionRows, maturityEvidencePending, siteMessagesToHandle, siteMessageEmails,
   ] = await Promise.all([
     prisma.$queryRaw<RawMetricRow[]>`SELECT DATE("createdAt" + interval '1 hour') AS date, COUNT(*)::int AS count FROM "SiteVisit" WHERE "createdAt" >= ${visitStart} AND "createdAt" <= ${visitEnd} GROUP BY DATE("createdAt" + interval '1 hour') ORDER BY DATE("createdAt" + interval '1 hour') ASC`,
@@ -114,8 +119,10 @@ export async function getConsoleOverviewMetrics(input: {
     prisma.platformIncident.findMany({ where: { status: { notIn: ["RESOLVED", "CLOSED"] } }, orderBy: [{ severity: "desc" }, { startedAt: "desc" }], take: 8 }),
     prisma.apiLog.findMany({ where: { statusCode: { gte: 500 } }, orderBy: { createdAt: "desc" }, select: { id: true, method: true, path: true, statusCode: true, createdAt: true }, take: 5 }),
     prisma.webhookEvent.findMany({ where: { status: { in: ["FAILED", "ERROR", "RETRY_REQUIRED"] } }, orderBy: { createdAt: "desc" }, select: { id: true, provider: true, eventType: true, status: true, lastError: true, createdAt: true }, take: 5 }),
-    prisma.auditLog.findMany({ where: { OR: [{ action: { contains: "DELETE" } }, { action: { contains: "ARCHIVE" } }, { action: { contains: "ROLE" } }, { action: { contains: "PERMISSION" } }, { action: { contains: "DENIED" } }] }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, email: true } } }, take: 6 }),
-    prisma.auditLog.findMany({ where: { OR: [{ action: { contains: "ACCESS_DENIED" } }, { action: { contains: "FORBIDDEN" } }, { action: { contains: "UNAUTHORIZED" } }, { action: { contains: "LOGIN" } }, { action: { contains: "SECURITY" } }] }, orderBy: { createdAt: "desc" }, include: { user: { select: { name: true, email: true } } }, take: 6 }),
+    // The same lines as the log of the Console: nothing of what a client does in its own space.
+    prisma.auditLog.findMany({ where: dtscAuditRows(auditTopicActions("accounts")), orderBy: { createdAt: "desc" }, select: { id: true, action: true, result: true, createdAt: true, user: { select: { name: true } } }, take: 6 }),
+    prisma.auditLog.findMany({ where: { ...dtscAuditRows(auditTopicActions("signin")), result: { not: "SUCCESS" } }, orderBy: { createdAt: "desc" }, select: { id: true, action: true, result: true, createdAt: true, user: { select: { name: true } } }, take: 6 }),
+    getConsoleAiAlertSnapshot({ from: new Date(now.getTime() - 86_400_000), to: now }).then(({ alerts }) => alerts.filter((alert) => alert.state === "TRIGGERED").length),
     prisma.supportTicket.findMany({ where: { resolvedAt: { not: null } }, select: { createdAt: true, resolvedAt: true }, orderBy: { resolvedAt: "desc" }, take: 1000 }),
     // The list behind this count shows modules, so it counts modules.
     prisma.commercialMaturityEvidence.groupBy({ by: ["moduleType", "moduleCode"], where: { ownerValidated: false } }).then((modules) => modules.length),
@@ -156,6 +163,7 @@ export async function getConsoleOverviewMetrics(input: {
     { id: "urgent-tickets", source: tr("Demandes de support"), priority: "CRITICAL", title: tr("Tickets urgents"), detail: tr("Tickets urgents encore ouverts."), count: criticalTickets, href: getConsoleSectionHref("support", { priority: "URGENT", open: "1" }), capability: "CONSOLE_SUPPORT_MANAGE", dueAt: null },
     { id: "webhooks", source: tr("Notifications des services externes"), priority: "HIGH", title: tr("Webhooks en échec"), detail: tr("Événements à examiner ou à relancer."), count: webhookFailures, href: getConsoleSectionHref("security-audit", { source: "WEBHOOK", result: "FAILED", ...interval }), capability: "CONSOLE_WEBHOOK_RETRY", dueAt: null },
     { id: "incidents", source: tr("Incidents de la plateforme"), priority: "CRITICAL", title: tr("Incidents ouverts"), detail: tr("Incidents de la plateforme non résolus."), count: incidentCount, href: getConsoleSectionHref("security-audit", { incidents: "open", focus: "security-incidents" }), capability: "CONSOLE_SECURITY_MANAGE", dueAt: null },
+    { id: "ai-alerts", source: tr("Assistant IA"), priority: "HIGH", title: tr("Alertes de l’IA"), detail: tr("Seuil atteint ces dernières 24 heures."), count: aiAlerts, href: getConsoleSectionHref("ai-control-center", { focus: "ai-safety", period: "1" }), capability: "CONSOLE_AI_READ", dueAt: null },
     { id: "maturity", source: tr("Preuves de maturité"), priority: "MEDIUM", title: tr("Preuves de maturité en attente"), detail: tr("Preuves non validées ou recette non exécutée."), count: maturityEvidencePending, href: getConsoleSectionHref("module-maturity", { validation: "pending" }), capability: "CONSOLE_MODULE_MATURITY_MANAGE", dueAt: null },
   ] satisfies ConsoleActionItem[]).filter((item) => item.count > 0);
 
@@ -172,10 +180,11 @@ export async function getConsoleOverviewMetrics(input: {
     { code: "CALLS", label: tr("Appels audio/vidéo"), status: "UNKNOWN", source: tr("Aucune mesure du fournisseur"), detail: tr("État inconnu sans mesure du fournisseur."), checkedAt: freshness },
   ];
 
+  const event = (row: { id: string; action: string; result: string; createdAt: Date; user: { name: string } | null }) => ({ id: row.id, title: auditLabel(row.action, language) ?? "—", detail: row.user?.name ?? tr("Action système"), severity: row.result, createdAt: row.createdAt.toISOString() });
   const incidentEvents = [
-    ...persistedIncidents.map((event) => ({ id: event.id, title: event.title, detail: `${event.service} · ${event.status}`, severity: event.severity, createdAt: event.startedAt.toISOString() })),
-    ...recentApiIncidents.map((event) => ({ id: event.id, title: `${event.method} ${event.path}`, detail: `HTTP ${event.statusCode}`, severity: "CRITICAL", createdAt: event.createdAt.toISOString() })),
-    ...recentWebhookIncidents.map((event) => ({ id: event.id, title: `${event.provider} · ${event.eventType}`, detail: event.lastError || event.status, severity: "ERROR", createdAt: event.createdAt.toISOString() })),
+    ...persistedIncidents.map((event) => ({ id: event.id, title: event.title, detail: `${event.service} · ${formatEnumLabelForLocale(event.status, language)}`, severity: event.severity, createdAt: event.startedAt.toISOString() })),
+    ...recentApiIncidents.map((event) => ({ id: event.id, title: requestLabel(event.path, event.statusCode, language), detail: tr("Demandes techniques"), severity: "CRITICAL", createdAt: event.createdAt.toISOString() })),
+    ...recentWebhookIncidents.map((event) => ({ id: event.id, title: webhookLabel(event.provider, event.eventType, language), detail: formatEnumLabelForLocale(event.status, language), severity: "ERROR", createdAt: event.createdAt.toISOString() })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 10);
 
   return {
@@ -206,8 +215,8 @@ export async function getConsoleOverviewMetrics(input: {
       actionQueue,
       healthSignals,
       incidents: incidentEvents,
-      sensitiveAudits: sensitiveAudits.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système"), severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
-      securityEvents: securityEvents.map((event) => ({ id: event.id, title: `${event.action} · ${event.entity}`, detail: event.user ? `${event.user.name} · ${event.user.email}` : tr("Action système"), severity: event.result || classifyAuditSeverity(event.action), createdAt: event.createdAt.toISOString() })),
+      sensitiveAudits: sensitiveAudits.map(event),
+      securityEvents: securityEvents.map(event),
       freshness,
     },
   };

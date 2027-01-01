@@ -15,6 +15,7 @@ import { EnterpriseCommandPalette, EnterpriseCommandTrigger } from "@/components
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { DtscFooter } from "@/components/layout/dtsc-footer";
 import { ContextualBackButton, ContextualNavigationHistory } from "@/components/workspace/contextual-back-button";
+import { MaintenanceBanner } from "@/components/layout/maintenance-banner";
 import { NavLinks } from "@/components/layout/nav-links";
 import { DesktopSidebarFrame, DesktopSidebarToggle } from "@/components/layout/desktop-sidebar-frame";
 import { OrganizationContextSwitcher } from "@/components/layout/organization-context-switcher";
@@ -49,6 +50,7 @@ import { getVisibleNotificationWhereForSession } from "@/lib/notification-access
 import { keptNotifications } from "@/lib/notification-retention";
 import { isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
+import { getAppSettings } from "@/lib/settings";
 import { getVisiblePromotionalBannersForUser } from "@/lib/promotional-banners";
 
 export async function AppShell({
@@ -173,6 +175,8 @@ export async function AppShell({
     performanceRecorder.timed("promotionalBanners", getVisiblePromotionalBannersForUser(user.id, user.role)),
   ]);
   performanceRecorder.finish({ organizationContext });
+  // Already read for the notifications above: one read a page.
+  const maintenance = (await getAppSettings()).maintenanceMode;
 
   const activeOrganization = activeOrganizationId
     ? organizationMemberships.find((membership) => membership.organization.id === activeOrganizationId)?.organization || null
@@ -305,7 +309,7 @@ export async function AppShell({
               </div>
             </div>
           </header>
-          <main className="dtsc-private-main min-w-0 px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-6 lg:pt-6">{children}</main>
+          <main className="dtsc-private-main min-w-0 px-4 pb-36 pt-5 sm:px-6 lg:px-8 lg:pb-6 lg:pt-6">{maintenance ? <MaintenanceBanner staff={dtscInternalContext} locale={user.locale} /> : null}{children}</main>
           {consoleNavigation ? <ConsoleSpacesBar navigation={consoleNavigation} /> : <MobileBottomNavigation
             user={user}
             unreadCollaboratorMessages={unreadCollaboratorMessages}

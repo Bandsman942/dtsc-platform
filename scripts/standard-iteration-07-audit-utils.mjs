@@ -85,8 +85,8 @@ const profiles = {
     has("prisma/schema.prisma", "model FeatureFlag");
     has("prisma/schema.prisma", "model PlatformSettingHistory");
     has("app/api/admin/settings/route.ts", "platformSettingHistory");
-    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
-    noMatch("components/admin/admin-settings-panel.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
+    has("app/api/admin/settings/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
+    noMatch("components/admin/platform-settings-form.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
   },
   security() {
     has("lib/console/console-redaction.ts", "redactConsoleValue");

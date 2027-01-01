@@ -231,7 +231,9 @@ assert.equal(store.grantReads, 1);
 // The screens: one identity dialog, and no writing button for a reader.
 const page = readConsolePages();
 assert.match(page, /<ConsoleIdentityDialog \/>/);
-assert.match(page, /canManageAdminSection\(user, CONSOLE_SECTION_ADMIN_BLOCK/);
+// The page, the record of an account and the menu share one answer (#1533).
+assert.match(page, /const canManage = await canManageConsoleSection\(user, activeSection, adminRoleAccess\);/);
+assert.match(read("lib/console/console-navigation.ts"), /CONSOLE_SECTION_ADMIN_BLOCK\[section\];\s+return Boolean\(block && await canManageAdminSection\(user, block, adminRoleAccess\)\)/);
 assert.match(page, /<PayrollWorkflowPanel locale=\{user\.locale\} canManage=\{canManage\} embedded \/>/);
 assert.match(page, /panel === "payroll-approvals" \|\| panel === "work-approvals" \? canManage && holdsPost/);
 assert.match(page, /<RegisterBoard\s+dataset=\{dataset\} canEdit=\{canManage\}/);

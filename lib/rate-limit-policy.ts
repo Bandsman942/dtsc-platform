@@ -37,6 +37,7 @@ export const RATE_LIMIT_POLICY_RULES: readonly RateLimitPolicyRule[] = [
   { prefix: "public:newsletter:", profile: "security-critical", rationale: "public persistence and outbound mail abuse protection" },
   { prefix: "ai-tool-confirm:", profile: "security-critical", rationale: "confirmed AI tool mutation execution protection" },
   { prefix: "ai-tool-cancel:", profile: "security-critical", rationale: "AI confirmation state mutation protection" },
+  { prefix: "partner-api:", profile: "security-critical", rationale: "partner API key quota: never unlimited when the limiter is down" },
   { prefix: "chat:", profile: "cost-critical", rationale: "model-provider spend protection" },
   { prefix: "chat-v2:", profile: "cost-critical", rationale: "model-provider spend protection" },
   { prefix: "chat-agent:", profile: "cost-critical", rationale: "agent/model-provider spend protection" },
