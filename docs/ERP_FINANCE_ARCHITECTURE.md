@@ -124,7 +124,7 @@ The six iteration 5 modules are `PROFESSIONAL_READY` and remain `commercializabl
 ## Jour de l’entreprise (#1527)
 
 - `accountingDate` est un jour, celui que vit l’entreprise dans `Organization.timezone`. `onCompanyDayTx()` (`company-day.ts`) est la seule règle.
-- Une date sans heure, donc à minuit UTC, a été choisie par une personne : elle ne change pas.
+- Une date sans heure ne change pas. Elle est écrite à l’un des deux bords du jour UTC : `00:00:00` pour une date choisie par une personne, `23:59:59` pour la fin d’un mois de paie ou d’une période.
 - Un instant garde son heure si UTC lit le même jour. Sinon il prend le bord le plus proche du jour de l’entreprise : 00:30 à Kinshasa le 1er février donne `2027-02-01T00:00:00.000Z`.
 - La règle s’applique une fois à chaque entrée : `postBusinessEventTx()`, `reverseJournalEntryTx()`, `assertPostingDateCovered()`, l’état de préparation de Finance, la lecture d’un taux, et la création d’une facture, d’un paiement ou d’un avoir de comptoir. Un constructeur d’écriture transmet le moment de sa source, sans le convertir.
 - Un lecteur qui s’arrête à « maintenant » passe par la même règle : juste après minuit, le jour de l’entreprise n’a pas encore commencé en UTC.
