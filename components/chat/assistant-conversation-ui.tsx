@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, Loader2, Paperclip, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
+import { Bot, Check, ChevronDown, ChevronLeft, ChevronRight, FileSearch, ListPlus, Loader2, Paperclip, PlugZap, Plus, Send, Settings2, Sparkles, Square } from "lucide-react";
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AssistantResponseBody } from "@/components/chat/assistant-rich-content";
 import { ASSISTANT_LINK_STYLES, resolveAssistantModuleDeeplinks } from "@/components/chat/assistant-markdown";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { translate } from "@/lib/i18n";
 import { ASSISTANT_ATTACHMENT_ACCEPT } from "@/lib/ai/assistant-attachment-contract";
 import { assistantAttachmentIcon, type ComposerAttachment } from "@/components/chat/assistant-attachments";
+import type { QueuedQuestion } from "@/components/chat/use-queued-questions";
 import { ASSISTANT_COMMAND_GROUPS as COMMAND_GROUPS, assistantCommandQuery, filterAssistantCommands, type AssistantCommand } from "@/lib/ai/assistant-commands";
 
 export type AssistantPreferenceState = {
@@ -154,6 +155,7 @@ export function AssistantComposer({
   attachments,
   locale = "fr",
   compact = false,
+  queue,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -176,6 +178,8 @@ export function AssistantComposer({
   attachments?: { items: ComposerAttachment[]; onFiles: (files: File[]) => void; onRemove: (key: string) => void; message?: string; disabled?: boolean };
   locale?: string | null;
   compact?: boolean;
+  /** Lot 9 3/5: questions typed during an answer wait here, editable and removable, until their turn. */
+  queue?: { items: QueuedQuestion[]; paused: boolean; full: boolean; onEdit: (id: string, content: string) => void; onRemove: (id: string) => void; onSendNow: () => void };
 }) {
   const lang = locale === "en" ? "en" : "fr";
   const t = (key: string) => translate(lang, "aiHarness." + key);
@@ -228,8 +232,10 @@ export function AssistantComposer({
     { key: "connected-apps", label: t("connectedApps"), icon: PlugZap, separatorBefore: Boolean(contextChips?.length || commandItems.length), href: "/ai/apps" },
   ];
   const stopping = Boolean(sending && onStop);
+  const canQueue = Boolean(sending && queue && !queue.full && value.trim());
   return (
     <div data-assistant-composer-root data-compact={compact ? "true" : undefined} className="shrink-0 bg-dtsc-page px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-3">
+      {queue?.items.length ? <QueuedQuestions locale={lang} queue={queue} sending={Boolean(sending)} /> : null}
       <form
         onSubmit={onSubmit}
         onKeyDown={(event) => {
@@ -309,6 +315,11 @@ export function AssistantComposer({
             {attachments?.items.map((item) => <ContextChip key={item.key} locale={lang} label={item.fileName} icon={assistantAttachmentIcon(item.kind, item.status === "uploading")} onRemove={() => attachments.onRemove(item.key)} removeDisabled={item.status === "uploading" || sending} className="max-w-56" />)}
             {activeChips.map((chip) => <ContextChip key={chip.key} locale={lang} label={chip.label} icon={<Check />} onRemove={chip.onClick} removeDisabled={chip.disabled} />)}
           </div>
+          {canQueue ? (
+            <Button type="submit" size="icon" variant="outline" data-assistant-queue-add className="h-11 w-11 shrink-0 rounded-full" aria-label={t("queueAdd")} title={t("queueAdd")}>
+              <ListPlus aria-hidden="true" className="h-4 w-4" />
+            </Button>
+          ) : null}
           {stopping ? (
             <Button type="button" size="icon" variant="outline" onClick={onStop} className="h-11 w-11 shrink-0 rounded-full" aria-label={t("stop")} title={t("stop")}>
               <Square aria-hidden="true" className="h-4 w-4 fill-current" />
@@ -512,4 +523,43 @@ export function AssistantInlineEdit({ locale, initialValue, busy, onCancel, onSu
       <Button type="submit" size="sm" className="min-h-11" disabled={!trimmed || unchanged || busy}>{t("send")}</Button>
     </div>
   </form>;
+}
+
+/** The questions waiting for the current answer to end (lot 9 3/5). */
+function QueuedQuestions({ locale, queue, sending }: { locale: "fr" | "en"; queue: NonNullable<Parameters<typeof AssistantComposer>[0]["queue"]>; sending: boolean }) {
+  const t = (key: string) => translate(locale, "aiHarness." + key);
+  const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
+  const titleId = useId();
+  return (
+    <section data-assistant-queue aria-labelledby={titleId} className="mx-auto mb-2 w-full max-w-[45rem] rounded-group border border-dtsc-border bg-dtsc-surface p-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 px-1">
+        <h2 id={titleId} className="text-meta font-semibold text-dtsc-ink">{t("queueTitle")}</h2>
+        <p role="status" className="min-w-0 flex-1 text-meta text-dtsc-muted">{t(queue.paused ? "queuePaused" : "queueHint")}</p>
+        {queue.paused && !sending ? <Button type="button" size="sm" className="min-h-11" data-assistant-queue-send-now onClick={queue.onSendNow}>{t("queueSendNow")}</Button> : null}
+      </div>
+      <ol className="mt-1 grid min-w-0 gap-1">
+        {queue.items.map((item) => (
+          <li key={item.id} data-assistant-queued className="min-w-0 rounded-control bg-dtsc-soft px-3 py-2">
+            {editing?.id === item.id ? (
+              <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); if (editing.content.trim()) { queue.onEdit(item.id, editing.content); setEditing(null); } }}>
+                <label className="sr-only" htmlFor={`${titleId}-${item.id}`}>{t("queueEdit")}</label>
+                <textarea id={`${titleId}-${item.id}`} value={editing.content} onChange={(event) => setEditing({ id: item.id, content: event.target.value })} rows={2} maxLength={10000}
+                  className="min-h-11 w-full min-w-0 resize-y rounded-control border border-dtsc-border bg-dtsc-surface px-3 py-2 text-body text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus" />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => setEditing(null)}>{t("agentNoteCancel")}</Button>
+                  <Button type="submit" size="sm" className="min-h-11" disabled={!editing.content.trim()}>{t("queueSave")}</Button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex min-w-0 items-start gap-2">
+                <p className="min-w-0 flex-1 whitespace-pre-wrap text-body text-dtsc-ink [overflow-wrap:anywhere]">{item.content}</p>
+                <Button type="button" variant="ghost" size="sm" className="min-h-11 shrink-0" data-assistant-queued-edit onClick={() => setEditing({ id: item.id, content: item.content })}>{t("queueEdit")}</Button>
+                <Button type="button" variant="ghost" size="sm" className="min-h-11 shrink-0" data-assistant-queued-remove onClick={() => queue.onRemove(item.id)}>{t("queueRemove")}</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }

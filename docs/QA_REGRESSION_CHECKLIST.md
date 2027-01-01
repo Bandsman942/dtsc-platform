@@ -101,6 +101,18 @@
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
+## Harnais IA lot 9 3/5 : écrire pendant le travail
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : pendant une exécution, écrire « ajoute aussi le mois dernier » et envoyer ; le message s’affiche « Sera pris à l’étape suivante », puis « Lu par l’agent », et la réponse en tient compte.
+- [ ] Avant sa lecture, modifier un message puis en retirer un autre : l’agent lit le texte modifié et jamais le message retiré. Après sa lecture, Modifier et Retirer disparaissent.
+- [ ] Envoyer un message juste avant la fin : il est marqué non lu ; « Reprendre dans la saisie » le remet dans la saisie.
+- [ ] Six messages de suite : le sixième est refusé avec l’explication prévue. Pendant une carte de validation, un message est accepté et lu après Valider.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : mêmes messages depuis le panneau ; rien n’est envoyé dans le fil du groupe.
+- [ ] IA générale puis IA entreprise : pendant une réponse, taper deux questions ; elles attendent au-dessus de la saisie, se modifient et se retirent, puis partent l’une après l’autre.
+- [ ] Arrêter une réponse avec une question en file : la file est en pause ; « Envoyer maintenant » l’envoie. Une question avec fichier reste dans la saisie, avec l’explication prévue.
+- [ ] Lecteur d’écran : la file et les messages sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
 ## Harnais IA lot 9 2/5 : plan visible et questions
 
 - [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : une demande en plusieurs étapes (par exemple comparer deux périodes de ventes) ; le panneau montre un plan de 3 à 7 étapes, qui avance à mesure ; les étapes de la réponse commencent par le plan.

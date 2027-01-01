@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.101.0 candidate — Console : Plateforme au nouveau design (#1533)
+## 2027-01-01 — v1.102.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
 - Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
@@ -12,6 +12,14 @@
 - Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
 - Délais de traitement : déplacés dans Équipe DTSC → Opérations.
 - Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.101.0 candidate — Harnais IA lot 9 3/5 : écrire pendant le travail (#1522)
+
+- `lib/ai/agent/run-notes.ts` (pur) : un message de 2 000 caractères au plus, cinq en attente par exécution, accepté en `PENDING`, `RUNNING`, `RETRYING`, `WAITING_CONFIRMATION` et `READY_TO_RESUME` ; vue `PENDING`, `READ` ou `UNREAD` (exécution terminée avant lecture).
+- Boucle d’agent : avant chaque tour du modèle, `claimAiAgentRunNotes` marque lus les messages en attente et rend leur texte en une seule instruction SQL ; ils entrent comme message de la personne, et l’étape `NOTE` `READ` est enregistrée. La reprise après validation ou réponse garde les messages déjà lus.
+- `POST /api/ai/agent/runs/[id]/notes`, `PATCH` et `DELETE /api/ai/agent/runs/[id]/notes/[noteId]` : même origine, session, limite de débit, appartenance active, Zod ; seuls les messages non lus de sa propre exécution se modifient ou se retirent (`409 AGENT_NOTE_ALREADY_READ`) ; AuditLog `AI_AGENT_NOTE_ADDED`, `UPDATED`, `REMOVED` sans le texte. `GET /api/ai/agent/runs/[id]` renvoie `notes` et `acceptsNotes`.
+- Interface : `AgentNotes` dans le panneau de l’agent ; dans l’agent de /chat et de l’IA entreprise, la saisie de l’objectif écrit à l’agent pendant son travail ; le Copilote a sa saisie dans le panneau. Discussion : `useQueuedQuestions` (trois questions, dans la page seulement) et la file au-dessus de `AssistantComposer`, avec Modifier, Retirer et « Envoyer maintenant » après un arrêt.
+- Migration `20270101160000_agent_run_notes` : table `AiAgentRunNote`, supprimée avec son exécution ; la conservation de l’assistant entreprise l’efface avec la conversation. Contrat `AI_HARNESS.writeWhileWorking`, `scripts/qa-ai-agent-notes-lot9-3.mjs` dans la régression. Aucune variable d’environnement.
 
 ## 2027-01-01 — v1.100.0 candidate — Harnais IA lot 9 2/5 : plan visible et questions (#1519)
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { AssistantAttachmentChips, useAssistantAttachments } from "@/components/chat/assistant-attachments";
+import { useQueuedQuestions } from "@/components/chat/use-queued-questions";
 import type { AssistantAttachmentView } from "@/lib/ai/assistant-attachment-contract";
 import { Archive, Copy, Download, FolderPlus, Info, Pencil, Pin, PinOff, Plus, RotateCcw, Settings2, Share2, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -144,6 +145,8 @@ export function ChatWorkspaceV2({
   const [selectingVersion, setSelectingVersion] = useState(false);
   const memoryTemplates = useAssistantMemoryTemplates("personal", locale);
   const composerAttachments = useAssistantAttachments({ surface: "CHAT", locale });
+  // Lot 9 3/5: a question typed during an answer waits its turn, in the page only.
+  const queue = useQueuedQuestions(activeConversationId);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [artifactSource, setArtifactSource] = useState<{ conversationId: string; messageId: string } | null>(null);
   const [dailyUsage, setDailyUsage] = useState(usage);
@@ -422,8 +425,15 @@ export function ChatWorkspaceV2({
     event.preventDefault();
     const content = input.trim();
     if (!content || composerAttachments.uploading) return;
+    if (isStreaming) {
+      // Files leave with a question sent now; a queued question is text only.
+      if (composerAttachments.views.length) return toastInfo(translate(locale, "aiHarness.queueNoFiles"));
+      if (queue.add(content)) setInput(""); else toastInfo(translate(locale, "aiHarness.queueFull"));
+      return;
+    }
     await runTurn({ content, attachments: composerAttachments.views });
   }
+
 
   async function runTurn(turn: ChatTurn) {
     const content = turn.content;
@@ -569,6 +579,16 @@ export function ChatWorkspaceV2({
   };
   const providerContextReached = Boolean(activeConversationId && (providerContextId === activeConversationId || messages.filter(message => !message.localOnly).at(-1)?.noticeCode === MODEL_CONTEXT_NOTICE));
   const historyState = (providerContextReached || historyFullId === activeConversationId && activeConversationId) ? "full" : globalChatHistoryState(Math.max(activeConversation?._count?.messages ?? 0, messages.filter(message => !message.localOnly && !message.noticeCode).length));
+  // The next queued question leaves once the answer ends, unless the person stopped it.
+  const runTurnRef = useRef<typeof runTurn | null>(null);
+  useEffect(() => { runTurnRef.current = runTurn; });
+  const queueReady = !isStreaming && !queue.paused && queue.items.length > 0 && !agentActive && !historyRecovery && !recoveringHistory && !activePreference.archivedAt && historyState !== "full";
+  const takeNextQueued = queue.takeNext;
+  useEffect(() => {
+    if (!queueReady || requestRef.current) return;
+    const next = takeNextQueued();
+    if (next) void runTurnRef.current?.({ content: next.content, attachments: [] });
+  }, [queueReady, takeNextQueued]);
   // Persisted on a real selected-model response; the next turn may use a different
   // model or additional sources, so this is advisory, never a quota or hard block.
   const modelContextNear = !providerContextReached && messages.filter(message => !message.localOnly && message.role === "assistant").at(-1)?.contextWindowNear === true;
@@ -719,7 +739,7 @@ export function ChatWorkspaceV2({
         {(historyState !== "available" || modelContextNear) && !isStreaming ? <div role="status" data-chat-history-limit className="mx-auto my-2 flex w-[calc(100%-1.5rem)] max-w-[45rem] shrink-0 flex-wrap items-center gap-2 rounded-control border border-dtsc-warning/30 bg-dtsc-warning-soft px-3 py-2 text-body text-dtsc-ink"><div className="min-w-0 flex-1"><strong className="font-semibold">{providerContextReached ? (en ? "Model context limit reached" : "Limite de contexte du modèle atteinte") : historyState === "full" ? (en ? "Conversation history limit reached" : "Limite d’historique atteinte") : modelContextNear ? translate(locale, "assistantRich.modelContextNear") : (en ? "Approaching the conversation history limit" : "Limite d’historique bientôt atteinte")}</strong><p className="text-meta text-dtsc-muted">{modelContextNear && historyState !== "full" ? translate(locale, "assistantRich.modelContextNearDetail") : (en ? "Start a new conversation to continue. Your old conversation and draft remain available. Review the prepared excerpts before sending." : "Ouvrez une nouvelle conversation pour poursuivre. L’ancienne discussion et son brouillon restent disponibles. Vérifiez les extraits proposés avant de les envoyer.")}</p></div><Button type="button" size="sm" onClick={() => void createConversation(prepareContinuation())} disabled={creating || agentActive || Boolean(historyRecovery) || recoveringHistory}>{en ? "Continue in a new chat" : "Continuer dans un nouveau chat"}</Button></div> : null}
         <div ref={writingAreaRef} data-chat-writing-area className="shrink-0">
           {historyRecovery ? <AssistantHistoryRecovery state={historyRecovery.state} locale={locale} busy={isStreaming || recoveringHistory} onRead={() => void recoverHistory()} /> : null}
-          {mode === "chat" ? <AssistantComposer compact value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => requestRef.current?.abort()} locale={locale} modelLabel={modelLabel} onSettings={openSettings} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: activePreference.useKnowledge, onClick: () => void toggleDocuments() }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} attachments={{ items: composerAttachments.items, onFiles: (files) => void composerAttachments.addFiles(files), onRemove: composerAttachments.remove, message: composerAttachments.message, disabled: isStreaming }} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "Use Sources to choose personal information. ERP data stays in Enterprise AI." : "Choisissez vos informations personnelles dans Sources. Les données ERP restent dans IA Entreprise.")} /> : null}
+          {mode === "chat" ? <AssistantComposer compact value={input} onChange={setInput} onSubmit={sendMessage} placeholder={en ? "Message DTSC Assistant" : "Message à l’Assistant DTSC"} disabled={agentActive || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery) || recoveringHistory} sending={isStreaming} showSendingStatus={!thinkingMessageId} onStop={() => { queue.pause(); requestRef.current?.abort(); }} locale={locale} modelLabel={modelLabel} onSettings={openSettings} contextChips={[{ key: "memory", label: en ? "Memory" : "Mémoire", active: false, onClick: () => setMemoryOpen(true) }, { key: "docs", label: en ? "Personal documents" : "Documents personnels", active: activePreference.useKnowledge, onClick: () => void toggleDocuments() }]} commands={composerCommands} onCommandsOpen={() => void memoryTemplates.load()} attachments={{ items: composerAttachments.items, onFiles: (files) => void composerAttachments.addFiles(files), onRemove: composerAttachments.remove, message: composerAttachments.message, disabled: isStreaming }} queue={{ items: queue.items, paused: queue.paused, full: queue.full, onEdit: queue.edit, onRemove: queue.remove, onSendNow: queue.resume }} helper={activePreference.archivedAt ? (en ? "Restore this conversation before sending a new message." : "Restaurez cette conversation avant d’envoyer un nouveau message.") : (en ? "Use Sources to choose personal information. ERP data stays in Enterprise AI." : "Choisissez vos informations personnelles dans Sources. Les données ERP restent dans IA Entreprise.")} /> : null}
           <div hidden={mode !== "agent"}><AiAgentRunDock variant="chatbot" inline selectedConversationId={activeConversationId} disabled={isStreaming || limitReached || historyState === "full" || Boolean(activePreference.archivedAt) || Boolean(historyRecovery)} onRefreshHistory={refreshAgentHistory} onHistoryLimit={(id, prompt) => { setHistoryFullId(id); setAgentContinuation({ id, prompt }); }} onOpenConversation={id => { setActiveConversationId(id); setHistoryOpen(false); }} onActiveChange={setAgentActive} onViewResult={() => { const node = messageScrollRef.current; if (node) { followOutputRef.current = true; node.scrollTo({ top: node.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }} /></div>
         </div>
       </main>

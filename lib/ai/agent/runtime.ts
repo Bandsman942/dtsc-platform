@@ -5,7 +5,8 @@ import type { AiAgentBudget, AiAgentBudgetRequest, AiAgentCompletion, AiAgentUsa
 import { classifyAiAgentFailure, getAiAgentClientFailureMessage, getAiAgentInternalReasonCode, isRetryableAgentModelError } from "@/lib/ai/agent/failures";
 import { resolveAiAgentBudget, isAgentBudgetExceeded } from "@/lib/ai/agent/policy";
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
-import { askAiAgentQuestion, createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
+import { askAiAgentQuestion, claimAiAgentRunNotes, createAiAgentRun, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
+import { agentNotesMessage } from "@/lib/ai/agent/run-notes";
 import { AGENT_PLAN_INSTRUCTION, AGENT_PLAN_TOOL, AGENT_QUESTION_TOOL, agentControlProviderTools, agentControlResult, parseAgentPlan, parseAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
 import { detectPublicAgentSearchIntent } from "@/lib/ai/mcp/public-knowledge-chat-intent";
@@ -170,6 +171,12 @@ async function createAgentLoopStream(input: AgentLoopInput) {
           let routed: Awaited<ReturnType<typeof routeAiStream>>;
           let turn: Awaited<ReturnType<typeof consumeAiAgentModelTurn>>;
           let modelRetryAttempt = 0;
+          // Lot 9 3/5: what the person wrote while the agent worked is read before the next step.
+          const notes = await claimAiAgentRunNotes({ runId: input.runId, stepIndex: currentStep });
+          if (notes.length) {
+            messages.push({ role: "user", content: agentNotesMessage(notes, input.locale) });
+            await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep, kind: "NOTE", status: "READ", metadata: { count: notes.length } });
+          }
           while (true) {
             try {
               const shouldSynthesize = hasStructuredToolContext && (
