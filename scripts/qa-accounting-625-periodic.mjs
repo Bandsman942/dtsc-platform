@@ -60,7 +60,7 @@ containsAll(schemas, ["RECURRING", "ACCRUAL", "DEFERRAL", "ALLOCATION", "MONTHLY
 const service = read(servicePath);
 containsAll(service, [
   "TransactionIsolationLevel.Serializable",
-  "getPostingPeriod(tx, organizationId, input.accountingDate)",
+  "getPostingPeriod(tx, organizationId, input.accountingDate, { provisionForActor: actorUserId })",
   'status !== "ACTIVE"',
   "organizationId_occurrenceKey",
   "validateAccountingDimensions",

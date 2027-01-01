@@ -115,6 +115,8 @@ jobs:
         run: pnpm qa:erp-quote-prisma-postgres-1198
       - name: "Data Intelligence #1228 quantity and conversion contracts"
         run: pnpm qa:data-intelligence-1228
+      - name: "Fiscal rollover #1521 PostgreSQL"
+        run: node scripts/qa-fiscal-rollover-1521-postgres.mjs
       - name: "Data Intelligence #1228 PostgreSQL physical quantity capacity"
         run: pnpm qa:data-intelligence-1228:postgres
         env:
@@ -1031,7 +1033,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
             if curl --fail --silent http://127.0.0.1:3001/auth/sign-in >/dev/null; then
-              if pnpm exec playwright test tests/e2e/issue-1499-openai-reserve.spec.mjs --browser=chromium --workers=1; then exit 0; fi
+              if pnpm exec playwright test tests/e2e/issue-1499-openai-reserve.spec.mjs tests/e2e/issue-1514-sensitive-documents.spec.mjs --browser=chromium --workers=1; then exit 0; fi
               cat /tmp/dtsc-qa1499.log
               exit 1
             fi

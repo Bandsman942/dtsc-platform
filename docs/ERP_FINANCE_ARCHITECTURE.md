@@ -120,3 +120,13 @@ Financial evidence uses the common private document system with structural entit
 The six iteration 5 modules are `PROFESSIONAL_READY` and remain `commercializable: false` until explicit owner-confirmed authenticated manual E2E validation, stable Production from `main`, and commercial acceptance.
 
 **Tests E2E manuels préparés — validation du propriétaire en attente.**
+
+## Changement d’exercice (#1521)
+
+- **Calendrier géré par DTSC.** Plan actif `DTSC-SYSTEM-OHADA` : `ensureSystemFiscalCalendarForDateTx()` crée l’exercice civil et ses douze périodes à la première écriture datée hors de tout exercice.
+- **Calendrier de l’entreprise.** Tout autre plan, ou tout exercice déjà présent à cette date, même en brouillon : rien n’est créé ni ouvert à sa place.
+- **Écriture.** Un service qui écrit sans passer par `postBusinessEventTx()` appelle `getPostingPeriod()` avec `provisionForActor`.
+- **Contrôle ou aperçu.** `assertPostingDateCovered()` rend le verdict de l’écriture à venir et n’écrit rien.
+- **Dernier jour.** Une date de fin saisie vaut minuit au début du jour. Comparer avec `coversFiscalDate()` ou `endOfFiscalDay()`, jamais avec l’heure.
+
+Preuves : `scripts/qa-fiscal-rollover-1521.mjs` et `scripts/qa-fiscal-rollover-1521-postgres.mjs`.

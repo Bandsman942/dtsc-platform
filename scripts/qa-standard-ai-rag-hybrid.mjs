@@ -8,6 +8,7 @@ const expect = (condition, message) => {
 
 const personal = read("lib/rag.ts");
 const enterprise = read("lib/enterprise-ai/knowledge.ts");
+const classifier = read("lib/enterprise-ai/knowledge-classification.ts");
 const chat = read("app/api/enterprise/ai/chat/route.ts");
 const reranking = read("lib/ai/reranking.ts");
 
@@ -24,7 +25,7 @@ for (const classification of [
   "FINANCIAL_SENSITIVE",
   "LEGAL_SENSITIVE",
 ]) {
-  expect(enterprise.includes(classification), `Missing RAG classification: ${classification}`);
+  expect(classifier.includes(classification), `Missing RAG classification: ${classification}`);
 }
 expect(chat.includes("knowledge.dataClassifications"), "Retrieved classifications must be propagated into model policy");
 expect(chat.includes("dataClassifications: routeDataClassifications"), "Policy Router must receive merged RAG classifications");

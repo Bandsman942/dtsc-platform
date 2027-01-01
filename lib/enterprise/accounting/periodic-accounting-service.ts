@@ -363,7 +363,7 @@ export async function executePeriodicAccountingTemplate(
     }
     assertCadenceEligible(template, input.accountingDate);
 
-    const period = await getPostingPeriod(tx, organizationId, input.accountingDate);
+    const period = await getPostingPeriod(tx, organizationId, input.accountingDate, { provisionForActor: actorUserId });
     const occurrenceKey = template.cadence === "MANUAL"
       ? `${organizationId}:PERIODIC:${template.code}:${normalizedDateKey(input.accountingDate)}`
       : `${organizationId}:PERIODIC:${template.code}:${period.id}`;

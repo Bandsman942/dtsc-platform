@@ -70,7 +70,7 @@ export async function reversePostedSupplierClaimCompensation(
 
     // A correction in a closed/soft-closed period is forbidden. The original
     // booked date remains untouched; the inverse uses a NEW open period.
-    await getPostingPeriod(tx, organizationId, correctionDate);
+    await getPostingPeriod(tx, organizationId, correctionDate, { provisionForActor: actorUserId });
 
     const payablePointer = await tx.enterprisePayable.findFirst({
       where: { organizationId, id: posted.payableId }, select: { supplierInvoiceId: true },

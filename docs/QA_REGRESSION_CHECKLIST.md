@@ -10,6 +10,17 @@
 - [ ] Une ancienne notification de paie ou de prestation ouvre la bonne vue.
 - [ ] Les mêmes écrans en anglais et en sombre.
 
+## Changement d’année · #1521
+
+- [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.
+- [ ] Boutique qui tient sa comptabilité, sans exercice 2027 : la vente est refusée avec « période comptable à ouvrir ».
+
+## Documents d’entreprise sensibles · #1514
+
+- [ ] Assistant d’entreprise, « Sources internes », « Ajouter une source » : le sujet « Finance » affiche l’explication et bloque l’envoi.
+- [ ] Sujet « Général » : la confirmation s’affiche, puis le document devient « Prêt ».
+- [ ] Un document finance déjà en échec donne sa raison, sans « Relancer la préparation ».
+
 ## Assistant du site public et secours · #1503
 
 - [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.

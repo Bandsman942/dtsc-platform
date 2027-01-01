@@ -33,7 +33,7 @@ for (const code of [
   assert.ok(messages.includes(code), `Missing localized user message ${code}`);
 }
 has(paymentService, /enterpriseInventoryCostLayer\.findMany\(/, "Check real cost layers, not physical stock quantity alone");
-has(paymentService, /getPostingPeriod\(tx, organizationId, payment\.paymentDate/, "Account for financial period");
+has(paymentService, /assertPostingDateCovered\(tx, organizationId, payment\.paymentDate/, "Account for financial period");
 has(paymentService, /resolveEnterpriseFinanceReadiness\(/, "Check accounting mappings and journals");
 has(paymentService, /const requiredByItem = new Map<string, Prisma\.Decimal>\(\)/, "Aggregate duplicate product quantities before valuation preflight");
 has(paymentService, /const available = layers\.filter\(\(layer\) => layer\.currencyCode === currency\)/, "Valuation is calculated only in the resolved cost currency");

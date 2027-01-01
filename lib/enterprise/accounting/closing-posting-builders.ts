@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { resolveC5SemanticAliasAccount } from "@/lib/enterprise/accounting/c5-semantic-aliases";
 import { getFinanceConfiguration, resolveExchangeRateDetails, snapshotExchangeRate } from "@/lib/enterprise/accounting/currency";
+import { endOfFiscalDay } from "@/lib/enterprise/accounting/fiscal-day";
 import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { money, sumDecimals } from "@/lib/enterprise/accounting/helpers";
 import type { PostingBuilder, PostingDocument, PostingLineDraft } from "@/lib/enterprise/accounting/posting-types";
@@ -106,7 +107,7 @@ export const buildClosingFxRevaluationPosting: PostingBuilder = async (tx, input
       ON a.id = l."ledgerAccountId" AND a."organizationId" = l."organizationId"
     WHERE l."organizationId" = ${input.organizationId}
       AND e.status IN ('POSTED', 'REVERSED')
-      AND e."accountingDate" <= ${period.endDate}
+      AND e."accountingDate" <= ${endOfFiscalDay(period.endDate)}
       AND l."transactionCurrencyCode" = ${currencyCode}
       AND l."transactionAmount" IS NOT NULL
       AND (
@@ -216,7 +217,7 @@ export const buildYearEndClosingPosting: PostingBuilder = async (tx, input) => {
     WHERE a."organizationId" = ${input.organizationId}
       AND a."accountType" IN ('REVENUE', 'OTHER_INCOME', 'EXPENSE', 'OTHER_EXPENSE')
       AND e.status IN ('POSTED', 'REVERSED')
-      AND e."accountingDate" BETWEEN ${fiscalYear.startDate} AND ${fiscalYear.endDate}
+      AND e."accountingDate" BETWEEN ${fiscalYear.startDate} AND ${endOfFiscalDay(fiscalYear.endDate)}
     GROUP BY a.id
     HAVING ABS(COALESCE(SUM(l.debit - l.credit), 0)) > 0.000001
     ORDER BY a.id ASC

@@ -1,8 +1,6 @@
 import { createEmbeddings, getEmbeddingIndexVersion } from "@/lib/ai/embeddings";
-import {
-  indexPreparedEnterpriseAiKnowledgeSource,
-  resolveKnowledgeDataClassification,
-} from "@/lib/enterprise-ai/knowledge";
+import { indexPreparedEnterpriseAiKnowledgeSource } from "@/lib/enterprise-ai/knowledge";
+import { resolveKnowledgeDataClassification } from "@/lib/enterprise-ai/knowledge-classification";
 import { RAG_CHUNKING_VERSION } from "@/lib/rag";
 import { prisma } from "@/lib/prisma";
 
@@ -25,13 +23,13 @@ export async function reindexEnterpriseAiKnowledgeSource({
   });
   if (!source?.extractedText) throw new Error("KNOWLEDGE_SOURCE_NOT_PREPARED");
 
-  const definition = (await createEmbeddings([])).definition;
-  const indexVersion = getEmbeddingIndexVersion(definition);
   const dataClassification = resolveKnowledgeDataClassification({
     confidentiality: source.confidentiality,
     sectorCode: source.sectorCode,
     moduleCode: source.moduleCode,
   });
+  const definition = (await createEmbeddings([], [dataClassification])).definition;
+  const indexVersion = getEmbeddingIndexVersion(definition);
 
   await prisma.$executeRawUnsafe(
     `UPDATE "EnterpriseAiKnowledgeSource"

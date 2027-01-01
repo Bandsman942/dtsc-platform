@@ -11,6 +11,22 @@
 - Libellés : les 338 états et choix des formulaires ont leurs mots en français et en anglais ; 248 en manquaient.
 - Migration `20270101100000_dtsc_record_archive` : une table nouvelle, aucune donnée existante modifiée. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
 
+## 2027-01-01 — v1.96.3 candidate — Changement d’année : ventes et transferts acceptés (#1521)
+
+- Le contrôle fait avant une vente refusait toute vente sans exercice déjà créé. Il suit maintenant la règle de l’écriture : l’exercice géré par DTSC se crée à la première écriture.
+- Même continuité pour les transferts de trésorerie, les contre-passations, les écritures périodiques et l’annulation d’une compensation fournisseur.
+- Le dernier jour d’un exercice ou d’une période est couvert jusqu’à minuit, y compris dans la clôture, la réévaluation et les états par période.
+- Un exercice tenu par l’entreprise n’est jamais créé, ouvert ni remplacé à sa place.
+- Aucune migration.
+
+## 2027-01-01 — v1.96.2 candidate — Documents d’entreprise sensibles : plus d’envoi à OpenAI (#1514)
+
+- Un document classé santé, paie, finance ou juridique est refusé avant stockage. Le contrôle se répète au dernier point avant le fournisseur, pour l’ajout, la relance et la question.
+- Le sujet se choisit dans une liste, avec l’explication avant l’envoi. Les anciens modules écrits en français sont reconnus : paie, RH, comptabilité, juridique.
+- Un document sensible déjà enregistré ne se relance plus. Un document restauré est « prêt » seulement s’il a un contenu préparé.
+- Corrigé : après l’envoi d’un document, la confirmation s’affiche et la liste se met à jour.
+- Aucune migration.
+
 ## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
 
 - L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
