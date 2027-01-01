@@ -1,6 +1,6 @@
 {
   "name": "dtsc-platform",
-  "version": "1.108.0",
+  "version": "1.109.0",
   "private": true,
   "license": "UNLICENSED",
   "engines": {
@@ -512,6 +512,7 @@
     "qa:health-preflight": "pnpm qa:health-01 && pnpm qa:health-02 && pnpm qa:health-03 && pnpm qa:health-04 && pnpm qa:health-05 && pnpm qa:health-06",
     "qa:health-field-encryption-1455:postgres": "node scripts/qa-health-field-encryption-postgres-1455.mjs",
     "qa:health-field-encryption-1468:postgres": "node scripts/qa-health-field-encryption-postgres-1468.mjs",
+    "qa:partner-api-consent-1544:postgres": "node --no-warnings --experimental-strip-types scripts/qa-partner-api-consent-postgres-1544.mjs",
     "qa:partner-api-v1-lot2:postgres": "node --no-warnings --experimental-strip-types scripts/qa-partner-api-v1-postgres-lot2.mjs",
     "qa:partner-api-1538:postgres": "node --no-warnings --experimental-strip-types scripts/qa-partner-api-access-postgres-1538.mjs",
     "qa:health-retention-guard-1476:postgres": "node scripts/qa-health-retention-guard-postgres-1476.mjs",

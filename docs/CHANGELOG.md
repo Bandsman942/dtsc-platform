@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.108.0 candidate — Rapports et Workflows au nouveau design (#1532)
+## 2027-01-01 — v1.109.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
 - Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Les rapports déjà préparés ne changent pas.
@@ -12,6 +12,11 @@
 - Passages nommés d’après leur fiche ; un participant ne lit que son étape.
 - Le lien d’un passage vers son activité d’origine, les mots et les formulaires sont partagés avec les autres modules. Aucune migration. Règles : [rapports](REPORTING_2_634.md#règles-depuis-1532), [workflows](ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
 
+## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
+
+- `lib/partner-api/consent.ts` : portées accordables par secteur (pharmacie : catalogue et stock ; clinique : créneaux de rendez-vous ; jamais `partner:read` ni une portée clinique), registre des textes de consentement publiés (vide : un texte n’y entre qu’après relecture juridique), autorisation d’un an au plus, vue de l’organisation (partenaires actifs, ses autorisations et leur état).
+- `GET` et `POST /api/enterprise/[organizationId]/partner-access` (`action` `grant` ou `revoke`, un seul fichier de route pour tenir le budget ROUTES-01) : administrateur de l’organisation active (`ADMIN_DASHBOARD`, `manage`), même origine, limite `enterprise-partner-access:` en `security-critical`, Zod strict, `ApiLog` ; l’`AuditLog` est écrit par `lib/partner-api/access.ts`.
+- `scripts/qa-partner-api-consent-postgres-1544.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3--consentement-des-établissements).
 ## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
 
 - Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
