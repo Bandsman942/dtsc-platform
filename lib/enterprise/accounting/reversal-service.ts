@@ -126,7 +126,7 @@ export async function reverseJournalEntryTx(
     });
   }
 
-  const period = await getPostingPeriod(tx, organizationId, input.accountingDate, { allowSoftClosed: !refundInverse });
+  const period = await getPostingPeriod(tx, organizationId, input.accountingDate, { allowSoftClosed: !refundInverse, provisionForActor: actorUserId });
   const {assertHistoricalFxLedgerActivityAllowedTx}=await import("@/lib/enterprise/accounting/supplier-return-credit-reconciliation");
   await assertHistoricalFxLedgerActivityAllowedTx(tx,organizationId,original.lines);
   const reversal = await tx.enterpriseJournalEntry.create({

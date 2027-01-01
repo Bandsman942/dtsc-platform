@@ -1,3 +1,4 @@
+import { endOfFiscalDay } from "@/lib/enterprise/accounting/fiscal-day";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 export type AccountingQueryFilters = {
@@ -234,7 +235,7 @@ export async function getAccountingTrialBalance(
   }
 
   const dateFrom = filters.dateFrom || requestedPeriod?.startDate || null;
-  const dateTo = filters.dateTo || requestedPeriod?.endDate || null;
+  const dateTo = filters.dateTo || (requestedPeriod ? endOfFiscalDay(requestedPeriod.endDate) : null);
   const sharedEntryWhere: Prisma.EnterpriseJournalEntryWhereInput = {
     organizationId,
     status: { in: [...LEDGER_BEARING_ENTRY_STATUSES] },
@@ -338,7 +339,7 @@ export async function getAccountingTrialBalance(
   const offset = (page - 1) * pageSize;
   return {
     items: rows.slice(offset, offset + pageSize),
-    period: { dateFrom, dateTo },
+    period: { dateFrom, dateTo: filters.dateTo || requestedPeriod?.endDate || null },
     functionalCurrencyCode: configuration?.functionalCurrencyCode || filters.currencyCode || null,
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
   };
