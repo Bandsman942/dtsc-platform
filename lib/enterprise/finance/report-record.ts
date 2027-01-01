@@ -36,19 +36,24 @@ const words = (value: unknown) => typeof value === "string" ? value : "";
  */
 export async function reportsInPreparation(organizationId: string, userId: string, now = new Date()) {
   const jobs = await prisma.enterpriseDomainEvent.findMany({
-    where: { organizationId, eventType: FINANCE_REPORT_GENERATION_EVENT_TYPE, processingStatus: { in: ["PENDING", "PROCESSING", "FAILED", "DEAD"] }, createdAt: { gte: new Date(now.getTime() - 86_400_000) }, payloadJson: { path: ["actorUserId"], equals: userId } },
-    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, processingStatus: true, lastError: true, payloadJson: true, createdAt: true },
+    where: { organizationId, eventType: FINANCE_REPORT_GENERATION_EVENT_TYPE, createdAt: { gte: new Date(now.getTime() - 86_400_000) }, payloadJson: { path: ["actorUserId"], equals: userId } },
+    orderBy: { createdAt: "desc" }, take: 60, select: { id: true, processingStatus: true, lastError: true, payloadJson: true, createdAt: true },
   });
-  const seen = new Set<string>();
+  const seen = new Set<string>(), askedSince = new Set<string>();
   return jobs.flatMap((job) => {
     const input = asked(job.payloadJson).input || {};
     // The same question asked several times is one line: the last one.
     const same = JSON.stringify(input);
     if (seen.has(same)) return [];
     seen.add(same);
-    const failed = enterpriseBulkJobStatus(job.processingStatus) === "DEAD";
+    const status = enterpriseBulkJobStatus(job.processingStatus), type = words(input.reportType);
+    const failed = status === "DEAD";
+    // A failure is over once the same kind of report was asked for again.
+    const over = status === "COMPLETED" || (failed && askedSince.has(type));
+    askedSince.add(type);
+    if (over) return [];
     return [{
-      id: job.id, failed, failure: failed ? reportFailure(job.lastError) : null, requestedAt: job.createdAt, title: words(input.title), reportType: words(input.reportType),
+      id: job.id, failed, failure: failed ? reportFailure(job.lastError) : null, requestedAt: job.createdAt, title: words(input.title), reportType: type,
       periodFrom: words(input.periodStart) || null, periodTo: words(input.periodEnd) || null, currency: words(input.currency) || null, input: failed ? input : null,
     }];
   });

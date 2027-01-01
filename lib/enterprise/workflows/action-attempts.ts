@@ -1,5 +1,6 @@
 import { getWorkflowRecoveryMessage } from "@/lib/enterprise/workflows/recovery-messages";
 import { Prisma } from "@prisma/client";
+import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { WORKFLOW_LIMITS } from "@/lib/enterprise/workflows/constants";
 import { EnterpriseWorkflowError, safeWorkflowFailureMessage } from "@/lib/enterprise/workflows/errors";
 import { requireWorkflowExecution, workflowLeaseLost } from "@/lib/enterprise/workflows/execution-lease";
@@ -55,6 +56,14 @@ export async function completeWorkflowActionAttempt(attempt: AttemptIdentity, re
     data: { status: "SUCCEEDED", completedAt: new Date(), resultEntityType: result?.entityType || null, resultEntityId: result?.entityId || null, errorCategory: null, errorCode: null, errorMessage: null },
   });
   if (completed.count !== 1) throw workflowLeaseLost();
+}
+
+/**
+ * A domain service refuses inside its own transaction: nothing was written, and its reason says what to correct. It is not a result
+ * to check: the step can be done again once the cause is gone. Any other failure may have happened after the write, and stays uncertain.
+ */
+export function workflowRefusal(error: unknown) {
+  return error instanceof EnterpriseCoreV2Error && error.status < 500 ? new EnterpriseWorkflowError(error.message, error.status, error.code, "BUSINESS") : null;
 }
 
 export async function failWorkflowActionAttempt(attempt: AttemptIdentity, error: unknown, safeToRetry = false) {

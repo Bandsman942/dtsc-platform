@@ -41,19 +41,20 @@ export async function GET(req: Request, { params }: Params) {
   ];
   const where: Where = { AND: [scope === "ARCHIVED" ? archived : visible, ...filters, ...(status ? [{ status }] : [])] };
   const count = (...parts: Where[]) => prisma.enterpriseReport.count({ where: { AND: parts } });
-  const [rows, total, generated, publishedCount, filed, latest, programmed, preparing] = await Promise.all([
+  const [rows, total, generated, publishedCount, filed, latest, programmed, preparing, all] = await Promise.all([
     prisma.enterpriseReport.findMany({ where, select: REPORT_ROW, orderBy: [{ generatedAt: "desc" }, { id: "asc" }], skip: (page.page - 1) * page.pageSize, take: page.pageSize }),
     prisma.enterpriseReport.count({ where }),
     count(visible, ...filters, { status: "GENERATED" }), count(visible, ...filters, { status: "PUBLISHED" }), access.canManage ? count(archived, ...filters) : undefined,
     prisma.enterpriseReport.findFirst({ where: { AND: [visible, ...(closed.length ? [{ reportType: { notIn: closed } }] : [])] }, orderBy: { generatedAt: "desc" }, select: { generatedAt: true } }),
     access.canManage ? prisma.enterpriseReportSchedule.count({ where: { organizationId, archivedAt: null } }) : undefined,
     reportsInPreparation(organizationId, session.userId),
+    count(visible, ...(closed.length ? [{ reportType: { notIn: closed } }] : [])),
   ]);
 
   const items = (await presentReports(rows, access)).map((item) => ({ ...item, capabilities: { canPublish: item.actions.includes("PUBLISH"), canArchive: item.actions.includes("ARCHIVE") } }));
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "reports", page: page.page, pageSize: page.pageSize } });
   return NextResponse.json({
-    items, preparing, today: clock.today, timezone: clock.timezone,
+    items, preparing, all, today: clock.today, timezone: clock.timezone,
     metrics: { generated: total, published: publishedCount }, latestGeneratedAt: latest?.generatedAt || null,
     statusTotals: { GENERATED: generated, PUBLISHED: publishedCount, ...(filed === undefined ? {} : { ARCHIVED: filed }) },
     ...(programmed === undefined ? {} : { programmed }),
