@@ -2125,7 +2125,7 @@
     "field_lineName": "Ligne budgétaire",
     "field_plannedAmount": "Montant prévisionnel",
     "procurementReport": "Rapport des achats ERP",
-    "procurementReportHelp": "Synthèse des achats par statut, enregistrements créés dans la période UTC (jours inclusifs, 366 jours maximum), une devise. Rapport généré dans le module Rapports, non publié ; détails fournisseurs limités à 200 groupes. Aucun achat ni paiement créé.",
+    "procurementReportHelp": "Synthèse des achats par statut, enregistrements créés dans la période, à l’heure de l’entreprise (jours inclus, 366 jours maximum), une devise. Rapport généré dans le module Rapports, non publié ; détails fournisseurs limités à 200 groupes. Aucun achat ni paiement créé.",
     "value_EnterpriseReport": "Rapport ERP",
     "value_GENERATED": "Généré",
     "value_REPORTS": "Rapports",

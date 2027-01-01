@@ -1,7 +1,7 @@
 ## 2027-01-01 — v1.110.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
-- Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Les rapports déjà préparés ne changent pas.
+- Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Le rapport d’achats du Studio suit la même règle et l’annonce. Les rapports déjà préparés ne changent pas.
 - Un rapport demandé reste visible sur tous les appareils pendant sa préparation. Un échec dit sa cause et garde les réponses.
 - Rapports programmés : dans le même formulaire, avec notification quand ils sont prêts ou manquent. Un échec n’arrête plus les suivants. « 7 » et « 30 derniers jours » sont des jours entiers.
 - La publication d’un rapport ne prévient plus que les personnes qui peuvent l’ouvrir.
