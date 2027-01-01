@@ -10,6 +10,8 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 Tâches, demandes internes et validations passent au nouveau design (#1513). Chacun voit d’abord ce qui l’attend : ses tâches en retard, les demandes à traiter, les décisions à prendre avec leur montant et leur demandeur. Un membre avance sur ses tâches et répond aux demandes sans diriger le module. Un service de rappels unique prévient la personne chargée avant une échéance : tâches, demandes, validations, contrats, devis, factures, entretiens, matériel, projets et lots. Chaque entreprise règle ses délais. Le service reste coupé tant que DTSC ne l’active pas.
 
+Changement d’année (#1521) : une boutique vend et transfère de nouveau dès le 1er janvier. L’exercice que DTSC gère pour l’entreprise se poursuit à la première écriture, et un contrôle fait avant une vente ne la refuse plus à tort. Le dernier jour d’une période est couvert en entier. Une entreprise qui tient sa propre comptabilité ouvre elle-même son exercice. [Règles](docs/ERP_FINANCE_ARCHITECTURE.md#changement-dexercice-1521)
+
 Un document d’entreprise classé santé, paie, finance ou juridique ne part plus chez OpenAI (#1514) : il est refusé avant tout stockage, avec la raison. Le sujet se choisit dans une liste. L’ajout d’un document confirme maintenant l’envoi et met la liste à jour. [Règles](docs/STANDARD_AI_DATA_CLASSIFICATION.md)
 
 L’assistant du site public garde lui aussi OpenAI en secours (#1503) : il appelle d’abord les modèles sans conservation des données.

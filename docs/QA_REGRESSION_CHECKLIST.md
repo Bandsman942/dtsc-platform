@@ -1,3 +1,8 @@
+## Changement d’année · #1521
+
+- [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.
+- [ ] Boutique qui tient sa comptabilité, sans exercice 2027 : la vente est refusée avec « période comptable à ouvrir ».
+
 ## Documents d’entreprise sensibles · #1514
 
 - [ ] Assistant d’entreprise, « Sources internes », « Ajouter une source » : le sujet « Finance » affiche l’explication et bloque l’envoi.

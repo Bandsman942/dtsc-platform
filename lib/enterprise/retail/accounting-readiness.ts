@@ -1,4 +1,6 @@
 import { getEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
+import { coversFiscalDate } from "@/lib/enterprise/accounting/fiscal-day";
+import { willProvisionSystemFiscalCalendarTx } from "@/lib/enterprise/accounting/system-accounting-continuity";
 import { prisma } from "@/lib/prisma";
 
 const RETAIL_REQUIRED_ACCOUNT_MAPPINGS = ["SALES_REVENUE", "TAX_PAYABLE", "COST_OF_SALES", "INVENTORY"] as const;
@@ -26,13 +28,14 @@ export async function getRetailAccountingReadiness(organizationId: string, at = 
       where: {
         organizationId,
         fiscalYear: { status: "OPEN" },
-        startDate: { lte: at },
-        endDate: { gte: at },
+        ...coversFiscalDate(at),
         status: "OPEN",
       },
       select: { id: true, status: true, fiscalYear: { select: { id: true, status: true } } },
     }),
   ]);
+  // The calendar that DTSC keeps continues at the first entry: the shop is ready (#1521).
+  const postingPeriodAvailable = Boolean(currentPeriod) || await prisma.$transaction((tx) => willProvisionSystemFiscalCalendarTx(tx, organizationId, at));
 
   const mappingSet = new Set(
     mappings
@@ -48,7 +51,7 @@ export async function getRetailAccountingReadiness(organizationId: string, at = 
     functionalCurrencyConfigured: Boolean(financeReadiness.configuration?.functionalCurrencyCode),
     requiredMappingsConfigured: missingMappings.length === 0,
     requiredJournalsConfigured: missingJournals.length === 0,
-    postingPeriodAvailable: Boolean(currentPeriod),
+    postingPeriodAvailable,
   };
 
   return {

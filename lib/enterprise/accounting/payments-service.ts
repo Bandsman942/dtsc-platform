@@ -7,7 +7,7 @@ import { assertActiveClientOrganization, financeReference, money, publishFinance
 import { postBusinessEvent, postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import { reverseJournalEntryTx } from "@/lib/enterprise/accounting/reversal-service";
 import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
-import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
+import { assertPostingDateCovered } from "@/lib/enterprise/accounting/periods";
 import { tryGrantRetailOmnichannelCashbackTx } from "@/lib/enterprise/relationship-benefits/omnichannel-cashback";
 import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { assertRetailInvoicePaymentScopeTx, postPaidRetailInvoiceStockTx } from "@/lib/enterprise/retail/invoice-checkout";
@@ -727,7 +727,7 @@ export async function inspectEnterprisePaymentConfirmation(
   }
   try {
     await prisma.$transaction(async (tx) => {
-      await getPostingPeriod(tx, organizationId, payment.paymentDate, { allowSoftClosed: true });
+      await assertPostingDateCovered(tx, organizationId, payment.paymentDate, { allowSoftClosed: true });
     });
   } catch (error) {
     if (error instanceof EnterpriseAccountingError) return blocked(error.code);

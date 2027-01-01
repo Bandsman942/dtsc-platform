@@ -165,7 +165,7 @@ if (retailExecution.indexOf("assertRetailSaleAccountingPreflight") > retailExecu
 
 requireTokens(retailPreflight, [
   'const configuration = await assertFinanceReady(tx, organizationId)',
-  'await getPostingPeriod(tx, organizationId, accountingDate)',
+  'await assertPostingDateCovered(tx, organizationId, accountingDate)',
   'await resolveExchangeRate(tx, {',
   'trackInventory: true',
   'inventoryByCatalogId.get(line.catalogItemId)',

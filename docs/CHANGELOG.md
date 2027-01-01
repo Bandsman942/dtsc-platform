@@ -10,6 +10,14 @@
 - Service de rappels pour douze sortes de dates, réglable par entreprise dans Administration › Paramètres. Désactivé tant que la plateforme ne l’active pas. Un devis s’ouvre depuis son rappel.
 - Aucune migration. [Règles](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#règles-depuis-1513).
 
+## 2027-01-01 — v1.96.3 candidate — Changement d’année : ventes et transferts acceptés (#1521)
+
+- Le contrôle fait avant une vente refusait toute vente sans exercice déjà créé. Il suit maintenant la règle de l’écriture : l’exercice géré par DTSC se crée à la première écriture.
+- Même continuité pour les transferts de trésorerie, les contre-passations, les écritures périodiques et l’annulation d’une compensation fournisseur.
+- Le dernier jour d’un exercice ou d’une période est couvert jusqu’à minuit, y compris dans la clôture, la réévaluation et les états par période.
+- Un exercice tenu par l’entreprise n’est jamais créé, ouvert ni remplacé à sa place.
+- Aucune migration.
+
 ## 2027-01-01 — v1.96.2 candidate — Documents d’entreprise sensibles : plus d’envoi à OpenAI (#1514)
 
 - Un document classé santé, paie, finance ou juridique est refusé avant stockage. Le contrôle se répète au dernier point avant le fournisseur, pour l’ajout, la relance et la question.
