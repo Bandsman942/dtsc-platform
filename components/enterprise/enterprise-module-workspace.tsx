@@ -96,9 +96,7 @@ export function EnterpriseModuleWorkspace({
   const guideCode = ENTERPRISE_MODULE_GUIDE_MAP[enterpriseModule.code];
   const iteration06Guide = enterpriseModule.code === "FINANCE_BUDGETS"
     ? getIteration06UserGuide("FINANCE_BUDGETS", locale)
-    : enterpriseModule.code === "REPORTS"
-      ? getIteration06UserGuide("REPORTS", locale)
-      : null;
+    : null;
   const guide = iteration06Guide || getIteration04UserGuide(guideCode);
 
   const availableActions = activityBlocks.length > 0 ? (
@@ -144,11 +142,12 @@ export function EnterpriseModuleWorkspace({
   if (enterpriseModule.code === "MEETINGS") return <EnterpriseMeetingsWorkspace {...daily} {...people} />;
   if (enterpriseModule.code === "REPORTS") return <EnterpriseReportsWorkspace {...daily} organizationLogoUrl={organizationLogoUrl} members={people.members} canCreate={canCreate} canManage={canManage} legacyRecords={coreRecords.filter((record) => record.recordType === "REPORT")}
     footer={<><EnterpriseFinanceRelatedLinks organizationId={organizationId} fromCode="REPORTS" locale={locale} />{daily.footer}</>} />;
-  if (enterpriseModule.code === "WORKFLOWS") return <EnterpriseWorkflowsWorkspace organizationId={organizationId} organizationName={organizationName} title={enterpriseModule.label} footer={daily.footer} />;
+  if (enterpriseModule.code === "WORKFLOWS") return <EnterpriseWorkflowsWorkspace organizationId={organizationId} organizationName={organizationName} title={enterpriseModule.label} footer={daily.footer}
+    former={coreData.workflows.map((item) => ({ id: item.id, title: item.labelFr, description: null, status: item.isEnabled ? "ACTIVE" : "INACTIVE", updatedAt: item.updatedAt.toISOString() }))} />;
   if (enterpriseModule.code === "DOCUMENTS") return <EnterpriseDocumentsWorkspace {...daily} {...people} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />;
 
   return (
-    <ModuleWorkspace density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
+    <ModuleWorkspace density="comfortable">
       <ModuleHeader
         eyebrow={enterpriseModule.isCore ? tw("commonFoundation") : enterpriseModule.category}
         title={enterpriseModule.label}
@@ -198,7 +197,7 @@ export function EnterpriseModuleWorkspace({
         </ModuleMetrics>
       ) : null}
 
-      <ModuleContent density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
+      <ModuleContent density="comfortable">
         {enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
           <div className="grid gap-8">
             <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />

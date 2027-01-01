@@ -12,7 +12,7 @@ import { professionalErpDateTime, useProfessionalErpLocale } from "@/components/
 import { ProfessionalLoading, ProfessionalTabs, professionalMutation, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
 import { ProjectActDialog, type ProjectAct } from "@/components/enterprise/professional/project-acts";
 import { useAddress } from "@/components/enterprise/professional/register-parts";
-import { workError, workText } from "@/components/enterprise/professional/work-parts";
+import { FormerRecords, workError, workText, type FormerRecord } from "@/components/enterprise/professional/work-parts";
 import { WorkflowEditor } from "@/components/enterprise/professional/workflow-editor";
 import { NewWorkflowForm, PublishWorkflowDialog, StartWorkflowForm, type Start } from "@/components/enterprise/professional/workflow-forms";
 import { DefinitionBody, RunBody } from "@/components/enterprise/professional/workflow-record";
@@ -21,12 +21,12 @@ import { Button } from "@/components/ui/button";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { BusinessListItem } from "@/components/workspace/business-list";
 import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
-import { ModuleHeader, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
 import { isStopped, type DefinitionAction, type RunAction } from "@/lib/enterprise/workflows/run-rules";
 
 type Tab = "STOPPED" | "ALL" | "RUNS";
 type Timing = { completedSamples: number; completedLatency: { p50: number | null }; waitingSamples: number; oldestWaitingAgeMs: number | null };
-type DefinitionExtra = { stopped?: number; templates?: Template[]; starts?: Start[]; legacy?: { count: number }; statusTotals?: Record<string, number> };
+type DefinitionExtra = { stopped?: number; templates?: Template[]; starts?: Start[]; statusTotals?: Record<string, number> };
 type RunExtra = { stopped?: number; observability?: Timing; statusTotals?: Record<string, number> };
 type Asked = { kind: "new" } | { kind: "start"; definition: Pick<DefinitionRow, "id" | "name"> } | { kind: "publish"; record: DefinitionRecord };
 const DEFINITION_ICONS: Record<DefinitionAction, BusinessContextAction["icon"]> = { START: Play, PUBLISH: Send, EDIT: Pencil, RETIRE: CircleStop, ARCHIVE: Archive };
@@ -35,7 +35,7 @@ const RUN_STATUSES = ["RUNNING", "WAITING_APPROVAL", "WAITING_TIME", "BLOCKED", 
 const ID = /^[A-Za-z0-9_-]{1,191}$/;
 
 /** What the company lets run by itself: what needs someone first, then the workflows, then everything they did. */
-export function EnterpriseWorkflowsWorkspace({ organizationId, organizationName, title, footer }: { organizationId: string; organizationName: string; title: string; footer?: ReactNode }) {
+export function EnterpriseWorkflowsWorkspace({ organizationId, organizationName, title, former = [], footer }: { organizationId: string; organizationName: string; title: string; /** Kept by an older version of the module: read here, and never run. */ former?: FormerRecord[]; footer?: ReactNode }) {
   const locale = useProfessionalErpLocale();
   const t = workText(locale);
   const router = useRouter();
@@ -204,10 +204,10 @@ export function EnterpriseWorkflowsWorkspace({ organizationId, organizationName,
             {entities.length ? <Field label={t("wf.entity")} help=""><NativeSelect value={entity} onChange={setEntity} items={[{ id: "", label: t("wf.allEntities") }, ...entities.map((id) => ({ id, label: entityName(locale, id) }))]} /></Field> : null}
           </>,
         }} item={runRow} after={tab === "RUNS" ? pace : undefined} />}
-    {tab === "ALL" && extra.legacy?.count ? <ModuleSection title={t("wf.former", { count: extra.legacy.count })} description={t("wf.formerHelp")}>{null}</ModuleSection> : null}
+    {tab === "ALL" ? <FormerRecords records={former} locale={locale} /> : null}
     {footer}
 
-    <FinanceRecordDialog open={Boolean(openedRun) && !asked && !act} wide locale={locale} title={run ? runTitle(locale, run) : openedRun?.name || t("wf.run")} description={run?.definition.name} actions={run ? runActionsOf(run) : []} next={run?.actions.find((action) => action !== "CANCEL")} busy={saving} error={recordError || stepError} onClose={close}>
+    <FinanceRecordDialog open={Boolean(openedRun) && !asked && !act} wide locale={locale} title={run ? runTitle(locale, run) : openedRun?.name || t("wf.run")} description={run?.definition.name} actions={run ? runActionsOf(run) : []} next={run?.actions.find((action) => action !== "CANCEL") || "record"} busy={saving} error={recordError || stepError} onClose={close}>
       {run ? <RunBody run={run} /> : recordError ? null : <ProfessionalLoading />}
     </FinanceRecordDialog>
     <FinanceRecordDialog open={Boolean(openedId) && !openedRun && !asked && !act} wide locale={locale} title={record?.definition.name || openedId?.name || t("wf.one")} description={record ? entityName(locale, record.definition.triggerEntityType) : undefined} actions={opened ? definitionActionsOf(opened) : []} next={opened ? (["PUBLISH", "EDIT", "START"] as const).find((action) => opened.actions.includes(action)) : undefined} busy={saving} error={recordError || stepError} onClose={close}>
