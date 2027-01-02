@@ -42,10 +42,12 @@ try {
   const view = async (name) => { const rights = await resolveWorkflowRights(id(name), org); const readable = await readableRuns(org, id(name), rights); const rows = await prisma.enterpriseWorkflowRun.findMany({ where: readable, include: RUN_ROW }); return { ids: await stoppedRunIds(readable), rows: await presentRuns(org, rows, id(name), rights) }; };
   assert.equal((await runOf()).status, "BLOCKED");
 
+  // Identifiers and the hour hold any digits; the address is compared as a whole.
+  const RANDOM = ["id", "organizationId", "createdAt", "targetUrl"];
   // 2. Whoever can act is told, once, in their language: neither the expense nor the reason.
   const first = await told("WORKFLOW");
   assert.deepEqual(first.map(({ userId, title, body }) => [userId, title, body]).sort(), [["boss", "Un workflow s’est arrêté", definition.name], ["chief", "A workflow has stopped", definition.name]]);
-  assert.ok(first.every((notice) => notice.targetUrl === `/enterprise-modules/WORKFLOWS?run=${started.id}` && !/confidentielle|DEP-1|120/.test(JSON.stringify(notice))));
+  assert.ok(first.every((notice) => notice.targetUrl === `/enterprise-modules/WORKFLOWS?run=${started.id}` && !/confidentielle|DEP-1|120/.test(JSON.stringify(Object.entries(notice).filter(([key]) => !RANDOM.includes(key))))));
 
   // 3. It is the first thing that is read, by its record's name, with what can be done. Someone else sees nothing of it.
   const boss = await view("boss"), stranger = await view("other");
