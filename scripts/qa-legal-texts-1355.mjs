@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /** Version of the texts and their digest. A changed text needs both languages, a new version and a new digest. */
-const RELEASE = { version: "2026-12-26", digest: "2b9b5a6130b0709c" };
+const RELEASE = { version: "2027-01-02", digest: "2667055eb4ad36c5" };
 
 const folder = mkdtempSync(join(tmpdir(), "legal-texts-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
@@ -95,6 +95,21 @@ const facts = [
 ];
 for (const [file, pattern, fact] of facts) assert.match(read(file), pattern, `${fact}: the code changed, correct lib/legal in both languages.`);
 assert.match(all, /180 jours/);
+// Help from DTSC (#1552): who reads, what, for how long and who decides. The agreement, the subjects and the label are those of the code.
+const assistance = await load("lib/assistance/catalog.ts");
+assert.equal(Math.max(...assistance.ASSISTANCE_HOURS), 24, "The policy says 24 hours at most.");
+assert.deepEqual(assistance.ASSISTANCE_SUBJECT_CODES, ["settings", "sales", "purchases", "stock", "finance"], "A new subject changes what a person from DTSC can see: say it in the policy.");
+assert.deepEqual(assistance.subjectsForCompany({ sectorCode: "COMMERCE_RETAIL", sensitiveModules: true }), ["settings"], "The policy says that patient files and prescriptions stay closed.");
+const access = read("lib/assistance/access.ts");
+assert.match(access, /findFirst\(\{ where: \{ id, requestedById: userId \}/, "Only the person named in the request reads.");
+assert.match(access, /export async function answerAssistance\([\s\S]*?if \(await isDtscAccount\(userId\)\) return refuse\("DTSC_CANNOT_ANSWER"\)/, "The company agrees, never DTSC.");
+assert.doesNotMatch(read("lib/assistance/reading.ts"), /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany)\(/, "The policy says that this person cannot change anything.");
+const label = read("components/enterprise/enterprise-admin-panels.tsx").match(/fromDtsc \? <StatusBadge[^>]*>\{english \? "([^"]+)" : "([^"]+)"\}/);
+assert.ok(label, "The label of a DTSC account in the list of team members was not found.");
+for (const [locale, quoted] of [["en", `“${label[1]}”`], ["fr", `« ${label[2]} »`]]) {
+  const who = documents[`privacy-${locale}`].sections.find((section) => section.id === "acces");
+  assert.ok(JSON.stringify(who).includes(quoted), `${locale}: the policy quotes the label ${quoted}.`);
+}
 const visit = read("prisma/schema.prisma").match(/model SiteVisit \{[\s\S]*?\n\}/)[0];
 assert.doesNotMatch(visit, /ipAddress|userId|visitorId/, "The policies say that a visit is recorded without identifying the visitor.");
 

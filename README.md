@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.110.0
+## Version du dépôt · v1.111.0
+
+La politique de confidentialité annonce l’accès d’assistance (#1552) : qui peut voir quoi, avec l’accord de qui, pour combien de temps, et ce qui reste toujours fermé. Elle signale aussi les comptes DTSC membres d’une entreprise. Les comptes existants lisent ce qui change à l’ouverture. La fonction reste fermée. [Textes légaux](docs/LEGAL_TEXTS.md).
 
 Une entreprise cliente peut laisser DTSC voir une partie de son espace pour l’aider (#1546). DTSC demande avec un motif ; l’administrateur de l’entreprise choisit les sujets et la durée, 24 heures au plus, puis accepte ou refuse. La personne nommée lit sans pouvoir modifier, et l’entreprise relit chaque écran ouvert. Santé, élèves, salaires, documents et messages ne sont jamais montrés. La fonction est fermée par défaut. La Console n’ajoute plus de compte DTSC dans une entreprise qui a ses propres personnes, et un nouveau compte choisit lui-même son mot de passe. Une migration additive : deux tables et un réglage. [Règles](docs/STANDARD_DTSC_ASSISTANCE_ACCESS.md).
 
