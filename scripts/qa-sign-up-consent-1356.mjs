@@ -12,10 +12,10 @@ const { accountCopy, accountError, fillAccountCopy } = await import("../lib/publ
 
 // 1. One sentence per language: the pieces on the screen are the text of the proof, with one link to each document.
 const sentences = {
-  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 2 janvier 2027.",
-  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 2 January 2027.",
+  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 3 janvier 2027.",
+  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 3 January 2027.",
 };
-assert.equal(ACCOUNT_LEGAL_DOCUMENT_VERSION, "2027-01-02", "New version: check the sentences below and add the former ones to docs/LEGAL_TEXTS.md.");
+assert.equal(ACCOUNT_LEGAL_DOCUMENT_VERSION, "2027-01-03", "New version: check the sentences below and add the former ones to docs/LEGAL_TEXTS.md.");
 for (const [locale, prefix] of [["fr", ""], ["en", "/en"]]) {
   const consent = accountConsentStatement(locale);
   assert.equal(consent.text, sentences[locale]);

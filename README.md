@@ -6,7 +6,10 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.113.0
+## Version du dépôt · v1.113.1
+
+La politique de confidentialité dit ce que reçoivent et gardent OpenAI et Brave Search (#1505). Elle donne aussi la durée des notifications, des journaux techniques et des fichiers joints non envoyés. Les comptes existants voient la nouvelle version à l’ouverture.
+
 
 La politique de confidentialité annonce l’accès d’assistance (#1552) : qui peut voir quoi, avec l’accord de qui, pour combien de temps, et ce qui reste toujours fermé. Elle signale aussi les comptes DTSC membres d’une entreprise. Les comptes existants lisent ce qui change à l’ouverture. La fonction reste fermée. [Textes légaux](docs/LEGAL_TEXTS.md).
 
