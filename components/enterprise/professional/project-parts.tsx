@@ -123,9 +123,9 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
 }
 
 /** A reason, in the words of whoever wrote it. */
-export function ReasonNote({ title, children, danger = false }: { title: string; children: string; danger?: boolean }) {
+export function ReasonNote({ title, children, danger = false }: { title: string; children?: string; danger?: boolean }) {
   return <div data-project-reason className={`rounded-control px-3 py-2 text-body ${danger ? "bg-dtsc-danger-soft text-dtsc-danger" : "bg-dtsc-soft text-dtsc-ink"}`}>
     <p className="font-semibold">{title}</p>
-    <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</p>
+    {children ? <p className="mt-0.5 whitespace-pre-wrap [overflow-wrap:anywhere]">{children}</p> : null}
   </div>;
 }

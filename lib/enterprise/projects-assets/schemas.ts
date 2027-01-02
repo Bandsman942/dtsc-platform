@@ -1,3 +1,4 @@
+import { ASSET_CONDITIONS, ASSET_INCIDENT_TYPES, ASSET_RETIRE_REASONS } from "@/lib/enterprise/projects-assets/asset-rules";
 import { NONPROFIT_PROJECT_TYPES } from "@/lib/enterprise/sector-experience";
 import { z } from "zod";
 
@@ -157,6 +158,14 @@ export const assetCategoryCreateSchema = z.object({
   description: z.string().trim().max(4000).optional().nullable(),
 });
 
+export const assetCategoryUpdateSchema = z.object({
+  id: z.string().trim().min(1).max(191),
+  revision: z.coerce.number().int().positive(),
+  name: z.string().trim().min(2).max(240),
+  description: z.string().trim().max(4000).optional().nullable(),
+  status: z.enum(["ACTIVE", "INACTIVE"]),
+});
+
 export const assetCreateSchema = z.object({
   code: z.string().trim().min(2).max(100).transform((value) => value.toUpperCase()),
   name: z.string().trim().min(2).max(240),
@@ -175,6 +184,15 @@ export const assetCreateSchema = z.object({
   warrantyEndsAt: z.coerce.date().optional().nullable(),
   notes: z.string().trim().max(4000).optional().nullable(),
 });
+
+/** The record of an asset, corrected. Who holds it and where it stands follow from their own steps. */
+export const assetUpdateSchema = assetCreateSchema.omit({ responsibleEmployeeId: true }).extend({ revision: z.coerce.number().int().positive() });
+
+/** Taken out of the assets with its reason, or put back. */
+export const assetLifecycleSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("RETIRE"), revision: z.coerce.number().int().positive(), reason: z.enum(ASSET_RETIRE_REASONS), comment: z.string().trim().max(4000).optional().nullable() }),
+  z.object({ action: z.literal("RESTORE"), revision: z.coerce.number().int().positive(), comment: z.string().trim().min(3).max(4000) }),
+]);
 
 export const assetAssignmentCreateSchema = z.object({
   employeeId: z.string().trim().min(1).optional().nullable(),
@@ -195,7 +213,7 @@ export const assetReturnSchema = z.object({
   notes: z.string().trim().max(4000).optional().nullable(),
 });
 
-export const assetMaintenanceCreateSchema = z.object({
+const maintenanceFields = z.object({
   maintenanceType: z.enum(["PREVENTIVE", "CORRECTIVE"]),
   title: z.string().trim().min(2).max(240),
   description: z.string().trim().max(6000).optional().nullable(),
@@ -209,10 +227,20 @@ export const assetMaintenanceCreateSchema = z.object({
   notes: z.string().trim().max(4000).optional().nullable(),
 });
 
+/** `incidentId`: the issue this work repairs. */
+export const assetMaintenanceCreateSchema = maintenanceFields.extend({ incidentId: z.string().trim().min(1).max(191).optional().nullable() });
+export const assetMaintenanceUpdateSchema = maintenanceFields.extend({ revision: z.coerce.number().int().positive() });
+
 export const assetMaintenanceTransitionSchema = z.object({
   action: z.enum(["START", "COMPLETE", "CANCEL"]),
   revision: z.coerce.number().int().positive(),
   comment: z.string().trim().max(4000).optional().nullable(),
+  // What is known once the work is done.
+  finalCost: z.coerce.number().nonnegative().max(1_000_000_000_000).optional().nullable(),
+  currency: z.string().trim().toUpperCase().length(3).optional().nullable(),
+  condition: z.enum(ASSET_CONDITIONS).optional().nullable(),
+  nextDueAt: z.coerce.date().optional().nullable(),
+  resolveIncident: z.boolean().optional(),
 }).superRefine((value, ctx) => {
   if (value.action === "CANCEL" && (!value.comment || value.comment.trim().length < 3)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["comment"], message: "Un motif d’annulation est requis." });
@@ -220,7 +248,7 @@ export const assetMaintenanceTransitionSchema = z.object({
 });
 
 export const assetIncidentCreateSchema = z.object({
-  incidentType: z.enum(["DAMAGE"]).default("DAMAGE"),
+  incidentType: z.enum(ASSET_INCIDENT_TYPES).default("DAMAGE"),
   title: z.string().trim().min(2).max(240),
   description: z.string().trim().min(2).max(6000),
   severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).default("MEDIUM"),
@@ -232,3 +260,6 @@ export const assetIncidentResolveSchema = z.object({
   revision: z.coerce.number().int().positive(),
   resolution: z.string().trim().min(3).max(6000),
 });
+
+export const assetIncidentUpdateSchema = assetIncidentCreateSchema.extend({ revision: z.coerce.number().int().positive() });
+export const assetIncidentReopenSchema = z.object({ revision: z.coerce.number().int().positive(), comment: z.string().trim().min(3).max(4000) });

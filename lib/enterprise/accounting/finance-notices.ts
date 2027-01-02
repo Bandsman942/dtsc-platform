@@ -27,6 +27,9 @@ const SUBJECTS: Record<string, Subject> = {
   EnterpriseProject: { fr: "Projet", en: "Project", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProject.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseProjectMilestone: { fr: "Jalon", en: "Milestone", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectMilestone.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseProjectDeliverable: { fr: "Livrable", en: "Deliverable", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectDeliverable.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseAsset: { fr: "Actif", en: "Asset", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseAsset.findFirst({ where: { id, organizationId }, select: { code: true } }))?.code },
+  EnterpriseAssetMaintenance: { fr: "Maintenance", en: "Maintenance", feminine: true, discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseAssetMaintenance.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
+  EnterpriseAssetIncident: { fr: "Incident", en: "Issue", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseAssetIncident.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseProjectRisk: { fr: "Risque", en: "Risk", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectRisk.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseProjectIssue: { fr: "Incident", en: "Issue", discreet: true, number: async (tx, organizationId, id) => (await tx.enterpriseProjectIssue.findFirst({ where: { id, organizationId }, select: { reference: true } }))?.reference },
   EnterpriseOpeningBalanceApproval: { fr: "Soldes d’ouverture", en: "Opening balances", number: async () => null },
@@ -56,7 +59,7 @@ export const financeDecisionIsTold = (targetEntityType: string, action: string) 
  * `targetUrl`: where this person reads it, when it is not the screen of the module. `personal`: told to the person concerned as well as to the author.
  */
 type Notice = { organizationId: string; approvalId: string; targetEntityType: string; targetEntityId: string; recipientUserId: string; targetUrl?: string; personal?: boolean };
-type Kind = "decide" | "refused" | "approved" | "cancelled" | "changes" | "assigned";
+type Kind = "decide" | "refused" | "approved" | "cancelled" | "changes" | "assigned" | "resolved";
 
 async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, reason?: string | null) {
   const subject = SUBJECTS[notice.targetEntityType];
@@ -69,8 +72,8 @@ async function send(tx: Prisma.TransactionClient, notice: Notice, kind: Kind, re
   const name = [en ? subject.en : subject.fr, number].filter(Boolean).join(" ");
   const ending = subject.feminine ? "e" : "";
   const titles: Record<Kind, string> = en
-    ? { decide: `${name} to approve`, refused: `${name} rejected`, approved: `${name} approved`, cancelled: `${name} cancelled`, changes: `${name}: changes requested`, assigned: `${name} is yours to lead` }
-    : { decide: `${name} à valider`, refused: `${name} : refusé${ending}`, approved: `${name} : approuvé${ending}`, cancelled: `${name} : annulé${ending}`, changes: `${name} : corrections demandées`, assigned: `${name} vous est confié${ending}` };
+    ? { decide: `${name} to approve`, refused: `${name} rejected`, approved: `${name} approved`, cancelled: `${name} cancelled`, changes: `${name}: changes requested`, assigned: `${name} is now in your charge`, resolved: `${name} resolved` }
+    : { decide: `${name} à valider`, refused: `${name} : refusé${ending}`, approved: `${name} : approuvé${ending}`, cancelled: `${name} : annulé${ending}`, changes: `${name} : corrections demandées`, assigned: `${name} vous est confié${ending}`, resolved: `${name} : résolu${ending}` };
   const id = deterministicNotificationId(`finance-${kind}:${notice.approvalId}${notice.personal ? ":personal" : ""}`);
   const notification = await tx.notification.create({
     data: {

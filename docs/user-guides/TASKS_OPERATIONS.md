@@ -7,9 +7,9 @@ Ce guide décrit l’utilisation opérationnelle de **Tâches et opérations** d
 
 ## Créer et organiser le travail
 
-Une tâche contient notamment un type, un titre, une priorité, un responsable, un département, une échéance et une description. Elle peut aussi être complétée par une checklist, des dépendances et des blocages dans son détail.
+Trois vues : **Mes tâches**, **Équipe** (« Confiées à d’autres » pour un membre qui ne voit que les siennes) et **Projets**, qui réunit les jalons, livrables et incidents dont vous êtes responsable. « En retard », « Aujourd’hui » et « Bloquées » se filtrent en un geste ; les tâches finies se retrouvent par les filtres ou la recherche.
 
-Toutes les références sont revérifiées dans l’organisation active.
+Une tâche a un titre, une personne, une échéance (un jour), une priorité, un département et une description. La personne chargée est prévenue. Sur ordinateur, **Tableau** range les tâches par état : une carte se glisse d’une colonne à l’autre, ou change d’état par son menu.
 
 ## Statuts, validations et traçabilité
 
@@ -33,13 +33,15 @@ Les dépendances vers soi-même, vers une autre organisation ou créant un cycle
 
 ## Actions sensibles
 
-**Bloquer**, **Annuler** et **Archiver** demandent un motif professionnel. Le motif est conservé dans la traçabilité de la transition.
+**Signaler un blocage**, **Rouvrir**, **Annuler** et **Archiver** demandent un motif, lu dans la fiche et jamais dans la notification. Un blocage peut nommer la personne qui peut le résoudre ; elle est prévenue. La tâche reprend quand plus rien ne la bloque.
 
-Une fois la tâche `DONE` ou `CANCELLED`, sa coordination (checklist, dépendances, blocages) devient non modifiable.
+Une tâche terminée ou annulée peut être rouverte. Avant cela, ses points, ses blocages et ses liens ne se modifient plus.
 
 ## Expérience guidée
 
-Les créations, modifications et actions sensibles utilisent les dialogues éditeur plein écran sur mobile. Une erreur serveur ou locale laisse le contexte visible afin de corriger la saisie sans recommencer le parcours.
+La fiche montre l’état, la personne, l’échéance, les points à cocher, les blocages, les tâches attendues et l’historique avec les anciennes valeurs. Son prochain geste reste en bas de l’écran. Si quelqu’un a modifié la tâche entre-temps, elle est relue et le geste peut être refait.
+
+Un rappel part la veille de l’échéance, puis le lendemain si la tâche est en retard. L’entreprise règle ce délai dans **Administration entreprise › Paramètres › Rappels**.
 
 ## Accès et permissions
 

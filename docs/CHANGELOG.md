@@ -1,9 +1,201 @@
-## 2026-12-31 — v1.94.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
+## 2027-01-02 — v1.111.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
 
 - Le texte dit qu’OpenAI garde les échanges jusqu’à 30 jours dans ses journaux de sécurité et reçoit le texte entier des documents ajoutés aux sources.
 - Brave Search est cité pour la recherche sur le Web. Durées ajoutées : notifications, journaux techniques, fichiers joints non envoyés.
 - Nouvelle version des textes, `2026-12-31`, proposée aux comptes existants. Chaque ajout est relié au code dans `qa-legal-texts-1355`.
 - Aucune migration.
+
+## 2027-01-02 — v1.111.0 candidate — API partenaires lot 3b : écran « Accès partenaires » (#1550)
+
+- `components/enterprise/enterprise-partner-access-panel.tsx` : section « Accès partenaires » de l’administration entreprise, branchée sur `GET` et `POST /api/enterprise/[organizationId]/partner-access` (lot 3). Liste des autorisations avec leur état, formulaire d’accord (partenaire, environnement, portées du secteur, finalité, texte de consentement, date de fin), retrait avec confirmation et motif.
+- Sans portée accordable pour le secteur, sans texte de consentement publié ou sans partenaire inscrit, la section l’explique et n’affiche pas le formulaire. Aucune clé partenaire n’est affichée.
+- Section ajoutée au menu de l’administration et à l’adresse `?section=partners`, sans nouvelle page (budget ROUTES-01 inchangé). Composants partagés, `Select` partagé, français et anglais.
+- `scripts/qa-partner-access-screen-1550.mjs` dans `qa:regression`. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3b--écran-accès-partenaires).
+## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
+
+- Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
+- Lecture seule, pour la personne nommée, à partir d’une liste fermée : réglages et droits, ventes, achats, stock, finance. Un bandeau rappelle l’heure de fin des deux côtés.
+- « Ce que cette personne peut ouvrir » dit, module par module, pourquoi un collaborateur de l’entreprise ne voit pas un écran. « Refus récents » montre ce que la plateforme a refusé depuis 30 jours.
+- Compte rendu dans Administration → Accès d’assistance : chaque écran et chaque dossier ouverts. L’entreprise arrête l’accès quand elle veut.
+- Santé, pharmacie, assurance, éducation et secteur non précisé ne montrent que leurs réglages. Salaires, documents, messages et conversations ne sont jamais lus.
+- Fonction fermée par défaut (Plateforme → Réglages). La fermer arrête tous les accès.
+- Les comptes DTSC membres d’une entreprise sont signalés à l’entreprise et sur sa fiche. La Console n’en ajoute plus à une entreprise qui a ses propres personnes.
+- Création d’un compte : la personne reçoit un lien et choisit son mot de passe. Le mot de passe temporaire disparaît.
+- Migration `20270102090000_assistance_access` : deux tables et un réglage, aucune ligne existante modifiée. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md).
+
+## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
+
+- `lib/ai/agent/policy.ts` : `SERVER_LIMITS` passe, pour `ENTERPRISE`, à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD et 280 s ; pour `BUSINESS`, à 20 étapes, 96 000 jetons et 170 s (10 outils et 1 USD inchangés). `STARTER` ne change pas. Les plafonds de la Console ne font toujours que baisser ces valeurs.
+- Routes `/api/chat/agent`, `/api/enterprise/ai/agent`, `/api/collaborators/ai/agent`, `/api/ai/agent/runs/[id]/resume` et `/answer` : `maxDuration` passe de 60 à 300 s, au-dessus du plafond le plus long et dans la limite de tous les plans Vercel.
+- `scripts/qa-standard-ai-agent-budgets.mjs` fixe les nouvelles valeurs (ordre strict Essentiel < Professionnel < Entreprise gardé) et vérifie les cinq routes. Guides du mode Agent FR/EN mis à jour. Aucune migration ni variable d’environnement.
+
+## 2027-01-01 — v1.108.0 candidate — API partenaires lot 3 : consentement des établissements (#1544)
+
+- `lib/partner-api/consent.ts` : portées accordables par secteur (pharmacie : catalogue et stock ; clinique : créneaux de rendez-vous ; jamais `partner:read` ni une portée clinique), registre des textes de consentement publiés (vide : un texte n’y entre qu’après relecture juridique), autorisation d’un an au plus, vue de l’organisation (partenaires actifs, ses autorisations et leur état).
+- `GET` et `POST /api/enterprise/[organizationId]/partner-access` (`action` `grant` ou `revoke`, un seul fichier de route pour tenir le budget ROUTES-01) : administrateur de l’organisation active (`ADMIN_DASHBOARD`, `manage`), même origine, limite `enterprise-partner-access:` en `security-critical`, Zod strict, `ApiLog` ; l’`AuditLog` est écrit par `lib/partner-api/access.ts`.
+- `scripts/qa-partner-api-consent-postgres-1544.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3--consentement-des-établissements).
+## 2027-01-01 — v1.107.0 candidate — Console : Plateforme au nouveau design (#1533)
+
+- Journal : des phrases à la place des codes, en français et en anglais, avec l’auteur, la personne concernée et ce qui a changé. Le code, la requête et les données restent dans « Détails techniques ».
+- Le journal, l’accueil et l’export ne contiennent que les actions nommées dans `lib/console/audit-catalog.ts`. Le travail d’une entreprise cliente reste dans son propre journal.
+- Comptes : une liste et une fiche pour tous les écrans. La fiche montre les rubriques ouvertes, le niveau (gère, consulte, fermé) et l’origine du droit, avec les mêmes règles que les pages.
+- Droits d’accès : trois vues, « Rôles », « Permissions individuelles » et « Second accord ». Les changements sont annoncés avant l’enregistrement. Les droits portent les noms du menu.
+- Réglages : chaque réglage dit son effet et s’enregistre seul, avec un motif. Un contrôle échoue si un réglage affiché n’est lu nulle part.
+- Mode maintenance : les clients lisent leurs pages, l’enregistrement est refusé avec un message clair, et un bandeau les prévient. Connexion, compte, support et paiements déjà commencés restent ouverts.
+- Les limites par défaut de l’assistant ne concernent plus que l’équipe DTSC : un client suit la limite de son offre.
+- L’écran « Fonctionnalités » et ses routes disparaissent : aucun code ne lisait ces interrupteurs. La table reste.
+- Sécurité : incidents en liste et fiche avec leur chronologie ; règle de double authentification avec le nombre de comptes déjà protégés ; connexions en cours lisibles.
+- Intelligence artificielle : mots courants à la place des noms de tables et de codes. Une alerte atteinte ces dernières 24 heures arrive dans « À traiter ».
+- Délais de traitement : déplacés dans Équipe DTSC → Opérations.
+- Aucun changement de base de données. [Règles](STANDARD_DTSC_PLATFORM_SETTINGS.md).
+
+## 2027-01-01 — v1.106.0 candidate — API partenaires lot 2 : socle /api/v1 (#1540)
+
+- `lib/partner-api/http.ts` (pur) : identifiant de requête `req_…`, erreurs `application/problem+json` (RFC 9457) avec code stable, `WWW-Authenticate`, `Retry-After`, en-têtes `RateLimit-*`, pagination par curseur opaque (`limit` 1 à 100, paramètres inconnus refusés).
+- `lib/partner-api/request.ts` : `runPartnerRequest` (clé dans `Authorization: Bearer` seulement, cookie de session refusé et jamais lu, limite de 600 appels par minute et par clé, fermée si le limiteur est injoignable, portée de la clé, `ApiLog` avec requête, partenaire, préfixe, environnement et organisation, sans la clé) et `handlePartnerMe`.
+- `GET /api/v1/me` ; toute autre adresse sous `/api/v1` répond `NOT_FOUND` en problem+json. Règle de limite `partner-api:` en `security-critical`.
+- `scripts/qa-partner-api-v1-postgres-lot2.mjs` dans les Quality gates. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-2--socle-apiv1).
+## 2027-01-01 — v1.105.0 candidate — Réunions et Documents au nouveau design (#1530)
+
+- Réunions : « À venir », « À répondre » et « Passées », jour par jour, avec « En ce moment » en tête. Une réunion commencée ne disparaît plus des listes. Créer une réunion demande six réponses ; le reste est dans « Plus d’options ».
+- Un membre qui organise une réunion écrit son ordre du jour et son compte rendu : le serveur le lui refusait. Le texte en cours survit à l’ouverture d’une autre fenêtre.
+- « Marquer comme tenue » termine une réunion que personne n’a démarrée. Une tâche née d’une décision garde le jour saisi.
+- Documents : « Tous », « À moi », « Partagés avec moi » et « À renouveler ». Le fichier d’abord, qui donne son nom au document.
+- Un membre ajoute le fichier du document qu’il crée : le serveur le lui refusait.
+- Partage en lecture ou en modification, avec notification sans titre, et retrait à tout moment. Le droit « Modifier » est maintenant effectif.
+- La liste ne montre plus de titres qui ne s’ouvrent pas. Un document peut être lié aux seules fiches que l’on peut ouvrir. L’emplacement de stockage d’un fichier ne sort plus du serveur.
+- Un fichier s’ouvre aussi sur iPhone. Un document archivé se restaure.
+- Service de rappels : treizième sorte de date, les documents à renouveler.
+- Formulaires et outils remplacés retirés du code. Aucune migration. Règles : [réunions](STANDARD_MEETING_MODEL.md#règles-depuis-1530), [documents](STANDARD_DOCUMENT_MANAGEMENT_MODEL.md#règles-depuis-1530).
+
+## 2027-01-01 — v1.104.0 candidate — Exercice comptable suivant : annonce et ouverture guidée (#1524)
+
+- Comptabilité annonce la fin de l’exercice 30 jours avant, puis signale en rouge un exercice qui manque.
+- Une seule confirmation ouvre l’exercice suivant avec ses périodes, mois par mois ou en une fois. Un brouillon déjà créé est complété. L’exercice précédent reste ouvert.
+- Le service de rappels commun (#1513) prévient les personnes qui gèrent la comptabilité, avant la fin puis quand l’exercice manque. Délai réglable par entreprise, 30 jours par défaut. Aucune nouvelle tâche planifiée.
+- Rien ne s’affiche quand DTSC gère le calendrier : l’exercice se poursuit seul.
+- Aucune migration. [Règles](ERP_FINANCE_ARCHITECTURE.md#exercice-suivant-1524)
+
+## 2027-01-01 — v1.103.0 candidate — API partenaires lot 1 : identité partenaire et clés d’accès (#1538)
+
+- `lib/partner-api/keys.ts` (pur) : clés `dtsc_<test|live>_<id>_<secret>` de 256 bits, SHA-256 stocké, préfixe unique en clair, comparaison en temps constant, lecture de `Authorization: Bearer`.
+- `lib/partner-api/scopes.ts` (pur) : catalogue fermé de quatre portées en lecture, sans donnée clinique ; une portée s’utilise seulement si la clé et l’établissement la donnent.
+- `lib/partner-api/access.ts` : authentification d’une clé, contrôle d’accès à une organisation, création et suspension d’un partenaire, émission, rotation avec délai de grâce et révocation d’une clé, consentement et retrait d’un établissement ; chaque changement audité sans la clé. Aucune route ne l’appelle encore.
+- Migration `20270101180000_partner_api_identity` : `ApiPartner`, `ApiPartnerCredential`, `ApiPartnerGrant`, contraintes de format ; additive. Aucune variable d’environnement.
+- Tests : `scripts/qa-partner-api-keys-1538.mjs` dans la régression, `scripts/qa-partner-api-access-postgres-1538.mjs` dans les Quality gates. [Règles](PARTNER_API.md).
+
+## 2027-01-01 — v1.102.0 candidate — Harnais IA lot 9 4/5 : ce que l’agent produit (#1526)
+
+- `lib/ai/agent/run-outputs.ts` : deux outils de contrôle de la boucle, `AGENT_DOCUMENT_CREATE` (titre de 120 caractères, format `TEXT`, `TABLE` ou `PRESENTATION`, Markdown de 20 000 caractères au plus) et `AGENT_ACTION_DRAFT_PREPARE` (une des six actions d’entreprise du Studio, arguments vérifiés par le même schéma `enterpriseActionInputs`). Trois documents et trois brouillons au plus par exécution. Hors du Tool Gateway : un brouillon n’écrit aucune donnée métier. Proposés seulement à côté d’outils métier et avec une conversation ; les brouillons seulement si la personne peut préparer des actions (`canUseActionDrafts`) et sans profil spécialiste.
+- Boucle d’agent : un document ou un brouillon accepté est gardé (`saveAiAgentRunOutput`) avec l’étape `SYSTEM` `DOCUMENT_CREATED` ou `DRAFT_PREPARED` (sinon `OUTPUT_REFUSED`) ; la réponse finale de l’exécution, directe ou après reprise, porte ses résultats (`attachAiAgentRunOutputs`). `GET /api/ai/agent/runs/[id]` renvoie `outputs`.
+- Pièces jointes en mode Agent : `attachmentIds` (quatre au plus) sur `/api/chat/agent` et `/api/enterprise/ai/agent`, liés au message de la personne comme dans la discussion (`409 ATTACHMENTS_UNAVAILABLE`) ; `lib/ai/agent/attachment-turn.ts` les donne au modèle, et une image demande un modèle de vision. La reprise relit les fichiers de la conversation. Refusées avec un profil spécialiste.
+- Interface : `AgentResults` (volet Résultats, Copier, « Ouvrir au Studio », « Vérifier au Studio ») dans le panneau de l’agent ; l’événement `dtsc:agent-open-studio` ouvre le Studio de la conversation affichée, avec `initialDocument` (le document remplit l’éditeur de la dernière version, Enregistrer crée une version) ou `initialAction` (le formulaire d’action s’ouvre rempli). `fileTransferHandlers` : glisser-déposer et coller dans la saisie de la discussion et de l’agent ; bouton Joindre dans l’agent.
+- Migration `20270101170000_agent_run_outputs` : table `AiAgentRunOutput`, supprimée avec son exécution ; la conservation de l’assistant entreprise l’efface avec la conversation ; supprimer une conversation personnelle efface ses résultats et les messages écrits à son agent. Contrat `AI_HARNESS.agentResults`, `scripts/qa-ai-agent-results-lot9-4.mjs` dans la régression. Aucune variable d’environnement.
+
+## 2027-01-01 — v1.101.0 candidate — Harnais IA lot 9 3/5 : écrire pendant le travail (#1522)
+
+- `lib/ai/agent/run-notes.ts` (pur) : un message de 2 000 caractères au plus, cinq en attente par exécution, accepté en `PENDING`, `RUNNING`, `RETRYING`, `WAITING_CONFIRMATION` et `READY_TO_RESUME` ; vue `PENDING`, `READ` ou `UNREAD` (exécution terminée avant lecture).
+- Boucle d’agent : avant chaque tour du modèle, `claimAiAgentRunNotes` marque lus les messages en attente et rend leur texte en une seule instruction SQL ; ils entrent comme message de la personne, et l’étape `NOTE` `READ` est enregistrée. La reprise après validation ou réponse garde les messages déjà lus.
+- `POST /api/ai/agent/runs/[id]/notes`, `PATCH` et `DELETE /api/ai/agent/runs/[id]/notes/[noteId]` : même origine, session, limite de débit, appartenance active, Zod ; seuls les messages non lus de sa propre exécution se modifient ou se retirent (`409 AGENT_NOTE_ALREADY_READ`) ; AuditLog `AI_AGENT_NOTE_ADDED`, `UPDATED`, `REMOVED` sans le texte. `GET /api/ai/agent/runs/[id]` renvoie `notes` et `acceptsNotes`.
+- Interface : `AgentNotes` dans le panneau de l’agent ; dans l’agent de /chat et de l’IA entreprise, la saisie de l’objectif écrit à l’agent pendant son travail ; le Copilote a sa saisie dans le panneau. Discussion : `useQueuedQuestions` (trois questions, dans la page seulement) et la file au-dessus de `AssistantComposer`, avec Modifier, Retirer et « Envoyer maintenant » après un arrêt.
+- Migration `20270101160000_agent_run_notes` : table `AiAgentRunNote`, supprimée avec son exécution ; la conservation de l’assistant entreprise l’efface avec la conversation. Contrat `AI_HARNESS.writeWhileWorking`, `scripts/qa-ai-agent-notes-lot9-3.mjs` dans la régression. Aucune variable d’environnement.
+
+## 2027-01-01 — v1.100.0 candidate — Harnais IA lot 9 2/5 : plan visible et questions (#1519)
+
+- `lib/ai/agent/plan-questions.ts` (pur) : deux outils de contrôle de la boucle d’agent, `AGENT_PLAN_UPDATE` (3 à 7 étapes `PENDING`, `IN_PROGRESS` ou `DONE`) et `AGENT_ASK_USER` (une question, 2 à 4 choix distincts, réponse libre jusqu’à 2 000 caractères, 24 heures pour répondre). Hors du Tool Gateway : ils ne lisent et n’écrivent aucune donnée métier, et ne sont proposés qu’à côté d’outils métier.
+- `lib/ai/agent/runtime.ts` : le plan est enregistré et renvoyé au modèle ; une question met l’exécution en `WAITING_INPUT` (`QUESTION_ASKED`) et compte dans son budget. `resumeAiAgentRun` reprend une question répondue (`claimAiAgentAnswerResume`) et donne la réponse au modèle comme résultat de la question, marquée comme donnée.
+- `POST /api/ai/agent/runs/[id]/answer` : même origine, session, limite de débit, appartenance active, Zod, une seule réponse par question non expirée de la personne, AuditLog `AI_AGENT_QUESTION_ANSWERED` (longueur seulement), puis reprise en flux (`X-AI-Execution: AGENT_ANSWER_V1`). `GET /api/ai/agent/runs/[id]` renvoie `plan`, `question` et `questionExpired` ; une question expirée arrête l’exécution (`QUESTION_EXPIRED`). `/runs/active` retrouve une question en attente.
+- Interface : plan en liste ordonnée dans `AgentRunPanel`, `AgentQuestionCard` (choix, réponse libre, envoyer) dans l’agent de /chat et de l’IA entreprise et dans le Copilote ; étapes `AGENT_PLAN` et `AGENT_QUESTION` dans la réponse ; état « En attente de votre réponse ».
+- Migration `20270101150000_agent_plan_questions` : `AiAgentRun.planJson`, `pendingQuestionJson`, `questionExpiresAt`, nullables. La conservation de l’assistant entreprise efface le plan, la question et sa réponse avec le reste du contenu. Contrat `AI_HARNESS.planQuestions`, `scripts/qa-ai-agent-plan-lot9-2.mjs` dans la régression ; `qa-ai-agent-capability-guidance` et `qa-ai-agent-approvals-lot9-1` acceptent le nouvel état d’attente sans contrôle retiré. Aucune variable d’environnement.
+
+## 2027-01-01 — v1.99.0 candidate — Console : Équipe DTSC au nouveau design (#1512)
+
+- Une page commune pour les sept directions : registres en onglets, recherche, filtres « Échéance passée » et « Archivés » dans l’adresse, liste paginée, fiche à côté sur ordinateur et à la place de la liste sur téléphone.
+- La suppression définitive disparaît des registres internes et de leurs routes. Un dossier s’archive, puis revient dans son état d’avant. Ce qui sert encore ne s’archive pas : la raison est donnée.
+- Transactions : une écriture validée ne change plus de montant. « Annuler la transaction » demande un motif et l’identité, garde l’écriture et recalcule les soldes. Une écriture de la paie ou d’un abonnement se corrige à sa source.
+- Collaborateurs : « Mettre fin à la collaboration » demande un motif, coupe l’accès interne et garde le dossier, les paies et les prestations. La reprise est possible.
+- Personne ne change son propre salaire, son poste ou son dossier, administrateur compris. La liste ne montre pas les salaires, et le journal ne garde que le nom des champs modifiés.
+- Deux modifications simultanées ne s’effacent plus : la seconde personne garde sa saisie et choisit.
+- Formulaires : l’essentiel d’abord, le reste dans « Plus de détails ». Seuls les champs changés sont envoyés. Un refus montre le champ à corriger, et le retour du téléphone demande avant de perdre une saisie.
+- Paie et validations : proposées seulement au titulaire du poste. La masse salariale ne compte plus les personnes parties.
+- Libellés : les 338 états et choix des formulaires ont leurs mots en français et en anglais ; 248 en manquaient.
+- Migration `20270101100000_dtsc_record_archive` : une table nouvelle, aucune donnée existante modifiée. [Règles](STANDARD_DTSC_INTERNAL_ROLE_DASHBOARDS.md#règles-1512).
+
+## 2027-01-01 — v1.98.1 candidate — Écritures datées du jour de l’entreprise (#1527)
+
+- Entre minuit et 1 h à Kinshasa, les écritures automatiques prenaient la date de la veille : ventes, retours, mobile money, recharges, stock, factures et paiements de comptoir, annulations. Elles prennent le jour de l’entreprise, dans son fuseau.
+- Le contrôle fait avant une vente, l’annulation et l’écriture donnent le même verdict sur la période.
+- Le taux de change saisi pour un jour sert dès la première minute de ce jour.
+- Une date choisie par une personne ne change pas. L’heure exacte reste sur l’opération.
+- Les écritures déjà comptabilisées ne bougent pas.
+- Aucune migration.
+
+## 2027-01-01 — v1.98.0 candidate — Harnais IA lot 9 1/5 : validations qui aboutissent (#1516)
+
+- `lib/ai/tools/confirmation-preview-contract.ts` (pur : `PREVIEWED_CONFIRMATION_TOOLS`, `buildConfirmationPreview`, `formImportTable`, `applyConfirmationEdits`, `editableConfirmationFields`) et `lib/ai/tools/confirmation-preview.ts` (`resolveConfirmationPreview`, lectures Prisma bornées à l’organisation active). Sept outils ont un aperçu : `SUPPORT_TICKET_CREATE`, `DTSC_CONTACT_EMAIL_SEND`, `ERP_MANUFACTURING_ORDER_SUBMIT`, `ERP_TAILORING_FITTING_COMPLETE`, `ERP_TAILORING_ALTERATION_UPDATE`, `ERP_TAILORING_FINISHING_UPDATE`, `ENTERPRISE_FORM_BATCH_IMPORT`. Les champs `subject`, `message` et `priority` des lots 7 et 8 restent dans l’aperçu.
+- `GET /api/ai/tools/pending` renvoie `preview.fields`, `preview.table` et `preview.edit` ; `POST /api/ai/tools/confirm` refuse une action sans aperçu complet (`409 CONFIRMATION_PREVIEW_INCOMPLETE`) avant toute transition.
+- `POST /api/ai/tools/revise` (« Modifier ») : même origine, session, limite de débit, appartenance active, Zod, champs modifiables seulement, schéma d’entrée de l’outil, autorisation de l’outil, puis `reviseAiToolConfirmation` (une transaction : ancienne confirmation `CANCELLED`, nouvelle `PENDING`, `pendingConfirmationId` du run suivi). Étape `CONFIRMATION` `REVISED`, AuditLog `AI_TOOL_CONFIRMATION_REVISED`, ApiLog. Rien n’est exécuté.
+- Interface : `ApprovalDecision` (carte, Modifier, formulaire) partagé par l’agent de /chat et de l’IA entreprise, le fil des deux assistants et le Copilote. `ApprovalCard` reçoit `table`, `onEdit` et `editing`. Dans l’agent, Valider confirme puis appelle `/resume` du même appui ; le bouton « Continuer l’agent » ne reste qu’après un rechargement ou une reprise en échec.
+- Copilote : la route `/api/collaborators/ai/agent` garde `metadata.copilot` (`groupId`, consigne) dans le run pour la reprise, effacé à la fin de l’exécution ou au refus (`forgetAiAgentRunCopilotInstruction`). `resumeAiAgentRun` reconstruit le tour par `lib/ai/agent/copilot-turn.ts` après une nouvelle vérification du groupe. `/api/ai/agent/runs/active?variant=chatbot` ignore les runs sans conversation.
+- Contrat `AI_HARNESS.approvals`, `scripts/qa-ai-agent-approvals-lot9-1.mjs` dans la régression ; `qa-ai-harness-thread-1470` et `qa-ai-agent-capability-guidance` suivent la carte partagée et l’aperçu serveur, sans contrôle retiré. Aucune migration, aucune variable d’environnement.
+
+## 2027-01-01 — v1.97.0 candidate — Tâches, demandes et validations au nouveau design, et rappels (#1513)
+
+- Tâches : « Mes tâches », « Équipe » et « Projets ». En retard, aujourd’hui et bloquées en un geste. Tableau à glisser sur ordinateur. Une tâche terminée se rouvre.
+- Un membre peut cocher les points de sa tâche, signaler un blocage et répondre à une demande : le serveur le lui refusait.
+- Demandes : envoyées dès leur création. Sans destinataire, quelqu’un est toujours prévenu. Un brouillon n’est lu que par son auteur. Une validation en attente bloque aussi « Marquer comme traitée ».
+- Validations : nature, nom, montant, demandeur et ancienneté dans la liste. Quatre familles. La version à juger est figée à l’ouverture, sans étape de plus. Budget restant et collègues absents dans la fiche. Une facture client peut y être décidée.
+- Le détail d’une validation n’est plus lisible par une personne sans accès au module d’origine.
+- Retirer une demande d’argent ou de stock se fait dans son écran : la retirer ici laissait la fiche en attente.
+- Notifications dans la langue de chacun, avec un lien vers la fiche, sans motif ni montant.
+- Service de rappels pour douze sortes de dates, réglable par entreprise dans Administration › Paramètres. Désactivé tant que la plateforme ne l’active pas. Un devis s’ouvre depuis son rappel.
+- Aucune migration. [Règles](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#règles-depuis-1513).
+
+## 2027-01-01 — v1.96.3 candidate — Changement d’année : ventes et transferts acceptés (#1521)
+
+- Le contrôle fait avant une vente refusait toute vente sans exercice déjà créé. Il suit maintenant la règle de l’écriture : l’exercice géré par DTSC se crée à la première écriture.
+- Même continuité pour les transferts de trésorerie, les contre-passations, les écritures périodiques et l’annulation d’une compensation fournisseur.
+- Le dernier jour d’un exercice ou d’une période est couvert jusqu’à minuit, y compris dans la clôture, la réévaluation et les états par période.
+- Un exercice tenu par l’entreprise n’est jamais créé, ouvert ni remplacé à sa place.
+- Aucune migration.
+
+## 2027-01-01 — v1.96.2 candidate — Documents d’entreprise sensibles : plus d’envoi à OpenAI (#1514)
+
+- Un document classé santé, paie, finance ou juridique est refusé avant stockage. Le contrôle se répète au dernier point avant le fournisseur, pour l’ajout, la relance et la question.
+- Le sujet se choisit dans une liste, avec l’explication avant l’envoi. Les anciens modules écrits en français sont reconnus : paie, RH, comptabilité, juridique.
+- Un document sensible déjà enregistré ne se relance plus. Un document restauré est « prêt » seulement s’il a un contenu préparé.
+- Corrigé : après l’envoi d’un document, la confirmation s’affiche et la liste se met à jour.
+- Aucune migration.
+
+## 2026-12-31 — v1.96.1 candidate — Site public : OpenAI reste en secours pour l’assistant (#1503)
+
+- L’assistant du site public prenait les premiers modèles de la liste, avec GPT-6 Luna en tête depuis la v1.93.1. Il appelle maintenant deux modèles OpenRouter, puis un modèle de secours.
+- `listAvailableAiModels()` place les modèles de secours à la fin, pour tous ses usages. Un modèle choisi dans la Console pour le site public garde sa place.
+- Aucune migration.
+
+## 2026-12-31 — v1.96.0 candidate — Console : messages, support, envois et contenus au nouveau design (#1508)
+
+- Tickets : la liste s’ouvre sur « À traiter », l’échéance la plus proche en premier. « Attend le client », « En retard », « À moi », « Sans responsable » et « Terminés » en un geste.
+- La réponse du client relance un délai suspendu et rouvre un ticket résolu. « Auto-clôture support » a maintenant un effet : passé ce nombre de jours, un ticket résolu est clos et le client ouvre une nouvelle demande.
+- Répondre, puis attendre le client, garder à traiter ou résoudre, en un seul envoi. « Prendre en charge » en un geste. DTSC peut joindre des fichiers ; dix au plus par ticket.
+- Notes de l’équipe dans la conversation, jamais envoyées au client. Un collègue cité est prévenu. Notifications dans la langue de chacun, pour la personne chargée du ticket ou, à défaut, pour l’équipe.
+- Nouvelle rubrique « Envois » (administrateurs) : diffusion, newsletter et abonnés. Aperçu, nombre de destinataires et essai avant l’envoi ; historique commun.
+- Newsletter : plus de limite à 5 000 abonnés, et qualifier un prospect ne le retire plus de la liste. Envoi par groupes de 90, comme la diffusion, car Zoho Mail refuse un e-mail trop chargé. Chaque newsletter dit comment ne plus la recevoir.
+- Publications : langue du texte, adresse proposée, « Mettre en ligne » et « Retirer du site ». L’archivage se défait. Deux modifications simultanées ne s’effacent plus. Reprendre une ancienne version ne retire plus une page du site.
+- Bannières : visible, prévue, terminée ou en pause, selon ce que voient les utilisateurs. Aperçu et mots courants.
+- Migration de données `20261231160000_newsletter_leavers_consent` : l’accord des personnes désabonnées est retiré. Aucun changement de structure. [Tickets](STANDARD_DTSC_SUPPORT_CONSOLE.md#règles-1508), [envois et contenus](STANDARD_DTSC_CONTENT_CONSOLE.md#envois-1508).
+
+## 2026-12-31 — v1.95.0 candidate — Actifs et maintenance au nouveau design (#1501)
+
+- Une liste et une fiche par actif : « À récupérer », « Maintenance en retard » et « Hors service » en un geste, filtres par catégorie et par site. Une vue « Maintenances » pour les travaux de tous les actifs.
+- Modifier un actif, une maintenance ou un incident, avec les anciennes valeurs dans l’historique. Rouvrir un incident. Créer, renommer ou ne plus proposer une catégorie.
+- Sortir un actif du parc avec un motif : la remise en cours prend fin, les maintenances à venir sont annulées et les incidents fermés. Il peut être remis dans le parc, sauf si sa cession est comptabilisée.
+- Une cession comptabilisée dans Immobilisations sort l’actif du parc dans la même transaction.
+- Terminer une maintenance enregistre le coût final, l’état de l’actif, l’incident réparé et l’entretien suivant.
+- La personne nommée responsable d’une maintenance ou d’un incident peut le traiter sans diriger le module. Elle est prévenue, comme la personne qui reçoit un actif et celle qui a déclaré un incident résolu.
+- Mon espace RH montre le « Matériel confié ».
+- Finance : enregistrer une facture modifiée aussitôt après l’avoir ouverte n’envoie plus un fournisseur ou un client vide.
+- Aucune migration. [Règles et recette](ERP_PROFESSIONAL_ASSETS.md#règles-1501).
 
 ## 2026-12-31 — v1.94.0 candidate — SIH 3.0 lot 2 : DPI longitudinal (#1494)
 

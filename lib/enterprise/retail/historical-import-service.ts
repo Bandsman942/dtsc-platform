@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
+import { assertPostingDateCovered } from "@/lib/enterprise/accounting/periods";
 import { EnterpriseRetailError } from "@/lib/enterprise/retail/errors";
 import { normalizeRetailPhone } from "@/lib/enterprise/retail/commercial-guardrails";
 import {
@@ -137,7 +137,7 @@ async function assertPostingDatesTx(
     const date = new Date(line.occurredAt);
     const key = line.occurredAt.slice(0, 10);
     if (checked.has(key)) continue;
-    await getPostingPeriod(tx, organizationId, date, { allowSoftClosed: true });
+    await assertPostingDateCovered(tx, organizationId, date, { allowSoftClosed: true });
     checked.set(key, true);
   }
 }

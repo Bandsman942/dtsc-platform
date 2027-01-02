@@ -1,39 +1,19 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { useConsoleCopy } from "@/components/admin/use-console-copy";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Input } from "@/components/ui/input";
 import { toastError, toastSuccess } from "@/lib/client-toast";
+import { securityRefusal } from "@/lib/console/security-refusals";
 
 type MfaPolicy = { requireMfaForAllUsers: boolean; requireMfaForDtscInternal: boolean };
-const copy = {
-  fr: {
-    title: "Politique MFA globale", info: "Définissez les exigences minimales de double authentification. Les entreprises ne peuvent pas affaiblir ces règles.",
-    global: "Imposer la double authentification à tous les comptes",
-    internal: "Imposer la double authentification au personnel DTSC",
-    warning: "Attention : toute personne concernée devra vérifier son authentificateur lors de la prochaine connexion. Si nécessaire, elle recevra le parcours sécurisé de configuration.",
-    password: "Confirmez votre mot de passe DTSC", reason: "Motif du changement (obligatoire)",
-    save: "Appliquer la politique", saved: "Politique de sécurité enregistrée.", retry: "Impossible de récupérer la politique.",
-    code: "Code de sécurité TOTP ou code de récupération",
-    readonly: "Lecture seule : vous ne possédez pas la permission de modifier les politiques.",
-  },
-  en: {
-    title: "Global MFA policy", info: "Set platform-wide minimum two-factor requirements. Organizations cannot weaken these policies.",
-    global: "Require two-factor authentication for all accounts",
-    internal: "Require two-factor authentication for DTSC staff",
-    warning: "Important: affected users will need to verify their authenticator at their next sign-in. They can use restricted secure onboarding if necessary.",
-    password: "Confirm your DTSC password", reason: "Reason for this change (required)",
-    save: "Apply security policy", saved: "Security policy saved.", retry: "Unable to load security policy.",
-    code: "TOTP or recovery code",
-    readonly: "Read-only: you do not have permission to manage policies.",
-  },
-} as const;
-
-export function ConsoleMfaPolicyPanel({ locale = "fr", canManage = false }: { locale?: string; canManage?: boolean }) {
-  const t = locale === "en" ? copy.en : copy.fr;
+export function ConsoleMfaPolicyPanel({ canManage, staff }: { canManage: boolean; /** DTSC accounts, and how many already use it. */ staff: { total: number; protected: number } }) {
+  const { tr, locale } = useConsoleCopy();
   const [policy, setPolicy] = useState<MfaPolicy | null>(null);
+  const [saved, setSaved] = useState<MfaPolicy | null>(null);
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
@@ -44,10 +24,11 @@ export function ConsoleMfaPolicyPanel({ locale = "fr", canManage = false }: { lo
   async function refresh() {
     const res = await fetch("/api/admin/security/mfa-policy", { cache: "no-store" });
     const body = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(body?.error || t.retry);
+    if (!res.ok) throw new Error("Unavailable");
     setPolicy(body.policy);
+    setSaved(body.policy);
   }
-  useEffect(() => { void refresh().catch(() => toastError(t.retry)); }, [t.retry]);
+  useEffect(() => { void refresh().catch(() => toastError(tr("La règle n’a pas pu être lue. Actualisez la page."))); }, [tr]);
   useEffect(() => {
     void fetch("/api/account/security/totp", { cache: "no-store" })
       .then(async r => { if (!r.ok) throw new Error("Unavailable"); return r.json(); })
@@ -64,62 +45,51 @@ export function ConsoleMfaPolicyPanel({ locale = "fr", canManage = false }: { lo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password, ...(factorEnabled ? { code } : {}) }),
       });
-      const elevBody = await elevated.json().catch(() => null);
-      if (!elevated.ok) throw new Error(elevBody?.error || t.retry);
+      if (!elevated.ok) throw new Error(securityRefusal(elevated.status, locale));
       const res = await fetch("/api/admin/security/mfa-policy", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...policy, reason, password }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error || t.retry);
-      setPolicy(body.policy); setPassword(""); setReason(""); setCode("");
-      toastSuccess(t.saved);
-    } catch (error) { toastError(error instanceof Error ? error.message : t.retry); }
+      if (!res.ok) throw new Error(securityRefusal(res.status, locale));
+      setPolicy(body.policy); setSaved(body.policy); setPassword(""); setReason(""); setCode("");
+      toastSuccess(tr("Règle enregistrée."));
+    } catch (error) { toastError(error instanceof Error ? error.message : tr("Connexion interrompue. Réessayez.")); }
     finally { setBusy(false); }
   }
 
+  const changed = Boolean(policy && saved && (policy.requireMfaForAllUsers !== saved.requireMfaForAllUsers || policy.requireMfaForDtscInternal !== saved.requireMfaForDtscInternal));
+  const choice = (key: keyof MfaPolicy, label: string, text: string) => (
+    <label className="flex min-h-11 min-w-0 items-start gap-3 py-3">
+      <input type="checkbox" className="mt-1 size-5 shrink-0 accent-dtsc-action" disabled={!canManage || busy} checked={Boolean(policy?.[key])} onChange={e => setPolicy(p => p && ({ ...p, [key]: e.target.checked }))} />
+      <span className="min-w-0 text-body font-medium text-dtsc-ink">{label}<span className="block text-sm font-normal text-dtsc-muted">{text}</span></span>
+    </label>
+  );
   return (
-    <section className="min-w-0 space-y-4 rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 sm:p-6">
-      <div className="space-y-1">
-        <h3 className="flex items-center gap-2 text-base font-bold text-dtsc-ink"><ShieldCheck className="h-5 w-5 text-dtsc-blue" />{t.title}</h3>
-        <p className="text-sm leading-6 text-dtsc-muted">{t.info}</p>
-      </div>
+    <section data-console-mfa-policy className="min-w-0 space-y-3">
+      <h3 className="text-heading text-dtsc-ink">{tr("Double authentification")}</h3>
+      <p className="max-w-3xl text-sm text-dtsc-muted">{tr("Un code du téléphone s’ajoute au mot de passe. Une entreprise peut exiger plus, jamais moins.")}</p>
       {policy ? (
-        <form onSubmit={(e) => void save(e)} className="space-y-4">
-          <label className="flex items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-semibold text-dtsc-ink">
-            <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-cyan-600"
-              disabled={!canManage || busy} checked={policy.requireMfaForAllUsers}
-              onChange={e => setPolicy(p => p && ({ ...p, requireMfaForAllUsers: e.target.checked }))} />
-            <span>{t.global}</span>
-          </label>
-          <label className="flex items-start gap-3 rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm font-semibold text-dtsc-ink">
-            <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-cyan-600"
-              disabled={!canManage || busy} checked={policy.requireMfaForDtscInternal}
-              onChange={e => setPolicy(p => p && ({ ...p, requireMfaForDtscInternal: e.target.checked }))} />
-            <span>{t.internal}</span>
-          </label>
-          {canManage ? (
-            <div className="space-y-3">
-              <p className="flex gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm leading-6 text-dtsc-ink">
-                <ShieldAlert className="mt-1 h-5 w-5 shrink-0" />{t.warning}
-              </p>
-              <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">{t.reason}
-                <Input required minLength={10} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
-              </label>
-              <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">{t.password}
-                <PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
-              </label>
-              {factorEnabled ? <label className="grid gap-2 text-sm font-semibold text-dtsc-ink">{t.code}
-                <Input required autoComplete="one-time-code" value={code}
-                  onChange={e => setCode(e.target.value.slice(0, 30))} />
-              </label> : null}
-              <Button className="min-h-11 w-full rounded-xl sm:w-fit"
-                disabled={busy || !factorLoaded || !password || reason.trim().length < 10 || (factorEnabled && code.trim().length < 6)}>{t.save}</Button>
+        <form onSubmit={(e) => void save(e)} className="min-w-0 space-y-4">
+          <div className="min-w-0 divide-y divide-dtsc-border border-y border-dtsc-border">
+            {choice("requireMfaForDtscInternal", tr("Obligatoire pour l’équipe DTSC"), tr("Comptes DTSC qui l’utilisent déjà : {0} sur {1}.", [staff.protected, staff.total]))}
+            {choice("requireMfaForAllUsers", tr("Obligatoire pour tous les comptes"), tr("Clients compris."))}
+          </div>
+          {canManage ? changed ? (
+            <div className="grid min-w-0 max-w-xl gap-4 rounded-group border border-dtsc-warning/25 bg-dtsc-warning-soft p-4">
+              <p className="text-sm text-dtsc-ink">{tr("À sa prochaine connexion, chaque personne concernée devra ajouter l’application de codes ou saisir un code.")}</p>
+              <FormField label={tr("Motif")} hint={tr("10 caractères au moins.")} required><Input required minLength={10} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></FormField>
+              <FormField label={tr("Votre mot de passe")} required><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></FormField>
+              {factorEnabled ? <FormField label={tr("Code du téléphone ou code de secours")} required><Input required autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.slice(0, 30))} /></FormField> : null}
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={busy || !factorLoaded || !password || reason.trim().length < 10 || (factorEnabled && code.trim().length < 6)}>{tr("Appliquer")}</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setPolicy(saved)}>{tr("Annuler")}</Button>
+              </div>
             </div>
-          ) : <p className="text-sm text-dtsc-muted">{t.readonly}</p>}
+          ) : null : <p className="text-sm text-dtsc-muted">{tr("Vous pouvez consulter cette règle, pas la modifier.")}</p>}
         </form>
-      ) : <p className="text-sm text-dtsc-muted" aria-live="polite">…</p>}
+      ) : <p className="text-sm text-dtsc-muted" aria-live="polite">{tr("Lecture…")}</p>}
     </section>
   );
 }

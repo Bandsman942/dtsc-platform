@@ -8,7 +8,10 @@ import {
   ADMIN_BROADCAST_EMAIL_PAYLOAD_ENTITY_TYPE,
   ADMIN_BROADCAST_EMAIL_PAYLOAD_EVENT_TYPE,
   ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
+  BROADCAST_GROUP_SIZE,
+  type BroadcastKind,
 } from "@/lib/mail/broadcast-constants";
+import { NEWSLETTER_FOOTER } from "@/lib/mail/newsletter-footer";
 
 type AdminBroadcastRecipient = {
   id: string;
@@ -25,6 +28,7 @@ type AdminBroadcastMailPayload = {
   source?: string;
   /** Stays after the message is erased, for the summary of the Console. */
   recipients: number;
+  kind?: BroadcastKind;
 };
 
 function personalizeUserToken(content: string, name: string) {
@@ -37,6 +41,74 @@ function deterministicNotificationId(broadcastId: string, userId: string) {
 
 function deliveryEventId(broadcastId: string, recipientKey: string) {
   return `abe_${createHash("sha256").update(`${broadcastId}:${recipientKey}`).digest("hex").slice(0, 48)}`;
+}
+
+/** The message once, then what has to leave: one e-mail for each person, or groups in hidden copy. */
+function mailEvents({ broadcastId, payloadEventId, mailPayload, recipients, personalized }: {
+  broadcastId: string;
+  payloadEventId: string;
+  mailPayload: AdminBroadcastMailPayload;
+  recipients: Array<Pick<AdminBroadcastRecipient, "id" | "email" | "name">>;
+  personalized: boolean;
+}) {
+  const now = new Date();
+  const payloadEvent = {
+    id: payloadEventId,
+    organizationId: ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
+    eventType: ADMIN_BROADCAST_EMAIL_PAYLOAD_EVENT_TYPE,
+    entityType: ADMIN_BROADCAST_EMAIL_PAYLOAD_ENTITY_TYPE,
+    entityId: broadcastId,
+    payloadJson: mailPayload as Prisma.InputJsonValue,
+    idempotencyKey: `platform:admin-broadcast-email-payload:${broadcastId}`,
+    processingStatus: "PROCESSED",
+    availableAt: now,
+    processedAt: now,
+  };
+  const delivery = (key: string, payloadJson: Prisma.InputJsonValue) => ({
+    id: deliveryEventId(broadcastId, key),
+    organizationId: ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
+    eventType: ADMIN_BROADCAST_EMAIL_DELIVERY_EVENT_TYPE,
+    entityType: ADMIN_BROADCAST_EMAIL_DELIVERY_ENTITY_TYPE,
+    entityId: `${broadcastId}:${key}`,
+    payloadJson,
+    idempotencyKey: `platform:admin-broadcast-email:${broadcastId}:${key}`,
+    processingStatus: "PENDING",
+    availableAt: now,
+  });
+  if (personalized) return {
+    payloadEvent,
+    deliveryEvents: recipients.map((recipient) => delivery(recipient.id, { payloadEventId, recipientEmail: recipient.email, recipientName: recipient.name, personalized: true })),
+  };
+  // `group:<rank>:<people>`: the number of people stays readable once the addresses are erased.
+  const groups = Array.from({ length: Math.ceil(recipients.length / BROADCAST_GROUP_SIZE) }, (_, rank) => recipients.slice(rank * BROADCAST_GROUP_SIZE, (rank + 1) * BROADCAST_GROUP_SIZE));
+  return {
+    payloadEvent,
+    deliveryEvents: groups.map((group, rank) => delivery(`group:${rank}:${group.length}`, { payloadEventId, recipientEmails: group.map((recipient) => recipient.email), personalized: false })),
+  };
+}
+
+/** The newsletter goes through the same queue as a broadcast, without any notification: a subscriber may have no account. */
+export async function enqueueNewsletter({ recipients, subject, content, contentHtml }: {
+  recipients: Array<Pick<AdminBroadcastRecipient, "id" | "email" | "name">>;
+  subject: string;
+  content: string;
+  contentHtml?: string;
+}) {
+  const broadcastId = `broadcast_${randomUUID().replaceAll("-", "")}`;
+  const personalized = /\{user\}/i.test(`${subject} ${content} ${contentHtml || ""}`);
+  if (!recipients.length) return { broadcastId, recipients: 0, emailJobsQueued: 0, personalized };
+  const { payloadEvent, deliveryEvents } = mailEvents({
+    broadcastId,
+    payloadEventId: `abp_${randomUUID().replaceAll("-", "")}`,
+    mailPayload: { subject, message: `${content}\n\n${NEWSLETTER_FOOTER}`, ...(contentHtml ? { htmlMessage: `${contentHtml}<p>${NEWSLETTER_FOOTER}</p>` } : {}), heading: "Admin-DTSC", source: "admin-newsletter-broadcast", recipients: recipients.length, kind: "NEWSLETTER" },
+    recipients,
+    personalized,
+  });
+  await prisma.$transaction([
+    prisma.enterpriseDomainEvent.create({ data: payloadEvent }),
+    prisma.enterpriseDomainEvent.createMany({ data: deliveryEvents }),
+  ]);
+  return { broadcastId, recipients: recipients.length, emailJobsQueued: deliveryEvents.length, personalized };
 }
 
 export async function enqueueAdminBroadcast({
@@ -90,51 +162,7 @@ export async function enqueueAdminBroadcast({
     recipients: recipients.length,
   };
 
-  const payloadEvent = {
-    id: payloadEventId,
-    organizationId: ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
-    eventType: ADMIN_BROADCAST_EMAIL_PAYLOAD_EVENT_TYPE,
-    entityType: ADMIN_BROADCAST_EMAIL_PAYLOAD_ENTITY_TYPE,
-    entityId: broadcastId,
-    payloadJson: mailPayload as Prisma.InputJsonValue,
-    idempotencyKey: `platform:admin-broadcast-email-payload:${broadcastId}`,
-    processingStatus: "PROCESSED",
-    availableAt: new Date(),
-    processedAt: new Date(),
-  };
-
-  const deliveryEvents = hasUserPlaceholder
-    ? recipients.map((recipient) => ({
-        id: deliveryEventId(broadcastId, recipient.id),
-        organizationId: ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
-        eventType: ADMIN_BROADCAST_EMAIL_DELIVERY_EVENT_TYPE,
-        entityType: ADMIN_BROADCAST_EMAIL_DELIVERY_ENTITY_TYPE,
-        entityId: `${broadcastId}:${recipient.id}`,
-        payloadJson: {
-          payloadEventId,
-          recipientEmail: recipient.email,
-          recipientName: recipient.name,
-          personalized: true,
-        } as Prisma.InputJsonValue,
-        idempotencyKey: `platform:admin-broadcast-email:${broadcastId}:${recipient.id}`,
-        processingStatus: "PENDING",
-        availableAt: new Date(),
-      }))
-    : [{
-        id: deliveryEventId(broadcastId, "group"),
-        organizationId: ADMIN_BROADCAST_PLATFORM_ORGANIZATION_ID,
-        eventType: ADMIN_BROADCAST_EMAIL_DELIVERY_EVENT_TYPE,
-        entityType: ADMIN_BROADCAST_EMAIL_DELIVERY_ENTITY_TYPE,
-        entityId: `${broadcastId}:group`,
-        payloadJson: {
-          payloadEventId,
-          recipientEmails: recipients.map((recipient) => recipient.email),
-          personalized: false,
-        } as Prisma.InputJsonValue,
-        idempotencyKey: `platform:admin-broadcast-email:${broadcastId}:group`,
-        processingStatus: "PENDING",
-        availableAt: new Date(),
-      }];
+  const { payloadEvent, deliveryEvents } = mailEvents({ broadcastId, payloadEventId, mailPayload, recipients, personalized: hasUserPlaceholder });
 
   await prisma.$transaction(async (tx) => {
     if (notificationRows.length) await tx.notification.createMany({ data: notificationRows });

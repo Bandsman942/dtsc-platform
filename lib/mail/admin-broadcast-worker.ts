@@ -171,7 +171,7 @@ export async function getAdminBroadcastEmailQueueSnapshot() {
   }
 }
 
-async function claimJobs(workerId: string, batchSize: number) {
+async function claimJobs(workerId: string, batchSize: number, broadcastId?: string) {
   const leaseBefore = new Date(Date.now() - ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerLeaseSeconds * 1000);
   return prisma.$queryRaw<ClaimedBroadcastEmailEvent[]>(Prisma.sql`
     UPDATE "EnterpriseDomainEvent"
@@ -187,6 +187,7 @@ async function claimJobs(workerId: string, batchSize: number) {
         AND "processingStatus" IN ('PENDING', 'FAILED')
         AND "availableAt" <= NOW()
         AND ("lockedAt" IS NULL OR "lockedAt" < ${leaseBefore})
+        ${broadcastId ? Prisma.sql`AND split_part("entityId", ':', 1) = ${broadcastId}` : Prisma.empty}
       ORDER BY "availableAt" ASC, "createdAt" ASC
       LIMIT ${batchSize}
       FOR UPDATE SKIP LOCKED
@@ -255,6 +256,37 @@ async function settleEvent(event: ClaimedBroadcastEmailEvent, workerId: string) 
   }
 }
 
+async function settleAll(claimed: ClaimedBroadcastEmailEvent[], workerId: string) {
+  let processed = 0;
+  let failed = 0;
+  let dead = 0;
+  for (let offset = 0; offset < claimed.length; offset += ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerConcurrency) {
+    const outcomes = await Promise.all(
+      claimed.slice(offset, offset + ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerConcurrency).map((event) => settleEvent(event, workerId)),
+    );
+    for (const outcome of outcomes) {
+      if (outcome === "processed") processed += 1;
+      else if (outcome === "dead") dead += 1;
+      else failed += 1;
+    }
+  }
+  return { processed, failed, dead };
+}
+
+/** Starts one mailing right after it is queued, and that one only: whatever waits from before stays under the owner's switch. */
+export async function startBroadcastDelivery(broadcastId: string, budgetMs = 40_000) {
+  const workerId = `admin-broadcast-email-${randomUUID()}`;
+  const deadline = Date.now() + budgetMs;
+  let sent = 0;
+  while (Date.now() < deadline) {
+    const claimed = await claimJobs(workerId, ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerConcurrency, broadcastId);
+    if (!claimed.length) break;
+    sent += (await settleAll(claimed, workerId)).processed;
+  }
+  if (sent) await emptyFinishedBroadcasts().catch(() => console.error("Broadcast content not emptied yet"));
+  return sent;
+}
+
 export async function processPendingAdminBroadcastEmailJobs({
   batchSize = ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerBatchSize,
   workerId = `admin-broadcast-email-${randomUUID()}`,
@@ -266,20 +298,7 @@ export async function processPendingAdminBroadcastEmailJobs({
   const recovered = await recoverStaleJobs();
   const queueBefore = await getAdminBroadcastEmailQueueSnapshot();
   const claimed = await claimJobs(workerId, safeBatchSize);
-  let processed = 0;
-  let failed = 0;
-  let dead = 0;
-
-  for (let offset = 0; offset < claimed.length; offset += ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerConcurrency) {
-    const outcomes = await Promise.all(
-      claimed.slice(offset, offset + ADMIN_BROADCAST_EMAIL_QUEUE_LIMITS.workerConcurrency).map((event) => settleEvent(event, workerId)),
-    );
-    for (const outcome of outcomes) {
-      if (outcome === "processed") processed += 1;
-      else if (outcome === "dead") dead += 1;
-      else failed += 1;
-    }
-  }
+  const { processed, failed, dead } = await settleAll(claimed, workerId);
 
   // The nightly run does it again if this fails: a cleaning never turns a sent e-mail into an error.
   if (processed) await emptyFinishedBroadcasts().catch(() => console.error("Broadcast content not emptied yet"));

@@ -1,205 +1,122 @@
 "use client";
 
-import { formatEnterpriseDate as coreFormatEnterpriseDate, statusLabel as coreStatusLabel } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
-import { purchaseFormGuidance } from "@/lib/enterprise/purchase-form-i18n";
-import { approvalReviewLabel, approvalSnapshotFieldLabel } from "@/lib/standard-work-coordination/approval-review-i18n";
-import Link from "next/link";
-import { CheckCircle2, ExternalLink, FileCheck2, RefreshCcw, Send, UserRoundCog, XCircle } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FinanceCriticalStepUpFields, performFinanceCriticalStepUp } from "@/components/enterprise/professional/finance-critical-step-up";
-import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/workspace/status-badge";
-import { readSupplierReturnHistoricalFxSnapshot } from "@/lib/enterprise/inventory/supplier-return-fx-display";
 import { SupplierReturnHistoricalFxCard } from "@/components/enterprise/core-v2/supplier-return-historical-fx-card";
+import { ReasonNote } from "@/components/enterprise/professional/project-parts";
+import { RecordSection } from "@/components/enterprise/professional/record-sections";
+import { RecordFacts } from "@/components/enterprise/professional/register-parts";
+import { professionalErpDate, professionalErpEnumLabel, professionalErpMoney, professionalErpNumber, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { priorityItems, workText } from "@/components/enterprise/professional/work-parts";
+import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
+import { StatusBadge } from "@/components/workspace/status-badge";
+import type { ApprovalFamily } from "@/lib/enterprise/approval-facts";
+import { readSupplierReturnHistoricalFxSnapshot } from "@/lib/enterprise/inventory/supplier-return-fx-display";
+import { purchaseFormGuidance } from "@/lib/enterprise/purchase-form-i18n";
+import { approvalSnapshotFieldLabel } from "@/lib/standard-work-coordination/approval-review-i18n";
+import { requestTypeLabel } from "@/lib/standard-work-coordination/request-i18n";
 
-type ApprovalVersion = {
-  id: string;
-  versionNumber: number;
-  submittedAt: string;
-  submissionComment: string | null;
-  submittedByUserId: string;
-  snapshotJson: Record<string, unknown>;
+export type ApprovalRow = {
+  id: string; targetEntityType: string; status: string; revision: number; requestedAt: string; decidedAt: string | null; requesterName: string | null; approverName: string | null; waitingDays: number | null;
+  family: ApprovalFamily; mine: boolean; yours: boolean; decidedElsewhere: boolean; /** This person may read what it bears on. */ detail: boolean;
+  fact: { name: string | null; reference: string | null; amount?: string; currency?: string; from?: string | null; to?: string | null; count?: number; priority?: string | null } | null;
+  comment: string | null; recordUrl: string | null;
+};
+type Version = { id: string; versionNumber: number; submittedAt: string; submissionComment: string | null; submittedByName: string | null; snapshotJson: Record<string, unknown> };
+export type ApprovalRecord = {
+  approval: ApprovalRow; versions: Version[];
+  context: { budget?: { name: string; left: string; currency: string }; away?: number };
+  decisions: Array<{ id: string; decision: string; reason: string | null; actorName: string | null; createdAt: string }>;
+  delegates: Array<{ id: string; label: string }>;
+  recoveryAssessment?: { status: string; withdrawnAt?: string | null; withdrawalReason?: string | null; stale: boolean } | null;
+  supplierReturn?: { status: string; cancelledAfterApprovalAt: string | null; cancellationReason: string | null } | null;
+  capabilities: { canApprove: boolean; canReject: boolean; canDecideElsewhere: boolean; approveNeedsIdentity: boolean; rejectNeedsIdentity: boolean; canRequestCorrection: boolean; canCancel: boolean; canDelegate: boolean; canResubmit: boolean };
 };
 
-type ApprovalCoordination = {
-  approval: { id: string; status: string; revision: number; requestedByUserId: string; approverUserId: string; decisionComment: string | null };
-  versions: ApprovalVersion[];
-  decisions: Array<{ id: string; decision: string; reason: string | null; actorUserId: string; createdAt: string }>;
-  delegates: Array<{ id: string; label: string; email: string }>;
-  sourceDeepLink: string;
-  recoveryAssessment?:{executedAt?:string|null;recoveryJournalEntryId?:string|null;withdrawnAt?:string|null;withdrawalReason?:string|null;status:string;custodyStatus:string;stale:boolean;physicalReleaseAuthorized:false;accountingRecognitionAuthorized:false}|null;
-  supplierReturn?: {status:string;cancelledAfterApprovalAt:string|null;cancellationReason:string|null}|null;
-  capabilities: { canCancel?: boolean; approveNeedsIdentity?: boolean; rejectNeedsIdentity?: boolean; canApprove: boolean; canReject: boolean; canRequestCorrection: boolean; canDelegate: boolean; canResubmit: boolean };
-};
+const MONEY = ["unitCost", "stockValue", "recoverableTaxAmount", "settlementPayableAmount", "settlementClaimAmount", "historicalCostCeiling", "estimatedSellingAmount", "completionCost", "sellingCost", "estimatedNetValue", "subtotal", "discountTotal", "taxTotal", "grandTotal", "openingAmount", "expectedClosingAmount", "countedClosingAmount", "discrepancyAmount", "sourceAmount", "targetAmount"];
+/** What helps to judge, in the order it is read. The codes, the identifiers and the revision numbers stay in the version. */
+const READ = ["title", "article", "description", "reason", "requestType", "leaveType", "jobTitle", "agenda", "startAt", "endAt", "startDate", "endDate", "periodStart", "periodEnd", "dueAt", "invoiceDate", "dueDate", "operationDate", "priority", "warehouse", "location", "lotNumber", "quantity", "purchaseReference", "receiptReference", "supplierInvoiceReference", "returnReference", "evidenceReference",
+  "openingAmount", "expectedClosingAmount", "countedClosingAmount", "discrepancyAmount", "closingReason", "subtotal", "discountTotal", "taxTotal", "grandTotal", "sourceAmount", "targetAmount", "unitCost", "stockValue", "recoverableTaxAmount", "settlementPayableAmount", "settlementClaimAmount", "historicalCostCeiling", "estimatedSellingAmount", "completionCost", "sellingCost", "estimatedNetValue", "totalDeclaredMinutes", "notes"];
+const words = (value: unknown) => typeof value === "string" || typeof value === "number" ? String(value) : "";
+const day = (locale: ProfessionalErpLocale, value: string) => professionalErpDate(value, locale);
 
-type ApprovalAction = "PREPARE_REVIEW" | "CANCEL" | "APPROVE" | "REJECT" | "REQUEST_CORRECTION" | "RESUBMIT" | "DELEGATE";
-
-export function ApprovalCoordinationPanel({ organizationId, approvalId, locale, onChanged }: { organizationId: string; approvalId: string; locale?: string | null; onChanged?: () => void }) {
-  const [data, setData] = useState<ApprovalCoordination | null>(null);
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState("");
-  const [delegateUserId, setDelegateUserId] = useState("");
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const identity = useRef<HTMLFormElement>(null);
-  const endpoint = `/api/enterprise/${organizationId}/approvals/${approvalId}`;
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const response = await fetch(`${endpoint}/coordination`, { cache: "no-store" });
-    const body = (await response.json().catch(() => null)) as ApprovalCoordination & { message?: string } | null;
-    if (!response.ok || !body?.approval) setMessage(body?.message || enterpriseCoreT(locale, "approvals.coordination.unable.to.load.approval.history"));
-    else {
-      setData(body);
-      setMessage("");
-    }
-    setLoading(false);
-  }, [endpoint, locale]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  async function act(action: ApprovalAction) {
-    if (!data || submitting) return;
-    const latestVersion = data.versions[0] || null;
-    if (["REJECT", "REQUEST_CORRECTION"].includes(action) && reason.trim().length < 3) {
-      const error = enterpriseCoreT(locale, "approvals.coordination.a.reason.is.required");
-      setReasonError(error);
-      setMessage(error);
-      return;
-    }
-    if (action === "DELEGATE" && !delegateUserId) {
-      setMessage(enterpriseCoreT(locale, "approvals.coordination.select.a.delegate"));
-      return;
-    }
-    if (["APPROVE", "REJECT"].includes(action) && !latestVersion) {
-      setMessage(approvalReviewLabel(locale, "reviewRequired"));
-      return;
-    }
-    setReasonError("");
-    setSubmitting(true);
-    if ((action === "APPROVE" && data.capabilities.approveNeedsIdentity) || (action === "REJECT" && data.capabilities.rejectNeedsIdentity)) {
-      try {
-        await performFinanceCriticalStepUp(new FormData(identity.current || undefined), "APPROVE", locale);
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : enterpriseCoreT(locale, "approvals.coordination.approval.action.failed"));
-        setSubmitting(false);
-        identity.current?.querySelector("input")?.focus();
-        return;
-      }
-    }
-    const response = await fetch(`${endpoint}/actions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action,
-        revision: data.approval.revision,
-        decisionComment: reason.trim() || undefined,
-        delegateUserId: delegateUserId || undefined,
-        reviewedVersionId: ["APPROVE", "REJECT"].includes(action) ? latestVersion?.id : undefined,
-        idempotencyKey: `ui:${approvalId}:${data.approval.revision}:${action}:${latestVersion?.id || "none"}`,
-      }),
-    });
-    const body = (await response.json().catch(() => null)) as { message?: string } | null;
-    if (!response.ok) {
-      setMessage(body?.message || enterpriseCoreT(locale, "approvals.coordination.approval.action.failed"));
-      setSubmitting(false);
-      return;
-    }
-    if (action !== "PREPARE_REVIEW") {
-      setReason("");
-      setDelegateUserId("");
-    }
-    setMessage(action === "PREPARE_REVIEW" ? approvalReviewLabel(locale, "reviewed") : enterpriseCoreT(locale, "approvals.coordination.approval.updated"));
-    await load();
-    onChanged?.();
-    setSubmitting(false);
-  }
-
-  if (loading) return <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "approvals.coordination.loading.approval.workflow")}</p>;
-  if (!data) return <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{message}</p>;
-
-  const latestVersion = data.versions[0] || null;
-  const historicalFx = data.supplierReturn ? readSupplierReturnHistoricalFxSnapshot(latestVersion?.snapshotJson) : null;
-  const canFinalDecision = (data.capabilities.canApprove || data.capabilities.canReject) && Boolean(latestVersion);
-
-  return <div className="grid min-w-0 gap-5 border-t border-dtsc-border pt-4">
-    {message ? <p className="rounded-xl border border-dtsc-border bg-dtsc-page p-3 text-sm text-dtsc-muted" role={reasonError ? "alert" : "status"}>{message}</p> : null}
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <StatusBadge>{coreStatusLabel(locale, data.approval.status)}</StatusBadge>
-      <StatusBadge>{data.versions.length} {enterpriseCoreT(locale, "approvals.coordination.version.s")}</StatusBadge>
-      <StatusBadge>{data.decisions.length} {enterpriseCoreT(locale, "approvals.coordination.decision.s")}</StatusBadge>
-      <Link href={data.sourceDeepLink} className="inline-flex h-10 items-center gap-2 rounded-xl border border-dtsc-border px-3 text-sm font-black text-dtsc-blue hover:bg-cyan-400/10">{enterpriseCoreT(locale, "approvals.coordination.open.source")}<ExternalLink className="h-4 w-4" /></Link>
-    </div>
-
-    {data.recoveryAssessment?<section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3" data-recovery-review>
-      <p className="text-sm font-semibold">{purchaseFormGuidance(locale,data.recoveryAssessment.status==="EXECUTED"?"recoveryExecuted":"recoveryReviewOnly")}</p>
-      {data.recoveryAssessment.withdrawnAt?<div className="grid gap-1"><StatusBadge tone="warning">{purchaseFormGuidance(locale,"recoveryWithdrawn")}</StatusBadge><p className="text-sm break-words">{data.recoveryAssessment.withdrawalReason}</p><p className="text-xs text-dtsc-muted">{coreFormatEnterpriseDate(data.recoveryAssessment.withdrawnAt,locale)}</p></div>:null}
-      {data.recoveryAssessment.stale?<p role="alert" className="text-sm text-amber-700 dark:text-amber-200">{purchaseFormGuidance(locale,"recoveryReviewStale")}</p>:null}
-    </section>:null}
-    {data.supplierReturn?.cancelledAfterApprovalAt?<section className="grid min-w-0 gap-2 rounded-xl border border-dtsc-border p-3" data-supplier-return-withdrawal>
-      <div><StatusBadge tone="warning">{purchaseFormGuidance(locale,"returnWithdrawn")}</StatusBadge></div>
-      <p className="text-sm text-dtsc-muted">{purchaseFormGuidance(locale,"returnWithdrawHistory")}</p>
-      <p className="text-xs text-dtsc-muted">{coreFormatEnterpriseDate(data.supplierReturn.cancelledAfterApprovalAt,locale)}</p>
-      <p className="break-words text-sm"><strong>{purchaseFormGuidance(locale,"returnWithdrawReason")} :</strong> {data.supplierReturn.cancellationReason}</p>
-    </section>:null}
-    {(data.capabilities.canApprove || data.capabilities.canReject || data.capabilities.canRequestCorrection) && !latestVersion ? <section className="grid gap-3 rounded-2xl border border-dtsc-border bg-dtsc-page p-4">
-      <div><h4 className="font-black text-dtsc-ink">{approvalReviewLabel(locale, "prepare")}</h4><p className="mt-1 text-sm text-dtsc-muted">{approvalReviewLabel(locale, "prepareHelp")}</p></div>
-      <Button type="button" disabled={submitting} onClick={() => void act("PREPARE_REVIEW")} className="w-full bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text sm:w-fit"><FileCheck2 className="h-4 w-4" />{approvalReviewLabel(locale, "prepare")}</Button>
-    </section> : null}
-
-    {latestVersion ? <section className="grid gap-3 rounded-2xl border border-dtsc-border p-4">
-      <div className="flex flex-wrap items-center gap-2"><FileCheck2 className="h-4 w-4 text-dtsc-blue" /><h4 className="font-black text-dtsc-ink">{approvalReviewLabel(locale, "snapshot")}</h4><StatusBadge>v{latestVersion.versionNumber}</StatusBadge></div>
-      <div className="grid gap-2 sm:grid-cols-2">{snapshotEntries(latestVersion.snapshotJson).map(([field, value]) => <div key={field} className="min-w-0 rounded-xl border border-dtsc-border bg-dtsc-page p-3"><p className="text-xs font-black text-dtsc-muted">{approvalSnapshotFieldLabel(locale, field)}</p><p className="mt-1 break-words text-sm text-dtsc-ink">{formatSnapshotValue(value, locale)}</p></div>)}</div>
-      {historicalFx&&typeof latestVersion.snapshotJson.currency==="string"?<SupplierReturnHistoricalFxCard value={historicalFx} currencyCode={latestVersion.snapshotJson.currency} locale={locale}/>:null}
-      {Array.isArray(latestVersion.snapshotJson.batchAllocations) ? <div className="grid gap-2"><h5 className="font-semibold">{approvalSnapshotFieldLabel(locale, "batchAllocations")}</h5>{latestVersion.snapshotJson.batchAllocations.map((entry: unknown, index: number) => { if (!entry || typeof entry !== "object") return null; const record = entry as Record<string, unknown>; return <div key={index} className="grid gap-2 rounded-xl border border-dtsc-border p-3 sm:grid-cols-2">{["lotNumber", "quantity", "productionDate", "expiryDate"].map((field) => <p key={field} className="break-words"><strong className="text-xs text-dtsc-muted">{approvalSnapshotFieldLabel(locale, field)}</strong><br />{formatSnapshotValue(record[field], locale)}</p>)}</div>; })}</div> : null}
-      {latestVersion.submissionComment ? <p className="rounded-xl border border-dtsc-border p-3 text-sm text-dtsc-muted">{latestVersion.submissionComment}</p> : null}
-    </section> : null}
-
-    {(data.capabilities.canReject || data.capabilities.canRequestCorrection) ? <label className="grid gap-1 text-sm font-semibold text-dtsc-ink">
-      <span>{enterpriseCoreT(locale, "approvals.coordination.decision.or.correction.reason")}</span>
-      <textarea value={reason} onChange={(event) => { setReason(event.target.value); if (reasonError) setReasonError(""); }} maxLength={3000} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? "approval-reason-error" : undefined} className="min-h-28 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" />
-      {reasonError ? <span id="approval-reason-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{reasonError}</span> : null}
-    </label> : null}
-    {canFinalDecision && (data.capabilities.approveNeedsIdentity || data.capabilities.rejectNeedsIdentity) ? <form ref={identity} onSubmit={(event) => { event.preventDefault(); void act("APPROVE"); }} data-approval-identity><FinanceCriticalStepUpFields action="APPROVE" locale={locale} /></form> : null}
-    <div className="flex min-w-0 flex-wrap gap-2">
-      {data.capabilities.canCancel ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("CANCEL")}>{approvalSnapshotFieldLabel(locale, "cancelAllocation")}</Button> : null}
-      {data.capabilities.canApprove && canFinalDecision ? <Button type="button" disabled={submitting} onClick={() => void act("APPROVE")} className="bg-emerald-600 text-white"><CheckCircle2 className="h-4 w-4" />{enterpriseCoreT(locale, "approval.decision.APPROVE")}</Button> : null}
-      {data.capabilities.canRequestCorrection ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REQUEST_CORRECTION")}><RefreshCcw className="h-4 w-4" />{enterpriseCoreT(locale, "approval.action.REQUEST_CORRECTION")}</Button> : null}
-      {data.capabilities.canReject && canFinalDecision ? <Button type="button" variant="outline" disabled={submitting} onClick={() => void act("REJECT")} className="text-red-700 dark:text-red-300"><XCircle className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.reject")}</Button> : null}
-      {data.capabilities.canResubmit ? <Button type="button" disabled={submitting} onClick={() => void act("RESUBMIT")} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Send className="h-4 w-4" />{enterpriseCoreT(locale, "approvals.coordination.resubmit.correction")}</Button> : null}
-    </div>
-
-    {data.capabilities.canDelegate ? <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><select value={delegateUserId} onChange={(event) => setDelegateUserId(event.target.value)} disabled={submitting} className="h-11 min-w-0 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm"><option value="">{enterpriseCoreT(locale, "approvals.coordination.select.delegate")}</option>{data.delegates.map((delegate) => <option key={delegate.id} value={delegate.id}>{delegate.label}</option>)}</select><Button type="button" variant="outline" disabled={submitting} onClick={() => void act("DELEGATE")}><UserRoundCog className="h-4 w-4" />{enterpriseCoreT(locale, "approval.action.DELEGATE")}</Button></div> : null}
-
-    <section className="grid gap-2">
-      <h4 className="font-black text-dtsc-ink">{enterpriseCoreT(locale, "approvals.coordination.submitted.versions")}</h4>
-      {data.versions.length ? data.versions.map((version) => <div key={version.id} className="rounded-xl border border-dtsc-border p-3 text-sm"><div className="flex flex-wrap items-center gap-2"><StatusBadge>v{version.versionNumber}</StatusBadge><span className="font-bold text-dtsc-ink">{coreFormatEnterpriseDate(version.submittedAt, locale)}</span></div>{version.submissionComment ? <p className="mt-2 text-dtsc-muted">{version.submissionComment}</p> : null}</div>) : <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "approvals.coordination.the.first.immutable.snapshot.will.be.created.at")}</p>}
-    </section>
-
-    <section className="grid gap-2">
-      <h4 className="font-black text-dtsc-ink">{enterpriseCoreT(locale, "approvals.coordination.decision.history")}</h4>
-      {data.decisions.length ? data.decisions.map((decision) => <div key={decision.id} className="rounded-xl border border-dtsc-border p-3 text-sm"><div className="flex flex-wrap items-center gap-2"><StatusBadge>{approvalDecisionLabel(locale, decision.decision)}</StatusBadge><span className="text-dtsc-muted">{coreFormatEnterpriseDate(decision.createdAt, locale)}</span></div>{decision.reason ? <p className="mt-2 text-dtsc-muted">{decision.reason}</p> : null}</div>) : <p className="text-sm text-dtsc-muted">{enterpriseCoreT(locale, "approvals.coordination.no.final.decision.yet")}</p>}
-    </section>
-  </div>;
+/** The version that is judged, exactly as it was sent: the decision names it. */
+function Submitted({ version, known, locale }: { version: Version; /** Said above already. */ known: string | null | undefined; locale: ProfessionalErpLocale }) {
+  const t = workText(locale);
+  const { snapshotJson: held } = version;
+  const account = held.financialAccount && typeof held.financialAccount === "object" ? held.financialAccount as Record<string, unknown> : null;
+  const currency = words(held.currency) || words(held.currencyCode) || words(account?.currencyCode);
+  const money = (value: unknown, of = currency) => of ? professionalErpMoney(words(value), of, locale) : professionalErpNumber(words(value), locale, 2);
+  const say = (field: string) => {
+    const value = words(held[field]);
+    if (field === "sourceAmount") return money(value, words(held.sourceCurrencyCode));
+    if (field === "targetAmount") return money(value, words(held.targetCurrencyCode));
+    if (MONEY.includes(field)) return money(value);
+    if (field === "priority") return priorityItems(locale).find((priority) => priority.id === value)?.label || value;
+    if (field === "requestType") return requestTypeLabel(locale, value);
+    if (field === "leaveType") return professionalErpEnumLabel(locale, "leaveType", value);
+    if (field === "quantity") return professionalErpNumber(value, locale, 6);
+    if (field === "totalDeclaredMinutes") return `${Math.floor(Number(value) / 60)} h ${String(Number(value) % 60).padStart(2, "0")}`;
+    return /^\d{4}-\d{2}-\d{2}(T|$)/.test(value) ? day(locale, value) : value;
+  };
+  const rows = (name: string) => Array.isArray(held[name]) ? (held[name] as unknown[]).filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object") : [];
+  // Each kind keeps its lines under its own name.
+  const lines = [
+    ...rows("items").map((row) => ({ title: words(row.description), meta: `${professionalErpNumber(words(row.quantity), locale, 6)} × ${money(row.unitPrice)}`, amount: money(row.totalAmount) })),
+    ...rows("lines").filter((row) => row.plannedAmount !== undefined).map((row) => ({ title: words(row.name), meta: "", amount: money(row.plannedAmount) })),
+    ...rows("counts").map((row) => ({ title: `${professionalErpNumber(words(row.denomination), locale, 2)} × ${words(row.quantity)}`, meta: "", amount: money(row.amount) })),
+    ...rows("batchAllocations").map((row) => ({ title: words(row.lotNumber), meta: ["productionDate", "expiryDate"].filter((field) => words(row[field])).map((field) => `${approvalSnapshotFieldLabel(locale, field)} ${day(locale, words(row[field]))}`).join(" · "), amount: professionalErpNumber(words(row.quantity), locale, 6) })),
+  ];
+  const shown = lines.slice(0, 50);
+  const historicalFx = readSupplierReturnHistoricalFxSnapshot(held);
+  return <RecordSection title={t("a.submitted")}>
+    <p className="text-meta text-dtsc-muted">{t("a.versionOf", { count: version.versionNumber, date: day(locale, version.submittedAt) })}</p>
+    <RecordFacts facts={READ.filter((field) => words(held[field]) !== "" && !(field === "title" && words(held.title) === known)).map((field) => ({ label: approvalSnapshotFieldLabel(locale, field), value: say(field) }))} />
+    {historicalFx && words(held.currency) ? <SupplierReturnHistoricalFxCard value={historicalFx} currencyCode={words(held.currency)} locale={locale} /> : null}
+    {shown.length ? <BusinessList ariaLabel={t("a.lines")}>{shown.map((line, index) => <BusinessListItem key={index} title={line.title || "—"} meta={line.meta || undefined} status={<span className="text-body font-semibold tabular-nums text-dtsc-ink">{line.amount}</span>} />)}</BusinessList> : null}
+    {lines.length > shown.length ? <p className="text-meta text-dtsc-muted">{t("a.moreLines", { count: lines.length - shown.length })}</p> : null}
+    {version.submissionComment ? <ReasonNote title={t("a.whatChanged")}>{version.submissionComment}</ReasonNote> : null}
+  </RecordSection>;
 }
 
-const SNAPSHOT_FIELDS = new Set(["returnReference","historicalCostCeiling","estimatedSellingAmount","completionCost","sellingCost","estimatedNetValue","evidenceReference","article", "lotNumber", "warehouse", "location", "purchaseReference", "receiptReference", "supplierInvoiceReference", "unitCost", "stockValue", "recoverableTaxAmount", "settlementPayableAmount", "settlementClaimAmount", "quantity", "reason", "title", "description", "status", "priority", "requestType", "reference", "revision", "startAt", "dueAt", "endAt", "locationMode", "currency", "amount", "totalAmount", "sourceAmount", "sourceCurrencyCode", "targetAmount", "targetCurrencyCode", "updatedAt"]);
-
-function snapshotEntries(snapshot: Record<string, unknown>) {
-  return Object.entries(snapshot).filter(([field, value]) => SNAPSHOT_FIELDS.has(field) && value !== null && value !== undefined && value !== "");
+/** What is asked, by whom, with what helps to decide, then the version to judge and what was already decided. */
+export function ApprovalCoordinationPanel({ record, locale }: { record: ApprovalRecord; locale: ProfessionalErpLocale }) {
+  const t = workText(locale);
+  const { approval, context, versions, decisions, recoveryAssessment, supplierReturn } = record;
+  const { fact } = approval;
+  const [latest, ...former] = versions;
+  const dates = [fact?.from, fact?.to].flatMap((value) => value ? [day(locale, value)] : []).filter((value, index, all) => all.indexOf(value) === index).join(" → ");
+  const asked = approval.status === "CORRECTION_REQUESTED" ? decisions.find((decision) => decision.decision === "REQUEST_CORRECTION" || decision.decision === "CORRECTION_REQUESTED")?.reason || approval.comment : null;
+  return <>
+    {asked ? <ReasonNote title={t("a.correctionAsked")}>{asked}</ReasonNote> : null}
+    {approval.detail ? null : <ReasonNote title={t("a.hidden")} />}
+    {record.capabilities.canDecideElsewhere ? <ReasonNote title={t("a.elsewhere")} /> : null}
+    {recoveryAssessment ? <div data-recovery-review className="grid min-w-0 gap-2">
+      <ReasonNote title={purchaseFormGuidance(locale, recoveryAssessment.status === "EXECUTED" ? "recoveryExecuted" : "recoveryReviewOnly")} />
+      {recoveryAssessment.withdrawnAt ? <ReasonNote title={`${purchaseFormGuidance(locale, "recoveryWithdrawn")} · ${day(locale, recoveryAssessment.withdrawnAt)}`}>{recoveryAssessment.withdrawalReason || ""}</ReasonNote> : null}
+      {recoveryAssessment.stale ? <p role="alert" className="text-body text-dtsc-warning">{purchaseFormGuidance(locale, "recoveryReviewStale")}</p> : null}
+    </div> : null}
+    {supplierReturn?.cancelledAfterApprovalAt ? <div data-supplier-return-withdrawal className="grid min-w-0 gap-1">
+      <ReasonNote title={`${purchaseFormGuidance(locale, "returnWithdrawn")} · ${day(locale, supplierReturn.cancelledAfterApprovalAt)}`}>{supplierReturn.cancellationReason || ""}</ReasonNote>
+      <p className="text-meta text-dtsc-muted">{purchaseFormGuidance(locale, "returnWithdrawHistory")}</p>
+    </div> : null}
+    <RecordFacts facts={[
+      { label: t("a.requester"), value: approval.requesterName || "" }, { label: t("a.approver"), value: approval.approverName || "" }, { label: t("a.askedOn"), value: day(locale, approval.requestedAt) },
+      { label: t("a.reference"), value: fact?.reference || "" }, { label: t("a.dates"), value: dates },
+      { label: t(approval.targetEntityType === "EnterprisePayrollRun" ? "a.count.EnterprisePayrollRun" : "a.count.other"), value: fact?.count ? String(fact.count) : "" },
+      ...(context.budget ? [{ label: t("a.budget", { name: context.budget.name }), value: t("a.budgetLeft", { amount: professionalErpMoney(context.budget.left, context.budget.currency, locale) }) }] : []),
+      ...(context.away !== undefined ? [{ label: t("a.away"), value: context.away ? String(context.away) : t("a.awayNone") }] : []),
+    ].filter((entry) => entry.value)} />
+    {latest ? <Submitted version={latest} known={fact?.name} locale={locale} /> : null}
+    {decisions.length ? <RecordSection title={t("a.decisions")} count={decisions.length}>
+      <BusinessList ariaLabel={t("a.decisions")}>{decisions.map((decision) => <BusinessListItem key={decision.id} title={approvalDecisionLabel(locale, decision.decision)} meta={[decision.actorName, day(locale, decision.createdAt)].filter(Boolean).join(" · ")} description={decision.reason || undefined} />)}</BusinessList>
+    </RecordSection> : null}
+    {former.length ? <RecordSection title={t("a.former")} count={former.length} open={false}>
+      <BusinessList ariaLabel={t("a.former")}>{former.map((version) => <BusinessListItem key={version.id} title={t("a.versionOf", { count: version.versionNumber, date: day(locale, version.submittedAt) })} meta={version.submittedByName || undefined} description={version.submissionComment || undefined} status={<StatusBadge>v{version.versionNumber}</StatusBadge>} />)}</BusinessList>
+    </RecordSection> : null}
+  </>;
 }
 
-function formatSnapshotValue(value: unknown, locale: string | null | undefined) {
-  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) return coreFormatEnterpriseDate(value, locale);
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (typeof value === "string") return value;
-  return "—";
-}
-
-function approvalDecisionLabel(locale: string | null | undefined, decision: string) {
-  if (decision === "APPROVE") return enterpriseCoreT(locale, "approval.decision.APPROVE");
-  if (decision === "REJECT") return enterpriseCoreT(locale, "approval.decision.REJECT");
-  return decision;
+const DECISIONS = { APPROVE: "a.status.APPROVED", APPROVED: "a.status.APPROVED", REJECT: "a.status.REJECTED", REJECTED: "a.status.REJECTED", REQUEST_CORRECTION: "a.correctionAsked", CORRECTION_REQUESTED: "a.correctionAsked", DELEGATE: "a.act.DELEGATE", RESUBMIT: "a.act.RESUBMIT", CANCEL: "a.status.CANCELLED" } as const;
+function approvalDecisionLabel(locale: ProfessionalErpLocale, decision: string) {
+  const key = DECISIONS[decision as keyof typeof DECISIONS];
+  return workText(locale)(key || "ev.other");
 }

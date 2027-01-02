@@ -360,7 +360,7 @@ export function ClientOrganizationsPanel({ canManage, organizations, plans, sect
           ))}
         </BusinessList>
       ) : <EmptyState compact title={tr("Aucune entreprise cliente trouvée.")} />}
-      <p className="text-meta text-dtsc-muted">{tr("DTSC gère l'abonnement et l'activation de l'espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.")}</p>
+      <p className="text-meta text-dtsc-muted">{tr("DTSC gère l’abonnement et l’ouverture de l’espace. Les données de l’entreprise restent à elle : DTSC n’en voit une partie que si elle l’accepte, pour quelques heures.")}</p>
     </section>
   );
 }

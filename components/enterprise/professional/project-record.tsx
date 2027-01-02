@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, FileCheck2, Flag, Plus, ShieldAlert, TriangleAlert, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { FileCheck2, Flag, Plus, ShieldAlert, TriangleAlert, UserPlus } from "lucide-react";
 import { formatAnalyticsAmount } from "@/components/enterprise/professional/finance-design2-controls";
 import { FinanceRecordDialog } from "@/components/enterprise/professional/finance-register";
 import { NgoProgramPicker, type NgoProgramOption } from "@/components/enterprise/professional/ngo-program-panel";
@@ -10,8 +10,9 @@ import { NgoProjectClosurePanel } from "@/components/enterprise/professional/ngo
 import { NgoProjectIndicatorsPanel } from "@/components/enterprise/professional/ngo-project-indicators-panel";
 import { NgoProjectZonesPanel } from "@/components/enterprise/professional/ngo-project-zones-panel";
 import { professionalErpDate, professionalErpEnumLabel, useProfessionalErpLocale, type ProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
-import { ProfessionalError, ProfessionalLoading, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { ProfessionalLoading } from "@/components/enterprise/professional/professional-erp-ui";
 import { dueText, issueTypes, itemName, itemReason, ItemStanding, itemStatusLabel, memberRoles, periodText, ProgressBar, ProjectStanding, projectText, ReasonNote, riskCategories, type ItemKind, type ProjectItem, type ProjectRecord, type TeamMember } from "@/components/enterprise/professional/project-parts";
+import { RecordHistory, RecordSection, RecordWords, type RecordChange } from "@/components/enterprise/professional/record-sections";
 import { RecordFacts } from "@/components/enterprise/professional/register-parts";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
@@ -22,13 +23,6 @@ import { projectIsOpen } from "@/lib/enterprise/projects-assets/project-rules";
 import { isNonprofitProjectType } from "@/lib/enterprise/sector-experience";
 
 const minutesText = (locale: ProfessionalErpLocale, minutes: number) => projectText(locale)("time.minutesValue", { hours: Math.floor(minutes / 60), minutes: String(minutes % 60).padStart(2, "0") });
-
-function Section({ title, count, children, open = true }: { title: string; count?: number; children: ReactNode; open?: boolean }) {
-  return <details open={open} className="group min-w-0 border-t border-dtsc-border pt-2">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-heading text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden"><ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" /><span className="min-w-0 break-words">{title}</span>{count ? <span className="text-meta font-normal tabular-nums text-dtsc-muted">{count}</span> : null}</summary>
-    <div className="grid min-w-0 gap-3 pb-1 pt-1">{children}</div>
-  </details>;
-}
 
 /** Everything that still keeps the project from ending, told before the attempt. */
 function Missing({ blockers }: { blockers: NonNullable<ProjectRecord["blockers"]> }) {
@@ -101,15 +95,15 @@ export function ProjectRecordDialog({ organizationId, project, loadingName, erro
         { key: "issue", label: t(ngo ? "pj.is.addNgo" : "pj.is.add"), icon: TriangleAlert, onSelect: () => onAdd("ISSUE") },
         { key: "member", label: t("projects.addMember"), icon: UserPlus, onSelect: onAddMember },
       ]} /> : null}
-      <Section title={t("projects.milestonesTitle")} count={project.milestones.length}>{lines(project.milestones.map((item) => ({ kind: "MILESTONE", item })), t("projects.milestonesAria"), t("pj.none.milestones"))}</Section>
-      <Section title={t("projects.tabDeliverables")} count={project.deliverables.length}>{lines(project.deliverables.map((item) => ({ kind: "DELIVERABLE", item })), t("projects.deliverablesAria"), t("pj.none.deliverables"))}</Section>
-      <Section title={t("pj.risksAndIssues")} count={project.risks.length + project.issues.length}>{lines([...project.risks.map((item) => ({ kind: "RISK" as const, item })), ...project.issues.map((item) => ({ kind: "ISSUE" as const, item }))], t("pj.risksAndIssues"), t("pj.none.risks"))}</Section>
-      <Section title={t("projects.team")} count={project.members.length}>
+      <RecordSection title={t("projects.milestonesTitle")} count={project.milestones.length}>{lines(project.milestones.map((item) => ({ kind: "MILESTONE", item })), t("projects.milestonesAria"), t("pj.none.milestones"))}</RecordSection>
+      <RecordSection title={t("projects.tabDeliverables")} count={project.deliverables.length}>{lines(project.deliverables.map((item) => ({ kind: "DELIVERABLE", item })), t("projects.deliverablesAria"), t("pj.none.deliverables"))}</RecordSection>
+      <RecordSection title={t("pj.risksAndIssues")} count={project.risks.length + project.issues.length}>{lines([...project.risks.map((item) => ({ kind: "RISK" as const, item })), ...project.issues.map((item) => ({ kind: "ISSUE" as const, item }))], t("pj.risksAndIssues"), t("pj.none.risks"))}</RecordSection>
+      <RecordSection title={t("projects.team")} count={project.members.length}>
         {project.members.length ? <BusinessList ariaLabel={t("projects.teamAria")}>{project.members.map((member) => { const actions = project.canEdit ? teamActions(member) : []; return <BusinessListItem key={member.id} title={member.employee.displayName} meta={`${memberRoles.label(locale, member.role)} · ${t("pj.team.shareOf", { value: member.allocationPercent || 100 })}`} actions={actions.length ? <ContextActions label={t("tm.actionsFor", { name: member.employee.displayName })} actions={actions} /> : undefined} />; })}</BusinessList> : <p className="text-meta text-dtsc-muted">{t("pj.none.team")}</p>}
-      </Section>
-      {project.money.customers?.length || project.money.suppliers?.length ? <Section title={t("pj.money.title")}><Money title={t("pj.money.customers")} rows={project.money.customers} /><Money title={t("pj.money.suppliers")} rows={project.money.suppliers} /><p className="text-meta text-dtsc-muted">{t("pj.money.note")}</p></Section> : null}
+      </RecordSection>
+      {project.money.customers?.length || project.money.suppliers?.length ? <RecordSection title={t("pj.money.title")}><Money title={t("pj.money.customers")} rows={project.money.customers} /><Money title={t("pj.money.suppliers")} rows={project.money.suppliers} /><p className="text-meta text-dtsc-muted">{t("pj.money.note")}</p></RecordSection> : null}
       {ngo ? <>
-        <Section title={t("pj.program")}><ProjectProgram key={`${project.id}:${project.revision}`} organizationId={organizationId} project={project} onSave={onProgram} /></Section>
+        <RecordSection title={t("pj.program")}><ProjectProgram key={`${project.id}:${project.revision}`} organizationId={organizationId} project={project} onSave={onProgram} /></RecordSection>
         {project.actions.length ? <NgoProjectClosurePanel organizationId={organizationId} projectId={project.id} locale={locale} revision={project.revision} /> : null}
         <NgoProjectZonesPanel organizationId={organizationId} projectId={project.id} locale={locale} />
         <NgoProjectIndicatorsPanel organizationId={organizationId} projectId={project.id} locale={locale} />
@@ -161,23 +155,18 @@ export function ProjectItemDialog({ entry, open, project, hours, actions, onClos
           { label: t("pj.is.priority"), value: professionalErpEnumLabel(locale, "priority", entry.item.priority) },
         ] : []),
       ]} />
-      {entry.item.description ? <Words title={t(entry.kind === "RISK" || entry.kind === "ISSUE" ? "pj.whatHappens" : "projects.description")}>{entry.item.description}</Words> : null}
-      {entry.kind === "RISK" && entry.item.mitigationPlan ? <Words title={t("pj.rk.plan")}>{entry.item.mitigationPlan}</Words> : null}
+      {entry.item.description ? <RecordWords title={t(entry.kind === "RISK" || entry.kind === "ISSUE" ? "pj.whatHappens" : "projects.description")}>{entry.item.description}</RecordWords> : null}
+      {entry.kind === "RISK" && entry.item.mitigationPlan ? <RecordWords title={t("pj.rk.plan")}>{entry.item.mitigationPlan}</RecordWords> : null}
     </> : null}
   </FinanceRecordDialog>;
 }
-function Words({ title, children }: { title: string; children: string }) {
-  return <section className="min-w-0"><h3 className="text-heading text-dtsc-ink">{title}</h3><p className="mt-1 whitespace-pre-wrap text-body text-dtsc-ink [overflow-wrap:anywhere]">{children}</p></section>;
-}
-
-type Happening = { id: string; type: string; at: string; actor: string | null; subject: string | null; comment: string | null; changes: Array<{ field: string; from: string | number | boolean | null; to?: string | number | boolean | null }> };
 const FIELDS = {
   name: "pj.form.name", title: "projects.title", description: "projects.description", projectType: "projects.type", businessPartyId: "projects.client", contractId: "pj.contract", ownerUserId: "projects.responsible", departmentId: "projects.department",
   siteId: "projects.site", budgetId: "pj.linkedBudget", currency: "projects.currency", indicativeBudget: "projects.indicativeBudget", startDate: "projects.start", targetEndDate: "pj.plannedEnd", dueDate: "projects.dueDate", approvalRequired: "projects.approval",
   milestoneId: "projects.milestone", documentId: "pj.document", category: "projects.category", probability: "projects.probability", impact: "projects.impact", severity: "projects.severity", mitigationPlan: "pj.rk.plan", issueType: "pj.is.type", priority: "pj.is.priority",
 } as const;
 /** The former value, when it can be read as it is. A link says only that it changed: its former target may be closed to this person. */
-function formerly(locale: ProfessionalErpLocale, { field, from }: Happening["changes"][number]) {
+function formerly(locale: ProfessionalErpLocale, { field, from }: RecordChange) {
   if (from == null || from === "") return projectText(locale)("pj.history.empty");
   if (["startDate", "targetEndDate", "dueDate"].includes(field)) return professionalErpDate(String(from), locale);
   if (field === "projectType") return professionalErpEnumLabel(locale, "projectType", String(from));
@@ -196,30 +185,10 @@ function happened(locale: ProfessionalErpLocale, type: string) {
   return `${t(noun || "time.project")} · ${(did ? t(did) : kind && what === "CANCELLED" ? t("pj.removed") : kind ? itemStatusLabel(locale, what) : professionalErpEnumLabel(locale, "projectStatus", what)).toLocaleLowerCase(locale)}`;
 }
 
-/** Who changed what, and when. Read when it is asked for. */
+/** Who changed what on a project. The person in charge of the project itself is its manager. */
 function ProjectHistory({ organizationId, projectId }: { organizationId: string; projectId: string }) {
   const locale = useProfessionalErpLocale();
   const t = projectText(locale);
-  const [open, setOpen] = useState(false);
-  const [entries, setEntries] = useState<Happening[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open || entries) return;
-    let active = true;
-    setError("");
-    void professionalRequest<{ items: Happening[] }>(`/api/enterprise/${organizationId}/projects/${projectId}/history`)
-      .then((body) => { if (active) setEntries(body.items); })
-      .catch((issue) => { if (active) setError(issue instanceof Error ? issue.message : projectText(locale)("projects.openFailed")); });
-    return () => { active = false; };
-  }, [entries, locale, open, organizationId, projectId]);
-  return <details className="group min-w-0 border-t border-dtsc-border pt-2" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control text-heading text-dtsc-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus [&::-webkit-details-marker]:hidden"><ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />{t("pj.history.title")}</summary>
-    {error ? <ProfessionalError message={error} notify={false} /> : !entries ? open ? <ProfessionalLoading rows={2} /> : null : !entries.length ? <p className="py-2 text-meta text-dtsc-muted">{t("pj.history.none")}</p>
-      : <ol className="grid min-w-0 divide-y divide-dtsc-border">{entries.map((entry) => <li key={entry.id} className="min-w-0 py-2.5 text-body text-dtsc-ink [overflow-wrap:anywhere]">
-        <p>{happened(locale, entry.type)}{entry.subject ? <> · <span className="font-semibold">{entry.subject}</span></> : null}</p>
-        {entry.comment ? <p className="mt-0.5 whitespace-pre-wrap text-dtsc-muted">{entry.comment}</p> : null}
-        {entry.changes.length ? <ul className="mt-0.5 text-meta text-dtsc-muted">{entry.changes.map((change) => { const former = formerly(locale, change); const field = change.field === "ownerUserId" && entry.type === "PROJECT_UPDATED" ? "projects.projectManager" : FIELDS[change.field as keyof typeof FIELDS]; return <li key={change.field} className="whitespace-pre-wrap">{field ? t(field) : change.field}{former ? ` · ${t("pj.history.before", { value: former })}` : ""}</li>; })}</ul> : null}
-        <p className="mt-0.5 text-meta text-dtsc-muted">{[new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.at)), entry.actor].filter(Boolean).join(" · ")}</p>
-      </li>)}</ol>}
-  </details>;
+  return <RecordHistory endpoint={`/api/enterprise/${organizationId}/projects/${projectId}/history`} say={(entry) => ({ what: happened(locale, entry.type), comment: entry.comment })} former={(change) => formerly(locale, change)}
+    field={(name, entry) => { const key = name === "ownerUserId" && entry.type === "PROJECT_UPDATED" ? "projects.projectManager" : FIELDS[name as keyof typeof FIELDS]; return key ? t(key) : name; }} />;
 }

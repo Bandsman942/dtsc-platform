@@ -100,6 +100,10 @@ async function approvalTargetSnapshot(tx: Prisma.TransactionClient, organization
     if (!item) throw new ApprovalCoordinationError("TARGET_NOT_FOUND", 404, "Financement source introuvable.");
     return serializeSnapshot(item);
   }
+  if (entityType === "EnterpriseSalesInvoice") {
+    const item = await tx.enterpriseSalesInvoice.findFirst({ where: { id: entityId, organizationId }, select: { id: true, number: true, status: true, businessPartyId: true, invoiceDate: true, dueDate: true, currencyCode: true, subtotal: true, discountTotal: true, taxTotal: true, grandTotal: true, notes: true, revision: true, updatedAt: true, items: { select: { description: true, quantity: true, unitPrice: true, totalAmount: true } } } });
+    if (!item) throw new ApprovalCoordinationError("TARGET_NOT_FOUND", 404, "Facture source introuvable."); return serializeSnapshot(item);
+  }
   if (entityType === "EnterpriseTask") {
     const item = await tx.enterpriseTask.findFirst({ where: { id: entityId, organizationId }, select: { id: true, title: true, description: true, status: true, priority: true, assignedToUserId: true, startAt: true, dueAt: true, revision: true, updatedAt: true } });
     if (!item) throw new ApprovalCoordinationError("TARGET_NOT_FOUND", 404, "Tâche source introuvable."); return serializeSnapshot(item);
@@ -208,6 +212,10 @@ async function syncTargetApproverForDelegation(tx: Prisma.TransactionClient, ent
   if (entityType === "EnterprisePayrollRun") {
     const updated = await tx.enterprisePayrollRun.updateMany({ where: { id: entityId, organizationId, status: "PENDING_APPROVAL", archivedAt: null }, data: { approverUserId, revision: { increment: 1 } } });
     if (updated.count !== 1) throw new ApprovalCoordinationError("TARGET_CONFLICT", 409, "La paie liée a changé pendant la délégation.");
+  }
+  if (entityType === "EnterpriseProductionOrder") {
+    const updated = await tx.enterpriseProductionOrder.updateMany({ where: { id: entityId, organizationId, status: "SUBMITTED" }, data: { approverUserId, revision: { increment: 1 } } });
+    if (updated.count !== 1) throw new ApprovalCoordinationError("TARGET_CONFLICT", 409, "L’ordre de production lié a changé pendant la délégation.");
   }
   if (entityType === "EnterpriseStockTransfer") {
     const updated = await tx.enterpriseStockTransfer.updateMany({ where: { id: entityId, organizationId, status: "PENDING_APPROVAL", archivedAt: null }, data: { approvedByUserId: approverUserId, revision: { increment: 1 } } });

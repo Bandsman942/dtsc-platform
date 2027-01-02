@@ -18,6 +18,7 @@ import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-
 import { valueRetailInventoryReturnTx } from "@/lib/enterprise/retail/accounting";
 import { postPaidRetailInvoiceStockTx } from "@/lib/enterprise/retail/invoice-checkout";
 import { prisma } from "@/lib/prisma";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 export const retailInvoiceReturnFinancePrepareSchema = z.object({
   revision: z.number().int().positive(),
@@ -203,7 +204,7 @@ export async function prepareRetailInvoiceReturnFinanceTx(
       data: {
         organizationId, number: financeReference("CN"), salesInvoiceId: invoiceId,
         reason: `Retour Retail ${request.number}: ${request.reason}`.slice(0, 1000),
-        creditDate: new Date(), currencyCode: invoice.currencyCode,
+        creditDate: await onCompanyDayTx(tx, organizationId, new Date()), currencyCode: invoice.currencyCode,
         subtotal, taxTotal, grandTotal: preview.refundAmount, createdByUserId: actorUserId,
         items: { create: request.lines.map((line) => ({
           // The composite tenant relation is inherited from the parent

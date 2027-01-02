@@ -7,7 +7,7 @@ import { assertActiveClientOrganization, financeReference, money, publishFinance
 import { postBusinessEvent, postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import { reverseJournalEntryTx } from "@/lib/enterprise/accounting/reversal-service";
 import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
-import { getPostingPeriod } from "@/lib/enterprise/accounting/periods";
+import { assertPostingDateCovered } from "@/lib/enterprise/accounting/periods";
 import { tryGrantRetailOmnichannelCashbackTx } from "@/lib/enterprise/relationship-benefits/omnichannel-cashback";
 import { withRetailTransactionRetry } from "@/lib/enterprise/retail/transaction-retry";
 import { assertRetailInvoicePaymentScopeTx, postPaidRetailInvoiceStockTx } from "@/lib/enterprise/retail/invoice-checkout";
@@ -16,6 +16,7 @@ import { assertSupplierPaymentCapacityTx, lockSupplierReturnInvoiceTx } from "@/
 import type { paymentCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
 import { paymentPostingEvent } from "@/lib/enterprise/accounting/source-posting-events";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type PaymentInput = z.infer<typeof paymentCreateSchema> & { cashSessionId?: string | null };
 
@@ -237,6 +238,7 @@ export async function resolveCashSessionForConfirmation(
  * DRAFT payment with a tenant-scoped intent inside one atomic transaction. */
 export async function createEnterprisePaymentTx(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: PaymentInput) {
     await assertActiveClientOrganization(tx, organizationId);
+    input = { ...input, paymentDate: await onCompanyDayTx(tx, organizationId, input.paymentDate) };
     const amount = new Prisma.Decimal(input.amount);
     if (!amount.greaterThan(0)) throw new EnterpriseAccountingError("PAYMENT_AMOUNT_INVALID", 400);
     if (input.paymentType === "SUPPLIER_RETURN_REFUND") {
@@ -727,7 +729,7 @@ export async function inspectEnterprisePaymentConfirmation(
   }
   try {
     await prisma.$transaction(async (tx) => {
-      await getPostingPeriod(tx, organizationId, payment.paymentDate, { allowSoftClosed: true });
+      await assertPostingDateCovered(tx, organizationId, payment.paymentDate, { allowSoftClosed: true });
     });
   } catch (error) {
     if (error instanceof EnterpriseAccountingError) return blocked(error.code);

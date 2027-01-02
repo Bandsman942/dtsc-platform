@@ -109,12 +109,24 @@ jobs:
         run: node scripts/qa-health-ward-1492-postgres.mjs
       - name: "SIH #1494 DPI on migrated PostgreSQL"
         run: node scripts/qa-health-dpi-1494-postgres.mjs
+      - name: "Partner API #1538 identity, keys and grants on migrated PostgreSQL"
+        run: pnpm qa:partner-api-1538:postgres
+      - name: "Partner API #1540 /api/v1 request path on migrated PostgreSQL"
+        run: pnpm qa:partner-api-v1-lot2:postgres
+      - name: "Partner API #1544 establishment consent on migrated PostgreSQL"
+        run: pnpm qa:partner-api-consent-1544:postgres
       - name: "Health #1476 retention guard on organization delete"
         run: pnpm qa:health-retention-guard-1476:postgres
       - name: "ERP #1198 PostgreSQL quote creation and conversion regression"
         run: pnpm qa:erp-quote-prisma-postgres-1198
       - name: "Data Intelligence #1228 quantity and conversion contracts"
         run: pnpm qa:data-intelligence-1228
+      - name: "Fiscal rollover #1521 PostgreSQL"
+        run: node scripts/qa-fiscal-rollover-1521-postgres.mjs
+      - name: "Accounting day of the company #1527 PostgreSQL"
+        run: node scripts/qa-accounting-company-day-1527-postgres.mjs
+      - name: "Meetings and documents #1530 PostgreSQL"
+        run: node scripts/qa-meetings-documents-1530-postgres.mjs
       - name: "Data Intelligence #1228 PostgreSQL physical quantity capacity"
         run: pnpm qa:data-intelligence-1228:postgres
         env:
@@ -561,6 +573,8 @@ jobs:
       ANNOUNCEMENT_SCHEDULING_CRON_ENABLED: "true"
       CALENDAR_REMINDER_WORKER_ENABLED: "true"
       CALENDAR_REMINDER_CRON_ENABLED: "true"
+      WORK_REMINDER_WORKER_ENABLED: "true"
+      WORK_REMINDER_CRON_ENABLED: "true"
       E2E_EXPIRED_INVITATION_TOKEN: e2e-expired-invitation-token
       DEFAULT_ADMIN_BOOTSTRAP_ENABLED: "false"
       # Synthetic local MCP credential, never a production key or certification flag.
@@ -834,6 +848,66 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Client company page, payments by currency and rights by block acceptance
         run: pnpm exec playwright test tests/e2e/issue-1438-console-client-page.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before the messages and contents acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Tickets, mailings, publications and banners acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1508-console-messages-content.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before DTSC team registers acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: DTSC team registers, archive and records acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1512-console-team.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before Console platform acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Console platform, log, accounts and maintenance acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1533-console-platform.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before assistance access acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Assistance access, company agreement and report acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1546-console-assistance.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before company accent acceptance
         run: |
           test "$CI" = "true"
@@ -883,6 +957,51 @@ jobs:
             http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
       - name: Projects, milestones, deliverables, reviews, invoices and rights acceptance
         run: pnpm exec playwright test tests/e2e/issue-1440-projects.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before assets acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Assets, handovers, issues, maintenance, leaving and rights acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1501-assets.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before daily work acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Tasks, requests, approvals, reminders and rights acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1513-daily-work.spec.mjs --browser=chromium --workers=1
+      - name: Reset disposable Redis before meetings and documents acceptance
+        run: |
+          test "$CI" = "true"
+          test "$E2E_BASE_URL" = "http://127.0.0.1:3000"
+          test "$DATABASE_URL" = "postgresql://postgres:postgres@localhost:5432/dtsc_browser_acceptance?schema=public"
+          test "$UPSTASH_REDIS_REST_URL" = "http://127.0.0.1:8079"
+          test "$CI_REDIS_REST_TOKEN" = "$UPSTASH_REDIS_REST_TOKEN"
+          test "$CI_REDIS_REST_TOKEN" = "dtsc-ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CI_REDIS_REST_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '["FLUSHDB"]' \
+            http://127.0.0.1:8079/ | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).result!=="OK")process.exit(1)})'
+      - name: Meetings, documents, shares, minutes, follow-up and rights acceptance
+        run: pnpm exec playwright test tests/e2e/issue-1530-meetings-documents.spec.mjs --browser=chromium --workers=1
       - name: Reset disposable Redis before site messages acceptance
         run: |
           test "$CI" = "true"
@@ -986,7 +1105,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
             if curl --fail --silent http://127.0.0.1:3001/auth/sign-in >/dev/null; then
-              if pnpm exec playwright test tests/e2e/issue-1499-openai-reserve.spec.mjs --browser=chromium --workers=1; then exit 0; fi
+              if pnpm exec playwright test tests/e2e/issue-1499-openai-reserve.spec.mjs tests/e2e/issue-1514-sensitive-documents.spec.mjs --browser=chromium --workers=1; then exit 0; fi
               cat /tmp/dtsc-qa1499.log
               exit 1
             fi

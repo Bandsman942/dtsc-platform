@@ -12,6 +12,7 @@ import { EnterpriseSuppliersWorkspace } from "@/components/enterprise/core-v2/en
 import { EnterpriseTasksWorkspace } from "@/components/enterprise/core-v2/enterprise-tasks-workspace";
 import { EnterpriseWorkflowsWorkspace } from "@/components/enterprise/core-v2/enterprise-workflows-workspace";
 import { EnterpriseCoreWorkspace } from "@/components/enterprise/enterprise-core-workspace";
+import { ProfessionalHelp } from "@/components/enterprise/professional/professional-erp-ui";
 import type { ProcurementUiCapabilities } from "@/components/enterprise/professional/enterprise-procurement-operations-workspace";
 import { ContextualUserGuide } from "@/components/user-guides/contextual-user-guide";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
@@ -30,7 +31,7 @@ type ActivityBlock = { id: string; labelFr: string; labelEn: string; blockCode: 
 type SectorRecord = { id: string; title: string; summary: string | null; status: string; updatedAt: Date };
 type CoreData = {
   members: Array<{ id: string; role: string; status: string; joinedAt: Date | null; user: { id: string; name: string; email: string } }>;
-  departments: Array<{ id: string; labelFr: string; departmentCode: string; isActive: boolean }>;
+  departments: Array<{ id: string; labelFr: string; labelEn?: string; departmentCode: string; isActive: boolean }>;
   positions: Array<{ id: string; labelFr: string; positionCode: string; isActive: boolean }>;
   workflows: Array<{ id: string; labelFr: string; isEnabled: boolean; updatedAt: Date }>;
   requests: Array<{ id: string; title: string; status: string; priority: string; blockCode: string; updatedAt: Date }>;
@@ -128,8 +129,23 @@ export function EnterpriseModuleWorkspace({
       description={enterpriseModule.description} footer={<>{guide ? <ContextualUserGuide guide={guide} compact /> : null}{availableActions}</>} />
   );
 
+  // The daily work: each screen has its own header, its list first, then the guide and the related actions (#1513).
+  const daily = {
+    organizationId, organizationName, title: enterpriseModule.label, legacyRecords: coreRecords,
+    footer: <><ProfessionalHelp moduleCode={enterpriseModule.code} />{availableActions}</>,
+  };
+  const people = {
+    members: activeMembers.map((member) => ({ id: member.user.id, label: member.user.name || member.user.email })).sort((left, right) => left.label.localeCompare(right.label)),
+    departments: coreData.departments.filter((item) => item.isActive).map((item) => ({ id: item.id, label: (isEnglish && item.labelEn) || item.labelFr })), canCreate,
+  };
+  if (enterpriseModule.code === "TASKS_OPERATIONS") return <EnterpriseTasksWorkspace {...daily} {...people} />;
+  if (enterpriseModule.code === "INTERNAL_REQUESTS") return <EnterpriseRequestsWorkspace {...daily} {...people} />;
+  if (enterpriseModule.code === "VALIDATIONS") return <EnterpriseApprovalsWorkspace {...daily} />;
+  if (enterpriseModule.code === "MEETINGS") return <EnterpriseMeetingsWorkspace {...daily} {...people} />;
+  if (enterpriseModule.code === "DOCUMENTS") return <EnterpriseDocumentsWorkspace {...daily} {...people} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />;
+
   return (
-    <ModuleWorkspace density={["TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS", "MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
+    <ModuleWorkspace density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
       <ModuleHeader
         eyebrow={enterpriseModule.isCore ? tw("commonFoundation") : enterpriseModule.category}
         title={enterpriseModule.label}
@@ -180,18 +196,8 @@ export function EnterpriseModuleWorkspace({
       ) : null}
 
       {enterpriseModule.code === "REPORTS" ? <EnterpriseFinanceRelatedLinks organizationId={organizationId} fromCode="REPORTS" locale={locale} /> : null}
-      <ModuleContent density={["TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS", "MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
-        {enterpriseModule.code === "TASKS_OPERATIONS" ? (
-          <EnterpriseTasksWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords} />
-        ) : enterpriseModule.code === "INTERNAL_REQUESTS" ? (
-          <EnterpriseRequestsWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords} />
-        ) : enterpriseModule.code === "VALIDATIONS" ? (
-          <EnterpriseApprovalsWorkspace organizationId={organizationId} organizationName={organizationName} locale={locale} legacyRecords={coreRecords} />
-        ) : enterpriseModule.code === "MEETINGS" ? (
-          <EnterpriseMeetingsWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords} />
-        ) : enterpriseModule.code === "DOCUMENTS" ? (
-          <EnterpriseDocumentsWorkspace organizationId={organizationId} organizationName={organizationName} members={memberChoices} departments={departmentChoices} canCreate={canCreate} canManage={canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "DOCUMENT")} />
-        ) : enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
+      <ModuleContent density={["MEETINGS", "WORKFLOWS"].includes(enterpriseModule.code) ? "compact" : "comfortable"}>
+        {enterpriseModule.code === "SUPPLIERS_PURCHASES" ? (
           <div className="grid gap-8">
             <EnterpriseSuppliersWorkspace organizationId={organizationId} canWrite={capabilities.canWrite} canManage={capabilities.canManage} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "SUPPLIER")} />
             <EnterprisePurchasesWorkspace organizationId={organizationId} members={memberChoices} departments={departmentChoices} capabilities={capabilities} locale={locale} legacyRecords={coreRecords.filter((record) => record.recordType === "PURCHASE")} />

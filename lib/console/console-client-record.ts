@@ -8,6 +8,7 @@ import { companyPayments } from "@/lib/console/console-filters";
 import { clientOrganizationSelect } from "@/lib/console/console-organizations";
 import { consolePaymentItem, paymentInclude, paymentTotals } from "@/lib/console/console-payments";
 import { supportWhere } from "@/lib/console/console-support";
+import { dtscAccount } from "@/lib/dtsc-accounts";
 import { prisma } from "@/lib/prisma";
 
 const ROWS = 5;
@@ -90,8 +91,10 @@ async function activity(organizationId: string) {
 export async function getConsoleClientRecord(id: string, { locale, sees }: { locale: "fr" | "en"; sees: { billing: boolean; support: boolean; activity: boolean } }) {
   const organization = await prisma.organization.findFirst({ where: { id, organizationType: "CLIENT", deletedAt: null }, select: clientOrganizationSelect });
   if (!organization) return null;
-  const [members, awaitingDecision, ...blocks] = await Promise.all([
+  const [members, dtscMembers, awaitingDecision, ...blocks] = await Promise.all([
     prisma.organizationMember.groupBy({ by: ["status"], where: { organizationId: id, status: { in: ["ACTIVE", "INVITED"] }, removedAt: null }, _count: { _all: true } }),
+    // The company sees them too, in its own list.
+    prisma.organizationMember.findMany({ where: { organizationId: id, status: { in: ["ACTIVE", "INVITED"] }, removedAt: null, user: dtscAccount }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 50, select: { id: true, role: true, status: true, user: { select: { id: true, name: true, email: true } } } }),
     prisma.consoleApprovalRequest.count({
       where: { status: "PENDING", expiresAt: { gt: new Date() }, targetId: { in: [id, ...organization.subscriptions.map((subscription) => subscription.id)] } },
     }),
@@ -100,7 +103,7 @@ export async function getConsoleClientRecord(id: string, { locale, sees }: { loc
     sees.activity ? activity(id) : null,
   ]);
   const count = (status: string) => members.find((row) => row.status === status)?._count._all ?? 0;
-  return { organization, members: { active: count("ACTIVE"), invited: count("INVITED") }, awaitingDecision, billing: blocks[0], support: blocks[1], activity: blocks[2] };
+  return { organization, members: { active: count("ACTIVE"), invited: count("INVITED"), dtsc: dtscMembers }, awaitingDecision, billing: blocks[0], support: blocks[1], activity: blocks[2] };
 }
 
 export type ConsoleClientRecord = NonNullable<Awaited<ReturnType<typeof getConsoleClientRecord>>>;

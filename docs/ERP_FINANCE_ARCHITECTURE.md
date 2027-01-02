@@ -120,3 +120,33 @@ Financial evidence uses the common private document system with structural entit
 The six iteration 5 modules are `PROFESSIONAL_READY` and remain `commercializable: false` until explicit owner-confirmed authenticated manual E2E validation, stable Production from `main`, and commercial acceptance.
 
 **Tests E2E manuels préparés — validation du propriétaire en attente.**
+
+## Jour de l’entreprise (#1527)
+
+- `accountingDate` est un jour, celui que vit l’entreprise dans `Organization.timezone`. `onCompanyDayTx()` (`company-day.ts`) est la seule règle.
+- Une date sans heure ne change pas. Elle est écrite à l’un des deux bords du jour UTC : `00:00:00` pour une date choisie par une personne, `23:59:59` pour la fin d’un mois de paie ou d’une période.
+- Un instant garde son heure si UTC lit le même jour. Sinon il prend le bord le plus proche du jour de l’entreprise : 00:30 à Kinshasa le 1er février donne `2027-02-01T00:00:00.000Z`.
+- La règle s’applique une fois à chaque entrée : `postBusinessEventTx()`, `reverseJournalEntryTx()`, `assertPostingDateCovered()`, l’état de préparation de Finance, la lecture d’un taux, et la création d’une facture, d’un paiement ou d’un avoir de comptoir. Un constructeur d’écriture transmet le moment de sa source, sans le convertir.
+- Un lecteur qui s’arrête à « maintenant » passe par la même règle : juste après minuit, le jour de l’entreprise n’a pas encore commencé en UTC.
+- Une écriture comptabilisée avant la version 1.98.1 garde sa date. Elle se corrige par contre-passation.
+
+Preuves : `scripts/qa-accounting-company-day-1527.mjs` et `scripts/qa-accounting-company-day-1527-postgres.mjs`.
+
+## Changement d’exercice (#1521)
+
+- **Calendrier géré par DTSC.** Plan actif `DTSC-SYSTEM-OHADA` : `ensureSystemFiscalCalendarForDateTx()` crée l’exercice civil et ses douze périodes à la première écriture datée hors de tout exercice.
+- **Calendrier de l’entreprise.** Tout autre plan, ou tout exercice déjà présent à cette date, même en brouillon : rien n’est créé ni ouvert à sa place.
+- **Écriture.** Un service qui écrit sans passer par `postBusinessEventTx()` appelle `getPostingPeriod()` avec `provisionForActor`.
+- **Contrôle ou aperçu.** `assertPostingDateCovered()` rend le verdict de l’écriture à venir et n’écrit rien.
+- **Dernier jour.** Une date de fin saisie vaut minuit au début du jour. Comparer avec `coversFiscalDate()` ou `endOfFiscalDay()`, jamais avec l’heure.
+
+Preuves : `scripts/qa-fiscal-rollover-1521.mjs` et `scripts/qa-fiscal-rollover-1521-postgres.mjs`.
+
+## Exercice suivant (#1524)
+
+- **Lecture.** `planFiscalContinuity()` dit où s’arrête le calendrier de l’entreprise et propose l’exercice suivant : il commence le lendemain, dure douze mois et ses périodes se suivent sans trou. Seuls comptent les exercices ouverts avec au moins une période.
+- **Annonce.** Dans Comptabilité, 30 jours avant la fin, puis en rouge quand l’exercice manque. Calendrier géré par DTSC : aucune annonce, l’exercice se poursuit seul.
+- **Ouverture.** `POST /api/enterprise/{organizationId}/fiscal-years/next`, réservé à la gestion de `FINANCE_ACCOUNTING`. Transaction sérialisable et auditée. Un brouillon existant est complété, jamais doublé. Une confirmation devenue ancienne répond `409 FISCAL_YEAR_NEXT_CHANGED`. L’exercice précédent reste ouvert.
+- **Rappel.** Date `FISCAL_YEAR` du service commun `lib/enterprise/reminders` (#1513) : une fois avant, une fois quand l’exercice manque, aux personnes qui gèrent la comptabilité. Mêmes heures, réglages et activation que les autres dates. [Service](STANDARD_WORK_COORDINATION_NOTIFICATION_MODEL.md#service-de-rappels)
+
+Preuves : `scripts/qa-fiscal-continuity-1524.mjs` et `tests/e2e/issue-1524-next-fiscal-year.spec.mjs`.

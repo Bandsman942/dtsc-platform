@@ -23,10 +23,11 @@ type Payslip = {
   payrollItem: { payrollRun: { payrollPeriod: { name: string; periodStart: string; periodEnd: string; payDate: string | null } } };
 };
 type Session = Omit<Clock, "employee">;
+type Equipment = { id: string; assignedAt: string; expectedReturnAt: string | null; late: boolean; asset: { code: string; name: string; serialNumber: string | null } };
 type Pagination = { page: number; pages: number; total: number };
 type SelfData = {
   linked: boolean; payrollEnabled: boolean; timeEnabled: boolean; canClock: boolean; canSubmitReport: boolean; canRequestLeave: boolean;
-  payslips: Payslip[]; timesheets: Sheet[]; clockSessions: Session[]; leaves: Leave[]; activeClockSession?: Session | null; namedLeave?: Leave | null; namedReport?: Sheet | null;
+  payslips: Payslip[]; timesheets: Sheet[]; equipment?: Equipment[]; clockSessions: Session[]; leaves: Leave[]; activeClockSession?: Session | null; namedLeave?: Leave | null; namedReport?: Sheet | null;
   payslipsPagination?: Pagination; reportsPagination?: Pagination; clockSessionsPagination?: Pagination; leavesPagination?: Pagination;
 };
 export type SelfHrRelatedModule = { code: "TIME_ATTENDANCE" | "HUMAN_RESOURCES" | "PAYROLL_OPERATIONS"; href: string; label: string };
@@ -64,6 +65,8 @@ export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [] 
   useEffect(() => {
     if (opened || !data) return;
     if (data.namedLeave) setLeave(data.namedLeave); else if (data.namedReport) setSheet(data.namedReport);
+    // The section a notice names is only there once it has been read.
+    else if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     setOpened(true);
   }, [data, opened]);
   const closeRecord = () => { setLeave(null); setSheet(null); replaceAddress((params) => { params.delete("leave"); params.delete("report"); }); };
@@ -111,6 +114,11 @@ export function EnterpriseMyHrSelfService({ organizationId, relatedModules = [] 
           <a href={`${base}/payslips/${payslip.id}/pdf?lang=${locale}`} aria-label={t("my.download", { name: period.name })} title={t("my.download", { name: period.name })} className="grid size-11 place-items-center rounded-control text-dtsc-blue hover:bg-dtsc-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dtsc-focus"><Download className="size-5" aria-hidden="true" /></a></span>
       </li>; })}</ul>
       <p className="mt-2 text-meta text-dtsc-muted">{t("my.payslipHelp")}</p>
+    </SelfSection> : null}
+
+    {data.equipment?.length ? <SelfSection id="my-hr-equipment" title={t("my.equipment")} onPage={() => {}} empty="">
+      <BusinessList ariaLabel={t("my.equipment")}>{data.equipment.map((item) => <BusinessListItem key={item.id} title={item.asset.name} status={item.late ? <StatusBadge tone="danger">{t("as.returnLate")}</StatusBadge> : undefined}
+        meta={[t("my.equipmentSince", { date: professionalErpDate(item.assignedAt, locale) }), item.expectedReturnAt ? t("my.equipmentBack", { date: professionalErpDate(item.expectedReturnAt, locale) }) : ""].filter(Boolean).join(" · ")} description={[item.asset.code, item.asset.serialNumber].filter(Boolean).join(" · ")} />)}</BusinessList>
     </SelfSection> : null}
 
     {relatedModules.length ? <nav aria-label={t("my.related")} className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-meta text-dtsc-muted"><span>{t("my.related")}</span>{relatedModules.map((module) => <Link key={module.code} href={module.href} className="inline-flex min-h-11 items-center font-semibold text-dtsc-blue underline-offset-4 hover:underline">{module.label}</Link>)}</nav> : null}

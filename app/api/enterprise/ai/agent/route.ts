@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { linkAssistantAttachments } from "@/lib/ai/assistant-attachments";
+import { loadAgentAttachmentTurn } from "@/lib/ai/agent/attachment-turn";
+import { attachAiAgentRunOutputs } from "@/lib/ai/agent/persistence";
 import type { Prisma } from "@prisma/client";
 import {
   buildAssistantResponsePreferencePrompt,
@@ -32,7 +35,10 @@ import { rateLimit, getRateLimitKey } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
 const jsonValue = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-export const maxDuration = 60;
+
+class AgentAttachmentsUnavailable extends Error {}
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 function requestLocale(req: Request) {
   return req.headers.get("accept-language")?.toLowerCase().startsWith("en") ? "en" : "fr";
@@ -175,17 +181,30 @@ export async function POST(req: Request) {
         : ["READ"];
     const preparedTurn = await prepareAiTurn({ userId: session.userId, contextCode: "ORGANIZATION", organizationId: data.organizationId });
 
-    await prisma.enterpriseAiMessage.create({
-      data: {
-        organizationId: data.organizationId,
-        conversationId: conversation.id,
-        userId: session.userId,
-        role: "user",
-        content: data.content,
-        model: requestedModel || null,
-        tokenHint: Math.ceil(data.content.length / 4),
-      },
+    // Lot 9 4/5: files join the agent's question, with the rules of lot 8; a read-only profile takes none.
+    if (data.attachmentIds.length && specialist) return safeAgentStartResponse(req, "ATTACHMENTS_UNAVAILABLE", 409, locale, { message: locale === "en" ? "An attached file is not available. Remove it, or wait until it has finished uploading, then try again." : "Un fichier joint n’est pas disponible. Retirez-le, ou attendez la fin de son envoi, puis réessayez." });
+    const linked = await prisma.$transaction(async (tx) => {
+      const created = await tx.enterpriseAiMessage.create({
+        data: {
+          organizationId: data.organizationId,
+          conversationId: conversation.id,
+          userId: session.userId,
+          role: "user",
+          content: data.content,
+          model: requestedModel || null,
+          tokenHint: Math.ceil(data.content.length / 4),
+        },
+        select: { id: true },
+      });
+      if (data.attachmentIds.length && !(await linkAssistantAttachments(tx, { ids: data.attachmentIds, userId: session.userId, organizationId: data.organizationId, surface: "ENTERPRISE", messageId: created.id }))) {
+        throw new AgentAttachmentsUnavailable();
+      }
+      return true;
+    }).catch((error) => {
+      if (error instanceof AgentAttachmentsUnavailable) return false;
+      throw error;
     });
+    if (!linked) return safeAgentStartResponse(req, "ATTACHMENTS_UNAVAILABLE", 409, locale, { message: locale === "en" ? "An attached file is not available. Remove it, or wait until it has finished uploading, then try again." : "Un fichier joint n’est pas disponible. Retirez-le, ou attendez la fin de son envoi, puis réessayez." });
 
     const knowledge = useKnowledge
       ? await retrieveEnterpriseAiKnowledge({
@@ -195,6 +214,7 @@ export async function POST(req: Request) {
           moduleCode: null,
           canReadSensitive: access.canManageSources,
           queryLocale: locale,
+          dataClassifications: preparedTurn.routePolicy.dataClassifications,
         })
       : { context: "", citations: [], dataClassifications: [] };
     const routeDataClassifications = Array.from(new Set([...preparedTurn.routePolicy.dataClassifications, ...knowledge.dataClassifications]));
@@ -202,8 +222,9 @@ export async function POST(req: Request) {
       where: { organizationId: data.organizationId, conversationId: conversation.id, deletedAt: null, supersededAt: null },
       orderBy: { createdAt: "desc" },
       take: 8,
-      select: { role: true, content: true },
+      select: { id: true, versionOfId: true, role: true, content: true },
     });
+    const attachments = await loadAgentAttachmentTurn("ENTERPRISE", [...previousMessages].reverse(), locale);
 
     const baseInstructions = buildEnterpriseAiInstructions(access, {
       assistantProfileCode: preparedTurn.executionContext.profile.code,
@@ -223,10 +244,8 @@ export async function POST(req: Request) {
     const instructions = `${baseInstructions}${specialistInstructions}\n\n${await buildLanguageInstruction(locale)}\n\nPréférences de cette conversation:\n${preferenceInstructions}\n\n${governance.assistantSettings.enterpriseGuidance ? `Orientation éditoriale DTSC (sans changement de permissions ou outils) : ${governance.assistantSettings.enterpriseGuidance}` : ""}\n\nMode agent DTSC: utilise uniquement les outils certifiés exposés par le runtime. N'invente jamais un résultat d'outil et n'essaie jamais de t'auto-confirmer. Quand l'utilisateur demande quelles applications sont connectées ou disponibles, utilise CONNECTED_APPS_STATUS_READ si l'outil est autorisé. Son résultat décrit uniquement l'état OAuth/catalogue, jamais la réussite d'une action distante; oriente vers /ai/apps pour connecter ou renouveler l'autorisation.`;
     const prompt = buildEnterpriseAiPrompt({ question: data.content, knowledgeContext: knowledge.context, citations: knowledge.citations, toolResults: [] });
     const messages = [
-      ...previousMessages.reverse().map((historyMessage) => ({
-        role: historyMessage.role === "assistant" ? ("assistant" as const) : ("user" as const),
-        content: historyMessage.content,
-      })),
+      ...attachments.promptMessages,
+      ...previousMessages.reverse().map((historyMessage) => attachments.withImages(historyMessage)),
       { role: "user" as const, content: prompt },
     ];
     const taskType = classifyAiTask(data.content);
@@ -248,6 +267,9 @@ export async function POST(req: Request) {
       enterpriseConversationId: conversationId,
       requestedModel,
       reasoningEffort,
+      vision: attachments.vision,
+      // Lot 9 4/5: drafts only where the person may prepare actions, never in a read-only profile.
+      actionDrafts: Boolean(access.canUseActionDrafts && !specialist && useTools),
       dataClassifications: routeDataClassifications,
       // Only the literal user question may seed a PUBLIC Brave search; never
       // use CAG, RAG, ERP records or model-generated query arguments.
@@ -266,7 +288,7 @@ export async function POST(req: Request) {
         `locale:${locale}`,
       ],
       onFinished: async (result) => {
-        const agentSteps = await agentAnswerSteps(result.runId);
+        const agentSteps = [...(attachments.count ? [{ kind: "ATTACHMENTS" as const, status: "done" as const, count: attachments.count }] : []), ...await agentAnswerSteps(result.runId)];
         const model = result.modelCode || requestedModel || "AGENT_V1";
         const inputTokens = result.usage.inputTokens || Math.ceil(prompt.length / 4);
         const outputTokens = result.usage.outputTokens || Math.ceil(result.content.length / 4);
@@ -331,7 +353,8 @@ export async function POST(req: Request) {
                 toolResultsJson: jsonValue([]),
                 tokenHint: outputTokens,
               },
-            }),
+              select: { id: true },
+            }).then((message) => result.status === "WAITING_CONFIRMATION" || result.status === "WAITING_INPUT" ? undefined : attachAiAgentRunOutputs({ runId: result.runId, enterpriseMessageId: message.id })),
             prisma.enterpriseAiConversation.update({
               where: { id: conversationId },
               data: { lastMessageAt: new Date(), title: conversationTitle === "Nouvelle conversation" ? data.content.slice(0, 90) : undefined },

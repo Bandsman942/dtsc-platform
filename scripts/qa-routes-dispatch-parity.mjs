@@ -8,7 +8,8 @@ const exists=p=>fs.existsSync(root+"/"+p);
 // This still detects edits, while accepting core.autocrlf checkouts on Windows.
 const blobSha = p => execFileSync("git", ["hash-object", "--path=" + p, p], { encoding: "utf8" }).trim();
 const shas={
-  "app/api/admin/exports/audit/route.ts": "f3cd1ce75389673088b3218f72de957ed4ac103e",
+  // Reviewed in #1533: the file holds the actions of DTSC only, never what a client company does in its own space.
+  "app/api/admin/exports/audit/route.ts": "09450005ecbc45f57eb9c4a73b169efa53a67166",
   "app/api/admin/exports/organizations/route.ts": "dabb3f3cc3c84d3abedb29eac8526959b3e78835",
   "app/api/admin/exports/payments/route.ts": "c043750e6269ffbd341fedf05c0e90325a493adb",
   "app/api/admin/exports/users/route.ts": "1b201a370b13d9f567f6703e437e26474cfd7fd6",

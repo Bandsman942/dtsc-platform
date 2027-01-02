@@ -56,8 +56,12 @@ const walk = (folder) => readdirSync(folder, { withFileTypes: true }).flatMap((e
 const sources = ["app", "lib"].flatMap(walk).map((path) => [path, read(path)]);
 const writers = (pattern) => sources.filter(([, text]) => pattern.test(text)).map(([path]) => path).sort();
 const write = (model) => new RegExp(`\\b${model}\\.(?:create|update|upsert|delete)(?:Many)?(?:AndReturn)?\\(`);
-assert.deepEqual(writers(write("hrcfoEmployee")), ["app/api/admin/hr-cfo/[entity]/[id]/route.ts", "lib/console/mutations/dtsc-staff.ts"]);
-assert.deepEqual(writers(write("dtscPosition")), ["app/api/admin/hr-cfo/[entity]/[id]/route.ts", "app/api/admin/hr-cfo/[entity]/route.ts", "lib/business-roles.ts", "lib/console/mutations/dtsc-staff.ts"]);
+assert.deepEqual(writers(write("hrcfoEmployee")), ["lib/console/mutations/dtsc-staff.ts"]);
+// The archive of the registers (#1512) writes a state alone, and sends the people through the service above.
+const archive = read("lib/console/registers/record-service.ts");
+assert.deepEqual([...archive.matchAll(/table\(section, register, tx\)\.update\(\{ where: \{[^}]*\}, data: (\{[^}]*\})/g)].map(([, data]) => data), ["{ status: away }", "{ status }"]);
+assert.equal(archive.match(/await holdStaffChange\(/g)?.length, 2);
+assert.deepEqual(writers(write("dtscPosition")), ["app/api/admin/hr-cfo/[entity]/route.ts", "lib/business-roles.ts", "lib/console/mutations/dtsc-staff.ts"]);
 assert.deepEqual(writers(write("dtscIndividualPermissionGrant")), ["lib/console/mutations/access-rights.ts"]);
 assert.deepEqual(writers(/appSetting\.(?:update|upsert)\([\s\S]{0,120}\badminRoleAccess\b/), ["lib/console/mutations/access-rights.ts"]);
 assert.deepEqual(writers(/\bconsoleSecondApproval: (?:true|false)/), ["lib/console/approvals/actions.ts", "lib/console/approvals/service.ts", "lib/settings.ts"]);
@@ -72,7 +76,8 @@ for (const [path, asks, writesIt] of [
   ["app/api/admin/individual-permissions/route.ts", 'action: "PERMISSION_RESTORE"', "revokeIndividualPermission(existing"],
   ["app/api/admin/hr-cfo/[entity]/route.ts", "holdStaffChange(", "await createRecord("],
   ["app/api/admin/hr-cfo/[entity]/[id]/route.ts", "holdStaffChange(", "await updateRecord("],
-  ["app/api/admin/hr-cfo/[entity]/[id]/route.ts", "protectsApprover(", "await deleteRecord("],
+  ["app/api/admin/hr-cfo/[entity]/[id]/route.ts", "changesOwnRecord(", "await updateRecord("],
+  ["lib/console/registers/record-service.ts", "holdStaffChange(", "updateDtscEmployee(id, { status: away }"],
   ["app/api/admin/client-organizations/[id]/route.ts", 'action: "CLIENT_ARCHIVE"', "archiveClient(organization"],
   ["app/api/admin/client-organizations/[id]/route.ts", 'action: "SUBSCRIPTION_TERMS"', "writeClientSubscription(id"],
   ["app/api/admin/client-organizations/[id]/route.ts", 'action: "CLIENT_STATUS"', "prisma.organization.updateMany("],
@@ -93,7 +98,7 @@ compare(...dictionaries);
 assert.deepEqual(Object.keys(dictionaries[0].actions).sort(), [...actions].sort());
 const fields = [...read("lib/console/approvals/rule.ts").split("export type ApprovalField =")[1].split(";")[0].matchAll(/"(\w+)"/g)].map(([, field]) => field);
 assert.deepEqual(Object.keys(dictionaries[0].fields).sort(), fields.sort());
-for (const screen of ["admin-access-panel", "client-subscription-actions", "client-organization-actions", "create-user-form", "critical-change-select", "dtsc-individual-permissions-panel", "operations-admin-panel"]) {
+for (const screen of ["role-access-matrix", "client-subscription-actions", "client-organization-actions", "create-user-form", "account-board", "individual-permissions", "registers/register-form", "registers/register-record"]) {
   assert.match(read(`components/admin/${screen}.tsx`), /awaitsApproval\(response\)/, `${screen}: a change that waits is not announced as saved`);
 }
 

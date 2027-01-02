@@ -152,7 +152,8 @@ includesAll(tournamentWorkspace, ["businessPartyId", "invoiceApproverUserId", "A
 includesAll(reportsWorkspace, ["GAMING_REVENUE", "GAMING_INCIDENTS_MAINTENANCE", "/reports/${item.id}/export"], "report UI/export");
 includesAll(stationsWorkspace, ["ASSETS_MAINTENANCE?assetId=", "encodeURIComponent(station.assetId)"], "station to Assets deep-link");
 includesAll(sessionsWorkspace, ["gamingStationsCopy", "openStationAsset", "candidate.id === item.stationId", "ASSETS_MAINTENANCE?assetId="], "session to Assets deep-link");
-includesAll(assetsWorkspace, ['new URLSearchParams(window.location.search).get("assetId")', "deepLinkAssetIdRef", "/assets/${encodeURIComponent(assetId)}/overview", "setOverview(body.asset)"], "Assets targeted deep-link consumer");
+// #1501: the link of a station still names its asset in the address, and the screen opens that asset and no other.
+includesAll(assetsWorkspace, ['EnterpriseAsset: ["asset", "assetId"]', "LINKS[kind].map((name) => address.get(name))", "/assets/${encodeURIComponent(id)}/overview", "setAsset(body.asset)", "await open(assetId)"], "Assets targeted deep-link consumer");
 
 includesAll(aiContract, ["ERP_GAMING_PERFORMANCE_READ", 'moduleCode: "GAMING_DASHBOARD"'], "Gaming AI contract");
 includesAll(aiPolicy, ["GAMING_ERP_ASSISTANT_CODES", '"ENTERPRISE_GENERAL"', '"GAMING_DASHBOARD"'], "Gaming AI assistant policy");

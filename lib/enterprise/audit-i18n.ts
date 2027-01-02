@@ -1,6 +1,11 @@
 /** Internationalized presentation of immutable enterprise audit events. */
 export type AuditLocale = "fr" | "en";
 const names: Record<string,[string,string]> = {
+  "ASSISTANCE_ACCESS_REQUESTED": ["DTSC a demandé un accès d’assistance", "DTSC asked for assistance access"],
+  "ASSISTANCE_ACCESS_ACCEPTED": ["Accès d’assistance accepté", "Assistance access accepted"],
+  "ASSISTANCE_ACCESS_DECLINED": ["Accès d’assistance refusé", "Assistance access declined"],
+  "ASSISTANCE_ACCESS_WITHDRAWN": ["Demande d’accès d’assistance retirée par DTSC", "Assistance access request withdrawn by DTSC"],
+  "ASSISTANCE_ACCESS_ENDED": ["Accès d’assistance arrêté", "Assistance access stopped"],
   "RETAIL_SITE_ASSIGNMENT_CREATED": [
     "Collaborateur affecté à une boutique",
     "Staff assigned to store"

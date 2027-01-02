@@ -3,8 +3,9 @@ import { isCompleted } from "@/lib/support-sla";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { canUserAccessSupportTicket } from "@/lib/support-access";
+import { canManageSupportTickets, canUserAccessSupportTicket, supportActor } from "@/lib/support-access";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+import { SUPPORT_FILE_LIMIT } from "@/lib/support-sla";
 import { uploadSupportPhoto, removeSupportPhoto, validateSupportPhoto } from "@/lib/support-media";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 
@@ -12,14 +13,16 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: Request, { params }: Params) {
   const startedAt = Date.now();
   if (!isSameOriginRequest(req)) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-  const session = await getSession();
+  const auth = await getSession();
+  const session = auth && (await supportActor(auth));
   if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   const { id } = await params;
   const ticket = await prisma.supportTicket.findUnique({
     where: { id },
     select: { id: true, userId: true, status: true },
   });
-  if (!ticket || ticket.userId !== session.userId)
+  // The customer on their own ticket, or DTSC when the person may answer tickets.
+  if (!ticket || (ticket.userId !== session.userId && !canManageSupportTickets(session)))
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   if (!canUserAccessSupportTicket(ticket, session))
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
@@ -28,7 +31,7 @@ export async function POST(req: Request, { params }: Params) {
   const closed = () => NextResponse.json({ reasonCode: "TICKET_CLOSED" }, { status: 409 });
   if (isCompleted(ticket.status)) return closed();
   const existing = await prisma.supportTicketAttachment.count({ where: { ticketId: id } });
-  if (existing >= 5) return NextResponse.json({ message: "Maximum cinq fichiers par ticket." }, { status: 400 });
+  if (existing >= SUPPORT_FILE_LIMIT) return NextResponse.json({ message: `Maximum ${SUPPORT_FILE_LIMIT} fichiers par ticket.` }, { status: 400 });
   const form = await req.formData().catch(() => null);
   const file = form?.get("photo");
   if (!(file instanceof File)) return NextResponse.json({ message: "Sélectionnez un fichier." }, { status: 400 });
@@ -41,9 +44,9 @@ export async function POST(req: Request, { params }: Params) {
     const photo = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<
         Array<{ status: typeof ticket.status }>
-      >`SELECT "status" FROM "SupportTicket" WHERE "id"=${id} AND "userId"=${session.userId} FOR UPDATE`;
+      >`SELECT "status" FROM "SupportTicket" WHERE "id"=${id} AND "userId"=${ticket.userId} FOR UPDATE`;
       if (!locked || isCompleted(locked.status)) return "closed" as const;
-      if ((await tx.supportTicketAttachment.count({ where: { ticketId: id } })) >= 5) return null;
+      if ((await tx.supportTicketAttachment.count({ where: { ticketId: id } })) >= SUPPORT_FILE_LIMIT) return null;
       return tx.supportTicketAttachment.create({
         data: { ticketId: id, uploadedById: session.userId, originalName: file.name.slice(0, 240), ...stored },
         select: { id: true, originalName: true },

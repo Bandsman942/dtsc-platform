@@ -17,7 +17,7 @@ import { getEmployeePositionCode } from "@/lib/work-prestations";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { ConsoleSectionContext } from "./context";
-import { parsePeriod } from "./section-utils";
+import { parsePeriod, userDates } from "./section-utils";
 
 /** « À traiter »: what waits for this person, decided from here, then the indicators, folded. */
 export default async function OverviewSection(context: ConsoleSectionContext) {
@@ -34,7 +34,7 @@ export default async function OverviewSection(context: ConsoleSectionContext) {
   const decision = view === "decide-payroll" && position ? { title: locale === "en" ? "Payroll to review" : "Paies à examiner", panel: <PayrollApprovalPanel approverRole={role} locale={user.locale} embedded /> }
     : view === "decide-work" && position ? { title: locale === "en" ? "Work to review" : "Prestations à examiner", panel: <WorkSubmissionReviewPanel reviewerRole={role} locale={user.locale} embedded pendingFirst /> }
     : view === "decide-payments" ? { title: t("console.approvals.queue.payments"), panel: <ManualSubscriptionPaymentsAdmin canManage={false} currentUserId={user.id} mine /> }
-    : view === "decide-recovery" && mayRecover ? { title: t("console.approvals.queue.recovery"), panel: <ConsoleMfaRecoveryPanel locale={locale} canManage decidedBy={user.id} /> }
+    : view === "decide-recovery" && mayRecover ? { title: t("console.approvals.queue.recovery"), panel: <ConsoleMfaRecoveryPanel preferences={userDates(user)} canManage decidedBy={user.id} /> }
     : null;
   if (decision) return (
     <div className="min-w-0 space-y-3" data-console-decision-view={view}>

@@ -4,6 +4,7 @@ import { UserStatus } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { notifyUser } from "@/lib/notifications";
+import { companyRefusesDtscAccounts, isDtscAccount } from "@/lib/dtsc-accounts";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -118,6 +119,12 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, organizationId: invitation.organizationId, action: "ENTERPRISE_INVITATION_EXPIRED", entity: "OrganizationMember", entityId: invitation.id, request: req, riskLevel: "LOW", reasonCode: "INVITATION_EXPIRED", metadata: { organizationId: invitation.organizationId, expiryHours, invitationIssuedAt: invitationIssuedAt.toISOString() } });
     await writeApiLog({ request: req, statusCode: 410, userId: session.userId, startedAt, metadata: { action: "enterprise_invitation_expired", organizationId: invitation.organizationId } });
     return NextResponse.json({ error: "INVITATION_EXPIRED", message: "Cette invitation a expiré selon la politique de sécurité de l’entreprise. Demandez une nouvelle invitation." }, { status: 410 });
+  }
+
+  // An invitation sent when the company had nobody yet: an account of DTSC cannot use it once the company has its own people.
+  if (parsed.data.action === "ACCEPT" && ["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE", "OWNER"].includes(invitation.role) && await isDtscAccount(session.userId) && await companyRefusesDtscAccounts(invitation.organizationId)) {
+    await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { action: "enterprise_invitation_dtsc_refused", organizationId: invitation.organizationId } });
+    return NextResponse.json({ error: "DTSC_ACCOUNT_REFUSED", reasonCode: "DTSC_ACCOUNT_REFUSED", message: "Cette entreprise a déjà ses propres personnes. Un compte DTSC ne peut pas l’administrer." }, { status: 409 });
   }
 
   if (parsed.data.action === "ACCEPT") {

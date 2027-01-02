@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { EnterpriseDomainConflictError, EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { isNgoFieldIssueType } from "@/lib/enterprise/ngo/field-feedback-policy";
+import { changesBetween, historyOf, type Values } from "@/lib/enterprise/projects-assets/change-history";
 import { assertProjectRelations, publishOperationsEvent } from "@/lib/enterprise/projects-assets/helpers";
 import { projectEntity, tellAssigned, type ProjectItemKind } from "@/lib/enterprise/projects-assets/project-notices";
 import { DELIVERABLE_EDITABLE, ITEM_REMOVED, MILESTONE_EDITABLE } from "@/lib/enterprise/projects-assets/project-rules";
@@ -13,18 +14,6 @@ import { prisma } from "@/lib/prisma";
 type ProjectUpdateInput = z.infer<typeof enterpriseProjectUpdateSchema>;
 type ItemUpdateInput = z.infer<typeof projectItemUpdateSchema>;
 type MemberInput = z.infer<typeof projectMemberSchema>;
-type Values = Record<string, string | number | boolean | Date | Prisma.Decimal | null | undefined>;
-
-const plain = (value: Values[string]) => value instanceof Date ? value.toISOString() : value instanceof Prisma.Decimal ? value.toFixed(2) : value ?? null;
-/** What this write changes, with what stood there before: the history keeps both. */
-function changesBetween(before: Values, after: Values) {
-  return Object.keys(after).filter((field) => plain(before[field]) !== plain(after[field])).map((field) => ({ field, from: plain(before[field]), to: plain(after[field]) }));
-}
-
-const LONG_TEXT = ["description", "mitigationPlan"];
-/** A long text keeps its former words only: the new ones are on the record. */
-const historyOf = (changes: ReturnType<typeof changesBetween>) => changes.map((change) => LONG_TEXT.includes(change.field) ? { field: change.field, from: change.from } : change);
-
 /** Everything that keeps a date in the project must still fit in its new dates. */
 async function assertDatesHoldItems(tx: Prisma.TransactionClient, organizationId: string, projectId: string, dates: { startDate: Date | null; targetEndDate: Date | null }) {
   const outside = [...(dates.startDate ? [{ dueDate: { lt: dates.startDate } }] : []), ...(dates.targetEndDate ? [{ dueDate: { gt: dates.targetEndDate } }] : [])];

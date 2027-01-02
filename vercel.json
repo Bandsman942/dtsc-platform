@@ -50,6 +50,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/internal/workflows/process?workReminders=1",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/internal/workflows/process?meetingMedia=1",
       "schedule": "* * * * *"
     },

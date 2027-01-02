@@ -119,6 +119,16 @@ test("the ended models of the server setting give their place, and OpenAI waits 
   expect(models()).toEqual([LUNA]);
 });
 
+test("the assistant of the public site keeps OpenAI in reserve", async ({ request }) => {
+  const ask = async (content) => { const response = await request.post(`${base}/api/public/dtsc-agent`, { headers: { origin: base, referer: base, "x-forwarded-for": "203.0.113.200" }, data: { locale: "fr", messages: [{ role: "user", content }] } }); const events = (await response.text()).split("\n").filter(Boolean).map((line) => JSON.parse(line)); return { ok: response.ok(), text: events.filter((event) => event.type === "delta").map((event) => event.content).join("") }; };
+  expect((await ask("Quels services propose DTSC aux entreprises ?")).text).toContain(ROUTER_ANSWER);
+  expect(models()).toEqual([ROUTER]);
+  calls = [];
+  mode = { router: "refused" };
+  expect((await ask("Quels services propose DTSC aux commerces ?")).text).toContain(LUNA_ANSWER);
+  expect(models()).toEqual([ROUTER, LUNA]);
+});
+
 test("a failure after the request was accepted is relayed, and its reason is known", async ({ context }) => {
   await signIn(context, "/chat");
   const conversation = await newConversation(context);

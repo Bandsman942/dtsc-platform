@@ -3,8 +3,10 @@ import { EnterpriseAdministrationModule } from "@/components/enterprise/enterpri
 import { SaasAccessNotice } from "@/components/enterprise/saas-access-notice";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { companyAssistance } from "@/lib/assistance/lists";
 import { getSession, requireUser } from "@/lib/auth";
 import { canUseFeature, getOrganizationEntitlements } from "@/lib/billing/entitlements";
+import { isDtscAccount } from "@/lib/dtsc-accounts";
 import { getEnterpriseAdministrationDataset, getEnterpriseOrganizationForAdmin } from "@/lib/enterprise/enterprise-admin-loader";
 import { getEnterpriseNavigationModules } from "@/lib/enterprise/enterprise-navigation";
 import { organizationLogoProxyUrl } from "@/lib/enterprise/organization-logo-storage";
@@ -12,7 +14,7 @@ import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { requireEnterpriseMembership } from "@/lib/enterprise-sector-templates";
 
 type PageProps = {
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{ section?: string; assistance?: string; assistancePage?: string }>;
 };
 
 function companyLocale(settingsJson: unknown, fallback?: string | null) {
@@ -28,7 +30,7 @@ function companyLocale(settingsJson: unknown, fallback?: string | null) {
 export default async function EnterpriseAdminPage({ searchParams }: PageProps) {
   const user = await requireUser();
   const session = await getSession();
-  const { section } = await searchParams;
+  const { section, assistance: assistanceId, assistancePage } = await searchParams;
   const organizationId = session?.activeContext === "ORGANIZATION" ? session.activeOrganizationId : null;
   if (!session || !organizationId) {
     redirect("/dashboard");
@@ -65,9 +67,11 @@ export default async function EnterpriseAdminPage({ searchParams }: PageProps) {
     redirect("/dashboard");
   }
   const administrationLocale = companyLocale(organization.settingsJson, user.locale);
-  const [dataset, authorizedNavigationModules] = await Promise.all([
+  const [dataset, authorizedNavigationModules, assistance, fromDtsc] = await Promise.all([
     getEnterpriseAdministrationDataset(organizationId, user.id, administrationLocale),
     getEnterpriseNavigationModules(organizationId, user.id, administrationLocale),
+    companyAssistance({ organizationId, userId: user.id, accessId: typeof assistanceId === "string" ? assistanceId : undefined, page: typeof assistancePage === "string" ? assistancePage : undefined, locale: administrationLocale }),
+    isDtscAccount(user.id),
   ]);
   if (!dataset) {
     redirect("/dashboard");
@@ -101,6 +105,9 @@ export default async function EnterpriseAdminPage({ searchParams }: PageProps) {
           initialSection={section}
           relationshipBenefitsEntry={relationshipBenefitsEntry}
           authorizedModuleRoutes={authorizedModuleRoutes}
+          assistance={assistance}
+          fromDtsc={fromDtsc}
+          timezone={dataset.organization.timezone || user.timezone}
         />
       </LocaleProvider>
     </AppShell>

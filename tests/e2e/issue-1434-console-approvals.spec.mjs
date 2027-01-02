@@ -134,18 +134,19 @@ test("pay, posts and the approvers themselves", async () => {
   expect((await decide("ceo", third.body.requestId, "APPROVE")).body.reasonCode).toBe("APPROVED");
   expect([await pay("staff"), (await employee("staff")).positionId]).toEqual([1500, id("LEAD")]);
 
-  // The CEO's own pay goes to the COO; the HR & CFO's own pay goes to the CEO.
+  // The CEO's own pay goes to the COO; nobody asks for their own (#1512).
   const own = await call("hr", "PATCH", record("ceo"), { monthlyCompensation: 9999 }, why);
   expect(own.body.post).toBe("COO");
   expect((await decide("ceo", own.body.requestId, "APPROVE")).status).toBe(403);
   expect((await decide("coo", own.body.requestId, "REJECT", "Non prévu au budget")).body.reasonCode).toBe("REJECTED");
-  expect((await call("hr", "PATCH", record("hr"), { monthlyCompensation: 9999 }, why)).body.post).toBe("CEO");
+  const mine = await call("hr", "PATCH", record("hr"), { monthlyCompensation: 9999 }, why);
+  expect([mine.status, mine.body.reasonCode]).toEqual([403, "SELF_CHANGE_REFUSED"]);
   expect([await pay("ceo"), await pay("hr")]).toEqual([1000, 1000]);
 
   // The posts that approve cannot be taken around: code of a post, departure, deletion.
   expect((await call("hr", "PATCH", `/api/admin/hr-cfo/positions/${id("LEAD")}`, { code: `${prefix}-CEO` }, why)).status).toBe(202);
   expect((await call("hr", "PATCH", record("ceo"), { status: "EXITED" }, why)).body.post).toBe("COO");
-  expect((await call("hr", "DELETE", record("ceo"))).body.reasonCode).toBe("APPROVER_PROTECTED");
+  expect((await call("hr", "DELETE", record("ceo"))).status).toBe(405);
   expect((await employee("ceo")).status).toBe("ACTIVE");
 });
 
@@ -198,7 +199,7 @@ test("on a phone: an administrator asks, the CEO reads and approves from the que
   const access = await contexts.admin.newPage();
   access.setDefaultTimeout(20000);
   await access.setViewportSize({ width: 390, height: 844 });
-  await access.goto(`${base}/admin/access`, { waitUntil: "load" });
+  await access.goto(`${base}/admin/access?focus=access-approval`, { waitUntil: "load" });
   const rule = access.locator("[data-console-approval-rule]");
   await expect(rule.getByText("Désactivé", { exact: true })).toBeVisible();
   await rule.getByRole("button", { name: "Activer le second accord" }).click();
@@ -206,12 +207,13 @@ test("on a phone: an administrator asks, the CEO reads and approves from the que
   await answerIdentityDialog(access);
   await expect(rule.getByText("Activé", { exact: true })).toBeVisible();
 
-  // The account list keeps its table from a tablet up.
-  await access.setViewportSize({ width: 1280, height: 900 });
-  await access.goto(`${base}/admin/users?search=${id("staff")}`, { waitUntil: "load" });
-  await access.locator("table").getByLabel("Changer le rôle utilisateur").first().selectOption("ADMIN");
-  await access.getByLabel("Mot de passe actuel").fill(process.env.E2E_ADMIN_PASSWORD);
-  await access.getByRole("button", { name: "Confirmer", exact: true }).click();
+  // The role is changed from the sheet of the account (#1533). The identity may be asked again: the session was renewed in between.
+  await access.goto(`${base}/admin/users?open=${id("staff")}`, { waitUntil: "load" });
+  await access.locator("[data-console-record]").getByRole("button", { name: "Rôle et état" }).click();
+  const change = access.getByRole("dialog", { name: /^Rôle et état/ });
+  await change.locator('select[name="role"]').selectOption("ADMIN");
+  await access.addLocatorHandler(access.getByRole("dialog", { name: "Confirmez votre identité" }), () => answerIdentityDialog(access));
+  await change.getByRole("button", { name: "Enregistrer", exact: true }).click();
   const reason = access.getByRole("dialog", { name: "Cette action demande un second accord" });
   await reason.locator("textarea").fill("Remplace un collègue parti");
   await reason.getByRole("button", { name: "Envoyer la demande" }).click();

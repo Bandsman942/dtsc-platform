@@ -12,6 +12,7 @@ import { assertSalesInvoiceSources } from "@/lib/enterprise/accounting/invoice-s
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import type { creditNoteCreateSchema, salesInvoiceCreateSchema } from "@/lib/enterprise/accounting/schemas";
 import type { z } from "zod";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 
 type SalesInvoiceInput = z.infer<typeof salesInvoiceCreateSchema>;
 type CreditNoteInput = z.infer<typeof creditNoteCreateSchema>;
@@ -156,6 +157,7 @@ async function prepareSalesInvoiceTx(tx: Prisma.TransactionClient, organizationI
 // unlinked invoice or create a second invoice authority.
 export async function createSalesInvoiceTx(tx: Prisma.TransactionClient, organizationId: string, actorUserId: string, input: SalesInvoiceInput, siteId?: string | null) {
     await assertActiveClientOrganization(tx, organizationId);
+    input = { ...input, invoiceDate: await onCompanyDayTx(tx, organizationId, input.invoiceDate) };
     const { data, grandTotal } = await prepareSalesInvoiceTx(tx, organizationId, input, siteId);
     const invoice = await tx.enterpriseSalesInvoice.create({
       data: { organizationId, number: financeReference("INV"), createdByUserId: actorUserId, ...data },

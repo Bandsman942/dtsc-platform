@@ -5,11 +5,11 @@ import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/l
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { createTaskFromMeetingDecision, createRequestFromMeetingDecision } from "@/lib/enterprise/core-v2/service";
 import { enterpriseMeetingDecisionTaskSchema, enterpriseMeetingDecisionRequestSchema } from "@/lib/enterprise/core-v2/validators";
-import { notifyUser } from "@/lib/notifications";
+import { tellWork, whoAnswers } from "@/lib/enterprise/core-v2/work-notices";
+import { companyClock, dueInstant } from "@/lib/enterprise/core-v2/work-record";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
-import { workCoordinationDeepLink } from "@/lib/standard-work-coordination/deep-links";
 
 type Params = { params: Promise<{ organizationId: string; id: string; decisionId: string }> };
 
@@ -21,6 +21,8 @@ export async function POST(req: Request, { params }: Params) {
   const limited = await rateLimit(getRateLimitKey(req, `enterprise-meeting-decision-task:${session.userId}`), 80, 60 * 60 * 1000);
   if (!limited.ok) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const { organizationId, id, decisionId } = await params;
+  /** The day that was written, for the company that writes it. */
+  const dueOf = async (data: { dueOn?: string | null; dueAt?: unknown }) => data.dueOn ? dueInstant(data.dueOn, (await companyClock(organizationId)).timezone) || undefined : data.dueAt instanceof Date ? data.dueAt : undefined;
   const meetingAccess = await getEnterpriseCoreV2Access({ session, organizationId, moduleCode: "MEETINGS", action: "submit" });
   const kind=new URL(req.url).searchParams.get("kind");
   if(kind&&kind!=="request"&&kind!=="task")return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID"},{status:400});
@@ -31,7 +33,9 @@ export async function POST(req: Request, { params }: Params) {
     if(!parsed.success)return NextResponse.json({error:"ENTERPRISE_INPUT_INVALID",message:parsed.error.issues[0]?.message},{status:400});
     try{
       const data=parsed.data;
-      const request=await createRequestFromMeetingDecision({organizationId,meetingId:id,decisionId,actorUserId:session.userId,input:{requestType:data.requestType,title:data.title,description:data.description,priority:data.priority,assignedToUserId:data.assignedToUserId||undefined,departmentId:data.departmentId||undefined,dueAt:data.dueAt instanceof Date?data.dueAt:undefined}});
+      const request=await createRequestFromMeetingDecision({organizationId,meetingId:id,decisionId,actorUserId:session.userId,input:{requestType:data.requestType,title:data.title,description:data.description,priority:data.priority,assignedToUserId:data.assignedToUserId||undefined,departmentId:data.departmentId||undefined,dueAt:await dueOf(data),submit:data.submit===true}});
+      // Sent at once, it reaches whoever answers it. Kept as a draft, it is told to nobody.
+      if(request.status!=="DRAFT")await tellWork(prisma,{organizationId,actorUserId:session.userId,notice:"request.received",people:request.assignedToUserId?[request.assignedToUserId]:await whoAnswers(organizationId,"INTERNAL_REQUESTS",request.departmentId),id:request.id,revision:request.revision});
       await writeAuditLog({userId:session.userId,action:"ENTERPRISE_MEETING_DECISION_REQUEST_CREATED",entity:"EnterpriseRequest",entityId:request.id,request:req,metadata:{organizationId,meetingId:id,decisionId}});
       await writeApiLog({request:req,statusCode:201,userId:session.userId,startedAt,metadata:{organizationId,domain:"meetings",meetingId:id,decisionId}});
       return NextResponse.json({ok:true,request},{status:201,headers:{"Cache-Control":"private, no-store"}});
@@ -60,10 +64,11 @@ export async function POST(req: Request, { params }: Params) {
         priority: data.priority,
         assignedToUserId: data.assignedToUserId || undefined,
         departmentId: data.departmentId || undefined,
-        dueAt: data.dueAt instanceof Date ? data.dueAt : undefined,
+        dueAt: await dueOf(data),
       },
     });
-    if (task.assignedToUserId && task.assignedToUserId !== session.userId) await notifyUser({ userId: task.assignedToUserId, organizationId, type: "ENTERPRISE_TASK", title: "Action issue d’une réunion", body: "Une action de suivi vous a été attribuée. Ouvrez Tâches pour la consulter.", targetUrl: workCoordinationDeepLink("TASK", task.id), idempotencyKey: "meeting-decision-task:" + task.id });
+    // What a meeting decides can be private: the notice says that a task is waiting, not which one.
+    await tellWork(prisma, { organizationId, actorUserId: session.userId, notice: "task.assigned", people: [task.assignedToUserId], id: task.id, revision: task.revision });
     await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEETING_DECISION_TASK_CREATED", entity: "EnterpriseTask", entityId: task.id, request: req, metadata: { organizationId, meetingId: id, decisionId, meetingActionLinked: true } });
     await writeApiLog({ request: req, statusCode: 201, userId: session.userId, startedAt, metadata: { organizationId, domain: "meetings", meetingId: id, decisionId, taskId: task.id } });
     return NextResponse.json({ ok: true, task });

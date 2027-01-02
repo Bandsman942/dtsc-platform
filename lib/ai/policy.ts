@@ -1,6 +1,6 @@
 import { normalizePlanRequirement, planMeetsRequirement, type SaasPlanCode } from "@/lib/billing/plans";
+import { isSensitiveAiClassification } from "@/lib/ai/data-sensitivity";
 import type {
-  AiDataClassification,
   AiModelDefinition,
   AiProviderDefinition,
   AiRequiredCapabilities,
@@ -23,14 +23,6 @@ export type AiPolicyDecision = {
   allowed: boolean;
   reasonCode: AiPolicyReasonCode;
 };
-
-const SENSITIVE_CLASSIFICATIONS = new Set<AiDataClassification>([
-  "RESTRICTED",
-  "HEALTH_SENSITIVE",
-  "HR_SENSITIVE",
-  "FINANCIAL_SENSITIVE",
-  "LEGAL_SENSITIVE",
-]);
 
 // Fail closed: every provider is external until DTSC explicitly certifies a
 // local runtime here. A newly configured provider code must never inherit local
@@ -68,7 +60,7 @@ function dataAllowed({
     return { allowed: false, reasonCode: "SECRET_NEVER_EXTERNAL" };
   }
 
-  if (classifications.some((classification) => SENSITIVE_CLASSIFICATIONS.has(classification)) && isExternal) {
+  if (classifications.some(isSensitiveAiClassification) && isExternal) {
     const explicitlyAllowed = request.policyFlags?.allowSensitiveExternalModel === true;
     if (!explicitlyAllowed) return { allowed: false, reasonCode: "SENSITIVE_EXTERNAL_NOT_ALLOWED" };
   }

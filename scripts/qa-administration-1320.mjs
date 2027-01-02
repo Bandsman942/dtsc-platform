@@ -35,14 +35,9 @@ const components = readdirSync("components/admin", { recursive: true }).filter((
 const used = new Set();
 /** Names, codes and paths that read the same in both languages, or that the caller translates at render. */
 const SAME_IN_BOTH = {
-  "admin-audit-tables.tsx": ["Webhook"],
-  "admin-data-tables.tsx": ["Nom", "Email", "Rôle", "Statut", "Limites / jour", "Conversations", "Créé le"],
-  "admin-settings-panel.tsx": ["{user}"],
   "billing-plan-manager.tsx": ["Audience :", "Version", "FR", "EN"],
   "client-organization-actions.tsx": ["error", "success"],
   "client-organizations-panel.tsx": ["error", "warning", "success"],
-  "console-ai-configuration-panel.tsx": [": getAiModelCatalog() ·", "Tokens", ": SERVER_LIMITS / resolveAiAgentBudget() ·", ": BillingPlan ·"],
-  "console-ai-overview.tsx": [": AiModelCall.providerCode ·", ": AiAgentRun.status ·", "AiToolExecution ·"],
   "console-ai-policy-manager.tsx": ["READ_ERROR"],
   "console-mfa-policy-panel.tsx": ["Unavailable"],
   "console-search.tsx": ["Ctrl K"],
@@ -50,10 +45,7 @@ const SAME_IN_BOTH = {
   "cto-scalability-dashboard.tsx": ["VU"],
   "dtsc-identity-panel.tsx": ["Facebook", "Instagram", "LinkedIn"],
   "erp-commercial-readiness-dashboard.tsx": ["STANDARD-05", "SHA", "PR #", "PR —", "SHA —"],
-  "feature-flag-manager.tsx": ["FEATURE_CODE"],
-  "internal-finance-controls.tsx": ["Paiements confirmés", "Revenus abonnements comptabilisés", "Soldes des comptes sans anomalie", "Paiements manuels en attente", "Factures payées sans écriture", "Comptes à rapprocher"],
-  "promotional-banner-manager.tsx": ["/billing"],
-  "public-publications-manager.tsx": ["Titre SEO", "Description SEO", "History unavailable"],
+  "internal-treasury.tsx": ["Trésorerie", "Solde des comptes", "Entrées", "Sorties", "Capital de départ", "Budgets", "Dépensé sur budgets", "Reste à dépenser", "Paie versée", "Contrôle des abonnements", "Paiements confirmés", "Revenus abonnements comptabilisés", "Paiements manuels en attente", "Factures payées sans écriture"],
   "site-image-field.tsx": ["IMAGE_UPLOAD"],
   "retail-sector-packs-panel.tsx": ["RETAIL CORE", "SHOP", "RETAIL", "RETAIL_CORE"],
 };
@@ -71,12 +63,6 @@ const { DTSC_INDIVIDUAL_PERMISSION_CATALOG } = load("lib/dtsc-individual-permiss
 const { promotionalBannerSurfaces } = load("lib/promotional-banner-shared.ts");
 for (const item of [...adminBlocks, ...DTSC_INDIVIDUAL_PERMISSION_CATALOG, ...promotionalBannerSurfaces]) {
   for (const field of ["label", "description", "category"]) if (item[field]) used.add(item[field]);
-}
-SAME_IN_BOTH["admin-data-tables.tsx"].forEach((label) => used.add(label));
-const publications = read("components/admin/public-publications-manager.tsx");
-for (const name of ["versionCopy", "seoLabels"]) {
-  const block = publications.match(new RegExp(`const ${name} = \\{([\\s\\S]*?)\\} as const`))[1];
-  for (const [, text] of block.matchAll(/: "([^"]+)"/g)) used.add(text);
 }
 const lifecycle = read("components/admin/client-subscription-actions.tsx").match(/const LIFECYCLE_LABELS[^{]*\{([\s\S]*?)\};/)[1];
 for (const [, text] of lifecycle.matchAll(/: "([^"]+)"/g)) used.add(text);
@@ -103,9 +89,9 @@ for (const [code, [fr, en]] of Object.entries(codes)) {
 const page = readConsolePages();
 assert.doesNotMatch(page, /label: value\b/);
 assert.match(page, /enumOptions = [^;]*label: formatEnumLabelForLocale\(value, locale\)/);
-assert.equal(page.match(/options: enumOptions\(/g)?.length, 5);
+assert.equal(page.match(/options: enumOptions\(/g)?.length, 7);
 for (const file of ["client-organizations-panel", "client-organization-actions", "client-organization-record"]) assert.doesNotMatch(read(`components/admin/${file}.tsx`), /\{(transition\?|organization)\.(organization\.)?status\}/);
-assert.doesNotMatch(read("components/admin/operations-admin-panel.tsx"), /· \$\{record\.id\}/);
+assert.doesNotMatch(read("components/admin/registers/register-board.tsx") + read("components/admin/registers/register-record.tsx"), /\{(row|detail|item)\.id\}\s*</, "an identifier is never a visible text");
 const { translateConsoleAdmin } = load("lib/i18n.ts");
 assert.equal(translateConsoleAdmin("en", "{0} jours", [30]), "30 days");
 assert.equal(translateConsoleAdmin("fr", "{0} jours", [30]), "30 jours");
@@ -132,11 +118,12 @@ const history = read("components/admin/use-surface-history.ts");
 assert.ok(history.includes("isTopmostModal(top.element.current)"), "a dialog on top keeps its input");
 assert.doesNotMatch(history, /\.\.\.window\.history\.state/);
 assert.match(read("components/admin/internal-full-screen-surface.tsx"), /useSurfaceHistory\(open && ownsHistory, surfaceRef, onClose\)/);
-assert.match(read("components/admin/internal-department-workspace-client.tsx"), /ownsHistory=\{false\}/);
-const mobile = read("components/admin/admin-users-mobile-list.tsx");
-for (const control of ["UserRoleSelect", "UserStatusSelect", "UserLimitsForm", "InternalFullScreenSurface", "md:hidden"]) assert.ok(mobile.includes(control), control);
-const permissions = read("components/admin/dtsc-individual-permissions-panel.tsx");
-assert.doesNotMatch(permissions, /window\.prompt|event\.currentTarget\.reset/);
+// Accounts (#1533): one list and one sheet for every screen size. The sheet holds the role, the state and the limits.
+const accounts = read("components/admin/account-board.tsx");
+for (const control of ["ConsoleBoard", 'name="role"', 'name="status"', 'name="dailyMessageLimit"', 'name="dailyTokenLimit"']) assert.ok(accounts.includes(control), control);
+assert.match(read("components/admin/console-board.tsx"), /<Link href=\{backHref\}/, "an open record has its own address, so Back closes it");
+assert.match(read("components/admin/console-panel-form.tsx"), /useSurfaceHistory\(/);
+assert.doesNotMatch(accounts + read("components/admin/individual-permissions.tsx"), /window\.prompt|event\.currentTarget\.reset/);
 const chatbot = read("tests/e2e/issue-1306-chatbot-ai.spec.mjs");
 assert.ok(chatbot.includes("getAnimations({ subtree: true })"));
 assert.doesNotMatch(chatbot, /disableRules/);

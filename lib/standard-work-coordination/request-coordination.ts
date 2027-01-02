@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { canMutateOwnedObject, enterpriseRequestVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { REQUEST_COORDINATION_ACTIONS, REQUEST_TRANSITIONS } from "@/lib/enterprise/core-v2/constants";
+import { assertRequestMayBeHandled } from "@/lib/enterprise/core-v2/service";
+import { tellWork, whoAnswers, type WorkNotice } from "@/lib/enterprise/core-v2/work-notices";
 import { prisma } from "@/lib/prisma";
 import type { SessionPayload } from "@/lib/session";
 
@@ -20,7 +22,7 @@ export class RequestCoordinationError extends Error {
   }
 }
 
-export async function getRequestCoordinationContext(args: { session: SessionPayload; organizationId: string; requestId: string; action: "read" | "write" }) {
+export async function getRequestCoordinationContext(args: { session: SessionPayload; organizationId: string; requestId: string; action: "read" | "submit" }) {
   const access = await getEnterpriseCoreV2Access({ session: args.session, organizationId: args.organizationId, moduleCode: "INTERNAL_REQUESTS", action: args.action });
   if (!access) return null;
   const request = await prisma.enterpriseRequest.findFirst({
@@ -58,6 +60,7 @@ export async function applyRequestCoordinationAction(args: { organizationId: str
       throw new RequestCoordinationError("FORBIDDEN", 403, "Cette action est réservée au responsable de la demande.");
     }
 
+    if (action === "RESOLVE") await assertRequestMayBeHandled(tx, args.organizationId, request.id);
     const comment = normalize(args.payload.comment);
     if (comment) {
       await tx.enterpriseOperationalComment.create({ data: { organizationId: args.organizationId, entityType: "EnterpriseRequest", entityId: request.id, authorUserId: args.actorUserId, content: comment } });
@@ -90,11 +93,17 @@ export async function applyRequestCoordinationAction(args: { organizationId: str
         actorUserId: args.actorUserId,
         fromStatus: request.status,
         toStatus: transition.to,
+        ...(comment ? { metadataJson: { comment } } : {}),
       },
     });
+    // What was said is read in the request, never in the notice.
+    const told = action === "REOPEN" && !request.assignedToUserId ? await whoAnswers(args.organizationId, "INTERNAL_REQUESTS", request.departmentId, tx) : [request.requestedByUserId, request.assignedToUserId];
+    await tellWork(tx, { organizationId: args.organizationId, actorUserId: args.actorUserId, notice: NOTICES[action], people: action === "REQUEST_INFORMATION" || action === "RESOLVE" || action === "CLOSE" ? [request.requestedByUserId] : told, id: request.id, revision: args.payload.revision + 1, name: request.title });
     return tx.enterpriseRequest.findUnique({ where: { id: request.id } });
   });
 }
+
+const NOTICES = { REQUEST_INFORMATION: "request.asked", RESPOND: "request.answered", RESOLVE: "request.done", CLOSE: "request.done", REOPEN: "request.reopened" } as const satisfies Record<(typeof REQUEST_COORDINATION_ACTIONS)[number], WorkNotice>;
 
 function actionSummary(action: z.infer<typeof requestCoordinationActionSchema>["action"]) {
   if (action === "REQUEST_INFORMATION") return "Informations complémentaires demandées.";

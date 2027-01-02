@@ -188,6 +188,8 @@ export type EnterpriseMemberItem = {
   positionTitle?: string | null;
   joinedAt?: string | null;
   createdAt?: string;
+  /** Works for DTSC. */
+  fromDtsc?: boolean;
   user: { id: string; name: string; email: string };
 };
 

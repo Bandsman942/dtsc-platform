@@ -76,7 +76,12 @@ async function eraseConversations(now: Date) {
     await tx.aiToolConfirmation.updateMany({ where: inConversations, data: { argumentsJson: Prisma.DbNull } });
     await tx.aiToolExecution.updateMany({ where: { ...inConversations, toolMode: { in: ["READ", "PREPARE"] } }, data: { resultJson: Prisma.DbNull } });
     await tx.aiAgentStep.updateMany({ where: { run: { enterpriseConversationId: { in: ids } } }, data: { metadataJson: Prisma.DbNull } });
-    await tx.aiAgentRun.updateMany({ where: { enterpriseConversationId: { in: ids } }, data: { metadataJson: Prisma.DbNull } });
+    // Lot 9 3/5: what the person wrote to the agent while it worked leaves too.
+    await tx.aiAgentRunNote.deleteMany({ where: { run: { enterpriseConversationId: { in: ids } } } });
+    // Lot 9 4/5: documents and drafts produced by the agent leave too.
+    await tx.aiAgentRunOutput.deleteMany({ where: { run: { enterpriseConversationId: { in: ids } } } });
+    // Lot 9 2/5: the plan, the question and its answer are content too.
+    await tx.aiAgentRun.updateMany({ where: { enterpriseConversationId: { in: ids } }, data: { metadataJson: Prisma.DbNull, planJson: Prisma.DbNull, pendingQuestionJson: Prisma.DbNull } });
     // Messages, Studio documents and research leave with the conversation.
     await tx.enterpriseAiConversation.deleteMany({ where: { id: { in: ids } } });
 

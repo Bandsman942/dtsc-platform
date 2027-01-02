@@ -56,9 +56,9 @@ check(
   "Les erreurs serveur ne doivent plus être remplacées par une chaîne unique.",
 );
 check(
-  "la contrainte mot de passe de 10 caractères est visible avant l'envoi",
-  form.includes("minLength={10}") && form.includes("maxLength={128}") && copy.includes("au moins 10 caractères") && copy.includes("at least 10 characters"),
-  "Le contrat HTML et l'aide utilisateur doivent refléter adminCreateUserSchema.",
+  "depuis #1546, DTSC ne choisit plus le mot de passe : la personne reçoit un lien, et l'écran le dit avant l'envoi",
+  !form.includes('name="password"') && !route.includes("body.data.password") && route.includes("sendWelcomeLink(") && form.includes('t("linkNotSent")') && copy.includes("DTSC ne le connaît jamais") && copy.includes("DTSC never knows it"),
+  "Aucun mot de passe saisi par un administrateur ne doit revenir, et un e-mail non parti doit être annoncé.",
 );
 check(
   "la validation navigateur produit aussi l'erreur inline et le toast",

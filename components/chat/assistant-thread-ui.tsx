@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronRight, Loader2, ShieldCheck, X, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2, PencilLine, ShieldCheck, X, XCircle } from "lucide-react";
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -127,6 +127,8 @@ const STEP_LABEL_KEYS: Record<AssistantStep["kind"], string> = {
   AGENT_TOOL: "stepAgentTool",
   AGENT_APPROVAL: "stepAgentApproval",
   MODEL_REPLACED: "stepModelReplaced",
+  AGENT_PLAN: "stepAgentPlan",
+  AGENT_QUESTION: "stepAgentQuestion",
 };
 
 /** What a step did, in words: « Heure certifiée », « 3 sources lues », « Lecture d’un outil autorisé ». */
@@ -176,16 +178,22 @@ export type ApprovalPreviewField = { label: string; value: string; long?: boolea
  * A sensitive action waiting in the thread. Approve is never the default
  * button of the Enter key, and an incomplete preview cannot be approved.
  */
-export function ApprovalCard({ locale, title, fields, consequence, note, incompleteReason, busy, onApprove, onReject, approveLabel, children }: {
+export function ApprovalCard({ locale, title, fields, table, consequence, note, incompleteReason, busy, onApprove, onReject, onEdit, editing = false, approveLabel, children }: {
   locale?: string | null;
   title: string;
   fields: ApprovalPreviewField[];
+  /** Rows of an import, shown in full before approval (lot 9 1/5). */
+  table?: { caption: string; columns: string[]; rows: string[][] } | null;
   consequence: string;
   note?: ReactNode;
   incompleteReason?: string | null;
   busy?: boolean;
   onApprove: () => void;
   onReject: () => void;
+  /** « Modifier »: opens the fields of the preview; saving creates a new confirmation. */
+  onEdit?: (() => void) | null;
+  /** While the fields are open, the form in `children` replaces the decision buttons. */
+  editing?: boolean;
   approveLabel?: string;
   children?: ReactNode;
 }) {
@@ -197,7 +205,7 @@ export function ApprovalCard({ locale, title, fields, consequence, note, incompl
       </div>
       <h3 className="mt-2 text-heading text-dtsc-ink [overflow-wrap:anywhere]">{title}</h3>
       {note ? <div className="mt-1 text-meta text-dtsc-muted">{note}</div> : null}
-      {fields.length ? (
+      {fields.length && !editing ? (
         <dl data-assistant-approval-preview className="mt-3 grid max-h-80 min-w-0 gap-2 overflow-y-auto overscroll-contain rounded-control bg-dtsc-soft p-3 text-body text-dtsc-ink">
           {fields.map((field) => (
             <div key={field.label} className="min-w-0">
@@ -207,18 +215,32 @@ export function ApprovalCard({ locale, title, fields, consequence, note, incompl
           ))}
         </dl>
       ) : null}
+      {table && table.rows.length && !editing ? (
+        <div data-assistant-approval-table className="mt-3 max-h-80 min-w-0 overflow-auto overscroll-contain rounded-control bg-dtsc-soft">
+          <table className="w-full min-w-max border-collapse text-left text-meta text-dtsc-ink">
+            <caption className="sr-only">{table.caption}</caption>
+            <thead><tr>{table.columns.map((column, index) => <th key={index} scope="col" className="border-b border-dtsc-border px-3 py-2 font-semibold text-dtsc-muted">{column}</th>)}</tr></thead>
+            <tbody>{table.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((value, index) => <td key={index} className="border-b border-dtsc-border px-3 py-2 align-top [overflow-wrap:anywhere]">{value}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      ) : null}
       {children}
       {incompleteReason ? <p role="alert" className="mt-3 text-meta text-dtsc-danger">{incompleteReason}</p> : null}
+      {editing ? null : <>
       <p className="mt-3 text-meta text-dtsc-muted">{consequence}</p>
       <p className="mt-1 text-meta text-dtsc-muted">{t(locale, "typedYes")}</p>
       <div className="mt-3 grid gap-2 sm:flex sm:justify-end">
         <Button type="button" variant="outline" disabled={busy} onClick={onReject}>
           <XCircle aria-hidden="true" />{t(locale, "reject")}
         </Button>
+        {onEdit ? <Button type="button" variant="outline" disabled={busy} onClick={onEdit} data-assistant-approval-edit>
+          <PencilLine aria-hidden="true" />{t(locale, "edit")}
+        </Button> : null}
         <Button type="button" disabled={busy || Boolean(incompleteReason)} onClick={onApprove} className={cn(busy && "cursor-wait")}>
           {busy ? <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <CheckCircle2 aria-hidden="true" />}{approveLabel || t(locale, "approve")}
         </Button>
       </div>
+      </>}
     </section>
   );
 }

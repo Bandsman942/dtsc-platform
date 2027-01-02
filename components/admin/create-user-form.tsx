@@ -7,6 +7,7 @@ import { adminCreateUserT, type AdminCreateUserCopyKey } from "@/components/admi
 import { useAppLocale } from "@/components/i18n/locale-provider";
 import { ConsolePrimaryAction } from "@/components/admin/console-primary-action";
 import { HeaderActionLabel } from "@/components/workspace/header-action-label";
+import { control } from "@/components/support/support-copy";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { FormField } from "@/components/ui/form-field";
@@ -19,7 +20,6 @@ import type { ToastTone } from "@/lib/client-toast";
 type UserField =
   | "name"
   | "email"
-  | "password"
   | "role"
   | "companyName"
   | "phone"
@@ -29,6 +29,8 @@ type UserField =
 type FieldErrors = Partial<Record<UserField, string>>;
 type AdminCreateUserResponse = {
   ok?: boolean;
+  /** False when the e-mail with the link did not leave. */
+  linkSent?: boolean;
   reasonCode?: string;
   message?: string;
   fieldErrors?: Partial<Record<UserField, string>>;
@@ -37,7 +39,6 @@ type AdminCreateUserResponse = {
 const fieldErrorCopy: Record<UserField, AdminCreateUserCopyKey> = {
   name: "nameError",
   email: "emailError",
-  password: "passwordError",
   role: "roleError",
   companyName: "companyError",
   phone: "phoneError",
@@ -46,7 +47,7 @@ const fieldErrorCopy: Record<UserField, AdminCreateUserCopyKey> = {
 };
 
 /** The main action of the accounts, in the header. `startOpen`: the address asked for the form. `canAssignAdmin`: only an administrator is offered the administrator role; the server checks it again. */
-export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssignAdmin: boolean; startOpen?: boolean }) {
+export function CreateUserForm({ canAssignAdmin, startOpen = false, limits }: { canAssignAdmin: boolean; startOpen?: boolean; /** The limits set in « Réglages ». */ limits: { messages: number; tokens: number } }) {
   const router = useRouter();
   const locale = useAppLocale();
   const t = (key: AdminCreateUserCopyKey) => adminCreateUserT(locale, key);
@@ -153,8 +154,11 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
         return;
       }
 
-      setMessageTone("success");
-      if (!awaitsApproval(response)) setMessage(t("success"));
+      // A change that waits for a second person is already announced.
+      const noLink = body?.linkSent === false;
+      setMessageTone(noLink ? "warning" : "success");
+      if (noLink) setMessage(t("linkNotSent"));
+      else if (!awaitsApproval(response)) setMessage(t("success"));
       form.reset();
       resetIdentity();
       setOpen(false);
@@ -186,26 +190,13 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
           <FormField label={t("emailLabel")} hint={t("emailHint")} error={fieldErrors.email} required>
             <Input name="email" type="email" placeholder={t("emailPlaceholder")} maxLength={180} required onInput={() => clearFieldError("email")} />
           </FormField>
-          <FormField label={t("passwordLabel")} hint={t("passwordHint")} error={fieldErrors.password} required>
-            <PasswordInput
-              name="password"
-              placeholder={t("passwordPlaceholder")}
-              autoComplete="new-password"
-              minLength={10}
-              maxLength={128}
-              required
-              showPasswordLabel={t("showPassword")}
-              hidePasswordLabel={t("hidePassword")}
-              onInput={() => clearFieldError("password")}
-            />
-          </FormField>
           <FormField label={t("roleLabel")} hint={t("roleHint")} error={fieldErrors.role} required>
             <select
               name="role"
               required
               value={role}
               onChange={(event) => { setRole(event.target.value); setIdentityError(""); clearFieldError("role"); }}
-              className="h-11 rounded-xl border border-dtsc-border bg-dtsc-surface px-3 text-sm text-dtsc-ink"
+              className={`min-h-11 ${control}`}
             >
               <option value="CLIENT">{t("roleClient")}</option>
               <option value="SUPPORT">{t("roleSupport")}</option>
@@ -219,12 +210,18 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
           <FormField label={t("phoneLabel")} hint={t("phoneHint")} error={fieldErrors.phone}>
             <Input name="phone" placeholder={t("phonePlaceholder")} maxLength={40} onInput={() => clearFieldError("phone")} />
           </FormField>
-          <FormField label={t("messageLimitLabel")} hint={t("messageLimitHint")} error={fieldErrors.dailyMessageLimit} required>
-            <Input name="dailyMessageLimit" type="number" defaultValue={30} min={1} max={1000} step={1} required onInput={() => clearFieldError("dailyMessageLimit")} />
-          </FormField>
-          <FormField label={t("tokenLimitLabel")} hint={t("tokenLimitHint")} error={fieldErrors.dailyTokenLimit} required>
-            <Input name="dailyTokenLimit" type="number" defaultValue={100000} min={1000} max={2000000} step={1} required onInput={() => clearFieldError("dailyTokenLimit")} />
-          </FormField>
+          {role === "CLIENT" ? <>
+            {/* A client follows the limits of the offer. */}
+            <input type="hidden" name="dailyMessageLimit" value={limits.messages} />
+            <input type="hidden" name="dailyTokenLimit" value={limits.tokens} />
+          </> : <>
+            <FormField label={t("messageLimitLabel")} hint={t("messageLimitHint")} error={fieldErrors.dailyMessageLimit} required>
+              <Input name="dailyMessageLimit" type="number" defaultValue={limits.messages} min={1} max={1000} step={1} required onInput={() => clearFieldError("dailyMessageLimit")} />
+            </FormField>
+            <FormField label={t("tokenLimitLabel")} hint={t("tokenLimitHint")} error={fieldErrors.dailyTokenLimit} required>
+              <Input name="dailyTokenLimit" type="number" defaultValue={limits.tokens} min={1000} max={2000000} step={1} required onInput={() => clearFieldError("dailyTokenLimit")} />
+            </FormField>
+          </>}
           {needsIdentityCheck ? (
             <fieldset data-create-admin-identity className="grid min-w-0 gap-4 border-t border-dtsc-border pt-4 md:col-span-2 md:grid-cols-2">
               <legend className="sr-only">{t("identityTitle")}</legend>
@@ -248,7 +245,7 @@ export function CreateUserForm({ canAssignAdmin, startOpen = false }: { canAssig
             </fieldset>
           ) : null}
           <div className="md:col-span-2">
-            <Button type="submit" disabled={busy} aria-busy={busy} className="rounded-xl bg-dtsc-action text-dtsc-action-text hover:bg-dtsc-action-hover">
+            <Button type="submit" disabled={busy} aria-busy={busy}>
               <UserPlus className="h-4 w-4" />
               {busy ? t("submitting") : t("submit")}
             </Button>

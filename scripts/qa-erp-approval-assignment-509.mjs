@@ -90,7 +90,7 @@ expect(!has(bridge, "MODULE_BY_TARGET"), "bridge générique ne maintient plus u
 
 expect(has(coordinationRoute, "listEnterpriseApprovalCandidates"), "coordination ne propose que des délégués éligibles côté backend");
 expect(has(coordinationRoute, "candidate.userId !== approval.requestedByUserId"), "coordination ne transforme pas la délégation en auto-validation implicite");
-expect(has(coordinationRoute, "enterpriseApprovalTargetDeepLink"), "coordination ouvre le vrai module métier au lieu d’un fallback pharmacie");
+expect(has(coordinationRoute, "presentApprovals(") && has(read("lib/enterprise/core-v2/approval-record.ts"), "enterpriseApprovalTargetDeepLink(approval.targetEntityType"), "coordination ouvre le vrai module métier au lieu d’un fallback pharmacie");
 expect(has(coordinationRoute, "supportsProfessionalApprovalCorrection"), "coordination n’expose la correction qu’aux types métier synchronisés");
 expect(!has(coordinationRoute, "organizationMember.findMany"), "coordination ne liste plus tous les membres actifs comme validateurs potentiels");
 expect(has(approvalCoordination, "assertEnterpriseApprovalCandidate"), "service de coordination revalide la délégation avec le contrat RBAC partagé");

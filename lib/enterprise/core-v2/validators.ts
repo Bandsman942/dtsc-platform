@@ -17,7 +17,12 @@ import {
 
 const optionalId = z.union([z.literal(""), z.string().trim().min(1).max(160)]).optional();
 const optionalText = (max = 5000) => z.union([z.literal(""), z.string().trim().max(max)]).optional();
+/** A field left empty in a task or a request: "" from the older forms, null from the others. Both take the value away. */
+const clearableId = optionalId.nullable();
+const clearableText = (max = 5000) => optionalText(max).nullable();
 const optionalDate = z.union([z.literal(""), z.coerce.date()]).optional();
+/** The day something is due, as the company writes it. It takes the place of an instant, which said another day abroad. */
+const optionalDay = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((day) => !Number.isNaN(Date.parse(`${day}T00:00:00.000Z`)) && new Date(`${day}T00:00:00.000Z`).toISOString().startsWith(day))]).nullable().optional();
 const prioritySchema = z.enum(TASK_PRIORITIES).default("NORMAL");
 
 const sourceFields = {
@@ -29,12 +34,13 @@ const sourceFields = {
 const enterpriseTaskCreateBase = z.object({
   taskType: z.enum(TASK_TYPES).default("TASK"),
   title: z.string().trim().min(3).max(180),
-  description: optionalText(5000),
+  description: clearableText(5000),
   priority: prioritySchema,
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   startAt: optionalDate,
   dueAt: optionalDate,
+  dueOn: optionalDay,
   parentTaskId: optionalId,
   ...sourceFields,
 });
@@ -50,12 +56,13 @@ export const enterpriseTaskCreateSchema = enterpriseTaskCreateBase.superRefine((
 export const enterpriseTaskUpdateSchema = z.object({
   revision: z.coerce.number().int().min(1),
   title: z.string().trim().min(3).max(180).optional(),
-  description: optionalText(5000),
+  description: clearableText(5000),
   priority: z.enum(TASK_PRIORITIES).optional(),
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   startAt: optionalDate,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseTaskActionSchema = z.object({
@@ -69,9 +76,12 @@ export const enterpriseRequestCreateSchema = z.object({
   title: z.string().trim().min(3).max(180),
   description: z.string().trim().min(3).max(5000),
   priority: prioritySchema,
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
+  /** Sent as soon as it is written. Without it, the request is kept as a draft. */
+  submit: z.boolean().optional(),
   ...sourceFields,
 });
 
@@ -81,9 +91,10 @@ export const enterpriseRequestUpdateSchema = z.object({
   title: z.string().trim().min(3).max(180).optional(),
   description: z.string().trim().min(3).max(5000).optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseRequestActionSchema = z.object({
@@ -184,11 +195,12 @@ export const enterpriseMeetingDecisionCreateSchema = z.object({
 
 export const enterpriseMeetingDecisionTaskSchema = z.object({
   title: z.string().trim().min(3).max(180).optional(),
-  description: optionalText(5000),
+  description: clearableText(5000),
   priority: prioritySchema,
-  assignedToUserId: optionalId,
-  departmentId: optionalId,
+  assignedToUserId: clearableId,
+  departmentId: clearableId,
   dueAt: optionalDate,
+  dueOn: optionalDay,
 });
 
 export const enterpriseMeetingDecisionRequestSchema=enterpriseRequestCreateSchema.omit({sourceModule:true,sourceEntityType:true,sourceEntityId:true}).strict();

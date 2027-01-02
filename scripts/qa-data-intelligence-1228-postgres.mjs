@@ -1343,7 +1343,7 @@ async function verifySyscohadaV2PostingPilot(organizationId, actor) {
     await tx.organization.create({data:{id:organizationId,name:"QA SYSCOHADA merchandise v2 — isolated",status:"ACTIVE",organizationType:"CLIENT"}});
     await tx.enterpriseFinanceConfiguration.create({data:{organizationId,functionalCurrencyCode:"USD",automaticPostingEnabled:true,createdByUserId:actor}});
     const now=new Date(),yearCode=String(now.getUTCFullYear());
-    const dates={startDate:new Date(yearCode+"-01-01"),endDate:new Date(yearCode+"-12-31T23:59:59.999Z")};
+    const dates={startDate:new Date(yearCode+"-01-01"),endDate:new Date(companyYear()+"-12-31T23:59:59.999Z")};
     const year=await tx.enterpriseFiscalYear.create({data:{organizationId,code:yearCode,...dates,status:"OPEN",createdByUserId:actor}});
     await tx.enterpriseFiscalPeriod.create({data:{organizationId,fiscalYearId:year.id,code:yearCode,...dates,status:"OPEN",createdByUserId:actor}});
     for(const [code,journalType] of [["INV","INVENTORY"],["PUR","PURCHASES"]]) await tx.enterpriseJournal.create({data:{organizationId,code,nameFr:code,nameEn:code,journalType,createdByUserId:actor}});
@@ -1426,6 +1426,11 @@ async function verifySyscohadaV2PostingPilot(organizationId, actor) {
   console.log("PASS #1228 isolated SYSCOHADA v2 canonical posting pilot: six journals, four actual builders, two synthetic documents, replay, balances and rollback");
 }
 
+/** The year of the company, in Kinshasa: on 31 December it starts one hour before the UTC one (#1521). */
+function companyYear() {
+  return String(new Date(Date.now() + 3_600_000).getUTCFullYear());
+}
+
 async function verifyExactInventoryCost(organizationId, actor) {
   let reader;
   let receiptAudit;
@@ -1452,6 +1457,8 @@ async function verifyExactInventoryCost(organizationId, actor) {
   });
   const { valueInventoryReceipt, valueInventoryIssueTx, getInventoryValuation } = load("@/lib/enterprise/accounting/inventory-accounting-service");
   const { valueRetailInventoryReturnTx } = load("@/lib/enterprise/retail/accounting");
+  // What is posted now is dated of the day of the company, which begins before the one of UTC (#1527).
+  const companyNow = () => load("@/lib/enterprise/accounting/company-day").onCompanyDay(new Date(), "Africa/Kinshasa");
   const { ordinaryInventoryHistorySql, verifiedInventoryTransfersSql } = load("@/lib/enterprise/accounting/inventory-ordinary-history");
   const {
     prepareValuedTransferDispatchTx, completeValuedTransferDispatchTx, prepareValuedTransferReceiptTx, completeValuedTransferReceiptTx,
@@ -1470,7 +1477,7 @@ async function verifyExactInventoryCost(organizationId, actor) {
     await tx.organization.create({ data: { id: organizationId, name: "Exact valuation", status: "ACTIVE", organizationType: "CLIENT" } });
     await tx.enterpriseFinanceConfiguration.create({ data: { organizationId, functionalCurrencyCode: "USD", automaticPostingEnabled: true, createdByUserId: actor } });
     const yearCode = String(new Date().getUTCFullYear());
-    const periodDates = { startDate: new Date(yearCode + "-01-01"), endDate: new Date(yearCode + "-12-31T23:59:59.999Z") };
+    const periodDates = { startDate: new Date(yearCode + "-01-01"), endDate: new Date(companyYear() + "-12-31T23:59:59.999Z") };
     const year = await tx.enterpriseFiscalYear.create({ data: { organizationId, code: yearCode, ...periodDates, status: "OPEN", createdByUserId: actor } });
     await tx.enterpriseFiscalPeriod.create({ data: { organizationId, fiscalYearId: year.id, code: yearCode, ...periodDates, status: "OPEN", createdByUserId: actor } });
     await tx.enterpriseJournal.create({ data: { organizationId, code: "INV", nameFr: "Stock", nameEn: "Inventory", journalType: "INVENTORY", createdByUserId: actor } });
@@ -1508,7 +1515,7 @@ async function verifyExactInventoryCost(organizationId, actor) {
       } });
     }
     async function valueIs(expectedQuantity, expectedValue) {
-      const [history] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), coordinates));
+      const [history] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, companyNow(), coordinates));
       assert.deepEqual([history?.quantity.toFixed(), history?.value.toFixed()], [expectedQuantity, expectedValue]);
       const [current] = await getInventoryValuation(organizationId, coordinates);
       assert.equal(current?.value.toFixed() ?? "0", expectedValue);
@@ -1587,7 +1594,7 @@ async function verifyExactInventoryCost(organizationId, actor) {
     const [received] = await tx.$queryRaw(verifiedInventoryTransfersSql(organizationId));
     assert.equal(received.totalCost.toFixed(), "4.166667");
     assert(received.receiptRecognized instanceof Date);
-    const [destinationHistory] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, new Date(), incomingCoordinates));
+    const [destinationHistory] = await tx.$queryRaw(ordinaryInventoryHistorySql(organizationId, companyNow(), incomingCoordinates));
     assert.deepEqual([destinationHistory.quantity.toFixed(), destinationHistory.value.toFixed()], ["5", "4.166667"]);
     const [current] = await getInventoryValuation(organizationId, incomingCoordinates);
     assert.equal(current.value.toFixed(), "4.166667");

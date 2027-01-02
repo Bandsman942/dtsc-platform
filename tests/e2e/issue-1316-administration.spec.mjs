@@ -130,7 +130,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     expect((await ctx.request.patch(target,{headers,data:{...transition,reason:"Double envoi"}})).status()).toBe(409);
     await visit("/admin/visits?period=200");
     await visit("/admin/ceo?panel=executive&ceoStart=2024-03-01&ceoEnd=2024-03-01");
-    await page.getByRole("listitem").filter({ hasText:"Vue financière synthétique" }).first().click();
+    await expect(page.locator("[data-console-views] [aria-current]")).toHaveText("Synthèse");
     await expect(page.getByText("23456.78 CDF · 1234.56 USD", { exact:true }).first()).toBeVisible();
     for (const [route, key, pending, approvedStatus] of [["work-submissions","submissions","SUBMITTED","APPROVED"], ["payroll-approvals","payrolls","PENDING_APPROVAL","VALIDATED"]]) {
       const endpoint = base+"/api/admin/ceo/"+route+"?search="+prefix;
@@ -154,10 +154,11 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       db.hrcfoPayroll.aggregate({ where: paid, _sum: { netAmount: true } }),
     ]);
     expect(expenseCount).toBeGreaterThanOrEqual(72);
-    await visit("/admin/hr-cfo?panel=operations");
-    await expect(page.locator('[data-register-count="transactions"]')).toHaveText(String(expenseCount));
-    const finance = page.locator("[data-register-finance]");
-    await finance.locator("summary").click();
+    // #1512: the total of a register counts every row, and the money has its own view.
+    await visit("/admin/hr-cfo?focus=transactions");
+    await expect(page.locator("[data-console-server-pagination] p")).toContainText(new RegExp("^\\s*" + expenseCount.toLocaleString("fr-FR") + " élément"));
+    await visit("/admin/hr-cfo?panel=treasury");
+    const finance = page.locator("[data-dtsc-treasury-workspace]");
     await expect(finance).toContainText(eur._sum.amount.toFixed(2) + " EUR");
     await expect(finance).toContainText(payrollSum._sum.netAmount.toFixed(2) + " USD");
     await visit("/admin/subscriptions?paymentStatus=FAILED&from=2026-12-01T00:00:00.000Z&until=2026-12-20T22:59:59.999Z");
@@ -171,7 +172,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     const mailing = base + "/api/admin/newsletter-broadcast";
     expect((await ctx.request.post(mailing, { headers: { origin: "https://example.test" }, data: newsletter })).status()).toBe(403);
     await confirmIdentity(ctx);
-    expect((await ctx.request.post(mailing, { headers, data: newsletter })).status()).toBe(200);
+    // Queued, not sent yet: 202 since #1508. Without any subscriber there is nothing to queue.
+    expect([202, 409]).toContain((await ctx.request.post(mailing, { headers, data: newsletter })).status());
     const repeated = await ctx.request.post(mailing, { headers, data: newsletter });
     expect(repeated.status()).toBe(409);
     expect((await repeated.json()).reasonCode).toBe("NEWSLETTER_REPEAT_BLOCKED");
@@ -187,7 +189,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       new URLSearchParams({ organizationId: rows[1].id, search: email }));
     expect(filtered.ok()).toBeTruthy();
     expect((await filtered.json()).pagination.total).toBe(0);
-    await visit("/admin/platform-settings?focus=platform-flags");
+    await visit("/admin/platform-settings?focus=platform-history");
     await visit("/admin/legal");
     await visit("/admin/security-audit?source=API&result=ERROR");
     await visit("/admin/content?published=archived");
@@ -196,9 +198,10 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       await expect(page.locator('input[name="' + role + '"][type="checkbox"]')).toHaveCount(17);
     }
     await page.route("**/api/admin/access", route => route.abort());
-    const saveAccess = page.locator("[data-admin-access-form] button");
+    await page.locator('input[name="SUPPORT"][value="visits"]').click();
+    const saveAccess = page.locator("[data-role-access-changes]").getByRole("button", { name: "Enregistrer", exact: true });
     await saveAccess.click();
-    await expect(page.getByText("Les droits d’administration n’ont pas été confirmés", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("Connexion interrompue. Votre choix est conservé", { exact: false }).first()).toBeVisible();
     await expect(saveAccess).toBeEnabled();
     await page.unroute("**/api/admin/access");
     const snapshot = await db.appSetting.findUnique({ where: { id: "global" } });
@@ -223,7 +226,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await expect(page.locator("a[href='/admin/module-maturity']").filter({hasText:"Preuves en attente"})).toBeVisible();
     const profile=await ctx.request.get(base+"/api/admin/exports/audit?version=2&source=API&result=ERROR");
     expect(profile.ok()).toBeTruthy();
-    expect(await profile.text()).toContain('"Source"');
+    expect(await profile.text()).toContain('"Événement"');
     // #1320: business labels, mobile accounts, browser Back and the main action in dark mode.
     await visit("/admin/users?search=" + email);
     await page.locator("[data-list-filters]").click();
@@ -232,45 +235,40 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await page.keyboard.press("Escape");
     await expect(panel1426).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
-    const accounts = page.locator("[data-console-users-mobile]");
-    const account = page.locator("[data-console-user-detail]");
-    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    // #1533: one sheet for every width. It has its own address, so Back closes it.
+    const accounts = page.locator("[data-account-list]");
+    const account = page.locator("[data-console-record]");
+    await accounts.locator("a").first().click();
     await expect(account).toBeVisible();
-    await account.getByLabel("Messages par jour").fill("77");
-    await account.getByRole("button", { name: "Enregistrer" }).click();
+    await account.getByRole("button", { name: "Limites de l’assistant" }).click();
+    const limits = page.getByRole("dialog", { name: /Limites/ });
+    await limits.getByLabel("Messages par jour").fill("77");
+    await limits.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id: prefix } })).dailyMessageLimit).toBe(77);
     // The save refreshes the page: the detail stays open and Back still closes it, on the same address.
     await expect(account).toBeVisible();
     await page.goBack();
     await expect(account).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/admin/users");
-    await accounts.getByRole("button", { name: "Ouvrir le compte QA Console" }).click();
+    await accounts.locator("a").first().click();
     await expect(account).toBeVisible();
-    await page.getByRole("button", { name: "Fermer la vue plein écran" }).click();
+    await account.getByRole("link", { name: "Retour à la liste" }).click();
     await expect(account).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await visit("/admin/hr-cfo");
-    const panel = page.locator('[data-dtsc-fullscreen-level="1"]');
-    const register = page.locator('[data-dtsc-fullscreen-level="2"]');
-    await page.getByRole("button", { name: "Ouvrir en plein écran: Opérations et dossiers", exact: true }).click();
-    await expect(panel).toBeVisible();
-    await panel.locator('[data-register-count="transactions"]').click();
-    await expect(register).toBeVisible();
-    await register.getByRole("button", { name: "Nouveau", exact: true }).click();
-    const form = page.getByRole("dialog").last();
-    const field = form.locator('input[type="text"]:visible, input:not([type]):visible, textarea:visible').first();
+    // #1512: the list of a register, its form in one step, and Back that never loses what was typed.
+    await visit("/admin/hr-cfo?focus=transactions");
+    await page.getByRole("button", { name: "Ajouter", exact: true }).first().click();
+    const form = page.getByRole("dialog", { name: /Transactions/ });
+    const field = form.getByLabel(/Libellé/);
     await field.fill("Saisie en cours " + prefix);
     await page.goBack();
+    const leaving = page.getByRole("dialog", { name: "Quitter le formulaire ?" });
+    await leaving.getByRole("button", { name: "Continuer la saisie" }).click();
     await expect(field).toHaveValue("Saisie en cours " + prefix);
-    await expect(register).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(field).toHaveCount(0);
     await page.goBack();
-    await expect(register).toHaveCount(0);
-    await expect(panel).toBeVisible();
-    await page.goBack();
-    await expect(panel).toHaveCount(0);
-    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo");
+    await leaving.getByRole("button", { name: "Quitter sans enregistrer" }).click();
+    await expect(form).toHaveCount(0);
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/admin/hr-cfo?focus=transactions");
     await visit("/admin/users?search=" + email);
     const apply = page.getByRole("button", { name: "Créer un compte", exact: true });
     for (const colorScheme of ["dark", "light"]) {
@@ -285,7 +283,7 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
     await chip.hover();
     await expect(chip).toHaveCSS("background-color", designRgb("soft"));
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings?focus=platform-flags", "/admin/security-audit", "/admin/security-audit?focus=security-access"]) {
+    for (const path of ["/admin/users", "/admin/subscriptions?search=" + prefix, "/admin/platform-settings", "/admin/security-audit", "/admin/security-audit?focus=security-access"]) {
       await visit(path);
       const small = await page.locator("main").first().evaluate(main => [...main.querySelectorAll("button, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])")]
         .map(element => ({ box: element.getBoundingClientRect(), name: element.getAttribute("aria-label") || element.textContent?.trim() || element.getAttribute("name") }))
@@ -303,8 +301,8 @@ test("Administration 2.0 · internal workflows, filtered totals and navigation",
       ["/admin/overview", ["Active client organizations", "Platform health"]],
       ["/admin/users?search=" + email, ["Accounts", "Administrator"]],
       ["/admin/subscriptions?search=" + prefix, ["Active"]],
-      ["/admin/access", ["Administration access rights", "Site visits"]],
-      ["/admin/platform-settings?focus=platform-preferences", ["Global settings"]],
+      ["/admin/access", ["Access", "Security and log"]],
+      ["/admin/platform-settings?focus=platform-preferences", ["Maintenance mode"]],
     ]) {
       await visit(path);
       const main = page.locator("main").first();

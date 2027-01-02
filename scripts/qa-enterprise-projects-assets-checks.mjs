@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { ASSET_SCREENS, assetScreens } from "./lib/asset-screens.mjs";
 import { DELIVERABLE_SCREENS, deliverableScreens, PROJECT_SCREENS, projectAddresses, projectDialogs, projectScreens } from "./lib/project-screens.mjs";
 import { forbidTokens, requirePaths, requireTokens, success } from "./qa-enterprise-common-domain-lib.mjs";
 
@@ -22,7 +23,7 @@ requirePaths([
   "app/api/enterprise/[organizationId]/projects-assets-lookups/route.ts",
   ...PROJECT_SCREENS,
   ...DELIVERABLE_SCREENS,
-  "components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx",
+  ...ASSET_SCREENS,
 ]);
 
 requireTokens("lib/enterprise/projects-assets/helpers.ts", [
@@ -98,11 +99,13 @@ requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.
   "decideEnterpriseProjectMilestone",
   "cancelEnterpriseProjectMilestoneApproval",
 ]);
-requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", [
+// #1513: what an approval bears on is read from one table, whatever its kind.
+requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["presentApprovals("]);
+requireTokens("lib/enterprise/approval-facts.ts", [
   "EnterpriseProjectMilestone",
   "enterpriseProjectMilestone.findMany",
-  "project.reference",
-  "project.name",
+  "reference: true",
+  "row.project.name",
 ]);
 requireTokens("lib/enterprise/approval-targets.ts", [
   'EnterpriseProjectMilestone: "PROJECTS_SERVICES"',
@@ -165,16 +168,9 @@ need(projectScreens(), [
 need(deliverableScreens(), ["RegisterPager", "useToastMessage", "FinanceFormDialog", "approvedMinutes", "item.canSubmit", "item.canAccept", "item.canRequestChanges", "item.canReject"], "deliverables");
 need(projectDialogs(), ['presentation={editor ? "editor"', "footer={<"], "project dialogs");
 requireTokens("lib/enterprise/projects-assets/project-record.ts", ["canEdit: canWrite", "manage ? PROJECT_TRANSITIONS[project.status]", "const canWrite = Boolean(write) && open"]);
-requireTokens("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", [
-  "ProfessionalPager",
-  "presentation=\"editor\"",
-  "useToastMessage",
-  "assets.canWrite",
-  "assets.canManage",
-  "purchaseId",
-  "assignmentTarget",
-]);
-for (const path of new Set([...PROJECT_SCREENS, ...DELIVERABLE_SCREENS])) forbidTokens(path, ["window.prompt", "window.alert", "window.confirm"]);
-forbidTokens("components/enterprise/professional/enterprise-assets-maintenance-workspace.tsx", ["window.prompt", "window.alert", "window.confirm"]);
+// #1501: the same guarantees in the files of the new screen. What each person can do on a record is computed by the server, then only shown.
+need(assetScreens(), ["RegisterPager", "useToastMessage", "FinanceFormDialog", "rights.canWrite ?", "rights.canManage ?", "purchaseId", "employeeId", "departmentId", "asset.canAssign", "asset.canReturn", "asset.canRetire", "work.actions.map", "incident.canResolve"], "assets");
+requireTokens("lib/enterprise/projects-assets/asset-record.ts", ["canEdit: here && access.write", "canAssign: access.manage", "mayHandle(item, userId, access)", "canResolve: handles"]);
+for (const path of new Set([...PROJECT_SCREENS, ...DELIVERABLE_SCREENS, ...ASSET_SCREENS])) forbidTokens(path, ["window.prompt", "window.alert", "window.confirm"]);
 requireTokens("components/enterprise/enterprise-common-domain-workspace.tsx", ["PROJECTS_SERVICES", "TIME_DELIVERABLES", "ASSETS_MAINTENANCE"]);
 success("enterprise project, deliverable and asset professional lifecycles");

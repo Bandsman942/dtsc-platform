@@ -106,13 +106,13 @@ export async function inspectSupplierReturnTx(tx: Prisma.TransactionClient, orga
     if(units.conversion||!units.toStock(receiptItem.quantityReceived).eq(origin.quantity)||!units.toCommercial(qty).eq(qty))
       blocked("SUPPLIER_RETURN_VALUATION_REQUIRED");
     try{
-      const [{prepareUntouchedSupplierReturnFxJournalsTx},{resolveEnterpriseBusinessDate},{getPostingPeriod}]=await Promise.all([
+      const [{prepareUntouchedSupplierReturnFxJournalsTx},{resolveEnterpriseBusinessDate},{assertPostingDateCovered}]=await Promise.all([
         import("@/lib/enterprise/accounting/supplier-return-fx-journal-plan"),
         import("@/lib/enterprise/business-context"),
         import("@/lib/enterprise/accounting/periods"),
       ]);
       const date=new Date((await resolveEnterpriseBusinessDate(tx,organizationId,options?.at??new Date()))+"T00:00:00.000Z");
-      await getPostingPeriod(tx,organizationId,date,{allowSoftClosed:false});
+      await assertPostingDateCovered(tx,organizationId,date,{allowSoftClosed:false});
       const intent=options?.historicalIntent;
       const preview=await prepareUntouchedSupplierReturnFxJournalsTx(tx,organizationId,{
         sourceMovementId:origin.id,supplierInvoiceId:invoice.id,quantity:qty,dispatchDate:date,creditDate:date,

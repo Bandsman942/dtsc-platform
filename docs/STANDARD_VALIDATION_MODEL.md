@@ -46,3 +46,10 @@ Les services actuels couvrent notamment les tâches, demandes, réunions, achats
 - Les groupes de validateurs, quorums et votes parallèles relèvent du moteur de workflow lorsqu'ils sont configurés.
 - La révocation d'une décision finale exige une procédure métier distincte.
 - Les objets qui ne possèdent pas d'état de correction restent en lecture/action limitée jusqu'à l'ajout d'un adaptateur explicite.
+
+## Règles depuis #1513
+
+- `approval-facts.ts` tient une ligne par nature : famille, nom, référence, montant, dates. Une nature sans ligne est refusée par `qa:daily-work-1513`.
+- Le détail d’une validation se lit par le demandeur, le validateur et les personnes autorisées dans le module d’origine. Le personnel demande le droit d’écriture ; l’argent et le stock demandent la portée de toutes les boutiques.
+- La version est créée quand le validateur ouvre la fiche.
+- `APPROVALS_DECIDED_ELSEWHERE` : natures jugées dans leur écran. `APPROVALS_TAKEN_BACK_HERE` : natures qui se retirent depuis Validations, avec leur fiche.

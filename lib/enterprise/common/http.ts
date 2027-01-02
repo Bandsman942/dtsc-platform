@@ -3,9 +3,10 @@ import { ZodError } from "zod";
 import { NextResponse } from "next/server";
 import { EnterpriseDomainError } from "@/lib/enterprise/common/errors";
 import { HR_TIME_PAY_MESSAGES } from "@/lib/enterprise/hr-payroll/error-messages";
-import { PROJECT_MESSAGES } from "@/lib/enterprise/projects-assets/error-messages";
+import { ASSET_MESSAGES, PROJECT_MESSAGES } from "@/lib/enterprise/projects-assets/error-messages";
 
 const BUSINESS_ERROR_MESSAGES: Record<string, { fr: string; en: string }> = {
+  ...ASSET_MESSAGES,
   ...PROJECT_MESSAGES,
   ...HR_TIME_PAY_MESSAGES,
   NGO_IN_KIND_POSITION_ALREADY_EXISTS:{fr:"Une position de stock existe déjà. Sélectionnez-la dans les positions existantes.",en:"A stock balance already exists. Select it under existing positions."},

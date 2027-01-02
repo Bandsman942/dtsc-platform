@@ -11,9 +11,8 @@ const create = read("app/api/admin/security/mfa-recovery/route.ts");
 const decide = read("app/api/admin/security/mfa-recovery/[id]/route.ts");
 const role = read("app/api/admin/users/[id]/role/route.ts");
 const status = read("app/api/admin/users/[id]/status/route.ts");
-const changed = read("components/admin/critical-change-select.tsx");
-const roleSelect = read("components/admin/user-role-select.tsx");
-const statusSelect = read("components/admin/user-status-select.tsx");
+const accountSheet = read("components/admin/account-board.tsx");
+const identityDialog = read("components/admin/console-identity-dialog.tsx");
 const auth = read("lib/auth.ts");
 const signIn = read("app/api/auth/sign-in/route.ts");
 const confirmation = read("app/api/account/security/totp/confirm/route.ts");
@@ -52,8 +51,10 @@ for (const endpoint of [role, status]) {
   // The 428 answer and its trace come from the shared guard; qa-console-write-guards-1424 runs both routes.
   assert.match(endpoint, /requireConsoleWrite\(req, CONSOLE_CAPABILITIES\.USERS_MANAGE, \{ identity: "USER_(ROLE|STATUS)_CHANGE" \}\)/, "Role/status mutations must reject without step-up");
 }
-assert.ok(changed.includes('fetch("/api/auth/step-up"'));
-assert.ok(roleSelect.includes("CriticalChangeSelect") && statusSelect.includes("CriticalChangeSelect"));
+// The sheet leaves through the shared Console fetch, which opens the identity dialog on a 428 (#1533).
+assert.ok(accountSheet.includes("consoleFetch(`/api/admin/users/${account.id}/${field}`") && accountSheet.includes('["status", "role"]'));
+assert.doesNotMatch(accountSheet, /[^e]fetch\(/, "no write leaves the sheet without the identity dialog");
+assert.ok(identityDialog.includes('fetch("/api/auth/step-up"'));
 const payrollPanel = read("components/admin/payroll-approval-panel.tsx");
 for (const role of ["ceo", "coo"]) {
   const route = read(`app/api/admin/${role}/payroll-approvals/[id]/review/route.ts`);
@@ -99,7 +100,7 @@ assert.ok(enterprisePayrollPanel.includes("performFinanceCriticalStepUp(data, \"
 // #1431: the same decision keeps the same proof when it is taken from Validations.
 const approvalActions = read("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts");
 assert.match(approvalActions, /requiresApprovalStepUp\(current\.targetEntityType, data\.action\) && !\(await hasRecentStepUp\(session\)\)[\s\S]*?status: 428 \}\);\n    \}\n    await decideDomainApproval/, "Validations asks for the proof before it decides");
-assert.ok(read("components/enterprise/core-v2/approval-coordination-panel.tsx").includes("performFinanceCriticalStepUp("), "Validations UI requires proof");
+assert.ok(read("components/enterprise/core-v2/enterprise-approvals-workspace.tsx").includes("if (identity) await performFinanceCriticalStepUp(form"), "Validations UI requires proof");
 const manualPaymentRoute = read("app/api/admin/manual-subscription-payments/[id]/route.ts");
 const manualPaymentUi = read("components/admin/manual-subscription-payments-admin.tsx");
 assert.ok(manualPaymentRoute.includes("hasRecentStepUp(session)"), "Manual subscription payment must require recent strong authentication");

@@ -3,6 +3,95 @@
 - [ ] Lire « Intelligence artificielle », « Nos prestataires techniques » et « Combien de temps nous les gardons », en français puis en anglais.
 - [ ] Ouvrir l’application avec un compte existant : la fenêtre résume les changements. « Plus tard » la ferme.
 
+## Accès d’assistance · #1546
+
+- [ ] `pnpm qa:console-assistance`, puis `tests/e2e/issue-1546-console-assistance.spec.mjs`.
+- [ ] Réglage fermé : aucun bouton « Demander un accès ». L’ouvrir dans Plateforme → Réglages.
+- [ ] Demander depuis un ticket. Avant la réponse, l’adresse de la page ne montre rien.
+- [ ] Côté entreprise, sur un téléphone : lire la demande, retirer un sujet, accepter pour 1 heure.
+- [ ] Ouvrir une facture et un collaborateur. Les deux figurent dans le compte rendu de l’entreprise.
+- [ ] Un autre membre de DTSC ouvre la même adresse : rien ne s’affiche.
+- [ ] L’entreprise arrête l’accès : la page suivante de DTSC est vide.
+- [ ] Une clinique ne propose que « Réglages et droits ».
+- [ ] Ajouter un compte DTSC comme administrateur d’une entreprise qui a le sien : refusé, avec la raison.
+- [ ] Créer un compte : aucun mot de passe demandé ; l’e-mail arrive et son lien permet de le choisir.
+
+## Plateforme · #1533
+
+- [ ] `pnpm qa:console-platform`, puis `tests/e2e/issue-1533-console-platform.spec.mjs`.
+- [ ] Journal : chaque ligne est une phrase. Ouvrir un changement de rôle : avant et après sont écrits ; le code n’est visible que dans « Détails techniques ».
+- [ ] Journal et export : aucune vente, aucun dossier ni aucun paiement d’une entreprise cliente.
+- [ ] Comptes : ouvrir un collègue. Ce que la fiche annonce est ce que sa Console ouvre. Lui refuser une rubrique : la fiche et la page changent.
+- [ ] Droits d’accès → Rôles : cocher une case. Le changement est annoncé, « Annuler » le retire.
+- [ ] Réglages : changer une durée. Les autres réglages ne bougent pas et l’historique la nomme.
+- [ ] Maintenance : l’activer. Un client lit ses pages, ne peut plus enregistrer et voit le bandeau ; DTSC enregistre. La désactiver : tout repart en 15 secondes au plus.
+- [ ] Incidents : ouvrir, ajouter une étape, clôturer avec sa cause.
+- [ ] Les mêmes écrans à 320, 390, 768 et 1440 px, en anglais et en sombre.
+
+## Réunions et documents · #1530
+
+- [ ] `node scripts/qa-meetings-documents-1530.mjs`, puis `tests/e2e/issue-1530-meetings-documents.spec.mjs`.
+- [ ] Avec un simple membre, sur téléphone : Documents › Ajouter un PDF, puis **Ouvrir**. Le fichier s’affiche.
+- [ ] Le partager en « Modifier » avec un collègue : il est prévenu sans le titre, ajoute une version, et ne peut pas le partager.
+- [ ] Retirer son accès : le document quitte sa liste.
+- [ ] Réunions : programmer une réunion qui commence maintenant. Elle est en tête, sous « En ce moment ».
+- [ ] La démarrer, écrire un début de compte rendu, noter une décision : le texte est toujours là. Terminer, publier.
+- [ ] Créer une tâche depuis la décision, avec un jour : ce jour est celui de la tâche.
+- [ ] Avec un invité : la réunion attend dans « À répondre », et le compte rendu publié se lit dans « Passées ».
+
+## Exercice comptable suivant · #1524
+
+- [ ] Entreprise qui tient sa comptabilité, sans exercice 2027 : Comptabilité affiche « L’exercice 2027 n’est pas ouvert ».
+- [ ] « Ouvrir l’exercice 2027 », puis confirmer : douze périodes ouvertes, et l’exercice 2026 reste ouvert.
+- [ ] Un exercice 2027 en brouillon est complété, sans doublon.
+- [ ] Entreprise dont DTSC gère le calendrier : aucun message.
+- [ ] Membre sans droit de gestion : le message s’affiche sans bouton.
+- [ ] Administration › Paramètres › Rappels : « Exercice comptable suivant à ouvrir », 30 jours avant.
+
+## Équipe DTSC · #1512
+
+- [ ] `pnpm qa:console-team`, puis `tests/e2e/issue-1512-console-team.spec.mjs`.
+- [ ] Équipe DTSC → Achats et logistique → Fournisseurs : ajouter un fournisseur, l’archiver, le retrouver avec « Archivés », le remettre en service.
+- [ ] RH et finances → Départements : archiver un département occupé. Le refus dit combien de personnes y sont rattachées.
+- [ ] Transactions : enregistrer une petite sortie validée, vérifier que son montant ne se modifie plus, l’annuler avec un motif et relire le solde du compte.
+- [ ] Ouvrir sa propre fiche et changer son salaire : refusé.
+- [ ] Ouvrir le même dossier dans deux onglets et enregistrer deux fois : la seconde saisie reste à l’écran.
+- [ ] Téléphone : une fiche s’ouvre d’un geste, « Retour à la liste » garde la recherche, le retour du téléphone demande avant de perdre une saisie.
+- [ ] Une ancienne notification de paie ou de prestation ouvre la bonne vue.
+- [ ] Les mêmes écrans en anglais et en sombre.
+
+## Jour de l’entreprise · #1527
+
+- [ ] Après minuit, vendre en boutique : la facture et l’écriture portent le nouveau jour.
+- [ ] Le 1er d’un mois, entre minuit et 1 h, vendre alors que le mois précédent est clôturé : la vente est acceptée.
+- [ ] Le même jour, le rapport de boutique et le grand livre comptent la vente à la même date.
+
+## Changement d’année · #1521
+
+- [ ] Boutique sans exercice 2027, comptabilité gérée par DTSC : une vente passe, puis Finance affiche l’exercice 2027 ouvert avec douze périodes.
+- [ ] Boutique qui tient sa comptabilité, sans exercice 2027 : la vente est refusée avec « période comptable à ouvrir ».
+
+## Documents d’entreprise sensibles · #1514
+
+- [ ] Assistant d’entreprise, « Sources internes », « Ajouter une source » : le sujet « Finance » affiche l’explication et bloque l’envoi.
+- [ ] Sujet « Général » : la confirmation s’affiche, puis le document devient « Prêt ».
+- [ ] Un document finance déjà en échec donne sa raison, sans « Relancer la préparation ».
+
+## Assistant du site public et secours · #1503
+
+- [ ] Écrire à l’assistant du site public : il répond. Dans la Console, la demande est passée par OpenRouter.
+
+## Messages, support, envois et contenus · #1508
+
+- [ ] `pnpm qa:console-messages-content`, puis `tests/e2e/issue-1508-console-messages-content.spec.mjs`.
+- [ ] Messages et support → Support : la liste s’ouvre sur « À traiter ». Ouvrir un ticket, « Prendre en charge », écrire une note avec « @ », puis répondre avec « Résoudre ».
+- [ ] Avec le compte du client : la note est absente. Répondre : le ticket redevient ouvert et la personne chargée du ticket est prévenue.
+- [ ] Mettre un ticket en attente, répondre comme client : il revient dans « À traiter » et l’échéance est repoussée du temps d’attente.
+- [ ] Envois → Newsletter : écrire, « Vérifier avant l’envoi », lire l’aperçu et le nombre, « M’envoyer un essai ». **N’envoyer à tous qu’avec l’accord du propriétaire.**
+- [ ] Publications : mettre une page en ligne, l’ouvrir dans deux onglets et enregistrer deux fois ; archiver, puis « Remettre en brouillon ».
+- [ ] Bannières : une bannière passée est « Terminée », une bannière à venir « Prévue ».
+- [ ] Les mêmes écrans en anglais, en sombre et à 390 points.
+
 ## SIH 3.0 — #1494, lot 2 DPI
 
 - Exécuter `node --experimental-strip-types scripts/qa-health-dpi-1494.mjs`, puis `node scripts/qa-health-dpi-1494-postgres.mjs` uniquement sur `dtsc_quality_test` migrée. Fixture synthétique : route réelle, staff actif / droits explicites, limites des frontières session et entitlements substituées, isolation, notes, refus d’écriture, concurrence, chiffrement, pagination.
@@ -48,6 +137,59 @@
 - [ ] IA générale, bascule Agent, sur iPhone et Android puis ordinateur : la conversation garde l’essentiel de l’écran ; l’objectif tient sur une ligne et grandit avec le texte ; le bouton rond lance l’agent (Entrée sur ordinateur) ; les suggestions disparaissent dès qu’on écrit ; le rappel de sécurité se déplie au toucher.
 - [ ] Pendant et après une exécution : le suivi apparaît au-dessus de la saisie, défile seul s’il est long, sans masquer toute la conversation.
 - [ ] Studio d’une réponse : il s’ouvre sur « Mise en forme » ; titre, gras, italique, listes, citation, code, séparateur et lien s’appliquent au doigt et au clavier ; Source montre le Markdown correspondant ; un graphique ou un tableau du document reste intact et signalé ; Enregistrer une version garde la mise en forme.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Plafonds du mode Agent relevés (#1541)
+
+- [ ] Console DTSC, « Plafonds de sécurité du mode Agent » : Entreprise 40 étapes, 40 outils, 200 000 jetons ; Professionnel 20 étapes, 10 outils, 96 000 jetons ; Essentiel inchangé.
+- [ ] Agent de l’IA entreprise au niveau Entreprise : une demande en nombreuses étapes dépasse 18 étapes et une minute sans s’arrêter, puis se termine avant 280 secondes.
+- [ ] Au niveau Professionnel, l’exécution s’arrête au plus tard à 20 étapes ou 170 secondes, avec le message de limite prévu.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 4/5 : ce que l’agent produit
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander « prépare un compte rendu en tableau des ventes du mois » ; le volet Résultats montre le document ; « Ouvrir au Studio » remplit l’éditeur ; Enregistrer une version l’ajoute à la réponse ; Copier copie le texte.
+- [ ] Agent de l’IA entreprise, avec le droit de préparer des actions : demander une tâche et une réunion ; le volet montre deux brouillons ; « Vérifier au Studio » ouvre le formulaire rempli ; rien n’est créé avant la validation au Studio. Sans ce droit ou avec un profil spécialiste, aucun brouillon n’est proposé.
+- [ ] Pendant l’exécution, un résultat est visible mais s’ouvre après la réponse ; après une validation ou une question, la réponse reprise porte les résultats.
+- [ ] Mode Agent : joindre un PDF avec le trombone, puis par glisser-déposer, puis en collant une image ; l’agent s’en sert ; une image sans modèle de vision donne l’explication prévue. Avec un profil spécialiste, Joindre est inactif.
+- [ ] Discussion de l’IA générale et de l’IA entreprise : glisser-déposer et coller un fichier dans la saisie.
+- [ ] Supprimer une conversation personnelle ou laisser la conservation effacer une conversation d’entreprise : ses résultats disparaissent.
+- [ ] Lecteur d’écran : le volet et ses boutons sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 3/5 : écrire pendant le travail
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : pendant une exécution, écrire « ajoute aussi le mois dernier » et envoyer ; le message s’affiche « Sera pris à l’étape suivante », puis « Lu par l’agent », et la réponse en tient compte.
+- [ ] Avant sa lecture, modifier un message puis en retirer un autre : l’agent lit le texte modifié et jamais le message retiré. Après sa lecture, Modifier et Retirer disparaissent.
+- [ ] Envoyer un message juste avant la fin : il est marqué non lu ; « Reprendre dans la saisie » le remet dans la saisie.
+- [ ] Six messages de suite : le sixième est refusé avec l’explication prévue. Pendant une carte de validation, un message est accepté et lu après Valider.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : mêmes messages depuis le panneau ; rien n’est envoyé dans le fil du groupe.
+- [ ] IA générale puis IA entreprise : pendant une réponse, taper deux questions ; elles attendent au-dessus de la saisie, se modifient et se retirent, puis partent l’une après l’autre.
+- [ ] Arrêter une réponse avec une question en file : la file est en pause ; « Envoyer maintenant » l’envoie. Une question avec fichier reste dans la saisie, avec l’explication prévue.
+- [ ] Lecteur d’écran : la file et les messages sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 2/5 : plan visible et questions
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : une demande en plusieurs étapes (par exemple comparer deux périodes de ventes) ; le panneau montre un plan de 3 à 7 étapes, qui avance à mesure ; les étapes de la réponse commencent par le plan.
+- [ ] Une demande à laquelle il manque une information (par exemple « prépare un ticket pour mon problème ») : l’agent pose une question avec des choix ; l’état devient « En attente de votre réponse » ; choisir une réponse : l’agent reprend sans second appui.
+- [ ] Même parcours avec une réponse libre écrite dans le champ : l’agent en tient compte.
+- [ ] Recharger la page pendant la question : la carte revient ; répondre termine l’exécution.
+- [ ] Agent de l’IA entreprise et Copilote de Mes collaborateurs : même question, même carte ; dans le Copilote, la réponse finale arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Une question restée sans réponse plus de 24 heures : l’exécution est arrêtée, avec l’explication prévue ; répondre n’est plus possible.
+- [ ] Lecteur d’écran : le plan se lit comme une liste numérotée ; la question, ses choix et le champ libre sont nommés ; aucun code brut affiché.
+- [ ] Après Production READY, vérifier README et Release sur le même SHA.
+
+## Harnais IA lot 9 1/5 : validations qui aboutissent
+
+- [ ] Agent de /chat, ordinateur puis iPhone, FR puis EN : demander un ticket d’assistance ; la carte montre objet, priorité et message en entier ; Valider crée le ticket et l’agent reprend sans second appui, jusqu’à sa réponse.
+- [ ] Même parcours, Modifier : changer la priorité et le message, enregistrer ; la carte montre les nouvelles valeurs ; Valider crée le ticket avec ces valeurs.
+- [ ] Agent de l’IA entreprise (secteur fabrication) : demander de soumettre un ordre de production ; la carte montre la référence, la désignation, le statut, la quantité et le nom de l’approbateur, aucun identifiant ; Valider soumet et l’agent reprend.
+- [ ] Couture : clôture d’essayage, retouche, finition ; chaque carte montre les références, le statut actuel et le nouveau, la checklist ; Modifier change le statut ou les notes, jamais la référence.
+- [ ] Import de formulaire : la carte montre le formulaire, le nombre de lignes et le tableau complet des lignes ; pas de Modifier ; Refuser arrête l’agent.
+- [ ] Copilote de Mes collaborateurs : une consigne qui mène à un ticket montre la même carte sous la saisie ; Valider puis la réponse arrive dans le brouillon, rien n’est envoyé dans le fil.
+- [ ] Recharger la page pendant la carte puis après une validation : la carte revient ; après validation, « Continuer l’agent » termine l’exécution.
+- [ ] Lecteur d’écran : la carte, le tableau (légende « Lignes à importer ») et les champs de Modifier sont nommés ; aucune option « Toujours autoriser ».
 - [ ] Après Production READY, vérifier README et Release sur le même SHA.
 
 ## Harnais IA lot 8 4/4 : pièces jointes
@@ -142,6 +284,22 @@
 - [ ] Exécuter `pnpm qa:semver` et `pnpm qa:delivery-governance`. Contrôler le refus d’une note absente, dupliquée, vide, périmée ou seulement renumérotée.
 - [ ] Après chaque succès Production, vérifier le journal de « Production release », ouvrir le README depuis la Release et rapprocher sa version et son contenu du SHA déployé. Reporter la preuve dans la PR.
 - [ ] En cas de nouvelle exécution pour ce SHA, retrouver le contrôle du README sans nouvelle Release ni commit. [Traitement des écarts](RELEASE_VERSIONING.md#readme-et-production).
+
+## Tâches, demandes, validations et rappels · #1513
+
+- [ ] Tâches : créer et confier, cocher, bloquer, résoudre, terminer, rouvrir ; sur ordinateur, glisser une carte du tableau.
+- [ ] Demandes : envoyer sans destinataire, demander une précision, répondre, créer une tâche, traiter ; un brouillon reste invisible des autres comptes.
+- [ ] Validations : ouvrir une dépense et une paie, approuver, refuser avec un motif, demander une correction ; « Ouvrir pour décider » sur un paiement.
+- [ ] Avec un compte sans accès à la paie : la ligne se voit, son détail non.
+- [ ] Rappels, une fois le service activé : régler un délai, recevoir la notification le lendemain matin, l’ouvrir.
+
+## Actifs et maintenance · #1501
+
+- [ ] [Recette Actifs](ERP_PROFESSIONAL_ASSETS.md#recette-1501) : enregistrer, corriger, confier, récupérer, sortir du parc, remettre.
+- [ ] Incident grave : l’actif passe hors service ; réparation terminée avec l’incident résolu, il redevient utilisable.
+- [ ] Un compte responsable d’une maintenance, sans la direction du module : il la termine, il ne peut ni confier ni sortir un actif.
+- [ ] Une cession comptabilisée dans Immobilisations : l’actif quitte la liste des actifs.
+- [ ] Mon espace RH de la personne qui détient l’actif : « Matériel confié ».
 
 ## Projets et livrables · #1440
 

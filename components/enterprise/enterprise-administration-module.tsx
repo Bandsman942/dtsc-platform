@@ -4,12 +4,16 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeDollarSign } from "lucide-react";
+import { assistanceText } from "@/components/enterprise/assistance-copy";
+import { AssistanceBanner, AssistancePanel } from "@/components/enterprise/assistance-panel";
 import { EnterpriseAdminSectionActivator } from "@/components/enterprise/enterprise-admin-section-activator";
+import { EnterprisePartnerAccessPanel } from "@/components/enterprise/enterprise-partner-access-panel";
 import { EnterpriseRolesPermissionsPanel } from "@/components/enterprise/enterprise-governance-panels";
 import { EnterpriseAdministrationSummary } from "@/components/enterprise/enterprise-administration-summary";
 import { EnterpriseRelationshipCodePanel } from "@/components/enterprise/identity-links/enterprise-relationship-code-panel";
 import { EnterprisePositionsGuidedPanel } from "@/components/enterprise/enterprise-positions-guided-panel";
 import { EnterpriseFinanceAccessPanel } from "@/components/enterprise/professional/enterprise-finance-access-panel";
+import { EnterpriseRemindersPanel } from "@/components/enterprise/professional/enterprise-reminders-panel";
 import { EnterpriseFiscalSettingsPanel } from "@/components/enterprise/professional/enterprise-fiscal-settings-panel";
 import { NgoNavigationPreferencesPanel } from "@/components/enterprise/professional/ngo-navigation-preferences-panel";
 import { RetailOperatingSettingsPanel } from "@/components/enterprise/professional/retail-operating-settings-panel";
@@ -31,6 +35,7 @@ import {
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import { useToastMessage } from "@/components/ui/use-toast-message";
 import { ModuleContent, ModuleSection, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import type { CompanyAssistance } from "@/lib/assistance/lists";
 import type { EnterpriseAdminDataset, EnterpriseModuleItem } from "@/lib/enterprise/enterprise-admin-types";
 import { getIteration06UserGuide } from "@/lib/user-guides/iteration06-guides";
 
@@ -44,6 +49,8 @@ const ADMIN_SECTIONS = [
   { code: "subscription", fr: "Abonnement & limites", en: "Subscription & limits" },
   { code: "settings", fr: "Paramètres entreprise & finances", en: "Company & finance settings" },
   { code: "security", fr: "Sécurité", en: "Security" },
+  { code: "assistance", fr: "Accès d’assistance", en: "Assistance access" },
+  { code: "partners", fr: "Accès partenaires", en: "Partner access" },
   { code: "audit", fr: "Audit & historique", en: "Audit & history" },
   { code: "pending", fr: "Actions en cours", en: "Pending actions" },
 ] as const;
@@ -62,6 +69,9 @@ export function EnterpriseAdministrationModule(
     initialSection?: string | null;
     relationshipBenefitsEntry?: { href: string; label: string; description: string } | null;
     authorizedModuleRoutes?: Record<string, string>;
+    assistance: CompanyAssistance;
+    fromDtsc: boolean;
+    timezone: string;
   },
 ) {
   const {
@@ -83,6 +93,9 @@ export function EnterpriseAdministrationModule(
     initialSection,
     relationshipBenefitsEntry,
     authorizedModuleRoutes = {},
+    assistance,
+    fromDtsc,
+    timezone,
   } = props;
   const router = useRouter();
   const [message, setMessage] = useState("");
@@ -216,6 +229,8 @@ export function EnterpriseAdministrationModule(
       </nav>
       </div>
 
+      <AssistanceBanner assistance={assistance} locale={locale === "en" ? "en" : "fr"} timezone={timezone} />
+
       <div id="enterprise-admin-overview" className="scroll-mt-24 outline-none">
         <EnterpriseAdministrationSummary organization={organization} dashboard={dashboard} entitlements={entitlements} visibleModules={visibleModules} />
       </div>
@@ -283,6 +298,7 @@ export function EnterpriseAdministrationModule(
             <EnterpriseAdministrationBrandingPanel organization={organization} locale={locale} />
             <EnterpriseFiscalSettingsPanel organizationId={organization.id} country={organization.country} locale={locale} />
             <EnterpriseFinanceAccessPanel key={`finance-access:${organization.id}`} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} />
+            <EnterpriseRemindersPanel key={`reminders:${organization.id}`} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} />
             {organization.sectorCode === "NGO_ASBL" ? <NgoNavigationPreferencesPanel key={organization.id} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
             {organization.sectorCode === "COMMERCE_RETAIL" ? <RetailOperatingSettingsPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
             {organization.sectorCode === "COMMERCE_RETAIL" ? <RetailInvoiceReturnPolicyPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} /> : null}
@@ -305,6 +321,18 @@ export function EnterpriseAdministrationModule(
         <div id="enterprise-admin-security" className="scroll-mt-24 outline-none">
           <ModuleSection title={tx(locale, "Sécurité de l’organisation", "Organization security")} description={tx(locale, "Règles propres à l’entreprise, expliquées en langage clair et appliquées à ses utilisateurs.", "Company-specific rules explained clearly and applied to its users.")}>
             <EnterpriseAdministrationSecurityPanel organizationId={organization.id} policy={securityPolicy} locale={locale} />
+          </ModuleSection>
+        </div>
+
+        <div id="enterprise-admin-assistance" className="scroll-mt-24 outline-none">
+          <ModuleSection title={assistanceText(locale === "en" ? "en" : "fr")("title")} description={assistanceText(locale === "en" ? "en" : "fr")("description")}>
+            <AssistancePanel assistance={assistance} organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} timezone={timezone} fromDtsc={fromDtsc} />
+          </ModuleSection>
+        </div>
+
+        <div id="enterprise-admin-partners" className="scroll-mt-24 outline-none">
+          <ModuleSection title={tx(locale, "Accès partenaires", "Partner access")} description={tx(locale, "Les partenaires que votre établissement autorise à lire certaines de ses données, pour une finalité et une durée choisies, et le retrait de cet accès.", "The partners your establishment authorizes to read some of its data, for a chosen purpose and duration, and the withdrawal of that access.")}>
+            <EnterprisePartnerAccessPanel organizationId={organization.id} locale={locale === "en" ? "en" : "fr"} />
           </ModuleSection>
         </div>
 

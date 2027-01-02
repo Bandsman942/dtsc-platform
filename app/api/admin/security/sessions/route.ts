@@ -49,7 +49,7 @@ export async function GET(req: Request) {
     sessions: rows.slice(0, 20).map((row) => ({
       id: row.id, userId: row.userId,
       name: row.user.name, email: row.user.email,
-      device: row.userAgent?.slice(0, 120) || "Appareil non identifié",
+      device: row.userAgent?.slice(0, 300) || "Appareil non identifié",
       lastSeenAt: row.lastSeenAt.toISOString(), createdAt: row.createdAt.toISOString(),
       current: row.id === access.session.sessionId,
     })),

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { AiToolExecutor, AiToolRuntimeContext } from "@/lib/ai/tools/types";
 import { FINANCE_AI_TOOL_CODES, type FinanceAiToolCode } from "@/lib/ai/tools/finance-contract";
+import { onCompanyDayTx } from "@/lib/enterprise/accounting/company-day";
 import { resolveEnterpriseFinanceReadiness } from "@/lib/enterprise/accounting/finance-readiness-service";
 import { cashSessionSummaries } from "@/lib/enterprise/accounting/cash-session-analytics";
 import { serializeFinanceValue } from "@/lib/enterprise/accounting/helpers";
@@ -53,11 +54,13 @@ function requireOrganization(context: AiToolRuntimeContext) {
   return organizationId;
 }
 
-function windowFor(args: FinanceReadArgs) {
+const limitOf = (args: FinanceReadArgs) => Math.min(MAX_QUERY_ROWS, Math.max(1, args.limit || 12));
+
+async function windowFor(organizationId: string, args: FinanceReadArgs) {
   const periodDays = Math.min(366, Math.max(1, args.periodDays || 30));
-  const limit = Math.min(MAX_QUERY_ROWS, Math.max(1, args.limit || 12));
-  const end = new Date();
-  return { limit, end, start: new Date(end.getTime() - periodDays * 86_400_000) };
+  // What was just written is dated of the day of the company: just after midnight, that day has not begun in UTC yet.
+  const end = await onCompanyDayTx(prisma, organizationId, new Date());
+  return { limit: limitOf(args), end, start: new Date(end.getTime() - periodDays * 86_400_000) };
 }
 
 function dataRecord(value: unknown): Record<string, unknown> {
@@ -99,7 +102,7 @@ async function overview(organizationId: string, toolName: FinanceAiToolCode) {
 }
 
 async function budgets(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const access = await getEnterpriseFinanceAccess({ session: context.session, organizationId, moduleCode: "FINANCE_BUDGETS", action: "read" });
   if (!access) throw new Error("FINANCE_BUDGETS_ACCESS_DENIED");
 
@@ -152,7 +155,7 @@ async function budgets(context: AiToolRuntimeContext, organizationId: string, to
 }
 
 async function receivables(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const result = await prisma.$transaction(async tx => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "VIEW_SALES", tx);
   // Without a verified checkout site, a receivable is not attributable to a scoped operator.
@@ -174,7 +177,7 @@ async function receivables(context: AiToolRuntimeContext, organizationId: string
 }
 
 async function payables(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const where = { organizationId, status: "OPEN", outstandingAmount: { gt: 0 } } as const;
   const [totals, items] = await Promise.all([
     prisma.enterprisePayable.groupBy({ by: ["currencyCode"], where, _sum: { outstandingAmount: true }, _count: { _all: true } }),
@@ -211,7 +214,7 @@ function paymentSitePredicate(organizationId:string,visibleSites:string[]|null,a
 }
 
 async function payments(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit, start, end } = windowFor(args);
+  const { limit, start, end } = await windowFor(organizationId, args);
   const result = await prisma.$transaction(async tx => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "COLLECT_PAYMENT", tx);
   const accountIds = visibleSites === null ? null : (await tx.enterpriseFinancialAccount.findMany({ where: { organizationId, siteId: { in: visibleSites } }, select: { id: true } })).map(account => account.id);
@@ -246,7 +249,7 @@ async function financialAccounts(organizationId: string, accountTypes?: string[]
 }
 
 async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accountTypes?: string[], db: Prisma.TransactionClient = prisma) {
-  const { limit, start, end } = windowFor(args);
+  const { limit, start, end } = await windowFor(organizationId, args);
   const accountFilter = accountTypes?.length ? { financialAccount: { accountType: { in: accountTypes } } } : {};
   const where = { organizationId, status: "CONFIRMED", transactionDate: { gte: start, lte: end }, ...accountFilter };
   const [totals, items] = await Promise.all([
@@ -262,7 +265,7 @@ async function treasuryFlow(organizationId: string, args: FinanceReadArgs, accou
 }
 
 async function treasury(context:AiToolRuntimeContext,organizationId:string,toolName:FinanceAiToolCode,args:FinanceReadArgs){
- const {limit,start,end}=windowFor(args);
+ const {limit,start,end}=await windowFor(organizationId, args);
  const result=await prisma.$transaction(async tx=>{
    const sales=await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx);
    if(sales===null){
@@ -290,7 +293,7 @@ async function treasury(context:AiToolRuntimeContext,organizationId:string,toolN
 }
 
 async function cash(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit, start, end } = windowFor(args);
+  const { limit, start, end } = await windowFor(organizationId, args);
   const result = await prisma.$transaction(async (tx) => {
     const visibleSites = await retailFinanceReadSiteScope(organizationId, context.userId, "CLOSE_CASH", tx);
     if(args.siteId!==undefined){
@@ -340,7 +343,7 @@ async function cash(context: AiToolRuntimeContext, organizationId: string, toolN
 }
 
 async function bank(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const [accounts, statements] = await Promise.all([
     financialAccounts(organizationId, ["BANK"]),
     prisma.enterpriseBankStatement.findMany({
@@ -354,7 +357,7 @@ async function bank(organizationId: string, toolName: FinanceAiToolCode, args: F
 }
 
 async function reconciliation(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const [transactionStatuses, sessions, unreconciledItems] = await Promise.all([
     prisma.enterpriseTreasuryTransaction.groupBy({ by: ["reconciliationStatus"], where: { organizationId, status: "CONFIRMED" }, _count: { _all: true } }),
     prisma.enterpriseReconciliationSession.findMany({
@@ -375,7 +378,7 @@ async function reconciliation(organizationId: string, toolName: FinanceAiToolCod
 }
 
 async function accounting(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit, start, end } = windowFor(args);
+  const { limit, start, end } = await windowFor(organizationId, args);
   const where = { organizationId, status: "POSTED", accountingDate: { gte: start, lte: end } };
   const [totals, entries, openPeriods] = await Promise.all([
     prisma.enterpriseJournalEntry.groupBy({ by: ["functionalCurrencyCode"], where, _sum: { totalDebit: true, totalCredit: true }, _count: { _all: true } }),
@@ -392,7 +395,7 @@ async function accounting(organizationId: string, toolName: FinanceAiToolCode, a
 }
 
 async function tax(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit, start, end } = windowFor(args);
+  const { limit, start, end } = await windowFor(organizationId, args);
   const rows = await prisma.$queryRaw<Array<{ code: string; category: string; currencyCode: string; taxableAmount: Prisma.Decimal; outputTax: Prisma.Decimal; inputTax: Prisma.Decimal; netTax: Prisma.Decimal }>>(Prisma.sql`
     SELECT c.code, c.category, t."currencyCode",
       SUM(CASE WHEN t.direction IN ('OUTPUT_REVERSAL','INPUT_REVERSAL') THEN -t."taxableAmount" WHEN t.direction IN ('OUTPUT','INPUT') THEN t."taxableAmount" ELSE 0 END) AS "taxableAmount",
@@ -411,7 +414,7 @@ async function tax(organizationId: string, toolName: FinanceAiToolCode, args: Fi
 }
 
 async function close(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const periods = await prisma.enterpriseFiscalPeriod.findMany({
     where: { organizationId },
     orderBy: [{ endDate: "desc" }, { createdAt: "desc" }],
@@ -422,7 +425,7 @@ async function close(organizationId: string, toolName: FinanceAiToolCode, args: 
 }
 
 async function statements(organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   const snapshots = await prisma.enterpriseFinancialStatementSnapshot.findMany({
     where: { organizationId },
     orderBy: [{ periodEnd: "desc" }, { generatedAt: "desc" }],
@@ -433,7 +436,7 @@ async function statements(organizationId: string, toolName: FinanceAiToolCode, a
 }
 
 async function assets(context: AiToolRuntimeContext, organizationId: string, toolName: FinanceAiToolCode, args: FinanceReadArgs) {
-  const { limit } = windowFor(args);
+  const limit = limitOf(args);
   // Asset accounting profiles have no site relation. Join through the canonical
   // asset register, with organization and current authorized site predicates.
   const scoped = await prisma.$transaction(async tx => {
@@ -492,13 +495,13 @@ async function inventory(context:AiToolRuntimeContext, organizationId: string, t
     if(invalid[0]?.invalid)throw Error("INVENTORY_COST_LAYER_PRECISION_INVALID");
     const value=inventoryCostLayerValueSql(Prisma.sql`l.`);
     const totals=await tx.$queryRaw<Array<{currencyCode:string;value:Prisma.Decimal;layerCount:number}>>(Prisma.sql`SELECT l."currencyCode",SUM(${value}) AS value,COUNT(*)::int AS "layerCount" FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} GROUP BY l."currencyCode" ORDER BY l."currencyCode"`);
-    const positions=await tx.$queryRaw<Array<{inventoryItemId:string;warehouseId:string;currencyCode:string;quantity:Prisma.Decimal;value:Prisma.Decimal}>>(Prisma.sql`SELECT l."inventoryItemId",l."warehouseId",l."currencyCode",SUM(l."remainingQuantity") AS quantity,SUM(${value}) AS value FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} GROUP BY l."inventoryItemId",l."warehouseId",l."currencyCode" ORDER BY value DESC,l."inventoryItemId",l."warehouseId",l."currencyCode" LIMIT ${windowFor(args).limit}`);
+    const positions=await tx.$queryRaw<Array<{inventoryItemId:string;warehouseId:string;currencyCode:string;quantity:Prisma.Decimal;value:Prisma.Decimal}>>(Prisma.sql`SELECT l."inventoryItemId",l."warehouseId",l."currencyCode",SUM(l."remainingQuantity") AS quantity,SUM(${value}) AS value FROM "EnterpriseInventoryCostLayer" l WHERE ${predicate} GROUP BY l."inventoryItemId",l."warehouseId",l."currencyCode" ORDER BY value DESC,l."inventoryItemId",l."warehouseId",l."currencyCode" LIMIT ${limitOf(args)}`);
     return {totals,positions};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
   if(scoped!==null)return output(toolName,scoped.totals.length,"Projection actuelle des couches de coût des entrepôts autorisés. Ni valorisation historique certifiée, ni stock en transit, ni total des quantités entre articles.",{scope:"AUTHORIZED_CURRENT_WAREHOUSE_COST_LAYERS",...scoped,provenance:{source:"EnterpriseInventoryCostLayer",aggregateScope:"ALL_FILTERED_ROWS",valuationBasis:"CURRENT_LAYER_PROJECTION",excluded:["UNASSIGNED_WAREHOUSES","IN_TRANSIT","HISTORICAL_VALUATION"]}});
   // Preserve the existing organization-wide historical valuation path.
   await requireOrganizationWideAiFinanceScope(organizationId,context.userId);
-  const { limit, end } = windowFor(args);
+  const { limit, end } = await windowFor(organizationId, args);
   const [totals, positions] = await prisma.$transaction(async tx => {
     if(await retailFinanceReadSiteScope(organizationId,context.userId,"VIEW_SALES",tx)!==null)throw Error("FINANCE_SITE_SCOPED_READ_NOT_AVAILABLE");
     const valuation = await inventoryValuationAtSqlTx(tx, organizationId, end);

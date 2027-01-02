@@ -73,18 +73,20 @@ function calendarChecks() {
 function taskChecks() {
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseTaskChecklistItem", "model EnterpriseTaskDependency", "model EnterpriseTaskBlocker"]);
   requireText("lib/standard-work-coordination/task-coordination.ts", ["DEPENDENCY_CYCLE", "wouldCreateDependencyCycle", "TASK_BLOCKER_RESOLVED", "progress:"]);
-  requireText("app/api/enterprise/[organizationId]/tasks/[id]/actions/route.ts", [
-    "TASK_ACTION_REASON_REQUIRED",
+  requireText("app/api/enterprise/[organizationId]/tasks/[id]/actions/route.ts", ["TASK_ACTION_REASON_REQUIRED", "mayActOnTask(", "transitionEnterpriseTask("]);
+  // #1513: a task is checked where it is completed, under the same lock, whoever asks for it.
+  requireText("lib/enterprise/core-v2/service.ts", [
+    "assertTaskMayBeCompleted(",
     "TASK_CHECKLIST_INCOMPLETE",
     "TASK_OPEN_BLOCKERS",
     "TASK_DEPENDENCIES_INCOMPLETE",
     "enterpriseTaskChecklistItem.count",
     "enterpriseTaskBlocker.count",
     "enterpriseTaskDependency.findMany",
-    'status: "DONE"',
+    'status: { notIn: ["DONE", "CANCELLED"] }',
   ]);
   requireText("app/api/enterprise/[organizationId]/tasks/[id]/coordination/route.ts", ["isSameOriginRequest", "rateLimit", "context.canMutate", "coordinationMutable", "TASK_COORDINATION_LOCKED", '["DONE", "CANCELLED"]']);
-  requireText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["collection.meta.currentUserId", "TaskCoordinationPanel", "actionComment", "aria-invalid", 'presentation="editor"']);
+  requireText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["entry.actions.includes(action)", "TaskCoordinationPanel", 'reason: "required"', "<ProjectActDialog", "<TaskForm"]);
   requireNoText("components/enterprise/core-v2/enterprise-tasks-workspace.tsx", ["|| Boolean(detail.assignedToUserId)"]);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-tasks-workspace.tsx");
   requireText("app/api/operations/checklists/route.ts", ["operationalChecklistProgress", "syncDerivedOperationalProgress", "OPERATIONAL_CHECKLIST_ITEM_UPDATED"]);
@@ -101,10 +103,13 @@ function requestChecks() {
   requireText("lib/standard-work-coordination/request-coordination.ts", ["revisionSchema", "REQUEST_INFORMATION", "REOPEN", "REQUEST_TRANSITIONS[action]", "revision: args.payload.revision", "REVISION_CONFLICT", "enterpriseOperationalEvent", "enterpriseOperationalComment"]);
   requireNoText("lib/standard-work-coordination/request-coordination.ts", ['status: "WAITING_REQUESTER"', 'status: "RESOLVED"', 'status: "CLOSED"', 'status: "REOPENED"']);
   requireText("lib/enterprise/core-v2/validators.ts", ["requestType: z.enum(REQUEST_TYPES)"]);
-  requireText("components/enterprise/core-v2/request-form.tsx", ["requestTypeChoices", 'name="requestType"', "NativeSelect"]);
-  requireNoText("components/enterprise/core-v2/request-form.tsx", ['<Input name="requestType"']);
-  requireText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["requestTypeChoices", "requestTypeLabel", 'presentation="editor"']);
+  requireText("components/enterprise/professional/work-forms.tsx", ["requestTypeChoices", 'name="requestType"', "NativeSelect"]);
+  requireNoText("components/enterprise/professional/work-forms.tsx", ['<Input name="requestType"']);
+  requireText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["requestTypeChoices", "requestTypeLabel", "<RequestForm"]);
   requireNoText("components/enterprise/core-v2/enterprise-requests-workspace.tsx", ["WAITING_REQUESTER", "RESOLVED", "CLOSED", "REOPENED", "ASSIGNED", "IN_PROGRESS"]);
+  // The forms of a task and of a request keep their size, and a dialog asks for the reason it needs.
+  requireText("components/enterprise/professional/work-forms.tsx", ["FinanceFormDialog", "requestTypeChoices", 'name="requestType"']);
+  requireText("components/enterprise/professional/finance-register.tsx", ['presentation={editor ? "editor" : undefined}', 'required={decision.reason === "required"}']);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-requests-workspace.tsx");
 }
 
@@ -112,9 +117,9 @@ function validationChecks() {
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseApprovalSubmissionVersion", "model EnterpriseApprovalDecision", "idempotencyKey"]);
   requireText("lib/standard-work-coordination/approval-coordination.ts", ["CORRECTION_REASON_REQUIRED", "VERSION_MISMATCH", "recordApprovalDecision", "versionNumber", "plannedAmount: true", "assertEnterpriseApprovalCandidate", "enterpriseApprovalModuleForTarget"]);
   requireText("lib/enterprise/core-v2/validators.ts", ["reviewedVersionId: optionalId"]);
-  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["PREPARE_REVIEW", "REQUEST_CORRECTION", "RESUBMIT", "DELEGATE", "decideAssignedEnterpriseApproval", "notifyUser", "reviewedVersionId", "APPROVAL_REVIEW_REQUIRED", "ENTERPRISE_APPROVAL_REVIEW_PREPARED"]);
-  requireText("components/enterprise/core-v2/approval-coordination-panel.tsx", ["PREPARE_REVIEW", "reviewedVersionId", "snapshotJson", "aria-invalid"]);
-  requireText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["ApprovalCoordinationPanel", 'presentation="editor"', "function approvalActions"]);
+  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["PREPARE_REVIEW", "REQUEST_CORRECTION", "RESUBMIT", "DELEGATE", "decideAssignedEnterpriseApproval", "tellWork(", "reviewedVersionId", "APPROVAL_REVIEW_REQUIRED", "ENTERPRISE_APPROVAL_REVIEW_PREPARED"]);
+  requireText("components/enterprise/core-v2/approval-coordination-panel.tsx", ["snapshotJson", "Submitted"]);
+  requireText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["ApprovalCoordinationPanel", "PREPARE_REVIEW", "reviewedVersionId", "versions.length > 0", "FinanceDecisionDialog", "function approvalActions"]);
   requireNoText("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["CheckCircle2", "XCircle", "enterpriseV2Mutation", 'action: "APPROVE"', 'action: "REJECT"']);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-approvals-workspace.tsx");
   requireText("lib/enterprise/approval-assignment.ts", ["assertEnterpriseApprovalDecision", "canUseSelfApprovalOverride", "SELF_APPROVAL_FORBIDDEN", "policy.selfApprovalModuleCodes.includes"]);
@@ -235,14 +240,14 @@ function meetingChecks() {
   requireText("lib/enterprise/core-v2/service.ts", ["resolveMeetingGroup", "respondToEnterpriseMeeting", "MEETING_INVITATION_REQUIRED"]);
   requireText("app/api/enterprise/[organizationId]/meetings/[id]/actions/route.ts", ["enterpriseMeetingResponseSchema", "respondToEnterpriseMeeting"]);
   requireText("lib/enterprise/core-v2/meeting-publication.ts", ['status: "PUBLISHED"', "publishedAt: { not: null }", "withPublishedMeetingMinutes"]);
-  requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId", "duplicate", "meetings.quick.now"]);
-  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["duplicateMeeting","participantIds:[]","kind=request","EnterpriseRequestForm","draftPayloadFromForm","draftReference"]);
+  requireText("components/enterprise/core-v2/meeting-form.tsx", ["groupOptions", "newGroupName", "collaborationGroupId", "duplicate", "slot.now", "mt.slotNow"]);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx",["like(asked.from)","participantIds","/task?kind=${kind}","<RequestForm","draftPayloadFromForm","draftReference"]);
   requireText("lib/enterprise/core-v2/meeting-drafts.ts",["organizationId_userId","FOR UPDATE","MEETING_DRAFT_CONFLICT","assertMeetingDraftReference","consumeMeetingDraft"]);
   requireText("lib/enterprise/core-v2/service.ts",["assertMeetingDraftReference","consumeMeetingDraft"]);
   requireText("lib/enterprise/core-v2/meeting-follow-ups.ts",["loadVisibleMeetingRequestFollowUps","enterpriseRequestVisibilityWhere","enterpriseApprovalVisibilityWhere","approvalAccess.canRead","requestAccess.canRead"]);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx",["requestFollowUps",'workCoordinationDeepLink("REQUEST"','workCoordinationDeepLink("APPROVAL"']);
   requireText("prisma/enterprise-core-v2.prisma",["model EnterpriseMeetingDraft","EnterpriseMeetingDraft_owner_key"]);
-  requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:"DRAFT"']);
+  requireText("lib/enterprise/core-v2/service.ts",["createRequestFromMeetingDecision","DECISION_REQUEST_ALREADY_EXISTS",'initialStatus:submit?"SUBMITTED":"DRAFT"']);
   requireText("components/enterprise/core-v2/meeting-coordination-panel.tsx", ['attendance[id] === "PRESENT"', 'attendance[id] === "ABSENT"']);
   requireText("app/api/enterprise/[organizationId]/meetings/route.ts", ["groupMeetings", "assertGroupMemberForSession", "canSeeAll: false", "publishedVersion", "withPublishedMeetingMinutes"]);
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseMeetingAgendaItem", "model EnterpriseMeetingMinutesVersion", "model EnterpriseMeetingAction"]);
@@ -253,7 +258,7 @@ function meetingChecks() {
   requireNoText("app/api/enterprise/[organizationId]/meetings/[id]/route.ts", ["minutes: data.minutes"]);
   requireText("components/enterprise/core-v2/meeting-form.tsx", ["locationMode", "needsPhysicalLocation", "needsMeetingLink", 'type="url"', 'aria-required="true"']);
   requireNoText("components/enterprise/core-v2/meeting-form.tsx", ['name="minutes"']);
-  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx", ["actionComment", "actionError", "physicalLocation: locationMode === \"ONLINE\" ? \"\"", "meetingLink: locationMode === \"PHYSICAL\" ? \"\"", 'presentation="editor"']);
+  requireText("components/enterprise/core-v2/enterprise-meetings-workspace.tsx", ["ProjectActDialog", 'reason: "required"', "error={recordError || stepError}", "physicalLocation: locationMode === \"ONLINE\" ? \"\"", "meetingLink: locationMode === \"PHYSICAL\" ? \"\"", "<EnterpriseMeetingForm"]);
   requireNoNativeConfirmation("components/enterprise/core-v2/enterprise-meetings-workspace.tsx");
 }
 
@@ -269,8 +274,12 @@ function workflowChecks() {
 }
 
 function documentChecks() {
-  requireText("app/api/enterprise/[organizationId]/documents/[id]/links/route.ts", ["createEnterpriseLink", "EnterpriseDocument", "isSameOriginRequest", "canAccessEnterpriseDocument"]);
-  requireText("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["/links", "/versions", "/download", "signedUrl"]);
+  requireText("app/api/enterprise/[organizationId]/documents/[id]/links/route.ts", ["createEnterpriseLink", "EnterpriseDocument", "isSameOriginRequest", "documentInHand", "readLinkTargets"]);
+  requireText("lib/enterprise/procurement/document-record.ts", ["canAccessEnterpriseDocument", "documentActions("]);
+  // #1530: the file opens from the tap itself, through an address that leads to the signed link and never shows it.
+  requireText("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["/links", "/download?", "noopener,noreferrer"]);
+  requireText("components/enterprise/professional/document-forms.tsx", ["/links", "/versions", "/access"]);
+  requireText("app/api/enterprise/[organizationId]/documents/[id]/download/route.ts", ["signedUrl", "forDownload: true", "private, no-store"]);
   requireText("scripts/qa-enterprise-core-v2-sprint7-checks.mjs", ["EnterpriseDocumentVersion", "createSignedUrl", "private storage"]);
   requireNoText("prisma/standard-work-coordination.prisma", ["model EnterpriseDocumentLink"]);
   requireText("app/api/enterprise/[organizationId]/documents/[id]/advanced/route.ts", ["PROVIDER_NOT_CONFIGURED", "NOT_CONFIGURED", "getEnterpriseDocumentSignedDownload", "DOCUMENT_INDEX_ENDPOINT", "DOCUMENT_VISUAL_DIFF_ENDPOINT", "AbortSignal.timeout"]);
@@ -279,7 +288,8 @@ function documentChecks() {
 
 function notificationChecks() {
   requireText("lib/standard-work-coordination/deep-links.ts", ["workCoordinationDeepLink", "isInternalWorkCoordinationLink"]);
-  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["workCoordinationDeepLink", "notifyUser"]);
+  requireText("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["tellWork("]);
+  requireText("lib/enterprise/core-v2/work-notices.ts", ["workCoordinationDeepLink", "deterministicNotificationId", "buildWebPushDomainEventData"]);
   requireText("prisma/standard-work-coordination.prisma", ["model EnterpriseWorkReminder", "idempotencyKey"]);
 }
 
@@ -288,7 +298,7 @@ function permissionChecks() {
   requireText("prisma/migrations/20260804090000_iteration04_owner_e2e_remediation/migration.sql", ["CREATE TABLE \"DtscIndividualPermissionGrant\"", "CREATE TABLE \"OperationalChecklistItem\"", "CREATE TABLE \"CalendarResourceReservation\"", "CREATE TABLE \"OperationalSlaInstance\""]);
   requireText("lib/dtsc-individual-permissions.ts", ["work.past_period.submit", "admin.section.", "DENY", "validUntil"]);
   requireText("app/api/admin/individual-permissions/route.ts", ["DTSC_INDIVIDUAL_PERMISSION_GRANTED", "DTSC_INDIVIDUAL_PERMISSION_REVOKED", "reason"]);
-  requireText("components/admin/dtsc-individual-permissions-panel.tsx", ["Permissions individuelles DTSC", "Motif obligatoire", "Refuser explicitement"]);
+  requireText("components/admin/individual-permissions.tsx", ['tr("Donner une permission")', 'name="reason" required minLength={3}', '<option value="DENY">']);
   requireText("app/api/work/submissions/[id]/submit/route.ts", ["PAST_PERIOD_PERMISSION_REQUIRED", "SUBMIT_PAST_WORK_PERIOD"]);
   requireText("components/activities/work-prestations-panel-v2.tsx", ["translateActivities", "canSubmitPastPeriods", "selectedSubmission"]);
   requireText("locales/activities.fr.json", ['"work.historyTitle": "Historique des prestations"']);
@@ -298,8 +308,8 @@ function permissionChecks() {
 function slaChecks() {
   requireText("app/api/operations/sla/route.ts", ["CREATE_POLICY", "BIND_INSTANCE", "EVALUATE", "ARCHIVE_POLICY"]);
   requireText("lib/operational-sla.ts", ["bindOperationalSlaInstance", "WARNING", "BREACHED"]);
-  requireText("components/admin/operational-sla-panel.tsx", ["useAppLocale", "getOperationalSlaAdminCopy", "copy.eyebrow", "copy.policies.title", "copy.evaluateNow"]);
-  requireText("lib/operational-sla-i18n.ts", ["SLA opérationnels avancés", "Advanced operational SLAs", "Politiques actives", "Active policies", "Évaluer maintenant", "Evaluate now"]);
+  requireText("components/admin/operational-sla-panel.tsx", ["useAppLocale", "getOperationalSlaAdminCopy", "copy.description", "copy.policies.title", "copy.evaluateNow"]);
+  requireText("lib/operational-sla-i18n.ts", ["Règles, avertissements et dépassements", "Rules, warnings and breaches", "Politiques actives", "Active policies", "Évaluer maintenant", "Evaluate now"]);
 }
 
 function guideChecks() {
@@ -310,7 +320,7 @@ function guideChecks() {
   requireText("components/user-guides/contextual-user-guide.tsx", ["useAppLocale", "translate", "userGuides.common.userGuide", "userGuides.common.searchLabel", "userGuides.common.searchPlaceholder", "userGuides.common.limitations"]);
   requireText("locales/fr.json", ['"userGuide": "Guide utilisateur"', '"searchLabel": "Rechercher dans le guide"', '"limitations": "Fonctionnalités conditionnelles ou limites connues"']);
   requireText("locales/en.json", ['"userGuide": "User guide"', '"searchLabel": "Search this guide"', '"limitations": "Conditional features or known limitations"']);
-  requireText("components/admin/admin-access-panel.tsx", ["ContextualUserGuide", "ADMIN_RBAC"]);
+  requireText("components/admin/individual-permissions.tsx", ["ContextualUserGuide", "ADMIN_RBAC"]);
   requireText("components/enterprise/enterprise-module-workspace.tsx", ["ENTERPRISE_MODULE_GUIDE_MAP", "ContextualUserGuide"]);
   requireText("components/enterprise/enterprise-activities-module.tsx", ["ENTERPRISE_ACTIVITIES", "ContextualUserGuide"]);
   requireText("docs/MANUAL_E2E_STANDARD_MODULES_ITERATION_04.md", ["NON_EXÉCUTÉ", "Tests E2E manuels préparés — validation du propriétaire en attente"]);

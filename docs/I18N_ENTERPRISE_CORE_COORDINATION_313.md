@@ -12,7 +12,7 @@ Le lot couvre :
 - `meeting-form.tsx` ;
 - `meeting-coordination-panel.tsx` ;
 - `enterprise-requests-workspace.tsx` ;
-- `request-form.tsx` ;
+- `request-form.tsx`, remplacé depuis #1513 par `components/enterprise/professional/work-forms.tsx` ;
 - `request-coordination-panel.tsx` ;
 - `enterprise-approvals-workspace.tsx` ;
 - `approval-coordination-panel.tsx` ;

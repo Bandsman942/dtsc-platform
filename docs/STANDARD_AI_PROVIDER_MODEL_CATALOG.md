@@ -28,6 +28,7 @@ Un tarif absent produit un coût `UNKNOWN`, jamais zéro inventé. Un modèle d�
 - `lib/ai/openai-model-profiles.ts` : tarifs, contexte et offre, lus le 31 décembre 2026 sur le site d’OpenAI. Un modèle absent garde un tarif inconnu. Le contexte s’arrête à 272 000 jetons, seuil du tarif supérieur.
 - `lib/ai/model-shutdowns.ts` : jour d’arrêt et successeur. `OPENAI_MODEL_IDS`, `OPENAI_MODEL` et `NEXT_PUBLIC_DEFAULT_MODEL` peuvent nommer un ancien modèle : le successeur répond. Là où OpenAI conseille GPT-6.2 Sol, que DTSC ne propose pas, Terra répond.
 - `backup: true` sur le fournisseur : ses modèles passent après tous les autres, avant tout calcul de score, sauf celui que la personne a choisi. OpenAI garde des journaux de sécurité jusqu’à 30 jours ; OpenRouter est appelé avec `zdr` et `data_collection: deny`.
+- `listAvailableAiModels()` rend les modèles de secours en dernier. L’assistant du site public appelle deux modèles habituels, puis un modèle de secours (#1503).
 - `lib/ai/stream-opening.ts` : une erreur reçue avant le premier événement de réponse, dans les six premières secondes, passe à un autre modèle. Un contenu refusé ne passe jamais ailleurs.
 - `lib/ai/providers/openai-refusal.ts` : `credit_balance_exhausted` et les plafonds de dépense deviennent `PROVIDER_LIMIT_REACHED`, avec `ACCOUNT_CREDIT` ou `KEY_BUDGET`. Seuls `type` et `code` sont lus.
 - `lib/ai/knowledge-failures.ts` : un document en échec garde `EMBEDDING_PROVIDER_FAILED:429:ACCOUNT_CREDIT`. L’entreprise lit une phrase, la Console un motif et un nombre.

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
+import { AssistanceRequest } from "@/components/admin/assistance-request";
 import { ClientOrganizationActions, useClientOrganizationUpdate, type ClientOrganization, type ClientSectorOption } from "@/components/admin/client-organization-actions";
 import { ClientSubscriptionActions, SubscriptionHistoryDialog } from "@/components/admin/client-subscription-actions";
 import { consoleMoney } from "@/components/admin/console-money";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { BusinessDetailField, BusinessDetailGrid } from "@/components/workspace/business-detail";
 import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
 import { StatusBadge } from "@/components/workspace/status-badge";
+import type { ConsoleAssistance } from "@/lib/assistance/lists";
 import type { ClientActivityAction } from "@/lib/console/client-activity";
 import type { ConsoleClientRecord } from "@/lib/console/console-client-record";
 import { contractEnd } from "@/lib/console/client-roles";
@@ -28,7 +30,7 @@ const link = "inline-flex items-center text-body font-medium text-dtsc-blue hove
  * One client on one page: contract, payments, tickets, access, internal note and what DTSC changed. A block arrives only when the
  * server read it for this person. The records the company keeps in its own space never appear here.
  */
-export function ClientOrganizationRecord({ record, sectors, listHref, canManage, canBill, canOpenAccounts, timezone }: {
+export function ClientOrganizationRecord({ record, sectors, listHref, canManage, canBill, canOpenAccounts, assistance, timezone }: {
   record: ClientRecordView;
   sectors: ClientSectorOption[];
   /** The list as the person left it. */
@@ -36,6 +38,8 @@ export function ClientOrganizationRecord({ record, sectors, listHref, canManage,
   canManage: boolean;
   canBill: boolean;
   canOpenAccounts: boolean;
+  /** Null when the person does not handle tickets. */
+  assistance: ConsoleAssistance | null;
   timezone: string;
 }) {
   const { locale, tr, trStatus } = useConsoleCopy();
@@ -45,6 +49,8 @@ export function ClientOrganizationRecord({ record, sectors, listHref, canManage,
   const sector = (locale === "en" ? organization.businessSector?.labelEn : organization.businessSector?.labelFr) || organization.industry;
   const active = organization.members.filter((member) => member.status === "ACTIVE");
   const invited = organization.members.filter((member) => member.status === "INVITED");
+  const dtsc = new Set(members.dtsc.map((member) => member.user.id));
+  const otherDtsc = members.dtsc.filter((member) => !organization.members.some((known) => known.user.id === member.user.id));
   return (
     <article data-client-company={organization.id} className="min-w-0 space-y-6">
       <header className="min-w-0">
@@ -93,16 +99,19 @@ export function ClientOrganizationRecord({ record, sectors, listHref, canManage,
             <p className="text-heading text-dtsc-ink">{members.active > 1 ? tr("{0} comptes actifs", [members.active]) : members.active ? tr("1 compte actif") : tr("Aucun compte actif")}{members.invited ? ` · ${tr("{0} en invitation", [members.invited])}` : ""}</p>
             {active.length ? (
               <ul aria-label={tr("Administrateurs")} className="divide-y divide-dtsc-border border-y border-dtsc-border">
-                {active.map((member) => <Person key={member.id} name={member.user.name} email={member.user.email} role={tr("Administrateur")} />)}
+                {active.map((member) => <Person key={member.id} name={member.user.name} email={member.user.email} role={dtsc.has(member.user.id) ? tr("Administrateur, compte DTSC") : tr("Administrateur")} />)}
                 {invited.map((member) => <Person key={member.id} name={member.user.name} email={member.user.email} role={tr("Administrateur invité, sans réponse")} />)}
               </ul>
             ) : <p className="text-body text-dtsc-warning">{invited.length ? tr("Aucun administrateur actif. Invitation envoyée à {0}.", [invited.map((member) => member.user.name).join(", ")]) : tr("Aucun administrateur actif")}</p>}
+            {active.length && active.every((member) => dtsc.has(member.user.id)) ? <p className="text-body text-dtsc-warning">{tr("Aucun administrateur côté client : DTSC est seul à pouvoir décider ici. Invitez une personne de l’entreprise.")}</p> : null}
+            {otherDtsc.length ? <p className="break-words text-meta text-dtsc-muted">{tr("Autres comptes DTSC membres : {0}.", [otherDtsc.map((member) => member.user.name).join(", ")])}</p> : null}
+            {assistance ? <AssistanceRequest assistance={assistance} timezone={timezone} /> : null}
           </Block>
           <InternalNote organization={organization} canManage={canManage} />
           {activity ? <Activity activity={activity} date={(value) => formatUserDateTime(value, { locale, timezone })} /> : null}
         </div>
       </div>
-      <p className="border-t border-dtsc-border pt-3 text-meta text-dtsc-muted">{tr("DTSC gère l'abonnement et l'activation de l'espace client, mais ne peut pas accéder aux données internes privées de cette entreprise.")}</p>
+      <p className="border-t border-dtsc-border pt-3 text-meta text-dtsc-muted">{tr("DTSC gère l’abonnement et l’ouverture de l’espace. Les données de l’entreprise restent à elle : DTSC n’en voit une partie que si elle l’accepte, pour quelques heures.")}</p>
     </article>
   );
 }
@@ -241,6 +250,11 @@ function Activity({ activity, date }: { activity: NonNullable<ConsoleClientRecor
     CLIENT_ORGANIZATION_SECTOR_TEMPLATE_APPLIED: tr("Modèle sectoriel appliqué"),
     CLIENT_ORGANIZATION_ADMIN_INVITED: tr("Administrateur invité"),
     CLIENT_ORGANIZATION_ADMIN_REVOKED: tr("Accès d’un administrateur retiré"),
+    ASSISTANCE_ACCESS_REQUESTED: tr("Accès d’assistance demandé"),
+    ASSISTANCE_ACCESS_ACCEPTED: tr("Accès d’assistance accepté par l’entreprise"),
+    ASSISTANCE_ACCESS_DECLINED: tr("Accès d’assistance refusé par l’entreprise"),
+    ASSISTANCE_ACCESS_WITHDRAWN: tr("Demande d’accès d’assistance retirée"),
+    ASSISTANCE_ACCESS_ENDED: tr("Accès d’assistance arrêté"),
     CLIENT_ORGANIZATION_SUBSCRIPTION_UPDATED: tr("Abonnement modifié"),
     ORGANIZATION_SUBSCRIPTION_CREATED: tr("Abonnement créé"),
     ORGANIZATION_SUBSCRIPTION_UPDATE: tr("Abonnement modifié"),

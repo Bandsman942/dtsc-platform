@@ -6,12 +6,12 @@ import { requireConsoleCapability } from "@/lib/admin-api";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { supportNotificationTarget } from "@/lib/notification-targets";
-import { notifyUser } from "@/lib/notifications";
 import { DTSC_INTERNAL_ORGANIZATION_ID, isDtscInternalSession } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { canManageSupportRole, supportAgents } from "@/lib/support-access";
+import { notifySupport } from "@/lib/support-notify";
 import { transitionTiming, isCompleted } from "@/lib/support-sla";
 import { supportTicketUpdateSchema } from "@/lib/validators";
 
@@ -103,11 +103,9 @@ export async function PATCH(req: Request, { params }: Params) {
     });
   if (!ticket) return conflict();
   if (reassigned && assigneeId)
-    await notifyUser({
-      userId: assigneeId,
-      title: "Affectation Support",
-      body: ticket.subject,
-      type: "SUPPORT",
+    await notifySupport("assigned", {
+      userIds: assigneeId === session.userId ? [] : [assigneeId],
+      subject: ticket.subject,
       targetUrl: supportNotificationTarget(id),
       organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
     }).catch(() => null);
@@ -117,11 +115,9 @@ export async function PATCH(req: Request, { params }: Params) {
     before.resolution !== ticket.resolution ||
     Boolean(before.slaPausedAt) !== Boolean(ticket.slaPausedAt)
   )
-    await notifyUser({
-      userId: ticket.userId,
-      title: "Ticket support mis à jour",
-      body: ticket.subject,
-      type: "SUPPORT",
+    await notifySupport(ticket.status === "RESOLVED" && before.status !== "RESOLVED" ? "resolved" : "updated", {
+      userIds: [ticket.userId],
+      subject: ticket.subject,
       targetUrl: supportNotificationTarget(ticket.id),
       organizationId: ticket.organizationId,
     }).catch(() => null);

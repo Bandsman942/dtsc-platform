@@ -4,6 +4,8 @@ import { EnterpriseAccountingError } from "@/lib/enterprise/accounting/errors";
 import { assertActiveClientOrganization, publishFinanceEvent } from "@/lib/enterprise/accounting/helpers";
 import { postBusinessEventTx } from "@/lib/enterprise/accounting/posting-service";
 import { reverseJournalEntryTx } from "@/lib/enterprise/accounting/reversal-service";
+import { retireAssetTx } from "@/lib/enterprise/projects-assets/asset-lifecycle";
+import { ASSET_RETIRED } from "@/lib/enterprise/projects-assets/asset-rules";
 
 function fxSourceId(fiscalPeriodId: string, currencyCode: string) {
   return `${fiscalPeriodId}:${currencyCode.trim().toUpperCase()}`;
@@ -228,6 +230,11 @@ export async function finalizeAssetDisposal(
       },
       data: { status: "CANCELLED" },
     });
+    // What the accounts have sold leaves the assets too: nobody can be given it, nor play on it, any more.
+    const asset = await tx.enterpriseAsset.findFirst({ where: { id: disposal.profile.assetId, organizationId, archivedAt: null }, select: { status: true } });
+    if (asset && asset.status !== ASSET_RETIRED) {
+      await retireAssetTx(tx, { organizationId, assetId: disposal.profile.assetId, actorUserId, reason: disposal.proceeds.greaterThan(0) ? "SOLD" : "SCRAPPED", disposalId: disposal.id });
+    }
     await publishFinanceEvent(tx, {
       organizationId,
       entityType: "EnterpriseAssetDisposal",

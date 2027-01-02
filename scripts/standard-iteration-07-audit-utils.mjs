@@ -85,8 +85,8 @@ const profiles = {
     has("prisma/schema.prisma", "model FeatureFlag");
     has("prisma/schema.prisma", "model PlatformSettingHistory");
     has("app/api/admin/settings/route.ts", "platformSettingHistory");
-    has("app/api/admin/feature-flags/[id]/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
-    noMatch("components/admin/admin-settings-panel.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
+    has("app/api/admin/settings/route.ts", "requireConsoleWrite(req, CONSOLE_CAPABILITIES.SETTINGS_MANAGE");
+    noMatch("components/admin/platform-settings-form.tsx", /password|secretValue|apiKey/i, "valeur secrète exposée");
   },
   security() {
     has("lib/console/console-redaction.ts", "redactConsoleValue");
@@ -122,8 +122,9 @@ const profiles = {
   },
   internalDashboards() {
     for (const section of ["hr-cfo", "sco", "coo", "ceo", "mpo", "cto", "legal"]) has("lib/console/console-routes.ts", `\"${section}\"`);
-    has("lib/console/console-internal-modules.ts", "getConsoleInternalModulesDataset");
-    noMatch("lib/console/console-internal-modules.ts", /vercel\.com|api\.github\.com/i, "données techniques externes inventées");
+    has("lib/console/console-department.ts", "getRegisterDataset");
+    has("lib/console/console-department-summary.ts", "getDepartmentSummary");
+    for (const file of ["lib/console/console-department.ts", "lib/console/console-department-summary.ts"]) noMatch(file, /vercel\.com|api\.github\.com/i, "données techniques externes inventées");
   },
   maturity() {
     const registry = codes();

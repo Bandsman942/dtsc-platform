@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const service = read("lib/console/internal-register-page.ts");
 const route = read("app/api/admin/internal-registers/[section]/[datasetId]/route.ts");
-const client = read("components/admin/operations-admin-panel.tsx");
+const page = read("app/admin/sections/department.tsx");
+const tools = read("components/admin/console-list-tools.tsx");
+const form = read("components/admin/registers/register-form.tsx");
 const schema = read("prisma/schema.prisma");
 
 const modelNames = {
@@ -39,11 +41,13 @@ for (const requirement of [
   "requireAdminBlockAccess", "isInternalRegisterSection", "isAllowedInternalRegister", "rateLimit", "querySchema.safeParse", "Cache-Control",
 ]) assert.ok(route.includes(requirement), `API lacks ${requirement}`);
 for (const requirement of [
-  "Promise.all", "reader.count", "reader.groupBy", "reader.findMany", 'createdAt: "desc"', 'id: "desc"', "skip:", "take:", "Math.min(25",
+  "Promise.all", "reader.count", "reader.groupBy", "reader.findMany", 'createdAt: "desc"', 'id: "desc"', "skip:", "take:", "Math.min(100",
 ]) assert.ok(service.includes(requirement), `Server pagination lacks ${requirement}`);
-for (const requirement of [
-  "AbortController", "debouncedQuery", "statusCounts", "allCount", "onPageChange={setPage}", "registerRevision", 'params.set("from"', 'params.set("to"',
-]) assert.ok(client.includes(requirement), `Client pagination lacks ${requirement}`);
-assert.doesNotMatch(client, /useSmartList\(\{ items: statusRecords/);
+assert.match(route, /pageSize: z\.coerce\.number\(\)\.int\(\)\.min\(1\)\.max\(25\)/, "the API keeps short pages");
+assert.match(route, /row: undefined/, "the raw row stays on the server");
+// Since #1512 the server renders the page: the filters live in the address, and a change reads the list again.
+for (const requirement of ["search: params.search", "from, to: until", "<ConsoleServerPagination", "dataset.statuses.filter"]) assert.ok(page.includes(requirement), `Page lacks ${requirement}`);
+for (const requirement of ["window.setTimeout(() => submit(query), 300)", "router.replace(", 'PAGE_KEYS = ["page"']) assert.ok(tools.includes(requirement), `List tools lack ${requirement}`);
+assert.ok(form.includes("router.refresh()"));
 
 console.log(`Internal register pagination contract: PASS (${registered.length} models, seven sections, RBAC, server filters/counts/page, client invalidation)`);

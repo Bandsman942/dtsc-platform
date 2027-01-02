@@ -106,6 +106,13 @@ test("the nightly run erases what is past the duration, keeps favorites and leav
   await db.appSetting.update({ where: { id: "global" }, data: { notificationRetentionDays: 60 } });
 });
 
+/** Every change of a setting is announced, with its reason (#1533). */
+const confirmChange = async (page) => {
+  const dialog = page.getByRole("dialog", { name: "Enregistrer ces réglages ?" });
+  await dialog.locator("textarea, input").first().fill("Recette 1414");
+  await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+};
+
 test("the Console announces the number before a shorter duration is saved, on every width", async ({ page, context, browser }) => {
   test.setTimeout(180000);
   const other = await browser.newContext();
@@ -120,13 +127,12 @@ test("the Console announces the number before a shorter duration is saved, on ev
   expect(expired).toBeGreaterThanOrEqual(2);
 
   await page.goto(`${base}/admin/platform-settings?focus=platform-preferences`, { waitUntil: "load" });
-  const form = page.locator("[data-admin-settings-form]");
-  const field = form.getByRole("spinbutton", { name: "Durée de conservation des notifications (jours)" });
+  const form = page.locator("[data-platform-settings]");
+  const field = form.getByRole("spinbutton", { name: "Notifications", exact: true });
   await expect(field).toHaveValue("60");
   await expect(form.getByText("Dernier effacement")).toBeVisible();
   await expect(form.getByText("Aucun pour le moment")).toHaveCount(0);
   await field.fill("30");
-  await form.getByLabel("Motif du changement").fill("Recette 1414");
   const save = form.getByRole("button", { name: "Enregistrer", exact: true });
   await save.click();
   const dialog = page.getByRole("dialog", { name: "Garder les notifications 30 jours ?" });
@@ -143,6 +149,7 @@ test("the Console announces the number before a shorter duration is saved, on ev
 
   await save.click();
   await dialog.getByRole("button", { name: "Raccourcir la durée" }).click();
+  await confirmChange(page);
   await answerIdentityDialog(page);
   await expect.poll(duration).toBe(30);
   const change = await db.auditLog.findFirst({ where: { action: "CONSOLE_SETTINGS_UPDATED", userId: `${prefix}-admin` }, orderBy: { createdAt: "desc" } });
@@ -150,7 +157,7 @@ test("the Console announces the number before a shorter duration is saved, on ev
   // A longer duration loses nothing: no question.
   await expect(field).toHaveValue("30");
   await field.fill("90");
-  await form.getByLabel("Motif du changement").fill("Recette 1414");
   await save.click();
+  await confirmChange(page);
   await expect.poll(duration).toBe(90);
 });

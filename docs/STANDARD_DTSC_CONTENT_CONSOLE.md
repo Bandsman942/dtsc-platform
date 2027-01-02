@@ -2,7 +2,7 @@
 
 Les publications ont un cycle `DRAFT`, `PUBLISHED`, `ARCHIVED`, une locale, un historique `PublicPublicationVersion` et une prévisualisation protégée utilisant le rendu HTML assaini. Une suppression Console archive ; elle ne détruit pas l’historique.
 
-Les bannières conservent audience, surfaces, période, priorité, CTA, dismissals et état. Les statistiques affichées proviennent des dismissals persistés. Aucune campagne newsletter n’est envoyée sans le moteur existant et ses contrôles.
+Les bannières gardent leur public, leurs emplacements, leur période, leur ordre, leur lien et leurs fermetures. L’état affiché est celui que voient les utilisateurs (`bannerState`). Aucune campagne newsletter n’est envoyée sans le moteur existant et ses contrôles.
 
 ## Site public (#1379)
 
@@ -81,3 +81,29 @@ Administration DTSC → Clients, revenus et service → « Messages du site ». 
 5. Rechercher un nom, changer de vue, ouvrir une fiche, revenir : la recherche est conservée.
 6. Classer les anciens messages avec « … ».
 7. Se connecter avec un compte qui n’est pas administrateur : la rubrique n’existe pas.
+
+## Publications (#1508)
+
+- `PATCH /api/admin/publications/[id]` avec `expectedUpdatedAt` : une version dépassée est refusée (`409 CONCURRENT_MODIFICATION`). L’éditeur garde le texte et propose de lire l’autre version ou de garder la sienne ; les deux restent dans l’historique.
+- `{ "action": "RETURN_TO_DRAFT" }` remet une archive en brouillon, avec le droit de gestion. Enregistrer une archive est refusé (`409 PUBLICATION_ARCHIVED`).
+- Reprendre une version ramène son texte, pas son état : une page en ligne le reste, à la même adresse.
+- Une adresse déjà prise répond `409 SLUG_TAKEN`.
+- La langue (`locale`) décide de l’aide proposée dans Support : un guide en français n’est pas proposé à un compte en anglais.
+- Hors périmètre : préparer une nouvelle version d’une page en ligne sans la montrer, et programmer une publication.
+
+## Envois (#1508)
+
+`/admin/mailings`, réservé au rôle Administrateur, comme avant dans Réglages et Comptes. Trois vues : Diffusion, Newsletter, Abonnés.
+
+| Règle | Où |
+| --- | --- |
+| Destinataires de la newsletter : accord donné, ni désabonné ni archivé. Le suivi du prospect ne compte pas | `newsletterReaders` dans `lib/mail/newsletter-guard.ts` |
+| Désabonner retire l’accord. Seule la personne peut le redonner, depuis le site | `PATCH /api/admin/newsletter-subscribers` |
+| Groupes de 90 en copie cachée ; un e-mail par personne si le texte contient `{user}` | `BROADCAST_GROUP_SIZE`, `mailEvents` |
+| `202` : l’envoi est en file. Il commence aussitôt, pour cette newsletter seulement | `startBroadcastDelivery` |
+| Essai : `test: true`, un seul e-mail à l’auteur, dix par heure | `POST /api/admin/newsletter-broadcast` |
+| Chaque newsletter dit comment ne plus la recevoir : répondre STOP | `lib/mail/newsletter-footer.ts` |
+
+- Zoho Mail limite un message à 100 destinataires externes pour un compte gratuit et à 150 pour un compte payant, tous champs réunis ([limites](https://www.zoho.com/mail/help/adminconsole/rates-and-limits.html)). Le quota par jour dépend du compte : au-delà, les groupes refusés se relancent depuis l’historique pendant 7 jours.
+- Production : `ADMIN_BROADCAST_EMAIL_CRON_ENABLED=true` vide la file chaque minute. Sans ce réglage, l’écran l’annonce ; la newsletter part quand même, mais un refus n’est pas réessayé tout seul.
+- Répondre STOP arrive dans la boîte de DTSC : la personne est ensuite désabonnée depuis « Abonnés ».

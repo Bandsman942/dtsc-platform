@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { hrDialogs } from "./hr-screens.mjs";
 
 const PRO = "components/enterprise/professional/";
-const SHARED = ["hr-register", "project-parts", "project-acts", "project-forms", "project-record"];
+const SHARED = ["hr-register", "project-parts", "project-acts", "project-forms", "project-record", "record-sections"];
 /** #1440: projects and deliverables share their list, their forms, their decisions and their records. A rule about one of these screens bears on all its files. */
 const screens = (names) => names.map((name) => `${PRO}${name}.tsx`);
 export const PROJECT_SCREENS = screens(["enterprise-projects-services-workspace", ...SHARED]);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createInteractiveAiAgentStream } from "@/lib/ai/agent/runtime";
+import { forgetAiAgentRunCopilotInstruction } from "@/lib/ai/agent/persistence";
 import { prepareAiTurn } from "@/lib/ai/assistant-runtime";
 import { classifyAiTask } from "@/lib/ai/classifier";
 import { AiExecutionContextError } from "@/lib/ai/context-engine";
@@ -17,7 +18,8 @@ import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { isCollaborationBlocked } from "@/lib/standard-collaboration";
 
-export const maxDuration = 60;
+// Above the longest agent ceiling (ENTERPRISE, 280 s, #1541).
+export const maxDuration = 300;
 
 const schema = z.object({
   groupId: z.string().min(1).max(100),
@@ -115,7 +117,10 @@ export async function POST(req: Request) {
       request: req,
       signal: req.signal,
       tags: ["feature:collaborators-agent", `group:${groupId}`, `assistant:${preparedTurn.executionContext.profile.code}`],
+      // Kept only so an approved action can resume the run (lot 9 1/5); removed when the run ends.
+      copilot: { groupId, instruction },
       onFinished: async (result) => {
+        if (result.status !== "WAITING_CONFIRMATION" && result.status !== "WAITING_INPUT") await forgetAiAgentRunCopilotInstruction(result.runId).catch(() => undefined);
         await writeApiLog({
           request: req,
           statusCode: result.status === "FAILED" ? 502 : result.status === "CANCELLED" ? 499 : 200,

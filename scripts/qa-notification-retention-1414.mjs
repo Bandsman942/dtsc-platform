@@ -39,7 +39,7 @@ assert.match(read("prisma/enterprise-workflow-engine.prisma"), /model Enterprise
 for (const [path, text] of sources) assert.doesNotMatch(text, /enterpriseDomainEvent\.delete|DELETE FROM "EnterpriseDomainEvent"/, `${path}: this row is what prevents a second delivery.`);
 
 // 6. The number is announced before a shorter duration is saved.
-const panel = read("components/admin/admin-settings-panel.tsx");
+const panel = read("components/admin/platform-settings-form.tsx");
 assert.ok(panel.indexOf("await confirmShorterRetention(") > 0 && panel.indexOf("await confirmShorterRetention(") < panel.indexOf('method: "PATCH"'));
 const settings = read("app/api/admin/settings/route.ts");
 const get = settings.slice(settings.indexOf("export async function GET"), settings.indexOf("export async function PATCH"));

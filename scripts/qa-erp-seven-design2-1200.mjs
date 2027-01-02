@@ -29,7 +29,8 @@ for (const [name, path, endpoint] of models) {
   // #1366: Stock shows its three scopes of totals in a dialog, instead of a band of indicators above the list.
   // #1373: Suppliers counts its statuses in its quick filters, from the server.
   // #1440: Projects and Deliverables share the register of time and pay. It counts their filters, opens their dates and exports them.
-  if (name === "Projects" || name === "Deliverables") {
+  // #1501: so do Assets. #1530: so do Documents, with the filters that wait for someone counted by the server.
+  if (["Projects", "Deliverables", "Assets", "Documents"].includes(name)) {
     check(name + " register", path, "<HrRegister<", endpoint, "scopes={[", "statuses={", "quick={[", "columns }}", "labelEn:");
     continue;
   }
@@ -76,7 +77,7 @@ check("Purchasing printable document protects tenant", print,
 check("Print uses canonical purchase lines and receipts", print,
   "prisma.enterprisePurchase.findFirst", "items:", "receipts:", "received.set(", "purchase.subtotalAmount", "purchase.taxAmount", "purchase.totalAmount");
 check("Document export does not add raw signed links", "components/enterprise/core-v2/enterprise-documents-workspace.tsx",
-  "ErpDesign2RegisterTools", 'key: "visibility"', 'key: "version"');
+  "kind={{ id: \"documents\", columns }}", 'key: "visibility"', 'key: "version"');
 const docs = read("docs/OWNER_E2E_1200_SEVEN_ERP_DESIGN2.md");
 assert.match(docs, /NON EXÉCUTÉE|NOT_EXECUTED/i);
 assert.match(docs, /320|360/);

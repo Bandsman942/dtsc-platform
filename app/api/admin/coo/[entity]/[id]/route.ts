@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireConsoleWrite } from "@/lib/admin-api";
-import { writeApiLog, writeAuditLog } from "@/lib/audit";
+import { writeApiLog } from "@/lib/audit";
+import { invalidRecord, logRecordChange, openRecord, recordFailure } from "@/lib/console/registers/record-service";
 import type { OperationalObjectType } from "@/lib/operational-access";
 import { syncDerivedOperationalProgress, validateOperationalClosure } from "@/lib/operational-progress";
 import { prisma } from "@/lib/prisma";
@@ -58,11 +59,12 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Unknown COO entity", message: "Module COO introuvable." }, { status: 404 });
   }
 
-  const parsed = parseCooPatch(entity, await req.json());
-  if (!parsed.success) {
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ error: "Invalid COO payload", message: "Les données COO envoyées sont invalides ou incomplètes." }, { status: 400 });
-  }
+  const raw = await req.json().catch(() => null);
+  const input = { req, session, section: "coo" as const, register: entity, id, startedAt };
+  const opened = await openRecord(input, raw);
+  if (opened.response) return opened.response;
+  const parsed = parseCooPatch(entity, raw);
+  if (!parsed.success) return invalidRecord({ ...input, error: "Invalid COO payload" }, parsed.error.issues);
 
   try {
     const objectType = cooOperationalObjectType(entity);
@@ -71,108 +73,45 @@ export async function PATCH(req: Request, { params }: Params) {
       const closureError = await validateOperationalClosure(objectType, id, nextStatus);
       if (closureError) throw new Error(closureError);
     }
-    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>);
+    const record = await updateRecord(entity, id, parsed.data as Record<string, unknown>, opened.before.updatedAt);
     const derived = objectType ? await syncDerivedOperationalProgress(objectType, id) : null;
     const synchronizedRecord = derived && (entity === "operations" || entity === "tasks") ? { ...record, progress: derived.progress } : record;
-    await writeAuditLog({ userId: session.userId, action: `COO_${entity.toUpperCase()}_UPDATED`, entity, entityId: id, request: req });
+    await logRecordChange(input, opened.before, parsed.data as Record<string, unknown>);
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
     return NextResponse.json({ ok: true, record: synchronizedRecord });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Mise à jour COO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "COO_RULE_FAILED", message }, { status: 400 });
+    return recordFailure({ ...input, error: "COO_RULE_FAILED" }, error);
   }
 }
 
-export async function DELETE(req: Request, { params }: Params) {
-  const startedAt = Date.now();
-  const { session, response } = await requireConsoleWrite(req, { block: "coo" }, { identity: "RECORD_DELETION" });
-  if (!session) {
-    return response || NextResponse.json({ error: "Forbidden", message: "Accès refusé." }, { status: 403 });
-  }
-
-  const { entity, id } = await params;
-  if (!isCooEntity(entity)) {
-    await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
-    return NextResponse.json({ error: "Unknown COO entity", message: "Module COO introuvable." }, { status: 404 });
-  }
-
-  try {
-    await deleteRecord(entity, id);
-    await writeAuditLog({ userId: session.userId, action: `COO_${entity.toUpperCase()}_DELETED`, entity, entityId: id, request: req });
-    await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { entity, id } });
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Suppression COO impossible.";
-    await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt, metadata: { entity, id, message } });
-    return NextResponse.json({ error: "COO_DELETE_FAILED", message }, { status: 400 });
-  }
-}
-
-async function updateRecord(entity: CooEntity, id: string, data: Record<string, unknown>) {
+async function updateRecord(entity: CooEntity, id: string, data: Record<string, unknown>, updatedAt: Date) {
   const enriched = await enrichCooData(data);
   delete enriched.progress;
   if (entity === "operations") {
-    return prisma.cooOperation.update({ where: { id }, data: enriched as never });
+    return prisma.cooOperation.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "tasks") {
-    return prisma.cooTask.update({ where: { id }, data: withClosedAt(enriched) as never });
+    return prisma.cooTask.update({ where: { id, updatedAt }, data: withClosedAt(enriched) as never });
   }
   if (entity === "recurringTasks") {
-    return prisma.cooRecurringTask.update({ where: { id }, data: enriched as never });
+    return prisma.cooRecurringTask.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "departmentRequests") {
-    return prisma.cooDepartmentRequest.update({ where: { id }, data: enriched as never });
+    return prisma.cooDepartmentRequest.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "blockers") {
-    return prisma.cooBlocker.update({ where: { id }, data: enriched as never });
+    return prisma.cooBlocker.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "meetings") {
-    return prisma.cooMeeting.update({ where: { id }, data: enriched as never });
+    return prisma.cooMeeting.update({ where: { id, updatedAt }, data: enriched as never });
   }
   if (entity === "workflows") {
     const { shareEmployeeIds, shareInstruction, ...workflowData } = enriched;
-    const workflow = await prisma.cooWorkflow.update({ where: { id }, data: workflowData as never });
+    const workflow = await prisma.cooWorkflow.update({ where: { id, updatedAt }, data: workflowData as never });
     await shareWorkflow(id, shareEmployeeIds, shareInstruction, "");
     return { ...workflow, shareCount: countIds(shareEmployeeIds) };
   }
-  return prisma.cooOperationalReport.update({ where: { id }, data: enriched as never });
-}
-
-async function deleteRecord(entity: CooEntity, id: string) {
-  if (entity === "operations") {
-    const linked = await prisma.cooOperation.findUnique({
-      where: { id },
-      include: { _count: { select: { tasks: true, departmentRequests: true, blockers: true, reports: true } } },
-    });
-    if (linked && (linked._count.tasks || linked._count.departmentRequests || linked._count.blockers || linked._count.reports)) {
-      throw new Error("Cette opération possède des éléments liés. Archivez-la ou retirez d'abord les liens.");
-    }
-    return prisma.cooOperation.delete({ where: { id } });
-  }
-  if (entity === "tasks") {
-    const linked = await prisma.cooTask.findUnique({ where: { id }, include: { _count: { select: { blockers: true } } } });
-    if (linked?._count.blockers) {
-      throw new Error("Cette tâche possède des blocages liés et ne peut pas être supprimée directement.");
-    }
-    return prisma.cooTask.delete({ where: { id } });
-  }
-  if (entity === "recurringTasks") {
-    return prisma.cooRecurringTask.delete({ where: { id } });
-  }
-  if (entity === "departmentRequests") {
-    return prisma.cooDepartmentRequest.delete({ where: { id } });
-  }
-  if (entity === "blockers") {
-    return prisma.cooBlocker.delete({ where: { id } });
-  }
-  if (entity === "meetings") {
-    return prisma.cooMeeting.delete({ where: { id } });
-  }
-  if (entity === "workflows") {
-    return prisma.cooWorkflow.delete({ where: { id } });
-  }
-  return prisma.cooOperationalReport.delete({ where: { id } });
+  return prisma.cooOperationalReport.update({ where: { id, updatedAt }, data: enriched as never });
 }
 
 async function enrichCooData(data: Record<string, unknown>) {

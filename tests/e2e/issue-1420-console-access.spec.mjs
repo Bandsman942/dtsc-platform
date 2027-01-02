@@ -74,8 +74,13 @@ test("Console access model · reading and managing, account roles, company subsc
     page.setDefaultTimeout(20000);
     const list = await page.goto(base + "/admin/users?search=" + prefix, { waitUntil: "domcontentloaded" });
     expect(await list.text()).not.toContain("passwordHash");
-    await expect(page.locator("table select[name='role'], table [aria-label='Changer le rôle utilisateur']")).toHaveCount(2);
-    await expect(page.locator("table option[value='ADMIN']")).toHaveCount(0);
+    // The sheet of an account (#1533): a manager never offers the administrator role, and cannot touch an administrator.
+    await page.goto(`${base}/admin/users?open=${ids.client}`, { waitUntil: "load" });
+    await page.locator("[data-console-record]").getByRole("button", { name: "Rôle et état" }).click();
+    await expect(page.locator("select[name='role'] option")).toHaveText(["Client", "Support", "Manager"]);
+    await page.goto(`${base}/admin/users?open=${ids.admin}`, { waitUntil: "load" });
+    await expect(page.locator("[data-console-record]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Rôle et état" })).toHaveCount(0);
 
     // An administrator confirms their identity before creating another one.
     await admin.context.clearCookies({ name: "dtsc_stepup" });
@@ -93,7 +98,8 @@ test("Console access model · reading and managing, account roles, company subsc
     const account = newAccount("ADMIN");
     await dialog.locator("input[name='name']").fill(account.name);
     await dialog.locator("input[name='email']").fill(account.email);
-    await dialog.locator("input[name='password']").fill(account.password);
+    // The person chooses the password (#1546): DTSC is never asked for one.
+    await expect(dialog.locator("input[name='password']")).toHaveCount(0);
     await expect(identity).toHaveCount(0);
     await dialog.locator("select[name='role']").selectOption("ADMIN");
     await identity.locator("input").first().fill("incorrect");
@@ -120,42 +126,54 @@ test("Console access model · reading and managing, account roles, company subsc
     const vendor = await db.scoVendor.create({ data: { name: prefix + " fournisseur", category: "QA" } });
     vendors.push(vendor.id);
     await decide("admin.section.sco.read", "ALLOW");
-    const openVendors = async () => {
-      await hr.goto(base + "/admin/sco?panel=operations", { waitUntil: "domcontentloaded" });
-      await hr.locator('[data-register-count="vendors"]').click();
-      await expect(hr.getByText(vendor.name).first()).toBeVisible();
+    const article = hr.locator(`[data-register-record="${vendor.id}"]`);
+    const openVendor = async () => {
+      await hr.goto(base + "/admin/sco?focus=vendors&search=" + prefix, { waitUntil: "load" });
+      await hr.locator(`[data-register-row="${vendor.id}"]`).getByRole("link").click();
+      await expect(article).toBeVisible();
     };
-    const register = hr.locator('[data-dtsc-fullscreen-level="2"]');
-    const row = hr.getByRole("button", { name: "Actions pour " + vendor.name });
-    await openVendors();
-    await expect(register.getByRole("button", { name: "Nouveau", exact: true })).toHaveCount(0);
-    await row.click();
-    await expect(hr.getByRole("menuitem", { name: "Supprimer" })).toHaveCount(0);
+    await openVendor();
+    await expect(hr.getByRole("button", { name: "Ajouter", exact: true })).toHaveCount(0);
+    await expect(article.locator("[data-register-actions] button")).toHaveCount(0);
     const readOnly = await manager.call("PATCH", "/api/admin/sco/vendors/" + vendor.id, { status: "INACTIVE" });
     expect([readOnly.status, readOnly.body.reasonCode]).toEqual([403, "SECTION_READ_ONLY"]);
     // The holder of the position keeps every gesture in the area opened by a simple permission.
     expect((await manager.call("POST", "/api/admin/hr-cfo/departments", { name: prefix + " service" })).status).toBe(201);
 
-    // Managing opens the controls. A deletion asks for the identity, then leaves by itself.
+    // Managing opens the controls. An archive erases nothing, and comes back.
     await decide("admin.section.sco.manage", "ALLOW");
-    await manager.context.clearCookies({ name: "dtsc_stepup" });
     await hr.setViewportSize({ width: 390, height: 844 });
-    await openVendors();
-    await expect(register.getByRole("button", { name: "Nouveau", exact: true })).toBeVisible();
-    const remove = async () => {
-      await row.click();
-      await hr.getByRole("menuitem", { name: "Supprimer" }).click();
-      await hr.getByRole("dialog").last().getByRole("button", { name: "Supprimer", exact: true }).click();
-    };
-    await remove();
-    const check = await answerIdentityDialog(hr, "incorrect");
-    await expect(check.getByRole("alert")).toBeVisible();
-    await check.getByRole("button", { name: "Annuler", exact: true }).click();
-    await expect(hr.getByText("votre identité n’a pas été confirmée", { exact: false }).first()).toBeVisible();
-    expect(await db.scoVendor.count({ where: { id: vendor.id } })).toBe(1);
-    await remove();
-    await answerIdentityDialog(hr);
-    await expect.poll(() => db.scoVendor.count({ where: { id: vendor.id } })).toBe(0);
+    await openVendor();
+    await expect(hr.getByRole("button", { name: "Ajouter", exact: true })).toBeVisible();
+    await article.getByRole("button", { name: "Archiver", exact: true }).click();
+    await hr.getByRole("dialog", { name: "Archiver ce dossier ?" }).getByRole("button", { name: "Archiver", exact: true }).click();
+    await expect(article.getByRole("button", { name: "Remettre en service", exact: true })).toBeVisible();
+    expect((await db.scoVendor.findUniqueOrThrow({ where: { id: vendor.id } })).status).toBe("ARCHIVED");
+    expect((await manager.call("DELETE", "/api/admin/sco/vendors/" + vendor.id)).status).toBe(405);
+
+    // A money account asks for the identity: a wrong password changes nothing.
+    const treasury = await db.financialAccount.create({ data: { name: prefix + " caisse", accountType: "CASH", currency: "USD" } });
+    try {
+      await manager.context.clearCookies({ name: "dtsc_stepup" });
+      await hr.goto(`${base}/admin/hr-cfo?focus=accounts&open=${treasury.id}`, { waitUntil: "load" });
+      const file = hr.locator(`[data-register-record="${treasury.id}"]`);
+      const archive = async () => {
+        await file.getByRole("button", { name: "Archiver", exact: true }).click();
+        await hr.getByRole("dialog", { name: "Archiver ce dossier ?" }).getByRole("button", { name: "Archiver", exact: true }).click();
+      };
+      await archive();
+      const check = await answerIdentityDialog(hr, "incorrect");
+      await expect(check.getByRole("alert")).toBeVisible();
+      await check.getByRole("button", { name: "Annuler", exact: true }).click();
+      await expect(hr.getByText("votre identité n’a pas été confirmée", { exact: false }).first()).toBeVisible();
+      expect((await db.financialAccount.findUniqueOrThrow({ where: { id: treasury.id } })).status).toBe("ACTIVE");
+      await archive();
+      await answerIdentityDialog(hr);
+      await expect.poll(async () => (await db.financialAccount.findUniqueOrThrow({ where: { id: treasury.id } })).status).toBe("ARCHIVED");
+    } finally {
+      await db.dtscRecordArchive.deleteMany({ where: { recordId: { in: [treasury.id, vendor.id] } } });
+      await db.financialAccount.deleteMany({ where: { id: treasury.id } });
+    }
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
     await db.scoVendor.deleteMany({ where: { id: { in: vendors } } });

@@ -65,6 +65,8 @@ Les deep-links vers un code module restent résolus côté serveur par le regist
 
 ## Décision architecturale : espaces DTSC internes
 
+> Depuis le lot 6 de la Console (#1512), les sept métiers partagent `app/admin/sections/department.tsx` : une vue à la fois dans l'adresse, la liste `RegisterBoard`, la fiche `RegisterRecord` et le formulaire `RegisterForm`. Les anciens panneaux décrits ci-dessous n'existent plus.
+
 COO, HR & CFO, MPO, CTO, SCO et Legal utilisent déjà le même moteur `OperationsAdminPanel`. CEO réutilise aussi ce panneau sous sa synthèse exécutive.
 
 La généralisation est donc réalisée dans le composant partagé plutôt que par duplication de sept interfaces.

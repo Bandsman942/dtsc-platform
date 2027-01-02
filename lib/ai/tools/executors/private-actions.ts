@@ -1,11 +1,11 @@
-import { TicketPriority, UserRole, UserStatus } from "@prisma/client";
+import { TicketPriority } from "@prisma/client";
 import { writeAuditLog } from "@/lib/audit";
 import { recordContactDelivery } from "@/lib/contact-messages/deliver";
 import { env } from "@/lib/env";
 import { DTSC_INTERNAL_ORGANIZATION_ID } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 import { sendZohoOutboundMail } from "@/lib/zoho-mail";
-import { notifyUsers } from "@/lib/notifications";
+import { notifySupport, supportTeamIds } from "@/lib/support-notify";
 import { calculateSupportSla } from "@/lib/support-sla";
 import { supportNotificationTarget } from "@/lib/notification-targets";
 import type { AiToolExecutor } from "@/lib/ai/tools/types";
@@ -100,19 +100,9 @@ const createSupportTicket: AiToolExecutor = async ({ args, context }) => {
   });
 
   try {
-    const supportUsers = await prisma.user.findMany({
-      where: {
-        status: UserStatus.ACTIVE,
-        OR: [{ role: UserRole.ADMIN }, { role: UserRole.SUPPORT }],
-        organizationMemberships: { some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null } },
-      },
-      select: { id: true },
-    });
-    await notifyUsers({
-      userIds: supportUsers.map((supportUser) => supportUser.id),
-      title: "Nouveau ticket support",
-      body: input.subject,
-      type: "SUPPORT",
+    await notifySupport("newTicket", {
+      userIds: await supportTeamIds(),
+      subject: input.subject,
       targetUrl: supportNotificationTarget(ticket.id),
       organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
     });

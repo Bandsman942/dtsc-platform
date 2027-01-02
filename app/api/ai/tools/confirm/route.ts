@@ -6,6 +6,7 @@ import { writeApiLog } from "@/lib/audit";
 import { markAiAgentReadyAfterConfirmation } from "@/lib/ai/agent/persistence";
 import { confirmAiToolConfirmation, getPendingAiToolConfirmation } from "@/lib/ai/tools/confirmation";
 import { executeAiTool } from "@/lib/ai/tools/execute";
+import { resolveConfirmationPreview } from "@/lib/ai/tools/confirmation-preview";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
 
@@ -38,6 +39,12 @@ export async function POST(req: Request) {
 
   // Studio approvals are consumed only in the atomic, source-bound gateway.
   if(pending.turnId?.startsWith("artifact-action:"))return NextResponse.json({error:"STUDIO_APPROVAL_REQUIRED"},{status:409});
+  // Lot 9 1/5: an action is approved only from its full preview. The server refuses what the
+  // interface would show as incomplete, so a hidden button is never the only control.
+  if (!await resolveConfirmationPreview({ toolCode: pending.toolCode, args: pending.argumentsJson, organizationId })) {
+    await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { action: "ai_tool_confirm_preview_incomplete", toolCode: pending.toolCode, confirmationId: pending.id } });
+    return NextResponse.json({ error: "CONFIRMATION_PREVIEW_INCOMPLETE" }, { status: 409 });
+  }
   const context = {
     ...baseContext,
     conversationId: pending.conversationId,

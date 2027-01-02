@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { UserRole, UserStatus, type SupportTicket } from "@prisma/client";
+import type { SupportTicket } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getSession } from "@/lib/auth";
 import { supportNotificationTarget } from "@/lib/notification-targets";
-import { notifyUsers } from "@/lib/notifications";
 import { DTSC_INTERNAL_ORGANIZATION_ID, getActiveOrganizationId } from "@/lib/organizations";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
+import { notifySupport, supportTeamIds } from "@/lib/support-notify";
 import { calculateSupportSla } from "@/lib/support-sla";
 import type { SessionPayload } from "@/lib/session";
 import { supportTicketSchema } from "@/lib/validators";
@@ -97,21 +97,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const supportUsers = await prisma.user.findMany({
-      where: {
-        status: UserStatus.ACTIVE,
-        OR: [{ role: UserRole.ADMIN }, { role: UserRole.SUPPORT }],
-        organizationMemberships: {
-          some: { organizationId: DTSC_INTERNAL_ORGANIZATION_ID, status: "ACTIVE", removedAt: null },
-        },
-      },
-      select: { id: true },
-    });
-    await notifyUsers({
-      userIds: supportUsers.map((user) => user.id),
-      title: "Nouveau ticket support",
-      body: body.data.subject,
-      type: "SUPPORT",
+    await notifySupport("newTicket", {
+      userIds: await supportTeamIds(),
+      subject: body.data.subject,
       targetUrl: supportNotificationTarget(ticket.id),
       organizationId: DTSC_INTERNAL_ORGANIZATION_ID,
     });

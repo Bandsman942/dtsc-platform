@@ -304,6 +304,18 @@ async function main() {
     },
   });
 
+  // The scenarios dated today need the running year, with no period, as in 2026.
+  const runningYear = new Date().getUTCFullYear();
+  if (runningYear > 2026) {
+    const startDate = new Date(Date.UTC(runningYear, 0, 1));
+    const calendar = { startDate, endDate: new Date(Date.UTC(runningYear + 1, 0, 1) - 1), status: "OPEN" };
+    await prisma.enterpriseFiscalYear.upsert({
+      where: { organizationId_code: { organizationId, code: `FY${runningYear}-SHOP2` } },
+      update: calendar,
+      create: { organizationId, code: `FY${runningYear}-SHOP2`, ...calendar, createdByUserId: admin.id, openedAt: startDate },
+    });
+  }
+
   const site = await prisma.enterpriseSite.upsert({
     where: { organizationId_code: { organizationId, code: "SHOP2-E2E-SITE" } },
     update: { name: "Shop 2 E2E Store", siteType: "STORE", countryCode: "US", timezone: "UTC", status: "ACTIVE", archivedAt: null },

@@ -88,7 +88,7 @@ expect(hasAll(approvalTargets, [
   'fr: "Clôture de caisse"',
   'return locale === "en" ? "Business approval" : "Validation métier"',
 ]), "registre central fournit des libellés commerciaux et un fallback sûr");
-expect(hasAll(approvalsWorkspace, ["canonicalApprovalTargetLabel", "approvalTargetLabel(locale, approval.targetEntityType)"]), "File des validations consomme le libellé commercial canonique");
+expect(hasAll(approvalsWorkspace, ["canonicalApprovalTargetLabel", "canonicalApprovalTargetLabel(approval.targetEntityType, locale)"]), "File des validations consomme le libellé commercial canonique");
 expect(!approvalsWorkspace.includes("return entityType"), "File des validations ne retombe jamais sur le code backend brut");
 expect(hasAll(approvalPresentation, ["enterpriseApprovalTargetLabel", "enterpriseApprovalModuleForTarget", "enterpriseApprovalTargetDeepLink"]), "Centre des actions réutilise présentation, module et deep-link canoniques");
 expect(hasAll(calendar, ["enterpriseApprovalTargetLabel", "Validation · ${targetLabel}"]), "calendrier transforme les validations en langage métier");

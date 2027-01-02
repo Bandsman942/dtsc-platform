@@ -18,6 +18,8 @@ import professionalErpOperationsFr from "@/locales/professional-erp-operations.f
 import professionalErpOperationsEn from "@/locales/professional-erp-operations.en.json";
 import professionalErpPeopleFr from "@/locales/professional-erp-people.fr.json";
 import professionalErpPeopleEn from "@/locales/professional-erp-people.en.json";
+import professionalErpWorkFr from "@/locales/professional-erp-work.fr.json";
+import professionalErpWorkEn from "@/locales/professional-erp-work.en.json";
 import retailWorkspaceFr from "@/locales/retail-workspace.fr.json";
 import retailWorkspaceEn from "@/locales/retail-workspace.en.json";
 import sharedWorkFr from "@/locales/shared-work.fr.json";
@@ -30,11 +32,8 @@ import calendarScheduleFr from "@/locales/calendar-schedule.fr.json";
 import calendarScheduleEn from "@/locales/calendar-schedule.en.json";
 import calendarWorkspaceFr from "@/locales/calendar-workspace.fr.json";
 import calendarWorkspaceEn from "@/locales/calendar-workspace.en.json";
-import internalAdminFr from "@/locales/internal-admin.fr.json";
-import internalAdminEn from "@/locales/internal-admin.en.json";
 import internalAdminStatusFr from "@/locales/internal-admin-status.fr.json";
 import internalAdminStatusEn from "@/locales/internal-admin-status.en.json";
-import internalAdminDatasetsEn from "@/locales/internal-admin-datasets.en.json";
 import internalAdminFieldCopyEn from "@/locales/internal-admin-field-copy.en.json";
 import internalAdminSystemCopyEn from "@/locales/internal-admin-system-copy.en.json";
 import consoleAdminCopyEn from "@/locales/console-admin-copy.en.json";
@@ -57,8 +56,8 @@ const enterpriseProcurementDictionaries = { fr: enterpriseProcurementFr, en: ent
 const enterpriseFinanceDictionaries = { fr: enterpriseFinanceFr, en: enterpriseFinanceEn } as const;
 const enterpriseCoreDictionaries = { fr: enterpriseCoreFr, en: enterpriseCoreEn } as const;
 const professionalErpDictionaries = {
-  fr: { ...professionalErpFr, ...professionalErpCommercialFr, ...professionalErpCatalogFr, ...professionalErpSalesFr, ...professionalErpOperationsFr, ...professionalErpPeopleFr },
-  en: { ...professionalErpEn, ...professionalErpCommercialEn, ...professionalErpCatalogEn, ...professionalErpSalesEn, ...professionalErpOperationsEn, ...professionalErpPeopleEn },
+  fr: { ...professionalErpFr, ...professionalErpCommercialFr, ...professionalErpCatalogFr, ...professionalErpSalesFr, ...professionalErpOperationsFr, ...professionalErpPeopleFr, ...professionalErpWorkFr },
+  en: { ...professionalErpEn, ...professionalErpCommercialEn, ...professionalErpCatalogEn, ...professionalErpSalesEn, ...professionalErpOperationsEn, ...professionalErpPeopleEn, ...professionalErpWorkEn },
 } as const;
 const retailWorkspaceDictionaries = { fr: retailWorkspaceFr, en: retailWorkspaceEn } as const;
 const sharedWorkDictionaries = { fr: sharedWorkFr, en: sharedWorkEn } as const;
@@ -66,7 +65,6 @@ const collaborationExperienceDictionaries = { fr: collaborationExperienceFr, en:
 const activitiesDictionaries = { fr: activitiesFr, en: activitiesEn } as const;
 const calendarScheduleDictionaries = { fr: calendarScheduleFr, en: calendarScheduleEn } as const;
 const calendarWorkspaceDictionaries = { fr: calendarWorkspaceFr, en: calendarWorkspaceEn } as const;
-const internalAdminDictionaries = { fr: internalAdminFr, en: internalAdminEn } as const;
 const internalAdminStatusDictionaries = { fr: internalAdminStatusFr, en: internalAdminStatusEn } as const;
 export type WorkspaceGeneralizationKey = keyof typeof workspaceGeneralizationDictionaries.fr;
 export type EnterpriseProcurementKey = keyof typeof enterpriseProcurementDictionaries.fr;
@@ -79,7 +77,6 @@ export type CollaborationExperienceKey = keyof typeof collaborationExperienceDic
 export type ActivitiesKey = keyof typeof activitiesDictionaries.fr;
 export type CalendarScheduleKey = keyof typeof calendarScheduleDictionaries.fr;
 export type CalendarWorkspaceKey = keyof typeof calendarWorkspaceDictionaries.fr;
-export type InternalAdminKey = keyof typeof internalAdminDictionaries.fr;
 
 function translatedClientCopy(locale: string | null | undefined, value: string) {
   return clientFacingCopy(locale, value);
@@ -98,15 +95,9 @@ export function translateCollaborationExperience(locale: string | null | undefin
 export function translateActivities(locale: string | null | undefined, key: ActivitiesKey) { const dictionary = activitiesDictionaries[locale === "en" ? "en" : "fr"]; return translatedClientCopy(locale, dictionary[key] || activitiesDictionaries.fr[key]); }
 export function translateCalendarSchedule(locale: string | null | undefined, key: CalendarScheduleKey) { const dictionary = calendarScheduleDictionaries[locale === "en" ? "en" : "fr"]; return translatedClientCopy(locale, dictionary[key] || calendarScheduleDictionaries.fr[key]); }
 export function translateCalendarWorkspace(locale: string | null | undefined, key: CalendarWorkspaceKey) { const dictionary = calendarWorkspaceDictionaries[locale === "en" ? "en" : "fr"]; return translatedClientCopy(locale, dictionary[key] || calendarWorkspaceDictionaries.fr[key]); }
-export function translateInternalAdmin(locale: string | null | undefined, key: InternalAdminKey) { const dictionary = internalAdminDictionaries[locale === "en" ? "en" : "fr"]; return translatedClientCopy(locale, dictionary[key] || internalAdminDictionaries.fr[key]); }
 export function translateInternalAdminStatus(locale: string | null | undefined, status: string) {
   const dictionary: Record<string, string> = internalAdminStatusDictionaries[locale === "en" ? "en" : "fr"];
   return dictionary[status] || status.toLowerCase().split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-}
-export function translateInternalAdminDataset(locale: string | null | undefined, section: string, datasetId: string, label: string, description: string) {
-  const dictionary: Record<string, { label: string; description: string }> = internalAdminDatasetsEn;
-  const localized = locale === "en" ? dictionary[`${section}.${datasetId}`] : undefined;
-  return localized || { label, description };
 }
 export function translateInternalAdminFieldCopy(locale: string | null | undefined, sourceCopy: string) {
   const dictionary: Record<string, string> = internalAdminFieldCopyEn;

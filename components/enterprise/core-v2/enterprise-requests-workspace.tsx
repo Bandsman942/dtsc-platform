@@ -1,175 +1,180 @@
 "use client";
 
-import { ErpDesign2Metric, ErpDesign2RegisterSection } from "@/components/enterprise/professional/erp-design2-register";
-import { CoordinationDesign2Tools, coordinationDesign2Locale } from "@/components/enterprise/professional/coordination-design2-tools";
-
-import { priorityChoices as corePriorityChoices } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { EnterpriseApproverSelect } from "@/components/enterprise/enterprise-approver-select";
-import { enterpriseCoreT } from "@/lib/enterprise-core-i18n";
-import { REQUEST_STATUSES } from "@/lib/enterprise/core-v2/constants";
-import { requestTypeChoices, requestTypeLabel } from "@/lib/standard-work-coordination/request-i18n";
-import { Archive, CheckCircle2, Eye, Pencil, Plus, Send, ShieldCheck, UserCheck, XCircle } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
-import { BusinessList, BusinessListItem } from "@/components/workspace/business-list";
-import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
-import { EmptyState } from "@/components/workspace/empty-state";
-import { ModuleMetrics } from "@/components/workspace/module-metrics";
-import { ModuleSection } from "@/components/workspace/module-workspace";
-import { StatusBadge } from "@/components/workspace/status-badge";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { useToastMessage } from "@/components/ui/use-toast-message";
-import { EnterpriseRequestForm } from "@/components/enterprise/core-v2/request-form";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Archive, CheckCircle2, ClipboardCheck, ListPlus, MessageCircleQuestion, Pencil, Plus, Reply, RotateCcw, Send, UserCheck, XCircle } from "lucide-react";
+import { Field, NativeSelect } from "@/components/enterprise/core-v2/erp-v2-ui";
 import { RequestCoordinationPanel } from "@/components/enterprise/core-v2/request-coordination-panel";
-import { NativeSelect, formatEnterpriseDate, priorityLabel, statusLabel, statusTone, type EnterpriseChoice } from "@/components/enterprise/core-v2/erp-v2-ui";
-import { enterpriseV2Mutation, useEnterpriseV2Collection } from "@/components/enterprise/core-v2/use-enterprise-v2-collection";
+import type { FinanceExportColumn } from "@/components/enterprise/professional/finance-design2-controls";
+import { FinanceRecordDialog, HeaderActionLabel } from "@/components/enterprise/professional/finance-register";
+import { useHrSaver } from "@/components/enterprise/professional/hr-contracts-view";
+import { HrRegister } from "@/components/enterprise/professional/hr-register";
+import { professionalErpDate, useProfessionalErpLocale } from "@/components/enterprise/professional/professional-erp-i18n";
+import { ProfessionalLoading, ProfessionalTabs, professionalMutation, professionalRequest } from "@/components/enterprise/professional/professional-erp-ui";
+import { ProjectActDialog, type ProjectAct } from "@/components/enterprise/professional/project-acts";
+import { RecordHistory } from "@/components/enterprise/professional/record-sections";
+import { RecordFacts, useAddress } from "@/components/enterprise/professional/register-parts";
+import { RequestForm, TaskForm } from "@/components/enterprise/professional/work-forms";
+import { departmentColumn, departmentLabel, dueColumn, dueFact, dueWords, FormerRecords, priorityItems, priorityName, priorityWords, readerToday, useWorkSender, workError, workHistory, WorkStanding, workStatus, workText, type Choice, type FormerRecord, type RequestRecord, type RequestRow } from "@/components/enterprise/professional/work-parts";
+import { Button } from "@/components/ui/button";
+import { useToastMessage } from "@/components/ui/use-toast-message";
+import { BusinessListItem } from "@/components/workspace/business-list";
+import { ContextActions, type BusinessContextAction } from "@/components/workspace/context-actions";
+import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-workspace";
+import { StatusBadge } from "@/components/workspace/status-badge";
+import { isCoordinationAction, type RequestAction } from "@/lib/enterprise/core-v2/work-rules";
+import { requestTypeChoices, requestTypeLabel } from "@/lib/standard-work-coordination/request-i18n";
 
-type RequestItem = { id: string; requestType: string; title: string; description: string; status: string; priority: string; requestedByUserId: string; assignedToUserId: string | null; departmentId: string | null; dueAt: string | null; sourceModule: string | null; sourceEntityType: string | null; revision: number; createdAt: string };
-type LegacyRecord = { id: string; title: string; description: string | null; status: string; priority: string; updatedAt: string };
-type PendingRequestAction = { request: RequestItem; action: string };
+type Tab = "TODO" | "MINE" | "ALL";
+type Extra = { lists?: Partial<Record<Tab, number>>; statusTotals?: Record<string, number>; currentUserId?: string };
+const STATUSES = ["DRAFT", "SUBMITTED", "IN_REVIEW", "APPROVED", "FULFILLED", "REJECTED", "CANCELLED"];
+type Offered = Exclude<RequestAction, "FULFILL" | "CLOSE">;
+const ICONS: Record<Offered, BusinessContextAction["icon"]> = { SUBMIT: Send, TAKE: UserCheck, REQUEST_INFORMATION: MessageCircleQuestion, RESPOND: Reply, RESOLVE: CheckCircle2, REOPEN: RotateCcw, CANCEL: XCircle, ARCHIVE: Archive };
+/** What someone does next comes first. */
+const ORDER: Offered[] = ["SUBMIT", "TAKE", "RESPOND", "RESOLVE", "REQUEST_INFORMATION", "REOPEN", "CANCEL", "ARCHIVE"];
+const ID = /^[A-Za-z0-9_-]{1,191}$/;
 
-export function EnterpriseRequestsWorkspace({ organizationId, organizationName = "Entreprise", members, departments, canCreate, canManage, locale, legacyRecords = [] }: { organizationId: string; organizationName?: string; members: EnterpriseChoice[]; departments: EnterpriseChoice[]; canCreate: boolean; canManage: boolean; locale?: string | null; legacyRecords?: LegacyRecord[] }) {
-  const searchParams = useSearchParams();
-  const deepLinkedRequestId = searchParams.get("request");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+/** What this person has to handle, then what they asked for, then everything they may read. */
+export function EnterpriseRequestsWorkspace({ organizationId, organizationName, title, members, departments, canCreate, legacyRecords = [], footer }: { organizationId: string; organizationName: string; title: string; members: Choice[]; departments: Choice[]; canCreate: boolean; legacyRecords?: FormerRecord[]; footer?: ReactNode }) {
+  const locale = useProfessionalErpLocale();
+  const t = workText(locale);
+  const endpoint = `/api/enterprise/${organizationId}/requests`;
+  const [address, changeAddress] = useAddress();
+  const tab: Tab = address.get("tab") === "MINE" ? "MINE" : address.get("tab") === "ALL" ? "ALL" : "TODO";
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [read, setRead] = useState<Pick<Extra, "lists" | "currentUserId">>({});
   const [type, setType] = useState("");
   const [priority, setPriority] = useState("");
   const [department, setDepartment] = useState("");
-  const [refreshKey, setRefreshKey] = useState(0);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [detail, setDetail] = useState<RequestItem | null>(null);
-  const [dismissedDeepLinkId, setDismissedDeepLinkId] = useState<string | null>(null);
-  const [edit, setEdit] = useState<RequestItem | null>(null);
-  const [approvalTarget, setApprovalTarget] = useState<RequestItem | null>(null);
-  const [pendingAction, setPendingAction] = useState<PendingRequestAction | null>(null);
-  const [actionReason, setActionReason] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [opened, setOpened] = useState<{ id: string; name: string } | null>(null);
+  const [request, setRequest] = useState<RequestRecord | null>(null);
+  const [recordError, setRecordError] = useState("");
+  const [form, setForm] = useState<{ kind: "request"; editing?: RequestRow } | { kind: "task"; from: RequestRecord } | null>(null);
+  const [act, setAct] = useState<ProjectAct | null>(null);
   const [message, setMessage] = useState("");
-  useToastMessage(message);
-  const params = useMemo(() => {
-    const value = new URLSearchParams({ page: String(page), pageSize: "20" });
-    if (deepLinkedRequestId) value.set("id", deepLinkedRequestId);
-    if (search.trim()) value.set("search", search.trim());
-    if (status) value.set("status", status);
-    if (type) value.set("type", type);
-    if (priority) value.set("priority", priority);
-    if (department) value.set("department", department);
-    if (dateFrom) value.set("dateFrom", dateFrom);
-    if (dateTo) value.set("dateTo", dateTo);
-    return value;
-  }, [dateFrom, dateTo, deepLinkedRequestId, department, page, priority, search, status, type]);
-  const collection = useEnterpriseV2Collection<RequestItem>({ endpoint: `/api/enterprise/${organizationId}/requests`, params, refreshKey });
-  const focusedRequest = deepLinkedRequestId && dismissedDeepLinkId !== deepLinkedRequestId
-    ? collection.items.find((item) => item.id === deepLinkedRequestId) || null
-    : null;
-  const activeDetail = detail || focusedRequest;
+  const [today] = useState(() => readerToday());
+  const turn = useRef(0);
+  useToastMessage(message, "error");
 
-  async function submitCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try { await enterpriseV2Mutation(`/api/enterprise/${organizationId}/requests`, "POST", Object.fromEntries(new FormData(event.currentTarget).entries())); setCreateOpen(false); setPage(1); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "requests.draft.created")); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
-  }
-
-  async function submitEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!edit) return;
-    try { await enterpriseV2Mutation(`/api/enterprise/${organizationId}/requests/${edit.id}`, "PATCH", { ...Object.fromEntries(new FormData(event.currentTarget).entries()), revision: edit.revision }); setEdit(null); setDetail(null); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "requests.request.updated")); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
-  }
-
-  async function runAction() {
-    if (!pendingAction || actionSubmitting) return;
-    const requiresReason = ["CANCEL", "ARCHIVE"].includes(pendingAction.action);
-    const normalizedReason = actionReason.trim();
-    if (requiresReason && normalizedReason.length < 3) {
-      setActionError(enterpriseCoreT(locale, "requests.coordination.professional.response.or.reason"));
-      return;
-    }
-    setActionError("");
-    setActionSubmitting(true);
+  const open = useCallback(async (id: string, name = "", keep = false) => {
+    const mine = ++turn.current;
+    setOpened({ id, name });
+    if (!keep) setRequest(null);
+    setRecordError("");
     try {
-      await enterpriseV2Mutation(`/api/enterprise/${organizationId}/requests/${pendingAction.request.id}/actions`, "POST", { action: pendingAction.action, revision: pendingAction.request.revision, comment: normalizedReason || undefined });
-      setPendingAction(null); setActionReason(""); setDetail(null); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "requests.request.action.saved"));
-    } catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
-    finally { setActionSubmitting(false); }
+      const body = await professionalRequest<{ request: RequestRecord }>(`${endpoint}/${encodeURIComponent(id)}`);
+      if (mine === turn.current) setRequest(body.request);
+      return true;
+    } catch { if (mine === turn.current) setRecordError(workText(locale)("unavailable")); return false; }
+  }, [endpoint, locale]);
+  const changed = useCallback(() => { setRefreshKey((value) => value + 1); setOpened((current) => { if (current) void open(current.id, current.name, true); return current; }); }, [open]);
+  const { saving, error: stepError, setError, save } = useHrSaver(changed);
+  const send = useWorkSender({ endpoint, locale, revisionOf: (body) => (body.request as RequestRecord | undefined)?.revision, onStale: changed });
+
+  // A notification or another module names one request in the address.
+  const linked = address.get("request") || (address.get("entityType") === "EnterpriseRequest" ? address.get("recordId") : "") || "";
+  useEffect(() => {
+    if (!ID.test(linked)) return;
+    void open(linked).then((found) => { if (!found) { setOpened(null); setMessage(""); setMessage(workText(locale)("unavailable")); } });
+  }, [linked, locale, open]);
+  const close = () => { turn.current++; setOpened(null); setRequest(null); setError(""); if (linked) changeAddress((params) => ["request", "recordId", "entityType"].forEach((name) => params.delete(name))); };
+  // A step taken from the foot of a record closes it first. It is put back under the dialog that follows.
+  const over = (then: () => void) => () => { const current = opened; const record = request; then(); setOpened(current); setRequest(record); };
+  const start = (next: ProjectAct) => over(() => setAct(next))();
+
+  function step(entry: RequestRow, action: Offered) {
+    const label = t(`r.act.${action}`);
+    if (action === "TAKE" || action === "SUBMIT") { void save(() => send(entry, "/actions", { action }), t(`r.done.${action}`), () => {}); return; }
+    const destructive = action === "CANCEL" || action === "ARCHIVE";
+    start({
+      about: entry.title, title: label, consequence: t(`r.told.${action}`), confirmLabel: label, destructive, reason: "required", done: t("r.done.other"),
+      write: async (data) => {
+        await send(entry, isCoordinationAction(action) ? "/coordination" : "/actions", { action, comment: String(data.get("reason") || "").trim() });
+        if (action === "ARCHIVE") close();
+      },
+    });
   }
+  const askApproval = (entry: RequestRecord) => start({
+    about: entry.title, title: t("r.act.APPROVAL"), consequence: t("r.told.APPROVAL"), confirmLabel: t("r.act.APPROVAL"), done: t("r.done.other"), approver: "INTERNAL_REQUESTS", approverLabel: t("r.approver"),
+    write: async (data) => { try { await professionalMutation(`/api/enterprise/${organizationId}/approvals`, { targetEntityType: "EnterpriseRequest", targetEntityId: entry.id, approverUserId: String(data.get("approverUserId") || "") }); } catch (issue) { throw workError(locale, issue); } },
+  });
+  const actionsOf = (entry: RequestRow): BusinessContextAction[] => {
+    const record = entry.id === request?.id ? request : null;
+    const steps = ORDER.filter((action) => entry.actions.includes(action)).map((action) => ({ id: action as string, label: t(`r.act.${action}`), icon: ICONS[action], destructive: action === "CANCEL" || action === "ARCHIVE", disabled: saving, onSelect: over(() => step(entry, action)) }));
+    const more = [
+      ...(record?.canCreateTask ? [{ id: "task", label: t("r.act.TASK"), icon: ListPlus, onSelect: over(() => setForm({ kind: "task", from: record })) }] : []),
+      ...(record?.canAskApproval ? [{ id: "approval", label: t("r.act.APPROVAL"), icon: ClipboardCheck, onSelect: () => askApproval(record) }] : []),
+      ...(entry.canEdit ? [{ id: "edit", label: t("edit"), icon: Pencil, onSelect: over(() => setForm({ kind: "request", editing: entry })) }] : []),
+    ];
+    const at = steps.findIndex((action) => action.destructive);
+    return at < 0 ? [...steps, ...more] : [...steps.slice(0, at), ...more, ...steps.slice(at)];
+  };
+  const recordActions = request ? actionsOf(request) : [];
+  // Whoever asked the question does not answer it: the requester does.
+  const next = ["SUBMIT", "TAKE", ...(request?.requestedByUserId === read.currentUserId ? ["RESPOND"] : []), "RESOLVE", "REOPEN"].find((id) => recordActions.some((action) => action.id === id));
 
-  async function createApproval(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!approvalTarget) return;
-    const approverUserId = String(new FormData(event.currentTarget).get("approverUserId") || "");
-    try { await enterpriseV2Mutation(`/api/enterprise/${organizationId}/approvals`, "POST", { targetEntityType: "EnterpriseRequest", targetEntityId: approvalTarget.id, approverUserId }); setApprovalTarget(null); setDetail(null); setRefreshKey((value) => value + 1); setMessage(enterpriseCoreT(locale, "requests.approval.requested")); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "ACTION_FAILED"); }
-  }
+  const columns = useMemo<FinanceExportColumn[]>(() => [
+    { key: "title", labelFr: "Demande", labelEn: "Request", get: (row) => String(row.title || "") },
+    { key: "type", labelFr: "Type", labelEn: "Kind", get: (row) => requestTypeLabel(locale, String(row.requestType || "")) },
+    { key: "status", labelFr: "Statut", labelEn: "Status", get: (row) => workStatus(locale, String(row.status || "")) },
+    { key: "requester", labelFr: "Demandée par", labelEn: "Requested by", get: (row) => String(row.requesterName || "") },
+    { key: "assignee", labelFr: "Destinataire", labelEn: "Recipient", get: (row) => String(row.assigneeName || "") },
+    { key: "created", labelFr: "Créée le", labelEn: "Created on", get: (row) => String(row.createdAt || "").slice(0, 10) },
+    dueColumn,
+    { key: "priority", labelFr: "Priorité", labelEn: "Priority", get: (row) => priorityName(locale, String(row.priority || "")) },
+    departmentColumn(locale),
+    { key: "description", labelFr: "Description", labelEn: "Description", get: (row) => String(row.description || "") },
+  ], [locale]);
+  const nameIn = (choices: Choice[], id: string) => choices.find((choice) => choice.id === id)?.label || "";
+  const applied = [
+    ...(type ? [{ key: "type", label: requestTypeLabel(locale, type), onRemove: () => setType("") }] : []),
+    ...(priority ? [{ key: "priority", label: nameIn(priorityItems(locale), priority), onRemove: () => setPriority("") }] : []),
+    ...(department ? [{ key: "department", label: nameIn(departments, department), onRemove: () => setDepartment("") }] : []),
+  ];
+  const onRead = useCallback((extra: Partial<Extra>) => { if (extra.lists) setRead({ lists: extra.lists, currentUserId: extra.currentUserId }); }, []);
+  const tabs = [
+    { id: "TODO" as const, label: t("r.todo"), count: read.lists?.TODO }, { id: "MINE" as const, label: t("r.mine"), count: read.lists?.MINE },
+    ...(read.lists?.ALL !== undefined || tab === "ALL" ? [{ id: "ALL" as const, label: t("r.all"), count: read.lists?.ALL }] : []),
+  ];
+  /** The person asked to clarify sees that it is their turn; the others see who is awaited. */
+  const awaited = (entry: RequestRow) => entry.asked ? <StatusBadge tone="warning">{t(entry.requestedByUserId === read.currentUserId ? "r.answerWanted" : "r.askedRequester")}</StatusBadge> : undefined;
 
-  function closeDetail() {
-    setDetail(null);
-    if (deepLinkedRequestId) setDismissedDeepLinkId(deepLinkedRequestId);
-  }
+  return <ModuleWorkspace density="compact">
+    <ModuleHeader compact title={title} primaryAction={canCreate ? <Button className="min-w-11" aria-label={t("r.new")} onClick={() => setForm({ kind: "request" })}><Plus aria-hidden="true" /><HeaderActionLabel label={t("r.new")} /></Button> : undefined} />
+    <ProfessionalTabs value={tab} onChange={(id) => changeAddress((search) => { if (id === "TODO") search.delete("tab"); else search.set("tab", id); })} items={tabs} label={t("views")} />
+    <HrRegister<RequestRow, Extra> key={tab} kind={{ id: "requests", columns }} endpoint={endpoint} organizationId={organizationId} organizationName={organizationName} refreshKey={refreshKey}
+      title={t("r.register")} searchLabel={t("r.search")} onRead={onRead} scopes={[{ id: "LATE", label: t("late") }, { id: "NOBODY", label: t("r.nobody") }]} statuses={STATUSES.map((id) => ({ id, label: workStatus(locale, id, true) }))}
+      quick={tab === "MINE" ? ["LATE", "DRAFT", "IN_REVIEW"] : ["LATE", "NOBODY", "IN_REVIEW"]}
+      narrowed={{ params: { list: tab, type, priority, department }, applied, fields: <>
+        <Field label={t("r.kind")} help=""><NativeSelect value={type} onChange={setType} items={[{ id: "", label: t("r.allKinds") }, ...requestTypeChoices(locale)]} /></Field>
+        <Field label={t("priority")} help=""><NativeSelect value={priority} onChange={setPriority} items={[{ id: "", label: t("allPriorities") }, ...priorityItems(locale)]} /></Field>
+        <Field label={t("department")} help=""><NativeSelect value={department} onChange={setDepartment} items={[{ id: "", label: t("allDepartments") }, ...departments]} /></Field>
+      </> }}
+      empty={{ title: t(`r.none.${tab}`), description: t("r.noneHelp") }}
+      item={(entry) => { const actions = actionsOf(entry); return <BusinessListItem key={entry.id} title={entry.title} status={<WorkStanding work={entry} locale={locale} today={today} extra={awaited(entry)} />}
+        meta={[tab === "MINE" ? entry.assigneeName || t("r.nobody") : entry.requesterName, professionalErpDate(entry.createdAt, locale)].filter(Boolean).join(" · ")}
+        description={[requestTypeLabel(locale, entry.requestType), priorityWords(locale, entry.priority), dueWords(locale, entry), tab === "ALL" ? entry.assigneeName || t("r.nobody") : ""].filter(Boolean).join(" · ")}
+        onOpen={() => void open(entry.id, entry.title)} openLabel={t("open", { name: entry.title })} actions={actions.length ? <ContextActions label={t("actionsFor", { name: entry.title })} actions={actions} /> : undefined} />; }} />
+    <FormerRecords records={legacyRecords} locale={locale} />
+    {footer}
 
-  function closeAction() {
-    if (actionSubmitting) return;
-    setPendingAction(null);
-    setActionReason("");
-    setActionError("");
-  }
-
-  const actionRequiresReason = Boolean(pendingAction && ["CANCEL", "ARCHIVE"].includes(pendingAction.action));
-
-  return <div className="grid min-w-0 gap-5">
-    <ModuleMetrics label={enterpriseCoreT(locale, "requests.request.indicators")}>
-      <ErpDesign2Metric tone="sky" label={enterpriseCoreT(locale, "tasks.visible")} value={collection.pagination.total} />
-      <ErpDesign2Metric tone="amber" label={enterpriseCoreT(locale, "requests.submitted")} value={collection.items.filter((item) => item.status === "SUBMITTED").length} />
-      <ErpDesign2Metric tone="emerald" label={statusLabel(locale, "IN_REVIEW")} value={collection.items.filter((item) => item.status === "IN_REVIEW").length} />
-      <ErpDesign2Metric tone="violet" label={enterpriseCoreT(locale, "tasks.historicalMetric")} value={legacyRecords.length} />
-    </ModuleMetrics>
-    <ErpDesign2RegisterSection title={enterpriseCoreT(locale, "requests.internal.requests")} description={enterpriseCoreT(locale, "requests.self.service.requests.with.information.resolution.closure.and")} count={`${collection.pagination.total}`} action={canCreate ? <Button onClick={() => setCreateOpen(true)} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text"><Plus className="h-4 w-4" />{enterpriseCoreT(locale, "requests.new.request")}</Button> : undefined}>
-      <div className="grid gap-2 border-y border-dtsc-border py-3 md:grid-cols-3 xl:grid-cols-5">
-        <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={enterpriseCoreT(locale, "requests.search.requests")} />
-
-        <NativeSelect value={type} onChange={(value) => { setType(value); setPage(1); }} items={[{ id: "", label: enterpriseCoreT(locale, "requests.request.type") }, ...requestTypeChoices(locale)]} />
-        <NativeSelect value={priority} onChange={(value) => { setPriority(value); setPage(1); }} items={corePriorityChoices(locale)} />
-        <NativeSelect value={department} onChange={(value) => { setDepartment(value); setPage(1); }} items={departments} />
-      </div>
-      <CoordinationDesign2Tools kind="requests" organizationId={organizationId} organizationName={organizationName}
-        title={enterpriseCoreT(locale, "requests.internal.requests")} locale={coordinationDesign2Locale(locale)} filters={params}
-        status={status} statuses={[{ id: "", label: enterpriseCoreT(locale, "requests.all.statuses") }, ...REQUEST_STATUSES.map((id) => ({ id, label: statusLabel(locale, id) }))]}
-        onStatusChange={(next) => { setStatus(next); setPage(1); }} dateFrom={dateFrom} dateTo={dateTo}
-        onDateChange={(from, to) => { setDateFrom(from); setDateTo(to); setPage(1); }} />
-      {collection.loading ? <p className="py-8 text-center text-sm text-dtsc-muted">{enterpriseCoreT(locale, "common.loading")}</p> : collection.items.length ? <BusinessList ariaLabel={enterpriseCoreT(locale, "requests.requests")}>{collection.items.map((requestRecord) => <BusinessListItem key={requestRecord.id} title={requestRecord.title} status={<StatusBadge tone={statusTone(requestRecord.status)}>{statusLabel(locale, requestRecord.status)}</StatusBadge>} meta={`${requestTypeLabel(locale, requestRecord.requestType)} · ${priorityLabel(locale, requestRecord.priority)} · ${formatEnterpriseDate(requestRecord.createdAt, locale)}`} description={requestRecord.description} onOpen={() => setDetail(requestRecord)} openLabel={enterpriseCoreT(locale, "requests.open.named", { title: requestRecord.title })} actions={<ContextActions label={enterpriseCoreT(locale, "requests.request.actions")} actions={actionsFor(requestRecord, canManage, locale, setDetail, setEdit, setApprovalTarget, setPendingAction)} />} />)}</BusinessList> : <EmptyState compact title={enterpriseCoreT(locale, "requests.no.requests")} description={collection.error || (deepLinkedRequestId ? enterpriseCoreT(locale, "requests.this.request.is.unavailable.or.no.longer.accessible") : enterpriseCoreT(locale, "requests.no.request.matches.the.current.filters"))} />}
-      <div className="mt-3 flex items-center justify-between border-t border-dtsc-border pt-3 text-sm text-dtsc-muted"><span>{enterpriseCoreT(locale, "common.page", { current: collection.pagination.page, total: collection.pagination.pageCount })}</span><div className="flex gap-2"><Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>{enterpriseCoreT(locale, "common.previous")}</Button><Button variant="outline" disabled={page >= collection.pagination.pageCount} onClick={() => setPage((value) => value + 1)}>{enterpriseCoreT(locale, "common.next")}</Button></div></div>
-    </ErpDesign2RegisterSection>
-    {legacyRecords.length ? <ModuleSection title={enterpriseCoreT(locale, "requests.historical.requests")} description={enterpriseCoreT(locale, "requests.legacy.requests.remain.readable.and.read.only")}><BusinessList ariaLabel={enterpriseCoreT(locale, "requests.legacy.aria")}>{legacyRecords.map((record) => <BusinessListItem key={record.id} title={record.title} status={<StatusBadge>{enterpriseCoreT(locale, "tasks.historyBadge")}</StatusBadge>} meta={`${statusLabel(locale, record.status)} · ${priorityLabel(locale, record.priority)}`} description={record.description || formatEnterpriseDate(record.updatedAt, locale)} />)}</BusinessList></ModuleSection> : null}
-    <Dialog open={createOpen} onClose={() => setCreateOpen(false)} title={enterpriseCoreT(locale, "requests.new.internal.request")} presentation="editor" className="max-w-4xl"><EnterpriseRequestForm locale={locale} members={members} departments={departments} onSubmit={submitCreate} /></Dialog>
-    <Dialog open={Boolean(edit)} onClose={() => setEdit(null)} title={enterpriseCoreT(locale, "requests.edit.request")} presentation="editor" className="max-w-4xl">{edit ? <EnterpriseRequestForm locale={locale} members={members} departments={departments} value={edit} onSubmit={submitEdit} /> : null}</Dialog>
-    <Dialog open={Boolean(activeDetail)} onClose={closeDetail} title={activeDetail?.title || ""} presentation="editor" className="max-w-5xl">{activeDetail ? <div className="grid gap-5 text-sm"><div className="grid gap-3"><div className="flex flex-wrap gap-2"><StatusBadge tone={statusTone(activeDetail.status)}>{statusLabel(locale, activeDetail.status)}</StatusBadge><StatusBadge>{priorityLabel(locale, activeDetail.priority)}</StatusBadge><StatusBadge>{requestTypeLabel(locale, activeDetail.requestType)}</StatusBadge></div><p className="leading-6 text-dtsc-muted">{activeDetail.description}</p><p>{enterpriseCoreT(locale, "tasks.due")} : {formatEnterpriseDate(activeDetail.dueAt, locale)}</p><p>{enterpriseCoreT(locale, "tasks.revision")} : {activeDetail.revision}</p>{activeDetail.sourceEntityType ? <p className="text-xs text-dtsc-muted">{enterpriseCoreT(locale, "tasks.linkedSource")} : {activeDetail.sourceModule} · {activeDetail.sourceEntityType}</p> : null}</div><RequestCoordinationPanel organizationId={organizationId} requestId={activeDetail.id} locale={locale} onChanged={() => setRefreshKey((value) => value + 1)} /></div> : null}</Dialog>
-    <Dialog open={Boolean(approvalTarget)} onClose={() => setApprovalTarget(null)} title={enterpriseCoreT(locale, "requests.request.approval")} description={approvalTarget?.title} presentation="editor"><form onSubmit={createApproval} className="grid gap-4"><label className="grid gap-1 text-xs font-black text-dtsc-muted">{enterpriseCoreT(locale, "requests.designated.approver")}<EnterpriseApproverSelect organizationId={organizationId} moduleCode="INTERNAL_REQUESTS" locale={locale} /></label><Button className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{enterpriseCoreT(locale, "requests.request.approval.2")}</Button></form></Dialog>
-    <Dialog open={Boolean(pendingAction)} onClose={closeAction} title={enterpriseCoreT(locale, "tasks.confirmAction")} presentation={actionRequiresReason ? "editor" : "default"}>{pendingAction ? <div className="grid gap-4"><p className="text-sm text-dtsc-muted">{requestActionLabel(locale, pendingAction.action)} · {pendingAction.request.title}</p>{actionRequiresReason ? <label className="grid gap-1 text-sm font-semibold text-dtsc-ink"><span>{enterpriseCoreT(locale, "requests.coordination.professional.response.or.reason")}</span><textarea value={actionReason} onChange={(event) => { setActionReason(event.target.value); if (actionError) setActionError(""); }} required minLength={3} maxLength={3000} aria-invalid={Boolean(actionError)} aria-describedby={actionError ? "request-action-reason-error" : undefined} className="min-h-32 w-full rounded-xl border border-dtsc-border bg-dtsc-surface p-3 text-sm" />{actionError ? <span id="request-action-reason-error" className="text-xs text-red-700 dark:text-red-300" role="alert">{actionError}</span> : null}</label> : null}<Button disabled={actionSubmitting} onClick={() => void runAction()} className="bg-dtsc-action hover:bg-dtsc-action-hover text-dtsc-action-text">{enterpriseCoreT(locale, "common.confirm")}</Button></div> : null}</Dialog>
-  </div>;
-}
-
-function requestActionLabel(locale: string | null | undefined, action: string) {
-  if (action === "SUBMIT") return enterpriseCoreT(locale, "requests.submit");
-  if (action === "TAKE") return enterpriseCoreT(locale, "requests.take.ownership");
-  if (action === "FULFILL") return enterpriseCoreT(locale, "requests.mark.fulfilled");
-  if (action === "CANCEL") return enterpriseCoreT(locale, "common.cancel");
-  if (action === "ARCHIVE") return enterpriseCoreT(locale, "common.archive");
-  return action;
-}
-
-function actionsFor(requestRecord: RequestItem, canManage: boolean, locale: string | null | undefined, detail: (item: RequestItem) => void, edit: (item: RequestItem) => void, approval: (item: RequestItem) => void, action: (value: PendingRequestAction) => void): BusinessContextAction[] {
-  const items: BusinessContextAction[] = [{ id: "open", label: enterpriseCoreT(locale, "common.open"), icon: Eye, onSelect: () => detail(requestRecord) }];
-  if (requestRecord.status === "DRAFT" || canManage) items.push({ id: "edit", label: enterpriseCoreT(locale, "common.edit"), icon: Pencil, onSelect: () => edit(requestRecord) });
-  if (requestRecord.status === "DRAFT") items.push({ id: "submit", label: enterpriseCoreT(locale, "requests.submit"), icon: Send, onSelect: () => action({ request: requestRecord, action: "SUBMIT" }) });
-  if (requestRecord.status === "SUBMITTED") items.push({ id: "take", label: enterpriseCoreT(locale, "requests.take.ownership"), icon: UserCheck, onSelect: () => action({ request: requestRecord, action: "TAKE" }) });
-  if (["SUBMITTED", "IN_REVIEW"].includes(requestRecord.status)) items.push({ id: "approval", label: enterpriseCoreT(locale, "requests.request.approval.3"), icon: ShieldCheck, onSelect: () => approval(requestRecord) });
-  if (["IN_REVIEW", "APPROVED"].includes(requestRecord.status)) items.push({ id: "fulfill", label: enterpriseCoreT(locale, "requests.mark.fulfilled"), icon: CheckCircle2, onSelect: () => action({ request: requestRecord, action: "FULFILL" }) });
-  if (["DRAFT", "SUBMITTED", "IN_REVIEW"].includes(requestRecord.status)) items.push({ id: "cancel", label: enterpriseCoreT(locale, "common.cancel"), icon: XCircle, destructive: true, separatorBefore: true, onSelect: () => action({ request: requestRecord, action: "CANCEL" }) });
-  if (canManage) items.push({ id: "archive", label: enterpriseCoreT(locale, "common.archive"), icon: Archive, separatorBefore: true, onSelect: () => action({ request: requestRecord, action: "ARCHIVE" }) });
-  return items;
+    <FinanceRecordDialog open={Boolean(opened) && !form && !act} wide locale={locale} title={request?.title || opened?.name || t("r.register")} description={request ? requestTypeLabel(locale, request.requestType) : undefined}
+      actions={recordActions} next={next} busy={saving} error={recordError || stepError} onClose={close}>
+      {!request ? recordError ? null : <ProfessionalLoading /> : <>
+        <WorkStanding work={request} locale={locale} today={today} inRecord extra={request.awaitsDecision ? <StatusBadge tone="warning">{t("r.awaitsDecision")}</StatusBadge> : awaited(request)} />
+        {request.description ? <p className="whitespace-pre-wrap text-body text-dtsc-ink [overflow-wrap:anywhere]">{request.description}</p> : null}
+        <RecordFacts facts={[
+          { label: t("r.requester"), value: request.requesterName || "" }, { label: t("r.assignee"), value: request.assigneeName || t("r.nobody") },
+          { label: t("r.sentOn"), value: professionalErpDate(request.createdAt, locale) }, { label: t("due"), value: dueFact(locale, request) },
+          { label: t("priority"), value: nameIn(priorityItems(locale), request.priority) || request.priority }, ...(request.department ? [{ label: t("department"), value: departmentLabel(locale, request.department) }] : []),
+        ].filter((fact) => fact.value)} />
+        <RequestCoordinationPanel request={request} locale={locale} />
+        <RecordHistory key={`${request.id}:${request.revision}`} endpoint={`${endpoint}/${request.id}?part=history`} {...workHistory(locale)} />
+      </>}
+    </FinanceRecordDialog>
+    <ProjectActDialog organizationId={organizationId} act={act} onClose={() => setAct(null)} onChanged={changed} />
+    {form?.kind === "request" ? <RequestForm value={form.editing} members={members} departments={departments} onClose={() => setForm(null)} onChanged={changed}
+      send={async (body) => { if (form.editing) return send(form.editing, "", body, { method: "PATCH", strict: true }); try { return await professionalMutation(endpoint, body); } catch (issue) { throw workError(locale, issue); } }} /> : null}
+    {form?.kind === "task" ? <TaskForm value={{ title: form.from.title, description: form.from.description, priority: form.from.priority, departmentId: form.from.departmentId, dueDay: form.from.dueDay }} members={members} departments={departments} onClose={() => setForm(null)} onChanged={changed}
+      send={async (body) => { try { return await professionalMutation(`${endpoint}/${form.from.id}/task`, body); } catch (issue) { throw workError(locale, issue); } }} /> : null}
+  </ModuleWorkspace>;
 }

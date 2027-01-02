@@ -226,7 +226,7 @@ export async function executeRecoveryAssessment(org:string,user:string,input:z.i
     ]);
     if(physical.some(row=>row.quantityOnHand.lt(0))||layers.some(row=>row.currencyCode!==assessment.currencyCode||row.valuationMethod!=="WEIGHTED_AVERAGE")||!physical.reduce((sum,row)=>sum.plus(row.quantityOnHand),new Prisma.Decimal(0)).equals(layers.reduce((sum,row)=>sum.plus(row.remainingQuantity),new Prisma.Decimal(0))))throw new EnterpriseDomainError("INVENTORY_RETURN_RECOVERY_VALUATION_REQUIRED",409);
     const day=await resolveEnterpriseBusinessDate(tx,org);
-    await getPostingPeriod(tx,org,new Date(day+"T00:00:00.000Z"));
+    await getPostingPeriod(tx,org,new Date(day+"T00:00:00.000Z"),{provisionForActor:user});
     const movement=await applyStockMovementTx(tx,org,user,{inventoryItemId:source.inventoryItemId,warehouseId:source.warehouseId,storageLocationId:source.storageLocationId,stockLotId:source.stockLotId,
       direction:"IN",movementType:"CUSTODY_RECOVERY_IN",quantity:qty,sourceEntityType:RECOVERY_ASSESSMENT_TARGET,sourceEntityId:assessment.id,sourceLineId:custody.id,
       idempotencyKey:"custody-recovery:"+assessment.id+":execute",reason:input.releaseEvidence},{approvedRecoveryAssessmentId:assessment.id});

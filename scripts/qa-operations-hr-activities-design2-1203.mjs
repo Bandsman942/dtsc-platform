@@ -10,12 +10,16 @@ function check(path, ...tokens) {
 const root = "components/enterprise/";
 const ops = ["tasks", "requests", "approvals", "meetings"];
 for (const name of ops) {
-  check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterSection", "CoordinationDesign2Tools", "dateFrom", "dateTo", "onDateChange", "onStatusChange");
+  // #1513: the list first, the figures became its filters. The period, the status and the export belong to the shared register.
+  // #1530: so do the meetings.
+  check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "<HrRegister<", "quick={", "statuses={", "columns }");
   check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "organizationId", "civilRange");
 }
 check(`${root}core-v2/enterprise-workflows-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterTools", "runFrom", "runTo", "onDateChange");
 check("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "financeBusinessDateRange", "visibleRuns", "items: visibleRuns", "sourceEntityType: { in: permittedEntityTypes }");
-check(`${root}professional/coordination-design2-tools.tsx`, "ErpDesign2RegisterTools", "taskType", "targetEntityType", "locationMode");
+// What each list exports: its own columns, through the shared tools of the register.
+check(`${root}professional/hr-register.tsx`, "<ErpDesign2RegisterTools", "columns={kind.columns}", "onDateChange", "onStatusChange");
+for (const [name, ...columns] of [["tasks", "assignee", "priority"], ["requests", "requester"], ["approvals", "status"], ["meetings", "where", "organizer", "accepted"]]) check(`${root}core-v2/enterprise-${name}-workspace.tsx`, ...columns.map((column) => `{ key: "${column}", labelFr:`));
 check(`${root}professional/hr-design2-tools.tsx`, "ErpDesign2RegisterTools", "contracts", "attendance", "timesheets", "payroll-runs", "payroll-periods");
 for (const [component, route] of [
   ["enterprise-time-attendance-workspace.tsx", "leave-requests"],
@@ -35,7 +39,7 @@ for (const name of ["work-schedules", "attendance", "timesheets", "payroll-perio
 check(`${root}enterprise-activities-module.tsx`, "ErpDesign2Metric", "EnterpriseRequestsPanel", "organizationName={organization.name}");
 check(`${root}enterprise-activities-panels.tsx`, "ErpDesign2RegisterTools", "useEnterpriseV2Collection", "activity-requests", "onStatusChange", "onDateChange");
 check("app/api/enterprise/[organizationId]/activity-requests/route.ts", "requireEnterpriseMembership", "canUseFeature", "financeBusinessDateRange", "projectEnterpriseActivityRequestWorkflows", "organizationId", "createdById", "assignedToUserId");
-check(`${root}enterprise-module-workspace.tsx`, 'density={["TASKS_OPERATIONS"', "organizationName={organizationName}");
+check(`${root}enterprise-module-workspace.tsx`, "<EnterpriseTasksWorkspace {...daily} {...people} />", "<EnterpriseRequestsWorkspace {...daily} {...people} />", "<EnterpriseApprovalsWorkspace {...daily} />", 'density={["MEETINGS"', "organizationName={organizationName}");
 check(`${root}professional/finance-design2-controls.tsx`, "total > 1000", "downloadProfessionalXlsx", "downloadProfessionalPdf");
 const e2e = read("docs/OWNER_E2E_1203_OPERATIONS_HR_ACTIVITIES_DESIGN2.md");
 assert.match(e2e, /NON EXÉCUTÉ|NOT_EXECUTED/); assert.match(e2e, /320|360/); count += 2;

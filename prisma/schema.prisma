@@ -78,6 +78,10 @@ model User {
   role                                  UserRole                          @default(CLIENT)
   authSessions                          AuthSession[]
   knownBrowsers                          AuthKnownBrowser[]
+  apiPartnersCreated                    ApiPartner[]                      @relation("ApiPartner_createdByUserId")
+  apiPartnerCredentialsCreated          ApiPartnerCredential[]            @relation("ApiPartnerCredential_createdByUserId")
+  apiPartnerGrantsGiven                 ApiPartnerGrant[]                 @relation("ApiPartnerGrant_grantedByUserId")
+  apiPartnerGrantsRevoked               ApiPartnerGrant[]                 @relation("ApiPartnerGrant_revokedByUserId")
   mfaRecoveryRequired                   Boolean                           @default(false)
   mfaRecoveryInvalidBefore              DateTime?
   mfaRecoveryTargets                    AuthMfaRecoveryRequest[]          @relation("AuthMfaRecoveryTarget")
@@ -85,6 +89,11 @@ model User {
   mfaRecoveryApproved                   AuthMfaRecoveryRequest[]          @relation("AuthMfaRecoveryApprover")
   consoleApprovalsRequested             ConsoleApprovalRequest[]          @relation("ConsoleApprovalRequester")
   consoleApprovalsDecided               ConsoleApprovalRequest[]          @relation("ConsoleApprovalDecider")
+  assistanceRequested                   AssistanceAccess[]                @relation("AssistanceRequester")
+  assistanceDecided                     AssistanceAccess[]                @relation("AssistanceDecider")
+  assistanceClosed                      AssistanceAccess[]                @relation("AssistanceCloser")
+  recordsArchived                       DtscRecordArchive[]               @relation("DtscRecordArchivedBy")
+  recordsRestored                       DtscRecordArchive[]               @relation("DtscRecordRestoredBy")
   authTotpFactor                        AuthTotpFactor?
   authMfaChallenges                     AuthMfaChallenge[]
   companyName                           String?
@@ -1010,6 +1019,7 @@ model Organization {
   inventoryQualityScan         EnterpriseInventoryQualityScan?
   notifications                Notification[]
   supportTickets               SupportTicket[]
+  assistanceAccesses           AssistanceAccess[]
   announcements                Announcement[]                   @relation("AnnouncementOrganization")
   authoredAnnouncements        Announcement[]                   @relation("AnnouncementAuthorOrganization")
   collaborationGroups          CollaborationGroup[]
@@ -1088,6 +1098,7 @@ model Organization {
   enterpriseSectorInventoryEvents EnterpriseSectorInventoryEvent[] @relation("EnterpriseSectorInventoryEvent_organizationId")
   enterpriseSectorSyncStates EnterpriseSectorSyncState[] @relation("EnterpriseSectorSyncState_organizationId")
   enterpriseWorkflowDefinitions EnterpriseWorkflowDefinition[] @relation("EnterpriseWorkflowDefinition_organizationId")
+  apiPartnerGrants ApiPartnerGrant[] @relation("ApiPartnerGrant_organizationId")
   healthBillingExtensions HealthBillingExtension[] @relation("HealthBillingExtension_organizationId")
   healthInsuranceProviderExtensions HealthInsuranceProviderExtension[] @relation("HealthInsuranceProviderExtension_organizationId")
   healthInsuranceReceivableExtensions HealthInsuranceReceivableExtension[] @relation("HealthInsuranceReceivableExtension_organizationId")
@@ -5422,6 +5433,7 @@ model SupportTicket {
   messages             TicketMessage[]
   attachments          SupportTicketAttachment[]
   events               SupportTicketEvent[]
+  assistanceAccesses   AssistanceAccess[]
 
   @@index([userId, status])
   @@index([organizationId, status, createdAt])
@@ -5716,6 +5728,7 @@ model AppSetting {
   requireMfaForAllUsers            Boolean  @default(false)
   requireMfaForDtscInternal        Boolean  @default(false)
   consoleSecondApproval           Boolean  @default(false)
+  assistanceAccessEnabled         Boolean  @default(false)
   adminRoleAccess                 Json     @default("{}")
   updatedAt                       DateTime @updatedAt
 }

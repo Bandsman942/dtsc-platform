@@ -8,21 +8,29 @@ import {enterpriseCoreT} from "@/lib/enterprise-core-i18n";
 import {toastError,toastSuccess} from "@/lib/client-toast";
 import {confirmSensitiveAction} from "@/lib/client-confirmation";
 import {ACTION_PREVIEW_ENDPOINT,ACTION_APPROVAL_ENDPOINT} from "@/lib/ai/assistant-action-preview-contract";
-import {enterpriseActionOutput,enterpriseActionInputs,type EnterpriseActionCode, type enterpriseActionPreview} from "@/lib/ai/tools/enterprise-action-contract";
+import {enterpriseActionCodes,enterpriseActionOutput,enterpriseActionInputs,type EnterpriseActionCode, type enterpriseActionPreview} from "@/lib/ai/tools/enterprise-action-contract";
 import {TASK_PRIORITIES} from "@/lib/enterprise/core-v2/constants";
 type Preview=ReturnType<typeof enterpriseActionPreview>;
-export function AssistantActionPreview({messageId,locale,disabled}:{messageId:string;locale:string;disabled:boolean}){
+/** Lot 9 4/5: an ISO time from an agent draft, as the local value of a date and time field. */
+function localDateTime(value:unknown){if(typeof value!=="string")return "";const date=new Date(value);if(!Number.isFinite(date.getTime()))return "";const pad=(n:number)=>String(n).padStart(2,"0");return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;}
+const text=(value:unknown)=>typeof value==="string"?value:typeof value==="number"&&Number.isFinite(value)?String(value):"";
+export function AssistantActionPreview({messageId,locale,disabled,initial}:{messageId:string;locale:string;disabled:boolean;
+ /** A draft the agent prepared (lot 9 4/5): the form opens filled in; the person still checks and approves it. */
+ initial?:{toolCode:string;arguments:Record<string,unknown>}|null}){
  const t=(key:string)=>translate(locale,"assistantAction."+key);
- const [code,setCode]=useState<EnterpriseActionCode>("ERP_TASK_CREATE");
- const [title,setTitle]=useState("");
- const [description,setDescription]=useState("");
- const [priority,setPriority]=useState("NORMAL");
- const [requestType,setRequestType]=useState("GENERAL");
- const [due,setDue]=useState("");
- const [start,setStart]=useState("");const [end,setEnd]=useState("");const [location,setLocation]=useState("");const [newGroupName,setNewGroupName]=useState("");
- const [partyType,setPartyType]=useState<"PERSON"|"ORGANIZATION">("PERSON");
- const [periodStart,setPeriodStart]=useState("");const [periodEnd,setPeriodEnd]=useState("");
- const [currency,setCurrency]=useState("CDF");const [lineName,setLineName]=useState("");const [plannedAmount,setPlannedAmount]=useState("");
+ const draft=initial&&(enterpriseActionCodes as readonly string[]).includes(initial.toolCode)?initial:null;
+ const a=draft?.arguments||{};
+ const draftCode=draft?.toolCode as EnterpriseActionCode|undefined;
+ const [code,setCode]=useState<EnterpriseActionCode>(draftCode||"ERP_TASK_CREATE");
+ const [title,setTitle]=useState(text(draftCode==="ERP_CRM_PROSPECT_CREATE"?a.legalName:a.title));
+ const [description,setDescription]=useState(text(draftCode==="ERP_CRM_PROSPECT_CREATE"?a.notes:a.description));
+ const [priority,setPriority]=useState(text(a.priority)||"NORMAL");
+ const [requestType,setRequestType]=useState(text(a.requestType)||"GENERAL");
+ const [due,setDue]=useState(localDateTime(a.dueAt));
+ const [start,setStart]=useState(localDateTime(a.startAt));const [end,setEnd]=useState(localDateTime(a.endAt));const [location,setLocation]=useState(text(a.physicalLocation));const [newGroupName,setNewGroupName]=useState(text(a.newGroupName));
+ const [partyType,setPartyType]=useState<"PERSON"|"ORGANIZATION">(a.partyType==="ORGANIZATION"?"ORGANIZATION":"PERSON");
+ const [periodStart,setPeriodStart]=useState(text(a.periodStart));const [periodEnd,setPeriodEnd]=useState(text(a.periodEnd));
+ const [currency,setCurrency]=useState(text(a.currency)||"CDF");const [lineName,setLineName]=useState(text(a.lineName));const [plannedAmount,setPlannedAmount]=useState(text(a.plannedAmount));
  const crm=code==="ERP_CRM_PROSPECT_CREATE",budget=code==="ERP_BUDGET_DRAFT_CREATE",meeting=code==="ERP_MEETING_CREATE";
  const report=code==="ERP_PROCUREMENT_REPORT_GENERATE";
  const simple=!crm&&!budget&&!meeting&&!report;
@@ -74,7 +82,7 @@ export function AssistantActionPreview({messageId,locale,disabled}:{messageId:st
    finally{if(active.current===controller){active.current=null;if(!controller.signal.aborted)setBusy(false);}}
  }
  const field="min-h-11 min-w-0 rounded-lg border border-dtsc-border bg-dtsc-page px-2 py-1";
- return <details data-enterprise-action-preview className="min-w-0 rounded-xl border border-dtsc-border p-3">
+ return <details data-enterprise-action-preview open={draft?true:undefined} className="min-w-0 rounded-xl border border-dtsc-border p-3">
   <summary className="min-h-11 cursor-pointer py-1 text-sm font-semibold focus-visible:outline focus-visible:outline-2"><StudioSectionLabel kind="action">{t("actionPreparation")}</StudioSectionLabel></summary>
   <p className="my-2 text-xs text-dtsc-muted">{t("reviewFirstOnlyExplicitApprovalCreatesAPersonalTaskInternalRequestDraftOrPhysicalMeetingWithoutInvitees")}</p>
   <fieldset disabled={disabled||busy||Boolean(pending)} className="grid gap-2 text-sm">

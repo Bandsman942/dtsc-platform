@@ -12,6 +12,7 @@ import { AccountingConfigRegister, AccountingEntriesRegister, AccountingQueryReg
 import type { AccountingRow, JournalEntry } from "@/components/enterprise/professional/accounting-shared";
 import { EnterpriseAccountingOnboardingPanel } from "@/components/enterprise/professional/enterprise-accounting-onboarding-panel";
 import { FinanceTemplateImportControls } from "@/components/enterprise/professional/finance-template-import-controls";
+import { FiscalYearContinuity } from "@/components/enterprise/professional/fiscal-year-continuity";
 import { safeFinanceError, type FinanceLocale } from "@/components/enterprise/professional/finance-professional-ui";
 import { FinanceApiError } from "@/components/enterprise/professional/finance-professional-workspace-shared";
 import { ProfessionalError, ProfessionalHelp, ProfessionalLoading, ProfessionalTabs } from "@/components/enterprise/professional/professional-erp-ui";
@@ -114,6 +115,8 @@ export function EnterpriseFinanceAccountingWorkspace(props: Props) {
       primaryAction={mayCreate ? <Button type="button" className="min-w-11" aria-label={createLabel} onClick={create}><Plus aria-hidden="true" /><HeaderActionLabel label={createLabel} /></Button> : undefined} />
     <ProfessionalTabs value={tab} onChange={go} items={tabs} label={t("financeModuleViews")} />
     {errorMessage ? <ProfessionalError message={errorMessage} notify={false} /> : null}
+
+    {space === "home" || (space === "configure" && (configureView === "years" || configureView === "periods")) ? <FiscalYearContinuity organizationId={organizationId} locale={locale} refreshKey={refreshKey} onOpened={(success) => reload(success)} /> : null}
 
     {space === "home" ? <WorkQueue key={refreshKey} organizationId={organizationId} locale={locale} onOpen={(next, view) => { setEntriesView(view || ""); go(next); }} /> : null}
     {space === "post" ? <AccountingEntriesRegister key={`entries:${entriesView}`} {...common} title={`${title} · ${t("journalEntries")}`} initialView={entriesView} canApprove={canApprove} canManage={canManage} actionsFor={record.actionsFor} onOpen={(entry) => record.open(entry.id)} /> : null}

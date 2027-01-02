@@ -1,5 +1,6 @@
 import type { AppSetting } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { oncePerRender } from "@/lib/render-cache";
 
 const DEFAULT_APP_SETTINGS: AppSetting = {
   id: "global",
@@ -19,13 +20,15 @@ const DEFAULT_APP_SETTINGS: AppSetting = {
   requireMfaForAllUsers: false,
   requireMfaForDtscInternal: false,
   consoleSecondApproval: false,
+  assistanceAccessEnabled: false,
   adminRoleAccess: {},
   updatedAt: new Date(0),
 };
 
-/** Read-only settings resolver. It never bootstraps or mutates during rendering. */
+/** Read-only settings resolver. It never bootstraps or mutates during rendering. A page reads it once. */
+const readAppSettings = oncePerRender(async (): Promise<AppSetting> => (await prisma.appSetting.findUnique({ where: { id: "global" } })) || DEFAULT_APP_SETTINGS);
 export async function getAppSettings(): Promise<AppSetting> {
-  return (await prisma.appSetting.findUnique({ where: { id: "global" } })) || DEFAULT_APP_SETTINGS;
+  return readAppSettings();
 }
 
 export async function bootstrapAppSettings() {

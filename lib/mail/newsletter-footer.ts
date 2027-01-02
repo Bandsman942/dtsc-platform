@@ -1,0 +1,2 @@
+/** Under every newsletter: how to leave it. The answer reaches the DTSC mailbox, and « Désabonner » does the rest. */
+export const NEWSLETTER_FOOTER = "Vous recevez cette newsletter parce que vous l’avez demandée sur le site de DTSC. Pour ne plus la recevoir, répondez STOP à cet e-mail. · You receive this newsletter because you asked for it on the DTSC website. To stop, reply STOP to this e-mail.";

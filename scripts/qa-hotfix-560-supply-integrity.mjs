@@ -25,7 +25,8 @@ requireTokens("lib/enterprise/inventory/schemas.ts", ["Un motif est obligatoire 
 requireTokens("lib/enterprise/approval-targets.ts", ["EnterpriseStockTransfer: \"INVENTORY_LOGISTICS\"", "EnterpriseInventoryCount: \"INVENTORY_LOGISTICS\"", "EnterpriseStockAdjustment: \"INVENTORY_LOGISTICS\""]);
 requireTokens("lib/standard-work-coordination/approval-coordination.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment", "approvedByUserId: approverUserId"]);
 requireTokens("app/api/enterprise/[organizationId]/approvals/[id]/actions/route.ts", ["decideEnterpriseStockTransfer", "decideEnterpriseInventoryCount", "decideEnterpriseStockAdjustment", "APPROVAL_REVIEW_REQUIRED"]);
-requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment"]);
+requireTokens("app/api/enterprise/[organizationId]/approvals/route.ts", ["presentApprovals("]);
+requireTokens("lib/enterprise/approval-facts.ts", ["EnterpriseStockTransfer", "EnterpriseInventoryCount", "EnterpriseStockAdjustment"]);
 requireTokens("components/enterprise/core-v2/enterprise-approvals-workspace.tsx", ["canonicalApprovalTargetLabel", "ApprovalCoordinationPanel"]);
 requireTokens("lib/enterprise/approval-targets.ts", [
   'EnterpriseStockTransfer: { fr: "Transfert de stock", en: "Stock transfer" }',
@@ -42,7 +43,10 @@ requireTokens("components/enterprise/professional/enterprise-sites-workspace.tsx
 
 requireTokens("lib/enterprise/procurement/validators.ts", ["enterpriseDocumentArchiveSchema", "reason"]);
 requireTokens("lib/enterprise/procurement/document-service.ts", ["DOCUMENT_ARCHIVE", "reason"]);
-requireTokens("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["archiveTarget", "presentation=\"editor\"", "sourceModule", "sourceEntityType", "sourceEntityId"]);
+// #1530: the forms of a document are in their own file; each opens as an editor through the shared form dialog.
+requireTokens("components/enterprise/core-v2/enterprise-documents-workspace.tsx", ["archiveTarget", "reason: \"required\"", "sourceModule", "sourceEntityType", "sourceEntityId"]);
+requireTokens("components/enterprise/professional/document-forms.tsx", ["<FinanceFormDialog", "sourceModule: source.sourceModule", "sourceEntityType: source.sourceEntityType", "sourceEntityId: source.sourceEntityId"]);
+requireTokens("components/enterprise/professional/finance-register.tsx", ["presentation={editor ? \"editor\" : undefined}"]);
 requireTokens("components/enterprise/core-v2/enterprise-purchases-workspace.tsx", ["catalogItemId", "siteId", "destinationWarehouseId", "presentation=\"editor\"", "FINANCE_PAYABLES"]);
 forbidTokens("components/enterprise/core-v2/enterprise-purchases-workspace.tsx", ["/enterprise-modules/FINANCE_BUDGETS?purchaseId="]);
 

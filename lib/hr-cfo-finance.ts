@@ -1,4 +1,5 @@
 import { InvoiceStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { RecordRefusal } from "@/lib/console/registers/record-messages";
 import { prisma } from "@/lib/prisma";
 
 type HrcfoTransactionInput = {
@@ -268,7 +269,7 @@ export async function createPayroll(input: PayrollInput) {
   });
 }
 
-export async function updateHrcfoTransaction(id: string, input: Partial<HrcfoTransactionInput>) {
+export async function updateHrcfoTransaction(id: string, input: Partial<HrcfoTransactionInput>, updatedAt?: Date) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.hrcfoExpense.findUnique({ where: { id } });
     if (!existing) {
@@ -295,15 +296,23 @@ export async function updateHrcfoTransaction(id: string, input: Partial<HrcfoTra
     }
 
     const status = String(input.status || existing.status);
+    const currency = String(input.currency || existing.currency).trim().toUpperCase();
+    if (accountId && (accountId !== existing.accountId || currency !== existing.currency)) {
+      const account = await tx.financialAccount.findUnique({ where: { id: accountId }, select: { status: true, currency: true } });
+      if (!account || account.status !== "ACTIVE") throw new Error("Le compte financier sélectionné est inactif ou introuvable.");
+      if (account.currency !== currency) throw new Error("TREASURY_ACCOUNT_CURRENCY_MISMATCH");
+    }
     const updated = await tx.hrcfoExpense.update({
-      where: { id },
+      where: { id, updatedAt },
       data: {
         ...input,
         category,
         transactionCategory: category,
-        accountId,
+        accountId: accountId || null,
+        departmentId: input.departmentId === "" ? null : input.departmentId,
         budgetId,
         amount,
+        currency,
         validatedAt: isFinanciallyImpactingStatus(status) ? (existing.validatedAt || new Date()) : null,
         paidAt: status === "PAID" ? (existing.paidAt || new Date()) : null,
       } as never,
@@ -356,19 +365,39 @@ export async function updatePayroll(id: string, input: Partial<PayrollInput>) {
   return { ...payroll, employeeName: payroll.employee.fullName, accountName: payroll.account?.name, budgetName: payroll.budget?.name };
 }
 
-export async function deleteHrcfoTransaction(id: string) {
-  return prisma.$transaction(async (tx) => {
-    const transaction = await tx.hrcfoExpense.findUnique({ where: { id } });
-    if (!transaction) {
-      return null;
+/** Cancels a transaction and counts its account and its budget again. The line stays, with the state it had. */
+export async function cancelHrcfoTransaction(id: string, tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT "id" FROM "HrcfoExpense" WHERE "id" = ${id} FOR UPDATE`;
+  const transaction = await tx.hrcfoExpense.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  if (isCanceledFinancialStatus(transaction.status) && transaction.status !== "REJECTED") throw new RecordRefusal("TRANSACTION_CANCELED");
+  await tx.hrcfoExpense.update({ where: { id }, data: { status: "CANCELED" } });
+  await tx.invoice.updateMany({ where: { hrcfoTransactionId: id }, data: { status: InvoiceStatus.CANCELED } });
+  await reconcileFinancialState(tx);
+  return transaction.status;
+}
+
+/** A budget never goes below what is spent, and never above what its account can give. */
+export async function updateHrcfoBudget(id: string, data: Record<string, unknown>, updatedAt?: Date) {
+  const before = await prisma.hrcfoBudget.findUniqueOrThrow({ where: { id } });
+  const spent = Number(before.spentAmount);
+  const accountId = data.accountId ? String(data.accountId) : before.accountId;
+  const amount = data.amount === undefined ? Number(before.amount) : Number(data.amount);
+  const status = data.status ? String(data.status) : before.status;
+  if (amount < spent) throw new RecordRefusal("BUDGET_BELOW_SPENT");
+  if (accountId !== before.accountId && spent > 0) throw new RecordRefusal("BUDGET_ACCOUNT_LOCKED");
+  const reserves = (value: string) => ["OPEN", "MONITORING"].includes(value);
+  if (accountId && reserves(status) && (amount !== Number(before.amount) || accountId !== before.accountId || !reserves(before.status))) {
+    if (accountId !== before.accountId) {
+      const account = await prisma.financialAccount.findUnique({ where: { id: accountId }, select: { status: true } });
+      if (account?.status !== "ACTIVE") throw new Error("Le compte financier sélectionné est inactif ou introuvable.");
     }
-    if (isFinanciallyImpactingStatus(transaction.status)) {
-      throw new Error("Une transaction impactante doit être annulée avant suppression.");
-    }
-    const deleted = await tx.hrcfoExpense.delete({ where: { id } });
-    await reconcileFinancialState(tx);
-    return deleted;
-  });
+    const held = accountId === before.accountId && reserves(before.status) ? Math.max(0, Number(before.amount) - spent) : 0;
+    const more = amount - spent - held;
+    if (more > 0 && await calculateAccountAvailableForBudget(accountId) < more) throw new RecordRefusal("BUDGET_NOT_FUNDED");
+  }
+  const department = data.departmentId ? await prisma.department.findUnique({ where: { id: String(data.departmentId) } }) : null;
+  if (data.departmentId && data.departmentId !== before.departmentId && department?.status !== "ACTIVE") throw new Error("Le département sélectionné est inactif ou introuvable.");
+  return prisma.hrcfoBudget.update({ where: { id, updatedAt }, data: { ...data, accountId, ownerDepartment: department?.name } as never });
 }
 
 export async function createSubscriptionIncomeTransaction(paymentId: string) {

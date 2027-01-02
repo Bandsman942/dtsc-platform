@@ -53,7 +53,8 @@ export async function calculateDerivedOperationalProgress(
 
   if (objectType === "OPERATION") {
     const linkedTasks = await db.cooTask.findMany({
-      where: { operationId: objectId },
+      // An archived task no longer counts, neither as work to do nor as work done.
+      where: { operationId: objectId, status: { not: "ARCHIVED" } },
       select: { status: true },
     });
     total += linkedTasks.length;
@@ -80,7 +81,7 @@ export async function validateOperationalClosure(
 
   if (objectType === "OPERATION" && normalizedStatus === "CANCELED") {
     const openLinkedTasks = await db.cooTask.count({
-      where: { operationId: objectId, status: { notIn: [...TERMINAL_TASK_STATUSES] } },
+      where: { operationId: objectId, status: { notIn: [...TERMINAL_TASK_STATUSES, "ARCHIVED"] } },
     });
     return openLinkedTasks > 0
       ? "Annulez, terminez ou validez d’abord toutes les tâches ouvertes liées à cette opération."
