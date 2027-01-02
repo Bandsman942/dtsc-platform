@@ -43,6 +43,10 @@ assert.ok(retention.includes('process.env.DATA_RETENTION_WORKER_ENABLED === "tru
 assert.ok(/apiLogRetentionDays:\s*90/.test(retention) && /apiLogAnonymizeAfterDays:\s*30/.test(retention), "default policy 90/30 days");
 assert.ok(retention.includes("env.API_LOG_RETENTION_DAYS, DATA_RETENTION_DEFAULTS.apiLogRetentionDays, 30"), "retention cannot go under 30 days");
 assert.ok(retention.includes("LIMIT ${batchSize}") && retention.includes("timeBudgetMs"), "bounded batches");
+// #1556: time is the only limit, and masking never waits for the end of the deletion.
+assert.ok(!/maxBatches/.test(retention) && !/deleted\.complete\s*\?/.test(retention), "a large deletion does not skip masking");
+const [deleteBudget, timeBudget] = ["deleteBudgetMs", "timeBudgetMs"].map((key) => Number(retention.match(new RegExp(`${key}: ([0-9_]+)`))[1].replaceAll("_", "")));
+assert.ok(deleteBudget < timeBudget && timeBudget < 55_000, "masking keeps its share of a 60 s route");
 const route = read("app/api/internal/workflows/process/route.ts");
 assert.ok(route.includes('DATA_RETENTION_CRON_ENABLED==="true"') && route.includes("DATA_RETENTION_WORKER_SECRET"), "cron and manual secret gates");
 const vercel = JSON.parse(read("vercel.json"));
