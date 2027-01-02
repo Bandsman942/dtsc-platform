@@ -13,7 +13,6 @@
 - Sans portée accordable pour le secteur, sans texte de consentement publié ou sans partenaire inscrit, la section l’explique et n’affiche pas le formulaire. Aucune clé partenaire n’est affichée.
 - Section ajoutée au menu de l’administration et à l’adresse `?section=partners`, sans nouvelle page (budget ROUTES-01 inchangé). Composants partagés, `Select` partagé, français et anglais.
 - `scripts/qa-partner-access-screen-1550.mjs` dans `qa:regression`. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3b--écran-accès-partenaires).
-
 ## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
 
 - Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
@@ -4761,6 +4760,7 @@ Ce document suit en français professionnel les améliorations apportées à DTS
 - Ajout des notifications/Web Push, audits, API logs, UI workspace mobile-first et frontière de lecture Sprint 5 sans calcul de paie.
 - Maintien du déploiement Vercel Production Only depuis main.
 
+
 <!-- SPRINT_05_PAYROLL_CHANGELOG -->
 ## 2026-07-29 — Sprint 5 paie DTSC
 
@@ -4874,6 +4874,7 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Tarification, offres et retours : reprise de l'écran entier dans `AppShell`, navigation et retour DTSC, thème 2.0 clair/sombre, onglets accessibles, formulaires et contrôles de focus harmonisés, logique de prix, promotions et remboursements intacte.
 - Mes collaborateurs : suppression du retour extérieur à l'espace immersif, retour compact au niveau de la liste, fil et compositeur protégés des superpositions du bouton flottant. Aucune modification de la messagerie serveur.
 - Documentation et recette : [HOTFIX_1046_RETAIL_POS_COLLABORATORS_UI.md](HOTFIX_1046_RETAIL_POS_COLLABORATORS_UI.md). Aucun déploiement ni E2E propriétaire validé à ce stade.
+
 
 ### Complément HIRMS-01 — Contrat de facturation UAT (non livré)
 - JSON individuel et bulk reçu, noms de champs conservés, contrat Zod, 500 factures maximum par lot.
