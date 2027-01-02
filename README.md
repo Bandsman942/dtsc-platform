@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.114.0
+## Version du dépôt · v1.115.0
+
+Le mode Agent continue quand la page se ferme (lot 9 5/5, #1554). L’exécution va jusqu’au bout ou jusqu’à sa limite de durée, 280 secondes au niveau Entreprise et 170 au niveau Professionnel ; seul Arrêter l’interrompt, et sa réponse est enregistrée dans la conversation. Si la page était fermée, un avis de fin arrive dans les notifications et ouvre la conversation. Le volet de l’agent liste les « Travaux » des dernières 24 heures, permet de suivre de nouveau une exécution en cours après un rechargement, et affiche la durée maximale en minutes puis le coût estimé. Version simple : aucun service, aucune variable d’environnement, aucun paquet, aucune migration.
 
 Un rapport publié est désormais lu par toute personne qui a accès au module Rapports (#1557). Elle en est prévenue, l’ouvre et le télécharge. Avant d’être publié, il reste à son auteur et aux responsables. Le coût des ventes demande toujours l’accès à la comptabilité et au stock, et une personne limitée à des boutiques ne lit que les résultats des siennes. La même règle vaut pour la liste, le téléchargement, le tableau de bord et l’assistant. Aucune migration. [Règles](docs/REPORTING_2_634.md#qui-lit-un-rapport-depuis-1557).
 

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Dialog } from "@/components/ui/dialog";
 import { useScopedAssistantDraft } from "@/components/chat/use-scoped-assistant-draft";
 import { AssistantThinkingIndicator } from "@/components/chat/assistant-thinking-indicator";
-import { AgentNotes, AgentQuestionCard, AgentResults, AgentRunPanel, agentNoteErrorKey, openAgentOutputInStudio, sendAgentNote, type AgentPanelNote, type AgentPanelOutput, type AgentPanelPlanStep } from "@/components/chat/assistant-agent-panel";
+import { AgentNotes, AgentQuestionCard, AgentResults, AgentRunPanel, AgentWorkList, agentNoteErrorKey, type AgentWorkRun, openAgentOutputInStudio, sendAgentNote, type AgentPanelNote, type AgentPanelOutput, type AgentPanelPlanStep } from "@/components/chat/assistant-agent-panel";
 import { ApprovalDecision, type PendingConfirmation } from "@/components/chat/assistant-approvals";
 import { assistantAttachmentIcon, fileTransferHandlers, useAssistantAttachments } from "@/components/chat/assistant-attachments";
 import { ContextChip } from "@/components/chat/assistant-thread-ui";
@@ -270,6 +270,23 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
 
   const snapshotStatus = snapshot?.status;
 
+  // Lot 9 5/5 (#1554): « Travaux », the runs of the last 24 hours. A run keeps going
+  // once the page closes; following one only polls its state, it replays nothing.
+  const [workRuns, setWorkRuns] = useState<AgentWorkRun[]>([]);
+  const followingRef = useRef(false);
+  const refreshWork = useCallback(async () => {
+    const response = await fetch(`/api/ai/agent/runs?variant=${variant}`, { cache: "no-store" }).catch(() => null);
+    const body = response?.ok ? await response.json().catch(() => null) : null;
+    if (Array.isArray(body?.runs)) setWorkRuns(body.runs as AgentWorkRun[]);
+  }, [variant]);
+  const workActive = workRuns.some((run) => !TERMINAL_STATUSES.has(run.status));
+  useEffect(() => {
+    void refreshWork();
+    if (!workActive) return;
+    const timer = window.setInterval(() => void refreshWork(), 10000);
+    return () => window.clearInterval(timer);
+  }, [refreshWork, workActive, snapshotStatus]);
+
   useEffect(() => {
     if (!runId) return;
     void refreshRun(runId);
@@ -299,6 +316,23 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
     if (!inline || isActive || !otherConversation) return;
     setRunId(""); setConversationId(""); setSnapshot(null); setConfirmation(null); setAnswer("");
   }, [inline, isActive, otherConversation]);
+
+  const followRun = useCallback((run: AgentWorkRun) => {
+    if (busy || !run.conversationId) return;
+    followingRef.current = !TERMINAL_STATUSES.has(run.status);
+    setAnswer(""); setConfirmation(null); setSnapshot(null);
+    setConversationId(run.conversationId);
+    setRunId(run.id);
+    setStartedAt(new Date(run.startedAt).getTime());
+    onOpenConversation?.(run.conversationId);
+  }, [busy, onOpenConversation]);
+  useEffect(() => {
+    // A run followed again ends: its answer is already saved, show it.
+    if (!followingRef.current || !snapshotStatus || !TERMINAL_STATUSES.has(snapshotStatus)) return;
+    followingRef.current = false;
+    void refreshWork();
+    if (inline && conversationId) void onRefreshHistory?.(conversationId);
+  }, [conversationId, inline, onRefreshHistory, refreshWork, snapshotStatus]);
 
   useFloatingAction(inline ? null : {
     id: `ai-agent-mode-${variant}`,
@@ -589,6 +623,8 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
                 totalTokens: snapshot.usage.totalTokens, maxTokens: snapshot.limits.maxTokens,
                 steps: latestSteps.map((step) => ({ id: step.id, label: stepLabel(step, en), status: step.status, totalTokens: step.totalTokens, durationMs: step.durationMs })),
                 plan: snapshot.plan || null,
+                maxDurationMs: snapshot.limits.maxDurationMs,
+                estimatedCost: snapshot.usage.estimatedCost,
               } : null}
               onStop={runId ? () => void cancelRun() : undefined} stopDisabled={confirmBusy}
               explanation={snapshot?.status === "BUDGET_EXHAUSTED" ? <div role="status">
@@ -624,10 +660,12 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
             <AgentQuestionCard locale={locale} question={snapshot.question.question} choices={snapshot.question.choices} busy={busy}
               onAnswer={(answer) => void answerQuestion(answer)} />
           ) : null}
+
+          {!busy ? <AgentWorkList locale={locale} runs={workRuns} currentRunId={runId || null} onOpen={followRun} /> : null}
       </div>
 
   );
-  const inlineBody = variant === "enterprise" || Boolean(answer || snapshot || confirmation || (busy && !runId) || (!canStart && !runId));
+  const inlineBody = variant === "enterprise" || Boolean(answer || snapshot || confirmation || (busy && !runId) || (!canStart && !runId) || workRuns.some((run) => run.id !== runId));
   if (inline) return <section data-agent-inline className="flex min-h-0 shrink-0 flex-col border-t border-dtsc-border bg-dtsc-surface">{inlineBody ? <div className="min-h-0 max-h-[45dvh] overflow-y-auto overscroll-contain border-b border-dtsc-border">{content}</div> : null}<div className="shrink-0 px-3 pb-2 pt-2">{footer}</div></section>;
   return (
     <Dialog

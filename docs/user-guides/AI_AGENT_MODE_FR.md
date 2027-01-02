@@ -52,6 +52,16 @@ Utilisez **Annuler** pour arrêter un run actif ou suspendu. L’annulation est 
 
 La traçabilité conserve les informations opérationnelles utiles : statut, étapes, outil, provider/modèle lorsque pertinent, tokens, coût estimé, durée et codes de raison, sans recopier la conversation complète.
 
+## Fermer la page pendant le travail
+
+Vous pouvez fermer la page pendant que l’agent travaille. Il continue jusqu’à la fin ou jusqu’à sa durée maximale (280 secondes au niveau Entreprise, 170 au niveau Professionnel, 25 au niveau Essentiel), et sa réponse est enregistrée dans la conversation. Seul le bouton **Arrêter** l’interrompt.
+
+- Si la page était fermée, un avis **Votre agent a terminé son travail** arrive dans vos notifications. Il ouvre la conversation : réponse prête, validation ou question en attente, ou arrêt sur une limite.
+- La liste **Travaux** du volet de l’agent montre vos exécutions des dernières 24 heures. **Suivre** reprend le suivi d’une exécution en cours, sans relancer la demande ; **Ouvrir** affiche une exécution terminée.
+- Le suivi affiche la durée maximale en minutes et, à la fin, le coût estimé.
+
+Une exécution plus longue que sa durée maximale, ou interrompue par une coupure du serveur, s’arrête : relancez-la avec une demande plus courte.
+
 ## Sécurité et confidentialité
 
 - La chaîne de pensée privée, les prompts complets, les secrets et les arguments bruts des outils ne sont pas exposés par le panneau de statut.
