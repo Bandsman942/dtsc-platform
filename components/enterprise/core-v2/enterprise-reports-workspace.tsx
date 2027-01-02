@@ -26,7 +26,7 @@ import { ModuleHeader, ModuleWorkspace } from "@/components/workspace/module-wor
 import { StatusBadge } from "@/components/workspace/status-badge";
 import { FilterChip } from "@/components/workspace/view-switch";
 import { reportFigures } from "@/lib/enterprise/finance/report-figures";
-import { isReportKind, REPORT_KINDS, type ReportAction, type ReportFailure } from "@/lib/enterprise/finance/report-rules";
+import { isReportKind, REPORT_KINDS, SHOP_MONEY_REPORTS, type ReportAction, type ReportFailure } from "@/lib/enterprise/finance/report-rules";
 import { buildEnterpriseProfessionalReport } from "@/lib/reporting/enterprise-professional-report";
 import { downloadProfessionalCsv, downloadProfessionalXlsx } from "@/lib/reporting/professional-export";
 import { downloadProfessionalPdfV2 } from "@/lib/reporting/professional-pdf-v2";
@@ -144,7 +144,7 @@ export function EnterpriseReportsWorkspace({ organizationId, organizationName, o
     await ({ PDF: downloadProfessionalPdfV2, XLSX: downloadProfessionalXlsx, CSV: downloadProfessionalCsv })[format](model);
   }, t("rp.downloaded"), () => {}));
   const decide = (item: ReportRow, action: "PUBLISH" | "ARCHIVE") => over(() => setAct({
-    about: `${reportName(locale, item)} · ${reportScope(locale, item)}`, title: t(`rp.act.${action}`), consequence: t(`rp.told.${action}`), confirmLabel: t(`rp.act.${action}`), destructive: action === "ARCHIVE", done: t(`rp.done.${action}`),
+    about: `${reportName(locale, item)} · ${reportScope(locale, item)}`, title: t(`rp.act.${action}`), consequence: t(action === "PUBLISH" && SHOP_MONEY_REPORTS.includes(item.reportType) ? "rp.told.PUBLISH_LIMITED" : `rp.told.${action}`), confirmLabel: t(`rp.act.${action}`), destructive: action === "ARCHIVE", done: t(`rp.done.${action}`),
     write: async () => { await send(item, "/actions", { action }); if (action === "ARCHIVE") close(); },
   }));
   const actionsOf = (item: ReportRow): BusinessContextAction[] => item.actions.map((action) => ({

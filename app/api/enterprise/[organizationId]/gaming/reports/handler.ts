@@ -5,6 +5,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseAccountingAccess } from "@/lib/enterprise/accounting/access";
 import { getEnterpriseCommonDomainAccess } from "@/lib/enterprise/common/access";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { getEnterpriseGamingBookingAccess, getEnterpriseGamingReportAccess, getEnterpriseGamingSessionAccess, getEnterpriseGamingStationAccess } from "@/lib/enterprise/gaming/access";
 import { GAMING_REPORT_TYPES, gamingReportGenerateSchema } from "@/lib/enterprise/gaming/report-schemas";
 import { generateGamingReport } from "@/lib/enterprise/gaming/reports";
@@ -28,7 +29,7 @@ export async function GET(req: Request, { params }: Params) {
   const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
   const pageSize = Math.min(50, Math.max(5, Number(url.searchParams.get("pageSize") || 20) || 20));
   const type = url.searchParams.get("type")?.trim() || "";
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: reportAccess.canSeeAll });
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: reportAccess.canSeeAll, limits: await reportLimits(organizationId, session.userId, reportAccess.canSeeAll) });
   const where: Prisma.EnterpriseReportWhereInput = {
     AND: [visibility, { sourceModule: "GAMING_REPORTS", ...(type ? { reportType: type } : { reportType: { in: [...GAMING_REPORT_TYPES] } }) }],
   };

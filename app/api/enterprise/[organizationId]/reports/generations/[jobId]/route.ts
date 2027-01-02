@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { FINANCE_REPORT_GENERATION_EVENT_TYPE } from "@/lib/enterprise/bulk-jobs/constants";
 import { enterpriseBulkJobStatus } from "@/lib/enterprise/bulk-jobs/queue";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { reportFailure, type ReportFailure } from "@/lib/enterprise/finance/report-rules";
 import { prisma } from "@/lib/prisma";
 
@@ -54,7 +55,7 @@ export async function GET(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll, limits: await reportLimits(organizationId, session.userId, access.canSeeAll) });
   const report = payload.resultReportId ? await prisma.enterpriseReport.findFirst({
     where: { AND: [visibility, { id: payload.resultReportId }] },
     select: { id: true, reference: true, title: true, reportType: true, status: true, generatedAt: true, freshnessAt: true },

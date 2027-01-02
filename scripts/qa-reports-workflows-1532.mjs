@@ -120,7 +120,13 @@ const API = "app/api/enterprise/[organizationId]/", F = "@/lib/enterprise/financ
   const stop = read("lib/enterprise/workflows/stop-notice.ts");
   assert.ok(stop.includes("rights?.canRetry || !rights.canViewAllRuns") || /!rights\?\.canRetry \|\| !rights\.canViewAllRuns/.test(stop));
   assert.doesNotMatch(stop, /failure(Code|Message)|entity\.title/);
-  assert.match(read("lib/enterprise/finance/report-record.ts"), /if \(!rights\.canRead \|\| !\(rights\.canApprove \|\| rights\.canManage\)\) return false;/, "only whoever can open a report is told about it");
+  // #1557: a published report is read by everyone who has access to reports. Whoever is told is exactly whoever can open it, by the one rule of every reading.
+  const record = read("lib/enterprise/finance/report-record.ts"), notice = record.slice(record.indexOf("export async function tellReportPublished"));
+  assert.match(notice, /if \(!rights\.canRead\) return false;/, "only whoever can open a report is told about it");
+  assert.match(notice, /enterpriseReportVisibilityWhere\(\{ organizationId, userId, canSeeAll, limits: await reportLimits\(/);
+  assert.match(read("lib/enterprise/finance/access.ts"), /canSeeAll \? \{\} : \{ OR: \[\{ generatedByUserId: userId \}, published\] \}/, "before it is published, a report stays with its author and whoever manages reports");
+  const organization = "app/api/enterprise/[organizationId]";
+  for (const path of [`${organization}/reports/route.ts`, `${organization}/reports/[id]/route.ts`, `${organization}/reports/[id]/export/route.ts`, `${organization}/reports/generations/[jobId]/route.ts`, `${organization}/gaming/reports/handler.ts`, `${organization}/operational-comments/route.ts`, "lib/ai/tools/executors/erp.ts", "lib/ai/tools/executors/report-analysis.ts", "lib/dashboard/metrics.ts"]) assert.match(read(path), /enterpriseReportVisibilityWhere\([\s\S]*?limits/, `${path} reads reports by the one rule`);
 }
 
 // 8. What was refused for a reason keeps it: it can be corrected, then tried again.

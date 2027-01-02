@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { ENTERPRISE_BULK_LIMITS } from "@/lib/enterprise/bulk-jobs/constants";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
-import { unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
+import { reportLimits, unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
 import { prisma } from "@/lib/prisma";
 import { buildEnterpriseProfessionalReport } from "@/lib/reporting/enterprise-professional-report";
 
@@ -33,7 +33,7 @@ export async function GET(req: Request, { params }: Params) {
   const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll, limits: await reportLimits(organizationId, session.userId, access.canSeeAll) });
   const [report, organization] = await Promise.all([
     prisma.enterpriseReport.findFirst({ where: { OR: [{ AND: [visibility, { id }] }, ...(access.canManage ? [{ id, organizationId, archivedAt: { not: null } }] : [])] } }),
     prisma.organization.findFirst({ where: { id: organizationId }, select: { name: true } }),

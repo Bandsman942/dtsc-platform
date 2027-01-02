@@ -69,7 +69,7 @@ function Currency({ figures, receipts, names, alone }: { figures: CurrencyFigure
   const sentence = attention(locale, figures, names);
   return <section className={`grid min-w-0 gap-4${alone ? "" : " border-t border-dtsc-border pt-4"}`} data-report-currency={figures.currency}>
     {alone ? null : <h3 className="text-heading text-dtsc-ink">{figures.currency}</h3>}
-    <dl className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-3">
+    <dl className="grid min-w-0 gap-x-6 gap-y-4 min-[360px]:grid-cols-2 lg:grid-cols-3">
       {budget ? <>
         <Figure label={t("rp.spent")} value={say(budget.actual)} hint={t("rp.outOfPlanned", { amount: say(budget.planned) })} alert={budget.actual > budget.planned} />
         <Figure label={t("rp.left")} value={say(budget.available)} hint={budget.planned > 0 ? t("rp.ofBudget", { percent: percent(locale, budget.available, budget.planned) }) : undefined} alert={budget.available < 0} />

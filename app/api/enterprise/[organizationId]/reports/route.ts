@@ -4,7 +4,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { companyClock, dayRange, pagination } from "@/lib/enterprise/core-v2/work-record";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
-import { presentReports, REPORT_ROW, reportsInPreparation, unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
+import { presentReports, REPORT_ROW, reportLimits, reportsInPreparation, unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
 import { isCivilDate } from "@/lib/enterprise/retail/civil-date";
 import { prisma } from "@/lib/prisma";
 
@@ -32,9 +32,9 @@ export async function GET(req: Request, { params }: Params) {
   if (scope === "ARCHIVED" && !access.canManage) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const clock = await companyClock(organizationId);
   const prepared = dayRange(new URLSearchParams({ ...(from ? { dateFrom: from } : {}), ...(to ? { dateTo: to } : {}) }), clock.timezone);
-  const visible = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
-  const archived: Where = { organizationId, archivedAt: { not: null } };
   const closed = await unreadableReportTypes(organizationId, session.userId);
+  const visible = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll, limits: await reportLimits(organizationId, session.userId, access.canSeeAll, closed) });
+  const archived: Where = { organizationId, archivedAt: { not: null } };
   const filters: Where[] = [
     ...(closed.length ? [{ reportType: { notIn: closed } }] : []), ...(reportType ? [{ reportType }] : []), ...(creator ? [{ generatedByUserId: creator }] : []), ...(prepared ? [{ generatedAt: prepared }] : []),
     ...(search ? [{ OR: [{ reference: { contains: search, mode: "insensitive" as const } }, { title: { contains: search, mode: "insensitive" as const } }, { description: { contains: search, mode: "insensitive" as const } }] }] : []),
@@ -45,10 +45,10 @@ export async function GET(req: Request, { params }: Params) {
     prisma.enterpriseReport.findMany({ where, select: REPORT_ROW, orderBy: [{ generatedAt: "desc" }, { id: "asc" }], skip: (page.page - 1) * page.pageSize, take: page.pageSize }),
     prisma.enterpriseReport.count({ where }),
     count(visible, ...filters, { status: "GENERATED" }), count(visible, ...filters, { status: "PUBLISHED" }), access.canManage ? count(archived, ...filters) : undefined,
-    prisma.enterpriseReport.findFirst({ where: { AND: [visible, ...(closed.length ? [{ reportType: { notIn: closed } }] : [])] }, orderBy: { generatedAt: "desc" }, select: { generatedAt: true } }),
+    prisma.enterpriseReport.findFirst({ where: visible, orderBy: { generatedAt: "desc" }, select: { generatedAt: true } }),
     access.canManage ? prisma.enterpriseReportSchedule.count({ where: { organizationId, archivedAt: null } }) : undefined,
     reportsInPreparation(organizationId, session.userId),
-    count(visible, ...(closed.length ? [{ reportType: { notIn: closed } }] : [])),
+    count(visible),
   ]);
 
   const items = (await presentReports(rows, access)).map((item) => ({ ...item, capabilities: { canPublish: item.actions.includes("PUBLISH"), canArchive: item.actions.includes("ARCHIVE") } }));

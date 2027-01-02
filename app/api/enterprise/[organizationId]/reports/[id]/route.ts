@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { peopleNames } from "@/lib/enterprise/core-v2/work-record";
-import { presentReports, unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
+import { presentReports, reportLimits, unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string; id: string }> };
@@ -30,7 +30,7 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId, id } = await params;
   const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "read" });
   if (!access) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll, limits: await reportLimits(organizationId, session.userId, access.canSeeAll) });
   // An archived report leaves the lists; whoever manages the module can still read it.
   const report = await prisma.enterpriseReport.findFirst({ where: { OR: [{ AND: [visibility, { id }] }, ...(access.canManage ? [{ id, organizationId, archivedAt: { not: null } }] : [])] } });
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });

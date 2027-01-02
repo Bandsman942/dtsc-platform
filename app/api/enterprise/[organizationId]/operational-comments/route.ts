@@ -4,6 +4,7 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { enterpriseMeetingVisibilityWhere, getEnterpriseCoreV2Access } from "@/lib/enterprise/core-v2/access";
 import { enterpriseOperationalCommentSchema } from "@/lib/enterprise/core-v2/validators";
 import { enterpriseBudgetVisibilityWhere, enterpriseExpenseVisibilityWhere, enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { enterpriseSprint8OperationalCommentSchema } from "@/lib/enterprise/finance/validators";
 import { canAccessEnterpriseDocument, enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { enterpriseSprint7OperationalCommentSchema } from "@/lib/enterprise/procurement/validators";
@@ -43,7 +44,7 @@ async function canAccessEntity(organizationId: string, userId: string, canSeeAll
   if (entityType === "EnterprisePurchase") { const visibility = enterprisePurchaseVisibilityWhere({ organizationId, userId, canSeeAll }); return Boolean(await prisma.enterprisePurchase.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } })); }
   if (entityType === "EnterpriseBudget") { const visibility = enterpriseBudgetVisibilityWhere({ organizationId, userId, canSeeAll }); return Boolean(await prisma.enterpriseBudget.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } })); }
   if (entityType === "EnterpriseExpense") { const visibility = enterpriseExpenseVisibilityWhere({ organizationId, userId, canSeeAll }); return Boolean(await prisma.enterpriseExpense.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } })); }
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId, canSeeAll }); return Boolean(await prisma.enterpriseReport.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } }));
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId, canSeeAll, limits: await reportLimits(organizationId, userId, canSeeAll) }); return Boolean(await prisma.enterpriseReport.findFirst({ where: { AND: [visibility, { id: entityId }] }, select: { id: true } }));
 }
 
 function parseCommentPayload(payload: unknown) {
