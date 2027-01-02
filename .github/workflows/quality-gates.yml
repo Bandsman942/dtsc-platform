@@ -121,6 +121,8 @@ jobs:
         run: pnpm qa:erp-quote-prisma-postgres-1198
       - name: "Data Intelligence #1228 quantity and conversion contracts"
         run: pnpm qa:data-intelligence-1228
+      - name: "Data retention backlog #1556 PostgreSQL"
+        run: node scripts/qa-data-retention-backlog-1556-postgres.mjs
       - name: "Fiscal rollover #1521 PostgreSQL"
         run: node scripts/qa-fiscal-rollover-1521-postgres.mjs
       - name: "Accounting day of the company #1527 PostgreSQL"

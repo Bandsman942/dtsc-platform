@@ -6,6 +6,11 @@
 - [ ] L’archiver : il quitte la liste du collaborateur.
 - [ ] Publier un rapport de toutes les boutiques : une personne limitée à une boutique ne le voit pas, et n’est pas prévenue.
 
+## Masquage des adresses IP · #1556
+
+- [ ] Journal Vercel `data_retention` de la nuit suivante : `complete: true`.
+- [ ] Aucune ligne `ApiLog` de plus de 30 jours ne garde son navigateur ni une adresse IP complète.
+
 ## Politique de confidentialité et IA · #1505
 
 - [ ] Lire « Intelligence artificielle », « Nos prestataires techniques » et « Combien de temps nous les gardons », en français puis en anglais.
