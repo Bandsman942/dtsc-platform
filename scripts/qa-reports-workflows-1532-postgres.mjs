@@ -73,14 +73,34 @@ try {
   const [figures] = reportFigures(report.snapshotJson).currencies;
   assert.deepEqual([figures.currency, figures.purchases.amount, figures.purchases.dropped, figures.purchases.count], ["USD", 35.55, 5, 3]);
 
-  // 7. A report that is published is told to whoever can open it, and to nobody else.
+  // 7. Before it is published, a report is read by its author and by whoever manages reports: another member does not see it (#1557).
+  const canOpen = async (name, reportId) => { const canSeeAll = ["boss", "chief"].includes(name); return Boolean(await prisma.enterpriseReport.findFirst({ where: { AND: [{ id: reportId }, enterpriseReportVisibilityWhere({ organizationId: org, userId: id(name), canSeeAll, limits: await reports.reportLimits(org, id(name), canSeeAll) })] } })); };
+  const readBy = async (reportId) => { const names = []; for (const name of ["boss", "chief", "clerk", "other"]) if (await canOpen(name, reportId)) names.push(name); return names; };
+  assert.deepEqual(await readBy(report.id), ["boss", "chief"]);
+  // Once published, everyone who has access to reports reads it, and is told once. Whoever left the company is not.
+  await prisma.user.create({ data: { id: id("gone"), email: `${id("gone")}@example.test`, name: "gone", passwordHash: "not-a-login" } });
+  await prisma.organizationMember.create({ data: { organizationId: org, userId: id("gone"), role: "MEMBER", status: "ACTIVE", joinedAt: new Date(), removedAt: new Date() } });
   await transitionEnterpriseReport(org, report.id, id("boss"), { action: "PUBLISH", revision: report.revision });
   const published = await prisma.enterpriseReport.findUniqueOrThrow({ where: { id: report.id } });
   await reports.tellReportPublished(published, id("boss"));
   await reports.tellReportPublished(published, id("boss"));
+  assert.deepEqual(await readBy(report.id), ["boss", "chief", "clerk", "other"]);
   const readers = await told("ENTERPRISE_REPORT");
-  assert.deepEqual(readers.map(({ userId, title, body }) => [userId, title, body]), [["chief", "Report published", "Open it to read it."]]);
-  for (const { userId } of readers) assert.equal(await prisma.enterpriseReport.count({ where: { AND: [{ id: report.id }, enterpriseReportVisibilityWhere({ organizationId: org, userId: id(userId), canSeeAll: ["boss", "chief"].includes(userId) })] } }), 1);
+  assert.deepEqual(readers.map(({ userId, title, body }) => [userId, title, body]).sort(), [["chief", "Report published", "Open it to read it."], ["clerk", "Rapport publié", "Ouvrez la fiche pour la consulter."], ["other", "Rapport publié", "Ouvrez la fiche pour la consulter."]]);
+
+  // The money of the shops stays with whoever may read it (#1392): a person limited to a shop opens what is about that shop.
+  const [matonge, gombe] = await Promise.all(["MATONGE", "GOMBE"].map((code) => prisma.enterpriseSite.create({ data: { organizationId: org, code, name: code, siteType: "STORE", createdByUserId: id("boss") } })));
+  await prisma.enterpriseRetailSiteAssignment.create({ data: { organizationId: org, siteId: matonge.id, userId: id("other"), roleCode: "MANAGER", permissionsJson: ["CLOSE_CASH"], createdByUserId: id("boss") } });
+  const shopReport = (reportType, siteId) => prisma.enterpriseReport.create({ data: { organizationId: org, reference: randomUUID(), title: reportType, reportType, status: "PUBLISHED", generatedByUserId: id("boss"), generatedAt: new Date(), filtersJson: { siteId }, snapshotJson: {} } });
+  const [every, hers, another, costs] = [await shopReport("RETAIL_EXECUTIVE", null), await shopReport("RETAIL_EXECUTIVE", matonge.id), await shopReport("RETAIL_EXECUTIVE", gombe.id), await shopReport("RETAIL_COGS_RECONCILIATION", null)];
+  assert.deepEqual([await canOpen("other", every.id), await canOpen("other", hers.id), await canOpen("other", another.id), await canOpen("other", costs.id), await canOpen("other", report.id)], [false, true, false, false, true]);
+  assert.deepEqual([await canOpen("clerk", every.id), await canOpen("boss", every.id)], [true, true]);
+  // Nobody is told about a report that they could not open.
+  await reports.tellReportPublished(every, id("boss"));
+  assert.deepEqual((await told("ENTERPRISE_REPORT")).filter((notice) => notice.targetUrl.includes(every.id)).map(({ userId }) => userId).sort(), ["chief", "clerk"]);
+  // Filed, it leaves every list.
+  await prisma.enterpriseReport.update({ where: { id: hers.id }, data: { archivedAt: new Date() } });
+  assert.deepEqual(await readBy(hers.id), []);
 
   // 8. What is being prepared is told to its author alone, from any device. A failure stays until the same report is asked for again.
   const ask = (name, processingStatus, minutes, extra = {}) => prisma.enterpriseDomainEvent.create({ data: { organizationId: org, eventType: FINANCE_REPORT_GENERATION_EVENT_TYPE, entityType: "EnterpriseReport", entityId: randomUUID(), idempotencyKey: randomUUID(), processingStatus, createdAt: new Date(Date.now() - minutes * 60_000), payloadJson: { actorUserId: id(name), input: { ...december, ...extra } }, ...(processingStatus === "DEAD" ? { lastError: "REPORT_NO_DATA" } : {}) } });

@@ -204,10 +204,18 @@ Aucune suppression SQL des tables de planification n’est nécessaire pendant u
 - Achats et réceptions : le dernier jour d’une période compte jusqu’à minuit, à l’heure de l’entreprise. Les instantanés portent `calculationVersion: 2`. Un rapport déjà préparé ne change pas.
 - « Les 7 derniers jours » et « Les 30 derniers jours » d’un rapport programmé sont des jours entiers, jusqu’à la veille.
 - `reportsInPreparation` rend à chacun ses demandes en cours et ses échecs du jour, avec leurs réponses ; `?part=preparing` ne lit que cela. Le suivi ne dépend plus du navigateur.
-- Notifications : `report.published` à l’auteur et aux personnes qui peuvent l’ouvrir ; `report.ready` et `report.failed` à la personne qui a programmé. Ni montant ni titre de rapport publié.
+- Notifications : `report.published` aux personnes qui peuvent l’ouvrir ; `report.ready` et `report.failed` à la personne qui a programmé. Ni montant ni titre de rapport publié.
 - Un échec n’arrête plus un rapport programmé : la date suivante est gardée.
 - Un rapport archivé reste lisible par les gestionnaires (`scope=ARCHIVED`).
 - `unreadableReportTypes` ferme les rapports qui lisent d’autres modules (coût des ventes) dans la liste, la fiche, l’export et les actions.
+
+## Qui lit un rapport depuis #1557
+
+- Décision du propriétaire, 2 janvier 2027 : un rapport publié est lu par toute personne qui a accès à `REPORTS`. Non publié : son auteur, et les personnes qui approuvent ou gèrent. Archivé : les gestionnaires.
+- `enterpriseReportVisibilityWhere` est la seule règle : liste, fiche, export, suivi de préparation, tableau de bord, assistant, analyse, commentaires et Gaming. Elle exige `limits`, rendu par `reportLimits` : une nouvelle lecture ne peut pas l’oublier.
+- `limits.closed` : le coût des ventes, sans accès à la comptabilité et au stock.
+- `limits.shops` : `RETAIL_EXECUTIVE` et `RETAIL_COGS_RECONCILIATION` donnent l’argent des boutiques. Une personne limitée à des boutiques ne lit que ceux qui portent sur une des siennes, selon la règle des comptes (#1392).
+- `tellReportPublished` prévient ces mêmes lecteurs, et personne d’autre.
 
 ## Release note
 

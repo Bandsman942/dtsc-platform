@@ -22,6 +22,7 @@ import {
   enterpriseReportVisibilityWhere,
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
 import { getActiveEnterpriseSelfEmployee } from "@/lib/enterprise/hr-payroll/self-service";
 import { readHrAggregate } from "@/lib/ai/tools/executors/hr-aggregates";
@@ -290,14 +291,14 @@ async function reports(context: AiToolRuntimeContext, organizationId: string, to
   const access = await getEnterpriseFinanceAccess({ session: context.session, organizationId, moduleCode: "REPORTS", action: "read" });
   if (!access) throw new Error("REPORTS_ACCESS_DENIED");
   const { limit, start } = windowFor(args);
-  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll });
+  const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: context.userId, canSeeAll: access.canSeeAll, limits: await reportLimits(organizationId, context.userId, access.canSeeAll) });
   const items = await prisma.enterpriseReport.findMany({
     where: { AND: [visibility, { generatedAt: { gte: start } }] },
     orderBy: { generatedAt: "desc" },
     take: limit,
     select: { reference: true, title: true, description: true, reportType: true, status: true, periodStart: true, periodEnd: true, currency: true, unitCode: true, sourcePolicyCode: true, freshnessAt: true, generatedAt: true },
   });
-  const published = await prisma.enterpriseReport.count({ where: { ...visibility, status: "PUBLISHED" } });
+  const published = await prisma.enterpriseReport.count({ where: { AND: [visibility, { status: "PUBLISHED" }] } });
   return output(toolName, items.length, `${items.length} rapport(s) récent(s) lu(s); ${published} rapport(s) autorisé(s) sont publiés.`, { published, items });
 }
 

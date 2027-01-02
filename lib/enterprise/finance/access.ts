@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { getEnterpriseCoreV2Access, type EnterpriseCoreV2Action } from "@/lib/enterprise/core-v2/access";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { SHOP_MONEY_REPORTS } from "@/lib/enterprise/finance/report-rules";
 import { requireEnterpriseMembership } from "@/lib/enterprise-sector-templates";
 import type { SessionPayload } from "@/lib/session";
 
@@ -58,10 +59,23 @@ export function enterpriseExpenseVisibilityWhere({ organizationId, userId, canSe
   };
 }
 
-export function enterpriseReportVisibilityWhere({ organizationId, userId, canSeeAll }: { organizationId: string; userId: string; canSeeAll: boolean }): Prisma.EnterpriseReportWhereInput {
+/** What stays closed to this person, published or not: kinds of reports, and the money of shops that are not theirs (`null`: every shop). */
+export type ReportLimits = { closed: readonly string[]; shops: readonly string[] | null };
+
+/**
+ * A published report is read by everyone who has access to Reports (#1557). Before that, by its author and by whoever
+ * approves or manages reports. The limits are asked for by type, so that no reader of a report forgets them.
+ */
+export function enterpriseReportVisibilityWhere({ organizationId, userId, canSeeAll, limits }: { organizationId: string; userId: string; canSeeAll: boolean; limits: ReportLimits }): Prisma.EnterpriseReportWhereInput {
+  const { closed, shops } = limits;
+  const published: Prisma.EnterpriseReportWhereInput = {
+    status: "PUBLISHED",
+    ...(shops ? { OR: [{ reportType: { notIn: [...SHOP_MONEY_REPORTS] } }, ...shops.map((siteId) => ({ filtersJson: { path: ["siteId"], equals: siteId } }))] } : {}),
+  };
   return {
     organizationId,
     archivedAt: null,
-    ...(canSeeAll ? {} : { generatedByUserId: userId }),
+    ...(closed.length ? { reportType: { notIn: [...closed] } } : {}),
+    ...(canSeeAll ? {} : { OR: [{ generatedByUserId: userId }, published] }),
   };
 }

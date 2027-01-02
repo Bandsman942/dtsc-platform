@@ -1,3 +1,12 @@
+## 2027-01-02 — v1.114.0 candidate — Rapports publiés ouverts aux lecteurs du module (#1557)
+
+- Décision du propriétaire : un rapport publié est lu et téléchargé par toute personne qui a accès à Rapports. Non publié, il reste à son auteur et aux responsables. Les rapports déjà publiés suivent la même règle.
+- La notification de publication va à ces mêmes lecteurs, sans titre ni montant. La fenêtre « Publier » le dit avant de confirmer.
+- Restent fermés, même publiés : le coût des ventes sans accès à la comptabilité et au stock ; les résultats des autres boutiques pour une personne limitée à des boutiques (#1392).
+- Une seule règle pour la liste, la fiche, l’export, le tableau de bord, l’assistant, l’analyse, les commentaires et Gaming. L’assistant et les commentaires ne vérifiaient pas l’accès demandé par le coût des ventes.
+- Sur un téléphone de 320 px, un montant ne se coupe plus au milieu de sa devise.
+- Aucune migration. [Règles](REPORTING_2_634.md#qui-lit-un-rapport-depuis-1557).
+
 ## 2027-01-02 — v1.113.2 candidate — Adresses IP masquées chaque nuit après 30 jours (#1556)
 
 - Le nettoyage de 3 h 40 UTC s’arrêtait à 100 000 lignes par étape, et le masquage sautait sa nuit quand l’effacement atteignait ce plafond. Le temps disponible est désormais la seule limite, avec une part réservée au masquage.

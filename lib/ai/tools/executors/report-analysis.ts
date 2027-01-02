@@ -7,6 +7,7 @@ import {
   enterpriseReportVisibilityWhere,
   getEnterpriseFinanceAccess,
 } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { prisma } from "@/lib/prisma";
 import { buildEnterpriseProfessionalReport } from "@/lib/reporting/enterprise-professional-report";
 
@@ -60,6 +61,7 @@ async function analyzeReport({ args, context }: Parameters<AiToolExecutor>[0]) {
     organizationId,
     userId: context.userId,
     canSeeAll: access.canSeeAll,
+    limits: await reportLimits(organizationId, context.userId, access.canSeeAll),
   });
   const report = await prisma.enterpriseReport.findFirst({
     where: {

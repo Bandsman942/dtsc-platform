@@ -46,3 +46,6 @@ export function reportFailure(code: string | null | undefined): ReportFailure {
   if (["INVALID_REPORT_BUDGET", "INVALID_REPORT_DEPARTMENT", "INVALID_REPORT_SUPPLIER", "REPORT_CURRENCY_MISMATCH", "FINANCE_REPORT_GENERATION_INPUT_INVALID"].includes(code)) return "INPUT";
   return "OTHER";
 }
+
+/** These two tell the money of the shops: even published, a person limited to shops reads theirs only (#1392, #1557). */
+export const SHOP_MONEY_REPORTS: readonly string[] = ["RETAIL_EXECUTIVE", "RETAIL_COGS_RECONCILIATION"];

@@ -134,7 +134,7 @@ test("a report is asked for in two choices, read, published and made again by it
     await accessible(page, '[role="dialog"]');
     await page.screenshot({ path: testInfo.outputPath("report-390.png") });
     await choose(page, record, "Publier");
-    await expect(dialog(page)).toContainText("sont prévenus");
+    await expect(dialog(page)).toContainText("Toute personne qui a accès aux rapports pourra le lire, et en est prévenue.");
     await press(dialog(page), "Publier");
     await expect(dialog(page, "Budget contre réalisé")).toContainText("Publié");
     const file = page.waitForEvent("download");
@@ -320,7 +320,7 @@ test("a published version is changed beside the one that works, on a computer, i
     await press(dialog(page), "Annuler ce passage");
     await expect(dialog(page, "Réparation du véhicule")).toContainText("Annulé");
 
-    // A member who takes part in nothing sees no run, no draft to change, and no report of anyone.
+    // A member who takes part in nothing sees no run and no draft to change. Of the reports, only what is published (#1557).
     const closed = await clerk.newPage();
     await closed.goto(`${modules}/WORKFLOWS`);
     await expect(closed.getByRole("button", { name: "Nouveau workflow" })).toHaveCount(0);
@@ -329,11 +329,19 @@ test("a published version is changed beside the one that works, on a computer, i
     expect((await (await clerk.request.get(`${api}/workflow-runs`)).json()).items).toEqual([]);
     expect((await clerk.request.post(`${api}/workflows`, { headers, data: { templateCode: "EXPENSE_APPROVAL" } })).status()).toBe(403);
     await closed.goto(`${modules}/REPORTS`);
-    await expect(closed.getByText("Aucun rapport", { exact: true })).toBeVisible();
+    const shared = await db.enterpriseReport.findFirstOrThrow({ where: { organizationId: org, status: "PUBLISHED" } }), kept = await db.enterpriseReport.findFirstOrThrow({ where: { organizationId: org, status: "GENERATED" } });
+    expect((await (await clerk.request.get(`${api}/reports`)).json()).items.map((item) => item.id)).toEqual([shared.id]);
     await accessible(closed, "main");
     await closed.screenshot({ path: testInfo.outputPath("reports-member-320-dark.png") });
-    const report = await db.enterpriseReport.findFirstOrThrow({ where: { organizationId: org } });
-    expect((await clerk.request.get(`${api}/reports/${report.id}`)).status()).toBe(404);
+    await press(closed, "Ouvrir Budget contre réalisé");
+    await expect(dialog(closed, "Budget contre réalisé")).toContainText("Transport dépasse son budget de 40,00");
+    await accessible(closed, '[role="dialog"]');
+    await closed.screenshot({ path: testInfo.outputPath("report-member-320-dark.png") });
+    expect((await clerk.request.get(`${api}/reports/${shared.id}/export`)).status()).toBe(200);
+    // Reading it gives no right over it, and what is not published stays closed, even with its address.
+    expect((await clerk.request.post(`${api}/reports/${shared.id}/actions`, { headers, data: { action: "ARCHIVE", revision: shared.revision } })).status()).toBe(403);
+    for (const path of ["", "/export"]) expect((await clerk.request.get(`${api}/reports/${kept.id}${path}`)).status()).toBe(404);
+    expect(await db.notification.count({ where: { organizationId: org, userId: who("clerk"), type: "ENTERPRISE_REPORT", targetUrl: { contains: shared.id } } })).toBe(1);
     expect((await clerk.request.get(`${api}/reports/schedules`)).status()).toBe(403);
 
     // The same screens in English: no French word is left, on a computer as on a phone.
@@ -351,7 +359,7 @@ test("a published version is changed beside the one that works, on a computer, i
     await expect(dialog(page, "New report")).not.toContainText(french);
     await page.screenshot({ path: testInfo.outputPath("report-new-en-1440.png") });
     await press(dialog(page, "New report"), "Close");
-    await page.goto(`${modules}/REPORTS?report=${report.id}`);
+    await page.goto(`${modules}/REPORTS?report=${shared.id}`);
     await expect(dialog(page)).toContainText("Where these figures come from");
     await accessible(page, '[role="dialog"]');
     await page.screenshot({ path: testInfo.outputPath("report-en-1440.png") });
