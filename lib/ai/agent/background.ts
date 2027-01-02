@@ -17,6 +17,17 @@ export function keepAgentRunAlive(work: Promise<unknown>) {
   }
 }
 
+/**
+ * A run the server stopped mid-way (a deploy, a crash) stays RUNNING in the base.
+ * Past the function's own limit (300 s) without any progress, it cannot be working:
+ * it reads as stopped, so nobody follows it for nothing. Nothing is written.
+ */
+export const AGENT_RUN_STALE_MS = 6 * 60 * 1000;
+export function agentRunShownState(run: { status: string; reasonCode: string | null; updatedAt: Date }, now = Date.now()) {
+  if (run.status === "RUNNING" && now - run.updatedAt.getTime() > AGENT_RUN_STALE_MS) return { status: "FAILED", reasonCode: "SERVER_INTERRUPTED" };
+  return { status: run.status, reasonCode: run.reasonCode };
+}
+
 /** Where the end notice opens: the conversation of the run, or the copilot page. */
 export function agentRunTargetUrl(run: { scope: string; conversationId: string | null; enterpriseConversationId: string | null }) {
   if (run.scope === "ENTERPRISE_CHAT" && run.enterpriseConversationId) {

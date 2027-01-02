@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { agentRunShownState } from "@/lib/ai/agent/background";
 import { classifyAiAgentFailure } from "@/lib/ai/agent/failures";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
     select: {
       id: true, status: true, reasonCode: true, conversationId: true, enterpriseConversationId: true,
       currentStep: true, maxSteps: true, maxDurationMs: true, estimatedCost: true,
-      startedAt: true, completedAt: true, cancelledAt: true,
+      startedAt: true, completedAt: true, cancelledAt: true, updatedAt: true,
     },
   });
   const conversationIds = [...new Set(rows.map((row) => (enterprise ? row.enterpriseConversationId : row.conversationId)).filter((id): id is string => Boolean(id)))];
@@ -57,9 +58,10 @@ export async function GET(req: Request) {
 
   const runs = rows.map((row) => {
     const conversationId = (enterprise ? row.enterpriseConversationId : row.conversationId) || null;
+    const shown = agentRunShownState(row);
     return {
       id: row.id,
-      status: row.status,
+      status: shown.status,
       conversationId,
       title: conversationId ? titles.get(conversationId) || null : null,
       currentStep: row.currentStep,
@@ -68,7 +70,7 @@ export async function GET(req: Request) {
       estimatedCost: Number(row.estimatedCost),
       startedAt: row.startedAt,
       endedAt: row.completedAt || row.cancelledAt,
-      failureCategory: row.status === "FAILED" ? classifyAiAgentFailure(row.reasonCode, row.status) : null,
+      failureCategory: shown.status === "FAILED" ? classifyAiAgentFailure(shown.reasonCode, shown.status) : null,
     };
   // A deleted or foreign conversation hides its run.
   }).filter((run) => run.conversationId && run.title !== null);

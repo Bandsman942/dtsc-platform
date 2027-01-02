@@ -49,6 +49,15 @@ assert.doesNotMatch(work, /promptJson|messages|metadataJson|pendingQuestionJson/
 // The reload recovery keeps its rule: it never assumes an HTTP stream survived.
 assert.doesNotMatch(read(contract.activeRoute), /status: \{ in: \[[^\]]*"RUNNING"/);
 
+// A run the server stopped mid-way reads as stopped after the function's own limit, in the list and the follow-up.
+assert.match(background, /export const AGENT_RUN_STALE_MS = 6 \* 60 \* 1000;/);
+assert.match(background, /run\.status === "RUNNING" && now - run\.updatedAt\.getTime\(\) > AGENT_RUN_STALE_MS\) return \{ status: "FAILED", reasonCode: "SERVER_INTERRUPTED" \}/);
+assert.match(work, /const shown = agentRunShownState\(row\);/);
+const runRoute = read("app/api/ai/agent/runs/[id]/route.ts");
+assert.match(runRoute, /const shown = agentRunShownState\(run\);/);
+assert.match(runRoute, /status: shown\.status,/);
+assert.doesNotMatch(runRoute, /prisma\.aiAgentRun\.update/, "reading never rewrites a run");
+
 // 4. The panel: a hint while it works, the limit in minutes, the cost at the end, the list in both modes.
 const panel = read(contract.panel);
 assert.match(panel, /export function agentDurationLimit/);
