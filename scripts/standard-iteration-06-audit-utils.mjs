@@ -103,7 +103,9 @@ const profiles = {
   },
   rbac: () => {
     has("prisma/schema.prisma", "model EnterpriseOrganizationRole");
-    has("lib/enterprise/module-access.ts", "organizationRoleAssignments");
+    // The roles are read once, for every reader of rights.
+    has("lib/enterprise/module-access.ts", "readMemberRights(organizationId, membership, db)");
+    has("lib/enterprise/governance/member-rights.ts", "organizationRoleAssignments");
     has("app/api/enterprise/[organizationId]/members/[memberId]/route.ts", "LAST_ADMIN_PROTECTED");
   },
   modules: () => {

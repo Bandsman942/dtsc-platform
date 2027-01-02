@@ -1,3 +1,13 @@
+## Droits des collaborateurs · #1564
+
+- [ ] Une personne sans poste ni rôle ouvre Tâches, Demandes, Validations, Réunions et Documents. Achats, Rapports et Workflows lui sont refusés.
+- [ ] Un rôle « Lecture des rapports » ajoute Rapports sans retirer le travail quotidien. Le retirer laisse le socle.
+- [ ] Chaque case n’ouvre que son module. Aucune n’ouvre Administration entreprise.
+- [ ] Le poste « Gérant » d’une boutique indique qu’il administre l’entreprise. Décocher la mention lui retire cette administration.
+- [ ] Enregistrer un poste sans rien cocher de nouveau ne change pas ses droits.
+- [ ] Une personne retirée puis invitée à nouveau n’a que ce que donne la nouvelle invitation.
+- [ ] Le propriétaire et les administrateurs gardent tous leurs accès.
+
 ## Rapports publiés · #1557
 
 - [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.

@@ -207,8 +207,6 @@
       "routePath": "/enterprise-relationship-benefits",
       "workspaceKey": "ENTERPRISE_RELATIONSHIP_BENEFITS",
       "permissionPrefixes": [
-        "enterprise.admin.",
-        "enterprise.identity.",
         "enterprise.relationships."
       ],
       "accessPolicy": "POSITION_PERMISSION",

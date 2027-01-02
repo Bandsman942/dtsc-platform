@@ -4,7 +4,8 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { sendEnterpriseInvitationEmail } from "@/lib/enterprise-invitations-mail";
 import { isEnterpriseInvitableRole } from "@/lib/enterprise/member-invitation-roles";
-import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { administrationRightsOf } from "@/lib/enterprise/governance/module-rights";
+import { enterprisePeopleAccess, withdrawMemberAccess } from "@/lib/enterprise/governance/people-access";
 import { notifyUser } from "@/lib/notifications";
 import { withDtscMark } from "@/lib/enterprise/enterprise-members-loader";
 import { prisma } from "@/lib/prisma";
@@ -25,13 +26,8 @@ export async function GET(req: Request, { params }: Params) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   const { organizationId } = await params;
-  const access = await resolveEnterpriseModuleAccess({
-    userId: session.userId,
-    organizationId,
-    moduleCode: "COLLABORATORS_POSITIONS",
-    action: "manage",
-  });
-  if (!access.allowed) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  const access = await enterprisePeopleAccess(session.userId, organizationId);
+  if (!access) return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
 
   const url = new URL(req.url);
   const rawPage = Number(url.searchParams.get("page") || 1);
@@ -97,13 +93,8 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const { organizationId } = await params;
-  const adminAccess = await resolveEnterpriseModuleAccess({
-    userId: session.userId,
-    organizationId,
-    moduleCode: "COLLABORATORS_POSITIONS",
-    action: "manage",
-  });
-  if (!adminAccess.allowed) {
+  const access = await enterprisePeopleAccess(session.userId, organizationId);
+  if (!access) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden", message: "Seul un administrateur autorisé de cette entreprise peut inviter des collaborateurs." }, { status: 403 });
   }
@@ -152,7 +143,7 @@ export async function POST(req: Request, { params }: Params) {
     parsed.data.positionId
       ? prisma.enterprisePosition.findFirst({
           where: { id: parsed.data.positionId, organizationId, isActive: true },
-          select: { id: true, positionCode: true, labelFr: true },
+          select: { id: true, positionCode: true, labelFr: true, permissionsJson: true },
         })
       : Promise.resolve(null),
     prisma.enterpriseOrganizationSecurityPolicy.findUnique({ where: { organizationId } }),
@@ -205,29 +196,39 @@ export async function POST(req: Request, { params }: Params) {
   const role = rawPayload && typeof rawPayload === "object" && "role" in rawPayload
     ? parsed.data.role
     : isEnterpriseInvitableRole(configuredRole) ? configuredRole : parsed.data.role;
-  const membership = await prisma.organizationMember.upsert({
-    where: { organizationId_userId: { organizationId, userId: targetUser.id } },
-    update: {
-      role,
-      positionId: position?.id || null,
-      positionCode: position?.positionCode || null,
-      positionTitle: position?.labelFr || null,
-      status: "INVITED",
-      removedAt: null,
-      joinedAt: null,
-      invitedBy: session.userId,
-    },
-    create: {
-      organizationId,
-      userId: targetUser.id,
-      role,
-      positionId: position?.id || null,
-      positionCode: position?.positionCode || null,
-      positionTitle: position?.labelFr || null,
-      status: "INVITED",
-      invitedBy: session.userId,
-      joinedAt: null,
-    },
+  // Whoever only manages the people brings a collaborator in: the other statuses, and a position that administers, are an administrator's to give.
+  if (access === "PEOPLE" && (!["MEMBER", "GUEST"].includes(role) || (position && administrationRightsOf(position).length) || (existingMembership && !existingMembership.removedAt))) {
+    await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_INVITATION_DENIED", entity: "Organization", entityId: organizationId, request: req, result: "DENIED", reasonCode: "PEOPLE_ACCESS_LIMITED", riskLevel: "HIGH" });
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { organizationId, reasonCode: "PEOPLE_ACCESS_LIMITED" } });
+    return NextResponse.json({ error: "PEOPLE_ACCESS_LIMITED", reasonCode: "PEOPLE_ACCESS_LIMITED", message: "Seul un administrateur de l’entreprise peut donner ce statut ou ce poste." }, { status: 403 });
+  }
+  const membership = await prisma.$transaction(async (tx) => {
+    // Someone who comes back starts again with what this invitation gives, and nothing from before.
+    if (existingMembership) await withdrawMemberAccess(tx, { organizationId, memberId: existingMembership.id, userId: targetUser.id, actorUserId: session.userId });
+    return tx.organizationMember.upsert({
+      where: { organizationId_userId: { organizationId, userId: targetUser.id } },
+      update: {
+        role,
+        positionId: position?.id || null,
+        positionCode: position?.positionCode || null,
+        positionTitle: position?.labelFr || null,
+        status: "INVITED",
+        removedAt: null,
+        joinedAt: null,
+        invitedBy: session.userId,
+      },
+      create: {
+        organizationId,
+        userId: targetUser.id,
+        role,
+        positionId: position?.id || null,
+        positionCode: position?.positionCode || null,
+        positionTitle: position?.labelFr || null,
+        status: "INVITED",
+        invitedBy: session.userId,
+        joinedAt: null,
+      },
+    });
   });
   const invitationTargetUrl = `/enterprise-invitations?organizationId=${encodeURIComponent(organizationId)}`;
   const invitationMessage = parsed.data.message?.trim() || `Vous êtes invité à rejoindre l'espace privé de ${organization.name}.`;

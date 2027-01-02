@@ -1,23 +1,10 @@
-import { Prisma } from "@prisma/client";
 import { ENTERPRISE_ADMIN_ROLES } from "@/lib/enterprise-sector-templates";
+import { MEMBER_RIGHTS_SELECT, readMemberRights } from "@/lib/enterprise/governance/member-rights";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import type { SessionPayload } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 
 export type WorkflowPermission = "read" | "create" | "edit" | "publish" | "retire" | "start" | "view_runs" | "retry" | "cancel";
-
-function permissions(value: Prisma.JsonValue | null | undefined): string[] {
-  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
-  if (value && typeof value === "object") {
-    const nested = (value as Record<string, unknown>).permissions;
-    if (Array.isArray(nested)) return nested.filter((item): item is string => typeof item === "string");
-  }
-  return [];
-}
-
-function grants(list: string[], permission: WorkflowPermission) {
-  return list.includes("enterprise.admin.manage") || list.includes("enterprise.workflows.manage") || list.includes(`enterprise.workflows.${permission}`);
-}
 
 /**
  * Resolves workflow RBAC exclusively from the active client tenant, its live
@@ -34,36 +21,18 @@ export async function getEnterpriseWorkflowAccess(session: SessionPayload, organ
 export async function resolveWorkflowRights(userId: string, organizationId: string) {
   const membership = await prisma.organizationMember.findFirst({
     where: { organizationId, userId, status: "ACTIVE", removedAt: null, organization: { organizationType: "CLIENT", status: "ACTIVE", deletedAt: null } },
-    select: {
-      role: true, positionId: true, positionCode: true,
-      organizationRoleAssignments: {
-        where: { revokedAt: null, role: { isActive: true, archivedAt: null } },
-        select: { role: { select: { permissionsJson: true } } },
-      },
-    },
+    select: MEMBER_RIGHTS_SELECT,
   });
   if (!membership) return null;
 
-  const [position, moduleDecision] = await Promise.all([
-    membership.positionId || membership.positionCode
-      ? prisma.enterprisePosition.findFirst({
-          where: { organizationId, isActive: true, OR: [
-            ...(membership.positionId ? [{ id: membership.positionId }] : []),
-            ...(membership.positionCode ? [{ positionCode: membership.positionCode }] : []),
-          ] },
-          select: { permissionsJson: true },
-        })
-      : Promise.resolve(null),
+  const [rights, moduleDecision] = await Promise.all([
+    readMemberRights(organizationId, membership),
     resolveEnterpriseModuleAccess({ userId, organizationId, moduleCode: "WORKFLOWS", action: "read" }),
   ]);
   if (!moduleDecision.allowed) return null;
 
-  const list = [...new Set([
-    ...permissions(position?.permissionsJson),
-    ...membership.organizationRoleAssignments.flatMap((item) => permissions(item.role.permissionsJson)),
-  ])];
-  const admin = ENTERPRISE_ADMIN_ROLES.has(membership.role);
-  const allow = (permission: WorkflowPermission) => admin || grants(list, permission);
+  const all = ENTERPRISE_ADMIN_ROLES.has(membership.role) || rights.administersCompany || rights.permissions.has("enterprise.workflows.manage");
+  const allow = (permission: WorkflowPermission) => all || rights.permissions.has(`enterprise.workflows.${permission}`);
   return {
     membership: { role: membership.role, positionId: membership.positionId, positionCode: membership.positionCode },
     canRead: true,

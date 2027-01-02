@@ -457,7 +457,7 @@
       "routeKind": "SECTOR_HEALTH",
       "routePath": "/enterprise-modules/CARE_TEAM",
       "workspaceKey": "HEALTH_STAFF",
-      "permissionPrefixes": ["health.staff.", "enterprise.admin.members."],
+      "permissionPrefixes": ["health.staff."],
       "accessPolicy": "POSITION_PERMISSION",
       "minimumPlan": "ENTERPRISE",
       "requiresActiveSubscription": true,

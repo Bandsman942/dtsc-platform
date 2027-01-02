@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import { requireEnterpriseGovernanceAccess } from "@/lib/enterprise/governance/access";
 import { deriveTenantPermissionsFromCapabilities } from "@/lib/enterprise/governance/permission-catalog";
+import { administrationRightsOf, rightsKeptOnSave } from "@/lib/enterprise/governance/module-rights";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -28,6 +29,7 @@ const guidedPositionSchema = z.object({
   isActive: z.boolean().default(true),
   capabilities: z.array(capabilitySchema).max(200).default([]),
   preservePermissions: z.boolean().default(false),
+  keepAdministration: z.boolean().default(true),
 });
 
 function generatedPositionCode(label: string) {
@@ -73,6 +75,10 @@ export async function POST(req: Request, { params }: Params) {
 
   const positionCode = existing?.positionCode || generatedPositionCode(data.label);
   const before = existing || undefined;
+  // No box shows the administration of the company: a position that carries it keeps it, until someone takes it away on purpose.
+  const administration = existing && data.keepAdministration ? administrationRightsOf(existing) : [];
+  const kept = existing ? rightsKeptOnSave(existing, data.capabilities, derived.enabledModules) : [];
+  const permissions = [...new Set([...administration, ...kept, ...derived.permissions])];
   const position = await prisma.enterprisePosition.upsert({
     where: { organizationId_positionCode: { organizationId, positionCode } },
     create: {
@@ -86,7 +92,7 @@ export async function POST(req: Request, { params }: Params) {
       hierarchyLevel: data.hierarchyLevel,
       isActive: data.isActive,
       isKeyPosition: data.isKeyPosition,
-      permissionsJson: derived.permissions as Prisma.InputJsonValue,
+      permissionsJson: permissions as Prisma.InputJsonValue,
     },
     update: {
       labelFr: data.label,
@@ -97,7 +103,7 @@ export async function POST(req: Request, { params }: Params) {
       hierarchyLevel: data.hierarchyLevel,
       isActive: data.isActive,
       isKeyPosition: data.isKeyPosition,
-      ...(data.preservePermissions ? {} : { permissionsJson: derived.permissions as Prisma.InputJsonValue }),
+      ...(data.preservePermissions ? {} : { permissionsJson: permissions as Prisma.InputJsonValue }),
     },
   });
 
@@ -112,7 +118,7 @@ export async function POST(req: Request, { params }: Params) {
     riskLevel: "HIGH",
     before: before as unknown as Prisma.InputJsonValue | undefined,
     after: position as unknown as Prisma.InputJsonValue,
-    metadata: { organizationId, moduleCount: derived.modules.length, permissionCount: data.preservePermissions && existing && Array.isArray(existing.permissionsJson) ? existing.permissionsJson.length : derived.permissions.length, permissionsPreserved: data.preservePermissions && Boolean(existing) },
+    metadata: { organizationId, moduleCount: derived.modules.length, permissionCount: data.preservePermissions && existing && Array.isArray(existing.permissionsJson) ? existing.permissionsJson.length : permissions.length, permissionsPreserved: data.preservePermissions && Boolean(existing) },
   });
   return NextResponse.json({ ok: true, position }, { status: existing ? 200 : 201 });
 }

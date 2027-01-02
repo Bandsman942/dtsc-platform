@@ -27,9 +27,11 @@ const told = async (type) => (await prisma.notification.findMany({ where: { orga
 
 try {
   await prisma.organization.create({ data: { id: org, name: org, status: "ACTIVE", organizationType: "CLIENT", country: "CD", timezone: "Africa/Kinshasa", sectorCode: "PHARMACY" } });
+  // Reports and Workflows are not in the common base (#1564): whoever reads them has a position that gives them.
+  const reader = await prisma.enterprisePosition.create({ data: { organizationId: org, positionCode: "READER", labelFr: "Lecture", labelEn: "Reading", hierarchyLevel: 1, permissionsJson: ["enterprise.reports.view", "enterprise.workflows.view"] } });
   for (const [name, role] of [["boss", "OWNER"], ["chief", "ADMIN_ENTREPRISE"], ["clerk", "MEMBER"], ["other", "MEMBER"]]) {
     await prisma.user.create({ data: { id: id(name), email: `${id(name)}@example.test`, name, passwordHash: "not-a-login", locale: name === "chief" ? "en" : "fr" } });
-    await prisma.organizationMember.create({ data: { organizationId: org, userId: id(name), role, status: "ACTIVE", joinedAt: new Date() } });
+    await prisma.organizationMember.create({ data: { organizationId: org, userId: id(name), role, status: "ACTIVE", joinedAt: new Date(), ...(role === "MEMBER" ? { positionId: reader.id, positionCode: reader.positionCode } : {}) } });
   }
   const department = await prisma.enterpriseDepartment.create({ data: { organizationId: org, departmentCode: "D", labelFr: "Caisse", labelEn: "Till" } });
 
@@ -77,7 +79,9 @@ try {
   const canOpen = async (name, reportId) => { const canSeeAll = ["boss", "chief"].includes(name); return Boolean(await prisma.enterpriseReport.findFirst({ where: { AND: [{ id: reportId }, enterpriseReportVisibilityWhere({ organizationId: org, userId: id(name), canSeeAll, limits: await reports.reportLimits(org, id(name), canSeeAll) })] } })); };
   const readBy = async (reportId) => { const names = []; for (const name of ["boss", "chief", "clerk", "other"]) if (await canOpen(name, reportId)) names.push(name); return names; };
   assert.deepEqual(await readBy(report.id), ["boss", "chief"]);
-  // Once published, everyone who has access to reports reads it, and is told once. Whoever left the company is not.
+  // Once published, everyone who has access to reports reads it, and is told once. Whoever left the company is not, nor whoever has no position that gives Reports.
+  await prisma.user.create({ data: { id: id("plain"), email: `${id("plain")}@example.test`, name: "plain", passwordHash: "not-a-login" } });
+  await prisma.organizationMember.create({ data: { organizationId: org, userId: id("plain"), role: "MEMBER", status: "ACTIVE", joinedAt: new Date() } });
   await prisma.user.create({ data: { id: id("gone"), email: `${id("gone")}@example.test`, name: "gone", passwordHash: "not-a-login" } });
   await prisma.organizationMember.create({ data: { organizationId: org, userId: id("gone"), role: "MEMBER", status: "ACTIVE", joinedAt: new Date(), removedAt: new Date() } });
   await transitionEnterpriseReport(org, report.id, id("boss"), { action: "PUBLISH", revision: report.revision });

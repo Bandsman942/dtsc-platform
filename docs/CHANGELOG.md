@@ -1,3 +1,13 @@
+## 2027-01-02 — v1.115.0 candidate — Calcul des droits des collaborateurs unifié (#1564)
+
+- Décision du propriétaire : toute personne a Tâches, Demandes, Validations, Réunions et Documents. Un poste ou un rôle ajoute ses modules et n’en retire aucun. Achats, Rapports et Workflows demandent un poste ou un rôle.
+- Une case d’un poste ou d’un rôle ouvre un module, et un seul. L’administration de l’entreprise ne se donne par aucune case ; le formulaire d’un poste livré avec elle l’indique et permet de la retirer.
+- Enregistrer un poste sans toucher aux cases d’un module garde ses droits fins.
+- Une personne chargée des collaborateurs invite, suspend et retire. Elle ne décide d’aucun droit et n’agit pas sur les administrateurs.
+- Quitter l’entreprise retire les rôles, les boutiques, la vue globale des finances et l’affectation de soins. Une nouvelle invitation repart de ce qu’elle donne.
+- Un seul calcul pour les modules, la caisse, les workflows, les activités et les outils de l’assistant.
+- Aucune migration, aucune variable d’environnement. [Règles](ERP_RBAC_CAPABILITY_CONTRACT.md#droits-dune-personne).
+
 ## 2027-01-02 — v1.114.0 candidate — Rapports publiés ouverts aux lecteurs du module (#1557)
 
 - Décision du propriétaire : un rapport publié est lu et téléchargé par toute personne qui a accès à Rapports. Non publié, il reste à son auteur et aux responsables. Les rapports déjà publiés suivent la même règle.

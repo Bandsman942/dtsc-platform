@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { canUseFeature } from "@/lib/billing/entitlements";
+import { MEMBER_RIGHTS_SELECT, readMemberRights } from "@/lib/enterprise/governance/member-rights";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { canonicalSectorActivityDestination } from "@/lib/enterprise/sector-activity-canonical-handoffs";
 import { RETAIL_SECTOR_CODE } from "@/lib/enterprise/retail/constants";
@@ -47,10 +48,6 @@ function isEnterpriseAdminRole(role: string | null | undefined) {
   return role ? ENTERPRISE_ADMIN_ROLES.has(role) : false;
 }
 
-function permissionList(value: Prisma.JsonValue | null | undefined) {
-  return Array.isArray(value) ? value.filter((permission): permission is string => typeof permission === "string") : [];
-}
-
 async function getEnterpriseAccessContext(userId: string, organizationId: string) {
   const membership = await prisma.organizationMember.findFirst({
     where: {
@@ -60,25 +57,13 @@ async function getEnterpriseAccessContext(userId: string, organizationId: string
       removedAt: null,
       organization: { status: "ACTIVE", deletedAt: null, organizationType: "CLIENT" },
     },
-    select: { role: true, positionId: true, positionCode: true, organization: { select: { sectorCode: true } } },
+    select: { ...MEMBER_RIGHTS_SELECT, organization: { select: { sectorCode: true } } },
   });
   if (!membership) {
     return null;
   }
-  const position = membership.positionId || membership.positionCode
-    ? await prisma.enterprisePosition.findFirst({
-        where: {
-          organizationId,
-          isActive: true,
-          OR: [
-            ...(membership.positionId ? [{ id: membership.positionId }] : []),
-            ...(membership.positionCode ? [{ positionCode: membership.positionCode }] : []),
-          ],
-        },
-        select: { permissionsJson: true },
-      })
-    : null;
-  return { role: membership.role, permissions: permissionList(position?.permissionsJson), sectorCode: membership.organization.sectorCode };
+  const rights = await readMemberRights(organizationId, membership);
+  return { role: membership.role, permissions: [...rights.permissions], administersCompany: rights.administersCompany, sectorCode: membership.organization.sectorCode };
 }
 
 export function hasEnterprisePermission(permissions: string[], permission: string) {
@@ -207,7 +192,7 @@ export async function canManageEnterpriseAdministration(userId: string, organiza
   if (isEnterpriseAdminRole(access.role)) {
     return true;
   }
-  return hasEnterprisePermission(access.permissions, "enterprise.admin.manage") || hasEnterprisePermission(access.permissions, "enterprise.admin.members.manage");
+  return access.administersCompany;
 }
 
 /**

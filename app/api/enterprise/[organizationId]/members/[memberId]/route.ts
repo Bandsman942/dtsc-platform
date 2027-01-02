@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
-import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { administersCompany, enterprisePeopleAccess, withdrawMemberAccess } from "@/lib/enterprise/governance/people-access";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -9,15 +9,7 @@ import { enterpriseMemberUpdateSchema } from "@/lib/validators";
 
 type Params = { params: Promise<{ organizationId: string; memberId: string }> };
 
-async function canManageMembers(userId: string, organizationId: string) {
-  const access = await resolveEnterpriseModuleAccess({
-    userId,
-    organizationId,
-    moduleCode: "COLLABORATORS_POSITIONS",
-    action: "manage",
-  });
-  return access.allowed;
-}
+const PEOPLE_LIMIT = { error: "PEOPLE_ACCESS_LIMITED", reasonCode: "PEOPLE_ACCESS_LIMITED", message: "Seul un administrateur de l’entreprise peut faire ce changement." };
 
 export async function PATCH(req: Request, { params }: Params) {
   const startedAt = Date.now();
@@ -36,7 +28,8 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Too many requests", message: "Trop d'actions sur les collaborateurs." }, { status: 429 });
   }
   const { organizationId, memberId } = await params;
-  if (!(await canManageMembers(session.userId, organizationId))) {
+  const access = await enterprisePeopleAccess(session.userId, organizationId);
+  if (!access) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden", message: "Accès administration entreprise refusé." }, { status: 403 });
   }
@@ -48,7 +41,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const data = parsed.data;
   const member = await prisma.organizationMember.findFirst({
     where: { id: memberId, organizationId, removedAt: null },
-    select: { id: true, userId: true, role: true, status: true },
+    select: { id: true, userId: true, role: true, status: true, positionId: true, positionCode: true },
   });
   if (!member) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
@@ -57,6 +50,12 @@ export async function PATCH(req: Request, { params }: Params) {
   if (member.userId === session.userId && (data.action === "remove" || data.status === "REMOVED")) {
     await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Self removal forbidden", message: "Vous ne pouvez pas retirer votre propre accès depuis cette action." }, { status: 409 });
+  }
+  // Whoever only manages the people changes no right, and acts neither on themselves nor on an administrator.
+  if (access === "PEOPLE" && (data.action === "update" || data.role || data.status || data.positionId !== undefined || member.userId === session.userId || await administersCompany(organizationId, member))) {
+    await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_MEMBER_CHANGE_DENIED", entity: "OrganizationMember", entityId: memberId, request: req, result: "DENIED", reasonCode: "PEOPLE_ACCESS_LIMITED", riskLevel: "HIGH" });
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { organizationId, reasonCode: "PEOPLE_ACCESS_LIMITED" } });
+    return NextResponse.json(PEOPLE_LIMIT, { status: 403 });
   }
   const criticalAdminRoles = new Set(["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"]);
   // Une mutation client ne remplace jamais un grant administratif émis par DTSC.
@@ -125,22 +124,27 @@ export async function PATCH(req: Request, { params }: Params) {
       { status: 409 },
     );
   }
-  const updated = await prisma.organizationMember.update({
-    where: { id: memberId },
-    data: {
-      ...(data.role ? { role: data.role } : {}),
-      ...(nextStatus ? { status: nextStatus } : {}),
-      ...(data.action === "remove" || nextStatus === "REMOVED" ? { removedAt: now } : {}),
-      ...(data.action === "restore" || nextStatus === "ACTIVE" ? { removedAt: null } : {}),
-      ...(typeof data.positionId !== "undefined"
-        ? {
-            positionId: position?.id || null,
-            positionCode: position?.positionCode || null,
-            positionTitle: position?.labelFr || null,
-          }
-        : {}),
-    },
-    include: { user: { select: { id: true, name: true, email: true } } },
+  const leaves = nextStatus === "REMOVED";
+  const { updated, withdrawn } = await prisma.$transaction(async (tx) => {
+    const withdrawn = leaves ? await withdrawMemberAccess(tx, { organizationId, memberId, userId: member.userId, actorUserId: session.userId }) : undefined;
+    const updated = await tx.organizationMember.update({
+      where: { id: memberId },
+      data: {
+        ...(data.role ? { role: data.role } : {}),
+        ...(nextStatus ? { status: nextStatus } : {}),
+        ...(leaves ? { removedAt: now } : {}),
+        ...(data.action === "restore" || nextStatus === "ACTIVE" ? { removedAt: null } : {}),
+        ...(typeof data.positionId !== "undefined"
+          ? {
+              positionId: position?.id || null,
+              positionCode: position?.positionCode || null,
+              positionTitle: position?.labelFr || null,
+            }
+          : {}),
+      },
+      include: { user: { select: { id: true, name: true, email: true } } },
+    });
+    return { updated, withdrawn };
   });
   await writeAuditLog({
     userId: session.userId,
@@ -148,7 +152,7 @@ export async function PATCH(req: Request, { params }: Params) {
     entity: "OrganizationMember",
     entityId: memberId,
     request: req,
-    metadata: { organizationId, action: data.action, role: data.role, positionId: position?.id || null, status: nextStatus },
+    metadata: { organizationId, action: data.action, role: data.role, positionId: position?.id || null, status: nextStatus, ...(withdrawn ? { withdrawn } : {}) },
   });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, memberId } });
   return NextResponse.json({ ok: true, member: updated });
@@ -171,11 +175,12 @@ export async function DELETE(req: Request, { params }: Params) {
     return NextResponse.json({ error: "Too many requests", message: "Trop d'actions sur les collaborateurs." }, { status: 429 });
   }
   const { organizationId, memberId } = await params;
-  if (!(await canManageMembers(session.userId, organizationId))) {
+  const access = await enterprisePeopleAccess(session.userId, organizationId);
+  if (!access) {
     await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Forbidden", message: "Accès administration entreprise refusé." }, { status: 403 });
   }
-  const member = await prisma.organizationMember.findFirst({ where: { id: memberId, organizationId, removedAt: null }, select: { userId: true } });
+  const member = await prisma.organizationMember.findFirst({ where: { id: memberId, organizationId, removedAt: null }, select: { userId: true, role: true, positionId: true, positionCode: true } });
   if (!member) {
     await writeApiLog({ request: req, statusCode: 404, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Not found", message: "Collaborateur introuvable." }, { status: 404 });
@@ -184,8 +189,13 @@ export async function DELETE(req: Request, { params }: Params) {
     await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt });
     return NextResponse.json({ error: "Self removal forbidden", message: "Vous ne pouvez pas retirer votre propre accès depuis cette action." }, { status: 409 });
   }
-  const fullMember = await prisma.organizationMember.findFirst({ where: { id: memberId, organizationId, removedAt: null }, select: { role: true } });
-  if (fullMember && ["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"].includes(fullMember.role)) {
+  // Whoever only manages the people changes no right, and never acts on an administrator.
+  if (access === "PEOPLE" && await administersCompany(organizationId, member)) {
+    await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_MEMBER_CHANGE_DENIED", entity: "OrganizationMember", entityId: memberId, request: req, result: "DENIED", reasonCode: "PEOPLE_ACCESS_LIMITED", riskLevel: "HIGH" });
+    await writeApiLog({ request: req, statusCode: 403, userId: session.userId, startedAt, metadata: { organizationId, reasonCode: "PEOPLE_ACCESS_LIMITED" } });
+    return NextResponse.json(PEOPLE_LIMIT, { status: 403 });
+  }
+  if (["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"].includes(member.role)) {
     const remainingCriticalAdmins = await prisma.organizationMember.count({ where: { organizationId, id: { not: memberId }, status: "ACTIVE", removedAt: null, role: { in: ["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"] } } });
     if (remainingCriticalAdmins === 0) {
       await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_LAST_ADMIN_CHANGE_BLOCKED", entity: "OrganizationMember", entityId: memberId, request: req, result: "DENIED", reasonCode: "LAST_ADMIN_PROTECTED", riskLevel: "CRITICAL" });
@@ -193,8 +203,11 @@ export async function DELETE(req: Request, { params }: Params) {
     }
   }
   const now = new Date();
-  await prisma.organizationMember.update({ where: { id: memberId }, data: { status: "REMOVED", removedAt: now } });
-  await writeAuditLog({ userId: session.userId, action: "ENTERPRISE_MEMBER_REMOVED", entity: "OrganizationMember", entityId: memberId, request: req, metadata: { organizationId } });
+  const withdrawn = await prisma.$transaction(async (tx) => {
+    await tx.organizationMember.update({ where: { id: memberId }, data: { status: "REMOVED", removedAt: now } });
+    return withdrawMemberAccess(tx, { organizationId, memberId, userId: member.userId, actorUserId: session.userId });
+  });
+  await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_MEMBER_REMOVED", entity: "OrganizationMember", entityId: memberId, request: req, metadata: { organizationId, withdrawn } });
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, memberId } });
   return NextResponse.json({ ok: true });
 }

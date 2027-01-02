@@ -6,7 +6,8 @@ const checks = [
   ["annuaire tenant-scoped paginé", () => {
     const code = source("app/api/enterprise/[organizationId]/members/route.ts");
     assert.match(code, /export async function GET/);
-    assert.match(code, /resolveEnterpriseModuleAccess/);
+    assert.match(code, /enterprisePeopleAccess\(session\.userId, organizationId\)/);
+    assert.match(source("lib/enterprise/governance/people-access.ts"), /resolveEnterpriseModuleAccess\(\{ userId, organizationId, moduleCode: "COLLABORATORS_POSITIONS", action: "manage" \}\)/);
     assert.match(code, /organizationId,\s*removedAt: null/);
     assert.match(code, /skip:\s*\(page - 1\) \* pageSize/);
     assert.match(code, /organizationMember\.groupBy/);
