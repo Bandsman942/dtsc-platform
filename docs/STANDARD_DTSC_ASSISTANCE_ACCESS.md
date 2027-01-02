@@ -44,7 +44,11 @@ La fonction est fermée par défaut : Console → Plateforme → Réglages, « A
 
 ## Avant d’activer
 
-Ajouter à la politique de confidentialité la phrase qui annonce cet accès, selon [Textes légaux](LEGAL_TEXTS.md). Le propriétaire relit le texte et active le réglage.
+1. La politique de confidentialité annonce cet accès depuis la version du 2 janvier 2027 (#1552) : articles « Pourquoi nous les utilisons », « Santé et autres données sensibles », « Qui voit vos données » et « Combien de temps nous les gardons ».
+2. Prévenir par écrit les entreprises dont le contrat est en cours, selon [Textes légaux](LEGAL_TEXTS.md).
+3. Le propriétaire active le réglage.
+
+Un nouveau sujet, une durée plus longue ou un droit de modifier change la politique dans la même PR : `scripts/qa-legal-texts-1355.mjs` le vérifie.
 
 ## Contrôles
 

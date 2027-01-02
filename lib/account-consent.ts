@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { publicHref } from "@/lib/public-urls";
 
 export const ACCOUNT_CONSENT_TYPE = "ACCOUNT_TERMS_AND_PRIVACY";
-export const ACCOUNT_LEGAL_DOCUMENT_VERSION = "2026-12-31";
+export const ACCOUNT_LEGAL_DOCUMENT_VERSION = "2027-01-03";
 
 export type AccountConsentLocale = "fr" | "en";
 /** Sentence in pieces: a piece with a path is a link on the screen. */

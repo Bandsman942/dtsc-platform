@@ -8,8 +8,8 @@ const prefix = `qa1356-${Date.now()}`;
 const password = `Recette-${prefix}-A1!`;
 const code = "123456";
 const sentences = {
-  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 31 décembre 2026.",
-  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 31 December 2026.",
+  fr: "J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 3 janvier 2027.",
+  en: "I accept the DTSC Terms of Use and Privacy Policy, version of 3 January 2027.",
 };
 const texts = {
   fr: { name: "Nom complet", company: "Organisation (facultatif)", email: "Email professionnel", password: "Mot de passe", confirm: "Confirmer le mot de passe", submit: "Créer mon compte", code: "Code de vérification", verify: "Vérifier et créer le compte", tick: "Cochez cette case pour créer votre compte." },
@@ -95,7 +95,7 @@ for (const locale of ["fr", "en"]) {
     expect(user.locale).toBe(locale);
     const proofs = await db.accountConsentRecord.findMany({ where: { userId: user.id } });
     expect(proofs).toHaveLength(1);
-    expect(proofs[0]).toMatchObject({ locale, documentVersion: "2026-12-31", source: "ACCOUNT_SIGN_UP" });
+    expect(proofs[0]).toMatchObject({ locale, documentVersion: "2027-01-03", source: "ACCOUNT_SIGN_UP" });
     expect(proofs[0].metadataJson).toMatchObject({ statement: sentences[locale] });
   });
 }
@@ -109,7 +109,7 @@ test("a text that changes between the two steps creates no account and asks for 
   await page.route("**/api/auth/sign-up", async (route) => {
     const body = route.request().postDataJSON();
     if (!body.otp) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, otpRequired: true, email }) });
-    const answer = await route.fetch({ postData: { ...body, legalStatement: body.legalStatement.replace("2026", "2025") } });
+    const answer = await route.fetch({ postData: { ...body, legalStatement: body.legalStatement.replace("2027", "2025") } });
     expect(answer.status()).toBe(409);
     return route.fulfill({ response: answer });
   });

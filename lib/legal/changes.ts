@@ -4,7 +4,7 @@
  */
 export const legalChanges = [
   {
-    version: "2026-12-31",
+    version: "2027-01-03",
     fr: [
       "La politique de confidentialité dit ce que reçoit OpenAI et qu’il garde les échanges jusqu’à 30 jours dans ses journaux de sécurité, plus longtemps si la loi ou la protection de tiers l’exige.",
       "Elle précise que le texte des documents ajoutés à un assistant est envoyé à OpenAI, et les mots d’une recherche Web à Brave Search.",
@@ -14,6 +14,19 @@ export const legalChanges = [
       "The privacy policy says what OpenAI receives and that it keeps the exchanges for up to 30 days in its safety logs, longer if the law or the protection of others requires it.",
       "It explains that the text of the documents added to an assistant is sent to OpenAI, and the words of a web search to Brave Search.",
       "It gives the periods for notifications, technical logs and attached files that were never sent.",
+    ],
+  },
+  {
+    version: "2027-01-02",
+    fr: [
+      "La politique de confidentialité explique comment une personne de DTSC peut aider une entreprise : avec l’accord d’un administrateur de cette entreprise, en lecture seule et pour 24 heures au plus.",
+      "Elle dit ce que cette personne peut voir et ce qui reste toujours fermé, comme les dossiers de patients, les salaires et les messages.",
+      "Elle signale qu’un compte de DTSC peut être membre de l’espace d’une entreprise. Il porte alors la mention « Compte DTSC ».",
+    ],
+    en: [
+      "The privacy policy explains how a person from DTSC can help a company: with the agreement of an administrator of that company, read-only and for 24 hours at most.",
+      "It says what this person can see and what always stays closed, such as patient files, wages and messages.",
+      "It points out that a DTSC account can be a member of a company’s workspace. It then carries the label “Works for DTSC”.",
     ],
   },
   {

@@ -1,9 +1,18 @@
-## 2027-01-02 — v1.112.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
+## 2027-01-02 — v1.113.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
 
 - Le texte dit qu’OpenAI garde les échanges jusqu’à 30 jours dans ses journaux de sécurité et reçoit le texte entier des documents ajoutés aux sources.
 - Brave Search est cité pour la recherche sur le Web. Durées ajoutées : notifications, journaux techniques, fichiers joints non envoyés.
-- Nouvelle version des textes, `2026-12-31`, proposée aux comptes existants. Chaque ajout est relié au code dans `qa-legal-texts-1355`.
+- Nouvelle version des textes, `2027-01-03`, proposée aux comptes existants. Chaque ajout est relié au code dans `qa-legal-texts-1355`.
 - Aucune migration.
+
+## 2027-01-02 — v1.113.0 candidate — Politique de confidentialité : accès d’assistance (#1552)
+
+- Le texte dit qu’une personne de DTSC peut lire une partie de l’espace d’une entreprise pour l’aider : accord d’un administrateur de cette entreprise, personne nommée, lecture seule, 24 heures au plus, arrêt à tout moment.
+- Il cite ce qui peut être vu et ce qui reste fermé : dossiers de patients et d’élèves, ordonnances, salaires, documents, messages et conversations.
+- Il signale qu’un compte DTSC peut être membre de l’espace d’une entreprise, avec la mention « Compte DTSC », et donne la durée de la liste des écrans ouverts.
+- Nouvelle version des textes, `2027-01-02`, en français et en anglais, proposée aux comptes existants. Les conditions d’utilisation et la politique des cookies ne changent pas.
+- `qa-legal-texts-1355` relie ces phrases au code : durée, sujets, lecture seule, personne nommée et mention affichée.
+- Aucune migration. Le réglage reste fermé.
 
 ## 2027-01-01 — v1.112.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
