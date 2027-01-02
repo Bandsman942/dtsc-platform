@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /** Version of the texts and their digest. A changed text needs both languages, a new version and a new digest. */
-const RELEASE = { version: "2027-01-02", digest: "2667055eb4ad36c5" };
+const RELEASE = { version: "2027-01-03", digest: "01c65d7422c0c593" };
 
 const folder = mkdtempSync(join(tmpdir(), "legal-texts-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
@@ -91,10 +91,23 @@ const facts = [
   ["prisma/schema.prisma", /model EnterpriseAiSetting \{[^}]*retentionDays +Int +@default\(365\)/, "Company assistant: 365 days by default"],
   ["lib/enterprise-ai/retention.ts", /DELETED_CONTENT_DAYS = 29;/, "Company assistant: deleted content erased within 30 days"],
   ["lib/ai/providers/openai-responses.ts", /store: false/, "OpenAI: answers not stored"],
+  ["lib/ai/catalog.ts", /code: "OPENAI",(?:(?!\n};)[\s\S])*?backup: true,/, "OpenAI: answers as a backup"],
+  ["lib/ai/embeddings.ts", /providerCode: "OPENAI",/, "Documents of an assistant: prepared by OpenAI"],
+  ["lib/ai/mcp/public-knowledge-brave.ts", /https:\/\/api\.search\.brave\.com/, "Web search: Brave Search"],
+  ["lib/ai/assistant-attachment-contract.ts", /pendingHours: 24,/, "Attached file never sent: 24 hours"],
+  ["lib/data-retention.ts", /apiLogRetentionDays: 90,\s+apiLogAnonymizeAfterDays: 30,/, "Technical logs: 90 days, shortened after 30"],
+  ["lib/settings.ts", /notificationRetentionDays: 60,/, "Notifications: 60 days by default"],
+  ["lib/notification-retention.ts", /MAX_NOTIFICATION_RETENTION_DAYS = 365;/, "Notifications: 365 days at most"],
   ["lib/ai/providers/openrouter-chat-completions.ts", /data_collection: "deny", zdr: true/, "OpenRouter: no retention, no collection"],
 ];
 for (const [file, pattern, fact] of facts) assert.match(read(file), pattern, `${fact}: the code changed, correct lib/legal in both languages.`);
 assert.match(all, /180 jours/);
+// Every service that receives content from the assistants is named (#1505).
+const providers = documents["privacy-fr"].sections.find((section) => section.id === "prestataires").blocks.find((block) => block.type === "table").rows.map(([name]) => name);
+for (const name of ["OpenRouter", "OpenAI", "Brave Search"]) assert.ok(providers.includes(name), `${name} is missing from the providers.`);
+const brave = read("lib/ai/mcp/public-knowledge-brave.ts");
+assert.deepEqual([...brave.matchAll(/url\.searchParams\.set\("([^"]+)"/g)].map(([, name]) => name).filter((name) => /user|mail|account|organization|name|ip/i.test(name)), [], "The policy says that a web search carries neither name nor account.");
+
 // Help from DTSC (#1552): who reads, what, for how long and who decides. The agreement, the subjects and the label are those of the code.
 const assistance = await load("lib/assistance/catalog.ts");
 assert.equal(Math.max(...assistance.ASSISTANCE_HOURS), 24, "The policy says 24 hours at most.");

@@ -10,6 +10,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 Un rapport publié est désormais lu par toute personne qui a accès au module Rapports (#1557). Elle en est prévenue, l’ouvre et le télécharge. Avant d’être publié, il reste à son auteur et aux responsables. Le coût des ventes demande toujours l’accès à la comptabilité et au stock, et une personne limitée à des boutiques ne lit que les résultats des siennes. La même règle vaut pour la liste, le téléchargement, le tableau de bord et l’assistant. Aucune migration. [Règles](docs/REPORTING_2_634.md#qui-lit-un-rapport-depuis-1557).
 
+La politique de confidentialité dit ce que reçoivent et gardent OpenAI et Brave Search (#1505). Elle donne aussi la durée des notifications, des journaux techniques et des fichiers joints non envoyés. Les comptes existants voient la nouvelle version à l’ouverture.
+
+
 La politique de confidentialité annonce l’accès d’assistance (#1552) : qui peut voir quoi, avec l’accord de qui, pour combien de temps, et ce qui reste toujours fermé. Elle signale aussi les comptes DTSC membres d’une entreprise. Les comptes existants lisent ce qui change à l’ouverture. La fonction reste fermée. [Textes légaux](docs/LEGAL_TEXTS.md).
 
 Rapports et Workflows passent au nouveau design (#1532). Un rapport demande deux choses, lequel et quelle période ; il dit d’abord l’essentiel et ce qui dépasse, puis le détail. Il peut se refaire tout seul, et la personne qui l’a programmé est prévenue quand il est prêt ou s’il manque. Le dernier jour d’une période compte désormais jusqu’à minuit. Un workflow qui s’arrête prévient ceux qui peuvent le relancer, dit pourquoi et quoi corriger, puis reprend où il en était. Ses étapes se lisent et se modifient comme des phrases, aussi sur téléphone. Aucune migration. [Rapports](docs/REPORTING_2_634.md#règles-depuis-1532), [workflows](docs/ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).

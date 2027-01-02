@@ -53,7 +53,7 @@ test("the contents lead to the articles, and each article quotes its laws", asyn
 
 test("version, identity and laws are displayed, without any empty line", async ({ page }) => {
   await page.goto(base + "/politique-cookies", { waitUntil: "load" });
-  await expect(page.getByText("En vigueur le 2 janvier 2027")).toBeVisible();
+  await expect(page.getByText("En vigueur le 3 janvier 2027")).toBeVisible();
   const identity = page.locator("#contact-legal");
   await expect(identity.getByText("DTSC — Data and Tech Solutions Consulting")).toBeVisible();
   await expect(identity.getByRole("link", { name: /@/ })).toHaveAttribute("href", /^mailto:/);

@@ -6,6 +6,11 @@
 - [ ] L’archiver : il quitte la liste du collaborateur.
 - [ ] Publier un rapport de toutes les boutiques : une personne limitée à une boutique ne le voit pas, et n’est pas prévenue.
 
+## Politique de confidentialité et IA · #1505
+
+- [ ] Lire « Intelligence artificielle », « Nos prestataires techniques » et « Combien de temps nous les gardons », en français puis en anglais.
+- [ ] Ouvrir l’application avec un compte existant : la fenêtre résume les changements. « Plus tard » la ferme.
+
 ## Politique de confidentialité et accès d’assistance · #1552
 
 - [ ] Lire « Qui voit vos données », en français puis en anglais, sur un téléphone. Les phrases disent la même chose.
