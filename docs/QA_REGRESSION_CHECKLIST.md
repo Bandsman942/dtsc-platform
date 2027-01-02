@@ -3,6 +3,18 @@
 - [ ] Lire « Intelligence artificielle », « Nos prestataires techniques » et « Combien de temps nous les gardons », en français puis en anglais.
 - [ ] Ouvrir l’application avec un compte existant : la fenêtre résume les changements. « Plus tard » la ferme.
 
+## Rapports et workflows · #1532
+
+- [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.
+- [ ] Rapports : « Nouveau rapport », Achats, Mois dernier. Quitter la page, revenir : il est en préparation, puis prêt en une minute environ.
+- [ ] L’ouvrir : un achat fait le dernier jour au soir y est compté. Le télécharger en PDF.
+- [ ] Le demander sur une période vide : la ligne dit « Rien à compter », et « Reprendre » rouvre les mêmes réponses.
+- [ ] Programmer un rapport chaque semaine : il est dans « Programmés », avec sa prochaine date. Le mettre en pause, puis le reprendre.
+- [ ] Workflows : « Nouveau workflow » depuis « Validation de dépense », puis « Vérifier et publier ».
+- [ ] Envoyer une dépense d’un département sans responsable : une notification arrive sans le nom de la dépense. « À corriger » dit quel département.
+- [ ] Nommer un responsable, puis « Relancer » : le passage attend sa décision.
+- [ ] Modifier le workflow sur téléphone : ajouter « Prévenir quelqu’un », annuler ce changement, le rétablir. L’ancienne version travaille toujours.
+
 ## Accès d’assistance · #1546
 
 - [ ] `pnpm qa:console-assistance`, puis `tests/e2e/issue-1546-console-assistance.spec.mjs`.

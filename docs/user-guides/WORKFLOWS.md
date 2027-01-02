@@ -3,108 +3,73 @@
 
 ## Objectif et périmètre
 
-Le module **Workflows** exécute des processus transverses versionnés. Ce guide décrit la préparation d’un brouillon, sa revue avant publication et le suivi des exécutions.
+Un **workflow** fait les suites tout seul : quand une dépense est envoyée, il demande une décision à la bonne personne, prévient, crée une tâche ou attend une date. Ce guide dit comment suivre les passages, corriger un arrêt et préparer un workflow.
 
-## Définitions et versions
+## Voir ce qui se passe
 
-Une définition contient son déclencheur et ses versions. Une version publiée est immuable. Toute évolution est réalisée dans une nouvelle version brouillon.
+- **À corriger** : les passages arrêtés, qui attendent quelqu’un. Cette vue n’apparaît que s’il y en a.
+- **Workflows** : ce que l’entreprise a prévu, son départ et combien de fois il a servi en 30 jours.
+- **Historique** : chaque fiche passée par un workflow, avec son état.
 
-## Construire un brouillon
+Un passage porte le nom de sa fiche. Ouvrez-le pour lire ce qui s’est passé, étape par étape, ce qui reste à venir et qui est attendu.
 
-Le graphe est composé d’étapes contrôlées : départ, condition, affectation, création de validation, création de tâche, action métier, notification, attente et fin.
+## Corriger un arrêt
 
-Les branches relient deux étapes avec un résultat éventuel. Les erreurs évidentes de saisie, comme un code d’étape dupliqué ou une branche identique, sont signalées localement sans fermer le formulaire.
+Les personnes qui peuvent relancer un workflow reçoivent une notification quand il s’arrête. La fiche du passage dit pourquoi et quoi faire. Par exemple : « Le département Transport n’a pas de responsable. Choisissez-en un dans Collaborateurs et postes. »
 
-Toute modification locale du graphe marque le brouillon comme non enregistré. La publication reste alors désactivée jusqu’à l’enregistrement serveur.
+1. Corrigez la cause.
+2. Touchez **Relancer**. Le passage reprend à l’étape arrêtée ; les étapes déjà faites ne recommencent pas.
 
-## Readiness serveur
+Après plusieurs essais sans succès, **Lancer de nouveau** reprend la même fiche depuis le début. **Annuler ce passage** demande un motif ; ce qui est déjà fait reste.
 
-Le serveur vérifie notamment :
+## Lancer à la main
 
-- la présence et l’unicité des étapes ;
-- le chemin de départ vers une fin ;
-- la cohérence des transitions ;
-- les affectations obligatoires ;
-- les actions métier autorisées ;
-- les références membre/département dans l’organisation active.
+Ouvrez un workflow actif, puis **Lancer**. Choisissez la fiche dans la liste : seules celles que vous pouvez ouvrir, et qui sont à la bonne étape, y figurent. Si la liste est vide, l’écran dit pourquoi et ouvre le module concerné.
 
-Un brouillon comportant un blocage de readiness ne peut pas être publié.
+## Préparer un workflow
 
-## Revue avant publication
+**Nouveau workflow** part d’un modèle ou de zéro. Il crée un brouillon : rien ne se lance avant la publication.
 
-La publication ne repose plus sur un simple acquittement implicite. Utilisez **Revoir et publier**.
+Les étapes se lisent de haut en bas, comme des phrases. Touchez une étape pour la modifier : à côté de la liste sur ordinateur, dans une fenêtre sur téléphone.
 
-La revue plein écran affiche la version exacte candidate, son déclencheur, sa readiness, les blocages, les étapes, leurs paramètres métier lisibles et les branches.
+- **Demander une décision** : quelqu’un accepte ou refuse.
+- **Prévenir quelqu’un** : un message dans ses notifications.
+- **Créer une tâche** : elle arrive dans Tâches.
+- **Poser une question** : la suite dépend de la fiche, par exemple de son montant.
+- **Attendre** : une durée, ou une date de la fiche.
+- **Agir sur la fiche** : par exemple la clôturer.
 
-Le serveur calcule un jeton SHA-256 à partir du snapshot stocké. Au moment de publier, il recharge le brouillon, recalcule la readiness et le jeton. Si le brouillon a changé depuis la revue, la publication est refusée et une nouvelle revue est obligatoire.
+Dans un titre ou un message, écrivez `[titre]`, `[référence]` ou `[workflow]` : ils sont remplacés par ceux de la fiche. **Si oui**, **Si non**, **Si accepté** et **Si refusé** disent où mène chaque réponse.
 
-## Exécutions
+Chaque étape enregistrée est gardée aussitôt. Le menu **…** de la page annule ou rétablit les vingt derniers changements. Si un collègue a modifié le même brouillon entre-temps, votre changement est refusé et la dernière version s’affiche : rien n’est écrasé.
 
-Une exécution reste liée à la version publiée qui l’a créée. La timeline affiche les événements, l’état et le contexte source.
+## Vérifier et publier
 
-Les retries ne sont proposés que pour les états autorisés. Une annulation demande un motif et n’effectue pas de rollback automatique des actions métier déjà réussies.
+**Vérifier et publier** relit la version exacte qui va travailler et signale ce qui manque, avec un lien vers l’étape. Si le brouillon change pendant la lecture, la publication est refusée et il faut relire.
+
+La version publiée ne change plus. Pour la modifier, **Modifier** en prépare une copie ; l’ancienne travaille jusqu’à la publication de la nouvelle, et les passages en cours finissent avec elle. Le départ d’un workflow est fixé à sa première publication.
 
 ## Statuts, validations et traçabilité
 
-Les versions brouillon et publiées, les états d’exécution, les décisions de validation, les retries, les annulations et les événements conservent leur historique. Les effets métier et décisions utilisent leurs clés d’idempotence, les versions publiées ne sont pas modifiées rétroactivement et une revue obsolète ne peut pas publier silencieusement une nouvelle configuration.
+Un workflow est en brouillon, actif ou arrêté. Un passage est en cours, attend une décision ou une date, est arrêté, terminé, refusé ou annulé. Chaque passage garde la version qui l’a créé, ses étapes, leurs auteurs et leurs dates.
 
 ## Accès et permissions
 
-- La création et l’édition de brouillons dépendent des capacités du module.
-- La publication exige `canPublish` côté serveur.
-- Les références utilisateur et département sont contrôlées dans le tenant actif.
-- L’interface n’est jamais la seule barrière de sécurité.
+- Vous voyez les workflows et les passages des modules qui vous sont ouverts. Sans droit de supervision, vous ne voyez que les passages que vous avez lancés ou auxquels vous participez, et seulement votre étape.
+- Lancer, modifier, publier, relancer et annuler sont des droits distincts, donnés par un rôle ou un poste.
+- Celui qui demande ne décide pas.
 
 ## Sécurité et confidentialité
 
-Chaque définition, version, étape, branche et exécution reste limitée à l’organisation active. Le serveur revalide les références membres et départements, les capacités de publication et le snapshot exact avant mutation afin d’empêcher une publication inter-tenant ou fondée sur une revue obsolète.
-
-## Expérience guidée
-
-Les dialogues de création, étape, branche, revue de publication, timeline et actions critiques utilisent la présentation éditeur adaptée au mobile. Les libellés visibles sont fournis en français ou en anglais selon la langue active.
+Une notification donne le nom du workflow, jamais la fiche, le montant ni la cause. Tout reste limité à l’entreprise active, et le serveur vérifie les droits à chaque action.
 
 ## Dépannage
 
-Si **Revoir et publier** est désactivé, enregistrez d’abord les changements locaux et corrigez les blocages de readiness. Si la revue devient obsolète, fermez-la, rechargez le brouillon et ouvrez une nouvelle revue avant publication.
+- **Personne ne peut décider** : le département n’a pas de responsable, ou cette personne n’a pas le droit d’approuver dans le module.
+- **La même personne demande et décide** : choisissez quelqu’un d’autre dans le workflow.
+- **« Vérifier et publier » reste grisé** : ouvrez les étapes marquées « À revoir ».
+- **Un workflow ne se lance pas** : vérifiez qu’il est actif. Un brouillon ne se lance pas.
 
+## Limites
 
-## Lancer un workflow manuellement (WF-03)
-
-Après publication, un collaborateur disposant de la permission de démarrer un workflow trouve l’action **Lancer** dans la liste et la fiche de définition. Cette action n’est disponible que si le workflow est actif et autorise le démarrage manuel. Choisir un **objet métier** proposé dans la liste limitée aux objets accessibles, puis confirmer **Démarrer le workflow**. Aucun identifiant technique ne doit être saisi. Une action réussie ouvre directement la timeline et conserve un lien avec `?runId=...`. Une demande non autorisée ne démarre rien.
-
-Le sélecteur contrôlé couvre les tâches, demandes, réunions, achats, budgets, dépenses, rapports et cinq sources Finance : facture fournisseur, paiement fournisseur, clôture de caisse, écriture comptable et dossier de clôture financière. Un objet d'un autre type non certifié reste indisponible au lancement manuel. Seuls les objets dans un état autorisé, accessibles dans l’entreprise active selon votre rôle, votre abonnement et vos droits métier, sont affichés. Le serveur vérifie à nouveau **les mêmes conditions au clic sur Démarrer**, afin de refuser un ID privé, un objet dont le statut a changé ou un paiement non fournisseur.
-
-Le lien proposé sous la liste vide correspond à la source métier (Caisse, Paiements, Factures fournisseurs, Comptabilité ou Clôture financière) et non systématiquement à Budgets et dépenses. Si une caisse est encore `OPEN`, préparez puis **soumettez une clôture de caisse** dans le module Caisse : une session ouverte n'est pas une clôture prête à valider. Un message explique si aucune source existe, si des sources ont un état non admissible (uniquement pour les personnes habilitées à voir tous les objets), si elles sont invisibles à votre compte ou si l'accès au module est refusé. Les informations de statut présentées à un collaborateur concernent uniquement ses propres objets ou ceux qu'il est habilité à superviser. La liste respecte toujours le secret des objets appartenant à d'autres collaborateurs.
-
-Les cinq modèles Finance suivent une **validation humaine déjà créée par leur module ERP** : ils ne créent aucune approbation fictive, ne comptabilisent aucune écriture, ne confirment aucun paiement et ne ferment aucune caisse. La publication d'un modèle, sa visibilité dans la liste et l'exécution réelle sont des étapes différentes. Les neuf modèles ne sont pas déclarés certifiés E2E tant que les scénarios propriétaires n'ont pas été exécutés.
-
-Dans **Exécutions**, les résultats sont paginés (20 par page) et filtrables par statut. Précédent/Suivant n’effacent pas les résultats des pages suivantes. Le compteur affiché correspond aux seules exécutions visibles selon vos permissions.
-
-Le **déclencheur, type d’objet, événement métier, autorisation de démarrage manuel et unicité d’une exécution active** sont figés dès la première publication. Une nouvelle version brouillon permet d’éditer le graphe et ses étapes, mais ne remplace pas silencieusement le contrat de déclenchement ; pour changer ce contrat, il faut créer une nouvelle définition de workflow et la faire revoir. Une publication concurrente ou une modification du brouillon après revue impose de recommencer la revue.
-
-
-## Studio visuel des brouillons (WF-05 — disponible après validation #818)
-
-Dans une version **DRAFT**, le studio permet de visualiser les étapes et leurs branches. Sur ordinateur, sélectionnez un nœud pour consulter ses propriétés, déplacez-le à la souris ou à l’aide des flèches du clavier, et ajustez le zoom (50–150 %). Le panneau latéral permet de modifier le nom et la description et de supprimer une étape. Utilisez « Ajouter un nœud » pour ouvrir le formulaire structuré, puis « Relier » pour définir origine, destination et résultat (Oui, Non, Approuvé, Rejeté, etc.). Une liste accessible et les formulaires existants restent disponibles sur téléphone.
-
-Les modifications locales marquent le brouillon comme non enregistré. Les boutons **Annuler/Rétablir** gardent au plus vingt états de travail ; ils n’annulent pas une publication déjà confirmée. Cliquez sur **Enregistrer** : les coordonnées, étapes, transitions et propriétés sont conservées par la même API de version, sans duplication du moteur. La revue de readiness puis la validation de publication demeurent obligatoires.
-
-**Important :** le studio #818 se trouve encore en PR de développement et n'est pas annoncé déployé. Les tests navigateur, les situations de modifications simultanées et l'E2E propriétaire doivent être concluants avant sa disponibilité.
-
-
-### Plusieurs collaborateurs sur le même brouillon
-
-Si une autre personne a enregistré le workflow après son ouverture, l'enregistrement est refusé pour éviter de supprimer les changements de cette personne. L'interface conserve les modifications locales et affiche un message demandant de **recharger le dernier brouillon**, puis de réappliquer les différences après comparaison. Ne confondez pas ce conflit avec un refus de publication ou un problème de permissions.
-
-
-### Dupliquer une étape et modifier ses paramètres
-
-Sélectionnez un nœud, puis cliquez sur **Dupliquer l’étape**. Les étapes START et END ne peuvent pas être dupliquées. L'étape copiée conserve sa configuration, mais ses branches ne sont pas reproduites : reliez-la explicitement aux autres étapes avant la revue.
-
-La rubrique **Configuration avancée (JSON)** permet de modifier les paramètres techniques d'une étape avec validation immédiate du type et des champs métier autorisés. Une configuration invalide n'est pas appliquée. Les étapes gardent le formulaire structuré accessible ; aucun changement ne s'exécute automatiquement. Toute modification doit être enregistrée avant la revue de publication.
-
-## Fiche workflow en plein écran — hotfix #863
-
-Dans **Définitions**, choisissez **Ouvrir** dans le menu d'un workflow : sa fiche s'affiche désormais immédiatement en **plein écran**, avant toute action de lancement. L'en-tête fixe propose **Retour aux workflows**, tandis que le contenu (statut, description, étapes, readiness, versions et actions disponibles selon les droits) défile dans la vue sans faire défiler la page sous-jacente. Les actions **Lancer**, **Nouvelle version**, **Revoir et publier** conservent les mêmes permissions métier et leurs contrôles serveur. Le dialogue de lancement s'ouvre au-dessus de la fiche ; après lancement réussi, l'application présente **Exécutions** et la timeline de ce nouveau run. Un lancement refusé conserve les choix et la fiche ouverte.
-
-Sur téléphone/PWA, cette vue évite que le détail apparaisse sous la liste des définitions. Elle utilise toute la hauteur du viewport visible, y compris le réglage des zones de sécurité, avec retour accessible au clavier (Échap) et confirmation en cas de modifications du brouillon non enregistrées. Les interfaces restent bilingues FR/EN. Les tests visuels 320, 360, 375, 390, 414, 768 et 1024 px restent requis lors de l'acceptance E2E propriétaire.
+Une étape dont le résultat n’est pas certain n’est jamais refaite toute seule : regardez la fiche avant de relancer. Les modèles Finance suivent une validation déjà demandée par leur module ; ils ne comptabilisent rien et ne confirment aucun paiement. Les workflows gardés par l’ancien module se lisent sous « Fiches d’une ancienne version » et ne s’exécutent plus.

@@ -41,7 +41,7 @@ export type RegisterView = { id: string; label: string };
  * One list of time, pay or projects: what waits for someone first, then the statuses, a search and a period, and one page at a
  * time. Every total is counted by the server under the same filters, so that a filter says what it opens.
  */
-export function HrRegister<T extends { id: string }, X extends Record<string, unknown> = Record<string, never>>({ kind, endpoint, organizationId, organizationName, title, searchLabel, scopes = [], statuses, quick, initialView = "", refreshKey, menu, empty, item, onRead, before, narrowed, after, instead, group }: {
+export function HrRegister<T extends { id: string }, X extends Record<string, unknown> = Record<string, never>>({ kind, endpoint, organizationId, organizationName, title, searchLabel, scopes = [], statuses, quick, initialView = "", refreshKey, menu, empty, item, onRead, before, narrowed, after, instead, group, start, onFilters }: {
   /** A list of HR, or the columns that another module exports. */
   kind: HrKind | { id: string; columns: FinanceExportColumn[] }; endpoint: string; organizationId: string; organizationName: string; title: string; searchLabel: string;
   /** Views the server knows how to count, which are not a status: what this person decides, who is away. */
@@ -49,7 +49,9 @@ export function HrRegister<T extends { id: string }, X extends Record<string, un
   initialView?: string; refreshKey: number; menu?: BusinessContextAction[]; empty: { title: string; description: string };
   item: (record: T) => ReactNode; onRead?: (extra: Partial<X>, rights: { canWrite: boolean; canManage: boolean }) => void; before?: ReactNode;
   /** What else narrows the list: its fields in the filters, and what each one says once it is set. */
-  narrowed?: { params: Record<string, string>; fields: ReactNode; applied: Array<{ key: string; label: string; onRemove: () => void }> };
+  narrowed?: { params: Record<string, string>; fields: ReactNode; applied: Array<{ key: string; label: string; onRemove: () => void }>; /** In sight, before the views: what the list is narrowed by most often. */ chips?: ReactNode };
+  /** What the list opens with, from filters that were kept. */ start?: { view?: string; search?: string; dateFrom?: string; dateTo?: string };
+  /** Read by a screen that keeps the filters for another day. */ onFilters?: (filters: { view: string; search: string; dateFrom: string; dateTo: string }) => void;
   /** The heading a line stands under, in the order of the list: a day, a month. */ group?: (record: T) => string;
   /** Under the list, with the totals read with it. */ after?: (extra: Partial<X>) => ReactNode;
   /** Another way to lay out what the filters keep, such as a board: it reads its own records under the same filters. */ instead?: (filters: URLSearchParams) => ReactNode;
@@ -57,10 +59,11 @@ export function HrRegister<T extends { id: string }, X extends Record<string, un
   const locale = useProfessionalErpLocale();
   const t = (key: Parameters<typeof professionalErpT>[1]) => professionalErpT(locale, key);
   const views = [...scopes, ...statuses];
-  const [view, setView] = useState(views.some((entry) => entry.id === initialView) ? initialView : "");
-  const [search, setSearch] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [view, setView] = useState(views.some((entry) => entry.id === (start?.view || initialView)) ? start?.view || initialView : "");
+  const [search, setSearch] = useState(start?.search || "");
+  const [dateFrom, setDateFrom] = useState(start?.dateFrom || "");
+  const [dateTo, setDateTo] = useState(start?.dateTo || "");
+  useEffect(() => { onFilters?.({ view, search: search.trim(), dateFrom, dateTo }); }, [dateFrom, dateTo, onFilters, search, view]);
   const [page, setPage] = useState(1);
   const isScope = scopes.some((entry) => entry.id === view);
   const narrowing = new URLSearchParams(narrowed?.params).toString();
@@ -98,7 +101,7 @@ export function HrRegister<T extends { id: string }, X extends Record<string, un
           filters: narrowed?.fields,
           resultCount: collection.pagination.total,
           onReset: () => { select(""); setPeriod("", ""); narrowed?.applied.forEach((entry) => entry.onRemove()); },
-          quick: quick.map((id) => { const count = knownTotal(collection, (extra as { statusTotals?: Record<string, number> }).statusTotals?.[id] ?? 0); return <FilterChip key={id} active={view === id} onSelect={() => select(view === id ? "" : id)}>{label(id)}{count === undefined ? "" : ` · ${count}`}</FilterChip>; }),
+          quick: <>{narrowed?.chips}{quick.map((id) => { const count = knownTotal(collection, (extra as { statusTotals?: Record<string, number> }).statusTotals?.[id] ?? 0); return <FilterChip key={id} active={view === id} onSelect={() => select(view === id ? "" : id)}>{label(id)}{count === undefined ? "" : ` · ${count}`}</FilterChip>; })}</>,
           menu: menu?.map((action) => ({ key: action.id, label: action.label, icon: action.icon, onSelect: action.onSelect })) || [],
         }} />} />
     {before}

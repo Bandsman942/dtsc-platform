@@ -12,6 +12,7 @@ const workflowList = read("lib/enterprise/enterprise-activity-workflows-loader.t
 const panels = read("components/enterprise/enterprise-activities-panels.tsx");
 const moduleView = read("components/enterprise/enterprise-activities-module.tsx");
 const workflowUI = read("components/enterprise/core-v2/enterprise-workflows-workspace.tsx");
+const workflowRecord = read("components/enterprise/professional/workflow-record.tsx");
 const workflowDetail = read("app/api/enterprise/[organizationId]/workflow-runs/[id]/route.ts");
 const activitiesPage = read("app/enterprise-activities/page.tsx");
 const validators = read("lib/validators.ts");
@@ -28,7 +29,7 @@ for(const v of ["canonicalRequestStatus","workflowRunId","workflowState","workCo
 for(const v of ["departments={departments}","canonicalRequestStatus || item.status","initialActivityId"]) assert(moduleView.includes(v),"Activity module must show canonical counters and workflow navigation: "+v);
 for(const v of ["departmentId: z.string()","ENTERPRISE_ACTIVITY_APPROVER_NOT_AUTHORIZED","ENTERPRISE_ACTIVITY_SELF_APPROVAL","mandate?.canApprove"]) assert((validators+activityRoute).includes(v),"Department approver mandate must fail closed: "+v);
 for(const v of ["sourceActivityId","createdById: session.userId","assignedToUserId: session.userId","enterpriseActivityRequest.findFirst"]) assert(workflowDetail.includes(v),"Reverse link must be permission-scoped: "+v);
-assert(workflowUI.includes('parameters.get("run") || parameters.get("runId")') && workflowUI.includes('workCoordinationDeepLink("ACTIVITY", runDetail.sourceActivityId)'),"Workflow UI must follow bidirectional deep links");
+assert(workflowUI.includes('address.get("run") || address.get("runId")') && workflowRecord.includes("run.sourceActivityId ? <Link href={workCoordinationDeepLink(\"ACTIVITY\", run.sourceActivityId)}"),"Workflow UI must follow bidirectional deep links");
 assert(activitiesPage.includes("dataset.requests.some((item) => item.id === activity)"),"Deep link may target only the request visible to current user");
 assert(bridge.includes('viewAllRuns ? "NOT_STARTED" : "LIMITED_ACCESS"') && panels.includes('canonical.workflowState === "LIMITED_ACCESS"'), "Do not infer absence of runs from permission-filtered workflow results");
 assert(workflowDetail.includes("canSeeAllActivities") && workflowDetail.includes("access.membership.role"),"Reverse activity link must be scoped to Activities roles, not workflow-wide visibility");

@@ -15,8 +15,10 @@ for (const name of ops) {
   check(`${root}core-v2/enterprise-${name}-workspace.tsx`, "<HrRegister<", "quick={", "statuses={", "columns }");
   check(`app/api/enterprise/[organizationId]/${name}/route.ts`, "financeBusinessDateRange", "organizationId", "civilRange");
 }
-check(`${root}core-v2/enterprise-workflows-workspace.tsx`, "ErpDesign2Metric", "ErpDesign2RegisterTools", "runFrom", "runTo", "onDateChange");
-check("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "financeBusinessDateRange", "visibleRuns", "items: visibleRuns", "sourceEntityType: { in: permittedEntityTypes }");
+// #1532: the workflows and their runs are two more registers: the views replaced the figures.
+check(`${root}core-v2/enterprise-workflows-workspace.tsx`, "<HrRegister<DefinitionRow", "<HrRegister<RunRow", "statuses={", "columns: runColumns", "count: stopped");
+check("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "isCivilDate(from)", "dayRange(url.searchParams, clock.timezone)", "readableRuns(organizationId, session.userId, access)", "AND: [readable, ...scope, ...filters");
+check("lib/enterprise/workflows/run-record.ts", "sourceEntityType: { in: permittedEntityTypes }", "listReadableWorkflowEntityTypes(userId, organizationId)");
 // What each list exports: its own columns, through the shared tools of the register.
 check(`${root}professional/hr-register.tsx`, "<ErpDesign2RegisterTools", "columns={kind.columns}", "onDateChange", "onStatusChange");
 for (const [name, ...columns] of [["tasks", "assignee", "priority"], ["requests", "requester"], ["approvals", "status"], ["meetings", "where", "organizer", "accepted"]]) check(`${root}core-v2/enterprise-${name}-workspace.tsx`, ...columns.map((column) => `{ key: "${column}", labelFr:`));
@@ -39,7 +41,9 @@ for (const name of ["work-schedules", "attendance", "timesheets", "payroll-perio
 check(`${root}enterprise-activities-module.tsx`, "ErpDesign2Metric", "EnterpriseRequestsPanel", "organizationName={organization.name}");
 check(`${root}enterprise-activities-panels.tsx`, "ErpDesign2RegisterTools", "useEnterpriseV2Collection", "activity-requests", "onStatusChange", "onDateChange");
 check("app/api/enterprise/[organizationId]/activity-requests/route.ts", "requireEnterpriseMembership", "canUseFeature", "financeBusinessDateRange", "projectEnterpriseActivityRequestWorkflows", "organizationId", "createdById", "assignedToUserId");
-check(`${root}enterprise-module-workspace.tsx`, "<EnterpriseTasksWorkspace {...daily} {...people} />", "<EnterpriseRequestsWorkspace {...daily} {...people} />", "<EnterpriseApprovalsWorkspace {...daily} />", 'density={["MEETINGS"', "organizationName={organizationName}");
+check(`${root}enterprise-module-workspace.tsx`, "<EnterpriseTasksWorkspace {...daily} {...people} />", "<EnterpriseRequestsWorkspace {...daily} {...people} />", "<EnterpriseApprovalsWorkspace {...daily} />", "<EnterpriseMeetingsWorkspace {...daily} {...people} />", "<EnterpriseWorkflowsWorkspace organizationId={organizationId} organizationName={organizationName}", "organizationName={organizationName}");
+// #1532: each of these modules is its own screen now, as dense as it was.
+for (const name of ["meetings", "workflows", "reports"]) check(`${root}core-v2/enterprise-${name}-workspace.tsx`, '<ModuleWorkspace density="compact">');
 check(`${root}professional/finance-design2-controls.tsx`, "total > 1000", "downloadProfessionalXlsx", "downloadProfessionalPdf");
 const e2e = read("docs/OWNER_E2E_1203_OPERATIONS_HR_ACTIVITIES_DESIGN2.md");
 assert.match(e2e, /NON EXÉCUTÉ|NOT_EXECUTED/); assert.match(e2e, /320|360/); count += 2;

@@ -72,7 +72,7 @@ export function enterpriseActionPreview(code: EnterpriseActionCode, args: unknow
     toolCode: code, moduleCode: enterpriseActionModules[code], arguments: input,
     assignment: code === "ERP_TASK_CREATE" || enterpriseActionOrganizationWide(code) ? "SELF" as const : code==="ERP_MEETING_CREATE"?"NO_INVITEES" as const:"UNASSIGNED" as const,
     intendedStatus: code === "ERP_TASK_CREATE" ? "TODO" as const : code==="ERP_MEETING_CREATE"?"SCHEDULED" as const:code==="ERP_CRM_PROSPECT_CREATE"?"NEW" as const:code==="ERP_PROCUREMENT_REPORT_GENERATE"?"GENERATED" as const:"DRAFT" as const,
-    ...(code==="ERP_PROCUREMENT_REPORT_GENERATE"?{reportType:"PROCUREMENT_SUMMARY" as const,reportDateBasis:"UTC" as const,reportPublished:false as const}:{}),
+    ...(code==="ERP_PROCUREMENT_REPORT_GENERATE"?{reportType:"PROCUREMENT_SUMMARY" as const,reportDateBasis:"COMPANY_DAY" as const,reportPublished:false as const}:{}),
     ...(code==="ERP_CRM_PROSPECT_CREATE"?{createsProspectParty:true as const}:{}),
     ...(code==="ERP_BUDGET_DRAFT_CREATE"?{budgetScenario:"BASE" as const}:{}),
     ...(enterpriseActionOrganizationWide(code)?{mayTriggerConfiguredWorkflows:true as const}:{}),

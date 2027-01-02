@@ -35,12 +35,15 @@ requireToken(detailPath, detail, 'h-[100dvh] w-screen max-w-none rounded-none', 
 requireToken(detailPath, detail, '<ContextActions', "le détail doit exposer le menu contextuel …");
 
 const reports = read(reportsPath);
-requireToken(reportsPath, reports, 'onOpen={() => setCatalogDetail(item)}', "les éléments du catalogue doivent être ouvrables");
-requireToken(reportsPath, reports, '<FullscreenEntityDetail', "catalogue et rapports doivent utiliser le détail plein écran partagé");
+// #1532: a report opens in the record window shared by every module, and the catalogue is the first question of the form.
+requireToken(reportsPath, reports, 'onOpen={() => void open(item.id, nameOf(item))}', "les rapports doivent être ouvrables");
+requireToken(reportsPath, reports, '<FinanceRecordDialog', "les rapports doivent utiliser la fiche partagée");
 for (const token of ["downloadProfessionalCsv", "downloadProfessionalXlsx", "downloadProfessionalPdfV2"]) {
   requireToken(reportsPath, reports, token, `l’action d’export ${token} doit rester accessible`);
 }
-requireToken(reportsPath, reports, 'generateFromCatalog(catalogDetail)', "la fiche du catalogue doit pouvoir lancer la génération réelle");
+const reportForm = read("components/enterprise/professional/report-forms.tsx");
+requireToken("components/enterprise/professional/report-forms.tsx", reportForm, 'kinds.map((id)', "chaque rapport du catalogue doit pouvoir être demandé");
+requireToken("components/enterprise/professional/report-forms.tsx", reportForm, '`${endpoint}/generate`', "le formulaire doit lancer la génération réelle");
 
 const identity = read(identityPath);
 requireToken(identityPath, identity, '<FullscreenEntityDetail', "les relations doivent s’ouvrir en détail plein écran");

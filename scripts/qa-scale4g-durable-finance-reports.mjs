@@ -75,18 +75,21 @@ for (const token of ["FINANCE_REPORT_GENERATION_EVENT_TYPE", "organizationId", "
 ok(!statusRoute.includes("snapshotJson"), "SCALE-4G: job status endpoint must not expose financial snapshot content.");
 ok(
   statusRoute.includes("lastError: true")
-    && statusRoute.includes("failureMessage(job.lastError)")
+    && statusRoute.includes("SAID[reportFailure(job.lastError)]")
     && !statusRoute.includes("lastError: job.lastError")
     && !statusRoute.includes('lastError: status'),
   "SCALE-4G: worker error codes may be read internally for human mapping but must not be returned as a raw status payload field.",
 );
 
 const workspace = read("components/enterprise/core-v2/enterprise-reports-workspace.tsx");
-for (const token of ["REPORT_GENERATION_POLL_MS", "REPORT_GENERATION_MAX_POLLS", "sessionStorage", "generationStorageKey", "generationStatusUrl", "reports.generationQueued", "reports.generationProcessing", "reports.generationRetrying", "reports.generationReady", "reports.generationFailed", "reports.generationLeaveHint"] ) {
+// #1532: what is being prepared is told by the server, per person: it survives the navigation, another tab and another device.
+for (const token of ["REPORT_GENERATION_POLL_MS", "REPORT_GENERATION_MAX_POLLS", "?part=preparing", "setPreparing(extra.preparing)", 't("rp.soon")', '("rp.ready")', "rp.notMade", "failureWords(locale, item.failure)", 't("rp.askAgain")'] ) {
   ok(workspace.includes(token), `SCALE-4G: nonblocking report UX missing ${token}.`);
 }
-ok(workspace.includes("REPORT_GENERATION_POLL_MS = 3000") && workspace.includes("REPORT_GENERATION_MAX_POLLS = 100"), "SCALE-4G: report polling must be explicitly bounded.");
-ok(workspace.includes("window.sessionStorage.setItem") && workspace.includes("window.sessionStorage.getItem"), "SCALE-4G: report job tracking must survive navigation in the browser session.");
+ok(workspace.includes("REPORT_GENERATION_POLL_MS = 3000") && workspace.includes("REPORT_GENERATION_MAX_POLLS = 100") && workspace.includes("++polls > REPORT_GENERATION_MAX_POLLS") && workspace.includes("}, REPORT_GENERATION_POLL_MS);"), "SCALE-4G: report polling must be explicitly bounded.");
+const reportRecord = read("lib/enterprise/finance/report-record.ts");
+const reportsRoute = read("app/api/enterprise/[organizationId]/reports/route.ts");
+ok(reportRecord.includes("export async function reportsInPreparation") && reportRecord.includes("FINANCE_REPORT_GENERATION_EVENT_TYPE") && reportRecord.includes('path: ["actorUserId"], equals: userId') && reportsRoute.includes("reportsInPreparation(organizationId, session.userId)"), "SCALE-4G: report job tracking must survive navigation, for its author alone.");
 
 const i18n = read("lib/enterprise-core-i18n.ts");
 for (const token of ["Rapport placé en attente de génération.", "Génération du rapport en cours.", "Le rapport est prêt.", "The report is queued for generation.", "The report is being generated.", "The report is ready."] ) {

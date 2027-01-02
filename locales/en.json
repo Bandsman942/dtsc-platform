@@ -2149,7 +2149,7 @@
     "field_lineName": "Budget line",
     "field_plannedAmount": "Planned amount",
     "procurementReport": "ERP procurement report",
-    "procurementReportHelp": "Purchase summary by status, records created in the UTC period (inclusive days, maximum 366 days), one currency. Generated in Reports, not published; supplier detail limited to 200 groups. No purchase or payment created.",
+    "procurementReportHelp": "Purchase summary by status, records created in the period, in the company’s time zone (inclusive days, maximum 366 days), one currency. Generated in Reports, not published; supplier detail limited to 200 groups. No purchase or payment created.",
     "value_EnterpriseReport": "ERP report",
     "value_GENERATED": "Generated",
     "value_REPORTS": "Reports",

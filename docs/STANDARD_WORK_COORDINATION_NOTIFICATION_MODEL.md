@@ -81,7 +81,7 @@ Cron Vercel candidat : /api/internal/workflows/process?meetingReminders=1 toutes
 
 ### Notices de travail
 
-`tellWork` écrit la notification et l’envoi au téléphone dans la même transaction, dans la langue de la personne, avec un lien vers la fiche. Une même étape n’est dite qu’une fois. Un motif, un client ou un montant n’y figure jamais. Le titre d’un document et la décision d’une réunion non plus (#1530).
+`tellWork` écrit la notification et l’envoi au téléphone dans la même transaction, dans la langue de la personne, avec un lien vers la fiche. Une même étape n’est dite qu’une fois. Un motif, un client ou un montant n’y figure jamais. Le titre d’un document et la décision d’une réunion non plus (#1530). Depuis #1532, un workflow arrêté est dit à ceux qui peuvent le relancer, avec son seul nom ; un rapport publié, à ceux qui peuvent l’ouvrir ; un rapport programmé prêt ou non préparé, à la personne qui l’a programmé.
 
 ### Service de rappels
 

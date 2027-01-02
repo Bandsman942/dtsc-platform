@@ -27,8 +27,13 @@ function grants(list: string[], permission: WorkflowPermission) {
  */
 export async function getEnterpriseWorkflowAccess(session: SessionPayload, organizationId: string) {
   if (session.activeContext !== "ORGANIZATION" || session.activeOrganizationId !== organizationId) return null;
+  return resolveWorkflowRights(session.userId, organizationId);
+}
+
+/** The same rights, for a member who did not ask for anything: a notice is sent to whoever can act on it. Never answers a request. */
+export async function resolveWorkflowRights(userId: string, organizationId: string) {
   const membership = await prisma.organizationMember.findFirst({
-    where: { organizationId, userId: session.userId, status: "ACTIVE", removedAt: null, organization: { organizationType: "CLIENT", status: "ACTIVE", deletedAt: null } },
+    where: { organizationId, userId, status: "ACTIVE", removedAt: null, organization: { organizationType: "CLIENT", status: "ACTIVE", deletedAt: null } },
     select: {
       role: true, positionId: true, positionCode: true,
       organizationRoleAssignments: {
@@ -49,7 +54,7 @@ export async function getEnterpriseWorkflowAccess(session: SessionPayload, organ
           select: { permissionsJson: true },
         })
       : Promise.resolve(null),
-    resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "WORKFLOWS", action: "read" }),
+    resolveEnterpriseModuleAccess({ userId, organizationId, moduleCode: "WORKFLOWS", action: "read" }),
   ]);
   if (!moduleDecision.allowed) return null;
 
