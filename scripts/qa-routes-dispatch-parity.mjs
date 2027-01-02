@@ -59,7 +59,8 @@ const gamingOriginalShas = {
   "app/api/enterprise/[organizationId]/gaming/pricing/[ruleId]/route.ts": "ed4bfabffdc38ac3ee32abb20066a31680bebda3",
   "app/api/enterprise/[organizationId]/gaming/pricing/route.ts": "d28412e1def2f0c335c6a484c98f49629ace1ed4",
   "app/api/enterprise/[organizationId]/gaming/pricing/simulate/route.ts": "c2d530ee55ffbb86ba149563d46f9f092e6a5fd8",
-  "app/api/enterprise/[organizationId]/gaming/reports/route.ts": "287b7215654afa61cf32a9c7fc7fc12364794912",
+  // Reviewed in #1557: the list reads reports by the one rule of every reading. Nothing else changed.
+  "app/api/enterprise/[organizationId]/gaming/reports/route.ts": "38f79603247b7d4630458217a2f126794240b19b",
   "app/api/enterprise/[organizationId]/gaming/sessions/[sessionId]/route.ts": "e663494195a6502c0b287d53cad07c8ab01ca2b9",
   "app/api/enterprise/[organizationId]/gaming/sessions/route.ts": "0dde87451055a88340848c11c9a39819c1aa77d6",
   "app/api/enterprise/[organizationId]/gaming/stations/[stationId]/route.ts": "ba036baa1d5db07dd91c1dbf7dae8cd96308c6b8",

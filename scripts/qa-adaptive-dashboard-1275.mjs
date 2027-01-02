@@ -261,6 +261,7 @@ const application = {
     getEnterpriseFinanceAccess: async () => ({ canSeeAll: false }),
     enterpriseBudgetVisibilityWhere: ({ organizationId, userId }) => ({ organizationId, archivedAt: null, createdByUserId: userId }),
   },
+  "@/lib/enterprise/finance/report-record": { reportLimits: async () => ({ closed: [], shops: null }) },
   "@/lib/enterprise/procurement/access": {},
   "@/lib/enterprise/projects-assets/asset-rules": load("lib/enterprise/projects-assets/asset-rules.ts"),
   "@/lib/enterprise/projects-assets/project-rules": load("lib/enterprise/projects-assets/project-rules.ts"),

@@ -1,3 +1,11 @@
+## Rapports publiés · #1557
+
+- [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.
+- [ ] Avec un collaborateur qui a accès à Rapports : un rapport non publié d’une autre personne n’apparaît pas.
+- [ ] Le publier avec un responsable : la fenêtre dit qui pourra le lire. Le collaborateur est prévenu, l’ouvre et le télécharge, sans « Publier » ni « Archiver ».
+- [ ] L’archiver : il quitte la liste du collaborateur.
+- [ ] Publier un rapport de toutes les boutiques : une personne limitée à une boutique ne le voit pas, et n’est pas prévenue.
+
 ## Politique de confidentialité et accès d’assistance · #1552
 
 - [ ] Lire « Qui voit vos données », en français puis en anglais, sur un téléphone. Les phrases disent la même chose.

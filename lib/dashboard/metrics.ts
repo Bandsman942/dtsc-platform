@@ -27,6 +27,7 @@ import {
 import { getEnterpriseFinanceOverviewSummary } from "@/lib/enterprise/finance/overview-summary-service";
 import { getOperationalFinanceSummary } from "@/lib/enterprise/finance/operational-summary-service";
 import { enterpriseBudgetVisibilityWhere, enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
+import { reportLimits } from "@/lib/enterprise/finance/report-record";
 import { getBudgetRegisterPositions } from "@/lib/enterprise/finance/commitments";
 import { enterprisePurchaseVisibilityWhere, getEnterpriseProcurementAccess } from "@/lib/enterprise/procurement/access";
 import { enterpriseAttendanceReadScope, enterpriseEmployeeApprovalReadScope, enterprisePayrollRunReadScope } from "@/lib/enterprise/hr-payroll/read-scope";
@@ -492,15 +493,12 @@ async function loadMetrics(id: DashboardWidgetId, context: WidgetContext, window
       return values({ activeSuppliers: active, suspendedSuppliers: suspended });
     }
     case "reports": {
-      const [access, accounting, inventory] = await Promise.all([
-        getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "read" }),
-        resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "FINANCE_ACCOUNTING" }),
-        resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "INVENTORY_LOGISTICS" }),
-      ]);
+      const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "read" });
       if (!access) return null;
+      const limits = await reportLimits(organizationId, session.userId, access.canSeeAll);
       const count = await prisma.enterpriseReport.count({ where: { AND: [
-        enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll }),
-        { generatedAt: range, ...(!accounting.allowed || !inventory.allowed ? { reportType: { not: "RETAIL_COGS_RECONCILIATION" } } : {}) },
+        enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll, limits }),
+        { generatedAt: range },
       ] } });
       return values({ generatedReports: count });
     }

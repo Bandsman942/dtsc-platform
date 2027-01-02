@@ -22,7 +22,7 @@ Deux devises ne s’additionnent jamais. Le dernier jour d’une période compte
 
 ## Télécharger, publier, archiver
 
-Un rapport se télécharge en PDF, en Excel ou en CSV. **Publier** prévient son auteur et les responsables des rapports. **Archiver** le retire de la liste ; les responsables le retrouvent dans les filtres, sous « Archivé ».
+Un rapport se télécharge en PDF, en Excel ou en CSV. **Publier** l’ouvre à toute personne qui a accès aux rapports, et la prévient. **Archiver** le retire de la liste ; les responsables le retrouvent dans les filtres, sous « Archivé ».
 
 ## Le refaire tout seul
 
@@ -40,9 +40,11 @@ Un rapport est non publié, publié ou archivé. Ses chiffres ne changent plus a
 
 ## Accès et permissions
 
-- Chacun lit les rapports qu’il a préparés. Les responsables et les personnes qui approuvent les lisent tous.
+- Non publié, un rapport est lu par son auteur, les responsables et les personnes qui approuvent.
+- Publié, il est lu et téléchargé par toute personne qui a accès aux rapports. Relisez-le avant de le publier : il peut montrer des chiffres que ses lecteurs ne voient pas ailleurs.
 - Un rapport n’est proposé qu’à ceux qui ont accès aux budgets ou aux achats qu’il lit.
-- Le coût des ventes demande l’accès à la comptabilité et au stock.
+- Même publié, le coût des ventes demande l’accès à la comptabilité et au stock. Une personne limitée à des boutiques ne lit que les résultats de ses boutiques.
+- Archivé, il n’est plus lu que par les responsables.
 
 ## Sécurité et confidentialité
 
@@ -52,6 +54,7 @@ Une notification ne donne jamais un montant ni le titre d’un rapport publié. 
 
 - **Rien à compter sur cette période** : changez la période ou retirez un filtre, avec **Reprendre**.
 - **Il faut avoir accès aux budgets ou aux achats** : demandez ce droit à un administrateur.
+- **Un rapport publié n’apparaît pas** : il montre des chiffres qui demandent un autre accès, ou il a été archivé. Demandez à un responsable.
 - **Un filtre n’existe plus** : choisissez-le à nouveau.
 - **Un total diffère d’un autre écran** : regardez la date de lecture. Le rapport garde les chiffres de ce moment.
 
