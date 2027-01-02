@@ -130,3 +130,16 @@ Même origine, limite de 20 actions par heure (`enterprise-partner-access:`, `se
 ### Tests
 
 `scripts/qa-partner-api-consent-postgres-1544.mjs` (Quality gates) : registre vide, portées par secteur, refus sans texte publié, autorisation avec un texte fictif de test, isolation entre pharmacie et clinique, vue limitée à l'organisation et sans clé, retrait par l'organisation seule, contrôles des routes.
+
+## Lot 3b — écran « Accès partenaires »
+
+Section `partners` de l'administration entreprise (`components/enterprise/enterprise-administration-module.tsx`, `EnterprisePartnerAccessPanel`). Aucune nouvelle page : la section s'ouvre depuis le menu de l'administration ou avec `?section=partners`.
+
+- La liste montre chaque autorisation : partenaire, environnement, données partagées, finalité, date d'accord, auteur, date de fin et état (active, expirée, retirée, remplacée, partenaire suspendu).
+- Le formulaire d'accord n'apparaît que si le secteur a des portées accordables, qu'au moins un texte de consentement est publié et qu'un partenaire actif existe ; sinon la section dit pourquoi. Aujourd'hui aucun texte n'est publié, donc la section l'indique.
+- Le retrait demande une confirmation et un motif d'au moins 3 caractères.
+- Les messages d'erreur de la route (`CONSENT_ERROR_MESSAGES`) sont affichés tels quels ; l'écran ne montre jamais une clé partenaire.
+
+### Tests
+
+`scripts/qa-partner-access-screen-1550.mjs` (`qa:regression`) : route appelée, accord et retrait, confirmation du retrait, formulaire masqué sans texte publié, `Select` partagé, pas de clé affichée, libellés en français et en anglais, section branchée dans le menu et l'adresse.

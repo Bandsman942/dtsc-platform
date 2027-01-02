@@ -1,4 +1,4 @@
-## 2027-01-02 — v1.111.0 candidate — Politique de confidentialité : accès d’assistance (#1552)
+## 2027-01-02 — v1.112.0 candidate — Politique de confidentialité : accès d’assistance (#1552)
 
 - Le texte dit qu’une personne de DTSC peut lire une partie de l’espace d’une entreprise pour l’aider : accord d’un administrateur de cette entreprise, personne nommée, lecture seule, 24 heures au plus, arrêt à tout moment.
 - Il cite ce qui peut être vu et ce qui reste fermé : dossiers de patients et d’élèves, ordonnances, salaires, documents, messages et conversations.
@@ -6,6 +6,13 @@
 - Nouvelle version des textes, `2027-01-02`, en français et en anglais, proposée aux comptes existants. Les conditions d’utilisation et la politique des cookies ne changent pas.
 - `qa-legal-texts-1355` relie ces phrases au code : durée, sujets, lecture seule, personne nommée et mention affichée.
 - Aucune migration. Le réglage reste fermé.
+
+## 2027-01-02 — v1.111.0 candidate — API partenaires lot 3b : écran « Accès partenaires » (#1550)
+
+- `components/enterprise/enterprise-partner-access-panel.tsx` : section « Accès partenaires » de l’administration entreprise, branchée sur `GET` et `POST /api/enterprise/[organizationId]/partner-access` (lot 3). Liste des autorisations avec leur état, formulaire d’accord (partenaire, environnement, portées du secteur, finalité, texte de consentement, date de fin), retrait avec confirmation et motif.
+- Sans portée accordable pour le secteur, sans texte de consentement publié ou sans partenaire inscrit, la section l’explique et n’affiche pas le formulaire. Aucune clé partenaire n’est affichée.
+- Section ajoutée au menu de l’administration et à l’adresse `?section=partners`, sans nouvelle page (budget ROUTES-01 inchangé). Composants partagés, `Select` partagé, français et anglais.
+- `scripts/qa-partner-access-screen-1550.mjs` dans `qa:regression`. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3b--écran-accès-partenaires).
 
 ## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
 
@@ -4754,7 +4761,6 @@ Ce document suit en français professionnel les améliorations apportées à DTS
 - Ajout des notifications/Web Push, audits, API logs, UI workspace mobile-first et frontière de lecture Sprint 5 sans calcul de paie.
 - Maintien du déploiement Vercel Production Only depuis main.
 
-
 <!-- SPRINT_05_PAYROLL_CHANGELOG -->
 ## 2026-07-29 — Sprint 5 paie DTSC
 
@@ -4868,7 +4874,6 @@ Hotfix #861 (complément) : un secret CRON_SECRET Production commun réveille po
 - Tarification, offres et retours : reprise de l'écran entier dans `AppShell`, navigation et retour DTSC, thème 2.0 clair/sombre, onglets accessibles, formulaires et contrôles de focus harmonisés, logique de prix, promotions et remboursements intacte.
 - Mes collaborateurs : suppression du retour extérieur à l'espace immersif, retour compact au niveau de la liste, fil et compositeur protégés des superpositions du bouton flottant. Aucune modification de la messagerie serveur.
 - Documentation et recette : [HOTFIX_1046_RETAIL_POS_COLLABORATORS_UI.md](HOTFIX_1046_RETAIL_POS_COLLABORATORS_UI.md). Aucun déploiement ni E2E propriétaire validé à ce stade.
-
 
 ### Complément HIRMS-01 — Contrat de facturation UAT (non livré)
 - JSON individuel et bulk reçu, noms de champs conservés, contrat Zod, 500 factures maximum par lot.
