@@ -275,7 +275,7 @@ export function AiAgentRunDock({ variant, inline = false, selectedConversationId
   const [workRuns, setWorkRuns] = useState<AgentWorkRun[]>([]);
   const followingRef = useRef(false);
   const refreshWork = useCallback(async () => {
-    const response = await fetch(`/api/ai/agent/runs?variant=${variant}`, { cache: "no-store" }).catch(() => null);
+    const response = await fetch(`/api/ai/agent/runs/active?variant=${variant}&view=work`, { cache: "no-store" }).catch(() => null);
     const body = response?.ok ? await response.json().catch(() => null) : null;
     if (Array.isArray(body?.runs)) setWorkRuns(body.runs as AgentWorkRun[]);
   }, [variant]);

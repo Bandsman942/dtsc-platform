@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T18:41:24.255Z",
+  "generatedAt": "2027-01-02T01:05:58.803Z",
   "baselineCommit": "09d6a1e53c8134e2e3ae4b5310fe180411e2a187",
   "baselineSourceFiles": 915,
   "currentSourceFiles": 875,
@@ -8,9 +8,9 @@
   "pages": 86,
   "routeHandlers": 789,
   "apiHandlers": 788,
-  "enterpriseApiHandlers": 507,
+  "enterpriseApiHandlers": 508,
   "groupCounts": {
-    "admin": 80,
+    "admin": 79,
     "enterprise/retail": 79,
     "collaborators": 48,
     "enterprise/pharmacy": 41,
@@ -42,9 +42,9 @@
     "enterprise/financial-close": 5
   },
   "buildArtifacts": {
-    "nextAppPathsCount": 881,
-    "nextRedirectsCount": 1,
-    "nextRewritesCount": 0,
+    "nextAppPathsCount": null,
+    "nextRedirectsCount": null,
+    "nextRewritesCount": null,
     "vercelOutputRuleCount": null,
     "vercelOutputAvailable": false
   },

@@ -2,7 +2,7 @@
 
 - `lib/ai/agent/runtime.ts` : la fermeture de la page ne marque plus l’exécution annulée (`CLIENT_DISCONNECTED` n’est plus écrit). La boucle continue dans la limite de durée du run ; seule une demande Arrêter persistée l’interrompt. Une écriture vers une page fermée ne fait jamais échouer le run.
 - `lib/ai/agent/background.ts` : `after()` de Next.js garde la fonction en vie jusqu’à la fin de la boucle (au plus 280 s, sous les 300 s des routes). Avis de fin `AI_AGENT` seulement si la page était fermée, une fois par exécution et par état, vers la conversation.
-- `GET /api/ai/agent/runs?variant=` : « Travaux », les exécutions des dernières 24 heures de la personne dans l’espace actif, en lecture seule. La récupération après rechargement (`/runs/active`) garde sa règle.
+- `GET /api/ai/agent/runs/active?view=work` (`lib/ai/agent/work-list.ts`, sans nouvelle route) : « Travaux », les exécutions des dernières 24 heures de la personne dans l’espace actif, en lecture seule. La récupération après rechargement (`/runs/active`) garde sa règle.
 - Volet de l’agent : liste « Travaux » (Suivre, Ouvrir), avis « Vous pouvez fermer la page », durée maximale en minutes, coût estimé à la fin. FR/EN. `scripts/qa-ai-agent-background-lot9-5.mjs` ajouté à `qa:regression`, contrat `AI_HARNESS.agentBackground`.
 - Une exécution restée « en cours » sans progrès depuis 6 minutes (coupure du serveur, redéploiement) s’affiche arrêtée dans « Travaux » et dans le suivi, sans rien réécrire en base.
 - Aucun service, aucune variable d’environnement, aucun paquet, aucune migration.

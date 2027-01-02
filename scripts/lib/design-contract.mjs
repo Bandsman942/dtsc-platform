@@ -200,7 +200,7 @@ export const AI_HARNESS = Object.freeze({
   agentBackground: Object.freeze({
     contract: "lib/ai/agent/background.ts",
     runtime: "lib/ai/agent/runtime.ts",
-    workRoute: "app/api/ai/agent/runs/route.ts",
+    workList: "lib/ai/agent/work-list.ts",
     activeRoute: "app/api/ai/agent/runs/active/route.ts",
     panel: "components/chat/assistant-agent-panel.tsx",
     dock: "components/chat/ai-agent-run-dock.tsx",

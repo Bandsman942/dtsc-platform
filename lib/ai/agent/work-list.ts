@@ -1,8 +1,5 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
 import { agentRunShownState } from "@/lib/ai/agent/background";
 import { classifyAiAgentFailure } from "@/lib/ai/agent/failures";
-import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
 const WORK_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -12,22 +9,12 @@ const WORK_WINDOW_MS = 24 * 60 * 60 * 1000;
  * the active space, running ones included since a run now keeps going once the
  * page closes. Read only: following a run polls its state, it never replays a
  * prompt, a stream or an action. Never another user, organization or scope.
+ * Served by GET /api/ai/agent/runs/active?view=work, after its own checks.
  */
-export async function GET(req: Request) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-  const variant = new URL(req.url).searchParams.get("variant");
-  if (variant !== "chatbot" && variant !== "enterprise") {
-    return NextResponse.json({ error: "INVALID_VARIANT" }, { status: 400 });
-  }
-  const organizationId = getActiveOrganizationId(session);
-  if (variant === "enterprise" && (session.activeContext !== "ORGANIZATION" || !organizationId)) {
-    return NextResponse.json({ error: "ORGANIZATION_CONTEXT_REQUIRED" }, { status: 403 });
-  }
-  if (session.activeContext === "ORGANIZATION" && (!organizationId || !await requireActiveOrganizationMembership(session, organizationId))) {
-    return NextResponse.json({ error: "ORGANIZATION_ACCESS_DENIED" }, { status: 403 });
-  }
-
+export async function listAgentWork(input: { userId: string; organizationId: string | null; variant: "chatbot" | "enterprise" }) {
+  const session = { userId: input.userId };
+  const organizationId = input.organizationId;
+  const variant = input.variant;
   const enterprise = variant === "enterprise";
   const rows = await prisma.aiAgentRun.findMany({
     where: {
@@ -75,5 +62,5 @@ export async function GET(req: Request) {
   // A deleted or foreign conversation hides its run.
   }).filter((run) => run.conversationId && run.title !== null);
 
-  return NextResponse.json({ runs }, { headers: { "Cache-Control": "private, no-store" } });
+  return runs;
 }

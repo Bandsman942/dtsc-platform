@@ -36,18 +36,21 @@ assert.match(background, /\/enterprise-modules\/AI_ASSISTANT\?conversationId=\$\
 for (const lang of ["fr", "en"]) assert.ok(JSON.parse(read(`locales/experience.${lang}.json`)).notificationCenter.types.AI_AGENT, `notice type ${lang}`);
 
 // 3. « Travaux »: the person's runs of the last 24 hours, in the active space, read only.
-const work = read(contract.workRoute);
+const work = read(contract.workList);
+const active = read(contract.activeRoute);
+assert.match(active, /if \(new URL\(req\.url\)\.searchParams\.get\("view"\) === "work"\) \{\n\s+const runs = await listAgentWork\(\{ userId: session\.userId, organizationId, variant \}\);/, "the list is behind the recovery route's own session, space and membership checks");
+assert.ok(active.indexOf("requireActiveOrganizationMembership") < active.indexOf("listAgentWork({"), "checks come first");
+assert.ok(!existsSync("app/api/ai/agent/runs/route.ts"), "no new route: the route budget holds");
 assert.match(work, /const WORK_WINDOW_MS = 24 \* 60 \* 60 \* 1000;/);
 assert.match(work, /userId: session\.userId,\n\s+organizationId,/);
-assert.match(work, /requireActiveOrganizationMembership/);
-assert.match(work, /"Cache-Control": "private, no-store"/);
+assert.match(active, /return NextResponse\.json\(\{ runs \}, \{ headers: \{ "Cache-Control": "private, no-store" \} \}\);/);
 assert.match(work, /take: 8,/);
 assert.match(work, /organizationId: organizationId as string, userId: session\.userId/, "an enterprise title belongs to the person");
 assert.match(work, /where: \{ id: \{ in: conversationIds \}, userId: session\.userId \}/);
-assert.doesNotMatch(work, /export async function (POST|PUT|PATCH|DELETE)/, "the list changes nothing");
+assert.doesNotMatch(work + active, /export async function (POST|PUT|PATCH|DELETE)|\.update\(|\.create\(/, "the list changes nothing");
 assert.doesNotMatch(work, /promptJson|messages|metadataJson|pendingQuestionJson/, "the list shows no request content");
 // The reload recovery keeps its rule: it never assumes an HTTP stream survived.
-assert.doesNotMatch(read(contract.activeRoute), /status: \{ in: \[[^\]]*"RUNNING"/);
+assert.doesNotMatch(active, /status: \{ in: \[[^\]]*"RUNNING"/);
 
 // A run the server stopped mid-way reads as stopped after the function's own limit, in the list and the follow-up.
 assert.match(background, /export const AGENT_RUN_STALE_MS = 6 \* 60 \* 1000;/);
@@ -70,7 +73,7 @@ assert.ok(hasClasses(panel, contract.classes.workList), "the list is a group of 
 for (const marker of contract.markers) assert.ok(panel.includes(marker) || read(contract.dock).includes(marker), marker);
 assert.doesNotMatch(panel.slice(panel.indexOf("export function AgentWorkList")), /\{run\.id\}<|\{run\.status\}</, "no identifier or raw state in the list");
 const dock = read(contract.dock);
-assert.match(dock, /fetch\(`\/api\/ai\/agent\/runs\?variant=\$\{variant\}`/);
+assert.match(dock, /fetch\(`\/api\/ai\/agent\/runs\/active\?variant=\$\{variant\}&view=work`/);
 assert.match(dock, /<AgentWorkList locale=\{locale\} runs=\{workRuns\} currentRunId=\{runId \|\| null\} onOpen=\{followRun\} \/>/);
 assert.match(dock, /maxDurationMs: snapshot\.limits\.maxDurationMs,\n\s+estimatedCost: snapshot\.usage\.estimatedCost,/);
 const follow = dock.slice(dock.indexOf("const followRun = useCallback"), dock.indexOf("}, [busy, onOpenConversation]);"));
