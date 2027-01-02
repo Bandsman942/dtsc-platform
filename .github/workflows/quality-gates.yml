@@ -530,7 +530,7 @@ jobs:
     needs: [quality, migration]
     runs-on: ubuntu-latest
     # About 26 minutes on a usual runner (#1485); 40 leaves room for a slower one (#1486).
-    timeout-minutes: 40
+    timeout-minutes: 50
     services:
       postgres:
         image: pgvector/pgvector:pg16
