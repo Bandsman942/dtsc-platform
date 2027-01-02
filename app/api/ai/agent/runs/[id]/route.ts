@@ -62,8 +62,8 @@ export async function GET(req: Request, { params }: Params) {
     })(),
     questionExpired: run.status === "CANCELLED" && run.reasonCode === "QUESTION_EXPIRED",
     // Lot 9 3/5: messages written while the agent works, and whether one more is accepted now.
-    notes: notes.map((note) => agentNoteView(note, shown.status)),
-    acceptsNotes: acceptsAgentNotes(shown.status) && !run.cancelRequestedAt,
+    notes: notes.map((note) => agentNoteView(note, run.status)),
+    acceptsNotes: acceptsAgentNotes(run.status) && !run.cancelRequestedAt,
     // Lot 9 4/5: documents and action drafts of the run, opened in the Studio once it has answered.
     outputs: outputs.map(agentOutputView),
     failureCategory: classifyAiAgentFailure(shown.reasonCode, shown.status),
