@@ -38,7 +38,7 @@ const MODULES = registry.filter((module) => ["ACTIVE", "BETA"].includes(module.i
 /** Every module this person may read, as the application decides it. */
 const opens = async (name) => {
   const codes = [];
-  for (const module of MODULES) if ((await resolveEnterpriseModuleAccess({ userId: id(name), organizationId: org, moduleCode: module.code, action: module.routeKind === "ADMIN_SECTION" ? "manage" : "read" })).allowed) codes.push(module.code);
+  for (const item of MODULES) if ((await resolveEnterpriseModuleAccess({ userId: id(name), organizationId: org, moduleCode: item.code, action: item.routeKind === "ADMIN_SECTION" ? "manage" : "read" })).allowed) codes.push(item.code);
   return codes.sort();
 };
 const may = async (name, moduleCode) => { const c = await resolveEnterpriseModuleCapabilities({ userId: id(name), organizationId: org, moduleCode }); return ["canRead", "canSubmit", "canWrite", "canApprove", "canManage"].filter((key) => c[key]).map((key) => key.slice(3).toLowerCase()).join(" "); };
@@ -67,18 +67,18 @@ try {
   };
   const take = async (who, role) => assert.equal((await call("boss", routes.give.POST, { memberId: await memberId(who), roleId: role.id, action: "REVOKE" })).status, 200);
   const delegable = MODULES.filter((module) => module.routeKind !== "ADMIN_SECTION" && module.accessPolicy !== "ADMIN_ONLY");
-  for (const module of delegable) {
-    const role = await give("clerk", module.code, ["read", "manage"]);
-    assert.ok(role.permissionsJson.every((permission) => !permission.startsWith("enterprise.admin.")), module.code);
-    assert.deepEqual(await opens("clerk"), [...new Set([...BASE, module.code])].sort(), `The box of ${module.code} opens ${module.code} only`);
-    assert.match(await may("clerk", module.code), /manage/);
+  for (const item of delegable) {
+    const role = await give("clerk", item.code, ["read", "manage"]);
+    assert.ok(role.permissionsJson.every((permission) => !permission.startsWith("enterprise.admin.")), item.code);
+    assert.deepEqual(await opens("clerk"), [...new Set([...BASE, item.code])].sort(), `The box of ${item.code} opens ${item.code} only`);
+    assert.match(await may("clerk", item.code), /manage/);
     await take("clerk", role);
-    assert.deepEqual(await opens("clerk"), BASE, `Without the role of ${module.code}, the base is left`);
+    assert.deepEqual(await opens("clerk"), BASE, `Without the role of ${item.code}, the base is left`);
   }
 
   // 3. What administers the company is never given by a box, a role or a role rewritten by hand.
-  for (const module of registry.filter((item) => item.routeKind === "ADMIN_SECTION" || item.accessPolicy === "ADMIN_ONLY")) {
-    assert.equal((await call("boss", routes.roles.POST, { locale: "fr", label: "Interdit", capabilities: [{ moduleCode: module.code, actions: ["manage"] }], isActive: true })).status, 403, module.code);
+  for (const item of registry.filter((entry) => entry.routeKind === "ADMIN_SECTION" || entry.accessPolicy === "ADMIN_ONLY")) {
+    assert.equal((await call("boss", routes.roles.POST, { locale: "fr", label: "Interdit", capabilities: [{ moduleCode: item.code, actions: ["manage"] }], isActive: true })).status, 403, item.code);
   }
   const plain = await give("clerk", "REPORTS", ["read"]);
   assert.equal((await call("boss", routes.role.PATCH, { permissions: ["enterprise.admin.manage"] }, { roleId: plain.id })).status, 400);
