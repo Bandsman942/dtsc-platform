@@ -1,3 +1,9 @@
+## 2027-01-02 — v1.113.2 candidate — Adresses IP masquées chaque nuit après 30 jours (#1556)
+
+- Le nettoyage de 3 h 40 UTC s’arrêtait à 100 000 lignes par étape, et le masquage sautait sa nuit quand l’effacement atteignait ce plafond. Le temps disponible est désormais la seule limite, avec une part réservée au masquage.
+- Durées inchangées : adresse IP raccourcie et navigateur effacé après 30 jours, ligne effacée après 90 jours.
+- Aucune migration, aucune variable d’environnement.
+
 ## 2027-01-02 — v1.113.1 candidate — Politique de confidentialité : ce que reçoivent OpenAI et Brave (#1505)
 
 - Le texte dit qu’OpenAI garde les échanges jusqu’à 30 jours dans ses journaux de sécurité et reçoit le texte entier des documents ajoutés aux sources.
