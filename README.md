@@ -6,7 +6,9 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.113.1
+## Version du dépôt · v1.113.2
+
+Le nettoyage de nuit masque chaque nuit les adresses IP de plus de 30 jours, même quand il reste des journaux de plus de 90 jours à effacer (#1556). Un retard s’absorbe en une nuit.
 
 La politique de confidentialité dit ce que reçoivent et gardent OpenAI et Brave Search (#1505). Elle donne aussi la durée des notifications, des journaux techniques et des fichiers joints non envoyés. Les comptes existants voient la nouvelle version à l’ouverture.
 

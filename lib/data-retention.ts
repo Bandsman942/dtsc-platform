@@ -6,16 +6,17 @@ import { prisma } from "@/lib/prisma";
  *   truncated IPv4 (last byte set to 0); other addresses and the user agent are removed.
  * - ApiLog rows older than API_LOG_RETENTION_DAYS (default 90) are deleted.
  * - Password reset tokens expired or used more than 7 days ago are deleted.
- * Work is done in bounded batches so one run stays well under the 60 s route budget;
- * a large backlog is cleared over several runs.
+ * Work is done in batches until the time budget is spent, well under the 60 s of the route.
+ * Masking runs every night, even when more is left to delete (#1556).
  */
 export const DATA_RETENTION_DEFAULTS = {
   apiLogRetentionDays: 90,
   apiLogAnonymizeAfterDays: 30,
   passwordResetGraceDays: 7,
   batchSize: 5000,
-  maxBatchesPerStep: 20,
   timeBudgetMs: 45_000,
+  /** Deleting leaves the rest of the run to masking: one never takes the whole night of the other. */
+  deleteBudgetMs: 25_000,
 } as const;
 
 const DAY_MS = 86_400_000;
@@ -57,7 +58,7 @@ type StepResult = { rows: number; batches: number; complete: boolean };
 async function deleteOldApiLogs(cutoff: Date, batchSize: number, deadline: number): Promise<StepResult> {
   let rows = 0;
   let batches = 0;
-  while (batches < DATA_RETENTION_DEFAULTS.maxBatchesPerStep && Date.now() < deadline) {
+  while (Date.now() < deadline) {
     const count = await prisma.$executeRaw`
       DELETE FROM "ApiLog" WHERE "id" IN (
         SELECT "id" FROM "ApiLog" WHERE "createdAt" < ${cutoff} ORDER BY "createdAt" LIMIT ${batchSize}
@@ -73,7 +74,7 @@ async function anonymizeApiLogs(from: Date, cutoff: Date, batchSize: number, dea
   let rows = 0;
   let batches = 0;
   let cursor = from;
-  while (batches < DATA_RETENTION_DEFAULTS.maxBatchesPerStep && Date.now() < deadline) {
+  while (Date.now() < deadline) {
     // Rows are taken in date order through ApiLog_createdAt_idx; the cursor avoids
     // re-reading rows already handled in this run.
     const updated = await prisma.$queryRaw<Array<{ createdAt: Date }>>`
@@ -111,15 +112,13 @@ async function deleteStalePasswordResetTokens(cutoff: Date) {
 export async function processDataRetention(now = new Date()) {
   const policy = readDataRetentionPolicy();
   const batchSize = DATA_RETENTION_DEFAULTS.batchSize;
-  const deadline = Date.now() + DATA_RETENTION_DEFAULTS.timeBudgetMs;
+  const startedAt = Date.now();
   const retentionCutoff = new Date(now.getTime() - policy.apiLogRetentionDays * DAY_MS);
   const anonymizeCutoff = new Date(now.getTime() - policy.apiLogAnonymizeAfterDays * DAY_MS);
 
   // Delete first: rows about to be deleted are not worth anonymizing.
-  const deleted = await deleteOldApiLogs(retentionCutoff, batchSize, deadline);
-  const anonymized = deleted.complete
-    ? await anonymizeApiLogs(retentionCutoff, anonymizeCutoff, batchSize, deadline)
-    : { rows: 0, batches: 0, complete: false };
+  const deleted = await deleteOldApiLogs(retentionCutoff, batchSize, startedAt + DATA_RETENTION_DEFAULTS.deleteBudgetMs);
+  const anonymized = await anonymizeApiLogs(retentionCutoff, anonymizeCutoff, batchSize, startedAt + DATA_RETENTION_DEFAULTS.timeBudgetMs);
   const passwordResetTokens = await deleteStalePasswordResetTokens(new Date(now.getTime() - policy.passwordResetGraceDays * DAY_MS));
 
   return {
