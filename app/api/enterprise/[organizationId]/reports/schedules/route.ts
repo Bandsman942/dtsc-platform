@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { normalizeEnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
-import { createEnterpriseReportSchedule, isReportEmailDeliveryConfigured, listEnterpriseReportSchedules } from "@/lib/enterprise/reporting/schedule-service";
+import { createEnterpriseReportSchedule, isReportEmailDeliveryConfigured, presentReportSchedules } from "@/lib/enterprise/reporting/schedule-service";
 import { reportScheduleCreateSchema } from "@/lib/enterprise/reporting/schedule-validators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: Params) {
   const { organizationId } = await params;
   const access = await getEnterpriseFinanceAccess({ session, organizationId, moduleCode: "REPORTS", action: "manage" });
   if (!access?.canManage) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const schedules = await listEnterpriseReportSchedules(organizationId);
+  const schedules = await presentReportSchedules(organizationId);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "report-schedules" } });
   return NextResponse.json({ items: schedules, canManage: true, emailDeliveryConfigured: isReportEmailDeliveryConfigured() });
 }

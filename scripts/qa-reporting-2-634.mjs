@@ -50,12 +50,15 @@ for (const marker of ["isSameOriginRequest", "reportScheduleUpdateSchema.safePar
   expect(scheduleActionPath, scheduleAction, marker, `mutation planification protégée: ${marker}`);
 }
 
-const scheduleUiPath = "components/enterprise/core-v2/enterprise-report-schedules.tsx";
+// #1532: the scheduled reports are a view of the module. Managers alone see it, and the server alone decides who they are.
+const scheduleUiPath = "components/enterprise/professional/report-schedules.tsx";
 const scheduleUi = read(scheduleUiPath);
-expect(scheduleUiPath, scheduleUi, "if (canManage) void load()", "aucun chargement des destinataires sans capacité manage");
-expect(scheduleUiPath, scheduleUi, "if (!canManage) return null", "surface de planification masquée aux non-gestionnaires");
-expect(scheduleUiPath, scheduleUi, "deliveryStatusLabel", "statuts de livraison projetés vers des libellés métier");
-forbid(scheduleUiPath, scheduleUi, "schedule.runs[0].deliveryStatus}`", "aucun code technique de livraison affiché directement");
+const workspacePath = "components/enterprise/core-v2/enterprise-reports-workspace.tsx";
+const workspace = read(workspacePath);
+expect(workspacePath, workspace, 'const tab: Tab = canManage && address.get("tab") === "SCHEDULED"', "aucun chargement des destinataires sans capacité manage");
+expect(workspacePath, workspace, /\{canManage \? <ProfessionalTabs[\s\S]{0,420}id: "SCHEDULED" as const/, "surface de planification masquée aux non-gestionnaires");
+expect(scheduleUiPath, scheduleUi, /run\.deliveryStatus === "ARCHIVED_EMAIL_SENT" \? "rp\.ranMailed"/, "statuts de livraison projetés vers des libellés métier");
+forbid(scheduleUiPath, scheduleUi, /\{[^}`]*deliveryStatus\}/, "aucun code technique de livraison affiché directement");
 
 const scheduleServicePath = "lib/enterprise/reporting/schedule-service.ts";
 const scheduleService = read(scheduleServicePath);
@@ -95,13 +98,14 @@ expect(viewPath, view, "overflow-x-auto overscroll-x-contain", "scroll horizonta
 expect(viewPath, view, "min-w-[min(78vw,240px)]", "KPI lisibles sur petits écrans");
 expect(viewPath, view, "downloadProfessionalPdfV2", "nouveau moteur PDF utilisé par la vue");
 
-const workspacePath = "components/enterprise/core-v2/enterprise-reports-workspace.tsx";
-const workspace = read(workspacePath);
-expect(workspacePath, workspace, "catalog.map", "types de rapports dérivés du catalogue serveur");
-forbid(workspacePath, workspace, "const reportTypes =", "liste locale codée en dur des types de rapports");
-expect(workspacePath, workspace, "supportedFilters", "formulaire piloté par les filtres du catalogue");
-expect(workspacePath, workspace, "generationDraft", "valeurs conservées après échec de génération");
-expect(workspacePath, workspace, "h-[100dvh] w-screen max-w-none", "détail/formulaire plein écran mobile");
+const reportFormPath = "components/enterprise/professional/report-forms.tsx";
+const reportForm = read(reportFormPath);
+expect(optionsPath, options, "ENTERPRISE_REPORT_CATALOG.map(({ code, supportedFilters })", "catalogue serveur transmis au formulaire");
+expect(reportFormPath, reportForm, "listed.has(kind)", "types de rapports dérivés du catalogue serveur");
+for (const [file, source] of [[workspacePath, workspace], [reportFormPath, reportForm]]) forbid(file, source, "const reportTypes =", "liste locale codée en dur des types de rapports");
+expect(reportFormPath, reportForm, "supportedFilters", "formulaire piloté par les filtres du catalogue");
+expect(workspacePath, workspace, "start: item.input", "valeurs conservées après échec de génération");
+expect("components/enterprise/professional/finance-register.tsx", read("components/enterprise/professional/finance-register.tsx"), 'presentation={editor ? "editor" : undefined}', "détail/formulaire plein écran mobile");
 
 const aiContractPath = "lib/ai/tools/report-analysis-contract.ts";
 const aiContract = read(aiContractPath);

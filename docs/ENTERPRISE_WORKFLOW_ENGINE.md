@@ -252,6 +252,8 @@ Categories:
 
 Manual retry is available only on BLOCKED/FAILED runs, only for an authorized organization administrator, and only while the step remains within the attempt limit. Retry resumes the current safe step with the same action idempotency key; it never replays from START.
 
+Since #1532 a refusal that carries its own business reason (`workflowRefusal`, any `EnterpriseCoreV2Error` under 500) keeps that reason and may be retried once its cause is corrected: nothing was written. Any other error stays uncertain.
+
 An uncertain effect refuses retry until a canonical receipt proves completion. Older unproven task attempts and interrupted domain actions are not inferred from entity status. Follow the recovery runbook instead of editing domain data or deleting an attempt.
 
 ## 15. Cancellation
@@ -284,19 +286,19 @@ Run readers need workflow supervision rights or must be directly related to the 
 
 ## 17. UI and mobile behavior
 
-The existing WORKFLOWS module now mounts `EnterpriseWorkflowsWorkspace` with:
+`EnterpriseWorkflowsWorkspace` has three views: **À corriger** (stopped runs, shown only when there are some), **Workflows** (definitions) and **Historique** (runs). Each is the shared register `HrRegister`: list first, search, filters, export.
 
-- Definitions;
-- Runs;
-- Monitoring.
+### Rules since #1532
 
-The editor is a structured ordered list, not a BPMN canvas. It exposes step type, configuration, assignment, outcomes and next step. Readiness blockers are shown explicitly before publication.
-
-The workspace follows DTSC's mobile architecture:
-
-`ModuleWorkspace → Metrics → Toolbar → BusinessList → Detail → ContextActions`
-
-It uses compact cards, horizontally scrollable tabs, internal dialog scrolling and native selects. Labels are rendered in French and English; raw codes such as `WAITING_APPROVAL` are not displayed as primary UI labels.
+- One rule says which runs a person may read: `readableRuns` (`run-record.ts`). The list, the record, the totals, the timing sample and the stopped runs all start from it.
+- `run-rules.ts` decides what may be done with a run (`runActions`) and with a definition (`definitionActions`), and in what order steps are read. Screens show no action that the server would refuse.
+- A stopped run is BLOCKED, or FAILED in the last 30 days, and was not followed by a newer run on the same record.
+- `tellWorkflowStopped` notifies, once per stop, the members who can retry it and open its source module. The notice holds the workflow name only, never the record nor the reason.
+- The editor (`workflow-editor.tsx`) is a list of steps in reading order, beside the form of the chosen step on a computer and in a window on a phone. Every change goes through `draft-editing.ts` (pure), is validated with `workflowVersionSchema`, then saved at once with the edit token. Twenty changes can be undone and redone.
+- `workflowChoices` (`editor-choices.ts`) proposes only the fields, actions and people that the adapter of the record accepts.
+- Coordinates written by the former canvas (`visual.node.*`) are kept in the draft and sent back unchanged.
+- Addresses: `?run=`, `?runId=`, `?workflow=`, `?edit=`, `?tab=STOPPED|RUNS`.
+- Publication still requires the review of the exact version and its token.
 
 ## 18. Controlled templates
 

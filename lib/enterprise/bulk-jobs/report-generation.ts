@@ -27,7 +27,8 @@ function payloadFor(job: FinanceReportClaimedJob) {
     || !payload.actorUserId
     || !payload.requestDigest
     || job.entityId !== payload.requestDigest
-    || payload.calculationVersion !== ENTERPRISE_BULK_LIMITS.financeReportCalculationVersion
+    // A request that waited while a new version was put in place is prepared with the rules of today.
+    || !(payload.calculationVersion >= 1 && payload.calculationVersion <= ENTERPRISE_BULK_LIMITS.financeReportCalculationVersion)
   ) {
     throw new EnterpriseCoreV2Error("La demande de rapport durable est invalide.", 409, "FINANCE_REPORT_JOB_PAYLOAD_INVALID");
   }
@@ -76,7 +77,7 @@ export async function processFinanceReportGenerationJob(job: FinanceReportClaime
   try {
     report = await generateEnterpriseReport(job.organizationId, payload.actorUserId, parsed.data, {
       generationKey: payload.requestDigest,
-      calculationVersion: payload.calculationVersion,
+      calculationVersion: ENTERPRISE_BULK_LIMITS.financeReportCalculationVersion,
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

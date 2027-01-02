@@ -28,11 +28,13 @@ assert.equal(summarizeWorkflowTiming([
   { status: "COMPLETED", startedAt: before(1), completedAt: before(2), updatedAt: now },
 ], now, 50).completedLatency.p50, null, "Negative durations are invalid");
 const route = fs.readFileSync("app/api/enterprise/[organizationId]/workflow-runs/route.ts", "utf8");
-assert.match(route, /sourceEntityType: \{ in: permittedEntityTypes \}/, "ERP source entitlements remain applied");
-assert.match(route, /canViewAllRuns \? \{\} : \{ OR:/, "Actor-scoped predicate remains applied");
-assert.ok(route.includes("AND: [where, { startedAt:"), "Observability sample must reuse the scoped run predicate");
-assert.ok(route.includes("take: sampleLimit") && route.includes("sampleLimit = 500"), "Bound the query");
-assert.ok(route.includes("summarizeWorkflowTiming(observations, sampledAt"), "Never estimate missing metrics");
+// #1532: the rule that says which runs are readable lives in one place; the list, its totals and the sample start from it.
+const record = fs.readFileSync("lib/enterprise/workflows/run-record.ts", "utf8");
+assert.match(record, /sourceEntityType: \{ in: permittedEntityTypes \}/, "ERP source entitlements remain applied");
+assert.match(record, /canViewAllRuns \? \[\] : \[\{ OR:/, "Actor-scoped predicate remains applied");
+assert.ok(route.includes("const readable = await readableRuns(organizationId, session.userId, access);") && route.includes("AND: [readable, { startedAt:"), "Observability sample must reuse the scoped run predicate");
+assert.ok(route.includes("take: SAMPLE,") && route.includes("SAMPLE = 500"), "Bound the query");
+assert.ok(route.includes("summarizeWorkflowTiming(observations, sampledAt, SAMPLE, WINDOW_DAYS)"), "Never estimate missing metrics");
 for (const protectedTest of ["scripts/qa-workflow-813-postgres.mjs", "scripts/qa-workflow-814-postgres.mjs", "scripts/qa-workflow-816-publish-manual.mjs"]) {
   if (protectedTest.includes("816")) continue; // expected only after the WF-03 dependency lands
   assert.ok(fs.existsSync(protectedTest), "Existing behavioral Postgres QA must remain: " + protectedTest);

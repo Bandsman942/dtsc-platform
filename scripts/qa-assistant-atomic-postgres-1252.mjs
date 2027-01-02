@@ -30,7 +30,7 @@ let user,org,plan,assistant,conversation;
 try{
  const tag=randomUUID();
  user=await prisma.user.create({data:{name:"QA Atomic",email:"qa-atomic-"+tag+"@example.test",passwordHash:"disabled-test-fixture"}});
- org=await prisma.organization.create({data:{name:"QA Atomic",slug:"qa-atomic-"+tag,status:"ACTIVE"}});
+ org=await prisma.organization.create({data:{name:"QA Atomic",slug:"qa-atomic-"+tag,status:"ACTIVE",timezone:"Africa/Kinshasa"}});
  const member=await prisma.organizationMember.create({data:{organizationId:org.id,userId:user.id,role:"OWNER",status:"ACTIVE"}});
  await prisma.enterpriseAiSetting.create({data:{organizationId:org.id,enabled:true,allowActionDrafts:true}});
  plan=await prisma.billingPlan.findUniqueOrThrow({where:{slug:"org-premium"}});
@@ -156,10 +156,11 @@ try{
  const reportCount=()=>prisma.enterpriseReport.count({where:{organizationId:org.id}});
  assert.equal(enterpriseActionInputs[reportCode].safeParse({...reportArgs,organizationId:"foreign"}).success,false);
  assert.equal(enterpriseActionInputs[reportCode].safeParse({...reportArgs,periodEnd:"2028-01-01"}).success,false);
- const reportPreview=await preview(reportCode,reportArgs,studioCtx);assert.equal(reportPreview.intendedStatus,"GENERATED");assert.equal(reportPreview.reportPublished,false);assert.equal(reportPreview.reportDateBasis,"UTC");
+ const reportPreview=await preview(reportCode,reportArgs,studioCtx);assert.equal(reportPreview.intendedStatus,"GENERATED");assert.equal(reportPreview.reportPublished,false);assert.equal(reportPreview.reportDateBasis,"COMPANY_DAY");
  const rc=await confirm(reportCode,reportArgs,studioCtx,"PENDING");assert.equal(await reportCount(),0);
  await assert.rejects(executeStudio(reportCode,reportArgs,rc),/Aucune donnée exploitable/);assert.equal(await reportCount(),0);
- for(const [reference,currency,total,createdAt,status] of [["A","CDF","12.34","2026-12-31T23:59:59.999Z","DRAFT"],["B","CDF","20.01","2026-12-01T00:00:00.000Z","DRAFT"],["C","USD","99.00","2026-12-15T00:00:00.000Z","DRAFT"],["D","CDF","88.00","2027-01-01T00:00:00.000Z","DRAFT"]])await prisma.enterprisePurchase.create({data:{organizationId:org.id,reference:"QA-"+reference,title:"QA "+reference,currency,totalAmount:total,subtotalAmount:total,status,requestedByUserId:user.id,createdByUserId:user.id,createdAt:new Date(createdAt)}});
+ // #1532: the first and the last instant of December in Kinshasa (UTC+1), then the first one of January.
+ for(const [reference,currency,total,createdAt,status] of [["A","CDF","12.34","2026-12-31T22:59:59.999Z","DRAFT"],["B","CDF","20.01","2026-11-30T23:00:00.000Z","DRAFT"],["C","USD","99.00","2026-12-15T00:00:00.000Z","DRAFT"],["D","CDF","88.00","2026-12-31T23:00:00.000Z","DRAFT"]])await prisma.enterprisePurchase.create({data:{organizationId:org.id,reference:"QA-"+reference,title:"QA "+reference,currency,totalAmount:total,subtotalAmount:total,status,requestedByUserId:user.id,createdByUserId:user.id,createdAt:new Date(createdAt)}});
  const beforeReportEvents=await eventCount(),beforeReportOutbox=await outboxCount();
  failReceipt=true;await assert.rejects(executeStudio(reportCode,reportArgs,rc),/QA_RECEIPT_FAILURE/);failReceipt=false;
  assert.equal(await reportCount(),0);assert.equal(await eventCount(),beforeReportEvents);assert.equal(await outboxCount(),beforeReportOutbox);
@@ -170,7 +171,7 @@ try{
  assert.equal(report.status,"GENERATED");assert.equal(report.reportType,"PROCUREMENT_SUMMARY");assert.equal(report.generatedByUserId,user.id);assert.deepEqual(report.snapshotJson.data.byStatus,[{currency:"CDF",status:"DRAFT",amount:"32.35",count:2}]);
  assert.equal(await eventCount(),beforeReportEvents+1);assert.equal(await outboxCount(),beforeReportOutbox+1);
  assert.equal(report.periodEnd.toISOString(),"2026-12-31T23:59:59.999Z");assert.equal((await executeStudio(reportCode,reportArgs,rc)).replayed,true);assert.equal(await reportCount(),1);assert.equal(await prisma.enterprisePurchase.count({where:{organizationId:org.id}}),4);
- console.log("QA #1258 procurement report: canonical data, inclusive UTC boundaries, single currency, no data refusal, source revocation, atomic rollback, replay PASS");
+ console.log("QA #1258 procurement report: canonical data, inclusive boundaries at the hour of the company, single currency, no data refusal, source revocation, atomic rollback, replay PASS");
  allowed=false;await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_AI_ACCESS_DENIED/);allowed=true;
  await prisma.enterpriseModule.update({where:{organizationId_moduleCode:{organizationId:org.id,moduleCode:"TASKS_OPERATIONS"}},data:{isEnabled:false}});
  await assert.rejects(execute("ERP_TASK_CREATE",args,ctx,c.id),/ENTERPRISE_ACTION_ACCESS_REVOKED/);

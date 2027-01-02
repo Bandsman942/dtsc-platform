@@ -47,7 +47,6 @@ const globallyControlledInputNames = new Set(["currency", "currencyCode", "unit"
 const documentedFreeTextExceptions = new Map([
   ["components/enterprise/professional/document-forms.tsx", new Set(["category"])],
   ["components/enterprise/core-v2/enterprise-finance-workspace-hotfix.tsx", new Set(["category"])],
-  ["components/enterprise/core-v2/enterprise-reports-workspace.tsx", new Set(["category"])],
   ["components/enterprise/core-v2/enterprise-suppliers-workspace.tsx", new Set(["category"])],
   ["components/enterprise/professional/enterprise-catalog-workspace.tsx", new Set(["category"])],
   ["components/enterprise/professional/enterprise-projects-deliverables-workspace.tsx", new Set(["category"])],

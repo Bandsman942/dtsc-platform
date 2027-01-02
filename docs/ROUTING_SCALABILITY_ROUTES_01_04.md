@@ -38,6 +38,8 @@
 
 **Travail quotidien (#1513)** : adresses et méthodes de `tasks`, `requests` et `approvals` inchangées ; `?part=history` s’ajoute à la fiche. Un seul nouveau fichier de route, `administration/reminders`.
 
+**Rapports et workflows (#1532)** : aucun nouveau fichier de route. `?part=preparing` s’ajoute à la liste des rapports et `?part=history` à leur fiche.
+
 **Actifs (#1501)** : les adresses d’un actif, d’une maintenance et d’un incident (`assets/[assetId]/…`, `asset-maintenance/[maintenanceId]/…`, `asset-incidents/[incidentId]/…`) passent chacune par un dispatcher statique. `history`, `details`, `lifecycle` et `reopen` s’ajoutent avec un seul nouveau fichier de route, la liste `asset-maintenance`.
 
 **Étapes suivantes sans extrapolation** : attaquer une famille de 20–50 endpoints RETAIL, puis Pharmacie, Santé et Administration; chaque famille doit disposer de preuves GET/POST/PATCH/DELETE, params dynamiques, multipart, webhooks, E2E navigateur et interdiction des fuites multi-tenant **avant** migration. Ne pas déplacer aveuglément 545 routes API entreprise en une passe, ne pas modifier les contracts HTTP.

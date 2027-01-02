@@ -34,14 +34,14 @@ export async function GET(req: Request, { params }: Params) {
         user: { select: { name: true } },
         organizationRoleAssignments: {
           where: { revokedAt: null, role: { isActive: true, archivedAt: null } },
-          select: { role: { select: { code: true } } },
+          select: { role: { select: { code: true, labelFr: true, labelEn: true } } },
         },
       },
       orderBy: { user: { name: "asc" } }, take: 250,
     });
     const positions = await prisma.enterprisePosition.findMany({
       where: { organizationId, isActive: true },
-      select: { id: true, positionCode: true },
+      select: { id: true, positionCode: true, labelFr: true, labelEn: true },
     });
     const positionCodesById = new Map(positions.map((position) => [position.id, position.positionCode]));
     const activePositionCodes = new Set(positions.map((position) => position.positionCode));
@@ -52,6 +52,7 @@ export async function GET(req: Request, { params }: Params) {
     })));
     const eligible = decisions.filter(({ decision }) => decision.allowed).map(({ member }) => member);
     const countByRole = new Map<string, number>();
+    const roleNames = new Map(members.flatMap((member) => member.organizationRoleAssignments.map(({ role }) => [role.code, { labelFr: role.labelFr, labelEn: role.labelEn }] as const)));
     for (const member of eligible) {
       const activePositionCode = member.positionId
         ? positionCodesById.get(member.positionId)
@@ -77,7 +78,9 @@ export async function GET(req: Request, { params }: Params) {
         id: member.userId, label: [member.user.name, member.positionTitle].filter(Boolean).join(" · "),
         isCurrentUser: member.userId === session.userId,
       })),
-      roles: [...countByRole].sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => ({ id, label: id + " (" + count + ")" })),
+      // A notice or a task can go to anyone of the company; only whoever may decide is proposed for a decision.
+      everyone: members.map((member) => ({ id: member.userId, label: [member.user.name, member.positionTitle].filter(Boolean).join(" · ") })),
+      roles: [...countByRole].sort(([a], [b]) => a.localeCompare(b)).map(([id, count]) => { const named = positions.find((position) => position.positionCode === id) || roleNames.get(id); return { id, label: named?.labelFr || id, labelEn: named?.labelEn || named?.labelFr || id, count }; }),
       departments: departments.map((department) => ({
         id: department.id, label: department.labelFr,
         hasEligibleManager: Boolean(department.responsibleUserId && eligibleIds.has(department.responsibleUserId)),

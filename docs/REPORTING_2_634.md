@@ -197,6 +197,18 @@ Avant rollback applicatif, désactiver les planifications actives ou retirer le 
 
 Aucune suppression SQL des tables de planification n’est nécessaire pendant un rollback d’urgence. Une suppression physique éventuelle serait une opération séparée, après observation Production et sauvegarde conformément à `docs/CONTRIBUTING.md`.
 
+## Règles depuis #1532
+
+- L’écran commence par la liste des rapports, dans le registre commun. Vues : Rapports et, pour les gestionnaires, Programmés (`?tab=SCHEDULED`). `?report=<id>` ouvre un rapport.
+- `report-rules.ts` tient les périodes, les actions et les causes d’échec ; `report-figures.ts` lit l’instantané pour l’écran. Deux devises ne s’additionnent jamais.
+- Achats et réceptions : le dernier jour d’une période compte jusqu’à minuit, à l’heure de l’entreprise. Les instantanés portent `calculationVersion: 2`. Un rapport déjà préparé ne change pas.
+- « Les 7 derniers jours » et « Les 30 derniers jours » d’un rapport programmé sont des jours entiers, jusqu’à la veille.
+- `reportsInPreparation` rend à chacun ses demandes en cours et ses échecs du jour, avec leurs réponses ; `?part=preparing` ne lit que cela. Le suivi ne dépend plus du navigateur.
+- Notifications : `report.published` à l’auteur et aux personnes qui peuvent l’ouvrir ; `report.ready` et `report.failed` à la personne qui a programmé. Ni montant ni titre de rapport publié.
+- Un échec n’arrête plus un rapport programmé : la date suivante est gardée.
+- Un rapport archivé reste lisible par les gestionnaires (`scope=ARCHIVED`).
+- `unreadableReportTypes` ferme les rapports qui lisent d’autres modules (coût des ventes) dans la liste, la fiche, l’export et les actions.
+
 ## Release note
 
 **Reporting 2.0** apporte des rapports plus lisibles et fiables, des exports PDF multi-pages, des filtres métier contrôlés, des rapports récurrents avec archivage/livraison, ainsi qu’une analyse DTSC AI strictement fondée sur les données du rapport que l’utilisateur est déjà autorisé à consulter.

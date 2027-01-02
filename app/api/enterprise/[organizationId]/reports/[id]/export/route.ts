@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { ENTERPRISE_BULK_LIMITS } from "@/lib/enterprise/bulk-jobs/constants";
 import { enterpriseReportVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
-import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
+import { unreadableReportTypes } from "@/lib/enterprise/finance/report-record";
 import { prisma } from "@/lib/prisma";
 import { buildEnterpriseProfessionalReport } from "@/lib/reporting/enterprise-professional-report";
 
@@ -35,17 +35,11 @@ export async function GET(req: Request, { params }: Params) {
 
   const visibility = enterpriseReportVisibilityWhere({ organizationId, userId: session.userId, canSeeAll: access.canSeeAll });
   const [report, organization] = await Promise.all([
-    prisma.enterpriseReport.findFirst({ where: { AND: [visibility, { id }] } }),
+    prisma.enterpriseReport.findFirst({ where: { OR: [{ AND: [visibility, { id }] }, ...(access.canManage ? [{ id, organizationId, archivedAt: { not: null } }] : [])] } }),
     prisma.organization.findFirst({ where: { id: organizationId }, select: { name: true } }),
   ]);
   if (!report) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (report.reportType === "RETAIL_COGS_RECONCILIATION") {
-    const [accounting, inventory] = await Promise.all([
-      resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "FINANCE_ACCOUNTING", action: "read" }),
-      resolveEnterpriseModuleAccess({ userId: session.userId, organizationId, moduleCode: "INVENTORY_LOGISTICS", action: "read" }),
-    ]);
-    if (!accounting.allowed || !inventory.allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  if ((await unreadableReportTypes(organizationId, session.userId)).includes(report.reportType)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const model = buildEnterpriseProfessionalReport({
     locale: "fr",

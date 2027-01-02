@@ -324,7 +324,7 @@ Budget/expense decisions use the existing `EnterpriseApproval` APIs.
 
 ## UI / UX
 
-`FINANCE_BUDGETS` uses a dedicated finance workspace containing Budgets and Expenses. `REPORTS` uses a dedicated Reports workspace.
+`FINANCE_BUDGETS` uses a dedicated finance workspace containing Budgets and Expenses. `REPORTS` uses a dedicated Reports workspace; its rules since #1532 are in [REPORTING_2_634.md](REPORTING_2_634.md#règles-depuis-1532).
 
 The DTSC workspace pattern stays:
 
