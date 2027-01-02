@@ -4,6 +4,19 @@
  */
 export const legalChanges = [
   {
+    version: "2027-01-02",
+    fr: [
+      "La politique de confidentialité explique comment une personne de DTSC peut aider une entreprise : avec l’accord d’un administrateur de cette entreprise, en lecture seule et pour 24 heures au plus.",
+      "Elle dit ce que cette personne peut voir et ce qui reste toujours fermé, comme les dossiers de patients, les salaires et les messages.",
+      "Elle signale qu’un compte de DTSC peut être membre de l’espace d’une entreprise. Il porte alors la mention « Compte DTSC ».",
+    ],
+    en: [
+      "The privacy policy explains how a person from DTSC can help a company: with the agreement of an administrator of that company, read-only and for 24 hours at most.",
+      "It says what this person can see and what always stays closed, such as patient files, wages and messages.",
+      "It points out that a DTSC account can be a member of a company’s workspace. It then carries the label “Works for DTSC”.",
+    ],
+  },
+  {
     version: "2026-12-26",
     fr: [
       "Une entreprise choisit au bout de combien de jours les conversations avec son assistant IA sont effacées.",

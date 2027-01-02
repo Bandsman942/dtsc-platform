@@ -1,3 +1,12 @@
+## 2027-01-02 — v1.113.0 candidate — Politique de confidentialité : accès d’assistance (#1552)
+
+- Le texte dit qu’une personne de DTSC peut lire une partie de l’espace d’une entreprise pour l’aider : accord d’un administrateur de cette entreprise, personne nommée, lecture seule, 24 heures au plus, arrêt à tout moment.
+- Il cite ce qui peut être vu et ce qui reste fermé : dossiers de patients et d’élèves, ordonnances, salaires, documents, messages et conversations.
+- Il signale qu’un compte DTSC peut être membre de l’espace d’une entreprise, avec la mention « Compte DTSC », et donne la durée de la liste des écrans ouverts.
+- Nouvelle version des textes, `2027-01-02`, en français et en anglais, proposée aux comptes existants. Les conditions d’utilisation et la politique des cookies ne changent pas.
+- `qa-legal-texts-1355` relie ces phrases au code : durée, sujets, lecture seule, personne nommée et mention affichée.
+- Aucune migration. Le réglage reste fermé.
+
 ## 2027-01-01 — v1.112.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.

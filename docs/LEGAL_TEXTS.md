@@ -50,6 +50,8 @@ Depuis la version 1.69.0, la preuve contient la phrase entière. Anciennes phras
 | --- | --- |
 | `J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 24 décembre 2026.` | `de2eeeed85fa8c2da83916d460ffcc3e242b6a00b6bfff287144b6f8e6157aa8` |
 | `I accept the DTSC Terms of Use and Privacy Policy, version of 24 December 2026.` | `9c38295ad73cef8cd6ba7a6cc3cb8fa53ad54761e8c26392bc94fceae575351f` |
+| `J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 26 décembre 2026.` | `043db1aa6c6a048ebc8307ea4ce38b1cf87d3bca28061760b59f25127d0be098` |
+| `I accept the DTSC Terms of Use and Privacy Policy, version of 26 December 2026.` | `a98d3ce438c05688bfbf1f1f4d16e607b8ce6450ba7b5879d72b75e92f1df345` |
 
 Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sentences` dans `scripts/qa-sign-up-consent-1356.mjs`.
 
@@ -70,7 +72,7 @@ Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sente
 
 ## Ce que la CI vérifie
 
-`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session et de conservation de l’IA d’entreprise, réglages des fournisseurs d’IA, version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
+`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session et de conservation de l’IA d’entreprise, réglages des fournisseurs d’IA, règles de l’accès d’assistance (durée, sujets, lecture seule, personne nommée, mention « Compte DTSC »), version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
 
 `scripts/qa-sign-up-consent-1356.mjs` : phrase affichée égale à la phrase enregistrée, anciennes empreintes, ordre des contrôles du serveur, messages dans les deux langues. `tests/e2e/issue-1356-sign-up-consent.spec.mjs` : inscription complète en français et en anglais, preuve lue en base, texte modifié entre les deux étapes.
 

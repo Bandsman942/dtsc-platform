@@ -1,3 +1,10 @@
+## Politique de confidentialité et accès d’assistance · #1552
+
+- [ ] Lire « Qui voit vos données », en français puis en anglais, sur un téléphone. Les phrases disent la même chose.
+- [ ] Ouvrir DTSC avec un compte existant : la fenêtre résume les changements. « Plus tard » la ferme.
+- [ ] Accepter : Paramètres, Compte affiche la version du 2 janvier 2027.
+- [ ] Le réglage de l’accès d’assistance est toujours fermé.
+
 ## Rapports et workflows · #1532
 
 - [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.
