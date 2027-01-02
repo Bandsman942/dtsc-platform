@@ -55,6 +55,7 @@ Un workflow est en brouillon, actif ou arrêté. Un passage est en cours, attend
 
 ## Accès et permissions
 
+- Le module Workflows demande un poste ou un rôle qui le donne. Une décision qui vous est confiée reste dans Validations, ouvert à tous.
 - Vous voyez les workflows et les passages des modules qui vous sont ouverts. Sans droit de supervision, vous ne voyez que les passages que vous avez lancés ou auxquels vous participez, et seulement votre étape.
 - Lancer, modifier, publier, relancer et annuler sont des droits distincts, donnés par un rôle ou un poste.
 - Celui qui demande ne décide pas.

@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/workspace/status-badge";
 import type { EnterpriseDepartmentItem, EnterpriseModuleItem, EnterprisePositionItem } from "@/lib/enterprise/enterprise-admin-types";
+import { administrationRightsOf, grantedActions, isDelegableModule, positionGrant } from "@/lib/enterprise/governance/module-rights";
 import { getEnterpriseModuleDefinition, normalizeEnterpriseModuleCode } from "@/lib/enterprise/module-registry";
 import type { ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 
@@ -32,29 +33,16 @@ function tx(locale: string | null | undefined, fr: string, en: string) {
   return locale === "en" ? en : fr;
 }
 
-function permissions(position: EnterprisePositionItem | null) {
-  return Array.isArray(position?.permissionsJson)
-    ? position.permissionsJson.filter((value): value is string => typeof value === "string")
-    : [];
-}
-
-function permissionMatchesAction(permission: string, action: GuidedAction) {
-  if (action === "read") return permission.endsWith(".view") || permission.endsWith(".read") || permission.endsWith(".chat") || permission.includes(".view_");
-  if (action === "submit") return permission.endsWith(".create") || permission.endsWith(".submit") || permission.endsWith(".chat") || permission.endsWith(".dispense");
-  if (action === "write") return permission.endsWith(".create") || permission.endsWith(".update") || permission.endsWith(".validate") || permission.endsWith(".manage") || permission.endsWith(".dispense");
-  if (action === "approve") return permission.endsWith(".approve") || permission.endsWith(".validate") || permission.endsWith(".manage");
-  return permission.endsWith(".manage") || permission.endsWith(".admin");
-}
-
+/** What the saved position gives in each module, by the same rules as the server. */
 function initialCapabilities(position: EnterprisePositionItem | null, modules: EnterpriseModuleItem[]) {
-  const current = permissions(position);
+  if (!position) return [];
+  const grant = positionGrant(position);
   const result: Capability[] = [];
   for (const moduleItem of modules) {
     const code = normalizeEnterpriseModuleCode(moduleItem.canonicalCode || moduleItem.moduleCode);
     const definition = getEnterpriseModuleDefinition(code);
-    if (!definition?.permissionPrefixes.length) continue;
-    const related = current.filter((permission) => definition.permissionPrefixes.some((prefix) => permission.startsWith(prefix)));
-    const actions = ACTIONS.filter((action) => related.some((permission) => permissionMatchesAction(permission, action)));
+    if (!isDelegableModule(definition)) continue;
+    const actions = grantedActions(definition, grant);
     if (actions.length) result.push({ moduleCode: code, actions });
   }
   return result;
@@ -81,7 +69,7 @@ export function EnterprisePositionsGuidedPanel({ organizationId, organizationNam
   const availableModules = useMemo(() => modules.filter((module) => {
     if (!module.isEnabled || !module.registryKnown || module.accessAllowed === false || module.routeKind === "ADMIN_SECTION") return false;
     const definition = getEnterpriseModuleDefinition(normalizeEnterpriseModuleCode(module.canonicalCode || module.moduleCode));
-    return Boolean(definition?.permissionPrefixes.length);
+    return isDelegableModule(definition);
   }), [modules]);
   const filtered = positions.filter((position) => (filter === "ALL" || (filter === "ACTIVE" ? position.isActive : filter === "KEY" ? position.isKeyPosition : !position.isActive)) && `${position.labelFr} ${position.labelEn} ${position.positionCode} ${position.department?.labelFr || ""}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const pageCount = Math.max(1, Math.ceil(filtered.length / 12));
@@ -150,6 +138,7 @@ export function EnterprisePositionsGuidedPanel({ organizationId, organizationNam
           isActive: form.get("isActive") === "on",
           capabilities: allowPermissionsEdit ? selectedCapabilities : [],
           preservePermissions: !allowPermissionsEdit,
+          keepAdministration: !allowPermissionsEdit || form.get("keepAdministration") === "on",
         }),
       });
       const body = await response.json().catch(() => null) as { message?: string } | null;
@@ -187,7 +176,7 @@ export function EnterprisePositionsGuidedPanel({ organizationId, organizationNam
 
     <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
       {pageItems.map((position) => {
-        const count = permissions(position).length;
+        const count = positionGrant(position).permissions.length;
         const label = locale === "en" ? position.labelEn : position.labelFr;
         const department = position.department ? (locale === "en" ? position.department.labelEn : position.department.labelFr) : null;
         return <article key={position.id} className="rounded-xl border border-dtsc-border bg-dtsc-surface p-3">
@@ -216,6 +205,11 @@ export function EnterprisePositionsGuidedPanel({ organizationId, organizationNam
           <p className="flex items-center gap-2 font-black text-dtsc-ink"><ShieldCheck className="h-4 w-4 text-cyan-600" />{tx(locale, "Autorisations par service", "Permissions by service")}</p>
           <p className="mt-1 text-sm text-dtsc-muted">{tx(locale, "Seuls les services actifs et autorisés pour l’entreprise apparaissent ici.", "Only services active and allowed for the company appear here.")}</p>
         </div>
+
+        {editing && administrationRightsOf(editing).length ? <label className="flex min-h-11 items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-dtsc-ink">
+          <input name="keepAdministration" type="checkbox" defaultChecked className="mt-1" />
+          <span><span className="block font-black">{tx(locale, "Ce poste administre l’entreprise", "This position administers the company")}</span><span className="mt-1 block text-dtsc-muted">{tx(locale, "Qui l’occupe gère les collaborateurs, les rôles et les paramètres. Décochez pour lui retirer l’administration.", "Whoever holds it manages the people, the roles and the settings. Untick to take the administration away.")}</span></span>
+        </label> : null}
 
         <div className="grid gap-3">
           {availableModules.map((module) => {

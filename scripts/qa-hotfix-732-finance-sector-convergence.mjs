@@ -21,7 +21,7 @@ if (budget?.accessPolicy !== "POSITION_PERMISSION") fail("FINANCE_BUDGETS must u
 if (!financeAccess.includes("resolveEnterpriseModuleCapabilities")) fail("Finance budget access must resolve canonical module capabilities");
 if (!financeAccess.includes("capabilities.canRead") || !financeAccess.includes("capabilities.canManage")) fail("Finance budget access must enforce action capabilities");
 if (!moduleAccess.includes('definition.accessPolicy === "POSITION_PERMISSION"')) fail("POSITION_PERMISSION must be fail-closed when no explicit position/role permission exists");
-if (!moduleAccess.includes("permissionsAllowAction(definition, snapshot.permissions, action)")) fail("POSITION_PERMISSION must resolve explicit permissions server-side");
+if (!moduleAccess.includes("permissionsAllowAction(definition, snapshot.rights, action)")) fail("POSITION_PERMISSION must resolve explicit permissions server-side");
 
 const tailoring = readiness.profiles.find((item) => item.businessProfileCode === "TAILORING_APPAREL");
 if (!tailoring) fail("TAILORING_APPAREL readiness profile missing");

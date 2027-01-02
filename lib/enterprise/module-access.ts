@@ -12,6 +12,8 @@ import {
   normalizeEnterpriseModuleCode,
   type EnterpriseModuleDefinition,
 } from "@/lib/enterprise/module-registry";
+import { MEMBER_RIGHTS_SELECT, readMemberRights } from "@/lib/enterprise/governance/member-rights";
+import { COMMON_BASE_MODULES, grantsAllow } from "@/lib/enterprise/governance/module-rights";
 import { compareEnterpriseModuleDefinitions } from "@/lib/enterprise/module-order";
 import { prisma } from "@/lib/prisma";
 
@@ -64,13 +66,15 @@ export type EnterpriseModuleConfigurationIssue = {
   message: string;
 };
 
+type MemberRights = Awaited<ReturnType<typeof readMemberRights>>;
+
 type EnterpriseAccessSnapshot = {
   userId: string;
   organizationId: string;
   sectorCode: string | null;
   businessSubtypeCode: string | null;
   role: string;
-  permissions: string[];
+  rights: MemberRights;
   organizationSettings: Prisma.JsonValue | null;
   enabledCanonicalCodes: Set<string>;
   tenantModuleByCanonicalCode: Map<string, { id: string; moduleCode: string; isEnabled: boolean }>;
@@ -98,25 +102,6 @@ function denied(
   };
 }
 
-function permissionList(value: Prisma.JsonValue | null | undefined) {
-  if (Array.isArray(value)) return value.filter((permission): permission is string => typeof permission === "string");
-  if (value && typeof value === "object") {
-    const possiblePermissions = (value as Record<string, unknown>).permissions;
-    if (Array.isArray(possiblePermissions)) {
-      return possiblePermissions.filter((permission): permission is string => typeof permission === "string");
-    }
-  }
-  return [];
-}
-
-function permissionMatchesAction(permission: string, action: EnterpriseModuleAction) {
-  if (action === "read") return permission.endsWith(".view") || permission.endsWith(".read") || permission.endsWith(".chat") || permission.includes(".view_");
-  if (action === "submit") return permission.endsWith(".create") || permission.endsWith(".submit") || permission.endsWith(".chat") || permission.endsWith(".dispense");
-  if (action === "write") return permission.endsWith(".create") || permission.endsWith(".update") || permission.endsWith(".validate") || permission.endsWith(".manage") || permission.endsWith(".dispense");
-  if (action === "approve") return permission.endsWith(".approve") || permission.endsWith(".validate") || permission.endsWith(".manage");
-  return permission.endsWith(".manage") || permission.endsWith(".admin");
-}
-
 function roleAllowsAction(role: string, action: EnterpriseModuleAction) {
   if (ENTERPRISE_ADMIN_ROLES.has(role)) return true;
   if (role === "MANAGER") return action !== "manage";
@@ -125,12 +110,8 @@ function roleAllowsAction(role: string, action: EnterpriseModuleAction) {
   return action === "read" || action === "submit";
 }
 
-function permissionsAllowAction(definition: EnterpriseModuleDefinition, permissions: string[], action: EnterpriseModuleAction) {
-  if (permissions.includes("enterprise.admin.manage")) return true;
-  if (!definition.permissionPrefixes.length) return definition.accessPolicy === "MEMBERSHIP";
-  return permissions
-    .filter((permission) => definition.permissionPrefixes.some((prefix) => permission.startsWith(prefix)))
-    .some((permission) => permissionMatchesAction(permission, action));
+function permissionsAllowAction(definition: EnterpriseModuleDefinition, rights: MemberRights, action: EnterpriseModuleAction) {
+  return rights.administersCompany || grantsAllow(definition, rights.grants, action);
 }
 
 // Reproduce the canonical alias precedence of the prior direct EnterpriseModule
@@ -156,13 +137,7 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
       where: { userId, organizationId, status: "ACTIVE", removedAt: null },
       select: {
         id: true,
-        role: true,
-        positionId: true,
-        positionCode: true,
-        organizationRoleAssignments: {
-          where: { revokedAt: null, role: { isActive: true, archivedAt: null } },
-          select: { role: { select: { permissionsJson: true, modulesJson: true, code: true } } },
-        },
+        ...MEMBER_RIGHTS_SELECT,
         organization: { select: { id: true, status: true, deletedAt: true, organizationType: true, sectorCode: true, settingsJson: true } },
       },
     }),
@@ -188,19 +163,7 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
         }),
       ]);
 
-  const position = membership.positionId || membership.positionCode
-    ? await db.enterprisePosition.findFirst({
-        where: {
-          organizationId,
-          isActive: true,
-          OR: [
-            ...(membership.positionId ? [{ id: membership.positionId }] : []),
-            ...(membership.positionCode ? [{ positionCode: membership.positionCode }] : []),
-          ],
-        },
-        select: { permissionsJson: true },
-      })
-    : null;
+  const rights = await readMemberRights(organizationId, membership, db);
 
   const { tenantModuleByCanonicalCode, enabledCanonicalCodes } = buildCanonicalTenantModuleIndex(tenantModules);
 
@@ -213,8 +176,6 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
     }
   }
 
-  const inheritedRolePermissions = membership.organizationRoleAssignments.flatMap((assignment) => permissionList(assignment.role.permissionsJson));
-  const permissions = Array.from(new Set([...permissionList(position?.permissionsJson), ...inheritedRolePermissions]));
   const businessSubtypeCode = entitlements
     ? entitlements.businessSubtypeCode
     : subtypeSelection?.sectorCode === membership.organization.sectorCode
@@ -227,7 +188,7 @@ async function getEnterpriseAccessSnapshot(userId: string, organizationId: strin
     sectorCode: membership.organization.sectorCode,
     businessSubtypeCode,
     role: membership.role,
-    permissions,
+    rights,
     organizationSettings: membership.organization.settingsJson,
     enabledCanonicalCodes,
     tenantModuleByCanonicalCode,
@@ -244,7 +205,9 @@ function resolveFromSnapshot(snapshot: EnterpriseAccessSnapshot, moduleCode: str
   if (definition.accessPolicy === "EXPLICIT_DENY") return denied("MODULE_NOT_IMPLEMENTED", "Ce service n’est pas proposé dans cet espace.", definition);
 
   if (definition.routeKind === "ADMIN_SECTION" || definition.accessPolicy === "ADMIN_ONLY") {
-    const adminAllowed = ENTERPRISE_ADMIN_ROLES.has(snapshot.role) || snapshot.permissions.includes("enterprise.admin.manage") || snapshot.permissions.includes("enterprise.admin.members.manage");
+    // Managing the people opens the people only: the roles, the settings and the history stay with the administrators.
+    const adminAllowed = ENTERPRISE_ADMIN_ROLES.has(snapshot.role) || snapshot.rights.administersCompany
+      || (definition.code === "COLLABORATORS_POSITIONS" && snapshot.rights.managesPeople);
     if (!adminAllowed) return denied("PERMISSION_DENIED", "Une autorisation d’administration est nécessaire.", definition);
     return { allowed: true, code: "OK", message: "Accès autorisé.", canonicalCode: definition.code, definition, tenantModuleId: null, tenantModuleCode: null };
   }
@@ -285,11 +248,10 @@ function resolveFromSnapshot(snapshot: EnterpriseAccessSnapshot, moduleCode: str
     return { allowed: true, code: "OK", message: "Accès autorisé.", canonicalCode: definition.code, definition, tenantModuleId: tenantModule.id, tenantModuleCode: tenantModule.moduleCode };
   }
 
-  const allowed = definition.accessPolicy === "POSITION_PERMISSION"
-    ? permissionsAllowAction(definition, snapshot.permissions, action)
-    : snapshot.permissions.length
-      ? permissionsAllowAction(definition, snapshot.permissions, action)
-      : roleAllowsAction(snapshot.role, action);
+  // A right adds to the common base and never takes from it; without a right, the base is all there is.
+  const granted = permissionsAllowAction(definition, snapshot.rights, action);
+  const allowed = definition.accessPolicy === "POSITION_PERMISSION" ? granted
+    : granted || (COMMON_BASE_MODULES.has(definition.code) && roleAllowsAction(snapshot.role, action));
   if (!allowed) return denied("PERMISSION_DENIED", "Votre fonction ne vous autorise pas à réaliser cette action.", definition, tenantModule);
 
   return { allowed: true, code: "OK", message: "Accès autorisé.", canonicalCode: definition.code, definition, tenantModuleId: tenantModule.id, tenantModuleCode: tenantModule.moduleCode };

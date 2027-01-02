@@ -41,6 +41,7 @@ Un rapport est non publié, publié ou archivé. Ses chiffres ne changent plus a
 ## Accès et permissions
 
 - Non publié, un rapport est lu par son auteur, les responsables et les personnes qui approuvent.
+- Le module Rapports demande un poste ou un rôle qui le donne. Il ne fait pas partie du socle commun.
 - Publié, il est lu et téléchargé par toute personne qui a accès aux rapports. Relisez-le avant de le publier : il peut montrer des chiffres que ses lecteurs ne voient pas ailleurs.
 - Un rapport n’est proposé qu’à ceux qui ont accès aux budgets ou aux achats qu’il lit.
 - Même publié, le coût des ventes demande l’accès à la comptabilité et au stock. Une personne limitée à des boutiques ne lit que les résultats de ses boutiques.

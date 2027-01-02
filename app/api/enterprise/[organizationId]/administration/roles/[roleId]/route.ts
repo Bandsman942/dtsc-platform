@@ -23,6 +23,10 @@ export async function PATCH(req: Request, { params }: Params) {
     await writeAuditLog({ userId: session.userId, organizationId, action: "ENTERPRISE_SYSTEM_ROLE_CHANGE_BLOCKED", entity: "EnterpriseOrganizationRole", entityId: roleId, request: req, result: "DENIED", reasonCode: "ROLE_SYSTEM_PROTECTED", riskLevel: "CRITICAL" });
     return NextResponse.json({ error: "ROLE_SYSTEM_PROTECTED", message: "Ce rôle système critique ne peut pas être supprimé ni redéfini." }, { status: 409 });
   }
+  // A role never gives the administration of the company, however it is written.
+  if (parsed.data.permissions?.some((permission) => permission.startsWith("enterprise.admin."))) {
+    return NextResponse.json({ error: "ROLE_ADMINISTRATION_NOT_ALLOWED", message: "Un rôle ne peut pas donner l’administration de l’entreprise." }, { status: 400 });
+  }
   const role = await prisma.enterpriseOrganizationRole.update({ where: { id: roleId }, data: {
     ...(parsed.data.code !== undefined ? { code: parsed.data.code } : {}),
     ...(parsed.data.labelFr !== undefined ? { labelFr: parsed.data.labelFr } : {}),

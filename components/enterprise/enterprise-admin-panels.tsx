@@ -25,6 +25,7 @@ import type {
   EnterpriseSectorRecordItem,
   EnterpriseWorkflowItem,
 } from "@/lib/enterprise/enterprise-admin-types";
+import { moduleNamedByRight, positionGrant } from "@/lib/enterprise/governance/module-rights";
 import { RETAIL_PERMISSION_CATALOG } from "@/lib/enterprise/retail/constants";
 import { isRetailOptionalExtensionModule } from "@/lib/enterprise/retail/extension-policy";
 import { ENTERPRISE_INVITABLE_ROLE_OPTIONS, isEnterprisePrivilegedRole } from "@/lib/enterprise/member-invitation-roles";
@@ -157,13 +158,11 @@ function humanizeCode(value: string | null | undefined) {
 }
 
 function permissionLabel(permission: string) {
-  return permissionLabels[permission] || humanizeCode(permission);
+  return permissionLabels[permission] || moduleNamedByRight(permission)?.labelFr || humanizeCode(permission);
 }
 
 function positionPermissions(position: EnterprisePositionItem | null | undefined) {
-  return Array.isArray(position?.permissionsJson)
-    ? position.permissionsJson.filter((permission): permission is string => typeof permission === "string")
-    : [];
+  return positionGrant(position).permissions;
 }
 
 function permissionsForSector(sectorCode?: string | null) {

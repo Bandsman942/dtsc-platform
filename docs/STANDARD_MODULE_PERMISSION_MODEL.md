@@ -24,6 +24,7 @@ Capacités prévues : voir, créer, modifier, supprimer, archiver, restaurer, in
 
 ## Invariants
 
+- Les droits d’un poste ou d’un rôle d’entreprise se lisent par `lib/enterprise/governance/module-rights.ts`, jamais directement dans `permissionsJson` (voir `ERP_RBAC_CAPABILITY_CONTRACT.md`).
 - Le frontend masque ou désactive les actions selon les capacités, mais le serveur les revérifie.
 - Un rôle global ne donne aucun accès implicite aux données privées d’une organisation.
 - Les modules entreprise exigent le membership et le contexte approprié.

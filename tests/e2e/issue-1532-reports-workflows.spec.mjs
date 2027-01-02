@@ -36,9 +36,11 @@ test.beforeAll(async () => {
   for (const [index, moduleCode] of ["REPORTS", "WORKFLOWS", "FINANCE_BUDGETS", "SUPPLIERS_PURCHASES", "TASKS_OPERATIONS", "INTERNAL_REQUESTS", "VALIDATIONS", "MEETINGS"].entries()) {
     await db.enterpriseModule.create({ data: { organizationId: org, moduleCode, labelFr: { REPORTS: "Rapports", WORKFLOWS: "Workflows" }[moduleCode] || moduleCode, labelEn: { REPORTS: "Reports", WORKFLOWS: "Workflows" }[moduleCode] || moduleCode, moduleCategory: "E2E", isEnabled: true, isCore: false, requiresPlanLevel: "BUSINESS", sortOrder: index } });
   }
+  // Reports and Workflows are not in the common base (#1564): the clerk has a position that gives them.
+  const reader = await db.enterprisePosition.create({ data: { organizationId: org, positionCode: "READER", labelFr: "Lecture", labelEn: "Reading", permissionsJson: ["enterprise.reports.view", "enterprise.workflows.view"] } });
   for (const [suffix, role, name] of [["boss", "OWNER", "Aline Mbuyi"], ["chief", "ADMIN_ENTREPRISE", "Paul Tshibangu"], ["clerk", "MEMBER", "Joël Kabasele"], ["asker", "MEMBER", "Grâce Ilunga"]]) {
     await db.user.create({ data: { id: who(suffix), email: `${who(suffix)}@example.test`, name, passwordHash: admin.passwordHash, role: "CLIENT", status: "ACTIVE", locale: "fr" } });
-    await db.organizationMember.create({ data: { organizationId: org, userId: who(suffix), role, status: "ACTIVE", joinedAt: new Date() } });
+    await db.organizationMember.create({ data: { organizationId: org, userId: who(suffix), role, status: "ACTIVE", joinedAt: new Date(), ...(role === "MEMBER" ? { positionId: reader.id, positionCode: reader.positionCode } : {}) } });
   }
   const departments = {};
   for (const [index, labelFr] of ["Achats", "Personnel", "Transport", "Entretien"].entries()) departments[labelFr] = (await db.enterpriseDepartment.create({ data: { organizationId: org, departmentCode: `D${index}`, labelFr, labelEn: `${labelFr} EN`, isActive: true } })).id;

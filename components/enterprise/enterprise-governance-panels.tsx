@@ -15,6 +15,7 @@ import type {
   EnterpriseOrganizationRoleItem,
   EnterpriseSecurityPolicyItem,
 } from "@/lib/enterprise/enterprise-admin-types";
+import { isDelegableModule } from "@/lib/enterprise/governance/module-rights";
 import { getEnterpriseModuleDefinition, normalizeEnterpriseModuleCode } from "@/lib/enterprise/module-registry";
 import type { ProfessionalReportExportModel } from "@/lib/reporting/professional-export";
 
@@ -67,7 +68,7 @@ export function EnterpriseRolesPermissionsPanel({ organizationId, organizationNa
     if (!module.isEnabled || module.registryKnown === false || module.accessAllowed === false || module.routeKind === "ADMIN_SECTION") return false;
     const code = normalizeEnterpriseModuleCode(module.canonicalCode || module.moduleCode);
     const definition = getEnterpriseModuleDefinition(code);
-    return Boolean(definition && definition.permissionPrefixes.length && definition.accessPolicy !== "EXPLICIT_DENY");
+    return isDelegableModule(definition);
   }), [modules]);
   const filteredRoles = roles.filter((role) => (roleFilter === "ALL" || (roleFilter === "SYSTEM" ? role.isSystem : roleFilter === "ACTIVE" ? role.isActive : !role.isActive)) && `${role.code} ${role.labelFr} ${role.labelEn} ${role.descriptionFr || ""}`.toLocaleLowerCase().includes(roleSearch.trim().toLocaleLowerCase()));
   const rolePageCount = Math.max(1, Math.ceil(filteredRoles.length / 12));

@@ -1,17 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import { MEMBER_RIGHTS_SELECT, readMemberRights } from "@/lib/enterprise/governance/member-rights";
 import { prisma } from "@/lib/prisma";
 import type { AiToolRuntimeContext } from "@/lib/ai/tools/types";
 
 const ADMIN_ROLES = new Set(["OWNER", "ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"]);
-
-function permissionList(value: Prisma.JsonValue | null | undefined) {
-  if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === "string");
-  if (value && typeof value === "object") {
-    const permissions = (value as Record<string, unknown>).permissions;
-    if (Array.isArray(permissions)) return permissions.filter((entry): entry is string => typeof entry === "string");
-  }
-  return [];
-}
 
 export async function authorizeMcpRequiredPermissions(input: { requiredPermissions: string[]; context: AiToolRuntimeContext }) {
   if (!input.requiredPermissions.length) return { allowed: true as const };
@@ -22,39 +13,14 @@ export async function authorizeMcpRequiredPermissions(input: { requiredPermissio
 
   const membership = await prisma.organizationMember.findFirst({
     where: { userId: input.context.userId, organizationId, status: "ACTIVE", removedAt: null },
-    select: {
-      role: true,
-      positionId: true,
-      positionCode: true,
-      organizationRoleAssignments: {
-        where: { revokedAt: null, role: { isActive: true, archivedAt: null } },
-        select: { role: { select: { permissionsJson: true } } },
-      },
-    },
+    select: MEMBER_RIGHTS_SELECT,
   });
   if (!membership) return { allowed: false as const, reasonCode: "MCP_PERMISSION_MEMBERSHIP_REQUIRED" };
   if (ADMIN_ROLES.has(membership.role)) return { allowed: true as const };
 
-  const position = membership.positionId || membership.positionCode
-    ? await prisma.enterprisePosition.findFirst({
-        where: {
-          organizationId,
-          isActive: true,
-          OR: [
-            ...(membership.positionId ? [{ id: membership.positionId }] : []),
-            ...(membership.positionCode ? [{ positionCode: membership.positionCode }] : []),
-          ],
-        },
-        select: { permissionsJson: true },
-      })
-    : null;
-
-  const granted = new Set([
-    ...permissionList(position?.permissionsJson),
-    ...membership.organizationRoleAssignments.flatMap((assignment) => permissionList(assignment.role.permissionsJson)),
-  ]);
-  if (granted.has("enterprise.admin.manage")) return { allowed: true as const };
-  const missing = input.requiredPermissions.filter((permission) => !granted.has(permission));
+  const rights = await readMemberRights(organizationId, membership);
+  if (rights.administersCompany) return { allowed: true as const };
+  const missing = input.requiredPermissions.filter((permission) => !rights.permissions.has(permission));
   if (missing.length) return { allowed: false as const, reasonCode: "MCP_REQUIRED_PERMISSION_DENIED", missingPermissions: missing };
   return { allowed: true as const };
 }
