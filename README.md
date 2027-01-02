@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.111.0
+## Version du dépôt · v1.112.0
 
 Rapports et Workflows passent au nouveau design (#1532). Un rapport demande deux choses, lequel et quelle période ; il dit d’abord l’essentiel et ce qui dépasse, puis le détail. Il peut se refaire tout seul, et la personne qui l’a programmé est prévenue quand il est prêt ou s’il manque. Le dernier jour d’une période compte désormais jusqu’à minuit. Un workflow qui s’arrête prévient ceux qui peuvent le relancer, dit pourquoi et quoi corriger, puis reprend où il en était. Ses étapes se lisent et se modifient comme des phrases, aussi sur téléphone. Aucune migration. [Rapports](docs/REPORTING_2_634.md#règles-depuis-1532), [workflows](docs/ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
+
+L’administration d’une clinique ou d’une pharmacie a maintenant une section « Accès partenaires » (lot 3b de #1537, #1550). L’administrateur y voit les partenaires qu’il a autorisés, avec l’état de chaque accès, en accorde un nouveau en choisissant le partenaire, l’environnement, les données de son secteur, la finalité, le texte de consentement et la date de fin, et retire un accès avec un motif après confirmation. Tant qu’aucun texte de consentement n’est publié par DTSC, la section le dit et n’affiche pas le formulaire. Aucune nouvelle page, aucune migration, aucune variable d’environnement. [Règles](docs/PARTNER_API.md#lot-3b--écran-accès-partenaires).
 
 Une entreprise cliente peut laisser DTSC voir une partie de son espace pour l’aider (#1546). DTSC demande avec un motif ; l’administrateur de l’entreprise choisit les sujets et la durée, 24 heures au plus, puis accepte ou refuse. La personne nommée lit sans pouvoir modifier, et l’entreprise relit chaque écran ouvert. Santé, élèves, salaires, documents et messages ne sont jamais montrés. La fonction est fermée par défaut. La Console n’ajoute plus de compte DTSC dans une entreprise qui a ses propres personnes, et un nouveau compte choisit lui-même son mot de passe. Une migration additive : deux tables et un réglage. [Règles](docs/STANDARD_DTSC_ASSISTANCE_ACCESS.md).
 

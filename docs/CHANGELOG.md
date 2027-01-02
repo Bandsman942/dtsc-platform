@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.111.0 candidate — Rapports et Workflows au nouveau design (#1532)
+## 2027-01-01 — v1.112.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
 - Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Le rapport d’achats du Studio suit la même règle et l’annonce. Les rapports déjà préparés ne changent pas.
@@ -12,6 +12,12 @@
 - Passages nommés d’après leur fiche ; un participant ne lit que son étape.
 - Le lien d’un passage vers son activité d’origine, les mots et les formulaires sont partagés avec les autres modules. Aucune migration. Règles : [rapports](REPORTING_2_634.md#règles-depuis-1532), [workflows](ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
 
+## 2027-01-02 — v1.111.0 candidate — API partenaires lot 3b : écran « Accès partenaires » (#1550)
+
+- `components/enterprise/enterprise-partner-access-panel.tsx` : section « Accès partenaires » de l’administration entreprise, branchée sur `GET` et `POST /api/enterprise/[organizationId]/partner-access` (lot 3). Liste des autorisations avec leur état, formulaire d’accord (partenaire, environnement, portées du secteur, finalité, texte de consentement, date de fin), retrait avec confirmation et motif.
+- Sans portée accordable pour le secteur, sans texte de consentement publié ou sans partenaire inscrit, la section l’explique et n’affiche pas le formulaire. Aucune clé partenaire n’est affichée.
+- Section ajoutée au menu de l’administration et à l’adresse `?section=partners`, sans nouvelle page (budget ROUTES-01 inchangé). Composants partagés, `Select` partagé, français et anglais.
+- `scripts/qa-partner-access-screen-1550.mjs` dans `qa:regression`. Aucune migration, aucune variable d’environnement. [Règles](PARTNER_API.md#lot-3b--écran-accès-partenaires).
 ## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
 
 - Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
