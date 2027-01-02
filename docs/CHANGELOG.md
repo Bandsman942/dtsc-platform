@@ -1,3 +1,10 @@
+## 2027-01-02 — v1.114.1 candidate — Politique de confidentialité : documents sensibles, partenaires et assurance santé (#1562)
+
+- Documents d’un assistant : la politique dit quels documents d’entreprise sont refusés avant tout envoi à OpenAI, et que les documents personnels ne sont pas triés.
+- MSO / HIRMS : ce que l’assurance reçoit quand un établissement active le lien, et ce que DTSC garde.
+- Logiciels partenaires : ce qu’ils pourront lire, avec l’accord d’un administrateur de l’entreprise.
+- Nouvelle version des textes, `2027-01-04`, proposée aux comptes existants. Aucune migration.
+
 ## 2027-01-02 — v1.114.0 candidate — Rapports publiés ouverts aux lecteurs du module (#1557)
 
 - Décision du propriétaire : un rapport publié est lu et téléchargé par toute personne qui a accès à Rapports. Non publié, il reste à son auteur et aux responsables. Les rapports déjà publiés suivent la même règle.

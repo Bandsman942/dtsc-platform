@@ -55,6 +55,8 @@ Depuis la version 1.69.0, la preuve contient la phrase entière. Anciennes phras
 | `I accept the DTSC Terms of Use and Privacy Policy, version of 26 December 2026.` | `a98d3ce438c05688bfbf1f1f4d16e607b8ce6450ba7b5879d72b75e92f1df345` |
 | `J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 2 janvier 2027.` | `bd166041f24979139975e4c577297a090925628579f88c1b20ea2824732ae529` |
 | `I accept the DTSC Terms of Use and Privacy Policy, version of 2 January 2027.` | `7e2d0e34b1ad7b1c7db6f14cccfd284daa7377b6ec729117c422740576424ca3` |
+| `J’accepte les Conditions d’utilisation et la Politique de confidentialité de DTSC, version du 3 janvier 2027.` | `2f57b42c0f80a4a4a1ef857c3dfb28ebf9b2eadf27326b65011731de4e544465` |
+| `I accept the DTSC Terms of Use and Privacy Policy, version of 3 January 2027.` | `c50d9962927d5abe72c5524131f6ddd8b78d973acf64f7ab36db2f0acfd1957e` |
 
 Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sentences` dans `scripts/qa-sign-up-consent-1356.mjs`.
 
@@ -75,7 +77,7 @@ Changer la phrase ou la version : ajouter ici l’ancienne, puis corriger `sente
 
 ## Ce que la CI vérifie
 
-`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session et de conservation de l’IA d’entreprise, réglages des fournisseurs d’IA, envoi des documents et des recherches, durées des journaux, des notifications et des fichiers joints, règles de l’accès d’assistance (durée, sujets, lecture seule, personne nommée, mention « Compte DTSC »), version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
+`scripts/qa-legal-texts-1355.mjs` : mêmes articles, lignes, lois et nombres dans les deux langues, aucun texte français dans l’anglais, liste des cookies, durées de session et de conservation de l’IA d’entreprise, réglages des fournisseurs d’IA, envoi des documents et des recherches, durées des journaux, des notifications et des fichiers joints, règles de l’accès d’assistance, tri des documents sensibles, données partagées avec un partenaire ou MSO / HIRMS (durée, sujets, lecture seule, personne nommée, mention « Compte DTSC »), version et empreinte des textes. `tests/e2e/issue-1355-legal-pages.spec.mjs` : lecture de 320 à 1440 px, clair et sombre, sommaire, tableaux et liens.
 
 `scripts/qa-sign-up-consent-1356.mjs` : phrase affichée égale à la phrase enregistrée, anciennes empreintes, ordre des contrôles du serveur, messages dans les deux langues. `tests/e2e/issue-1356-sign-up-consent.spec.mjs` : inscription complète en français et en anglais, preuve lue en base, texte modifié entre les deux étapes.
 

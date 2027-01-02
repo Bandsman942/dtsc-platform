@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 
 /** Version of the texts and their digest. A changed text needs both languages, a new version and a new digest. */
-const RELEASE = { version: "2027-01-03", digest: "01c65d7422c0c593" };
+const RELEASE = { version: "2027-01-04", digest: "6920a4b0abbddabb" };
 
 const folder = mkdtempSync(join(tmpdir(), "legal-texts-"));
 process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
@@ -107,6 +107,25 @@ const providers = documents["privacy-fr"].sections.find((section) => section.id 
 for (const name of ["OpenRouter", "OpenAI", "Brave Search"]) assert.ok(providers.includes(name), `${name} is missing from the providers.`);
 const brave = read("lib/ai/mcp/public-knowledge-brave.ts");
 assert.deepEqual([...brave.matchAll(/url\.searchParams\.set\("([^"]+)"/g)].map(([, name]) => name).filter((name) => /user|mail|account|organization|name|ip/i.test(name)), [], "The policy says that a web search carries neither name nor account.");
+
+// Documents, partners and health insurance (#1562): who receives what. A change in the code changes the policy.
+const { isKnowledgePreparationRefused, KNOWLEDGE_SUBJECTS } = await load("lib/enterprise-ai/knowledge-classification.ts", read("lib/ai/data-sensitivity.ts"));
+for (const moduleCode of KNOWLEDGE_SUBJECTS) {
+  for (const confidentiality of ["INTERNAL", "CONFIDENTIAL", "MANAGERS_ONLY"]) {
+    assert.equal(isKnowledgePreparationRefused({ confidentiality, sectorCode: "COMMERCE_RETAIL", moduleCode }), moduleCode !== "", `The policy says that a document about ${moduleCode || "a general subject"} is ${moduleCode ? "refused" : "sent"}.`);
+    for (const sectorCode of ["HEALTH_CARE", "PHARMACY"]) assert.equal(isKnowledgePreparationRefused({ confidentiality, sectorCode, moduleCode }), true, "Healthcare and pharmacy: public documents only.");
+  }
+  assert.equal(isKnowledgePreparationRefused({ confidentiality: "PUBLIC", sectorCode: "HEALTH_CARE", moduleCode }), false, "A public document is accepted.");
+}
+assert.match(read("lib/rag.ts"), /const PERSONAL_DOCUMENT = \["INTERNAL"\]/, "The policy says that personal documents are not sorted.");
+const { PARTNER_API_SCOPES } = await load("lib/partner-api/scopes.ts");
+assert.deepEqual([...PARTNER_API_SCOPES], ["partner:read", "pharmacy.catalog:read", "pharmacy.stock:read", "health.appointment-slots:read"], "Partners read something else: say it in the policy.");
+const insurance = read("lib/enterprise/health-insurance-connectors/registry.ts");
+assert.deepEqual([...insurance.matchAll(/^  code: "([^"]+)"/gm)].map(([, code]) => code), ["HIRMS_HSL"], "Another insurer receives data: name it in the policy.");
+assert.match(read("lib/enterprise/health-insurance-connectors/service.ts"), /memberLastFour: data\.memberNumber\.slice\(-4\)/, "The policy says that only the last four digits are kept.");
+for (const locale of ["fr", "en"]) for (const [id, expected] of [["sensibles", /MSO \/ HIRMS/], ["ia", /(?:refuse un document|refuses a document)/], ["acces", /(?:logiciel partenaire|[Pp]artner software)/]]) {
+  assert.match(JSON.stringify(documents[`privacy-${locale}`].sections.find((section) => section.id === id)), expected, `privacy-${locale}: ${id}`);
+}
 
 // Help from DTSC (#1552): who reads, what, for how long and who decides. The agreement, the subjects and the label are those of the code.
 const assistance = await load("lib/assistance/catalog.ts");

@@ -1,3 +1,8 @@
+## Politique de confidentialité, version du 4 janvier 2027 · #1562
+
+- [ ] `/politique-confidentialite` : Santé, Intelligence artificielle et « Qui voit vos données » portent les nouveaux passages, en français et en anglais.
+- [ ] Un compte existant voit la fenêtre « Version du 4 janvier 2027 ».
+
 ## Rapports publiés · #1557
 
 - [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.

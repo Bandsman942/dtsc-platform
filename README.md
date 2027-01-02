@@ -6,7 +6,10 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.114.0
+## Version du dépôt · v1.114.1
+
+La politique de confidentialité précise quels documents d’entreprise ne partent pas chez OpenAI, ce que reçoit l’assurance MSO / HIRMS et ce qu’un logiciel partenaire pourra lire (#1562). [Textes légaux](docs/LEGAL_TEXTS.md)
+
 
 Un rapport publié est désormais lu par toute personne qui a accès au module Rapports (#1557). Elle en est prévenue, l’ouvre et le télécharge. Avant d’être publié, il reste à son auteur et aux responsables. Le coût des ventes demande toujours l’accès à la comptabilité et au stock, et une personne limitée à des boutiques ne lit que les résultats des siennes. La même règle vaut pour la liste, le téléchargement, le tableau de bord et l’assistant. Aucune migration. [Règles](docs/REPORTING_2_634.md#qui-lit-un-rapport-depuis-1557).
 
