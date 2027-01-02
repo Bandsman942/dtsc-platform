@@ -7,6 +7,7 @@ import { resolveAiAgentBudget, isAgentBudgetExceeded } from "@/lib/ai/agent/poli
 import { getAiPlatformPolicy } from "@/lib/ai/platform-runtime-policy";
 import { askAiAgentQuestion, claimAiAgentRunNotes, createAiAgentRun, saveAiAgentRunOutput, isAiAgentCancellationRequested, recordAiAgentStep, saveAiAgentPlan, updateAiAgentRunProgress } from "@/lib/ai/agent/persistence";
 import { agentNotesMessage } from "@/lib/ai/agent/run-notes";
+import { keepAgentRunAlive, notifyAgentRunEnded } from "@/lib/ai/agent/background";
 import { AGENT_ACTION_DRAFT_TOOL, AGENT_DOCUMENT_TOOL, AGENT_OUTPUT_INSTRUCTION, agentOutputProviderTools, agentOutputResult, parseAgentActionDraft, parseAgentDocument } from "@/lib/ai/agent/run-outputs";
 import { AGENT_PLAN_INSTRUCTION, AGENT_PLAN_TOOL, AGENT_QUESTION_TOOL, agentControlProviderTools, agentControlResult, parseAgentPlan, parseAgentQuestion } from "@/lib/ai/agent/plan-questions";
 import { listAuthorizedAgentTools } from "@/lib/ai/agent/tools";
@@ -114,10 +115,16 @@ async function createAgentLoopStream(input: AgentLoopInput) {
   const outputsAvailable = Boolean(offeredTools.length && input.sourceConversationId);
   const providerTools = [...offeredTools.map(entry => entry.providerTool), ...(offeredTools.length ? agentControlProviderTools() : []), ...(outputsAvailable ? agentOutputProviderTools({ actionDrafts: Boolean(input.actionDrafts) }) : [])];
   const controllerAbort = new AbortController();
+  // Lot 9 5/5 (#1554): the person's connection no longer cancels the run. When the page
+  // closes, the loop keeps working within its duration limit and a notice tells them it
+  // ended; only Stop (a persisted cancellation request) aborts the provider streams.
+  let clientGone = false;
   if (input.signal) {
-    if (input.signal.aborted) controllerAbort.abort();
-    else input.signal.addEventListener("abort", () => controllerAbort.abort(), { once: true });
+    if (input.signal.aborted) clientGone = true;
+    else input.signal.addEventListener("abort", () => { clientGone = true; }, { once: true });
   }
+  let endWork: () => void = () => undefined;
+  const work = new Promise<void>((resolve) => { endWork = resolve; });
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -137,8 +144,18 @@ async function createAgentLoopStream(input: AgentLoopInput) {
       const activeElapsed = () => (input.activeDurationMs || 0) + (Date.now() - segmentStartedAt);
       const finish = async (result: AiAgentCompletion) => {
         await input.onFinished?.({ ...result, contextWindowNear: lastContextWindowNear });
-        if (result.content) controller.enqueue(encoder.encode(result.content));
-        controller.close();
+        if (clientGone) {
+          // The answer is already saved by onFinished; the person learns it ended.
+          await notifyAgentRunEnded({ runId: input.runId, userId: input.userId, organizationId: input.organizationId, status: result.status, locale: input.locale }).catch(() => undefined);
+          return;
+        }
+        try {
+          if (result.content) controller.enqueue(encoder.encode(result.content));
+          controller.close();
+        } catch {
+          // The page closed between the last check and this write.
+          clientGone = true;
+        }
       };
 
       try {
@@ -406,13 +423,18 @@ async function createAgentLoopStream(input: AgentLoopInput) {
         await recordAiAgentStep({ runId: input.runId, stepIndex: currentStep + 1, kind: "SYSTEM", status: "FAILED", reasonCode });
         await updateAiAgentRunProgress({ runId: input.runId, status: "FAILED", currentStep, toolCallCount, usage, reasonCode, completed: true });
         await finish({ runId: input.runId, status: "FAILED", content, reasonCode, providerCode: lastProviderCode, modelCode: lastModelCode, usage });
+      } finally {
+        // Release any provider stream still open, then let the function end.
+        controllerAbort.abort();
+        endWork();
       }
     },
-    async cancel() {
-      controllerAbort.abort();
-      await updateAiAgentRunProgress({ runId: input.runId, status: "CANCELLED", reasonCode: "CLIENT_DISCONNECTED", completed: true, cancelled: true }).catch(() => undefined);
+    cancel() {
+      // The page closed: the run goes on. Stop is the only cancellation (lot 9 5/5).
+      clientGone = true;
     },
   });
+  keepAgentRunAlive(work);
   return { runId: input.runId, stream, budget: input.budget, exposedToolCodes: offeredTools.map((entry) => entry.definition.code) };
 }
 

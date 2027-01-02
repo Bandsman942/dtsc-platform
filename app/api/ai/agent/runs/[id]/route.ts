@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
+import { agentRunShownState } from "@/lib/ai/agent/background";
 import { classifyAiAgentFailure } from "@/lib/ai/agent/failures";
 import { expireAiAgentQuestions, getAiAgentRunForUser, listAiAgentRunNotes, listAiAgentRunOutputs } from "@/lib/ai/agent/persistence";
 import { agentOutputView } from "@/lib/ai/agent/run-outputs";
@@ -28,13 +29,15 @@ export async function GET(req: Request, { params }: Params) {
   }
 
   const [notes, outputs] = await Promise.all([listAiAgentRunNotes(run.id), listAiAgentRunOutputs(run.id)]);
+  // Lot 9 5/5: a run the server stopped mid-way reads as stopped, never as still working.
+  const shown = agentRunShownState(run);
   const payload = {
     id: run.id,
     scope: run.scope,
     executionClass: run.executionClass,
     contextCode: run.contextCode,
     assistantCode: run.assistantCode,
-    status: run.status,
+    status: shown.status,
     currentStep: run.currentStep,
     toolCallCount: run.toolCallCount,
     limits: {
@@ -63,7 +66,7 @@ export async function GET(req: Request, { params }: Params) {
     acceptsNotes: acceptsAgentNotes(run.status) && !run.cancelRequestedAt,
     // Lot 9 4/5: documents and action drafts of the run, opened in the Studio once it has answered.
     outputs: outputs.map(agentOutputView),
-    failureCategory: classifyAiAgentFailure(run.reasonCode, run.status),
+    failureCategory: classifyAiAgentFailure(shown.reasonCode, shown.status),
     budgetReason: run.status === "BUDGET_EXHAUSTED"
       && ["MAX_STEPS", "MAX_TOKENS", "MAX_ESTIMATED_COST", "MAX_DURATION", "MAX_TOOL_CALLS"].includes(run.reasonCode || "")
       ? run.reasonCode

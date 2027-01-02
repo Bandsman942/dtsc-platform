@@ -196,6 +196,20 @@ export const AI_HARNESS = Object.freeze({
     /** An action that changes data is never authorized for good. */
     retired: /Toujours autoriser|Always allow|alwaysAllow/,
   }),
+  /** Lot 9 5/5 (#1554): the agent goes on once the page closes, « Travaux », end notice, minutes and cost. */
+  agentBackground: Object.freeze({
+    contract: "lib/ai/agent/background.ts",
+    runtime: "lib/ai/agent/runtime.ts",
+    workList: "lib/ai/agent/work-list.ts",
+    activeRoute: "app/api/ai/agent/runs/active/route.ts",
+    panel: "components/chat/assistant-agent-panel.tsx",
+    dock: "components/chat/ai-agent-run-dock.tsx",
+    classes: Object.freeze({
+      workList: "min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface",
+    }),
+    markers: Object.freeze(["data-agent-work-list", "data-agent-work-item", "data-agent-work-open", "data-agent-background-hint", "data-agent-run-cost"]),
+    keys: Object.freeze(["agentBackgroundHint", "agentDurationMax", "agentCost", "agentWork", "agentWorkCount", "agentWorkActive", "agentWorkOpen", "agentWorkFollow"]),
+  }),
   /** Lot 9 4/5 (#1509): what the agent produces (Studio documents, action drafts), attachments in Agent mode, drop and paste. */
   agentResults: Object.freeze({
     contract: "lib/ai/agent/run-outputs.ts",

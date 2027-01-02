@@ -52,6 +52,16 @@ Use **Cancel run** to stop an active or suspended run. Cancellation is persisted
 
 Auditability keeps only useful operational metadata such as status, steps, tool code, provider/model when relevant, tokens, estimated cost, duration and reason codes instead of copying the full conversation.
 
+## Closing the page while the agent works
+
+You can close the page while the agent works. It keeps going until it ends or reaches its time limit (280 seconds on the Enterprise level, 170 on Professional, 25 on Essential), and its answer is saved in the conversation. Only the **Stop** button interrupts it.
+
+- If the page was closed, a notice **Your agent has finished its work** arrives in your notifications. It opens the conversation: answer ready, approval or question waiting, or a stop at a limit.
+- The **Work** list in the agent panel shows your runs of the last 24 hours. **Follow** picks up a run in progress again without replaying the request; **Open** shows a finished run.
+- The follow-up shows the time limit in minutes and, at the end, the estimated cost.
+
+A run longer than its time limit, or cut by a server interruption, stops: start it again with a shorter request.
+
 ## Sécurité et confidentialité
 
 - Private chain-of-thought, full prompts, secrets and raw tool arguments are not exposed by the run-status interface.

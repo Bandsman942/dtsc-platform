@@ -26,6 +26,9 @@ export type AgentPanelRun = {
   steps: AgentPanelStep[];
   /** Lot 9 2/5: the plan written by the agent, checked as it works. */
   plan?: AgentPanelPlanStep[] | null;
+  /** Lot 9 5/5: the run's duration limit, shown in minutes, and its cost once it ends. */
+  maxDurationMs?: number;
+  estimatedCost?: number;
 };
 export type AgentPanelPlanStep = { title: string; status: "PENDING" | "IN_PROGRESS" | "DONE" | string };
 
@@ -78,6 +81,17 @@ function formatDuration(ms: number) {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return minutes ? `${minutes} min ${String(rest).padStart(2, "0")}` : `${rest} s`;
+}
+
+/** Lot 9 5/5: a duration limit in minutes, as the person reads it (4 min 40 s → "4 min 40"). */
+export function agentDurationLimit(ms: number, locale: string | null | undefined) {
+  return t(locale, "agentDurationMax").replace("{duration}", formatDuration(ms));
+}
+
+/** Lot 9 5/5: the estimated cost of a finished run, in dollars. */
+export function agentCostLabel(cost: number, locale: string | null | undefined) {
+  const amount = new Intl.NumberFormat(locale === "en" ? "en-US" : "fr-FR", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: cost > 0 && cost < 0.01 ? 4 : 2 }).format(Math.max(0, cost));
+  return t(locale, "agentCost").replace("{cost}", amount);
 }
 
 /**
@@ -134,7 +148,7 @@ export function AgentRunPanel({
   const current = Math.min(run?.currentStep || 0, maxSteps);
   const percent = Math.round((current / maxSteps) * 100);
   const elapsed = startedAt ? formatDuration(now - startedAt) : null;
-  const budgetLine = run ? `${t(locale, "stepsOf").replace("{current}", String(current)).replace("{max}", String(maxSteps))}${elapsed && active ? " · " + elapsed : ""}` : null;
+  const budgetLine = run ? `${t(locale, "stepsOf").replace("{current}", String(current)).replace("{max}", String(maxSteps))}${elapsed && active ? " · " + elapsed : ""}${run.maxDurationMs ? " · " + agentDurationLimit(run.maxDurationMs, locale) : ""}` : null;
   const steps = run?.steps || [];
   const lastActive = [...steps].reverse().find((step) => ACTIVE_STEP_STATUSES.has(step.status))?.id;
   const stateLabel = t(locale, badge.key);
@@ -156,6 +170,7 @@ export function AgentRunPanel({
         ) : null}
       </div>
       <p role="status" aria-live="polite" className="sr-only">{t(locale, "agentState").replace("{state}", stateLabel)}</p>
+      {active && run ? <p data-agent-background-hint className="border-t border-dtsc-border px-3 py-2 text-meta text-dtsc-muted">{t(locale, "agentBackgroundHint")}</p> : null}
       {waiting && !run ? (
         <div className="flex min-h-11 items-center gap-2 border-t border-dtsc-border px-3 text-meta text-dtsc-muted">
           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />{t(locale, "agentStarting")}
@@ -204,6 +219,7 @@ export function AgentRunPanel({
               {run.maxToolCalls ? " · " + t(locale, "toolsOf").replace("{count}", String(run.toolCallCount || 0)).replace("{max}", String(run.maxToolCalls)) : ""}
             </p>
           ) : null}
+          {terminal && run.estimatedCost !== undefined ? <p data-agent-run-cost className="text-meta text-dtsc-muted">{agentCostLabel(run.estimatedCost, locale)}</p> : null}
         </div>
       ) : null}
       {explanation ? <div data-agent-run-explanation className="border-t border-dtsc-border px-3 py-2 text-meta text-dtsc-muted">{explanation}</div> : null}
@@ -457,5 +473,66 @@ export function AgentResults({ locale, outputs, onOpen }: {
       </ul>
       <p className="mt-2 text-meta text-dtsc-muted">{t(locale, "agentResultsHint")}</p>
     </section>
+  );
+}
+
+export type AgentWorkRun = {
+  id: string;
+  status: string;
+  conversationId: string | null;
+  title: string | null;
+  currentStep: number;
+  maxSteps: number;
+  maxDurationMs: number;
+  estimatedCost: number;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+/**
+ * « Travaux » (lot 9 5/5): the person's agent runs of the last 24 hours, running
+ * ones first opened. A run goes on once the page closes; Follow picks it up again
+ * by polling its state, never by replaying the request.
+ */
+export function AgentWorkList({ locale, runs, currentRunId, onOpen }: {
+  locale?: string | null;
+  runs: AgentWorkRun[];
+  currentRunId?: string | null;
+  onOpen: (run: AgentWorkRun) => void;
+}) {
+  const others = runs.filter((run) => run.id !== currentRunId);
+  const activeCount = others.filter((run) => !AGENT_TERMINAL_STATUSES.has(run.status)).length;
+  if (!others.length) return null;
+  const clock = new Intl.DateTimeFormat(locale === "en" ? "en" : "fr", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <details data-agent-work-list open={activeCount > 0 || undefined} className="min-w-0 rounded-group border border-dtsc-border bg-dtsc-surface">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-meta font-semibold text-dtsc-ink">
+        <span className="min-w-0 flex-1 truncate">{t(locale, "agentWork")}</span>
+        <span className="shrink-0 text-dtsc-muted">{(activeCount ? t(locale, "agentWorkActive").replace("{count}", String(activeCount)) : t(locale, "agentWorkCount").replace("{count}", String(others.length)))}</span>
+      </summary>
+      <ul className="grid min-w-0 gap-1 border-t border-dtsc-border px-3 py-2" aria-label={t(locale, "agentWork")}>
+        {others.map((run) => {
+          const terminal = AGENT_TERMINAL_STATUSES.has(run.status);
+          const badge = agentStateBadge({ status: run.status, currentStep: run.currentStep, maxSteps: run.maxSteps, steps: [] });
+          const detail = [
+            clock.format(new Date(run.startedAt)),
+            t(locale, "stepsOf").replace("{current}", String(Math.min(run.currentStep, run.maxSteps))).replace("{max}", String(run.maxSteps)),
+            terminal ? agentCostLabel(run.estimatedCost, locale) : agentDurationLimit(run.maxDurationMs, locale),
+          ].join(" · ");
+          return (
+            <li key={run.id} data-agent-work-item={run.status} className="flex min-w-0 flex-wrap items-center gap-2 py-1">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-body text-dtsc-ink">{run.title || t(locale, "untitled")}</p>
+                <p className="text-meta text-dtsc-muted">{detail}</p>
+              </div>
+              <StatusBadge tone={badge.tone}>{t(locale, badge.key)}</StatusBadge>
+              <Button type="button" size="sm" variant="outline" className="min-h-11 shrink-0" data-agent-work-open onClick={() => onOpen(run)}>
+                {t(locale, terminal ? "agentWorkOpen" : "agentWorkFollow")}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }

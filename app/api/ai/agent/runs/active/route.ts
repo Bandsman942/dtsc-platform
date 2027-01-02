@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { listAgentWork } from "@/lib/ai/agent/work-list";
 import { getActiveOrganizationId, requireActiveOrganizationMembership } from "@/lib/organizations";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +24,13 @@ export async function GET(req: Request) {
   }
   if (session.activeContext === "ORGANIZATION" && (!organizationId || !await requireActiveOrganizationMembership(session, organizationId))) {
     return NextResponse.json({ error: "ORGANIZATION_ACCESS_DENIED" }, { status: 403 });
+  }
+
+  // Lot 9 5/5 (#1554): « Travaux », the runs of the last 24 hours, read only, behind the same checks.
+  // It is a list to follow, not a recovery: the rule below stays as it is.
+  if (new URL(req.url).searchParams.get("view") === "work") {
+    const runs = await listAgentWork({ userId: session.userId, organizationId, variant });
+    return NextResponse.json({ runs }, { headers: { "Cache-Control": "private, no-store" } });
   }
 
   // An old WAITING_CONFIRMATION row is not a resumable approval after its

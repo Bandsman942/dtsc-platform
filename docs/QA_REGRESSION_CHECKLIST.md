@@ -1,3 +1,12 @@
+## Harnais IA lot 9 5/5 : l’agent continue page fermée (#1554)
+
+- [ ] IA générale en mode Agent : lancer une demande en plusieurs étapes, fermer l’onglet, rouvrir après une minute. L’exécution n’est pas « Arrêté » ; elle figure dans « Travaux » en cours ou terminée, et sa réponse est dans la conversation.
+- [ ] Page fermée jusqu’à la fin : un avis « Votre agent a terminé son travail » arrive dans les notifications et ouvre la bonne conversation. Page restée ouverte : aucun avis.
+- [ ] Après un rechargement pendant l’exécution, « Suivre » dans « Travaux » reprend le suivi des étapes sans relancer la demande ; Arrêter l’interrompt.
+- [ ] IA entreprise : mêmes essais ; « Travaux » ne montre que ses propres exécutions dans l’entreprise active.
+- [ ] Le suivi affiche « 4 min 40 au plus » (niveau Entreprise) et, à la fin, « Coût estimé : … ». Textes FR/EN, aucun identifiant ni état technique.
+- [ ] Téléphone : liste « Travaux » lisible, boutons de 44 px au moins.
+
 ## Rapports publiés · #1557
 
 - [ ] `node scripts/qa-reports-workflows-1532.mjs`, puis `tests/e2e/issue-1532-reports-workflows.spec.mjs`.
