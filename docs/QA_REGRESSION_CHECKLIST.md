@@ -1,3 +1,8 @@
+## Politique de confidentialité, version du 4 janvier 2027 · #1562
+
+- [ ] `/politique-confidentialite` : Santé, Intelligence artificielle et « Qui voit vos données » portent les nouveaux passages, en français et en anglais.
+- [ ] Un compte existant voit la fenêtre « Version du 4 janvier 2027 ».
+
 ## Masquage des adresses IP · #1556
 
 - [ ] Journal Vercel `data_retention` de la nuit suivante : `complete: true`.

@@ -1,3 +1,10 @@
+## 2027-01-02 — v1.113.3 candidate — Politique de confidentialité : documents sensibles, partenaires et assurance santé (#1562)
+
+- Documents d’un assistant : la politique dit quels documents d’entreprise sont refusés avant tout envoi à OpenAI, et que les documents personnels ne sont pas triés.
+- MSO / HIRMS : ce que l’assurance reçoit quand un établissement active le lien, et ce que DTSC garde.
+- Logiciels partenaires : ce qu’ils pourront lire, avec l’accord d’un administrateur de l’entreprise.
+- Nouvelle version des textes, `2027-01-04`, proposée aux comptes existants. Aucune migration.
+
 ## 2027-01-02 — v1.113.2 candidate — Adresses IP masquées chaque nuit après 30 jours (#1556)
 
 - Le nettoyage de 3 h 40 UTC s’arrêtait à 100 000 lignes par étape, et le masquage sautait sa nuit quand l’effacement atteignait ce plafond. Le temps disponible est désormais la seule limite, avec une part réservée au masquage.

@@ -4,6 +4,19 @@
  */
 export const legalChanges = [
   {
+    version: "2027-01-04",
+    fr: [
+      "La politique de confidentialité précise que l’assistant d’une entreprise refuse les documents sensibles non publics : leur texte n’est pas envoyé à OpenAI. Vos documents personnels ne sont pas triés.",
+      "Elle dit ce que reçoit l’assurance MSO / HIRMS quand un établissement de santé ou une pharmacie active ce lien.",
+      "Elle explique ce qu’un logiciel partenaire pourra lire, seulement avec l’accord d’un administrateur de l’entreprise.",
+    ],
+    en: [
+      "The privacy policy specifies that a company’s assistant refuses sensitive documents that are not public: their text is not sent to OpenAI. Your personal documents are not sorted.",
+      "It says what the MSO / HIRMS insurance receives when a healthcare facility or a pharmacy turns on this link.",
+      "It explains what partner software will be able to read, only with the agreement of an administrator of the company.",
+    ],
+  },
+  {
     version: "2027-01-03",
     fr: [
       "La politique de confidentialité dit ce que reçoit OpenAI et qu’il garde les échanges jusqu’à 30 jours dans ses journaux de sécurité, plus longtemps si la loi ou la protection de tiers l’exige.",
