@@ -6,7 +6,7 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.115.0
+## Version du dépôt · v1.114.1
 
 Un seul calcul des droits des collaborateurs : un socle commun, puis ce que donne le poste ou le rôle ([#1564](docs/ERP_RBAC_CAPABILITY_CONTRACT.md#droits-dune-personne)).
 

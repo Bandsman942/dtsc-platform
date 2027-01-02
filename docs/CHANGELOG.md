@@ -1,4 +1,4 @@
-## 2027-01-02 — v1.115.0 candidate — Calcul des droits des collaborateurs unifié (#1564)
+## 2027-01-02 — v1.114.1 candidate — Calcul des droits des collaborateurs unifié (#1564)
 
 - Décision du propriétaire : toute personne a Tâches, Demandes, Validations, Réunions et Documents. Un poste ou un rôle ajoute ses modules et n’en retire aucun. Achats, Rapports et Workflows demandent un poste ou un rôle.
 - Une case d’un poste ou d’un rôle ouvre un module, et un seul. L’administration de l’entreprise ne se donne par aucune case ; le formulaire d’un poste livré avec elle l’indique et permet de la retirer.
