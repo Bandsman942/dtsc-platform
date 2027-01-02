@@ -1,4 +1,4 @@
-## 2027-01-01 — v1.110.0 candidate — Rapports et Workflows au nouveau design (#1532)
+## 2027-01-01 — v1.111.0 candidate — Rapports et Workflows au nouveau design (#1532)
 
 - Rapports : la liste d’abord, puis un formulaire de deux questions. La fiche dit l’essentiel par devise, ce qui dépasse, la répartition, le détail et la source des chiffres.
 - Achats et réceptions du dernier jour : comptés jusqu’à minuit, à l’heure de l’entreprise. Ils l’étaient jusqu’à la première minute. Le rapport d’achats du Studio suit la même règle et l’annonce. Les rapports déjà préparés ne changent pas.
@@ -11,6 +11,18 @@
 - Une entreprise crée un workflow depuis un modèle ou de zéro, sans écrire de code.
 - Passages nommés d’après leur fiche ; un participant ne lit que son étape.
 - Le lien d’un passage vers son activité d’origine, les mots et les formulaires sont partagés avec les autres modules. Aucune migration. Règles : [rapports](REPORTING_2_634.md#règles-depuis-1532), [workflows](ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
+
+## 2027-01-02 — v1.110.0 candidate — Console : accès d’assistance (#1546)
+
+- Support et fiche d’une entreprise : « Demander un accès », avec un motif et des sujets. L’administrateur de l’entreprise retire un sujet, choisit 1, 4 ou 24 heures, puis accepte ou refuse.
+- Lecture seule, pour la personne nommée, à partir d’une liste fermée : réglages et droits, ventes, achats, stock, finance. Un bandeau rappelle l’heure de fin des deux côtés.
+- « Ce que cette personne peut ouvrir » dit, module par module, pourquoi un collaborateur de l’entreprise ne voit pas un écran. « Refus récents » montre ce que la plateforme a refusé depuis 30 jours.
+- Compte rendu dans Administration → Accès d’assistance : chaque écran et chaque dossier ouverts. L’entreprise arrête l’accès quand elle veut.
+- Santé, pharmacie, assurance, éducation et secteur non précisé ne montrent que leurs réglages. Salaires, documents, messages et conversations ne sont jamais lus.
+- Fonction fermée par défaut (Plateforme → Réglages). La fermer arrête tous les accès.
+- Les comptes DTSC membres d’une entreprise sont signalés à l’entreprise et sur sa fiche. La Console n’en ajoute plus à une entreprise qui a ses propres personnes.
+- Création d’un compte : la personne reçoit un lien et choisit son mot de passe. Le mot de passe temporaire disparaît.
+- Migration `20270102090000_assistance_access` : deux tables et un réglage, aucune ligne existante modifiée. [Règles](STANDARD_DTSC_ASSISTANCE_ACCESS.md).
 
 ## 2027-01-01 — v1.109.0 candidate — Plafonds du mode Agent relevés (#1541)
 

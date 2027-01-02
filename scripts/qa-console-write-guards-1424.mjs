@@ -50,7 +50,7 @@ const stubs = {
   "@/lib/validators": new Proxy({}, { get: (_target, key) => key === "__esModule" ? undefined : /Schemas$/.test(key) ? new Proxy({}, { get: schema }) : schema() }),
 };
 /** Access control itself, and the plain lists that the routes build their schemas from. */
-const real = /^@\/lib\/(admin-api|admin-access|business-roles|dtsc-individual-permissions|render-cache|console\/console-(capabilities|capability-catalog|routes|user-protection)|contact-messages\/contact-message|identity\/dtsc-identity)$/;
+const real = /^@\/lib\/(admin-api|admin-access|business-roles|dtsc-individual-permissions|render-cache|console\/console-(capabilities|capability-catalog|routes|user-protection)|contact-messages\/contact-message|identity\/dtsc-identity|assistance\/catalog)$/;
 const loaded = new Map();
 function load(path) {
   if (loaded.has(path)) return loaded.get(path).exports;
@@ -170,6 +170,7 @@ const anything = new Proxy({ action: "suspend" }, { get: (target, key) => key in
 const SENSITIVE = [
   ["access PATCH"], ["access PUT"], [BY_POST, { id: "request", decision: "APPROVE" }], ["individual-permissions POST"], ["individual-permissions PATCH"], ["settings PATCH"], ["settings PUT"], ["ai/policy PATCH"], ["ai/mcp/control PATCH"],
   ["broadcast POST"], ["broadcast PATCH", { broadcastId: `broadcast_${"0".repeat(32)}` }], ["newsletter-broadcast POST"], ["billing-plans/[id] PATCH", anything], ["organization-subscriptions POST", anything], ["organization-subscriptions/[id] PATCH", anything],
+  ["assistance POST"],
   ["users/[id]/role PATCH"], ["users/[id]/status PATCH"], ["users POST", { role: "ADMIN" }],
   ...["set_status", "soft_delete", "update_subscription", "grant_admin", "revoke_admin"].map((action) => ["client-organizations/[id] PATCH", { action }]),
   ["hr-cfo/[entity]/[id] PATCH", { action: "ARCHIVE" }, "transactions"], ["hr-cfo/[entity]/[id] PATCH", { status: "CANCELED" }, "transactions"],

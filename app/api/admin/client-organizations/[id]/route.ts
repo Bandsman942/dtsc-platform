@@ -9,6 +9,7 @@ import { holdForSecondApproval } from "@/lib/console/approvals/service";
 import { archiveClient, parseOptionalDate, stopsSubscription, tellClientAdministrators, writeClientSubscription } from "@/lib/console/mutations/client-contracts";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 import { canManageClientOrganizations, isDtscInternalSession } from "@/lib/organizations";
+import { companyRefusesDtscAccounts, isDtscAccount } from "@/lib/dtsc-accounts";
 import { notifyUser } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -82,6 +83,11 @@ export async function PATCH(req: Request, { params }: Params) {
     if (!targetUser) {
       await writeApiLog({ request: req, statusCode: 400, userId: session.userId, startedAt });
       return NextResponse.json({ error: "Invalid user", message: "L'utilisateur sélectionné est introuvable ou inactif." }, { status: 400 });
+    }
+    if (await isDtscAccount(targetUserId) && await companyRefusesDtscAccounts(id)) {
+      await writeAuditLog({ userId: session.userId, organizationId: id, action: "CLIENT_ORGANIZATION_ADMIN_DTSC_REFUSED", entity: "Organization", entityId: id, result: "DENIED", reasonCode: "DTSC_ACCOUNT_REFUSED", riskLevel: "HIGH", request: req, metadata: { userId: targetUserId } });
+      await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { action: "client_organization_admin_dtsc_refused" } });
+      return NextResponse.json({ error: "DTSC account refused", reasonCode: "DTSC_ACCOUNT_REFUSED" }, { status: 409 });
     }
     if (existingGrant?.status === "ACTIVE" || (existingMembership?.status === "ACTIVE" && ["ADMIN_ENTREPRISE", "ADMIN_ENTERPRISE"].includes(existingMembership.role))) {
       await writeApiLog({ request: req, statusCode: 409, userId: session.userId, startedAt, metadata: { action: "client_organization_admin_already_active" } });

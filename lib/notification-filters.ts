@@ -45,7 +45,7 @@ export function notificationFilterWhere(filter: NotificationFilter): Prisma.Noti
     case "invitations": return any(types("ENTERPRISE_INVITATION", "ORGANIZATION_INVITATION"), target("/enterprise-invitations"));
     case "announcements": return any(types("ANNOUNCEMENT"), target("/announcements"));
     case "publications": return any(types("PUBLICATION"), target("/ressources"));
-    case "support": return any(types("SUPPORT"), target("/support"));
+    case "support": return any(types("SUPPORT", "ASSISTANCE"), target("/support"));
     case "calendar": return any(types("CALENDAR"), prefix("CALENDAR_"), target("/calendar"));
     case "activities": return any(types("COLLAB_REQUEST","COO_TASK","COO_BLOCKER","COO_REPORT","COO_MEETING","COO_WORKFLOW"), target("/activities"));
     case "tasks": return any(types("ENTERPRISE_TASK","COO_TASK"),target("/enterprise-modules/TASKS_OPERATIONS"));

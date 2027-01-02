@@ -1207,6 +1207,30 @@
     "exportApprovalRequired": "Une approbation est requise pour cet export sensible."
   },
   "console": {
+    "assistance": {
+      "toSupport": "Support",
+      "toTicket": "Retour au ticket",
+      "missing": "Cet accès n’est pas ouvert à votre nom",
+      "missingText": "Seule la personne nommée dans la demande peut le consulter.",
+      "waiting": "L’entreprise n’a pas encore répondu",
+      "waitingText": "Sans réponse, la demande tombe le {0}. Vous recevrez une notification.",
+      "declined": "L’entreprise a refusé",
+      "closed": "Cet accès est fermé",
+      "closedText": "Rien de l’espace de l’entreprise n’est affiché. Pour y revenir, demandez un nouvel accès.",
+      "banner": "Lecture seule de l’espace de {0}, jusqu’au {1}. L’entreprise voit chaque écran que vous ouvrez.",
+      "subjects": "Sujets acceptés",
+      "screens": "Écrans",
+      "search": "Nom, numéro ou référence",
+      "searchAction": "Rechercher",
+      "result": "{0} résultat",
+      "results": "{0} résultats",
+      "empty": "Rien à afficher",
+      "recordMissing": "Ce dossier est introuvable",
+      "pages": "Pages",
+      "page": "Page {0} sur {1}",
+      "previous": "Précédente",
+      "next": "Suivante"
+    },
     "team": {
       "linked": "Lié",
       "late": "Échéance passée",

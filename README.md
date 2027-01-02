@@ -6,9 +6,11 @@ DTSC Platform est une application SaaS multi-entreprises. Chaque entreprise y or
 
 [Parcours](#parcours) · [ERP](#erp-commun) · [Secteurs](#secteurs) · [Démarrage local](#démarrage-local) · [Livraison](#livraison) · [Références](#références)
 
-## Version du dépôt · v1.110.0
+## Version du dépôt · v1.111.0
 
 Rapports et Workflows passent au nouveau design (#1532). Un rapport demande deux choses, lequel et quelle période ; il dit d’abord l’essentiel et ce qui dépasse, puis le détail. Il peut se refaire tout seul, et la personne qui l’a programmé est prévenue quand il est prêt ou s’il manque. Le dernier jour d’une période compte désormais jusqu’à minuit. Un workflow qui s’arrête prévient ceux qui peuvent le relancer, dit pourquoi et quoi corriger, puis reprend où il en était. Ses étapes se lisent et se modifient comme des phrases, aussi sur téléphone. Aucune migration. [Rapports](docs/REPORTING_2_634.md#règles-depuis-1532), [workflows](docs/ENTERPRISE_WORKFLOW_ENGINE.md#rules-since-1532).
+
+Une entreprise cliente peut laisser DTSC voir une partie de son espace pour l’aider (#1546). DTSC demande avec un motif ; l’administrateur de l’entreprise choisit les sujets et la durée, 24 heures au plus, puis accepte ou refuse. La personne nommée lit sans pouvoir modifier, et l’entreprise relit chaque écran ouvert. Santé, élèves, salaires, documents et messages ne sont jamais montrés. La fonction est fermée par défaut. La Console n’ajoute plus de compte DTSC dans une entreprise qui a ses propres personnes, et un nouveau compte choisit lui-même son mot de passe. Une migration additive : deux tables et un réglage. [Règles](docs/STANDARD_DTSC_ASSISTANCE_ACCESS.md).
 
 Le mode Agent peut travailler plus longtemps (lot 9, #1541). Au niveau Entreprise, une exécution va jusqu’à 40 étapes, 40 appels d’outils, 200 000 jetons, 10 USD de coût estimé et 280 secondes ; au niveau Professionnel, jusqu’à 20 étapes, 96 000 jetons et 170 secondes. Le niveau Essentiel ne change pas. La page doit rester ouverte pendant l’exécution. Aucune migration ni variable d’environnement.
 

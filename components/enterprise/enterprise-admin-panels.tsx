@@ -11,6 +11,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { StatusBadge } from "@/components/workspace/status-badge";
 import type {
   EnterpriseAdminDashboard,
   EnterpriseAdminOrganization,
@@ -1123,6 +1124,7 @@ function MemberCard({
   onRestore: () => void;
   onRemove: () => void;
 }) {
+  const english = useAppLocale() === "en";
   return (
     <article className="relative rounded-2xl border border-dtsc-border bg-dtsc-surface p-4 pr-16">
       <div className="absolute right-3 top-3">
@@ -1141,6 +1143,7 @@ function MemberCard({
       <h3 className="mt-1 font-black text-dtsc-ink">{member.user.name}</h3>
       <p className="text-xs font-semibold text-dtsc-muted">{member.user.email}</p>
       <div className="mt-3 flex flex-wrap gap-2">
+        {member.fromDtsc ? <StatusBadge tone="info">{english ? "Works for DTSC" : "Compte DTSC"}</StatusBadge> : null}
         <span className={`rounded-full px-2 py-1 text-[0.68rem] font-black ${member.status === "ACTIVE" ? "bg-emerald-400/14 text-emerald-700 dark:text-emerald-300" : member.status === "SUSPENDED" ? "bg-amber-400/18 text-amber-800 dark:text-amber-300" : "bg-dtsc-page text-dtsc-muted"}`}>
           {statusLabels[member.status] || humanizeCode(member.status)}
         </span>

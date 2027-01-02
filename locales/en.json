@@ -1207,6 +1207,30 @@
     "exportApprovalRequired": "Approval is required for this sensitive export."
   },
   "console": {
+    "assistance": {
+      "toSupport": "Support",
+      "toTicket": "Back to the ticket",
+      "missing": "This access is not open in your name",
+      "missingText": "Only the person named in the request can open it.",
+      "waiting": "The company has not answered yet",
+      "waitingText": "Without an answer, the request falls on {0}. You will get a notification.",
+      "declined": "The company declined",
+      "closed": "This access is closed",
+      "closedText": "Nothing from the company workspace is shown. To come back, ask for a new access.",
+      "banner": "Read-only view of the {0} workspace, until {1}. The company sees every screen you open.",
+      "subjects": "Accepted subjects",
+      "screens": "Screens",
+      "search": "Name, number or reference",
+      "searchAction": "Search",
+      "result": "{0} result",
+      "results": "{0} results",
+      "empty": "Nothing to show",
+      "recordMissing": "This record cannot be found",
+      "pages": "Pages",
+      "page": "Page {0} of {1}",
+      "previous": "Previous",
+      "next": "Next"
+    },
     "team": {
       "linked": "Linked",
       "late": "Past due",

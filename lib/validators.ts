@@ -846,7 +846,6 @@ export const passwordUpdateSchema = z.object({
 export const adminCreateUserSchema = z.object({
   name: z.string().min(2).max(120),
   email: z.string().email().max(180).transform((email) => email.toLowerCase()),
-  password: z.string().min(10).max(128),
   role: z.enum(["ADMIN", "MANAGER", "CLIENT", "SUPPORT"]),
   companyName: z.string().max(160).optional().or(z.literal("")),
   phone: z.string().max(40).optional().or(z.literal("")),
@@ -1085,6 +1084,7 @@ export const adminSettingsSchema = z.object({
   allowNonClientPublicationDrafts: z.coerce.boolean(),
   maintenanceMode: z.coerce.boolean(),
   supportAutoCloseDays: z.coerce.number().int().min(1).max(90),
+  assistanceAccessEnabled: z.boolean(),
   allowClientAnnouncements: z.coerce.boolean(),
   commentEditWindowMinutes: z.coerce.number().int().min(1).max(1440),
   notificationRetentionDays: z.coerce.number().int().min(7).max(365),

@@ -6,6 +6,7 @@ import { sendEnterpriseInvitationEmail } from "@/lib/enterprise-invitations-mail
 import { isEnterpriseInvitableRole } from "@/lib/enterprise/member-invitation-roles";
 import { resolveEnterpriseModuleAccess } from "@/lib/enterprise/module-access";
 import { notifyUser } from "@/lib/notifications";
+import { withDtscMark } from "@/lib/enterprise/enterprise-members-loader";
 import { prisma } from "@/lib/prisma";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
 import { isSameOriginRequest } from "@/lib/request-security";
@@ -68,7 +69,7 @@ export async function GET(req: Request, { params }: Params) {
   ]);
   await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, page, pageSize, status: status || "ALL" } });
   return NextResponse.json({
-    items,
+    items: await withDtscMark(items),
     pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
     counts: Object.fromEntries(statuses.map((entry) => [entry.status, entry._count._all])),
   }, { headers: { "Cache-Control": "private, no-store" } });

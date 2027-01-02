@@ -62,6 +62,7 @@ export function useClientOrganizationUpdate() {
     if (body?.reasonCode === "ADMIN_ALREADY_ACTIVE") return t("adminAlreadyActive");
     if (body?.reasonCode === "ADMIN_INVITATION_ALREADY_PENDING") return t("adminInvitationAlreadyPending");
     if (body?.reasonCode === "ADMIN_TARGET_PRIVILEGED") return t("adminTargetPrivileged");
+    if (body?.reasonCode === "DTSC_ACCOUNT_REFUSED") return tr("Cette entreprise a déjà ses propres personnes. Un compte DTSC ne peut pas y être ajouté : demandez un accès d’assistance.");
     if (body?.reasonCode === "VALIDATION_ERROR" && (body.field === "reason" || body.field === "adminReason")) return t("adminReasonRequired");
     if (
       body?.reasonCode === "BUSINESS_SUBTYPE_INVALID_OR_SECTOR_MISMATCH" ||

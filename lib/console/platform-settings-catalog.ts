@@ -24,6 +24,9 @@ export const PLATFORM_SETTING_GROUPS: ReadonlyArray<{ id: string; label: Words; 
     { key: "allowNonClientPublicationDrafts", kind: "switch", label: ["Brouillons du site par l’équipe", "Site drafts by the team"], effect: ["Un Manager ou le Support prépare une publication ; un administrateur la met en ligne.", "A Manager or Support prepares a publication; an administrator puts it online."] },
     { key: "commentEditWindowMinutes", kind: "number", min: 1, max: 1440, unit: ["minutes", "minutes"], label: ["Correction d’un commentaire", "Editing a comment"], effect: ["Temps laissé à l’auteur pour corriger son commentaire.", "Time the author has to correct a comment."] },
   ] },
+  { id: "assistance", label: ["Assistance", "Assistance"], settings: [
+    { key: "assistanceAccessEnabled", kind: "switch", label: ["Accès d’assistance", "Assistance access"], effect: ["Une personne du support peut demander à un client de consulter son espace. Le client accepte, choisit la durée et relit ce qui a été ouvert. Désactivé, les accès ouverts se ferment.", "A support person can ask a client to look at their workspace. The client accepts, chooses how long and reviews what was opened. When off, open accesses close."] },
+  ] },
   { id: "retention", label: ["Conservation", "Retention"], settings: [
     { key: "supportAutoCloseDays", kind: "number", min: 1, max: 90, unit: ["jours", "days"], label: ["Fermeture d’une demande résolue", "Closing a resolved request"], effect: ["Sans réponse du client, la demande se ferme après ce délai.", "Without an answer from the client, the request closes after this time."] },
     { key: "notificationRetentionDays", kind: "number", min: 7, max: 365, unit: ["jours", "days"], label: ["Notifications", "Notifications"], effect: ["Les notifications plus anciennes sont effacées chaque nuit.", "Older notifications are erased every night."] },

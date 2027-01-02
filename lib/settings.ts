@@ -20,6 +20,7 @@ const DEFAULT_APP_SETTINGS: AppSetting = {
   requireMfaForAllUsers: false,
   requireMfaForDtscInternal: false,
   consoleSecondApproval: false,
+  assistanceAccessEnabled: false,
   adminRoleAccess: {},
   updatedAt: new Date(0),
 };

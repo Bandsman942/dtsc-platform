@@ -8,6 +8,7 @@ import { countExpiredNotifications } from "@/lib/notification-retention";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/request-security";
 import { adminSettingsSchema } from "@/lib/validators";
+import { closeEveryAssistance } from "@/lib/assistance/access";
 import { writeAuditLog } from "@/lib/audit";
 import { requireConsoleCapability, requireConsoleWrite } from "@/lib/admin-api";
 import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
@@ -15,7 +16,7 @@ import { CONSOLE_CAPABILITIES } from "@/lib/console/console-capabilities";
 const editableFields = [
   "defaultDailyMessageLimit", "defaultDailyTokenLimit", "chatbotEnabled", "publicAgentEnabled",
   "allowNonClientPublicationDrafts", "maintenanceMode", "supportAutoCloseDays", "allowClientAnnouncements",
-  "commentEditWindowMinutes", "notificationRetentionDays", "signUpOtpEnabled", "signUpOtpExpirationMinutes",
+  "commentEditWindowMinutes", "notificationRetentionDays", "signUpOtpEnabled", "signUpOtpExpirationMinutes", "assistanceAccessEnabled",
 ] as const;
 
 function snapshot(value: Record<string, unknown>): Prisma.InputJsonObject {
@@ -56,6 +57,8 @@ export async function PATCH(req: Request) {
     const applied = body.data.applyLimitsToExistingUsers
       ? (await tx.user.updateMany({ where: { role: { not: "CLIENT" } }, data: { dailyMessageLimit: next.defaultDailyMessageLimit, dailyTokenLimit: next.defaultDailyTokenLimit } })).count
       : 0;
+    // Off closes what is open: turning it on again never brings an access back.
+    if (body.data.assistanceAccessEnabled === false) await closeEveryAssistance(tx, access.session.userId);
     await tx.platformSettingHistory.create({
       data: {
         settingCode: "APP_SETTINGS_GLOBAL",

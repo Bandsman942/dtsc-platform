@@ -132,6 +132,11 @@ const fr = {
     heading: "Création de votre compte",
     message: "Bonjour {name},\n\nVoici le code à saisir pour créer votre compte DTSC :\n\n{code}\n\nIl est valable {minutes} minutes. Si vous n’avez rien demandé, ignorez cet e-mail.",
   },
+  welcomeMail: {
+    subject: "Votre compte DTSC est ouvert",
+    heading: "Choisissez votre mot de passe",
+    message: "Bonjour {name},\n\nDTSC a ouvert un compte pour vous avec l’adresse {email}. Choisissez votre mot de passe avec ce lien, valable {hours} heures :\n\n{url}\n\nDTSC ne connaît pas votre mot de passe et ne vous le demandera jamais.",
+  },
   resetMail: {
     subject: "Votre nouveau mot de passe DTSC",
     heading: "Lien à usage unique",
@@ -270,6 +275,11 @@ const en: typeof fr = {
     subject: "Your DTSC verification code",
     heading: "Creating your account",
     message: "Hello {name},\n\nHere is the code to create your DTSC account:\n\n{code}\n\nIt works for {minutes} minutes. If you did not ask for it, ignore this email.",
+  },
+  welcomeMail: {
+    subject: "Your DTSC account is open",
+    heading: "Choose your password",
+    message: "Hello {name},\n\nDTSC opened an account for you with the address {email}. Choose your password with this link, valid for {hours} hours:\n\n{url}\n\nDTSC does not know your password and will never ask you for it.",
   },
   resetMail: {
     subject: "Your new DTSC password",

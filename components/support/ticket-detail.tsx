@@ -4,7 +4,7 @@ import { ArrowLeft, MessageSquarePlus, Paperclip } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ type Detail = NonNullable<SupportDataset["detail"]>;
 const LONG_REQUEST = 600;
 const RATINGS = ["5", "4", "3", "2", "1"];
 
-export function TicketDetail({ ticket, assignees, eventPage, messageId, now, canManage, staff, currentUserId, locale, timezone, companyHref, backHref, eventHref }: {
+export function TicketDetail({ ticket, assignees, eventPage, messageId, now, canManage, staff, currentUserId, locale, timezone, companyHref, assistance, backHref, eventHref }: {
   ticket: Detail;
   assignees: SupportDataset["assignees"];
   eventPage: number;
@@ -35,6 +35,7 @@ export function TicketDetail({ ticket, assignees, eventPage, messageId, now, can
   locale: SupportLocale;
   timezone: string;
   companyHref?: string;
+  assistance?: ReactNode;
   backHref: string;
   eventHref: (page: number) => string;
 }) {
@@ -84,6 +85,8 @@ export function TicketDetail({ ticket, assignees, eventPage, messageId, now, can
           </ul>
         ) : null}
       </BusinessDetailSection>
+
+      {assistance}
 
       {finished && ticket.resolution && !ticket.messages.some((message) => message.content === ticket.resolution) ? (
         <div className="min-w-0 rounded-group border border-dtsc-success/25 bg-dtsc-success-soft p-4">
