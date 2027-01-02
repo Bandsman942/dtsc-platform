@@ -3,11 +3,13 @@ import { getSession } from "@/lib/auth";
 import { writeApiLog } from "@/lib/audit";
 import { enterpriseBudgetVisibilityWhere, getEnterpriseFinanceAccess } from "@/lib/enterprise/finance/access";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { ENTERPRISE_REPORT_CATALOG } from "@/lib/enterprise/reporting/metric-registry";
+import { isReportEmailDeliveryConfigured } from "@/lib/enterprise/reporting/schedule-service";
 import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ organizationId: string }> };
 
-type SelectOption = { id: string; label: string; meta?: string | null };
+type SelectOption = { id: string; label: string; labelEn?: string; meta?: string | null };
 
 function unique(values: Array<string | null | undefined>) {
   return [...new Set(values.map((value) => value?.trim().toUpperCase()).filter((value): value is string => Boolean(value)))].sort();
@@ -107,7 +109,7 @@ export async function GET(req: Request, { params }: Params) {
   ]);
   const categories = [...new Set([...budgetCategories, ...expenseCategories].map((item) => item.category?.trim()).filter((value): value is string => Boolean(value)))].sort((left, right) => left.localeCompare(right));
 
-  const mappedDepartments: SelectOption[] = departments.map((item) => ({ id: item.id, label: item.labelFr, meta: item.departmentCode }));
+  const mappedDepartments: SelectOption[] = departments.map((item) => ({ id: item.id, label: item.labelFr, labelEn: item.labelEn || item.labelFr, meta: item.departmentCode }));
   const mappedSuppliers: SelectOption[] = suppliers.map((item) => ({ id: item.id, label: item.displayName || item.legalName, meta: item.status }));
   const mappedBudgets: SelectOption[] = budgets.map((item) => ({ id: item.id, label: `${item.reference} · ${item.title}`, meta: `${item.currency} · ${item.status}` }));
 
@@ -118,6 +120,9 @@ export async function GET(req: Request, { params }: Params) {
     budgets: mappedBudgets,
     currencies: currencies.map((id) => ({ id, label: id })),
     categories: categories.map((id) => ({ id, label: id })),
+    ...(reportsAccess.canManage ? { emailReady: isReportEmailDeliveryConfigured() } : {}),
+    // What each report can be narrowed by: the form proposes these questions, and no other.
+    reports: ENTERPRISE_REPORT_CATALOG.map(({ code, supportedFilters }) => ({ code, supportedFilters })),
     sourceAvailability: {
       finance: financeCapabilities.canRead,
       procurement: procurementCapabilities.canRead,

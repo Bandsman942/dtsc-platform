@@ -1,4 +1,4 @@
-import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflowActionAttempt } from "@/lib/enterprise/workflows/action-attempts";
+import { beginWorkflowActionAttempt, completeWorkflowActionAttempt, failWorkflowActionAttempt, workflowRefusal } from "@/lib/enterprise/workflows/action-attempts";
 import { EnterpriseWorkflowError } from "@/lib/enterprise/workflows/errors";
 import { renderWorkflowTemplate } from "@/lib/enterprise/workflows/template";
 import { resolveWorkflowExecutionUser } from "@/lib/enterprise/workflows/runtime-utils";
@@ -19,7 +19,8 @@ export const executeDomainActionStep: WorkflowStepHandler = async ({ run, step, 
     await completeWorkflowActionAttempt(action.attempt, { entityType: result.entityType, entityId: result.entityId });
     return { kind: "SUCCEEDED", outcome: "DEFAULT", actorUserId, output: { entityType: result.entityType, entityId: result.entityId, status: result.status || null, revision: result.revision || null } };
   } catch (error) {
-    await failWorkflowActionAttempt(action.attempt, error);
-    throw error;
+    const refusal = workflowRefusal(error);
+    await failWorkflowActionAttempt(action.attempt, refusal || error, Boolean(refusal));
+    throw refusal || error;
   }
 };

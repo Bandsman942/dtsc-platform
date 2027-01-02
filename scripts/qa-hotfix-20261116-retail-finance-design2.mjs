@@ -60,13 +60,16 @@ has("components/enterprise/professional/enterprise-finance-inventory-workspace.t
 has("components/enterprise/professional/enterprise-finance-inventory-workspace.tsx", /t\("inventoryLiveShort"\)/, "no fabricated historical valuations on the current screen");
 
 const reports = "components/enterprise/core-v2/enterprise-reports-workspace.tsx";
-has(reports, /value\.set\("from", dateFrom\)/, "reports must submit from-date filter");
-has(reports, /value\.set\("to", dateTo\)/, "reports must submit to-date filter");
-has(reports, /aria-pressed=\{status === value\}/, "reports must provide accessible status filter");
-has(reports, /<FullscreenEntityDetail/, "premium report detail must remain available");
+// #1532: the dates, the status and the page belong to the register shared by every list.
+const register = "components/enterprise/professional/hr-register.tsx";
+has(reports, /<HrRegister<ReportRow/, "reports must use the shared register");
+has(register, /query\.set\("dateFrom", dateFrom\)/, "reports must submit from-date filter");
+has(register, /query\.set\("dateTo", dateTo\)/, "reports must submit to-date filter");
+has("components/enterprise/professional/erp-design2-register.tsx", /<ChoiceChip[^>]*checked=\{status === option\.id\}/, "reports must provide accessible status filter");
+has(reports, /<FinanceRecordDialog/, "premium report detail must remain available");
 has(reports, /downloadProfessionalPdfV2/, "real PDF export must remain available");
 
-has(reports, /t\("reports\.filter\.statusRail"\)/, "Report status rail must use canonical translations");
+has(reports, /label: t\("rp\.published"\) \}, \{ id: "GENERATED", label: t\("rp\.unpublished"\)/, "Report statuses must use canonical translations");
 assert.doesNotMatch(read(reports), /locale\s*===\s*["']en["']\s*\?\s*["'`]/, "Reports must not add local language ternaries");
 for (const locale of ["fr", "en"]) {
   const translations = JSON.parse(read(`locales/enterprise-procurement.${locale}.json`));
@@ -78,6 +81,7 @@ for (const locale of ["fr", "en"]) {
 const api = "app/api/enterprise/[organizationId]/reports/route.ts";
 has(api, /isCivilDate\(from\)/, "report dates must validate civil date");
 has(api, /from > to/, "inverted report intervals must be rejected");
-has(api, /civilMidnightUtc\(followingCivilDate\(to\), timezone\)/, "inclusive last local date must use exclusive next-day boundary");
+has(api, /dayRange\(new URLSearchParams\(.*clock\.timezone\)/, "the period must be read in the time zone of the company");
+has("lib/enterprise/core-v2/work-record.ts", /lt: enterpriseBusinessDateStart\(nextDay\(to\), timezone\)/, "inclusive last local date must use exclusive next-day boundary");
 has(api, /enterpriseReportVisibilityWhere/, "report listings must remain tenant/visibility scoped");
 console.log("PASS — RETAIL invoice collection + five Finance/Reports UX/API hotfix contracts");

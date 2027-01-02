@@ -4,6 +4,11 @@ import { writeApiLog, writeAuditLog } from "@/lib/audit";
 import { getEnterpriseWorkflowAccess } from "@/lib/enterprise/workflows/access";
 import { requireWorkflowDefinitionSourceAccess, requireWorkflowSourceAccess } from "@/lib/enterprise/workflows/source-access";
 import { archiveWorkflowDefinition, getWorkflowDefinition, getWorkflowVersionReadiness, updateWorkflowDefinition, workflowVersionEditToken } from "@/lib/enterprise/workflows/definitions";
+import { peopleNames } from "@/lib/enterprise/core-v2/work-record";
+import { workflowChoices } from "@/lib/enterprise/workflows/editor-choices";
+import { readableRuns } from "@/lib/enterprise/workflows/run-record";
+import { definitionActions } from "@/lib/enterprise/workflows/run-rules";
+import { prisma } from "@/lib/prisma";
 import { normalizeWorkflowError } from "@/lib/enterprise/workflows/errors";
 import { workflowDefinitionUpdateSchema } from "@/lib/enterprise/workflows/validators";
 import { getRateLimitKey, rateLimit } from "@/lib/rate-limit";
@@ -19,7 +24,17 @@ export async function GET(req: Request, { params }: Params) {
     await requireWorkflowDefinitionSourceAccess({ userId: session.userId, organizationId, definitionId: id });
     const readinessEntries = await Promise.all(definition.versions.filter((version) => version.status === "DRAFT").map(async (version) => [version.id, await getWorkflowVersionReadiness(organizationId, id, version.id)] as const));
     await writeApiLog({ request: req, statusCode: 200, userId: session.userId, startedAt, metadata: { organizationId, domain: "workflow-definition", definitionId: id } });
-    return NextResponse.json({ definition, readiness: Object.fromEntries(readinessEntries), editTokens: access.canEditDraft ? Object.fromEntries(definition.versions.filter((v) => v.status === "DRAFT").map((v) => [v.id, workflowVersionEditToken(v)])) : {}, permissions: access });
+    const draft = definition.versions.find((version) => version.status === "DRAFT");
+    const readable = await readableRuns(organizationId, session.userId, access);
+    const [person, lately, ever] = await Promise.all([
+      peopleNames([definition.createdByUserId, ...definition.versions.map((version) => version.publishedByUserId)]),
+      readable ? prisma.enterpriseWorkflowRun.count({ where: { AND: [readable, { workflowDefinitionId: id, startedAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }] } }) : 0,
+      prisma.enterpriseWorkflowRun.count({ where: { organizationId, workflowDefinitionId: id } }),
+    ]);
+    return NextResponse.json({
+      definition: { ...definition, createdByName: person(definition.createdByUserId), versions: definition.versions.map((version) => ({ ...version, publishedByName: person(version.publishedByUserId) })) },
+      runs: lately, everRan: ever > 0, actions: definitionActions({ status: definition.status, allowManualStart: definition.allowManualStart, draft: Boolean(draft), everRan: ever > 0 }, access), choices: workflowChoices(definition.triggerEntityType), readiness: Object.fromEntries(readinessEntries), editTokens: access.canEditDraft ? Object.fromEntries(definition.versions.filter((v) => v.status === "DRAFT").map((v) => [v.id, workflowVersionEditToken(v)])) : {}, permissions: access,
+    });
   } catch (error) { const normalized = normalizeWorkflowError(error); return NextResponse.json({ error: normalized.code, message: normalized.message }, { status: normalized.status }); }
 }
 

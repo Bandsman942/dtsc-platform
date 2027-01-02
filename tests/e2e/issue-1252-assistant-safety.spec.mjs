@@ -231,8 +231,9 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     expect(await db.enterpriseBudgetCommitment.count({where:{organizationId:org,budgetLineId:newBudget.lines[0].id}})).toBe(0);
     expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newBudget.id,eventType:"ENTERPRISE_BUDGET_CREATED"}})).toBe(1);
     console.log("QA1258 CRM and budget browser approval PASS: canonical party and NEW lead, DRAFT budget, exact amount, no commitment, one outbox");
+    // #1532: the last instant of the day in Kinshasa (UTC+1), where this company lives.
     const reportTitle="QA1258 report "+message.id;
-    await db.enterprisePurchase.create({data:{organizationId:org,reference:"QA1258-"+message.id,title:reportTitle,currency:"CDF",totalAmount:"23.45",subtotalAmount:"23.45",status:"DRAFT",requestedByUserId:ownerUser.id,createdByUserId:ownerUser.id,createdAt:new Date("2031-12-31T23:59:59.999Z")}});
+    await db.enterprisePurchase.create({data:{organizationId:org,reference:"QA1258-"+message.id,title:reportTitle,currency:"CDF",totalAmount:"23.45",subtotalAmount:"23.45",status:"DRAFT",requestedByUserId:ownerUser.id,createdByUserId:ownerUser.id,createdAt:new Date("2031-12-31T22:59:59.999Z")}});
     await chooseAction.selectOption("ERP_PROCUREMENT_REPORT_GENERATE");
     await panel.getByLabel(/Titre|Title/).fill(reportTitle);
     await panel.getByLabel(/Description/).fill("QA authorized ERP procurement summary");
@@ -247,7 +248,7 @@ test("QA1252 authenticated draft first-write fingerprint and specialist eligibil
     expect(newReport.generatedByUserId).toBe(ownerUser.id);
     expect(newReport.snapshotJson.data.byStatus).toEqual([{currency:"CDF",status:"DRAFT",amount:"23.45",count:1}]);
     expect(await db.enterpriseDomainEvent.count({where:{organizationId:org,entityId:newReport.id,eventType:"ENTERPRISE_REPORT_GENERATED"}})).toBe(1);
-    console.log("QA1258 report browser approval PASS: canonical purchase data, single UTC day, one currency, not published, one outbox");
+    console.log("QA1258 report browser approval PASS: canonical purchase data, single day of the company, one currency, not published, one outbox");
 
   }finally{await page.close();}
   await db.enterpriseAiConversation.update({where:{id:conversation.id},data:{intelligenceProfileCode:"FINANCE"}});

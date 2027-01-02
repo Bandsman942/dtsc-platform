@@ -11,7 +11,8 @@ export const ENTERPRISE_BULK_LIMITS = {
   bankStatementInsertChunkSize: 500,
   auditExportSyncMaxRows: 500,
   auditExportMaxRows: 5_000,
-  financeReportCalculationVersion: 1,
+  /** 2: the purchases of the last day of a period are counted (#1532). */
+  financeReportCalculationVersion: 2,
   financeReportFreshnessMs: 5 * 60 * 1000,
   financeReportExportSyncMaxRows: 500,
   financeReportTransactionMaxWaitMs: 2_000,

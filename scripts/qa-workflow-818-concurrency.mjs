@@ -51,10 +51,13 @@ calls.length = 0;
 status = "DRAFT";
 await assert.rejects(saveWorkflowVersion("tenant-b", "definition-1", "version-1", "actor-a", raw, token), error => error.code === "WORKFLOW_VERSION_NOT_FOUND" && error.status === 404);
 assert.deepEqual(calls, ["row-lock", "read"], "Cross-tenant edit may not mutate any graph");
-const ui = fs.readFileSync("components/enterprise/core-v2/enterprise-workflows-workspace.tsx", "utf8");
+const ui = fs.readFileSync("components/enterprise/professional/workflow-editor.tsx", "utf8");
+const forms = fs.readFileSync("components/enterprise/professional/workflow-forms.tsx", "utf8");
 const api = fs.readFileSync("app/api/enterprise/[organizationId]/workflows/[id]/versions/[versionId]/route.ts", "utf8");
 const detail = fs.readFileSync("app/api/enterprise/[organizationId]/workflows/[id]/route.ts", "utf8");
-for (const check of ["editToken: draftEditToken", "setDraftEditToken(", "!draftEditToken"]) assert.ok(ui.includes(check), "Client must preserve edit token and fail closed: " + check);
+// #1532: every change sends the token read with the draft; refused, the draft is read again and nothing is written over.
+for (const check of ["editToken: record.editTokens[version.id]", "catch (issue) { await load(); throw workError(locale, issue); }", "if (!draft || !version || !record) return;"]) assert.ok(ui.includes(check), "Client must preserve edit token and fail closed: " + check);
+assert.ok(forms.includes("editToken: editTokens[written.versions[0].id]"), "A new draft is written with its own token");
 assert.ok(api.includes("z.string().regex(/^[a-f0-9]{64}$/)"), "PATCH requires an explicit 64-character edit token");
 assert.ok(api.includes("parsed.data.editToken"), "PATCH must send the client's snapshot token to the service");
 assert.ok(detail.includes("access.canEditDraft ? Object.fromEntries"), "Read-only actors must not receive edit tokens");

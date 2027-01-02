@@ -137,7 +137,7 @@ export function EnterpriseDocumentsWorkspace({ organizationId, organizationName,
 
   return <ModuleWorkspace density="compact">
     <ModuleHeader compact title={title} primaryAction={canCreate ? <Button className="min-w-11" aria-label={t("dc.new")} onClick={() => setAsked({ kind: "new" })}><Plus aria-hidden="true" /><HeaderActionLabel label={t("dc.new")} /></Button> : undefined} />
-    {source ? <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-card border border-dtsc-border bg-dtsc-surface p-3">
+    {source ? <div role="status" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-group border border-dtsc-border bg-dtsc-surface p-3">
       <p className="min-w-0 flex-1 basis-60 text-body text-dtsc-ink">{t("dc.attaching", { reference: source.reference })}</p>
       <div className="flex items-center gap-2">{canCreate ? <Button type="button" variant="outline" onClick={() => setAsked({ kind: "new" })}><Upload aria-hidden="true" />{t("dc.attach")}</Button> : null}
         <Button type="button" variant="ghost" size="icon" aria-label={t("dc.attachStop")} onClick={() => changeAddress((params) => SOURCE.forEach((name) => params.delete(name)))}><X aria-hidden="true" /></Button></div>

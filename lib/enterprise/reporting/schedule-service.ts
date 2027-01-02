@@ -5,6 +5,9 @@ import { enqueueFinanceReportGeneration, type FinanceReportGenerationJobPayload 
 import { EnterpriseCoreV2Error } from "@/lib/enterprise/core-v2/errors";
 import { enterpriseBudgetVisibilityWhere } from "@/lib/enterprise/finance/access";
 import { resolveEnterpriseModuleCapabilities } from "@/lib/enterprise/module-access";
+import { peopleNames } from "@/lib/enterprise/core-v2/work-record";
+import { tellWork, type WorkNotice } from "@/lib/enterprise/core-v2/work-notices";
+import { reportFailure } from "@/lib/enterprise/finance/report-rules";
 import { prisma } from "@/lib/prisma";
 import { sendZohoOutboundMail } from "@/lib/zoho-mail";
 import type { reportScheduleCreateSchema, reportScheduleFiltersSchema, reportScheduleUpdateSchema } from "@/lib/enterprise/reporting/schedule-validators";
@@ -85,8 +88,10 @@ function resolvePeriod(filters: ScheduleFilters, dueAt: Date, timeZone: string) 
   if (filters.periodMode === "CUSTOM") return { periodStart: filters.periodStart || "", periodEnd: filters.periodEnd || "" };
   const due = localParts(dueAt, timeZone); const dueDate = dateString(due.year, due.month, due.day);
   if (filters.periodMode === "CURRENT_MONTH") return { periodStart: dateString(due.year, due.month, 1), periodEnd: dueDate };
-  if (filters.periodMode === "LAST_7_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -6), periodEnd: dueDate };
-  if (filters.periodMode === "LAST_30_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -29), periodEnd: dueDate };
+  // Whole days, up to the day before: a report made on Monday at 7 would otherwise leave the rest of that Monday out of every week.
+  const eve = dateOnlyShift(due.year, due.month, due.day, -1);
+  if (filters.periodMode === "LAST_7_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -7), periodEnd: eve };
+  if (filters.periodMode === "LAST_30_DAYS") return { periodStart: dateOnlyShift(due.year, due.month, due.day, -30), periodEnd: eve };
   let year = due.year; let month = due.month - 1; if (month < 1) { month = 12; year -= 1; }
   return { periodStart: dateString(year, month, 1), periodEnd: dateString(year, month, daysInMonth(year, month)) };
 }
@@ -140,6 +145,31 @@ export async function listEnterpriseReportSchedules(organizationId: string) {
   return prisma.enterpriseReportSchedule.findMany({ where: { organizationId, archivedAt: null }, orderBy: [{ isEnabled: "desc" }, { nextRunAt: "asc" }], take: 200, include: { runs: { orderBy: { createdAt: "desc" }, take: 5 } } });
 }
 
+/** What the screen says of each programmed report: who set it, what it covers, and how its last times went. */
+export async function presentReportSchedules(organizationId: string) {
+  const schedules = await listEnterpriseReportSchedules(organizationId);
+  const events = schedules.flatMap((schedule) => schedule.runs.flatMap((run) => run.status === "FAILED" && run.generationEventId ? [run.generationEventId] : []));
+  const [name, failed] = await Promise.all([
+    peopleNames(schedules.map((schedule) => schedule.createdByUserId)),
+    events.length ? prisma.enterpriseDomainEvent.findMany({ where: { organizationId, id: { in: events } }, select: { id: true, lastError: true } }) : [],
+  ]);
+  return schedules.map(({ filtersJson, recipientEmailsJson, deliveryChannelsJson, ...schedule }) => ({
+    ...schedule, createdByName: name(schedule.createdByUserId), periodMode: parseScheduleFilters(filtersJson).periodMode,
+    recipientEmails: asStringArray(deliveryChannelsJson).includes("EMAIL") ? asStringArray(recipientEmailsJson) : [],
+    runs: schedule.runs.map(({ id, dueAt, status, deliveryStatus, completedAt, reportId, generationEventId }) => ({
+      id, dueAt, status, deliveryStatus, completedAt, reportId,
+      failure: status === "FAILED" ? reportFailure(failed.find((event) => event.id === generationEventId)?.lastError) : null,
+    })),
+  }));
+}
+
+/** Whoever programmed a report is told how it ended: it is prepared while nobody looks. */
+async function tellScheduleAuthor(run: Pick<ScheduleRunWithSchedule, "id" | "organizationId" | "schedule">, notice: WorkNotice, reportId?: string) {
+  try {
+    await tellWork(prisma, { organizationId: run.organizationId, actorUserId: "", notice, people: [run.schedule.createdByUserId], id: run.id, revision: 1, name: run.schedule.name, targetUrl: reportId ? `/enterprise-modules/REPORTS?report=${encodeURIComponent(reportId)}` : "/enterprise-modules/REPORTS?tab=SCHEDULED" });
+  } catch { /* The report and its line in the list stand on their own: a notice that could not be written does not undo them. */ }
+}
+
 function parseScheduleFilters(value: Prisma.JsonValue | null): ScheduleFilters {
   const row = asObject(value);
   return { periodMode: ["ALL_AVAILABLE", "CURRENT_MONTH", "PREVIOUS_MONTH", "LAST_7_DAYS", "LAST_30_DAYS", "CUSTOM"].includes(String(row.periodMode)) ? row.periodMode as ScheduleFilters["periodMode"] : "PREVIOUS_MONTH", periodStart: typeof row.periodStart === "string" ? row.periodStart : "", periodEnd: typeof row.periodEnd === "string" ? row.periodEnd : "", currency: typeof row.currency === "string" ? row.currency : "", departmentId: typeof row.departmentId === "string" ? row.departmentId : "", supplierId: typeof row.supplierId === "string" ? row.supplierId : "", budgetId: typeof row.budgetId === "string" ? row.budgetId : "", category: typeof row.category === "string" ? row.category : "" };
@@ -150,13 +180,15 @@ function reportInputForSchedule(schedule: Awaited<ReturnType<typeof listEnterpri
   return { reportType: schedule.reportType as ScheduleCreateInput["reportType"], title: schedule.reportTitle, description: schedule.reportDescription || "", periodStart: period.periodStart, periodEnd: period.periodEnd, currency: filters.currency || "", departmentId: filters.departmentId || "", supplierId: filters.supplierId || "", budgetId: filters.budgetId || "", category: filters.category || "", sourceModule: "", sourceEntityType: "", sourceEntityId: "" };
 }
 
+const followingRun = (schedule: Awaited<ReturnType<typeof listEnterpriseReportSchedules>>[number], after: Date) => nextRunAtFor({ frequency: schedule.frequency as ScheduleCreateInput["frequency"], timeZone: schedule.timeZone, hour: schedule.hour, minute: schedule.minute, dayOfWeek: schedule.dayOfWeek, dayOfMonth: schedule.dayOfMonth }, after);
+
 async function enqueueDueSchedule(schedule: Awaited<ReturnType<typeof listEnterpriseReportSchedules>>[number]) {
   const dueAt = schedule.nextRunAt;
   const run = await prisma.enterpriseReportScheduleRun.create({ data: { organizationId: schedule.organizationId, scheduleId: schedule.id, dueAt, status: "QUEUED", deliveryStatus: "ARCHIVE_PENDING" } }).catch((error) => { if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return null; throw error; });
   if (!run) return false;
   try {
     const job = await enqueueFinanceReportGeneration(schedule.organizationId, schedule.createdByUserId, reportInputForSchedule(schedule, dueAt));
-    const nextRunAt = nextRunAtFor({ frequency: schedule.frequency as ScheduleCreateInput["frequency"], timeZone: schedule.timeZone, hour: schedule.hour, minute: schedule.minute, dayOfWeek: schedule.dayOfWeek, dayOfMonth: schedule.dayOfMonth }, dueAt);
+    const nextRunAt = followingRun(schedule, dueAt);
     await prisma.$transaction([
       prisma.enterpriseReportScheduleRun.update({ where: { id: run.id }, data: { generationEventId: job.id } }),
       prisma.enterpriseReportSchedule.updateMany({ where: { id: schedule.id, organizationId: schedule.organizationId, revision: schedule.revision, nextRunAt: dueAt }, data: { nextRunAt, lastEnqueuedAt: new Date(), revision: { increment: 1 } } }),
@@ -164,6 +196,9 @@ async function enqueueDueSchedule(schedule: Awaited<ReturnType<typeof listEnterp
     return true;
   } catch {
     await prisma.enterpriseReportScheduleRun.update({ where: { id: run.id }, data: { status: "FAILED", deliveryStatus: "FAILED", errorCode: "REPORT_SCHEDULE_ENQUEUE_FAILED", completedAt: new Date() } });
+    // This time is lost, the next one is not: left on the same date, the schedule would meet its own failed line for ever.
+    await prisma.enterpriseReportSchedule.updateMany({ where: { id: schedule.id, organizationId: schedule.organizationId, nextRunAt: dueAt }, data: { nextRunAt: followingRun(schedule, dueAt), revision: { increment: 1 } } });
+    await tellScheduleAuthor({ id: run.id, organizationId: schedule.organizationId, schedule }, "report.failed");
     return false;
   }
 }
@@ -182,10 +217,11 @@ async function recoverStaleDeliveries() {
 }
 
 async function failQueuedRun(run: ScheduleRunWithSchedule, errorCode: string) {
-  await prisma.enterpriseReportScheduleRun.updateMany({
+  const failed = await prisma.enterpriseReportScheduleRun.updateMany({
     where: { id: run.id, organizationId: run.organizationId, status: "QUEUED" },
     data: { status: "FAILED", deliveryStatus: "FAILED", errorCode, completedAt: new Date() },
   });
+  if (failed.count) await tellScheduleAuthor(run, "report.failed");
 }
 
 async function deliverCompletedRun(run: ScheduleRunWithSchedule) {
@@ -224,6 +260,7 @@ async function deliverCompletedRun(run: ScheduleRunWithSchedule) {
     prisma.enterpriseReportScheduleRun.updateMany({ where: { id: run.id, organizationId: run.organizationId, status: "DELIVERING" }, data: { reportId: report.id, status: runStatus, deliveryStatus, errorCode, completedAt } }),
     prisma.enterpriseReportSchedule.updateMany({ where: { id: run.schedule.id, organizationId: run.organizationId }, data: { lastCompletedAt: completedAt } }),
   ]);
+  await tellScheduleAuthor(run, "report.ready", report.id);
 }
 
 export async function processEnterpriseReportSchedules({ batchSize = 20 }: { batchSize?: number } = {}) {

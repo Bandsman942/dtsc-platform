@@ -40,7 +40,8 @@ function entityUser(entity: WorkflowEntitySnapshot, strategy: WorkflowAssignment
 function templateValues(entity: WorkflowEntitySnapshot, workflowName: string) {
   return {
     "entity.id": entity.id,
-    "entity.reference": entity.reference || entity.id,
+    // A task, a request or a meeting has no reference: its name is said, never its identifier.
+    "entity.reference": entity.reference || entity.title || entity.id,
     "entity.title": entity.title || entity.reference || entity.id,
     "entity.status": entity.status || "",
     "entity.requesterName": entity.requesterName || "",

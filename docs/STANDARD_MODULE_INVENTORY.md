@@ -54,7 +54,7 @@ Les appels, médias, commentaires, présence et modération sont des capacités 
 | Demandes internes | `/enterprise-modules/INTERNAL_REQUESTS` | `EnterpriseRequest` | envoi direct, précision, réponse, tâche et validation liées, réouverture et rappels (#1513) |
 | Validations | `/enterprise-modules/VALIDATIONS` | `EnterpriseApproval` | montant et contexte, version figée à l’ouverture, correction, délégation, décision idempotente et rappels (#1513) |
 | Réunions | `/enterprise-modules/MEETINGS` | `EnterpriseMeeting` | ordre du jour, versions de compte rendu et tâches de suivi |
-| Workflows | `/enterprise-modules/WORKFLOWS` | moteur `EnterpriseWorkflow*` existant | réutilisation versionnée, projection calendrier et QA transverse |
+| Workflows | `/enterprise-modules/WORKFLOWS` | moteur `EnterpriseWorkflow*` existant | passages arrêtés en premier avec leur cause, éditeur par étapes, versions immuables (#1532) |
 | Documents | `/enterprise-modules/DOCUMENTS` | `EnterpriseDocument*` + `EnterpriseEntityLink` | liens multiples canoniques, aucun stockage ou lien parallèle |
 
 Ces surfaces restent au maximum candidates à `PROFESSIONAL_READY` jusqu'aux Quality Gates, à la fusion, à la vérification Production et aux E2E manuels du propriétaire. Aucune entrée de l'itération 04 n'est promue vers `COMMERCIAL_READY` dans cette PR.
